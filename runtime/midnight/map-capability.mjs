@@ -11,6 +11,7 @@ export const MAP_CAPABILITY_ID = 'c1-map-bytes32-uint64-v1';
 export const MAP_RMW_CAPABILITY_ID = 'c2-map-rmw-bytes32-uint64-v1';
 export const MAP_GUARDED_RMW_CAPABILITY_ID = 'c3-map-guarded-rmw-bytes32-uint64-v1';
 export const MAP_TRANSFER_CAPABILITY_ID = 'c4-map-transfer-bytes32-uint64-v1';
+export const MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID = 'c5-map-cross-cell-transfer-bytes32-uint64-v1';
 export const MAP_CELL = 0;
 export const MAP_KEY_WIDTH = 32;
 export const MAP_VALUE_WIDTH = 8;
@@ -177,17 +178,22 @@ function checkDescriptors(descriptors, { guarded = false, transfer = false } = {
   return { mapId: map.id, keyId: keyDesc.id, valueId: valueDesc.id };
 }
 
-function checkCells(cells, { mapId }) {
-  if (!Array.isArray(cells) || cells.length !== 1) fail('Map shape is outside the enrolled subset');
-  const cell = cells[0];
-  if (cell?.index !== MAP_CELL) fail('Map shape is outside the enrolled subset');
-  if (cell?.descriptor !== mapId) fail('Inconsistent ABI and execution metadata');
-  const initial = cell?.initial;
-  if (!initial || typeof initial !== 'object' || Array.isArray(initial) ||
-      initial.kind !== 'map-initial' || Object.keys(initial).length !== 1) {
-    fail('Map cells require the empty-map constructor initial');
-  }
-  return cell;
+function checkCells(cells, { mapId, count = 1 }) {
+  if (!Array.isArray(cells) || cells.length !== count) fail('Map shape is outside the enrolled subset');
+  const names = new Set();
+  cells.forEach((cell, index) => {
+    if (cell?.index !== index || typeof cell.name !== 'string' || names.has(cell.name)) {
+      fail('Map cell identity mismatch');
+    }
+    names.add(cell.name);
+    if (cell.descriptor !== mapId) fail('Inconsistent ABI and execution metadata');
+    const initial = cell.initial;
+    if (!initial || typeof initial !== 'object' || Array.isArray(initial) ||
+        initial.kind !== 'map-initial' || Object.keys(initial).length !== 1) {
+      fail('Map cells require the empty-map constructor initial');
+    }
+  });
+  return cells;
 }
 
 function wireTable(circuit) {
@@ -223,9 +229,12 @@ function circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args }) {
     }
   }
   const ledgerMaps = [...wires.values()].filter((w) => w?.type === MAP_COMPACT && w?.role === 'ledger');
-  if (ledgerMaps.length !== 1) fail('Map shape is outside the enrolled subset');
-  if (ledgerMaps[0]?.descriptor !== mapId) fail('Inconsistent ABI and execution metadata');
-  const ledgerId = ledgerMaps[0].id;
+  if (ledgerMaps.length !== 1 && ledgerMaps.length !== 2) fail('Map shape is outside the enrolled subset');
+  if (ledgerMaps.some((row) => row.descriptor !== mapId)) fail('Inconsistent ABI and execution metadata');
+  const selected = ledgerMaps.filter((row) => row.name === cell.compactName);
+  if (selected.length !== 1 || (cell.index === 0 && ledgerMaps.length === 1 &&
+      selected[0] !== ledgerMaps[0])) fail('Map ledger wire mismatch');
+  const ledgerId = selected[0].id;
   const publicInputs = circuit?.publicInputs;
   if (!Array.isArray(publicInputs)) fail('Unsupported execution step');
   if (circuit?.returnType !== MAP_VALUE_COMPACT) fail('Map shape is outside the enrolled subset');
@@ -286,7 +295,7 @@ function circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args }) {
         break;
       }
       case 'query-map-read': {
-        if (step.cell !== MAP_CELL || step.descriptor !== cell.descriptor) {
+        if (step.cell !== cell.index || step.descriptor !== cell.descriptor) {
           fail('Unknown ledger cell');
         }
         if (wireTypeOf(wires, step.keyWire) !== MAP_KEY_COMPACT) fail('Unsupported map key wire');
@@ -299,7 +308,7 @@ function circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args }) {
         break;
       }
       case 'query-map-insert': {
-        if (step.cell !== MAP_CELL || step.descriptor !== cell.descriptor) {
+        if (step.cell !== cell.index || step.descriptor !== cell.descriptor) {
           fail('Unknown ledger cell');
         }
         if (wireTypeOf(wires, step.keyWire) !== MAP_KEY_COMPACT) fail('Unsupported map key wire');
@@ -676,6 +685,132 @@ function circuitTransferShape({ circuit, cell, mapId, keyId, valueId, args }) {
   return 'transfer-present-read';
 }
 
+function circuitCrossCellTransferShape({ circuit, mapId, keyId, valueId, args }) {
+  const wires = wireTable(circuit);
+  const type = (id) => wireTypeOf(wires, id);
+  const inputs = circuit?.publicInputs;
+  if (!Array.isArray(inputs) || inputs.length !== 2 || !Array.isArray(args) || args.length !== 2 ||
+      args[0]?.compactType !== MAP_KEY_COMPACT || args[1]?.compactType !== MAP_VALUE_COMPACT ||
+      circuit.returnType !== MAP_VALUE_COMPACT || circuit.returnDescriptor !== valueId) {
+    fail('Cross-cell transfer arguments/return mismatch');
+  }
+  inputs.forEach((input, index) => {
+    const expected = index === 0 ? MAP_KEY_COMPACT : MAP_VALUE_COMPACT;
+    if (input?.descriptor !== (index === 0 ? keyId : valueId) || type(input.wire) !== expected ||
+        wires.get(input.wire)?.role !== 'public-input') fail('Cross-cell public input mismatch');
+  });
+  const [key, amount] = inputs.map((input) => input.wire);
+  for (const wire of wires.values()) {
+    if (![MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT].includes(wire?.type) ||
+        (wire?.type === MAP_COMPACT && wire.constant != null)) {
+      fail('Cross-cell transfer wire width mismatch');
+    }
+  }
+  const body = circuit?.body;
+  if (!Array.isArray(body) || !body.length) fail('Cross-cell transfer body missing');
+  const defined = new Set([...wires.values()]
+    .filter((wire) => wire?.role === 'public-input' || wire?.role === 'ledger' || wire?.constant != null)
+    .map((wire) => wire.id));
+  const aliases = new Map(), binaries = [], queries = [], returns = [];
+  const origin = (id) => {
+    const seen = new Set();
+    while (aliases.has(id)) {
+      if (seen.has(id)) fail('Cross-cell alias cycle');
+      seen.add(id); id = aliases.get(id);
+    }
+    return id;
+  };
+  const bound = (id) => {
+    if (!wires.has(id) || !defined.has(id)) fail('Cross-cell transfer reads an unbound wire');
+  };
+  const fresh = (id) => {
+    if (!wires.has(id) || defined.has(id)) fail('Cross-cell transfer rebinds a wire');
+    defined.add(id);
+  };
+  body.forEach((step, index) => {
+    switch (step?.step) {
+      case 'eval': {
+        const expr = step.expr;
+        if (expr?.kind === 'reference') {
+          bound(expr.wire);
+          if (type(expr.wire) !== type(step.into)) fail('Cross-cell reference width mismatch');
+          fresh(step.into); aliases.set(step.into, expr.wire);
+        } else if (expr?.kind === 'binary-op') {
+          const left = expr.left?.wire, right = expr.right?.wire;
+          bound(left); bound(right);
+          const op = expr.operatorKind ?? expr.operator;
+          if (!['subtract', '-', 'add', '+'].includes(op) || queries.length > 2 ||
+              type(step.into) !== MAP_VALUE_COMPACT || type(left) !== MAP_VALUE_COMPACT ||
+              type(right) !== MAP_VALUE_COMPACT) fail('Cross-cell arithmetic must precede writes');
+          fresh(step.into);
+          binaries.push({ output: step.into, left: origin(left), right: origin(right), op, index });
+        } else fail('Cross-cell transfer expression unsupported');
+        break;
+      }
+      case 'assign':
+        bound(step.valueWire);
+        if (type(step.targetWire) !== type(step.valueWire) ||
+            type(step.targetWire) === MAP_COMPACT || step.disclosure !== false) {
+          fail('Cross-cell local assignment mismatch');
+        }
+        fresh(step.targetWire); aliases.set(step.targetWire, step.valueWire); break;
+      case 'query-map-read':
+      case 'query-map-insert': {
+        if (![0, 1].includes(step.cell) || step.descriptor !== mapId) {
+          fail('Cross-cell query cell/descriptor mismatch');
+        }
+        bound(step.keyWire);
+        if (type(step.keyWire) !== MAP_KEY_COMPACT || origin(step.keyWire) !== key) {
+          fail('Cross-cell query key must be the public key');
+        }
+        if (step.step === 'query-map-read') {
+          if (type(step.into) !== MAP_VALUE_COMPACT) fail('Cross-cell read width mismatch');
+          fresh(step.into);
+        } else {
+          bound(step.valueWire);
+          if (type(step.valueWire) !== MAP_VALUE_COMPACT || step.disclosure !== true) {
+            fail('Cross-cell writes require disclosed Uint64 values');
+          }
+          const operation = step.cell === 0 ? 'subtract' : 'add';
+          const m = step.mapWrite;
+          if (m?.operation !== operation || m.sourceOperation !== operation ||
+              m.operationSemantics !== 'read-modify-write' || m.readModifyWrite !== true ||
+              m.readModifyOperator !== (step.cell === 0 ? '-' : '+')) {
+            fail('Cross-cell mapWrite metadata mismatch');
+          }
+        }
+        queries.push({ step, index, value: step.step === 'query-map-read' ? step.into : origin(step.valueWire) });
+        break;
+      }
+      case 'return':
+        bound(step.wire); returns.push({ step, index }); break;
+      default: fail('Cross-cell transfer contains an unsupported execution step');
+    }
+  });
+  if (queries.length !== 5 || binaries.length !== 2 || returns.length !== 1 ||
+      returns[0].index !== body.length - 1) fail('Cross-cell graph incomplete');
+  const [old0, old1, write0, write1, post1] = queries;
+  if (old0.step.step !== 'query-map-read' || old0.step.cell !== 0 ||
+      old1.step.step !== 'query-map-read' || old1.step.cell !== 1 ||
+      write0.step.step !== 'query-map-insert' || write0.step.cell !== 0 ||
+      write1.step.step !== 'query-map-insert' || write1.step.cell !== 1 ||
+      post1.step.step !== 'query-map-read' || post1.step.cell !== 1) {
+    fail('Cross-cell query order mismatch');
+  }
+  const subtract = binaries.find((row) => ['subtract', '-'].includes(row.op));
+  const add = binaries.find((row) => ['add', '+'].includes(row.op));
+  if (!subtract || !add || subtract.output !== write0.value || add.output !== write1.value ||
+      subtract.left !== old0.value || add.left !== old1.value ||
+      subtract.right !== amount || add.right !== amount ||
+      subtract.index >= write0.index || add.index >= write0.index ||
+      origin(returns[0].step.wire) !== post1.value) {
+    fail('Cross-cell writes require preflight old-value arithmetic and target post-read');
+  }
+  checkTranscriptOrder({ circuit, body, publicInputs: inputs,
+    reads: [old0, old1, post1], inserts: [write0, write1], returns });
+  return 'cross-cell-transfer-present-read';
+}
+
 function circuitGuardedRmwShape({ circuit, cell, mapId, keyId, valueId, args, descriptors }) {
   const body = circuit?.body;
   if (!Array.isArray(body)) fail('Guarded RMW body missing');
@@ -879,17 +1014,20 @@ export function deriveMapCapability({ abi, exec } = {}) {
       dcell.bits !== 8 || dcell.max !== '255') {
     fail('Map shape is outside the enrolled subset');
   }
-  const cell = checkCells(cells, { mapId });
+  const crossCell = cells.length === 2;
+  if (crossCell && (hasGuard || !hasTransfer)) fail('Cross-cell transfer bundle mismatch');
+  const checkedCells = checkCells(cells, { mapId, count: crossCell ? 2 : 1 });
   const ledgerRows = storage.filter((row) => row?.storage === 'ledger');
-  if (ledgerRows.length !== 1) fail('Map shape is outside the enrolled subset');
-  const [mapRow] = ledgerRows;
-  checkMapStorageRow(mapRow);
-  if (mapRow.compactType !== MAP_COMPACT) fail('Inconsistent ABI and execution metadata');
-  if (mapRow.compactName !== cell.compactName || mapRow.sourceName !== cell.name) {
-    fail('Inconsistent ABI and execution metadata');
-  }
+  if (ledgerRows.length !== checkedCells.length) fail('Map shape is outside the enrolled subset');
+  ledgerRows.forEach((row, index) => {
+    checkMapStorageRow(row);
+    if (row.compactType !== MAP_COMPACT || row.compactName !== checkedCells[index].compactName ||
+        row.sourceName !== checkedCells[index].name) {
+      fail('Inconsistent ABI and execution metadata');
+    }
+  });
   for (const row of storage) {
-    if (row === mapRow) continue;
+    if (ledgerRows.includes(row)) continue;
     if (isMapStorageRow(row)) fail('Map shape is outside the enrolled subset');
     checkScalarWireRow(row);
   }
@@ -922,22 +1060,29 @@ export function deriveMapCapability({ abi, exec } = {}) {
     const rmw = circuit?.body?.some((step) =>
       step?.step === 'query-map-insert' && step?.mapWrite?.readModifyWrite === true);
     const transfer = circuit?.body?.filter((step) => step?.step === 'query-map-insert').length === 2;
-    const queryShape = guarded
-      ? circuitGuardedRmwShape({ circuit, cell, mapId, keyId, valueId, args, descriptors })
-      : transfer ? circuitTransferShape({ circuit, cell, mapId, keyId, valueId, args })
+    const helperCell = crossCell ? checkedCells[circuit?.body?.find((step) =>
+      step?.step === 'query-map-read' || step?.step === 'query-map-insert')?.cell] : checkedCells[0];
+    if (!helperCell) fail('Map query cell is outside the enrolled subset');
+    const queryShape = crossCell && transfer
+      ? circuitCrossCellTransferShape({ circuit, mapId, keyId, valueId, args })
+      : guarded
+      ? circuitGuardedRmwShape({ circuit, cell: helperCell, mapId, keyId, valueId, args, descriptors })
+      : transfer ? circuitTransferShape({ circuit, cell: helperCell, mapId, keyId, valueId, args })
       : rmw
         ? (hasGuard || hasTransfer ? fail('Mixed RMW bundle is outside the enrolled subset') :
-          circuitRmwShape({ circuit, cell, mapId, keyId, valueId, args }))
+          circuitRmwShape({ circuit, cell: helperCell, mapId, keyId, valueId, args }))
         : circuitQueryShape({ circuit: hasGuard ? { ...circuit, wires: circuit.wires.filter((wire) =>
             [MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT].includes(wire?.type)) } : circuit,
-          cell, mapId, keyId, valueId, args });
+          cell: helperCell, mapId, keyId, valueId, args });
     hasRmw ||= rmw;
-    return { compactName, queryShape };
+    return { compactName, queryShape: crossCell && !transfer
+      ? `cell${helperCell.index}-${queryShape}` : queryShape };
   });
   return {
-    id: hasGuard ? MAP_GUARDED_RMW_CAPABILITY_ID : hasTransfer ? MAP_TRANSFER_CAPABILITY_ID :
+    id: crossCell ? MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID :
+      hasGuard ? MAP_GUARDED_RMW_CAPABILITY_ID : hasTransfer ? MAP_TRANSFER_CAPABILITY_ID :
       hasRmw ? MAP_RMW_CAPABILITY_ID : MAP_CAPABILITY_ID,
-    cell: MAP_CELL,
+    ...(crossCell ? { cells: [0, 1] } : { cell: MAP_CELL }),
     keyWidth: MAP_KEY_WIDTH,
     valueWidth: MAP_VALUE_WIDTH,
     circuits: capabilityCircuits,
@@ -963,7 +1108,8 @@ export function assertManifestCapability({ manifest, capability }) {
   if (!claimed || typeof claimed !== 'object' || Array.isArray(claimed)) {
     fail('Conflicting map capability');
   }
-  const expectedKeys = ['cell', 'circuits', 'id', 'keyWidth', 'valueWidth'].sort();
+  const expectedKeys = [capability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID ? 'cells' : 'cell',
+    'circuits', 'id', 'keyWidth', 'valueWidth'].sort();
   if (JSON.stringify(Object.keys(claimed).sort()) !== JSON.stringify(expectedKeys)) {
     fail('Conflicting map capability');
   }

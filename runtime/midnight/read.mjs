@@ -3,7 +3,8 @@ import { checkedContract } from './describe.mjs';
 import { fail, withDeadline } from './config.mjs';
 import { createPublicDataProvider } from './wallet.mjs';
 import { encodeValue } from './values.mjs';
-import { encodeMapEntries, isMapStorageRow, mapReadsOptIn } from './map-capability.mjs';
+import { encodeMapEntries, isMapStorageRow, mapReadsOptIn,
+  MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID } from './map-capability.mjs';
 
 export function checkAddress(contractAddress) {
   if (typeof contractAddress !== 'string' || !/^[a-fA-F0-9]{64}$/.test(contractAddress)) fail('INPUT');
@@ -40,7 +41,8 @@ export async function read(options) {
   if (rows.some((row) => isMapStorageRow(row))) {
     if (!mapReadsOptIn({ env })) fail('INPUT');
     if (!loaded.mapCapability) fail('PACKAGE');
-    if (rows.filter((row) => isMapStorageRow(row)).length !== 1) fail('PACKAGE');
+    const count = loaded.mapCapability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID ? 2 : 1;
+    if (rows.filter((row) => isMapStorageRow(row)).length !== count) fail('PACKAGE');
   }
   const { contractState } = await publicContract({ ...options, loaded });
   const ledger = loaded.module.ledger(contractState.data);

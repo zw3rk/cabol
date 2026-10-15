@@ -6,7 +6,8 @@ import { decodeValue } from './values.mjs';
 import { checkedContract } from './describe.mjs';
 import { publicContract, checkAddress } from './read.mjs';
 import { isMapStorageRow, MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID,
-  MAP_GUARDED_RMW_CAPABILITY_ID, MAP_TRANSFER_CAPABILITY_ID } from './map-capability.mjs';
+  MAP_GUARDED_RMW_CAPABILITY_ID, MAP_TRANSFER_CAPABILITY_ID,
+  MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID } from './map-capability.mjs';
 import { fail, RuntimeError, readSecret, validateProfile, withDeadline } from './config.mjs';
 import { resolveDeployment, registerDeployment, cacheBundle } from './registry.mjs';
 import { createPrivateStore } from './private-state.mjs';
@@ -34,8 +35,11 @@ export function checkedCall({ loaded, entrypoint, arguments: supplied = [] }) {
 export function mapAbsencePreparationContext({ loaded, entry }) {
   const capability = loaded?.mapCapability;
   if (!capability || ![MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID,
-      MAP_GUARDED_RMW_CAPABILITY_ID, MAP_TRANSFER_CAPABILITY_ID].includes(capability.id) ||
-      capability.cell !== 0 || capability.keyWidth !== 32 || capability.valueWidth !== 8 ||
+      MAP_GUARDED_RMW_CAPABILITY_ID, MAP_TRANSFER_CAPABILITY_ID,
+      MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID].includes(capability.id) ||
+      (capability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID
+        ? JSON.stringify(capability.cells) !== '[0,1]' : capability.cell !== 0) ||
+      capability.keyWidth !== 32 || capability.valueWidth !== 8 ||
       !Array.isArray(capability.circuits) || capability.circuits.length === 0 ||
       !Array.isArray(loaded?.abi?.entries) || !loaded.abi.entries.includes(entry)) return null;
   const selected = capability.circuits.find((row) => row?.compactName === entry.compactName);
@@ -44,18 +48,24 @@ export function mapAbsencePreparationContext({ loaded, entry }) {
       ? ['present-read', 'credit-present-read', 'debit-present-read']
       : capability.id === MAP_GUARDED_RMW_CAPABILITY_ID
         ? ['present-read', 'guarded-credit-present-read', 'guarded-debit-present-read']
-        : ['present-read', 'transfer-present-read'];
+        : capability.id === MAP_TRANSFER_CAPABILITY_ID
+          ? ['present-read', 'transfer-present-read']
+          : ['cell0-present-read', 'cell1-present-read', 'cross-cell-transfer-present-read'];
   if (!admitted.includes(selected?.queryShape)) return null;
   const mapRows = Array.isArray(loaded.abi.storage) ? loaded.abi.storage.filter(isMapStorageRow) : [];
-  if (mapRows.length !== 1 || mapRows[0].storage !== 'ledger' ||
-      mapRows[0].compactType !== 'Map<Bytes<32>, Uint<64>>' ||
-      mapRows[0].mapBoundary?.key?.exactByteLength !== 32 ||
-      mapRows[0].mapBoundary?.value?.compactType !== 'Uint<64>') return null;
+  if (mapRows.length !== (capability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID ? 2 : 1) ||
+      mapRows.some((row) => row.storage !== 'ledger' ||
+        row.compactType !== 'Map<Bytes<32>, Uint<64>>' ||
+        row.mapBoundary?.key?.exactByteLength !== 32 ||
+        row.mapBoundary?.value?.compactType !== 'Uint<64>')) return null;
   return Object.freeze({ kind: capability.id === MAP_CAPABILITY_ID
     ? 'c1-map-absence-read' : capability.id === MAP_RMW_CAPABILITY_ID
       ? 'c2-map-absence-read' : capability.id === MAP_GUARDED_RMW_CAPABILITY_ID
-        ? 'c3-map-absence-read' : 'c4-map-absence-read', capabilityId: capability.id,
-    cell: capability.cell, keyWidth: capability.keyWidth, valueWidth: capability.valueWidth,
+        ? 'c3-map-absence-read' : capability.id === MAP_TRANSFER_CAPABILITY_ID
+          ? 'c4-map-absence-read' : 'c5-map-absence-read', capabilityId: capability.id,
+    cell: capability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID
+      ? (selected.queryShape === 'cell0-present-read' ? 0 : 1) : capability.cell,
+    keyWidth: capability.keyWidth, valueWidth: capability.valueWidth,
     compactName: entry.compactName, queryShape: selected.queryShape });
 }
 

@@ -53,8 +53,13 @@ function mapAbsenceContext(context) {
   const c4 = context?.kind === 'c4-map-absence-read' &&
     context.capabilityId === 'c4-map-transfer-bytes32-uint64-v1' &&
     ['present-read', 'transfer-present-read'].includes(context.queryShape);
-  return (c1 || c2 || c3 || c4) &&
-    context.cell === 0 && context.keyWidth === 32 && context.valueWidth === 8 &&
+  const c5 = context?.kind === 'c5-map-absence-read' &&
+    context.capabilityId === 'c5-map-cross-cell-transfer-bytes32-uint64-v1' &&
+    ['cell0-present-read', 'cell1-present-read',
+      'cross-cell-transfer-present-read'].includes(context.queryShape);
+  return (c1 || c2 || c3 || c4 || c5) &&
+    (c5 ? [0, 1].includes(context.cell) : context.cell === 0) &&
+    context.keyWidth === 32 && context.valueWidth === 8 &&
     typeof context.compactName === 'string' && context.compactName.length > 0;
 }
 export async function localTransactionError(error, { preparing = false,

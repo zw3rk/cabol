@@ -5,6 +5,7 @@ let capability_id = "c1-map-bytes32-uint64-v1"
 let rmw_capability_id = "c2-map-rmw-bytes32-uint64-v1"
 let guarded_rmw_capability_id = "c3-map-guarded-rmw-bytes32-uint64-v1"
 let transfer_capability_id = "c4-map-transfer-bytes32-uint64-v1"
+let cross_cell_transfer_capability_id = "c5-map-cross-cell-transfer-bytes32-uint64-v1"
 let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
 let enrolled_map_key = "Bytes<32>"
 let enrolled_map_value = "Uint<64>"
@@ -67,25 +68,32 @@ let check_descriptors ?(guarded = false) ?(transfer = false) table =
       if ref_compact "value" <> enrolled_map_value then fail "Promoted map value width mismatch";
       mid)
 
-let check_cells ~exec ~map_desc_id =
+let check_cells ~count ~exec ~map_desc_id =
   let cells = ls "cells" exec in
-  if List.length cells <> 1 then fail "Promotion admits exactly one map cell";
-  let c = List.hd cells in
-  if nn "index" c <> 0 then fail "Promoted map cell must be index 0";
-  if ss "descriptor" c <> map_desc_id then fail "Promoted map cell descriptor mismatch";
-  (match get "initial" c with
-  | `Assoc [ ("kind", `String "map-initial") ] -> ()
-  | _ -> fail "Promoted map cell requires the empty-map constructor initial")
+  if List.length cells <> count then fail "Promotion has the wrong map cell count";
+  List.iteri (fun index c ->
+    if nn "index" c <> index then fail "Promoted map cell index mismatch";
+    if ss "descriptor" c <> map_desc_id then fail "Promoted map cell descriptor mismatch";
+    (match get "initial" c with
+    | `Assoc [ ("kind", `String "map-initial") ] -> ()
+    | _ -> fail "Promoted map cell requires the empty-map constructor initial")) cells;
+  let names = List.map (ss "name") cells in
+  if List.length (List.sort_uniq String.compare names) <> count then
+    fail "Promoted map cells must have distinct names"
 
-let check_abi ?(guarded = false) ~abi () =
+let check_abi ?(guarded = false) ?(count = 1) ~abi () =
   let decl =
     match opt "declarationAbi" abi with Some j -> j | None -> fail "Missing declarationAbi"
   in
   let storage = (try ls "storage" decl with Narrow _ -> fail "Missing ledger storage") in
   let ledger = List.filter (fun j -> (try ss "storage" j = "ledger" with Narrow _ -> false)) storage in
-  if List.length ledger <> 1 then fail "Promotion admits exactly one ledger cell";
-  if ss "compactType" (List.hd ledger) <> enrolled_map_compact
-  then fail "Promoted ledger cell is not the enrolled map type";
+  if List.length ledger <> count then fail "Promotion has the wrong ledger cell count";
+  List.iter (fun row ->
+    if ss "compactType" row <> enrolled_map_compact then
+      fail "Promoted ledger cell is not the enrolled map type") ledger;
+  let ledger_names = List.map (ss "sourceName") ledger in
+  if List.length (List.sort_uniq String.compare ledger_names) <> count then
+    fail "Promoted ledger cells must have distinct names";
   let callbacks = (try ls "witnessCallbacks" decl with Narrow _ -> fail "Missing witness callbacks") in
   if guarded then (
     match callbacks with
@@ -178,7 +186,7 @@ let check_transcript_order ~circuit ~public_inputs ~queries =
         then fail "Transcript return order mismatch"))
     actual
 
-let classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
+let classify_circuit ~cell_index ~exec_table ~map_desc_id ~uint64_desc ~circuit =
   let wtable = wire_table circuit in
   List.iter
     (fun (_, t, _, _) ->
@@ -243,7 +251,7 @@ let classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
           alias_map := (into, src) :: !alias_map
       | "query-map-insert" | "query-map-read" as kind ->
           let cell = nn "cell" step in
-          if cell <> 0 then fail "Promoted map cell must be index 0";
+          if cell <> cell_index then fail "Promoted map cell index mismatch";
           if ss "descriptor" step <> map_desc_id then fail "Promoted map descriptor mismatch";
           let key = ss "keyWire" step in
           if wire_type wtable key <> enrolled_map_key then fail "Promoted map key width mismatch";
@@ -619,6 +627,125 @@ let classify_transfer_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
     ~queries:(List.map (fun (kind, _, _, index) -> kind, 0, index) !queries);
   "transfer-present-read"
 
+(* C5 moves one checked amount between two distinct map cells at the same
+   public key. Both old values and both arithmetic results precede any write. *)
+let classify_cross_cell_transfer ~exec_table ~map_desc_id ~uint64_desc ~circuit =
+  let wires = wire_table circuit in
+  let typ = wire_type wires in
+  let inputs = ls "publicInputs" circuit in
+  let input_wires = List.map (fun p -> ss "wire" p, ss "descriptor" p) inputs in
+  if public_input_types ~exec_table circuit <> [enrolled_map_key; enrolled_map_value]
+     || ss "returnType" circuit <> enrolled_map_value
+     || ss "returnDescriptor" circuit <> uint64_desc
+  then fail "Cross-cell transfer requires a public key, Uint64 amount and Uint64 return";
+  let _, map_desc = find_descriptor exec_table map_desc_id in
+  let key_desc = ss "descriptor" (get "key" map_desc) in
+  let key, amount = match inputs with
+    | [key; amount] when ss "descriptor" key = key_desc
+        && ss "descriptor" amount = uint64_desc ->
+          ss "wire" key, ss "wire" amount
+    | _ -> fail "Cross-cell transfer argument descriptors mismatch" in
+  List.iter (fun (_, t, _, _) ->
+    if not (List.mem t [enrolled_map_key; enrolled_map_value; enrolled_map_compact])
+    then fail "Cross-cell transfer wire width is outside the enrolled subset") wires;
+  let defined = ref [] and aliases = ref [] and binaries = ref []
+  and queries = ref [] and returns = ref [] in
+  List.iter (fun (id, _, role, raw) ->
+    if role = Some "public-input" || role = Some "ledger"
+       || (match opt "constant" raw with None | Some `Null -> false | Some _ -> true)
+    then defined := id :: !defined) wires;
+  let root id = resolve_alias !aliases id in
+  let bound id =
+    ignore (typ id);
+    if not (List.mem id !defined) then fail "Cross-cell transfer reads an unbound wire" in
+  let fresh id =
+    ignore (typ id);
+    if List.mem id !defined then fail "Cross-cell transfer rebinds a defined wire";
+    defined := id :: !defined in
+  let body = ls "body" circuit in
+  List.iteri (fun index step ->
+    match ss "step" step with
+    | "eval" ->
+      let output = ss "into" step and expr = get "expr" step in
+      (match ss "kind" expr with
+      | "reference" ->
+        let source = ss "wire" expr in
+        bound source;
+        if typ output <> typ source then fail "Cross-cell reference width mismatch";
+        fresh output; aliases := (output, source) :: !aliases
+      | "binary-op" ->
+        let left = ss "wire" (get "left" expr)
+        and right = ss "wire" (get "right" expr) in
+        bound left; bound right;
+        let op = match opt "operatorKind" expr with
+          | Some (`String value) -> value | _ -> ss "operator" expr in
+        if not (List.mem op ["subtract"; "-"; "add"; "+"])
+           || List.length !queries > 2 || typ output <> enrolled_map_value
+           || typ left <> enrolled_map_value || typ right <> enrolled_map_value
+        then fail "Cross-cell arithmetic must precede both writes";
+        fresh output; binaries := (output, root left, root right, op, index) :: !binaries
+      | _ -> fail "Cross-cell transfer admits only copies and checked arithmetic")
+    | "assign" ->
+      let target = ss "targetWire" step and value = ss "valueWire" step in
+      bound value;
+      if typ target <> typ value || typ target = enrolled_map_compact
+         || get "disclosure" step <> `Bool false
+      then fail "Cross-cell local assignment mismatch";
+      fresh target; aliases := (target, value) :: !aliases
+    | "query-map-read" | "query-map-insert" as kind ->
+      let cell = nn "cell" step in
+      if not (List.mem cell [0; 1]) || ss "descriptor" step <> map_desc_id
+      then fail "Cross-cell map cell/descriptor mismatch";
+      let key_wire = ss "keyWire" step in
+      bound key_wire;
+      if typ key_wire <> enrolled_map_key || root key_wire <> key
+      then fail "Cross-cell query key must be the public key";
+      if kind = "query-map-read" then (
+        let output = ss "into" step in
+        if typ output <> enrolled_map_value then fail "Cross-cell read width mismatch";
+        fresh output;
+        queries := !queries @ [(kind, cell, output, index)])
+      else (
+        let value = ss "valueWire" step in
+        bound value;
+        if typ value <> enrolled_map_value || get "disclosure" step <> `Bool true
+        then fail "Cross-cell writes require disclosed Uint64 values";
+        let meta = get "mapWrite" step in
+        let op = ss "operation" meta in
+        if (cell = 0 && op <> "subtract") || (cell = 1 && op <> "add")
+           || ss "sourceOperation" meta <> op
+           || ss "operationSemantics" meta <> "read-modify-write"
+           || get "readModifyWrite" meta <> `Bool true
+           || ss "readModifyOperator" meta <> (if cell = 0 then "-" else "+")
+        then fail "Cross-cell mapWrite metadata mismatch";
+        queries := !queries @ [(kind, cell, root value, index)])
+    | "return" ->
+      let returned = ss "wire" step in
+      bound returned; returns := (index, root returned) :: !returns
+    | _ -> fail "Cross-cell transfer contains an unsupported step") body;
+  let old0, old1, new0, new1, post, first_write = match !queries with
+    | [("query-map-read", 0, old0, _);
+       ("query-map-read", 1, old1, _);
+       ("query-map-insert", 0, new0, first_write);
+       ("query-map-insert", 1, new1, _);
+       ("query-map-read", 1, post, _)] -> old0, old1, new0, new1, post, first_write
+    | _ -> fail "Cross-cell transfer requires two preflight reads, two ordered writes and target post-read" in
+  (match !binaries with
+  | [(add_out, add_left, add_right, add_op, add_index);
+     (sub_out, sub_left, sub_right, sub_op, sub_index)]
+    when add_out = new1 && sub_out = new0
+      && add_left = old1 && add_right = amount
+      && sub_left = old0 && sub_right = amount
+      && List.mem add_op ["add"; "+"] && List.mem sub_op ["subtract"; "-"]
+      && add_index < first_write && sub_index < first_write -> ()
+  | _ -> fail "Cross-cell writes must use preflight old-value arithmetic");
+  (match !returns with
+  | [(index, result)] when index = List.length body - 1 && result = post -> ()
+  | _ -> fail "Cross-cell transfer must return the target post-read");
+  check_transcript_order ~circuit ~public_inputs:input_wires
+    ~queries:(List.map (fun (kind, cell, _, index) -> kind, cell, index) !queries);
+  "cross-cell-transfer-present-read"
+
 (* C3 checks the complete witness/hash/guard lineage before reusing the C2
    arithmetic and map-state check on the suffix. Projecting the suffix is safe
    only after the prefix and its transcript event have been checked: no prefix
@@ -796,7 +923,7 @@ let narrow_capability ~abi ~exec =
     | Some (id, _, _) -> id
     | None -> fail "Promoted map value width mismatch"
   in
-  check_cells ~exec ~map_desc_id;
+  check_cells ~count:1 ~exec ~map_desc_id;
   check_abi ~abi ();
   let circuits = ls "circuits" exec in
   if circuits = [] then fail "Promotion admits at least one map circuit";
@@ -804,7 +931,7 @@ let narrow_capability ~abi ~exec =
     List.map
       (fun circuit ->
         let compact = ss "compactName" circuit in
-        let shape = classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit in
+        let shape = classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit in
         `Assoc [ ("compactName", `String compact); ("queryShape", `String shape) ])
       circuits
   in
@@ -824,7 +951,7 @@ let narrow_rmw_capability ~abi ~exec =
     match List.find_opt (fun (_, c, _) -> c = enrolled_map_value) exec_table with
     | Some (id, _, _) -> id
     | None -> fail "RMW value descriptor missing" in
-  check_cells ~exec ~map_desc_id;
+  check_cells ~count:1 ~exec ~map_desc_id;
   check_abi ~abi ();
   let circuits = ls "circuits" exec in
   if circuits = [] then fail "RMW bundle has no circuits";
@@ -839,7 +966,7 @@ let narrow_rmw_capability ~abi ~exec =
     let shape = if rmw then (
       has_rmw := true;
       classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit)
-      else classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit in
+      else classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit in
     `Assoc ["compactName", `String compact; "queryShape", `String shape]) circuits in
   if not !has_rmw then fail "RMW capability requires an RMW entry";
   `Assoc [
@@ -857,7 +984,7 @@ let narrow_guarded_rmw_capability ~abi ~exec =
     match List.find_opt (fun (_, compact, _) -> compact = enrolled_map_value) exec_table with
     | Some (id, _, _) -> id
     | None -> fail "Guarded RMW value descriptor missing" in
-  check_cells ~exec ~map_desc_id;
+  check_cells ~count:1 ~exec ~map_desc_id;
   check_abi ~guarded:true ~abi ();
   let circuits = ls "circuits" exec in
   if circuits = [] then fail "Guarded RMW bundle has no circuits";
@@ -875,7 +1002,7 @@ let narrow_guarded_rmw_capability ~abi ~exec =
             [enrolled_map_key; enrolled_map_value; enrolled_map_compact]) in
         let projected = `Assoc (("wires", `List visible_wires)
           :: List.remove_assoc "wires" (obj circuit)) in
-        classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected) in
+        classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected) in
     `Assoc ["compactName", `String compact; "queryShape", `String shape]) circuits in
   if not !guarded then fail "Guarded RMW capability requires a guarded entry";
   `Assoc [
@@ -893,7 +1020,7 @@ let narrow_transfer_capability ~abi ~exec =
     match List.find_opt (fun (_, compact, _) -> compact = enrolled_map_value) exec_table with
     | Some (id, _, _) -> id
     | None -> fail "Transfer value descriptor missing" in
-  check_cells ~exec ~map_desc_id;
+  check_cells ~count:1 ~exec ~map_desc_id;
   check_abi ~abi ();
   let transfer = ref false in
   let rows = List.map (fun circuit ->
@@ -904,7 +1031,7 @@ let narrow_transfer_capability ~abi ~exec =
       transfer := true;
       classify_transfer_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit)
       else if inserts <= 1 then
-        classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit
+        classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit
       else fail "Transfer capability has too many map writes" in
     `Assoc ["compactName", `String (ss "compactName" circuit);
             "queryShape", `String shape]) (ls "circuits" exec) in
@@ -912,6 +1039,45 @@ let narrow_transfer_capability ~abi ~exec =
   `Assoc [
     "id", `String transfer_capability_id;
     "cell", `Int 0;
+    "keyWidth", `Int 32;
+    "valueWidth", `Int 8;
+    "circuits", `List rows;
+  ]
+
+let narrow_cross_cell_transfer_capability ~abi ~exec =
+  let exec_table = descriptor_table exec in
+  let map_desc_id = check_descriptors ~transfer:true exec_table in
+  let uint64_desc =
+    match List.find_opt (fun (_, compact, _) -> compact = enrolled_map_value) exec_table with
+    | Some (id, _, _) -> id
+    | None -> fail "Cross-cell value descriptor missing" in
+  check_cells ~count:2 ~exec ~map_desc_id;
+  check_abi ~count:2 ~abi ();
+  let transfer = ref false in
+  let rows = List.map (fun circuit ->
+    let body = ls "body" circuit in
+    let inserts = List.filter (fun step -> ss "step" step = "query-map-insert") body in
+    let shape = match inserts with
+      | [_; _] ->
+          transfer := true;
+          classify_cross_cell_transfer ~exec_table ~map_desc_id ~uint64_desc ~circuit
+      | [] | [_] ->
+          let queries = List.filter (fun step ->
+            List.mem (ss "step" step) ["query-map-read"; "query-map-insert"]) body in
+          let cell_index = match queries with
+            | first :: _ -> nn "cell" first
+            | [] -> fail "Cross-cell helper circuit has no map query" in
+          if not (List.mem cell_index [0; 1]) then fail "Cross-cell helper cell mismatch";
+          let shape = classify_circuit ~cell_index ~exec_table ~map_desc_id
+            ~uint64_desc ~circuit in
+          Printf.sprintf "cell%d-%s" cell_index shape
+      | _ -> fail "Cross-cell capability has too many writes" in
+    `Assoc ["compactName", `String (ss "compactName" circuit);
+            "queryShape", `String shape]) (ls "circuits" exec) in
+  if not !transfer then fail "Cross-cell capability requires a transfer entry";
+  `Assoc [
+    "id", `String cross_cell_transfer_capability_id;
+    "cells", `List [`Int 0; `Int 1];
     "keyWidth", `Int 32;
     "valueWidth", `Int 8;
     "circuits", `List rows;
@@ -935,7 +1101,10 @@ let validate_for_product ~abi ~exec =
         | Error _ -> (match rmw_result with
           | Ok circuits -> Some (circuits,
               if has_witness then narrow_guarded_rmw_capability
-              else if has_transfer then narrow_transfer_capability
+              else if has_transfer then (
+                if List.length (ls "cells" exec) = 2 then
+                  narrow_cross_cell_transfer_capability
+                else narrow_transfer_capability)
               else narrow_rmw_capability)
           | Error _ -> None) in
       match selected with
