@@ -15,6 +15,99 @@ SDK routes and native proofs. CABOL's installed map completes the shared
 local-devnet deployment/readback vertical; the latest public-Preprod map cycle
 remains open. The existing Cardano CPS-to-UPLC route remains the Cardano route.
 
+## Next-session handoff (2026-10-15)
+
+The bounded offline native composition batch is complete on
+`midnight/native-composition-20261015` in
+`/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015`.
+Implementation, proof captures, fixes and final Astra review are committed
+through `a687dd5128e010f60724ccaf8d5373e8f8152c56`; the last commit adds this
+handoff. The original checkout/default branch and the earlier `f281527bd`
+handoff branch were preserved. Nothing was pushed or deployed.
+
+| Qualified native slice | Languages | Native verifications in canonical reports |
+| --- | --- | ---: |
+| C2 full-Uint64 map credit/debit | All five | 65 |
+| C3 witness/hash ownership guard plus map debit | All five | 15 |
+| C4 atomic transfer between two keys in one map | All five | 55 |
+| C5 atomic same-key transfer between two maps | All five | 75 |
+| C6 fixed two-element Uint64 public vector, static indexes, scalar state/results | CABOL | 9 |
+
+These are 219 actual native contract verifications, including alternate-amount
+proofs where applicable. A separate four-call C2 run also passes the unmodified
+installed public `--prove` route with encrypted local evidence. Repeated probes
+and earlier diagnostic runs are not added to the table. The native verifier
+checks the actual SDK transaction and reference ledger state with the official
+`proof-verifying` feature enabled. The pinned SDK WASM alone omits contract proof
+checking; its strictness flag is not a substitute.
+
+Luna authors worked in separate frontend/substrate worktrees; Sol supervised
+and checked artifact preservation; Astra reviewed consequential source/runtime
+semantics and genuine proof evidence. The final verbatim review is
+[`astra-final.txt`](critical-review/midnight-native-composition-2026-10-15/astra-final.txt).
+F1–F5 are closed. It accepts this bounded result and does not claim whole-tree or
+chain readiness. Exact C2–C6 reports and build identities are in that directory.
+
+Relevant integrated checks pass:
+
+- `make test-midnight-family-ocaml MIDNIGHT_TEST_TIMEOUT_SECONDS=300`: all family
+  checks, existing syntax/compatibility checks, 25 public C1–C5 routes and scoped
+  privacy-shadow rejection probes.
+- `MIDNIGHT_RUNTIME_OUTPUT=/nix/store/jc3jbjglphg7kr47mdfnd3pzc7qjn9ms-cabol-midnight-runtime-1.0.0 make test-midnight-product-node`:
+  233 pass, no skips.
+- `make test-midnight-map-transcripts MIDNIGHT_BUILD_TIMEOUT_SECONDS=240 MIDNIGHT_TEST_TIMEOUT_SECONDS=180`:
+  four binding tests and two builder controls pass.
+- The 28 selected backend map/vector/package/serializer/transcript rows pass:
+  27 executed and one legacy executor test skipped because its expected
+  `build/midnight-direct/executor/node_modules` directory is absent. Actual
+  installed-SDK execution is covered by the native scenarios above. The exact
+  selection was top-level indexes
+  `152,153,154,253,254,255,257,258,259,264,276,288,323,324,327,614,615,617,618,620,621`
+  from this binary's `-list-test`, passed together with repeated `-only-test`
+  arguments and `-runner sequential`, under a 240-second bound.
+
+The broad backend sweep was interrupted and is not green. Two loop-wire
+assertions reproduce identically after rebuilding the exact prior `f281527bd`
+handoff; their root cause remains unassigned. They are recorded in
+[`GAPS.md`](GAPS.md#2026-10-15-midnight-loop-wire-assertions--preexisting-at-the-prior-handoff-open).
+Three affected RMW tests now pin the narrower actual rejection diagnostic while
+retaining readiness-false and independent fail-closed assertions.
+
+Docker and chain/indexer services were not started. The owned proof server was
+gracefully stopped at 09:50 UTC; port 16303 was checked closed, and no Docker
+backend was observed. No wallet seed or Blockfrost token was needed. Keep the
+prover worktree: the private profile pins the native verifier binary there.
+The immutable SDK runtime root is
+`/nix/store/jc3jbjglphg7kr47mdfnd3pzc7qjn9ms-cabol-midnight-runtime-1.0.0/share/cabol/midnight`.
+Private raw transactions, witnesses and logs remain outside Git under
+`/Users/angerman/.local/share/cabol-midnight-native-composition-20261015`.
+
+For another offline run, start the already built proof server from
+`/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015` with a bound:
+
+```sh
+timeout --kill-after=15s 1800 build/midnight-proof-server/target/debug/midnight-proof-server \
+  --port 16303 --num-workers 1 --job-capacity 1 --job-timeout 240 --no-fetch-params
+```
+
+The official service binds `0.0.0.0`; these tests use its loopback endpoint.
+Use the existing private `profile.json` and pinned verifier, a fresh private run
+directory, and `make test-midnight-composition-family-native` for C3–C5 across
+all five languages. Its Python driver supports repeated `--case`/`--language`
+selectors for focused replay. C2 uses `test-midnight-composition-native`; C6 uses
+`test-midnight-vector-native`. [USAGE.md](../USAGE.md) lists path variables.
+
+Next choices remain distinct. First inspect Kalxas's current adapter and execution
+evidence before selecting a public-chain provider or restarting Docker. Public
+Preprod/mainnet work still needs provider/SDK qualification, wallet readiness
+and an actual chain deployment/call/readback cycle. The offline compiler work
+can continue independently: extend the bounded vector seam idiomatically to
+other frontends, then consider broader records/collections. General vector
+storage, witnesses, results, dynamic indexes, direct vector-element returns and
+scalar read-after-write returns remain outside C6. Shared C3 private/public
+rendered-name collisions still reject; alias expansion needs a separate naming
+slice. Preserve the exact C1–C5 opt-in capability boundaries.
+
 ## Active native composition work (2026-10-15)
 
 The user resumed implementation after the handoff below, requesting maximal
@@ -63,10 +156,12 @@ readback is 171200. The exact report is `c3-cabol.json` in the review directory.
 AdaBasic, PasCard, Karda and CardaLog also pass the same three-proof scenario
 and all four refusal controls, fifteen native verifications across the family
 in total. Their verbatim captures and source/package bindings are indexed by
-`c3-family-runs.json`. Astra's integrated review then found a distinct admission
-defect: a privacy-local name can collide with a public amount parameter while
-the projected map still binds that name to the public argument. Scoped collision
-rejection and regression probes are being repaired before final acceptance.
+`c3-family-runs.json`. Astra's integrated review found and verified repairs for
+privacy locals shadowing public arguments in AdaBasic, PasCard and Karda.
+Public C1–C5 routing now distinguishes genuine privacy from ordinary disclosed
+map writes. CardaLog's explicit `local(...)` and `argument(...)` namespaces are
+distinct; its shared C3 boundary still requires distinct rendered private/public
+names, so general alias reuse remains outside the supported subset.
 The normal public `--prove` runtime
 now invokes the pinned native verifier before attestation. An unmodified
 installed runtime and the integrated CLI pass the four-call C2 scenario, with
@@ -76,9 +171,10 @@ SDK's password policy; no wallet seed was used. The exact attestation and run
 receipt are in the review directory above.
 
 C4's atomic two-key transfer now passes ten accepted SDK state-cycle calls and
-one alternative-amount proof, all eleven verified by the official native
-ledger. Eight pre-proof refusals, full-width Uint64 transfer, swapped-proof
-`InvalidProof`, stale-state refusal and readback pass; see `c4-cabol.json`.
+one alternative-amount proof in each of the five languages, fifty-five actual
+native verifications total. Eight pre-proof refusals, full-width Uint64 transfer,
+swapped-proof `InvalidProof`, stale-state refusal and readback pass; see the
+five `c4-*.json` reports.
 Source review fixed guard/write key identity binding. Astra also found an
 internal preflight range-check ordering defect. Its repair is confirmed by a
 real SDK query spy: the old executor made two reads and one insert before
@@ -87,15 +183,19 @@ The public wrapper already withheld caller context on failure, so external
 state corruption was not established by that defect.
 
 C5 two-cell transfer now passes fourteen accepted SDK state-cycle calls and
-one alternative-amount proof, all fifteen verified by the official native
-ledger. It uses the same public key across `BALANCES` and `RESERVES`; missing
+one alternative-amount proof per language, seventy-five actual native
+verifications across the family. It uses the same public key across source and
+target maps (`BALANCES` and `RESERVES` in CABOL); missing
 source/target (including zero amounts), underflow and overflow refuse before
 proving. The actual overflow query spy observes two reads and zero inserts.
 Full-width transfer, both-cell readback, swapped-proof `InvalidProof` and
-stale-state refusal pass; see `c5-cabol.json`. Its initial one-map ABI limit is
+stale-state refusal pass; see the five `c5-*.json` reports. Its initial one-map ABI limit is
 repaired only for the exact graph-derived C5 capability; standalone two-map
-ABI input remains refused. Transfer frontend expansion is active in isolated
-AdaBasic/PasCard and Karda/CardaLog author worktrees.
+ABI input remains refused. Karda's stricter source declaration/selector checks
+preserve every byte of its qualified packages; the independent public compile
+comparison is `karda-admission-preservation.json`. CardaLog retains declarative
+set semantics for exact duplicate directives, rejects distinct extra effects
+and preserves call-grounded Horn facts.
 
 C6's first bounded-data slice passes nine genuine SDK/native proofs: a fixed
 two-element Uint64 public vector, either static index, scalar working values,
@@ -120,10 +220,11 @@ Docker and all Cardano/Midnight chain/indexer services remain off. A native,
 source-pinned official 8.0.3 proof server and feature-enabled native verifier
 are built for Apple Silicon. The owned proof service runs at localhost:16303
 with a bounded lifetime and one proving worker; it does not run a chain node,
-wallet or indexer. Remaining composition proofs and final integrated Astra review
-are pending. Use the same living document for the eventual completion handoff and actual evidence.
+wallet or indexer. The composition proofs, relevant integrated checks and
+Astra's closing review are complete; the service is now stopped. Start at the
+completion handoff above for continuation paths and evidence limits.
 
-## Next-session handoff (2026-10-15)
+## Prior handoff before offline composition (2026-10-15)
 
 **User direction:** continue Kalxas work separately now. When returning to this
 Midnight branch, first inspect Kalxas's then-current implementation and execution

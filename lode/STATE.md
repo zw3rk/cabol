@@ -172,7 +172,7 @@ proof-server 8.0.3 (20 proofs), with a renamed PasCard source adding two proofs.
 The installed CABOL C1 map completes a fresh local-devnet cycle with three
 confirmed transactions and actual indexer readback. Current installed
 Boolean checks and board/scalar offline/SDK/replay compatibility gates pass.
-Generic DATA, member source syntax and multiple-cell promotion remain future
+Generic DATA, member source syntax and unrestricted multiple-cell promotion remain future
 slices. The separate persistent self-hosted public-Preprod stack on
 `midnight/preprod-selfhost-20261014` passed startup/authenticated SQL and
 node/indexer genesis plus HTTP/WebSocket checks. On October 15 the user stopped
@@ -192,14 +192,17 @@ pinned build; these new results use the separately built official native
 ledger verifier with `proof-verifying` enabled. Independent historical Rust
 `vk.verify` results retain their original scope. The public `--prove` route
 also passes a four-call C2 cycle on the unmodified installed runtime, with
-encrypted evidence and actual native verification. CABOL C3 privacy/map passes
-three native proofs; CABOL C4 atomic transfer passes eleven, including an
-actual SDK preflight overflow probe with zero writes. CABOL C5 transfer between
-two ledger maps passes fifteen native proofs and the same zero-write overflow
-probe. The first bounded-vector CABOL slice passes nine native proofs, with
+encrypted evidence and actual native verification. C3 privacy/map passes
+fifteen native verifications across all five languages. C4 atomic transfer passes
+fifty-five, including actual SDK preflight overflow probes with zero writes.
+C5 transfer between two ledger maps passes seventy-five and the same zero-write
+overflow controls. The first bounded-vector CABOL slice passes nine native proofs, with
 fixed two-element Uint64 public inputs, static indexes and scalar state/results;
-malformed and sparse inputs refuse before proving. C3 family proof qualification
-and C4/C5 transfer frontend expansion are active.
+malformed and sparse inputs refuse before proving. Astra's final bounded review
+accepts the integrated batch with F1–F5 closed. Family and affected runtime/backend
+checks pass; two broader loop-wire assertions reproduce at the prior handoff and
+remain in GAPS.md. The final handoff, exact limits and replay commands are at the
+top of MIDNIGHT_NEXT.md. The owned proof server is stopped; Docker remains off.
 The local qualification indexer remains a distinct local-devnet service.
 All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,
