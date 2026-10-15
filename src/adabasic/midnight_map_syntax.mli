@@ -51,6 +51,7 @@ type program = {
   contract_name : name;
   target : name;
   ledger : ledger_decl;
+  additional_ledgers : ledger_decl list;
   consts : const_decl list;
   witnesses : witness_decl list;
   validators : validator list;

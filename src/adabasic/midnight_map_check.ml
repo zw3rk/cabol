@@ -80,6 +80,11 @@ type elaborated =
       statement : M.statement;
       stmt_span : Syntax.span;
     }
+  | E_guard of {
+      condition : A.expr;
+      message : string;
+      stmt_span : Syntax.span;
+    }
 
 let check_source_internal ~allow_composition_prelude ~filename ~source =
   match MS.parse ~filename source with
@@ -91,17 +96,19 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
       if normalized program.MS.target.MS.spelling <> "MIDNIGHTZKIRV1" then
         fail filename program.MS.target.MS.span "ABAS-MAP-TARGET"
           ("Unsupported Midnight target " ^ program.MS.target.MS.spelling);
-      (match program.MS.ledger.MS.ledger_type with
-       | MS.Map_type { key_type; value_type; _ } ->
-           if normalized key_type.MS.spelling <> "BYTES32" then
-             fail filename key_type.MS.span "ABAS-MAP-TYPE"
-               ("Map keys are BYTES32: " ^ key_type.MS.spelling);
-           if normalized value_type.MS.spelling <> "UINT64" then
-             fail filename value_type.MS.span "ABAS-MAP-TYPE"
-               ("Map values are UINT64: " ^ value_type.MS.spelling)
-       | MS.Other_type typ ->
-           fail filename typ.MS.span "ABAS-MAP-TYPE"
-             ("Map ledger cells are MAP<BYTES32, UINT64>: " ^ typ.MS.spelling));
+      let source_ledgers = program.MS.ledger :: program.MS.additional_ledgers in
+      List.iter (fun (ledger : MS.ledger_decl) ->
+        match ledger.MS.ledger_type with
+         | MS.Map_type { key_type; value_type; _ } ->
+             if normalized key_type.MS.spelling <> "BYTES32" then
+               fail filename key_type.MS.span "ABAS-MAP-TYPE"
+                 ("Map keys are BYTES32: " ^ key_type.MS.spelling);
+             if normalized value_type.MS.spelling <> "UINT64" then
+               fail filename value_type.MS.span "ABAS-MAP-TYPE"
+                 ("Map values are UINT64: " ^ value_type.MS.spelling)
+         | MS.Other_type typ ->
+             fail filename typ.MS.span "ABAS-MAP-TYPE"
+               ("Map ledger cells are MAP<BYTES32, UINT64>: " ^ typ.MS.spelling)) source_ledgers;
       let rec check_initial (expr : A.expr) =
         match expr.node with
         | A.Identifier { spelling; _ } when normalized spelling = "EMPTY-MAP" -> ()
@@ -109,7 +116,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
         | _ -> fail filename expr.span "ABAS-MAP-INITIALIZER"
             "Map INITIAL must be EMPTY-MAP: the C1 cell starts empty"
       in
-      check_initial program.MS.ledger.MS.initial;
+      List.iter (fun (ledger : MS.ledger_decl) -> check_initial ledger.MS.initial) source_ledgers;
       let next_ordinal = ref 0 in
       let fresh_id () =
         let ordinal = !next_ordinal in
@@ -119,15 +126,23 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
       (* Generic frontend metadata: no CABOL picture/usage synthesis.
          The full native Uint64 range survives because lowering keeps
          [None] metadata rather than narrowing to a host picture. *)
-      let map_id = fresh_id () in
-      let ledger_name = program.MS.ledger.MS.name.MS.spelling in
-      let map_decl : M.declaration = {
-        id = map_id; name = ledger_name; value_type = M.Map_bytes32_uint64;
-        storage = M.Public_ledger; initial_value = M.Empty_map;
-        source_metadata = None;
-        span = map_span filename program.MS.ledger.MS.span;
-      } in
-      let declarations : M.declaration list ref = ref [map_decl] in
+      let map_rows = List.map (fun (ledger : MS.ledger_decl) ->
+        let id = fresh_id () in
+        let declaration : M.declaration = {
+          id; name = ledger.MS.name.MS.spelling; value_type = M.Map_bytes32_uint64;
+          storage = M.Public_ledger; initial_value = M.Empty_map;
+          source_metadata = None; span = map_span filename ledger.MS.span;
+        } in
+        (ledger, id, declaration)) source_ledgers in
+      let map_id = match map_rows with (_, id, _) :: _ -> id | [] -> assert false in
+      let map_ids = List.map (fun (_, id, _) -> id) map_rows in
+      let ledger_names = List.map (fun ((ledger : MS.ledger_decl), _, _) -> ledger.MS.name.MS.spelling) map_rows in
+      let resolve_map_name name =
+        List.find_opt (fun ((ledger : MS.ledger_decl), _, _) -> normalized ledger.MS.name.MS.spelling = normalized name)
+          map_rows
+      in
+      let map_declarations = List.map (fun (_, _, declaration) -> declaration) map_rows in
+      let declarations : M.declaration list ref = ref (List.rev map_declarations) in
       let declare_argument (argument : MS.argument_decl) : M.declaration =
         let resolved = resolve_type filename argument.MS.value_type in
         let id = fresh_id () in
@@ -148,7 +163,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
          namespace (mirroring the privacy lane). Entry arguments are
          scoped per entry: the same spellings recur across entries with
          distinct IDs, while same-entry repeats refuse. *)
-      let contract_names : string list ref = ref [compact ledger_name] in
+      let contract_names : string list ref = ref (List.map compact ledger_names) in
       let check_contract_fresh name_span name what =
         if List.mem (compact name) !contract_names then
           fail filename name_span "ABAS-MAP-DUPLICATE-NAME"
@@ -211,18 +226,21 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
       let elaborate_statement scope (stmt : MS.statement) : elaborated =
         let span = map_span filename stmt.MS.span in
         match stmt.MS.node with
-        | MS.Dim _ | MS.Require_else_reject _ ->
+        | MS.Dim _ ->
             fail filename stmt.MS.span "ABAS-MAP-PRIVACY"
               "Privacy prelude statements are admitted only by the composed map/privacy checker"
+        | MS.Require_else_reject { condition; message } ->
+            E_guard { condition; message; stmt_span = stmt.MS.span }
         | MS.Write { cell; key; value; disclosed } ->
+            let cell_map_id = match resolve_map_name cell.MS.spelling with
+              | Some (_, id, _) -> id
+              | None -> fail filename cell.MS.span "ABAS-MAP-WRITE-TARGET"
+                  ("WRITE must target a declared map cell: " ^ cell.MS.spelling)
+            in
             if not disclosed then
               fail filename stmt.MS.span "ABAS-MAP-DISCLOSURE"
                 ("WRITE " ^ cell.MS.spelling
                  ^ " requires WITH DISCLOSURE: publication is always explicit");
-            if normalized cell.MS.spelling <> normalized ledger_name then
-              fail filename cell.MS.span "ABAS-MAP-WRITE-TARGET"
-                ("WRITE must target the declared map cell " ^ ledger_name
-                 ^ ": " ^ cell.MS.spelling);
             let key_expr, key_id = elaborate_key scope key in
             (match (strip value).A.node with
              | A.Identifier _ ->
@@ -230,7 +248,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                  E_insert {
                    key = key_id; value = value_id;
                    statement = (M.Insert_disclosed {
-                     map = map_id; key = key_expr; value = value_expr; span } : M.statement);
+                     map = cell_map_id; key = key_expr; value = value_expr; span } : M.statement);
                    stmt_span = stmt.MS.span;
                  }
              | A.Binary ((A.Add | A.Subtract as operator), old_value, amount) ->
@@ -241,9 +259,14 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                  let old_value = strip old_value in
                  (match old_value.A.node with
                   | A.Call (old_cell, [old_key]) ->
-                      if normalized old_cell.A.spelling <> normalized ledger_name then
+                      let old_map_id = match resolve_map_name old_cell.A.spelling with
+                        | Some (_, id, _) -> id
+                        | None -> fail filename old_cell.A.span "ABAS-MAP-ADJUST-TARGET"
+                            ("Adjustment must read a declared map cell: " ^ old_cell.A.spelling)
+                      in
+                      if old_map_id <> cell_map_id then
                         fail filename old_cell.A.span "ABAS-MAP-ADJUST-TARGET"
-                          ("Adjustment must read the declared map cell " ^ ledger_name);
+                          "Adjustment read and write must use the same declared map cell";
                       let _, old_key_id = elaborate_key scope old_key in
                       if old_key_id <> key_id then
                         fail filename old_key.A.span "ABAS-MAP-ADJUST-KEY"
@@ -252,7 +275,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                       E_adjust {
                         key = key_id; amount = amount_id; operation;
                         statement = (M.Adjust_disclosed {
-                          map = map_id; key = key_expr; amount = amount_expr;
+                          map = cell_map_id; key = key_expr; amount = amount_expr;
                           operation; span } : M.statement);
                         stmt_span = stmt.MS.span;
                       }
@@ -261,16 +284,17 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
              | _ -> fail filename value.A.span "ABAS-MAP-VALUE"
                  "Map writes use a public Uint64 argument or same-key map-value plus/minus amount")
         | MS.Return_read { cell; key; read_span } ->
-            if normalized cell.MS.spelling <> normalized ledger_name then
-              fail filename cell.MS.span "ABAS-MAP-READ-TARGET"
-                ("RETURN must read the declared map cell " ^ ledger_name
-                 ^ ": " ^ cell.MS.spelling);
+            let cell_map_id = match resolve_map_name cell.MS.spelling with
+              | Some (_, id, _) -> id
+              | None -> fail filename cell.MS.span "ABAS-MAP-READ-TARGET"
+                  ("RETURN must read a declared map cell: " ^ cell.MS.spelling)
+            in
             let key_expr, key_id = elaborate_key scope key in
             E_read {
               key = key_id;
               statement = (M.Return_uint64 {
                 value = (M.Map_read {
-                  map = map_id; key = key_expr;
+                  map = cell_map_id; key = key_expr;
                   span = map_span filename read_span } : M.expression);
                 span } : M.statement);
               stmt_span = stmt.MS.span;
@@ -287,7 +311,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
               let declaration = List.find (fun (d : M.declaration) -> d.M.id = entry.id)
                 !declarations in
               compact declaration.M.name = upper) !scope
-             || compact ledger_name = upper then
+             || List.exists (fun name -> compact name = upper) ledger_names then
             fail filename argument.MS.name.MS.span "ABAS-MAP-DUPLICATE-NAME"
               ("Duplicate map argument " ^ argument.MS.name.MS.spelling
                ^ ": names are entry-scoped and must neither repeat nor shadow the map cell");
@@ -304,28 +328,22 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
           (declaration, resolved, argument.MS.span)) validator.MS.arguments in
         let map_body = List.filter (fun (statement : MS.statement) ->
           match statement.MS.node with
-          | MS.Dim _ | MS.Require_else_reject _ -> false
-          | MS.Write _ | MS.Return_read _ -> true) validator.MS.body in
-        if not allow_composition_prelude && List.length map_body <> List.length validator.MS.body then
+          | MS.Dim _ -> false
+          | MS.Require_else_reject _ when allow_composition_prelude -> false
+          | MS.Require_else_reject _ | MS.Write _ | MS.Return_read _ -> true) validator.MS.body in
+        if not allow_composition_prelude && List.exists (fun (statement : MS.statement) ->
+            match statement.MS.node with MS.Dim _ -> true | _ -> false) validator.MS.body then
           fail filename validator.MS.span "ABAS-MAP-PRIVACY"
             "Privacy prelude statements are admitted only by the composed map/privacy checker";
         let elaborated = List.map
           (elaborate_statement !scope) map_body in
-        (* Admitted shapes mirror the shared boundary exactly: one key
-           argument with a single same-key read, or a key/value pair with
-           a disclosed insert or adjustment followed by the same-key read.
-           Effect and read keys compare by resolved ID, never by spelling. *)
         let arguments = List.map (fun ((d : M.declaration), _, _) -> d.M.id) arg_decls in
-        let effects = List.map (function
-          | E_insert { statement; _ } -> statement
-          | E_adjust { statement; _ } -> statement
-          | E_read { statement; _ } -> statement) elaborated in
         let entry_span = map_span filename validator.MS.span in
         let entry_arguments span =
           match arg_decls with
           | [(key_decl, TBytes32, _)] ->
               (match elaborated with
-               | [E_read { key; _ }] when key = key_decl.M.id -> ()
+               | [E_read { key; statement; _ }] when key = key_decl.M.id -> [statement]
                | [E_read _] -> fail filename span "ABAS-MAP-KEY"
                    "Read entry reads its own BYTES32 key argument"
                | [] -> fail filename span "ABAS-MAP-OPERATIONS"
@@ -334,20 +352,66 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                    "Read entry holds a single map read returning Uint64")
           | [(key_decl, TBytes32, _); (value_decl, TUint64, _)] ->
               (match elaborated with
-               | [E_insert { key; value; _ }; E_read { key = read_key; stmt_span; _ }] ->
+               | [E_insert { key; value; statement = insert_statement; stmt_span = insert_span; _ };
+                  E_read { key = read_key; statement = read_statement; stmt_span; _ }] ->
+                   let insert_map = match insert_statement with
+                     | M.Insert_disclosed { map; _ } -> map | _ -> assert false in
+                   let read_map = match read_statement with
+                     | M.Return_uint64 { value = M.Map_read { map; _ }; _ } -> map
+                     | _ -> assert false in
                    if key <> key_decl.M.id || read_key <> key_decl.M.id then
                      fail filename stmt_span "ABAS-MAP-KEY"
                        "Insert and read use the entry's BYTES32 key argument";
+                   if insert_map <> read_map then
+                     fail filename stmt_span "ABAS-MAP-CELL"
+                       "Insert and return must use the same declared map cell";
                    if value <> value_decl.M.id then
                      fail filename stmt_span "ABAS-MAP-VALUE"
-                       "Insert stores the entry's UINT64 value argument"
-               | [E_adjust { key; amount; _ }; E_read { key = read_key; stmt_span; _ }] ->
+                       "Insert stores the entry's UINT64 value argument";
+                   ignore insert_span;
+                   [insert_statement; read_statement]
+               | [E_adjust { key; amount; statement = adjust_statement; stmt_span = adjust_span; _ };
+                  E_read { key = read_key; statement = read_statement; stmt_span; _ }] ->
+                   let adjust_map, operation = match adjust_statement with
+                     | M.Adjust_disclosed { map; operation; _ } -> map, operation
+                     | _ -> assert false in
+                   let read_map = match read_statement with
+                     | M.Return_uint64 { value = M.Map_read { map; _ }; _ } -> map
+                     | _ -> assert false in
                    if key <> key_decl.M.id || read_key <> key_decl.M.id then
                      fail filename stmt_span "ABAS-MAP-ADJUST-KEY"
                        "Adjustment and read use the entry's BYTES32 key argument";
+                   if adjust_map <> read_map then
+                     fail filename stmt_span "ABAS-MAP-CELL"
+                       "Adjustment and result read must use the same declared map cell";
                    if amount <> value_decl.M.id then
                      fail filename stmt_span "ABAS-MAP-ADJUST-AMOUNT"
-                       "Adjustment amount must be the entry's UINT64 argument"
+                       "Adjustment amount must be the entry's UINT64 argument";
+                   ignore (adjust_span, operation);
+                   [adjust_statement; read_statement]
+               | [E_adjust { statement = M.Adjust_disclosed source_row; _ };
+                  E_adjust { statement = M.Adjust_disclosed target_row; _ };
+                  E_read { statement = read_statement; stmt_span; _ }] when List.length map_ids = 2 ->
+                   let reference_id = function M.Reference (id, _) -> Some id | _ -> None in
+                   let source_key = reference_id source_row.key
+                   and target_key = reference_id target_row.key
+                   and source_amount = reference_id source_row.amount
+                   and target_amount = reference_id target_row.amount in
+                   let target_map, returned_key = match read_statement with
+                     | M.Return_uint64 { value = M.Map_read { map; key; _ }; _ } -> map, reference_id key
+                     | _ -> assert false in
+                   let expected_target_map = List.nth map_ids 1 in
+                   if source_row.map <> map_id || source_row.operation <> M.Debit
+                      || target_row.map <> expected_target_map || target_row.operation <> M.Credit
+                      || source_key <> Some key_decl.M.id || target_key <> Some key_decl.M.id
+                      || returned_key <> Some key_decl.M.id || target_map <> expected_target_map
+                      || source_amount <> Some value_decl.M.id || target_amount <> Some value_decl.M.id then
+                     fail filename stmt_span "ABAS-MAP-CROSS-CELL-SHAPE"
+                       "Cross-cell transfer must debit cell 0 and credit cell 1 with the same key and amount, then return cell 1";
+                   [M.Cross_cell_transfer_disclosed { source_map = map_id;
+                     target_map = expected_target_map; key = source_row.key;
+                     amount = source_row.amount; span = source_row.span };
+                    read_statement]
                | [E_read _] -> fail filename span "ABAS-MAP-OPERATIONS"
                    "Insert entry needs WRITE cell(key) := value WITH DISCLOSURE before the same-key read"
                | [] -> fail filename span "ABAS-MAP-OPERATIONS"
@@ -356,15 +420,68 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                    let at = match other with
                      | _ :: second :: _ ->
                          (match second with
-                          | E_insert { stmt_span; _ } | E_adjust { stmt_span; _ } | E_read { stmt_span; _ } ->
+                          | E_insert { stmt_span; _ } | E_adjust { stmt_span; _ } | E_read { stmt_span; _ }
+                          | E_guard { stmt_span; _ } ->
                               stmt_span)
                      | [only] ->
                          (match only with
-                          | E_insert { stmt_span; _ } | E_adjust { stmt_span; _ } | E_read { stmt_span; _ } ->
+                          | E_insert { stmt_span; _ } | E_adjust { stmt_span; _ } | E_read { stmt_span; _ }
+                          | E_guard { stmt_span; _ } ->
                               stmt_span)
                      | [] -> span in
                    fail filename at "ABAS-MAP-OPERATIONS"
                      "Only a disclosed insert or adjustment followed by the same-key read is admitted")
+          | [(source_decl, TBytes32, _); (target_decl, TBytes32, _);
+             (amount_decl, TUint64, _)] ->
+              let reference_id = function M.Reference (id, _) -> Some id | _ -> None in
+              let adjustment = function
+                | E_adjust { statement = M.Adjust_disclosed row; stmt_span; _ } ->
+                    Some (row.map, row.key, row.amount, row.operation,
+                          row.span, stmt_span)
+                | _ -> None in
+              let guard_key_ids (condition : A.expr) =
+                match (strip condition).A.node with
+                | A.Binary (A.Not_equal, left, right) ->
+                    let _, left_id = elaborate_key !scope left in
+                    let _, right_id = elaborate_key !scope right in
+                    Some (left_id, right_id)
+                | _ -> None in
+              (match elaborated with
+               | [E_guard { condition; message; stmt_span = guard_span };
+                  source_adjust; target_adjust; E_read { statement = read_statement; stmt_span; _ }] ->
+                   (match adjustment source_adjust, adjustment target_adjust, read_statement with
+                    | Some (source_map, source_key_expr, source_amount_expr, source_operation, source_span, _),
+                      Some (target_map, target_key_expr, target_amount_expr, target_operation, _, _),
+                      M.Return_uint64 { value = M.Map_read { map = read_map; key = read_key; _ }; _ } ->
+                        let source_amount = reference_id source_amount_expr
+                        and target_amount = reference_id target_amount_expr
+                        and source_key = reference_id source_key_expr
+                        and target_key = reference_id target_key_expr
+                        and returned_key = reference_id read_key in
+                        let guard_ids = guard_key_ids condition in
+                        if guard_ids <> Some (source_decl.M.id, target_decl.M.id)
+                           || source_key <> Some source_decl.M.id
+                           || target_key <> Some target_decl.M.id
+                           || source_amount <> Some amount_decl.M.id
+                           || target_amount <> Some amount_decl.M.id
+                           || source_operation <> M.Debit
+                           || target_operation <> M.Credit
+                           || source_map <> map_id || target_map <> map_id
+                           || read_map <> map_id || returned_key <> Some target_decl.M.id then
+                          fail filename stmt_span "ABAS-MAP-TRANSFER-SHAPE"
+                            "Transfer must guard distinct source/target keys, debit then credit the same amount, and return the target balance";
+                        let transfer_span = source_span in
+                        let guard_span = map_span filename guard_span in
+                        [M.Transfer_disclosed {
+                          map = map_id; source_key = source_key_expr;
+                          target_key = target_key_expr; amount = source_amount_expr;
+                          same_key_rejection = { M.code = "ABAS-TRANSFER-SAME-KEY";
+                            message; span = guard_span }; span = transfer_span };
+                         read_statement]
+                    | _ -> fail filename span "ABAS-MAP-TRANSFER-SHAPE"
+                        "Transfer requires a source-key debit, target-key credit and target read")
+               | _ -> fail filename span "ABAS-MAP-TRANSFER-SHAPE"
+                   "Transfer requires one leading unequal-keys rejection, debit, credit and target read")
           | ((decl, _, at) :: _) ->
               fail filename at "ABAS-MAP-ARGUMENT"
                 ("Map entries take one BYTES32 key argument or a BYTES32 key "
@@ -373,7 +490,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
               fail filename validator.MS.name.MS.span "ABAS-MAP-ARGUMENT"
                 "Map entries take one BYTES32 key argument or a BYTES32 key and UINT64 value pair"
         in
-        entry_arguments validator.MS.span;
+        let effects = entry_arguments validator.MS.span in
         ({ M.id = entry_id; name = validator.MS.name.MS.spelling;
            arguments; effects; result_type = M.Uint64;
            span = entry_span } : M.entry)) program.MS.validators
@@ -382,7 +499,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
       let contract : M.contract =
         { frontend = "adabasic"; name = program.MS.contract_name.MS.spelling;
           target = M.Midnight_zkir_v1;
-          map = map_id; additional_maps = [];
+          map = map_id; additional_maps = (match map_ids with _ :: rest -> rest | [] -> []);
           declarations = List.rev !declarations; entries; span = contract_span }
       in
       (match M.check contract with
@@ -402,7 +519,32 @@ let check_composition_source ~filename ~source =
       Error [{ CI.code = error.code; message = error.message;
         span = checked_span filename error.span }]
   | Ok program ->
-      (match check_source_internal ~allow_composition_prelude:true ~filename ~source with
+      let protected = List.filter (fun (validator : MS.validator) ->
+        List.exists (fun (statement : MS.statement) ->
+          match statement.MS.node with MS.Dim _ | MS.Require_else_reject _ -> true | _ -> false)
+          validator.MS.body) program.MS.validators in
+      let collision = match protected with
+        | [validator] ->
+            let declarations =
+              List.map (fun (argument : MS.argument_decl) ->
+                argument.MS.name.MS.spelling, argument.MS.span) validator.MS.arguments
+              @ (program.MS.consts |> List.map (fun (decl : MS.const_decl) -> decl.MS.name.MS.spelling, decl.MS.span))
+              @ (program.MS.witnesses |> List.map (fun (decl : MS.witness_decl) -> decl.MS.name.MS.spelling, decl.MS.span))
+              @ ((program.MS.ledger :: program.MS.additional_ledgers) |> List.map (fun (decl : MS.ledger_decl) -> decl.MS.name.MS.spelling, decl.MS.span))
+              @ (validator.MS.body |> List.filter_map (fun (statement : MS.statement) ->
+                   match statement.MS.node with MS.Dim { name; _ } -> Some (name.MS.spelling, name.MS.span) | _ -> None)) in
+            let rec duplicate seen = function
+              | [] -> None
+              | (name, span) :: rest ->
+                  let key = normalized name in
+                  if List.mem key seen then Some (name, span)
+                  else duplicate (key :: seen) rest in
+            duplicate [] declarations
+        | _ -> None in
+      (match collision with
+       | Some (name, span) -> failure span "ABAS-C3-DECLARATION-COLLISION"
+           ("C3 privacy and map declarations cannot share the identifier " ^ name)
+       | None -> (match check_source_internal ~allow_composition_prelude:true ~filename ~source with
        | Error diagnostics -> Error diagnostics
        | Ok checked_map ->
          let map_contract = M.contract checked_map in
@@ -557,7 +699,7 @@ let check_composition_source ~filename ~source =
                | _ -> failure validator.MS.span "ABAS-C3-GUARD"
                       "C3 requires one fixed domain, witness/hash locals, key equality guard, and map-key argument")
           | _ -> failure program.MS.span "ABAS-C3-ENTRY"
-              "C3 requires exactly one guarded same-key map adjustment entry"))
+              "C3 requires exactly one guarded same-key map adjustment entry")))
 
 (* Lexical map-grammar detection over comment/string-stripped code tokens,
    independent of lex success and of the declared target: a wrong target

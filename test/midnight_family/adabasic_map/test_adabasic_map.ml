@@ -12,6 +12,8 @@ let accounting_path = "test/midnight_family/fixtures/map_accounting.abas"
 let boolean_path = "test/midnight_family/fixtures/boolean_transition.abas"
 let privacy_path = "test/midnight_family/fixtures/privacy_bulletin_board.abas"
 let composition_path = "test/midnight_family/fixtures/map_private_accounting.abas"
+let transfer_path = "test/midnight_family/fixtures/map_transfer.abas"
+let cross_transfer_path = "test/midnight_family/fixtures/map_cross_cell_transfer.abas"
 
 let read path =
   let channel = open_in_bin path in
@@ -50,6 +52,8 @@ let replace_all source before after =
 
 let fixture = lazy (read fixture_path)
 let composition_fixture = lazy (read composition_path)
+let transfer_fixture = lazy (read transfer_path)
+let cross_transfer_fixture = lazy (read cross_transfer_path)
 
 let check_composition_ok source =
   match MC.check_composition_source ~filename:composition_path ~source with
@@ -394,8 +398,8 @@ let test_multiple_cells _ =
   let source = replace_once (Lazy.force fixture)
     "VALIDATOR InsertAndRead"
     "LEDGER Extra AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP\nVALIDATOR InsertAndRead" in
-  assert_bool "second ledger cell refused"
-    (has_code "ABAS-MAP-E001" (check_error source))
+  assert_bool "second ledger cell without one cross-cell transfer refused"
+    (has_code "MIDNIGHT-CROSS-CELL-BUNDLE" (check_error source))
 
 let test_missing_disclosure _ =
   let source = replace_once (Lazy.force fixture)
@@ -627,7 +631,13 @@ let test_composition_order_and_cardinality _ =
     ("VALIDATOR Initialize\n    ARGUMENT AccountKey AS BYTES32\n"
      ^ "    DIM OtherSecret AS BYTES32 = GET-LOCAL-WITNESS()\n") in
   assert_bool "privacy prelude on an unprotected entry refused"
-    (check_composition_error other_entry <> [])
+    (check_composition_error other_entry <> []);
+  let shadow_amount = replace_all source "LocalSecret" "Amount" in
+  assert_bool "witness name cannot shadow public amount"
+    (has_code "ABAS-C3-DECLARATION-COLLISION" (check_composition_error shadow_amount));
+  let shadow_key = replace_all source "DerivedKey" "AccountKey" in
+  assert_bool "derived local cannot shadow public key"
+    (has_code "ABAS-C3-DECLARATION-COLLISION" (check_composition_error shadow_key))
 
 let test_composition_renamed_bindings _ =
   let source = Lazy.force composition_fixture
@@ -637,6 +647,140 @@ let test_composition_renamed_bindings _ =
     |> fun source -> replace_all source "LocalSecret" "OwnerWitness"
     |> fun source -> replace_all source "DerivedKey" "OwnerHash" in
   check_composition_ok source
+
+let check_transfer_ok path source =
+  let checked = check_ok ~filename:path source in
+  (match PS.prepare_map checked with
+   | Ok _ -> ()
+   | Error diagnostics ->
+       let messages = List.map (fun (d : CI.diagnostic) ->
+         Printf.sprintf "%s: %s" d.CI.code d.CI.message) diagnostics in
+       assert_failure (String.concat "\n" messages));
+  checked
+
+let check_transfer_error path source =
+  match MC.check_source ~filename:path ~source with
+  | Error diagnostics -> diagnostics
+  | Ok _ -> assert_failure "invalid map transfer source was accepted"
+
+let test_same_cell_transfer _ =
+  let source = Lazy.force transfer_fixture in
+  let checked = check_transfer_ok transfer_path source in
+  let contract = M.contract checked in
+  assert_equal [] contract.M.additional_maps;
+  let transfer = find_entry checked "Transfer" in
+  (match transfer.M.effects with
+   | [M.Transfer_disclosed { map; source_key = M.Reference (source_id, _);
+       target_key = M.Reference (target_id, _); amount = M.Reference (amount_id, _);
+       same_key_rejection; _ };
+      M.Return_uint64 { value = M.Map_read { map = read_map;
+        key = M.Reference (read_id, _); _ }; _ }] ->
+       assert_equal contract.M.map map;
+       assert_equal map read_map;
+       assert_equal source_id (List.nth transfer.M.arguments 0);
+       assert_equal target_id (List.nth transfer.M.arguments 1);
+       assert_equal amount_id (List.nth transfer.M.arguments 2);
+       assert_equal target_id read_id;
+       assert_equal "ABAS-TRANSFER-SAME-KEY" same_key_rejection.M.code
+   | _ -> assert_failure "transfer did not lower to guarded atomic transfer/read");
+  let renamed = source
+    |> fun text -> replace_all text "Balances" "Vault"
+    |> fun text -> replace_all text "SourceKey" "Origin"
+    |> fun text -> replace_all text "TargetKey" "Destination"
+    |> fun text -> replace_all text "TransferAmount" "Delta"
+    |> fun text -> replace_once text "VALIDATOR Transfer" "VALIDATOR MoveFunds" in
+  ignore (check_transfer_ok transfer_path renamed);
+  let wrong_guard = replace_once source
+    "REQUIRE SourceKey <> TargetKey" "REQUIRE TargetKey <> SourceKey" in
+  assert_bool "swapped guard keys refused"
+    (check_transfer_error transfer_path wrong_guard <> []);
+  let wrong_debit = replace_once source
+    "WRITE Balances(SourceKey) := Balances(SourceKey) - TransferAmount"
+    "WRITE Balances(TargetKey) := Balances(TargetKey) - TransferAmount" in
+  assert_bool "swapped guard/write keys refused"
+    (check_transfer_error transfer_path wrong_debit <> []);
+  let second_amount = source
+    |> fun text -> replace_once text "ARGUMENT TransferAmount AS UINT64"
+         "ARGUMENT TransferAmount AS UINT64\n    ARGUMENT OtherAmount AS UINT64"
+    |> fun text -> replace_once text
+         "WRITE Balances(TargetKey) := Balances(TargetKey) + TransferAmount"
+         "WRITE Balances(TargetKey) := Balances(TargetKey) + OtherAmount" in
+  assert_bool "different transfer amounts refused"
+    (check_transfer_error transfer_path second_amount <> []);
+  let guard = "    REQUIRE SourceKey <> TargetKey ELSE REJECT \"SOURCE AND TARGET MUST DIFFER\"\n" in
+  let extra_guard = replace_once source guard (guard ^ guard) in
+  assert_bool "extra transfer guard refused"
+    (check_transfer_error transfer_path extra_guard <> []);
+  let without_guard = replace_once source guard "" in
+  let late_guard = replace_once without_guard
+    "    WRITE Balances(SourceKey) := Balances(SourceKey) - TransferAmount WITH DISCLOSURE\n"
+    ("    WRITE Balances(SourceKey) := Balances(SourceKey) - TransferAmount WITH DISCLOSURE\n" ^ guard) in
+  assert_bool "late transfer guard refused"
+    (check_transfer_error transfer_path late_guard <> []);
+  let extra_write = replace_once source
+    "    RETURN Balances(TargetKey)"
+    "    WRITE Balances(TargetKey) := Balances(TargetKey) + TransferAmount WITH DISCLOSURE\n    RETURN Balances(TargetKey)" in
+  assert_bool "extra transfer write refused"
+    (check_transfer_error transfer_path extra_write <> []);
+  let undeclared = replace_once source "WRITE Balances(TargetKey) := Balances(TargetKey) + TransferAmount"
+    "WRITE Unknown(TargetKey) := Unknown(TargetKey) + TransferAmount" in
+  assert_bool "undeclared transfer receiver refused"
+    (check_transfer_error transfer_path undeclared <> [])
+
+let test_cross_cell_transfer _ =
+  let source = Lazy.force cross_transfer_fixture in
+  let checked = check_transfer_ok cross_transfer_path source in
+  let contract = M.contract checked in
+  assert_equal 1 (List.length contract.M.additional_maps);
+  let transfer = find_entry checked "MoveToReserve" in
+  (match transfer.M.effects with
+   | [M.Cross_cell_transfer_disclosed { source_map; target_map; key = M.Reference (key_id, _);
+       amount = M.Reference (amount_id, _); _ };
+      M.Return_uint64 { value = M.Map_read { map = read_map;
+        key = M.Reference (read_id, _); _ }; _ }] ->
+       assert_equal contract.M.map source_map;
+       assert_equal (List.hd contract.M.additional_maps) target_map;
+       assert_equal target_map read_map;
+       assert_equal key_id read_id;
+       assert_equal key_id (List.nth transfer.M.arguments 0);
+       assert_equal amount_id (List.nth transfer.M.arguments 1)
+   | _ -> assert_failure "cross-cell transfer did not lower to checked transfer/read");
+  let renamed = source
+    |> fun text -> replace_all text "Balances" "Wallet"
+    |> fun text -> replace_all text "Reserves" "Vault"
+    |> fun text -> replace_all text "AccountKey" "Owner"
+    |> fun text -> replace_all text "Amount" "Delta"
+    |> fun text -> replace_once text "VALIDATOR MoveToReserve" "VALIDATOR MoveFunds" in
+  ignore (check_transfer_ok cross_transfer_path renamed);
+  let other_amount = source
+    |> fun text -> replace_once text
+         "VALIDATOR MoveToReserve\n    ARGUMENT AccountKey AS BYTES32\n    ARGUMENT Amount AS UINT64"
+         "VALIDATOR MoveToReserve\n    ARGUMENT AccountKey AS BYTES32\n    ARGUMENT Amount AS UINT64\n    ARGUMENT OtherAmount AS UINT64"
+    |> fun text -> replace_once text
+         "WRITE Reserves(AccountKey) := Reserves(AccountKey) + Amount"
+         "WRITE Reserves(AccountKey) := Reserves(AccountKey) + OtherAmount" in
+  assert_bool "different cross-cell amounts refused"
+    (check_transfer_error cross_transfer_path other_amount <> []);
+  let extra_write = replace_once source
+    "    RETURN Reserves(AccountKey)\nEND VALIDATOR\nEND CONTRACT"
+    "    WRITE Reserves(AccountKey) := Reserves(AccountKey) + Amount WITH DISCLOSURE\n    RETURN Reserves(AccountKey)\nEND VALIDATOR\nEND CONTRACT" in
+  assert_bool "extra cross-cell write refused"
+    (check_transfer_error cross_transfer_path extra_write <> []);
+  let swapped_cells = replace_once source
+    "WRITE Balances(AccountKey) := Balances(AccountKey) - Amount WITH DISCLOSURE\n    WRITE Reserves(AccountKey) := Reserves(AccountKey) + Amount"
+    "WRITE Reserves(AccountKey) := Reserves(AccountKey) - Amount WITH DISCLOSURE\n    WRITE Balances(AccountKey) := Balances(AccountKey) + Amount" in
+  assert_bool "swapped source/receiver cells refused"
+    (check_transfer_error cross_transfer_path swapped_cells <> []);
+  let guard = replace_once source
+    "VALIDATOR MoveToReserve\n    ARGUMENT AccountKey AS BYTES32\n    ARGUMENT Amount AS UINT64\n"
+    "VALIDATOR MoveToReserve\n    ARGUMENT AccountKey AS BYTES32\n    ARGUMENT Amount AS UINT64\n    REQUIRE AccountKey <> AccountKey ELSE REJECT \"NO\"\n" in
+  assert_bool "guard on cross-cell transfer refused"
+    (check_transfer_error cross_transfer_path guard <> []);
+  let undeclared = replace_once source
+    "WRITE Reserves(AccountKey) := Reserves(AccountKey) + Amount"
+    "WRITE Unknown(AccountKey) := Unknown(AccountKey) + Amount" in
+  assert_bool "undeclared cross-cell receiver refused"
+    (check_transfer_error cross_transfer_path undeclared <> [])
 
 let suite = "adabasic-map" >::: [
   "fixture-insert-read-complete" >:: test_fixture_complete;
@@ -667,6 +811,8 @@ let suite = "adabasic-map" >::: [
   "lex-error-claimed" >:: test_lex_error_claimed;
   "composition-order-cardinality" >:: test_composition_order_and_cardinality;
   "composition-renamed-bindings" >:: test_composition_renamed_bindings;
+  "same-cell-transfer" >:: test_same_cell_transfer;
+  "cross-cell-transfer" >:: test_cross_cell_transfer;
 ]
 
 let () =

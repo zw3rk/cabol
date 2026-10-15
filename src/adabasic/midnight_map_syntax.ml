@@ -24,6 +24,7 @@ type program = {
   contract_name : name;
   target : name;
   ledger : ledger_decl;
+  additional_ledgers : ledger_decl list;
   consts : const_decl list;
   witnesses : witness_decl list;
   validators : validator list;
@@ -321,10 +322,12 @@ let parse_lines ~filename lines =
     let contract_name = expect_line_header Contract "contract name" in
     let target = expect_line_header Target "target name" in
     let ledger = parse_ledger_line () in
-    (match peek () with
-     | Some line when is_ledger_line line ->
-         fail (at line) "only one LEDGER map declaration is admitted"
-     | _ -> ());
+    let rec take_additional_ledgers acc = match peek () with
+      | Some line when is_ledger_line line ->
+          take_additional_ledgers (parse_ledger_line () :: acc)
+      | _ -> List.rev acc
+    in
+    let additional_ledgers = take_additional_ledgers [] in
     let rec take_consts acc = match peek () with
       | Some { tokens = first :: _; _ } when kw Const first ->
           take_consts (parse_const_line () :: acc)
@@ -377,7 +380,7 @@ let parse_lines ~filename lines =
      | token :: _ -> fail token.span "expected END CONTRACT"
      | [] -> fail (at contract_end) "expected END CONTRACT");
     if !index <> count then fail (at lines.(!index)) "trailing input after END CONTRACT";
-    Ok {contract_name; target; ledger; consts; witnesses; validators;
+    Ok {contract_name; target; ledger; additional_ledgers; consts; witnesses; validators;
         span=join_span contract_name.span (at contract_end)}
   with Parse_error error -> Error error
 

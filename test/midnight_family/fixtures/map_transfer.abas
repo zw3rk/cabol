@@ -1,0 +1,23 @@
+CONTRACT MapTransfer
+TARGET MidnightZkirV1
+LEDGER Balances AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR SeedAccount
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT Amount AS UINT64
+    WRITE Balances(AccountKey) := Amount WITH DISCLOSURE
+    RETURN Balances(AccountKey)
+END VALIDATOR
+VALIDATOR Transfer
+    ARGUMENT SourceKey AS BYTES32
+    ARGUMENT TargetKey AS BYTES32
+    ARGUMENT TransferAmount AS UINT64
+    REQUIRE SourceKey <> TargetKey ELSE REJECT "SOURCE AND TARGET MUST DIFFER"
+    WRITE Balances(SourceKey) := Balances(SourceKey) - TransferAmount WITH DISCLOSURE
+    WRITE Balances(TargetKey) := Balances(TargetKey) + TransferAmount WITH DISCLOSURE
+    RETURN Balances(TargetKey)
+END VALIDATOR
+VALIDATOR ReadBalance
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Balances(AccountKey)
+END VALIDATOR
+END CONTRACT
