@@ -55,6 +55,12 @@ let lowered program =
       prepared (Cabol_midnight.Product_service.prepare_checked checked)
   | Cabol_midnight.Cabol_boolean_adapter.Invalid errors -> print_checked_errors errors
   | Cabol_midnight.Cabol_boolean_adapter.Outside_subset ->
+      (match Cabol_midnight.Cabol_map_adapter.of_ir
+          ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+       | Cabol_midnight.Cabol_map_adapter.Checked checked ->
+           prepared (Cabol_midnight.Product_service.prepare_map checked)
+       | Cabol_midnight.Cabol_map_adapter.Invalid errors -> print_map_errors errors
+       | Cabol_midnight.Cabol_map_adapter.Outside_subset ->
       (match Cabol_midnight.Cabol_map_privacy_adapter.of_ir
           ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
        | Cabol_midnight.Cabol_map_privacy_adapter.Checked checked ->
@@ -66,13 +72,7 @@ let lowered program =
            prepared (Cabol_midnight.Product_service.prepare_privacy checked)
        | Cabol_midnight.Cabol_privacy_adapter.Invalid errors -> print_privacy_errors errors
        | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
-           (match Cabol_midnight.Cabol_map_adapter.of_ir
-               ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
-            | Cabol_midnight.Cabol_map_adapter.Checked checked ->
-                prepared (Cabol_midnight.Product_service.prepare_map checked)
-            | Cabol_midnight.Cabol_map_adapter.Invalid errors -> print_map_errors errors
-            | Cabol_midnight.Cabol_map_adapter.Outside_subset ->
-                prepared (Cabol_midnight.Product_service.prepare_legacy ir))))
+           prepared (Cabol_midnight.Product_service.prepare_legacy ir))))
 let check_source ~copy_dirs path =
   match Cabol_parser.Parse.parse_and_validate_file ~copy_dirs path with
   | Error err -> Cabol_parser.Parse.print_error err; Error (error "INPUT")
