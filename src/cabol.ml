@@ -41,9 +41,18 @@ let cps_command filename copy_dirs =
   match Parse.parse_file ~copy_dirs filename with
   | Ok program ->
       require_type_safe program;
-      let cps_prog = Cabol_cps.Transform.transform_program program in
+      let cps_prog =
+        Cabol_common.Phase_timings.with_phase
+          Cabol_common.Phase_timings.Transform (fun () ->
+            Cabol_cps.Transform.transform_program program)
+      in
       (* CPS command always uses O1 optimization *)
-      let optimized_prog = Cabol_cps.Optimize.optimize_at_level Cabol_common.Optimization_level.O1 cps_prog in
+      let optimized_prog =
+        Cabol_common.Phase_timings.with_phase
+          Cabol_common.Phase_timings.Cps_optimize (fun () ->
+            Cabol_cps.Optimize.optimize_at_level
+              Cabol_common.Optimization_level.O1 cps_prog)
+      in
       Cabol_cps.Cps_pp.pp_program Format.std_formatter optimized_prog;
       Format.pp_print_newline Format.std_formatter ();
       exit 0
@@ -334,7 +343,11 @@ let script_params_of_opts (opts : Cli_args.compile_options)
           exit 1
 
 let transform_to_cps program =
-  try Cabol_cps.Transform.transform_program_with_locations program with
+  try
+    Cabol_common.Phase_timings.with_phase
+      Cabol_common.Phase_timings.Transform (fun () ->
+        Cabol_cps.Transform.transform_program_with_locations program)
+  with
   | Cabol_cps.Transform_error.Error err ->
       Printf.eprintf "CPS transformation error: %s\n"
         (Cabol_cps.Transform_error.to_string err);
@@ -353,7 +366,9 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
      unused fields in [field_info] do not change codegen of remaining
      [TSelect]s. *)
   let field_info =
-    Cabol_cps.Field_analysis.analyze_program program cps_prog
+    Cabol_common.Phase_timings.with_phase
+      Cabol_common.Phase_timings.Field_analysis (fun () ->
+        Cabol_cps.Field_analysis.analyze_program program cps_prog)
   in
   let output_file_for_map =
     match opts.output with File f -> f | Stdout -> "stdout"
@@ -430,13 +445,20 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
       exit 0
 
 let compile_command (opts : Cli_args.compile_options) =
-  match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
+  match
+    Cabol_common.Phase_timings.with_phase Cabol_common.Phase_timings.Parse
+      (fun () -> Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file)
+  with
   | Ok program ->
       (* Run semantic validation before compilation (DEF-F-09: the
          hand-rolled printer dropped the file/line/column that
          [Cli_support.print_validation_errors] keeps, so
          `cabol compile` diagnostics could not be located). *)
-      (match Cabol_validation.Validator.validate_program program with
+      (match
+         Cabol_common.Phase_timings.with_phase
+           Cabol_common.Phase_timings.Validate (fun () ->
+             Cabol_validation.Validator.validate_program program)
+       with
        | Cabol_validation.Validator.Valid -> ()
        | Cabol_validation.Validator.Invalid errors ->
            if Cli_support.print_validation_errors opts.input_file errors then
