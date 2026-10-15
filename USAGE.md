@@ -1543,7 +1543,7 @@ those artifact hashes to newly compiled family sources.
 
 `test-midnight-map-drivers` runs offline validation/process-cleanup controls.
 For checked map credit/debit, use `test-midnight-composition-native` with
-`MIDNIGHT_COMPOSITION_PROFILE`, `MIDNIGHT_RUNTIME_ROOT`, a fresh
+`MIDNIGHT_COMPOSITION_PROFILE`, `MIDNIGHT_RUNTIME_ROOT`, `MIDNIGHT_NATIVE_VERIFIER`, a fresh
 `MIDNIGHT_COMPOSITION_PRIVATE_DIR` outside Git, and optionally
 `MIDNIGHT_COMPOSITION_BUILD_INFO` pointing to the native server build receipt.
 `MIDNIGHT_COMPOSITION_CASES` selects the source/entry mapping;
@@ -1551,8 +1551,14 @@ For checked map credit/debit, use `test-midnight-composition-native` with
 requires twelve accepted local SDK proofs, including full-width credit/debit
 amounts and zero/max boundaries, an alternative valid amount proof, twelve
 pre-proof semantic refusals with unchanged state, and stale-proof refusal.
-It uses the same exact opt-in flag and a separate C2 capability. A successful
-compile alone does not establish these proof outcomes.
+It uses the same exact opt-in flag and a separate C2 capability. The native
+verifier is built with `make build-midnight-native-verifier`; its executable
+path is printed at completion. Each accepted transaction is cryptographically
+verified by the official native ledger before local SDK application. The
+pinned ledger WASM disables contract proof verification at build time, so its
+strictness flags alone cannot establish that result. Frozen Rust audit proofs
+use separate explicit verifier calls and retain their original scope. A
+successful compile alone does not establish proof outcomes.
 
 `test-midnight-family-installed` checks installed CLI identities and read-only
 Boolean routes; it requires `MIDNIGHT_COMPILER_OUTPUT` and

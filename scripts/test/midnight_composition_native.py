@@ -186,6 +186,11 @@ def validate_runtime_report(report: dict, mapping: dict, package_digest: str) ->
             or report.get("localLedgerVerified") is not True or report.get("chainSubmitted") is not False
             or report.get("strictNativeProofVerification") is not True):
         raise DriverError("SDK response does not confirm the expected strictly verified proof sequence")
+    native = report.get("nativeContractProofVerification", {})
+    if (native.get("backend") != "official-native-ledger-8.0.3"
+            or native.get("verifiedTransactions") != len(expected_calls) + 1
+            or native.get("swappedAmountProofRejected") is not True):
+        raise DriverError("SDK response omits genuine native contract proof verification")
     expected_controls = {"absentReadBeforeSeed": True, "absentCreditBeforeSeed": True,
                          "absentDebitBeforeSeed": True, "absentReadAfterSeed": True,
                          "absentCreditAfterSeed": True, "absentDebitAfterSeed": True,
@@ -222,6 +227,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--profile", type=Path)
     result.add_argument("--runtime-root", type=Path)
     result.add_argument("--descriptor-checker", type=Path)
+    result.add_argument("--native-verifier", type=Path)
     result.add_argument("--private-dir", type=Path)
     result.add_argument("--report", type=Path)
     result.add_argument("--build-info", type=Path)
@@ -245,7 +251,7 @@ def main() -> int:
                           "totalProofsRequired": 13,
                           "rejectionsBeforeProof": 12, "chainSubmitted": False}, separators=(",", ":")))
         return 0
-    for key in ("profile", "runtime_root", "descriptor_checker", "private_dir", "report"):
+    for key in ("profile", "runtime_root", "descriptor_checker", "native_verifier", "private_dir", "report"):
         if getattr(args, key) is None:
             raise DriverError(f"--{key.replace('_', '-')} is required without --validate-only")
     infra = _infra()
@@ -255,10 +261,13 @@ def main() -> int:
     runtime_root = args.runtime_root.expanduser().resolve(strict=True)
     runtime_node = runtime_root / "node"
     descriptor = args.descriptor_checker.expanduser().resolve(strict=True)
+    native_verifier = args.native_verifier.expanduser().resolve(strict=True)
     if not runtime_node.is_file() or not os.access(runtime_node, os.X_OK):
         raise DriverError("Runtime root must contain its executable pinned node")
     if not descriptor.is_file() or not os.access(descriptor, os.X_OK):
         raise DriverError("Descriptor checker must be an executable production bridge")
+    if not native_verifier.is_file() or not os.access(native_verifier, os.X_OK):
+        raise DriverError("Native verifier must be an executable feature-enabled official ledger bridge")
     private_dir = infra.prepare_private_dir(args.private_dir)
     report_path = args.report.expanduser().resolve()
     if report_path == private_dir or private_dir in report_path.parents or report_path.exists():
@@ -294,6 +303,7 @@ def main() -> int:
     cli = infra.executable_identity(ROOT / case["cli"], label="frontend CLI")
     node = infra.executable_identity(runtime_node, label="runtime node")
     descriptor_id = infra.executable_identity(descriptor, label="descriptor checker")
+    verifier_id = infra.executable_identity(native_verifier, label="native verifier")
     runtime_id = infra.runtime_root_identity(runtime_root)
     source = (ROOT / case["source"]).resolve(strict=True)
     if not source.is_relative_to(ROOT):
@@ -340,7 +350,7 @@ def main() -> int:
     print("composition: runtime flag-off gate", flush=True)
     flag_env = {key: value for key, value in env.items() if key != "CABOL_MIDNIGHT_MAP_READS"}
     gate_argv = [runtime_node, RUNTIME_SCRIPT, str(bundle), str(runtime_root),
-                 str(sdk_dir), str(mapping_path), str(descriptor_log), str(profile), "--runtime-flag-off"]
+                 str(sdk_dir), str(mapping_path), str(descriptor_log), str(profile), str(native_verifier), "--runtime-flag-off"]
     gate = infra.run_command("flag-off", gate_argv, cwd=ROOT, env=flag_env,
                              timeout=step_timeout(), private_dir=private_dir)
     if (gate.get("refused") is not True or gate.get("sdkProviderInitialized") is not False
@@ -348,7 +358,7 @@ def main() -> int:
         raise DriverError("runtime feature-off gate did not refuse before SDK/provider initialization")
     print("composition: SDK proofs and strict local ledger scenarios", flush=True)
     runtime_argv = [runtime_node, RUNTIME_SCRIPT, str(bundle), str(runtime_root),
-                    str(sdk_dir), str(mapping_path), str(descriptor_log), str(profile)]
+                    str(sdk_dir), str(mapping_path), str(descriptor_log), str(profile), str(native_verifier)]
     runtime = infra.run_command("sdk-scenarios", runtime_argv,
                                 cwd=ROOT, env=env, timeout=step_timeout(), private_dir=private_dir)
     selected = validate_runtime_report(runtime, mapping, compiled.get("packageDigest"))
@@ -359,7 +369,8 @@ def main() -> int:
                               "profileVersion": service.get("profilePin"),
                               "status": service.get("status"),
                               "serviceIdentityMatched": service_matched,
-                              "nativeProofQualified": service_matched and runtime.get("proofCount", 0) >= 6,
+                              "nativeProofQualified": service_matched and runtime.get(
+                                  "nativeContractProofVerification", {}).get("verifiedTransactions") == 13,
                               "observedProvenance": service.get("observedProvenance"),
                               "profileChecks": service.get("checks")},
               "source": {"path": case["source"], "sha256": sha256(source),
@@ -370,12 +381,15 @@ def main() -> int:
               "selectedEntries": selected["selectedEntries"],
               "acceptedCalls": runtime.get("acceptedCalls"), "proofCount": runtime.get("proofCount"),
               "acceptedProofCount": runtime.get("acceptedProofCount"),
+              "nativeContractProofVerification": runtime.get("nativeContractProofVerification"),
               "refusals": runtime.get("refusals"), "adversarialControls": runtime.get("adversarialControls"),
               "readbackEntries": runtime.get("readbackEntries"),
               "localLedgerVerified": runtime.get("localLedgerVerified"), "chainSubmitted": False,
               "runtime": {"nodeSha256": node["sha256"], "nodeRealpath": node["realpath"],
                           "descriptorCheckerSha256": descriptor_id["sha256"],
                           "descriptorCheckerRealpath": descriptor_id["realpath"],
+                          "nativeVerifierSha256": verifier_id["sha256"],
+                          "nativeVerifierRealpath": verifier_id["realpath"],
                           "runtimeRoot": runtime_id["runtimeRoot"],
                           "runtimeModules": runtime_id["modules"],
                           "harnessSha256": sha256(RUNTIME_SCRIPT)},

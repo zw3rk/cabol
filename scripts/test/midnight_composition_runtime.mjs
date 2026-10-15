@@ -7,10 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { spawnSync } from 'node:child_process';
 
-const [bundleArg, runtimeArg, privateArg, mappingArg, checkedArg, profileArg, mode] = process.argv.slice(2);
-if (![bundleArg, runtimeArg, privateArg, mappingArg, checkedArg, profileArg].every(Boolean)) {
-  process.stderr.write('usage: midnight_composition_runtime.mjs BUNDLE RUNTIME PRIVATE-DIR MAPPING CHECKED PROFILE\n');
+const [bundleArg, runtimeArg, privateArg, mappingArg, checkedArg, profileArg, verifierArg, mode] = process.argv.slice(2);
+if (![bundleArg, runtimeArg, privateArg, mappingArg, checkedArg, profileArg, verifierArg].every(Boolean)) {
+  process.stderr.write('usage: midnight_composition_runtime.mjs BUNDLE RUNTIME PRIVATE-DIR MAPPING CHECKED PROFILE NATIVE-VERIFIER\n');
   process.exit(2);
 }
 const bundle = fs.realpathSync(bundleArg), runtimeRoot = path.resolve(runtimeArg);
@@ -146,6 +147,31 @@ try {
   strictness.verifyNativeProofs = true;
   strictness.enforceLimits = true;
   const serializeChain = (value) => Buffer.from(value.serialize());
+  // The pinned ledger WASM disables contract proof verification at build time.
+  // Verify with the feature-enabled official native ledger before using the
+  // WASM ledger for execution/readback. Its statement comes from these exact
+  // serialized transaction and state bytes, never reconstructed public inputs.
+  let nativeVerificationCount = 0;
+  const nativeVerify = (tx, label, expected = 'verified') => {
+    const stateName = `${label}.ledger.bin`, txName = `${label}.transaction.bin`;
+    safeWrite(stateName, serializeChain(chain));
+    safeWrite(txName, serializeChain(tx.eraseSignatures().bind()));
+    const outcome = spawnSync(fs.realpathSync(verifierArg),
+      [path.join(privateDir, stateName), path.join(privateDir, txName),
+        String(Math.floor(Date.now() / 1000))],
+      { timeout: 60000, maxBuffer: 16384, encoding: 'utf8' });
+    let result;
+    try { result = JSON.parse(outcome.stdout); } catch { fail(`${label}-native-verifier-output`); }
+    if (outcome.error || outcome.signal || result?.format !== 'cabol-midnight-native-verification' ||
+        result.version !== 1 || result.sourceRevision !== '615be91b079ed8df4026c1fd75352ea6d49de1a4' ||
+        result.status !== expected ||
+        (expected === 'verified' && (outcome.status !== 0 ||
+          !Number.isSafeInteger(result.contractProofsVerified) || result.contractProofsVerified < 1)) ||
+        (expected === 'rejected' && (outcome.status !== 1 || result.reason !== 'invalid-proof')))
+      fail(`${label}-native-verification-failed`);
+    if (expected === 'verified') nativeVerificationCount += 1;
+    return result;
+  };
   const verifyAndApply = (tx) => {
     const now = new Date(), seconds = BigInt(Math.floor(now.getTime() / 1000));
     const verified = tx.wellFormed(chain, strictness, now);
@@ -235,6 +261,7 @@ try {
         !serializeChain(tx.eraseProofs()).equals(serializeChain(prepared.private.unprovenTx.eraseProofs())))
       fail(`${role}-proof-attachment-or-binding-failed`);
     stage = `verify-${role}`;
+    nativeVerify(tx, `accepted-${accepted.length}-${role}`);
     verifyAndApply(tx);
     proofCount += 1;
     accepted.push(entry.sourceName);
@@ -288,6 +315,7 @@ try {
     captureAlternateProvider, ledger.CostModel.initialCostModel());
   if (!serializeChain(alternateTx.eraseProofs()).equals(serializeChain(alternatePrepared.private.unprovenTx.eraseProofs())))
     fail('alternate-amount-proof-not-bound');
+  nativeVerify(alternateTx, 'alternate-amount');
   alternateTx.wellFormed(chain, strictness, new Date());
   if (!(alternateProofBytes instanceof Uint8Array) || alternateProofBytes.length === 0)
     fail('alternate-proof-bytes-not-captured');
@@ -302,10 +330,8 @@ try {
   if (!serializeChain(replayTx.eraseProofs()).equals(serializeChain(targetPrepared.private.unprovenTx.eraseProofs())))
     fail('cross-amount-replay-not-bound-to-target');
   const beforeCrossAmountReplay = serializeChain(chain);
-  let crossAmountProofRejected = false;
-  try { replayTx.wellFormed(chain, strictness, new Date()); }
-  catch { crossAmountProofRejected = true; }
-  if (!crossAmountProofRejected) fail('cross-amount-proof-was-accepted');
+  nativeVerify(replayTx, 'cross-amount-replay', 'rejected');
+  const crossAmountProofRejected = true;
   if (!beforeCrossAmountReplay.equals(serializeChain(chain))) fail('cross-amount-replay-mutated-ledger');
   const credit = await proveAndApply('credit', mapping.keys.primary, mapping.values.credit, 171212n);
   await proveAndApply('debit', mapping.keys.primary, mapping.values.debit, 171207n);
@@ -359,6 +385,8 @@ try {
     acceptedCalls: accepted, acceptedCircuits: acceptedRows, proofCount,
     acceptedProofCount: accepted.length,
     localLedgerVerified: true, strictNativeProofVerification: strictness.verifyNativeProofs === true,
+    nativeContractProofVerification: { backend: 'official-native-ledger-8.0.3',
+      verifiedTransactions: nativeVerificationCount, swappedAmountProofRejected: crossAmountProofRejected },
     refusals: { absentReadBeforeSeed: true, absentCreditBeforeSeed: true, absentDebitBeforeSeed: true,
       absentReadAfterSeed: true, absentCreditAfterSeed: true, absentDebitAfterSeed: true,
       absentCreditZeroBeforeSeed: true, absentDebitZeroBeforeSeed: true,

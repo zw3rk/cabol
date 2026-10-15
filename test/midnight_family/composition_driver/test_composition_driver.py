@@ -44,6 +44,9 @@ def report_for(driver, case):
             "proofCount": 13, "acceptedProofCount": 12,
             "localLedgerVerified": True, "chainSubmitted": False,
             "strictNativeProofVerification": True,
+            "nativeContractProofVerification": {"backend": "official-native-ledger-8.0.3",
+                                                "verifiedTransactions": 13,
+                                                "swappedAmountProofRejected": True},
             "refusals": {"absentReadBeforeSeed": True, "absentCreditBeforeSeed": True,
                          "absentDebitBeforeSeed": True, "absentReadAfterSeed": True,
                          "absentCreditAfterSeed": True, "absentDebitAfterSeed": True,
@@ -118,6 +121,12 @@ def main() -> int:
     except driver.DriverError:
         check("complete-sdk-report-accepted", False)
     mutations = []
+    row = copy.deepcopy(base)
+    row.pop("nativeContractProofVerification")
+    mutations.append(("wasm-strictness-alone-cannot-qualify-contract-proofs", row))
+    row = copy.deepcopy(base)
+    row["nativeContractProofVerification"]["verifiedTransactions"] = 12
+    mutations.append(("each-accepted-proof-needs-native-verification", row))
     row = copy.deepcopy(base)
     row["derivedCapability"]["id"] = "c1-map-bytes32-uint64-v1"
     mutations.append(("c1-mislabel-refused", row))
