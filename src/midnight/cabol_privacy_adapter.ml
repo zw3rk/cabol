@@ -5,6 +5,11 @@ type result =
   | Invalid of Privacy_input.diagnostic list
   | Checked of Privacy_input.checked
 
+type contract_result =
+  | Contract_outside
+  | Contract_invalid of Privacy_input.diagnostic list
+  | Typed_contract of Privacy_input.contract
+
 exception Outside
 exception Invalid_source of Privacy_input.diagnostic list
 
@@ -474,18 +479,11 @@ let ir_errors (ir : Midnight_ir.t) : Privacy_input.diagnostic list =
         Some (({ code = d.code; message = d.message; span = span d.loc } : Privacy_input.diagnostic))
     | Midnight_ir.Info | Midnight_ir.Warning -> None) ir.diagnostics
 
-let of_ir (ir : Midnight_ir.t) =
+let contract_of_ir (ir : Midnight_ir.t) =
   match ir_errors ir with
-  | errors when errors <> [] -> Invalid errors
-  | _
-    when not
-           (List.exists
-              (fun (decl : Midnight_ir.declaration) ->
-                decl.storage = Midnight_ir.Ledger)
-              ir.declarations) ->
-      Outside_subset
+  | errors when errors <> [] -> Contract_invalid errors
   | _ -> (match ir.circuits with
-  | [] -> Outside_subset
+  | [] -> Contract_outside
   | circuits
     when ir.Midnight_ir.synthetic_values = []
          && declaration_shape_supported ir.declarations
@@ -531,10 +529,21 @@ let of_ir (ir : Midnight_ir.t) =
              span = span (List.hd circuits).loc;
            }
          in
-         (match Privacy_input.check contract with
-         | Ok checked -> Checked checked
-         | Error diagnostics -> Invalid diagnostics)
+         Typed_contract contract
        with
-      | Outside -> Outside_subset
-      | Invalid_source diagnostics -> Invalid diagnostics)
-  | _ -> Outside_subset)
+      | Outside -> Contract_outside
+      | Invalid_source diagnostics -> Contract_invalid diagnostics)
+  | _ -> Contract_outside)
+
+let of_ir (ir : Midnight_ir.t) =
+  if not (List.exists (fun (decl : Midnight_ir.declaration) ->
+      decl.storage = Midnight_ir.Ledger) ir.declarations)
+  then Outside_subset
+  else
+    match contract_of_ir ir with
+    | Typed_contract contract ->
+        (match Privacy_input.check contract with
+        | Ok checked -> Checked checked
+        | Error diagnostics -> Invalid diagnostics)
+    | Contract_outside -> Outside_subset
+    | Contract_invalid diagnostics -> Invalid diagnostics

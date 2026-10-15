@@ -17,4 +17,13 @@ type result =
   | Invalid of Privacy_input.diagnostic list
   | Checked of Privacy_input.checked
 
+type contract_result =
+  | Contract_outside
+  | Contract_invalid of Privacy_input.diagnostic list
+  | Typed_contract of Privacy_input.contract
+
+(** Preserve CABOL's trusted typed extraction while leaving the privacy
+    contract unchecked for a composing boundary. [of_ir] remains the ordinary
+    privacy route and still applies [Privacy_input.check]. *)
 val of_ir : Midnight_ir.t -> result
+val contract_of_ir : Midnight_ir.t -> contract_result

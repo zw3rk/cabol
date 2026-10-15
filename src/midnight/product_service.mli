@@ -14,6 +14,11 @@ val prepare_map : Map_input.checked -> (prepared, diagnostic list) result
 (** Typed family map route. Retains the current exact C1 opt-in policy and
     records original frontend declaration, entry and expression provenance. *)
 
+val prepare_map_privacy : Map_privacy_input.checked ->
+  (prepared, diagnostic list) result
+(** Additive exact C3 composition: an enrolled private hash/key guard precedes
+    one checked map adjustment while both remain in one proof circuit. *)
+
 val prepare_legacy : Midnight_ir.t -> (prepared, diagnostic list) result
 (** Trusted compatibility route for existing checked CABOL capabilities outside
     the migrated Boolean input. Family adapters must use [prepare_checked]. *)

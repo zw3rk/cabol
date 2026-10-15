@@ -40,10 +40,11 @@ let mdecl native_name (d:declaration) : M.declaration =
     value_type; map_of=None;occurs=None;value;
     loc=loc d.span }
 
-let lower checked =
-  let c = contract checked in
+let lower_contract ?native_name ?(normalize_not_equal = false) c =
   let generated = ref [] in
-  let native_by_id = List.map (fun (d:declaration) -> d.id, Privacy_input.native_name checked d.id) c.declarations in
+  let native_by_id = List.map (fun (d:declaration) ->
+    d.id, Option.value (Option.map (fun name -> name d.id) native_name)
+      ~default:(compact_name d.name)) c.declarations in
   let native_name id = match List.assoc_opt id native_by_id with
     | Some name -> name
     | None ->
@@ -66,6 +67,8 @@ let lower checked =
        assignment instead goes through expr_at_width. *)
     | Equal (a,b,_) -> pair "==" (operand a) (operand b)
     | And (a,b,_) -> pair "&&" (operand a) (operand b)
+    | Not (Equal (a,b,_),_) when normalize_not_equal ->
+        pair "!=" (operand a) (operand b)
     | Not (a,_) -> let source,compact=render a in "!("^source^")","!("^compact^")"
     | Or (a,b,span) ->
         (* Executor admission currently supports AND/NOT but not OR. Boolean
@@ -212,3 +215,6 @@ let lower checked =
       let native = Option.value (List.assoc_opt d.id native_by_id) ~default:(compact_name d.name) in
       mdecl native d) (c.declarations @ !generated);synthetic_values=[];conditions=[];
     diagnostics=[];circuits }
+
+let lower checked =
+  lower_contract ~native_name:(native_name checked) (contract checked)

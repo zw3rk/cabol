@@ -1,0 +1,5 @@
+(test
+ (name test_map_privacy)
+ (libraries cabol.midnight cabol.parser cabol.validation yojson unix)
+ (deps ../fixtures/map_private_accounting.cabol)
+ (action (chdir %{workspace_root} (run %{test}))))
