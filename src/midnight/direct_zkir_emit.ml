@@ -4491,6 +4491,12 @@ let emit_add ?source_instruction ctx ~a ~b =
     (`Assoc [ ("op", `String "add"); ("a", `Int a); ("b", `Int b) ]);
   index
 
+let emit_neg ?source_instruction ctx ~a =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "neg"); ("a", `Int a) ]);
+  index
+
 let emit_mul ?source_instruction ctx ~a ~b =
   let index = reserve_memory_indices ctx 1 |> List.hd in
   add_ir_source_instruction ?source_instruction ctx
@@ -7758,6 +7764,12 @@ let uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
         payload_type_or_wire_type payload "expressionType" circuit output_wire_id
       in
       if
+        canonical = "subtract"
+        && left_type = Some uint64_type
+        && right_type = Some uint64_type
+        && output_type = Some uint64_type
+      then None
+      else if
         Option.is_some (uint_bits_of_type left_type)
         && Option.is_some (uint_bits_of_type right_type)
         && Option.is_some (uint_bits_of_type output_type)
@@ -8089,6 +8101,48 @@ let lower_exact_uint_arithmetic_instruction ctx circuit instruction payload
             ("official-irsource-binary-op-unsupported:" ^ op);
           None)
 
+let lower_checked_uint64_subtract_instruction ctx circuit instruction payload
+    ~op ~left_wire_id ~right_wire_id ~output_wire_id ~left_index ~right_index
+    ~output_widths =
+  match uint_arithmetic_operator_canonical op with
+  | Some "subtract" -> (
+      match
+        ( binary_left_type payload circuit left_wire_id,
+          binary_right_type payload circuit right_wire_id,
+          binary_result_type payload circuit output_wire_id )
+      with
+      | Error reason, _, _ | _, Error reason, _ | _, _, Error reason ->
+          add_ir_source_blocker ctx reason;
+          None
+      | Ok left_type, Ok right_type, Ok output_type ->
+          if
+            uint_bits_of_type left_type <> Some 64
+            || uint_bits_of_type right_type <> Some 64
+            || uint_bits_of_type output_type <> Some 64
+          then None
+          else if output_widths <> [ 8 ] then (
+            add_ir_source_blocker ctx uint_arithmetic_width_mismatch_blocker;
+            None)
+          else
+            let underflow =
+              emit_less_than ~source_instruction:instruction ctx
+                ~a:left_index ~b:right_index ~bits:64
+            in
+            let valid =
+              emit_not ~source_instruction:instruction ctx ~a:underflow
+            in
+            emit_assert ~source_instruction:instruction ctx valid;
+            let neg_right =
+              emit_neg ~source_instruction:instruction ctx ~a:right_index
+            in
+            let result =
+              emit_add ~source_instruction:instruction ctx ~a:left_index
+                ~b:neg_right
+            in
+            emit_constrain_bits ctx result 64;
+            Some result)
+  | _ -> None
+
 let lower_binary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -8252,6 +8306,25 @@ let lower_binary_op_instruction ctx circuit instruction =
                             instruction payload ~op ~left_wire_id
                             ~right_wire_id ~output_wire_id ~left_index
                             ~right_index ~output_widths
+                      | "subtract" | "-" ->
+                          (match
+                             lower_checked_uint64_subtract_instruction ctx
+                               circuit instruction payload ~op ~left_wire_id
+                               ~right_wire_id ~output_wire_id ~left_index
+                               ~right_index ~output_widths
+                           with
+                          | Some result -> Some result
+                          | None ->
+                              (match
+                                 uint_arithmetic_policy_blocker payload circuit
+                                   ~op ~left_wire_id ~right_wire_id
+                                   ~output_wire_id
+                               with
+                              | Some blocker -> add_ir_source_blocker ctx blocker
+                              | None ->
+                                  add_ir_source_blocker ctx
+                                    ("official-irsource-binary-op-unsupported:" ^ op));
+                              None)
                       | unsupported ->
                           (match
                              uint_arithmetic_policy_blocker payload circuit
@@ -8824,10 +8897,13 @@ let map_insert_supported_shape_blockers circuit instruction payload =
         Option.value (json_bool_value "disclosure" payload) ~default:false
       in
       let operation = json_string_value "mapWriteOperation" payload in
-      let semantics = json_string_value "mapWriteSemantics" payload in
       let read_modify =
         Option.value (json_bool_value "mapReadModifyWrite" payload)
           ~default:true
+      in
+      let semantics = json_string_value "mapWriteSemantics" payload in
+      let read_modify_operator =
+        json_string_value "mapReadModifyOperator" payload
       in
       let map_wire_id =
         map_insert_map_wire_id circuit instruction map_name
@@ -8843,8 +8919,13 @@ let map_insert_supported_shape_blockers circuit instruction payload =
           else [ "official-irsource-map-insert-disclosure-required" ])
         @
         (if
-           operation = Some "insert" && semantics = Some "insert"
-           && not read_modify
+           (operation = Some "insert" && semantics = Some "insert"
+           && not read_modify && Option.is_none read_modify_operator)
+           || (operation = Some "add" && semantics = Some "read-modify-write"
+              && read_modify && read_modify_operator = Some "+")
+           || (operation = Some "subtract"
+              && semantics = Some "read-modify-write" && read_modify
+              && read_modify_operator = Some "-")
          then []
          else [ "official-irsource-map-insert-read-modify-semantics-not-lowered" ])
         @
@@ -11817,6 +11898,8 @@ type transcript_query =
       value_wire_id : string;
       key_type : string option;
       value_type : string option;
+      read_modify : bool;
+      read_modify_operator : string option;
       cell : int;
     }
   | Q_witness of {
@@ -12133,6 +12216,12 @@ let collect_transcript_queries circuit ledger_cells =
                            value_wire_id;
                            key_type;
                            value_type;
+                          read_modify =
+                            Option.value
+                              (json_bool_value "mapReadModifyWrite" payload)
+                              ~default:false;
+                          read_modify_operator =
+                            json_string_value "mapReadModifyOperator" payload;
                            cell;
                          }))
             | _ -> None)
@@ -12291,6 +12380,66 @@ let collect_transcript_queries circuit ledger_cells =
     !shared_ok,
     !unresolved_cells,
     List.rev !branch_blockers )
+
+(* Bind a read-modify-write result to the selected old map value and key. *)
+let map_read_modify_binding_blockers circuit queries =
+  let same_wire left right =
+    left = right
+    || List.mem right (equivalent_reference_wire_ids circuit left)
+    || List.mem left (equivalent_reference_wire_ids circuit right)
+  in
+  let read_at index =
+    match List.nth_opt queries index with
+    | Some (Q_map_read read) ->
+        Some (read.cell, read.key_wire_id, read.output_wire_id, read.value_type)
+    | _ -> None
+  in
+  queries
+  |> List.mapi (fun index query -> (index, query))
+  |> List.filter_map (fun (index, query) ->
+         match query with
+         | Q_map_insert
+             ({ read_modify = true; read_modify_operator = Some operator; _ } as write)
+           ->
+             let expected_op = if operator = "+" then "add" else "subtract" in
+             let arithmetic_binds_old =
+               match first_producer_for_wire circuit write.value_wire_id with
+               | Some { opcode = Expr_binary_op; encoder_payload = Some payload; _ } ->
+                   let source_op =
+                     Option.value (json_string_value "operatorKind" payload)
+                       ~default:(Option.value
+                         (json_string_value "operator" payload) ~default:"")
+                     |> uint_arithmetic_operator_canonical
+                     |> Option.value ~default:""
+                   in
+                   let left = json_string_value "leftInputWireId" payload in
+                   let read_is_left_operand
+                       (_cell, _key, output_wire, _value_type) =
+                     Option.fold ~none:false ~some:(same_wire output_wire) left
+                   in
+                   source_op = expected_op
+                   && Option.fold ~none:false ~some:read_is_left_operand
+                        (read_at (index - 1))
+               | _ -> false
+             in
+             let ordered_binding =
+               match (read_at (index - 1), read_at (index + 1)) with
+               | Some (old_cell, old_key, _old_value, old_type),
+                 Some (result_cell, result_key, _result_value, _result_type) ->
+                   old_cell = write.cell
+                   && result_cell = write.cell
+                   && same_wire old_key write.key_wire_id
+                   && same_wire result_key write.key_wire_id
+                   && old_type = Some "Uint<64>"
+                   && write.value_type = Some "Uint<64>"
+                   && write.key_type = Some "Bytes<32>"
+                   && arithmetic_binds_old
+               | _ -> false
+             in
+             if ordered_binding then None
+             else Some "official-irsource-map-read-modify-old-value-binding-unproven"
+         | _ -> None)
+  |> unique_strings
 
 (* Lane S: proof-input widths are byte widths per field chunk
    (e.g. Bytes<64> -> [2; 31; 31]); the field count is the list length
@@ -12858,6 +13007,7 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
              transcript_queries
          then [ "official-irsource-conditional-query-unlowered" ]
          else [])
+      @ map_read_modify_binding_blockers circuit transcript_queries
       @ repeated_deferred_map_read_blockers transcript_queries
   in
   let initial_blockers =

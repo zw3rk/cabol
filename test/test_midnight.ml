@@ -29563,16 +29563,15 @@ let test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds _ =
         ir_source_validation)
     cases
 
-(* R7 GUARD-RANGE (M3): Uint +/* are pinned exact-or-abort and emit;
-   subtract/divide stay refused with the honest range-policy reason. *)
+(* R7 GUARD-RANGE (M3): Uint +/*/- are pinned exact-or-abort and emit;
+   division stays refused with the honest range-policy reason. *)
 let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
   let emit_cases =
-    [ ("add", "add"); ("plus", "+"); ("multiply", "multiply"); ("times", "*") ]
+    [ ("add", "add"); ("plus", "+"); ("multiply", "multiply"); ("times", "*");
+      ("subtract", "subtract"); ("minus", "-") ]
   in
   let refuse_cases =
     [
-      ("subtract", "subtract", "subtract");
-      ("minus", "-", "subtract");
       ("divide", "divide", "divide");
       ("slash", "/", "divide");
     ]
@@ -29657,6 +29656,29 @@ let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
         (case_id ^ " arithmetic avoids unbound fallback")
         "official-irsource-wire-memory-unbound" ir_source_validation)
     refuse_cases
+
+let test_midnight_official_irsource_lowers_checked_uint64_subtraction _ =
+  let encoder_input =
+    binary_op_encoder_input ~contract:"BINARY-UINT64-CHECKED-SUBTRACT"
+      ~circuit:"binary_uint64_checked_subtract"
+      ~source_name:"BINARY-UINT64-CHECKED-SUBTRACT"
+      ~return_type:"Uint<64>" ~operator:"-" ~operator_kind:"subtract"
+      ~expression_type:"Uint<64>" ~output_wire_type:"Uint<64>" ()
+  in
+  let _circuit, result = ir_source_candidate_for_encoder_input encoder_input in
+  let source = result.ir_source_text in
+  assert_contains "Uint64 subtraction checks underflow with unsigned comparison"
+    {|"op": "less_than"|} source;
+  assert_contains "Uint64 subtraction rejects underflow"
+    {|"op": "assert"|} source;
+  assert_contains "Uint64 subtraction computes field negation"
+    {|"op": "neg"|} source;
+  assert_contains "Uint64 subtraction computes field difference"
+    {|"op": "add"|} source;
+  assert_contains "Uint64 subtraction rejects results outside Uint64"
+    {|"op": "constrain_bits"|} source;
+  assert_not_contains "Uint64 subtraction avoids unsupported arithmetic blocker"
+    "official-irsource-binary-op-unsupported:subtract" source
 
 let test_midnight_official_irsource_lowers_field_scalar_equality _ =
   let cases =
@@ -74760,6 +74782,8 @@ let suite =
          "official irsource blocks uint arithmetic policy"
          >::
          test_midnight_official_irsource_blocks_uint_arithmetic_policy;
+         "official irsource lowers checked uint64 subtraction"
+         >:: test_midnight_official_irsource_lowers_checked_uint64_subtraction;
          "official irsource lowers field scalar equality"
          >::
          test_midnight_official_irsource_lowers_field_scalar_equality;
