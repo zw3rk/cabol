@@ -2,6 +2,24 @@
 
 open Cps_ast
 
+(** Debug-only pass bisection: [CABOL_DEBUG_CPS_DISABLE] names O3 passes to
+    skip, comma-separated, from: notelim, shrink. Unset (or empty) disables
+    nothing; normal builds are unaffected. Used to attribute a miscompile
+    to one pass. *)
+let disabled_passes =
+  lazy
+    (match Sys.getenv_opt "CABOL_DEBUG_CPS_DISABLE" with
+    | None -> []
+    | Some value ->
+        List.filter_map
+          (fun name ->
+            let name = String.trim name in
+            if name = "" then None else Some name)
+          (String.split_on_char ',' value))
+
+let pass_enabled name = not (List.mem name (Lazy.force disabled_passes))
+let gate name pass term = if pass_enabled name then pass term else term
+
 (** Optimization statistics *)
 type optimization_stats = {
   mutable substitutions: int;
@@ -860,8 +878,8 @@ let optimize_at_level level prog =
       let body =
         prog.body
         |> optimize_fixpoint    (* O2 passes first *)
-        |> eliminate_not        (* Eliminate NOT patterns before shrinking *)
-        |> shrink_fixpoint      (* Then CPS shrinking reductions *)
+        |> gate "notelim" eliminate_not (* Eliminate NOT patterns before shrinking *)
+        |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)
         |> optimize_fixpoint    (* Re-run O2 to clean up after shrinking *)
       in
       let optimized = { prog with body } in
