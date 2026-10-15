@@ -881,12 +881,39 @@ let txinfo_list_caches_for_field_caches field_caches =
        else
          None)
 
+(** First LINKAGE declaration of [name] carrying OCCURS (static or
+    DYNAMIC). Traversal order matches [find_field_index] — records in
+    order, entries depth-first, self before subordinates — which is
+    also the order [Field_resolver.find_field_hierarchical] resolves
+    bare names in, so the found declaration is the one the access
+    term built from that resolution reads. *)
+let find_occurs_declaration linkage_records name =
+  let target_upper = String.uppercase_ascii name in
+  let same n = String.uppercase_ascii n = target_upper in
+  let rec scan_entries entries =
+    List.find_map (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same d.name
+          && (d.occurs <> None || d.occurs_dynamic) ->
+          Some d
+      | DataDescription d ->
+          scan_entries d.subordinates
+      | ConditionName _ -> None)
+      entries
+  in
+  List.find_map (fun (_, _, entries) -> scan_entries entries) linkage_records
+
 (** Bind a term that evaluates to the actual UPLC list iterated by
-    an INSPECT / LENGTH-OF on [target]. When [target] is a
+    an INSPECT / LENGTH-OF / CONTAINS on [target]. When [target] is a
     FIELD-INDEX subordinate (e.g. SCR-INPUTS over txInfo.inputs),
-    extract the field's Data and UnListData before iterating. For
-    an ordinary identifier already a list in scope, emit its var
-    reference. The continuation [k] receives the list-var name. *)
+    extract the field's Data and UnListData before iterating. When
+    [target] is a positional LINKAGE OCCURS child (e.g. the TX-INFO
+    SIGNATORY list declared without FIELD-INDEX — LD-C3 bans
+    FIELD-INDEX inside ordered tagged groups), navigate to the
+    field's Data through the same hierarchical resolution every
+    other identifier read uses, then UnListData it. For an ordinary
+    identifier already a list in scope, emit its var reference. The
+    continuation [k] receives the list-var name. *)
 let with_iter_list ctx target k =
   match find_field_index ctx.linkage_records target with
   | Some idx ->
@@ -894,8 +921,25 @@ let with_iter_list ctx target k =
       let field_data = fresh_var "fld" in
       let list_var = fresh_var "fld_list" in
       with_txinfo_list_field ctx txinfo idx field_data list_var (k list_var)
-  | None ->
-      k (lookup_var ctx target)
+  | None -> (
+      let hierarchical =
+        match
+          Field_resolver.find_field_hierarchical ctx.linkage_records
+            ctx.linkage_param_names target
+        with
+        | Some result when result.Field_resolver.field_path <> []
+            && find_occurs_declaration ctx.linkage_records target <> None ->
+            Some (Field_resolver.build_field_access_from_result result)
+        | Some _ | None -> None
+      in
+      match hierarchical with
+      | Some access ->
+          let field_data = fresh_var "lfld" in
+          let list_var = fresh_var "lfld_list" in
+          TLet (field_data, access,
+            bind_primop PUnListData [TVar field_data] list_var (k list_var))
+      | None ->
+          k (lookup_var ctx target))
 
 (** {2 Map-Data lookup walker}
 
