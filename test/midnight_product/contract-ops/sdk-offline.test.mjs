@@ -44,7 +44,7 @@ test('real pinned SDK constructs an isolated ledger and prepares a scalar call w
       // fake proof is accepted in this offline preparation check.
       assert.throws(() => prepared.private.unprovenTx.mockProve());
       await assert.rejects(session.accept({ prepared, transaction: prepared.private.unprovenTx.eraseProofs() }),
-        { code: 'MIDNIGHT-PRODUCT-REJECT' });
+        { code: 'MIDNIGHT-PRODUCT-ENVIRONMENT' });
     } finally { hook.deregister(); }
   });
 

@@ -149,6 +149,14 @@ export function validateProfile({ profile, network, requireWallet = false }) {
     profile.irMinor !== 0
   )
     fail("ENVIRONMENT");
+  if (profile.nativeVerifier !== undefined) {
+    const pin = profile.nativeVerifier;
+    if (!pin || typeof pin !== "object" || Array.isArray(pin) ||
+        typeof pin.path !== "string" || !isAbsolute(pin.path) ||
+        typeof pin.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(pin.sha256) ||
+        pin.sourceRevision !== "615be91b079ed8df4026c1fd75352ea6d49de1a4")
+      fail("ENVIRONMENT");
+  }
   for (const key of ["rpc", "indexer", "indexerWS", "proofServer"]) {
     try {
       const u = new URL(profile.endpoints?.[key]);

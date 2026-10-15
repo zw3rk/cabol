@@ -1795,6 +1795,12 @@ contents, in the profile. The seed file contains the raw SDK hexadecimal seed,
 not a wallet recovery phrase. Optional endpoint credentials use a `tokenFile`
 and exactly one of `header` or `queryParameter`.
 
+The `prove` operation also requires a `nativeVerifier` profile pin containing
+the absolute executable `path`, its 64-character lowercase SHA-256 digest, and
+the official ledger source `sourceRevision`. The runtime checks the executable
+bytes and its `--version` identity before accepting each proof. Profiles without
+this pin remain usable for other operations, but proof acceptance fails closed.
+
 Use a matching local proof server and an already funded, synced wallet with
 spendable DUST. The proof server processes private inputs. Devnet and preprod
 are the supported profile names; this interface makes no mainnet compatibility
