@@ -16,6 +16,11 @@ val validate_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit lis
     Explicit opt-in only — there is no environment-flag bypass, and
     [validate] stays scalar-only for Product_service. *)
 
+val validate_map_rmw_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
+(** Structural validation for the additive C2 map RMW candidate. This admits
+    add/subtract map metadata and typed arithmetic expressions; product
+    admission still requires [Midnight_map_policy] exact graph checks. *)
+
 val canonical_exec_ir_text : string -> string
 (** Parse then serialize standard JSON with a trailing newline. Parser-accepted
     comments and formatting never become JavaScript source. *)

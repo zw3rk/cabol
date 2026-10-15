@@ -2,6 +2,7 @@ exception Narrow of string
 
 let env_var = "CABOL_MIDNIGHT_MAP_READS"
 let capability_id = "c1-map-bytes32-uint64-v1"
+let rmw_capability_id = "c2-map-rmw-bytes32-uint64-v1"
 let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
 let enrolled_map_key = "Bytes<32>"
 let enrolled_map_value = "Uint<64>"
@@ -317,6 +318,138 @@ let classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
   ignore (public_input_types ~exec_table circuit);
   query_shape
 
+let classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
+  let wires = wire_table circuit in
+  let typ = wire_type wires in
+  let inputs = ls "publicInputs" circuit in
+  let input_wires = List.map (fun p -> ss "wire" p, ss "descriptor" p) inputs in
+  let input_types = public_input_types ~exec_table circuit in
+  if not (List.mem input_types
+      [[enrolled_map_key]; [enrolled_map_key; enrolled_map_value]])
+  then fail "RMW arguments must be key and optional Uint64 amount";
+  let _, map_descriptor = find_descriptor exec_table map_desc_id in
+  let key_descriptor = ss "descriptor" (get "key" map_descriptor) in
+  (match inputs with
+  | key :: rest ->
+    if ss "descriptor" key <> key_descriptor then fail "RMW key descriptor mismatch";
+    List.iter (fun p ->
+      if ss "descriptor" p <> uint64_desc then fail "RMW amount descriptor mismatch") rest
+  | [] -> fail "RMW key input missing");
+  if ss "returnType" circuit <> enrolled_map_value
+     || ss "returnDescriptor" circuit <> uint64_desc
+  then fail "RMW must return Uint64";
+  List.iter (fun (_, t, _, _) ->
+    if not (List.mem t [enrolled_map_key; enrolled_map_value; enrolled_map_compact])
+    then fail "RMW wire width is outside the enrolled subset") wires;
+  let body = ls "body" circuit in
+  let defined = ref [] and aliases = ref [] and literals = ref [] and binaries = ref []
+  and queries = ref [] and returns = ref [] in
+  List.iter (fun (id, _, role, w) ->
+    if role = Some "public-input" || role = Some "ledger"
+       || (match opt "constant" w with None | Some `Null -> false | Some _ -> true)
+    then defined := id :: !defined) wires;
+  let fresh id =
+    ignore (typ id);
+    if List.mem id !defined then fail "RMW rebinds a defined wire";
+    defined := id :: !defined in
+  let root id = resolve_alias !aliases id in
+  let key_input = fst (List.hd input_wires) in
+  let amount_input = match input_wires with [_; (w, _)] -> Some w | _ -> None in
+  let canonical_uint64 n =
+    let len = String.length n in
+    len > 0 && (len = 1 || n.[0] <> '0')
+    && String.for_all (function '0'..'9' -> true | _ -> false) n
+    && (len < 20 || (len = 20 && n <= "18446744073709551615")) in
+  let constant_uint64 wire =
+    if List.mem wire !literals then true else
+    match List.find_opt (fun (id, _, _, _) -> id = wire) wires with
+    | Some (_, t, _, raw) when t = enrolled_map_value ->
+      (match opt "constant" raw with
+      | Some (`Assoc fields) ->
+        (match List.assoc_opt "kind" fields, List.assoc_opt "value" fields with
+        | Some (`String "uint"), Some (`String n) -> canonical_uint64 n
+        | _ -> false)
+      | _ -> false)
+    | _ -> false in
+  let check_key step =
+    if nn "cell" step <> 0 || ss "descriptor" step <> map_desc_id
+    then fail "RMW map cell/descriptor mismatch";
+    let key = ss "keyWire" step in
+    if typ key <> enrolled_map_key || root key <> key_input
+    then fail "RMW key must be the same public key" in
+  List.iteri (fun index step ->
+    match ss "step" step with
+    | "eval" ->
+      let into = ss "into" step and expr = get "expr" step in
+      (match ss "kind" expr with
+      | "reference" ->
+        let src = ss "wire" expr in
+        if typ src <> typ into then fail "RMW reference copy type mismatch";
+        if not (List.mem src !defined) then fail "RMW copy reads an unbound wire";
+        fresh into; aliases := (into, src) :: !aliases
+      | "binary-op" ->
+        if typ into <> enrolled_map_value then fail "RMW arithmetic output is not Uint64";
+        let operand field = ss "wire" (get field expr) in
+        let left = operand "left" and right = operand "right" in
+        if typ left <> enrolled_map_value || typ right <> enrolled_map_value
+        then fail "RMW arithmetic operands are not Uint64";
+        if not (List.mem left !defined && List.mem right !defined)
+        then fail "RMW arithmetic reads an unbound wire";
+        let op = match opt "operatorKind" expr with
+          | Some (`String s) -> s | _ -> ss "operator" expr in
+        if not (List.mem op ["add"; "+"; "subtract"; "-"])
+        then fail "RMW arithmetic operation unsupported";
+        fresh into; binaries := (into, root left, root right, op) :: !binaries
+      | "uint-literal" ->
+        if typ into <> enrolled_map_value || not (canonical_uint64 (ss "value" expr))
+        then fail "RMW literal must be Uint64";
+        fresh into; literals := into :: !literals
+      | _ -> fail "RMW admits only copies and one arithmetic evaluation")
+    | "query-map-read" ->
+      check_key step;
+      let into = ss "into" step in
+      if typ into <> enrolled_map_value then fail "RMW read is not Uint64";
+      fresh into;
+      queries := !queries @ [("query-map-read", index, Some into, None)]
+    | "query-map-insert" ->
+      check_key step;
+      let value = ss "valueWire" step in
+      if typ value <> enrolled_map_value then fail "RMW insert value is not Uint64";
+      if not (List.mem value !defined) then fail "RMW insert reads an unbound wire";
+      (match get "disclosure" step with `Bool true -> () | _ -> fail "RMW requires disclosure");
+      let meta = get "mapWrite" step in
+      let operation = ss "operation" meta in
+      if not (List.mem operation ["add"; "subtract"])
+         || ss "sourceOperation" meta <> operation
+         || ss "operationSemantics" meta <> "read-modify-write"
+         || get "readModifyWrite" meta <> `Bool true
+         || ss "readModifyOperator" meta <> (if operation = "add" then "+" else "-")
+      then fail "RMW mapWrite metadata mismatch";
+      queries := !queries @ [("query-map-insert", index, None, Some (root value, operation))]
+    | "return" -> returns := (index, ss "wire" step) :: !returns
+    | _ -> fail "RMW contains an unsupported execution step") body;
+  let old, value, operation, final_read =
+    match !queries with
+    | [("query-map-read", _, Some old, _);
+       ("query-map-insert", _, _, Some (value, operation));
+       ("query-map-read", _, Some final_read, _)] -> old, value, operation, final_read
+    | _ -> fail "RMW requires read, insert, final read in that order" in
+  let delta = match !binaries with
+    | [(output, left, right, op)] when root output = value
+        && left = old
+        && List.mem op (if operation = "add" then ["add"; "+"] else ["subtract"; "-"]) -> right
+    | _ -> fail "RMW insert value must be the old-value arithmetic output" in
+  (match amount_input with
+  | Some amount when delta = amount -> ()
+  | None when constant_uint64 delta -> ()
+  | _ -> fail "RMW delta must be a public Uint64 or literal");
+  (match !returns with
+  | [(index, returned)] when index = List.length body - 1 && root returned = final_read -> ()
+  | _ -> fail "RMW returns exactly its final read");
+  check_transcript_order ~circuit ~public_inputs:input_wires
+    ~queries:(List.map (fun (kind, index, _, _) -> kind, 0, index) !queries);
+  if operation = "add" then "credit-present-read" else "debit-present-read"
+
 let narrow_capability ~abi ~exec =
   let exec_table = descriptor_table exec in
   let map_desc_id = check_descriptors exec_table in
@@ -346,22 +479,56 @@ let narrow_capability ~abi ~exec =
       ("circuits", `List rows);
     ]
 
+let narrow_rmw_capability ~abi ~exec =
+  let exec_table = descriptor_table exec in
+  let map_desc_id = check_descriptors exec_table in
+  let uint64_desc =
+    match List.find_opt (fun (_, c, _) -> c = enrolled_map_value) exec_table with
+    | Some (id, _, _) -> id
+    | None -> fail "RMW value descriptor missing" in
+  check_cells ~exec ~map_desc_id;
+  check_abi ~abi;
+  let circuits = ls "circuits" exec in
+  if circuits = [] then fail "RMW bundle has no circuits";
+  let has_rmw = ref false in
+  let rows = List.map (fun circuit ->
+    let compact = ss "compactName" circuit in
+    let rmw = List.exists (fun step ->
+      opt "step" step = Some (`String "query-map-insert")
+      && (match opt "mapWrite" step with
+          | Some (`Assoc kv) -> List.assoc_opt "readModifyWrite" kv = Some (`Bool true)
+          | _ -> false)) (ls "body" circuit) in
+    let shape = if rmw then (
+      has_rmw := true;
+      classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit)
+      else classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit in
+    `Assoc ["compactName", `String compact; "queryShape", `String shape]) circuits in
+  if not !has_rmw then fail "RMW capability requires an RMW entry";
+  `Assoc [
+    "id", `String rmw_capability_id;
+    "cell", `Int 0;
+    "keyWidth", `Int 32;
+    "valueWidth", `Int 8;
+    "circuits", `List rows;
+  ]
+
 let validate_for_product ~abi ~exec =
   match Direct_executor_template.validate ~abi ~exec with
   | Ok circuits -> Ok (circuits, None)
   | Error scalar_error -> (
-      match Direct_executor_template.validate_map_audit ~abi ~exec with
-      | Error _ -> Error scalar_error
-      | Ok circuits -> (
+      let map_result = Direct_executor_template.validate_map_audit ~abi ~exec in
+      let selected = match map_result with
+        | Ok circuits -> Some (circuits, narrow_capability)
+        | Error _ -> (match Direct_executor_template.validate_map_rmw_audit ~abi ~exec with
+          | Ok circuits -> Some (circuits, narrow_rmw_capability)
+          | Error _ -> None) in
+      match selected with
+      | None -> Error scalar_error
+      | Some (circuits, derive) ->
           if not (opt_in_enabled ()) then
-            Error
-              {
-                Direct_executor_template.code = "executor-invalid";
-                detail = "Map promotion requires CABOL_MIDNIGHT_MAP_READS=1";
-              }
+            Error { Direct_executor_template.code = "executor-invalid";
+              detail = "Map promotion requires CABOL_MIDNIGHT_MAP_READS=1" }
           else
-            try
-              let capability = narrow_capability ~abi ~exec in
-              Ok (circuits, Some capability)
+            try Ok (circuits, Some (derive ~abi ~exec))
             with Narrow detail ->
-              Error { Direct_executor_template.code = "executor-invalid"; detail }))
+              Error { Direct_executor_template.code = "executor-invalid"; detail })

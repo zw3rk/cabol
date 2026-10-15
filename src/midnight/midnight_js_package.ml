@@ -236,12 +236,18 @@ export function evalExpr(expr, env, dx, where) {
         case 'greater-than':
         case '>':
           return l > r;
+        case 'less-than':
+        case '<':
+          return l < r;
         case 'and':
         case '&&':
           return l && r;
         case 'add':
         case '+':
           return l + r;
+        case 'subtract':
+        case '-':
+          return l - r;
         default:
           throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown binary operator '${expr.operator}' (${expr.operatorKind})`);
       }

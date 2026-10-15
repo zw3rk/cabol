@@ -11,6 +11,7 @@ import { loadAbi } from '../../../runtime/midnight/abi.mjs';
 import { loadCheckedContract } from '../../../runtime/midnight/loader.mjs';
 import {
   MAP_CAPABILITY_ID,
+  MAP_RMW_CAPABILITY_ID,
   assertManifestCapability,
   deriveMapCapability,
   mapReadsOptIn,
@@ -136,6 +137,74 @@ const validExec = () => ({ format: 'cabol-midnight-exec-ir', execIrVersion: 1,
   target: 'MIDNIGHT-ZKIR-V1', contract: 'FIX', compactContract: 'fix', status: 'ready',
   descriptors: structuredClone(DESCRIPTORS), cells: structuredClone(CELLS),
   circuits: [insertPresentRead('alpha_write'), presentRead('beta_read')] });
+
+const rmwCircuit = (operation = 'add') => {
+  const circuit = insertPresentRead('alpha_write');
+  circuit.wires.push(
+    { id: 'wire-0008', type: 'Uint<64>', role: null, storage: null, constant: null, descriptor: 'd1' },
+    { id: 'wire-0009', type: 'Uint<64>', role: null, storage: null, constant: null, descriptor: 'd1' });
+  circuit.body = [
+    { step: 'eval', into: 'wire-0004', expr: { kind: 'reference', wire: 'wire-0001' } },
+    { step: 'eval', into: 'wire-0005', expr: { kind: 'reference', wire: 'wire-0002' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0004', into: 'wire-0008' },
+    { step: 'eval', into: 'wire-0009', expr: { kind: 'binary-op', operatorKind: operation,
+      left: { wire: 'wire-0008' }, right: { wire: 'wire-0005' } } },
+    { step: 'query-map-insert', cell: 0, descriptor: 'd2', keyWire: 'wire-0004',
+      valueWire: 'wire-0009', mapWrite: { operation, sourceOperation: operation,
+        operationSemantics: 'read-modify-write', readModifyWrite: true,
+        readModifyOperator: operation === 'add' ? '+' : '-' }, disclosure: true },
+    { step: 'eval', into: 'wire-0007', expr: { kind: 'reference', wire: 'wire-0003' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0004', into: 'wire-0006' },
+    { step: 'return', wire: 'wire-0006', returnType: 'Uint<64>', returnDescriptor: 'd1' },
+  ];
+  circuit.transcriptOrder = [
+    { seq: 0, kind: 'input', wire: 'wire-0001', descriptor: 'd0' },
+    { seq: 1, kind: 'input', wire: 'wire-0002', descriptor: 'd1' },
+    { seq: 2, kind: 'query-map-read', cell: 0, stepIndex: 'body[2]' },
+    { seq: 3, kind: 'query-map-insert', cell: 0, stepIndex: 'body[4]' },
+    { seq: 4, kind: 'query-map-read', cell: 0, stepIndex: 'body[6]' },
+    { seq: 5, kind: 'return', stepIndex: 'body[7]' },
+  ];
+  return circuit;
+};
+
+test('C2 derives only an actual checked read/compute/write/read graph', () => {
+  for (const operation of ['add', 'subtract']) {
+    const exec = validExec();
+    exec.circuits[0] = rmwCircuit(operation);
+    assert.deepEqual(deriveMapCapability({ abi: { declarationAbi: validAbi().declarationAbi }, exec }), {
+      id: MAP_RMW_CAPABILITY_ID, cell: 0, keyWidth: 32, valueWidth: 8,
+      circuits: [
+        { compactName: 'alpha_write', queryShape: operation === 'add' ? 'credit-present-read' : 'debit-present-read' },
+        { compactName: 'beta_read', queryShape: 'present-read' },
+      ],
+    });
+    const capability = deriveMapCapability({ abi: { declarationAbi: validAbi().declarationAbi }, exec });
+    assert.throws(() => assertManifestCapability({ manifest: {
+      mapCapability: { ...capability, id: MAP_CAPABILITY_ID },
+    }, capability }), /Conflicting map capability/);
+  }
+});
+
+test('C2 refuses metadata-only and misbound RMW graphs', () => {
+  const mutate = [
+    (c) => { c.body[3].expr.left.wire = 'wire-0005'; },
+    (c) => { c.body[3].expr.left.wire = 'wire-0002'; c.body[3].expr.right.wire = 'wire-0008'; },
+    (c) => { c.body[4].valueWire = 'wire-0005'; },
+    (c) => { c.body[7].wire = 'wire-0008'; },
+    (c) => { c.body[4].keyWire = 'wire-0005'; },
+    (c) => { c.body[4].mapWrite.operation = 'insert'; },
+    (c) => { c.body[4].mapWrite.readModifyWrite = false; },
+    (c) => { c.body[3].expr.operatorKind = 'subtract'; },
+    (c) => { c.body[3].into = 'wire-0008'; },
+    (c) => { c.body.push({ step: 'fail', code: 'X', reason: 'Y' }); },
+  ];
+  for (const change of mutate) {
+    const exec = validExec();
+    const circuit = rmwCircuit(); change(circuit); exec.circuits[0] = circuit;
+    assert.throws(() => deriveMapCapability({ abi: { declarationAbi: validAbi().declarationAbi }, exec }));
+  }
+});
 
 test('only the exact env value 1 opts in', () => {
   assert.equal(mapReadsOptIn({ env: ON }), true);

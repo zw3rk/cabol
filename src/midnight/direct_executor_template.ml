@@ -85,7 +85,7 @@ let map_initial = function
   | `Assoc [ ("kind", `String "map-initial") ] -> ()
   | _ -> fail "Map cells require the empty-map constructor initial"
 
-let validate_inner ~map_audit ~abi ~exec = try
+let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
   json_safe abi; json_safe exec;
   same (ss "format" abi) "cabol-midnight-abi"; same (nn "version" abi) 1;
   same (nn "abiSchemaVersion" abi) 3;
@@ -246,8 +246,10 @@ let validate_inner ~map_audit ~abi ~exec = try
           | Some _->fail "Operator kind must be null or a supported string") with
          | "equal"|"=="|"not-equal"|"!=" -> "Boolean"
          | "greater-than"|">" -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Comparison requires uint";"Boolean"
+         | ("less-than"|"<") when map_rmw -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Comparison requires uint";"Boolean"
          | "and"|"&&" ->same l "Boolean";"Boolean"
          | "add"|"+" -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Addition requires uint";l
+         | ("subtract"|"-") when map_rmw -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Subtraction requires uint";l
          | _->fail "Unsupported binary operator")
       | "unary-op" ->same(ss "operator" e) "!";same(ref_type(get "operand" e)) "Boolean";"Boolean"
       | "conditional" ->same(ref_type(get "condition" e)) "Boolean";let t=ref_type(get "then" e) in same t(ref_type(get "else" e));
@@ -277,8 +279,10 @@ let validate_inner ~map_audit ~abi ~exec = try
           (match get "disclosure" s with `Bool true->()|_->fail "Map insert requires disclosure=true");
           match opt "mapWrite" s with
           | Some (`Assoc kv) ->
-            (match List.assoc_opt "operation" kv with Some (`String "insert")->()|_->fail "Map audit admits insert operations only");
-            (match List.assoc_opt "readModifyWrite" kv with Some (`Bool false)->()|_->fail "Map audit admits plain inserts only")
+            (match List.assoc_opt "operation" kv, List.assoc_opt "readModifyWrite" kv with
+             | Some (`String "insert"), Some (`Bool false) -> ()
+             | (Some (`String "add") | Some (`String "subtract")), Some (`Bool true) when map_rmw -> ()
+             | _ -> fail "Map audit admits only enrolled write operations")
           | _ -> fail "Map insert needs its write semantics")
       | "witness" -> let target=ss "compactTarget" s in witnesses:=target::!witnesses;
         let w=find target callbacks in same(ss "returnType" s)(ss "returnType" w);
@@ -354,5 +358,6 @@ let validate_inner ~map_audit ~abi ~exec = try
 with Invalid detail -> Error {code="executor-invalid";detail}
    | Invalid_argument _ | Failure _ -> Error {code="executor-invalid";detail="Invalid scalar metadata"}
 
-let validate ~abi ~exec = validate_inner ~map_audit:false ~abi ~exec
-let validate_map_audit ~abi ~exec = validate_inner ~map_audit:true ~abi ~exec
+let validate ~abi ~exec = validate_inner ~map_audit:false ~map_rmw:false ~abi ~exec
+let validate_map_audit ~abi ~exec = validate_inner ~map_audit:true ~map_rmw:false ~abi ~exec
+let validate_map_rmw_audit ~abi ~exec = validate_inner ~map_audit:true ~map_rmw:true ~abi ~exec

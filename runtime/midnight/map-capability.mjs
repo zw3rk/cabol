@@ -8,6 +8,7 @@ import { inputError, scalarType, encodeValue } from './values.mjs';
 const fail = (message) => { throw inputError(message); };
 
 export const MAP_CAPABILITY_ID = 'c1-map-bytes32-uint64-v1';
+export const MAP_RMW_CAPABILITY_ID = 'c2-map-rmw-bytes32-uint64-v1';
 export const MAP_CELL = 0;
 export const MAP_KEY_WIDTH = 32;
 export const MAP_VALUE_WIDTH = 8;
@@ -379,6 +380,139 @@ function circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args }) {
   return queryShape;
 }
 
+// Exact C2 read/compute/write/read graph. Keep the C1 classifier untouched.
+function circuitRmwShape({ circuit, cell, mapId, keyId, valueId, args }) {
+  const wires = wireTable(circuit);
+  const type = (id) => wireTypeOf(wires, id);
+  const inputs = circuit?.publicInputs;
+  if (!Array.isArray(inputs) || ![1, 2].includes(inputs.length) ||
+      !Array.isArray(args) || args.length !== inputs.length) fail('RMW arguments are invalid');
+  if (circuit?.returnType !== MAP_VALUE_COMPACT || circuit?.returnDescriptor !== valueId) {
+    fail('RMW must return Uint64');
+  }
+  if (args[0]?.compactType !== MAP_KEY_COMPACT ||
+      (args.length === 2 && args[1]?.compactType !== MAP_VALUE_COMPACT)) {
+    fail('RMW arguments are invalid');
+  }
+  for (const wire of wires.values()) {
+    if (![MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT].includes(wire?.type)) {
+      fail('RMW wire width is unsupported');
+    }
+    if (wire?.type === MAP_COMPACT && wire?.constant != null) fail('Map wires carry no constant');
+  }
+  inputs.forEach((input, index) => {
+    const want = index === 0 ? keyId : valueId;
+    if (input?.descriptor !== want || type(input?.wire) !== (index === 0 ? MAP_KEY_COMPACT : MAP_VALUE_COMPACT) ||
+        wires.get(input.wire)?.role !== 'public-input') fail('RMW public input mismatch');
+  });
+  const keyInput = inputs[0].wire;
+  const amountInput = inputs[1]?.wire;
+  const body = circuit?.body;
+  if (!Array.isArray(body) || body.length === 0) fail('RMW body missing');
+  const defined = new Set([...wires.values()]
+    .filter((wire) => wire?.role === 'public-input' || wire?.role === 'ledger' || wire?.constant != null)
+    .map((wire) => wire.id));
+  const copies = new Map();
+  const origin = (id) => {
+    const seen = new Set();
+    while (copies.has(id)) {
+      if (seen.has(id)) fail('RMW reference cycle');
+      seen.add(id); id = copies.get(id);
+    }
+    return id;
+  };
+  const fresh = (id) => {
+    if (!wires.has(id) || defined.has(id)) fail('RMW rebinds a defined wire');
+    defined.add(id);
+  };
+  const queries = [], binaries = [], literals = new Set(), returns = [];
+  const checkKey = (step) => {
+    if (step.cell !== MAP_CELL || step.descriptor !== mapId ||
+        type(step.keyWire) !== MAP_KEY_COMPACT || origin(step.keyWire) !== keyInput ||
+        !defined.has(step.keyWire)) fail('RMW key/cell mismatch');
+  };
+  body.forEach((step, index) => {
+    switch (step?.step) {
+      case 'eval': {
+        const expr = step.expr;
+        if (expr?.kind === 'reference') {
+          if (!defined.has(expr.wire) || type(expr.wire) !== type(step.into)) fail('RMW copy mismatch');
+          fresh(step.into); copies.set(step.into, expr.wire);
+        } else if (expr?.kind === 'binary-op') {
+          const left = expr.left?.wire, right = expr.right?.wire;
+          if (!defined.has(left) || !defined.has(right) ||
+              type(left) !== MAP_VALUE_COMPACT || type(right) !== MAP_VALUE_COMPACT ||
+              type(step.into) !== MAP_VALUE_COMPACT) fail('RMW arithmetic type mismatch');
+          const op = expr.operatorKind ?? expr.operator;
+          if (!['add', '+', 'subtract', '-'].includes(op)) fail('RMW arithmetic operation unsupported');
+          fresh(step.into);
+          binaries.push({ output: step.into, left: origin(left), right: origin(right), op });
+        } else if (expr?.kind === 'uint-literal') {
+          if (type(step.into) !== MAP_VALUE_COMPACT ||
+              typeof expr.value !== 'string' ||
+              !/^(0|[1-9][0-9]*)$/.test(expr.value) ||
+              expr.value.length > 20 ||
+              BigInt(expr.value) > 18446744073709551615n) {
+            fail('RMW literal must be Uint64');
+          }
+          fresh(step.into); literals.add(step.into);
+        } else fail('RMW admits only copies and checked arithmetic');
+        break;
+      }
+      case 'query-map-read':
+        checkKey(step);
+        if (type(step.into) !== MAP_VALUE_COMPACT) fail('RMW read type mismatch');
+        fresh(step.into); queries.push({ step, index });
+        break;
+      case 'query-map-insert': {
+        checkKey(step);
+        if (type(step.valueWire) !== MAP_VALUE_COMPACT || !defined.has(step.valueWire) ||
+            step.disclosure !== true) fail('RMW insert value/disclosure mismatch');
+        const m = step.mapWrite;
+        if (!['add', 'subtract'].includes(m?.operation) ||
+            m.sourceOperation !== m.operation || m.operationSemantics !== 'read-modify-write' ||
+            m.readModifyWrite !== true ||
+            m.readModifyOperator !== (m.operation === 'add' ? '+' : '-')) {
+          fail('RMW mapWrite metadata mismatch');
+        }
+        queries.push({ step, index });
+        break;
+      }
+      case 'return':
+        if (!defined.has(step.wire)) fail('RMW return reads an unbound wire');
+        returns.push({ step, index }); break;
+      default: fail('RMW contains unsupported step');
+    }
+  });
+  if (queries.length !== 3 || queries[0].step.step !== 'query-map-read' ||
+      queries[1].step.step !== 'query-map-insert' || queries[2].step.step !== 'query-map-read' ||
+      binaries.length !== 1 || returns.length !== 1 || returns[0].index !== body.length - 1) {
+    fail('RMW requires read, arithmetic, insert, final read, return');
+  }
+  const [oldRead, insert, finalRead] = queries.map((q) => q.step);
+  const arithmetic = binaries[0];
+  if (origin(insert.valueWire) !== arithmetic.output || arithmetic.left !== oldRead.into ||
+      !(insert.mapWrite.operation === 'add' ? ['add', '+'] : ['subtract', '-']).includes(arithmetic.op)) {
+    fail('RMW insert value is not old-value arithmetic');
+  }
+  if (amountInput !== undefined) {
+    if (arithmetic.right !== amountInput) fail('RMW amount is not its public Uint64 input');
+  } else {
+    const constant = wires.get(arithmetic.right)?.constant;
+    if (!literals.has(arithmetic.right) &&
+        (constant?.kind !== 'uint' || typeof constant.value !== 'string' ||
+         !/^(0|[1-9][0-9]*)$/.test(constant.value) ||
+         constant.value.length > 20 ||
+         BigInt(constant.value) > 18446744073709551615n)) {
+      fail('RMW amount is not a Uint64 literal');
+    }
+  }
+  if (origin(returns[0].step.wire) !== finalRead.into) fail('RMW returns wrong wire');
+  checkTranscriptOrder({ circuit, body, publicInputs: inputs,
+    reads: [queries[0], queries[2]], inserts: [queries[1]], returns });
+  return insert.mapWrite.operation === 'add' ? 'credit-present-read' : 'debit-present-read';
+}
+
 /** The emitted transcript order restates the actual body: public inputs in
  * order, then each map query and the single return at its body index. */
 function checkTranscriptOrder({ circuit, body, publicInputs, reads, inserts, returns }) {
@@ -451,6 +585,7 @@ export function deriveMapCapability({ abi, exec } = {}) {
   }
   if (circuits.length === 0) fail('Map shape is outside the enrolled subset');
   const seen = new Set();
+  let hasRmw = false;
   const capabilityCircuits = circuits.map((circuit) => {
     const compactName = circuit?.compactName;
     if (typeof compactName !== 'string' || !compactName || seen.has(compactName)) {
@@ -473,11 +608,16 @@ export function deriveMapCapability({ abi, exec } = {}) {
         fail('Inconsistent ABI and execution metadata');
       }
     });
-    const queryShape = circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args });
+    const rmw = circuit?.body?.some((step) =>
+      step?.step === 'query-map-insert' && step?.mapWrite?.readModifyWrite === true);
+    const queryShape = rmw
+      ? circuitRmwShape({ circuit, cell, mapId, keyId, valueId, args })
+      : circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args });
+    hasRmw ||= rmw;
     return { compactName, queryShape };
   });
   return {
-    id: MAP_CAPABILITY_ID,
+    id: hasRmw ? MAP_RMW_CAPABILITY_ID : MAP_CAPABILITY_ID,
     cell: MAP_CELL,
     keyWidth: MAP_KEY_WIDTH,
     valueWidth: MAP_VALUE_WIDTH,
