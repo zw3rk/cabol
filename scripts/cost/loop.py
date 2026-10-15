@@ -1,0 +1,1191 @@
+#!/usr/bin/env python3
+"""Experiment loop for the cost auto-research program.
+
+One experiment is one compiler change written by a worker (an AI coding
+agent run by a command template). The script, not the worker, builds,
+measures, guards, and judges. Kept experiments are not merged: the
+script prints the branch and the controller reviews every kept change
+for dropped checks.
+
+Commands:
+
+``run``
+    Run experiments until the budget stops the loop. Each experiment
+    takes the first hypothesis whose key is not in the log, prepares a
+    warm worktree slot on its own branch from the baseline commit,
+    runs the worker, then builds, measures, guards, and judges.
+``judge``
+    Judge one existing slot commit without a worker: build, measure,
+    guard, decide. Used for review and for tests. The slot tree must
+    be clean, so the measured work is exactly the recorded commit.
+``status``
+    Print a summary of the experiment log.
+
+Inputs:
+
+* The ranked hypothesis file: JSON lines. Each line has ``key`` (unique,
+  stable), ``title``, ``languages`` (language scope), ``order`` (the work
+  order text for the worker), and ``predicted_gain``. Only ``key`` and
+  ``order`` are required.
+* The baseline directory: ``baseline.json`` (baseline commit, compiler
+  binary hashes, protocol parameter hash, evaluator version),
+  ``measure.json`` (baseline rows from ``measure.py``), ``matrix.json``
+  (baseline matrix from ``guard.py matrix``), and ``parameters.json``
+  (the protocol parameter file; its hash must match ``baseline.json``).
+* The experiment log: JSON lines, one row per experiment. Discarded
+  experiments stay in the log, so nobody repeats them.
+
+Keep rule (ruling 2 and the plan's defences): per program, the fee
+score must not rise; at least one language's total fee score over its
+programs must fall by at least 0.5 %. CPU, memory and size are recorded
+next to the score; a change that raises any raw metric while the score
+falls is kept but flagged ``trade-off``. Any guard verdict flip, any
+difference across the five locked fixtures, or any experiment error
+discards. Programs no work order names are measured too: every run
+measures the whole manifest.
+
+Exit codes:
+
+* 0: ``run`` finished (budget or hypotheses exhausted); ``judge`` kept;
+  ``status`` printed.
+* 1: ``judge`` discarded.
+* 2: usage or input error: bad arguments, an unreadable hypothesis,
+  baseline, or log file, a dirty slot for ``judge``, or a baseline
+  that contains experiment errors.
+* 3: environment failure: git, direnv, dune, the compiler install, or
+  the evaluator pin is unusable.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import subprocess
+import sys
+from datetime import datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from cost import guard as guard_mod  # noqa: E402
+from cost.fee import sha256_bytes  # noqa: E402
+
+
+FIXED_PLUC = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+
+LOCKED_CASE_IDS = (
+    "locked-fc01-cabol",
+    "locked-fc01-pascard",
+    "locked-fc01-adabasic",
+    "locked-fc01-karda",
+    "locked-fc01-cardalog",
+)
+LOCKED_REFERENCE = "locked-fc01-pascard"
+
+# A diff touching any of these discards the experiment: the worker may
+# not edit tests, the benchmark, the harness, the guard, the build, the
+# locked fixtures, or any Midnight file.
+REFUSED_PREFIXES = (
+    "test/",
+    "scripts/cost/",
+    "scripts/test/",
+    "bench/",
+    "test/family/locked_fc01/",
+    "lode/MIDNIGHT",
+    "lode/midnight-",
+    "_build-mre",
+    "_build-m2b",
+)
+REFUSED_EXACT = frozenset({"Makefile"})
+REFUSED_SUFFIXES = (".compact",)
+
+DEFAULT_TOTAL_SECONDS = 8 * 3600
+DEFAULT_MAX_EXPERIMENTS = 40
+DEFAULT_MAX_STREAK = 8
+DEFAULT_WORKER_TIMEOUT = 3600
+DEFAULT_BUILD_TIMEOUT = 1800
+DEFAULT_MEASURE_TIMEOUT = 3600
+DEFAULT_GUARD_TIMEOUT = 7200
+
+# At least one language total must fall by this fraction (ruling: 0.5 %).
+IMPROVEMENT_FRACTION = Decimal("0.005")
+
+BRANCH_PREFIX = "family/cost-exp"
+
+RAW_METRICS = ("cpu", "memory", "witness_bytes", "flat_bytes", "text_bytes")
+
+
+class LoopError(Exception):
+    """A fatal loop failure. ``code`` is the process exit code."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def dumps(value: object) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def controller_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+# Hypotheses and the log.
+
+
+def load_hypotheses(path: Path) -> list[dict]:
+    """Ranked hypotheses in file order. ``key`` and ``order`` are required."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise LoopError(2, f"cannot read hypotheses {path}: {exc}")
+    hypotheses = []
+    seen = set()
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise LoopError(2, f"{path}:{lineno}: not JSON: {exc}")
+        if not isinstance(row, dict):
+            raise LoopError(2, f"{path}:{lineno}: not an object")
+        key = row.get("key")
+        if not isinstance(key, str) or not key:
+            raise LoopError(2, f"{path}:{lineno}: missing key")
+        if key in seen:
+            raise LoopError(2, f"{path}:{lineno}: duplicate key {key}")
+        seen.add(key)
+        if not isinstance(row.get("order"), str) or not row["order"].strip():
+            raise LoopError(2, f"{path}:{lineno}: {key} has no work order")
+        hypotheses.append(
+            {
+                "key": key,
+                "title": row.get("title", ""),
+                "languages": row.get("languages", []),
+                "order": row["order"],
+                "predicted_gain": row.get("predicted_gain"),
+            }
+        )
+    return hypotheses
+
+
+def read_log_rows(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise LoopError(2, f"cannot read log {path}: {exc}")
+    rows = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise LoopError(2, f"{path}:{lineno}: not JSON: {exc}")
+        if not isinstance(row, dict):
+            raise LoopError(2, f"{path}:{lineno}: not an object")
+        rows.append(row)
+    return rows
+
+
+def logged_keys(rows: list[dict]) -> set[str]:
+    return {row["key"] for row in rows if isinstance(row.get("key"), str)}
+
+
+def next_hypothesis(hypotheses: list[dict], done: set[str]) -> dict | None:
+    """The first hypothesis whose key is not in the log."""
+    for hypothesis in hypotheses:
+        if hypothesis["key"] not in done:
+            return hypothesis
+    return None
+
+
+def append_log_row(path: Path, row: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(dumps(row) + "\n")
+
+
+# Baseline directory.
+
+
+def load_baseline(directory: Path) -> dict:
+    """Baseline inputs. The parameter copy must hash to the recorded digest."""
+    meta_path = directory / "baseline.json"
+    measure_path = directory / "measure.json"
+    matrix_path = directory / "matrix.json"
+    parameters_path = directory / "parameters.json"
+    for path in (meta_path, measure_path, matrix_path, parameters_path):
+        if not path.is_file():
+            raise LoopError(2, f"baseline is missing {path.name} in {directory}")
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        rows = json.loads(measure_path.read_text(encoding="utf-8"))
+        matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
+        parameters_text = parameters_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise LoopError(2, f"cannot read baseline in {directory}: {exc}")
+    if not isinstance(meta, dict) or not meta.get("baseline_commit"):
+        raise LoopError(2, f"{meta_path}: missing baseline_commit")
+    if not isinstance(rows, list):
+        raise LoopError(2, f"{measure_path}: not a row list")
+    if not isinstance(matrix, dict):
+        raise LoopError(2, f"{matrix_path}: not a matrix document")
+    digest = sha256_bytes(parameters_text.encode("utf-8"))
+    if digest != meta.get("parameters_sha256"):
+        raise LoopError(2, f"{meta_path}: parameter digest does not match parameters.json")
+    failed = [
+        row
+        for row in rows
+        if isinstance(row, dict)
+        and (row.get("status") == "error" or row.get("verdict") == "error")
+    ]
+    if failed:
+        names = ", ".join(str(row.get("case_id")) for row in failed[:5])
+        raise LoopError(2, f"baseline measure rows contain experiment errors: {names}")
+    return {
+        "meta": meta,
+        "rows": rows,
+        "matrix": matrix,
+        "parameters_path": parameters_path,
+        "directory": directory,
+    }
+
+
+# Diff refusal.
+
+
+def refused_paths(paths: list[str]) -> list[str]:
+    """Diff paths the worker must never touch, in sorted order."""
+    refused = []
+    for raw in paths:
+        path = raw.strip()
+        if not path:
+            continue
+        if path in REFUSED_EXACT or path.startswith(REFUSED_PREFIXES):
+            refused.append(raw)
+        elif path.endswith(REFUSED_SUFFIXES) or Path(path).name.endswith(REFUSED_SUFFIXES):
+            refused.append(raw)
+    return sorted(set(refused))
+
+
+def sanitize_branch_key(key: str) -> str:
+    cleaned = "".join(
+        character.lower() if character.isalnum() else "-" for character in key
+    )
+    while "--" in cleaned:
+        cleaned = cleaned.replace("--", "-")
+    cleaned = cleaned.strip("-")
+    return cleaned or "exp"
+
+
+def experiment_branch(key: str, prefix: str = BRANCH_PREFIX) -> str:
+    return f"{prefix}/{sanitize_branch_key(key)}"
+
+
+# Evaluator pin.
+
+
+class PlucPinError(LoopError):
+    def __init__(self, message: str) -> None:
+        super().__init__(3, message)
+
+
+def resolve_pluc(slot: Path, run=subprocess.run) -> str:
+    """The ``pluc`` that ``direnv exec`` in the slot selects."""
+    proc = run(
+        ["direnv", "exec", str(slot), "command", "-v", "pluc"],
+        cwd=str(slot),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    return (proc.stdout or "").strip()
+
+
+def assert_pinned_pluc(slot: Path, run=subprocess.run) -> str:
+    """Refuse any evaluator but the fixed one. Returns its path."""
+    try:
+        found = resolve_pluc(slot, run)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise PlucPinError(f"cannot resolve pluc in {slot}: {exc}")
+    if found != FIXED_PLUC:
+        raise PlucPinError(f"pluc is {found or '(missing)'}, want {FIXED_PLUC}")
+    return found
+
+
+# Git, slots, workers, builds.
+
+
+def git(repo: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise LoopError(3, f"git {' '.join(args)} failed: {exc}")
+
+
+def git_ok(repo: Path, *args: str, timeout: int = 120) -> str:
+    proc = git(repo, *args, timeout=timeout)
+    if proc.returncode != 0:
+        detail = ((proc.stderr or "") + (proc.stdout or "")).strip()[-500:]
+        raise LoopError(3, f"git {' '.join(args)} failed: {detail}")
+    return (proc.stdout or "").strip()
+
+
+def commit_exists(repo: Path, commit: str) -> bool:
+    proc = git(repo, "cat-file", "-e", f"{commit}^{{commit}}")
+    return proc.returncode == 0
+
+
+def is_worktree(path: Path) -> bool:
+    proc = git(path, "rev-parse", "--is-inside-work-tree")
+    return proc.returncode == 0 and proc.stdout.strip() == "true"
+
+
+def ensure_slot(repo: Path, slot: Path, branch: str, baseline: str) -> None:
+    """Create or reuse the warm slot worktree on ``branch`` at ``baseline``.
+
+    Reuse keeps the build cache warm: tracked changes are reset and
+    untracked worker droppings are removed, while ignored build output
+    stays. Only this slot path and this branch are touched.
+    """
+    resolved = slot.resolve()
+    if resolved == repo.resolve():
+        raise LoopError(2, f"the slot must not be the repository itself: {slot}")
+    if not commit_exists(repo, baseline):
+        raise LoopError(2, f"baseline commit {baseline} is not in {repo}")
+    if slot.exists() and not is_worktree(slot):
+        raise LoopError(2, f"the slot path is not a git worktree: {slot}")
+    if not slot.exists():
+        slot.parent.mkdir(parents=True, exist_ok=True)
+        git_ok(repo, "worktree", "add", "-B", branch, str(slot), baseline, timeout=600)
+    else:
+        git_ok(slot, "reset", "--hard", "-q", "HEAD")
+        git_ok(slot, "clean", "-fdq")
+        git_ok(slot, "checkout", "-q", "-B", branch, baseline)
+    head = git_ok(slot, "rev-parse", "HEAD")
+    want = git_ok(repo, "rev-parse", f"{baseline}^{{commit}}")
+    if head != want:
+        raise LoopError(3, f"slot {slot} is at {head}, want {want}")
+
+
+def slot_status(slot: Path) -> str:
+    return git_ok(slot, "status", "--porcelain")
+
+
+def slot_branch(slot: Path) -> str:
+    return git_ok(slot, "rev-parse", "--abbrev-ref", "HEAD")
+
+
+def slot_head(slot: Path) -> str:
+    return git_ok(slot, "rev-parse", "HEAD")
+
+
+def diff_paths(slot: Path, baseline: str) -> list[str]:
+    """Tracked changes against the baseline plus untracked files."""
+    tracked = git_ok(slot, "diff", "--name-only", baseline, timeout=300)
+    untracked = git_ok(slot, "ls-files", "--others", "--exclude-standard")
+    names = (tracked.splitlines() if tracked else []) + (
+        untracked.splitlines() if untracked else []
+    )
+    return sorted({name for name in names if name.strip()})
+
+
+def commit_experiment(slot: Path, key: str, title: str) -> str:
+    """Commit worker changes on the experiment branch. Returns HEAD."""
+    if slot_status(slot):
+        message = f"experiment {key}: {title}" if title else f"experiment {key}"
+        git_ok(slot, "add", "-A")
+        git_ok(slot, "commit", "-q", "-m", message)
+    return slot_head(slot)
+
+
+def run_worker(template: str, slot: Path, order_path: Path, timeout: int) -> dict:
+    """Run the worker command template. ``{slot}`` and ``{order}`` expand."""
+    argv_text = template.replace("{slot}", str(slot)).replace("{order}", str(order_path))
+    try:
+        argv = shlex.split(argv_text)
+    except ValueError as exc:
+        raise LoopError(2, f"cannot parse the worker template: {exc}")
+    if not argv:
+        raise LoopError(2, "the worker template is empty")
+    try:
+        proc = subprocess.run(
+            argv,
+            cwd=str(slot),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {"exit": "timeout", "timeout": True, "tail": ""}
+    except OSError as exc:
+        raise LoopError(3, f"cannot start the worker: {exc}")
+    tail = ((proc.stdout or "") + (proc.stderr or ""))[-2000:]
+    return {"exit": proc.returncode, "timeout": False, "tail": tail}
+
+
+def _tail(text: str, limit: int = 2000) -> str:
+    if len(text) > limit:
+        return text[-limit:]
+    return text
+
+
+def run_command(
+    argv: list[str], cwd: Path, timeout: int, env: dict | None = None
+) -> dict:
+    """Run one command. Returns returncode, timeout flag, and a log tail."""
+    merged = dict(os.environ)
+    if env:
+        merged.update(env)
+    try:
+        proc = subprocess.run(
+            argv,
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env=merged,
+        )
+    except subprocess.TimeoutExpired as exc:
+        partial = ""
+        if exc.stdout:
+            partial += exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else exc.stdout
+        if exc.stderr:
+            partial += exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else exc.stderr
+        return {"returncode": 124, "timeout": True, "tail": _tail(partial)}
+    except OSError as exc:
+        raise LoopError(3, f"cannot start {' '.join(argv)}: {exc}")
+    return {
+        "returncode": proc.returncode,
+        "timeout": False,
+        "tail": _tail((proc.stdout or "") + (proc.stderr or "")),
+    }
+
+
+def build_slot(slot: Path, timeout: int) -> dict:
+    """Build only the compiler binaries in the slot."""
+    allow = run_command(["direnv", "allow", str(slot)], slot, 120)
+    if allow["returncode"] != 0:
+        return {
+            "ok": False,
+            "returncode": allow["returncode"],
+            "timeout": False,
+            "tail": f"direnv allow failed: {allow['tail']}",
+        }
+    result = run_command(
+        ["direnv", "exec", str(slot), "dune", "build", "-j", "1", "@install"],
+        slot,
+        timeout,
+        env={"DUNE_CACHE": "disabled"},
+    )
+    ok = result["returncode"] == 0
+    bindir = slot / "_build" / "install" / "default" / "bin"
+    if ok and not bindir.is_dir():
+        return {
+            "ok": False,
+            "returncode": result["returncode"],
+            "timeout": False,
+            "tail": f"build exited 0 without {bindir}",
+        }
+    return {
+        "ok": ok,
+        "returncode": result["returncode"],
+        "timeout": result["timeout"],
+        "tail": result["tail"],
+    }
+
+
+def slot_bindir(slot: Path) -> Path:
+    return slot / "_build" / "install" / "default" / "bin"
+
+
+def run_measure(
+    slot: Path,
+    bindir: Path,
+    out: Path,
+    work: Path,
+    parameters: Path,
+    timeout: int,
+) -> dict:
+    """Measure the slot compilers over the manifest with the slot harness.
+
+    The harness runs from the slot checkout, whose ``scripts/cost/`` the
+    refusal check pins to the baseline, so the measured sources are the
+    slot's and the measuring code is the trusted baseline's.
+    """
+    out.parent.mkdir(parents=True, exist_ok=True)
+    work.mkdir(parents=True, exist_ok=True)
+    result = run_command(
+        [
+            "direnv",
+            "exec",
+            str(slot),
+            sys.executable,
+            "scripts/cost/measure.py",
+            "--bindir",
+            str(bindir),
+            "--out",
+            str(out),
+            "--work",
+            str(work),
+            "--parameters",
+            str(parameters),
+        ],
+        slot,
+        timeout,
+    )
+    # measure.py exits 1 on experiment errors but still writes its rows.
+    result["rows_path"] = str(out) if out.is_file() else None
+    return result
+
+
+def run_guard_matrix(
+    slot: Path,
+    bindir: Path,
+    out: Path,
+    work: Path,
+    parameters: Path,
+    timeout: int,
+) -> dict:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    work.mkdir(parents=True, exist_ok=True)
+    result = run_command(
+        [
+            "direnv",
+            "exec",
+            str(slot),
+            sys.executable,
+            "scripts/cost/guard.py",
+            "matrix",
+            "--bindir",
+            str(bindir),
+            "--out",
+            str(out),
+            "--work",
+            str(work),
+            "--parameters",
+            str(parameters),
+        ],
+        slot,
+        timeout,
+    )
+    result["matrix_path"] = str(out) if out.is_file() else None
+    return result
+
+
+def read_json(path: Path, what: str) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise LoopError(3, f"cannot read {what} {path}: {exc}")
+
+
+# Keep rule.
+
+
+def _row_key(row: dict) -> tuple:
+    return (row.get("case_id"), row.get("context_id"))
+
+
+def _raw(row: dict) -> dict:
+    return {name: row.get(name) for name in RAW_METRICS}
+
+
+def _is_error(row: dict) -> bool:
+    return row.get("status") == "error" or row.get("verdict") == "error"
+
+
+def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
+    """Judge changed measure rows against the baseline rows.
+
+    Per program, the fee score must not rise; at least one language's
+    total fee score must fall by at least 0.5 %. A kept change that
+    raises any raw metric is flagged ``trade-off``. Anything missing
+    or erroneous discards: the rule fails closed.
+    """
+    changed_by_key = {_row_key(row): row for row in changed_rows}
+    programs = []
+    totals: dict[str, dict[str, Decimal]] = {}
+    for base in baseline_rows:
+        key = _row_key(base)
+        case_id, context_id = key
+        label = f"{case_id}/{context_id}"
+        base_fee = base.get("fee_lovelace")
+        if base_fee is None:
+            continue
+        changed = changed_by_key.get(key)
+        if changed is None:
+            return {
+                "decision": "discard",
+                "reason": f"missing row {label}",
+                "tradeoff": False,
+                "programs": programs,
+                "totals": _totals_text(totals),
+            }
+        if _is_error(changed):
+            detail = changed.get("diagnostic") or changed.get("error")
+            return {
+                "decision": "discard",
+                "reason": f"experiment error in {case_id}: {detail}",
+                "tradeoff": False,
+                "programs": programs,
+                "totals": _totals_text(totals),
+            }
+        changed_fee = changed.get("fee_lovelace")
+        if changed_fee is None:
+            return {
+                "decision": "discard",
+                "reason": f"fee missing for {label} (baseline {base_fee})",
+                "tradeoff": False,
+                "programs": programs,
+                "totals": _totals_text(totals),
+            }
+        base_decimal = Decimal(str(base_fee))
+        changed_decimal = Decimal(str(changed_fee))
+        if changed_decimal > base_decimal:
+            return {
+                "decision": "discard",
+                "reason": f"fee rose for {label}: {base_fee} -> {changed_fee}",
+                "tradeoff": False,
+                "programs": programs,
+                "totals": _totals_text(totals),
+            }
+        language = str(changed.get("language") or base.get("language"))
+        slot = totals.setdefault(language, {"baseline": Decimal(0), "changed": Decimal(0)})
+        slot["baseline"] += base_decimal
+        slot["changed"] += changed_decimal
+        programs.append(
+            {
+                "case_id": case_id,
+                "language": language,
+                "context_id": context_id,
+                "context_role": changed.get("context_role"),
+                "baseline_fee": base_fee,
+                "changed_fee": changed_fee,
+                "baseline": _raw(base),
+                "changed": _raw(changed),
+            }
+        )
+    if not programs:
+        return {
+            "decision": "discard",
+            "reason": "no fee rows to compare",
+            "tradeoff": False,
+            "programs": [],
+            "totals": {},
+        }
+    improved = []
+    for language in sorted(totals):
+        base_total = totals[language]["baseline"]
+        changed_total = totals[language]["changed"]
+        drop = base_total - changed_total
+        if base_total > 0 and drop * 200 >= base_total:
+            improved.append(language)
+    if not improved:
+        return {
+            "decision": "discard",
+            "reason": "no improvement",
+            "tradeoff": False,
+            "programs": programs,
+            "totals": _totals_text(totals),
+        }
+    tradeoff_rows = []
+    for program in programs:
+        for name in RAW_METRICS:
+            before = program["baseline"].get(name)
+            after = program["changed"].get(name)
+            if isinstance(before, int) and isinstance(after, int) and after > before:
+                tradeoff_rows.append(
+                    f"{program['case_id']}/{program['context_id']} {name} {before} -> {after}"
+                )
+    tradeoff = bool(tradeoff_rows)
+    reason = "fee improved for " + ", ".join(improved)
+    if tradeoff:
+        reason += "; trade-off: " + "; ".join(sorted(set(tradeoff_rows)))
+    return {
+        "decision": "keep",
+        "reason": reason,
+        "tradeoff": tradeoff,
+        "programs": programs,
+        "totals": _totals_text(totals),
+    }
+
+
+def _totals_text(totals: dict[str, dict[str, Decimal]]) -> dict:
+    text = {}
+    for language in sorted(totals):
+        base_total = totals[language]["baseline"]
+        changed_total = totals[language]["changed"]
+        drop = base_total - changed_total
+        ratio = drop / base_total if base_total > 0 else Decimal(0)
+        text[language] = {
+            "baseline": format(base_total, "f"),
+            "changed": format(changed_total, "f"),
+            "drop_fraction": format(ratio, "f"),
+        }
+    return text
+
+
+# Guard.
+
+
+def guard_check(baseline_matrix: dict, changed_matrix: dict) -> dict:
+    """Compare the changed matrix with the baseline and across fixtures.
+
+    Any verdict flip discards, and the five locked fixtures must stay
+    one matrix. A matrix that cannot be compared discards too.
+    """
+    try:
+        flips = guard_mod.compare_matrices(baseline_matrix, changed_matrix)
+    except SystemExit as exc:
+        return {"ok": False, "reason": f"guard error: {exc}", "flips": []}
+    if flips:
+        first = flips[0]
+        return {
+            "ok": False,
+            "reason": (
+                f"guard flips: {len(flips)} "
+                f"(first: {first['case_id']} {first['name']} "
+                f"{first['baseline']} -> {first['changed']})"
+            ),
+            "flips": flips,
+        }
+    status, text, _payload = guard_mod.equal_cases(
+        changed_matrix, list(LOCKED_CASE_IDS), LOCKED_REFERENCE
+    )
+    if status != 0:
+        detail = " ".join(text.split())
+        return {"ok": False, "reason": f"locked fixtures differ: {detail}", "flips": []}
+    return {"ok": True, "reason": "no flips; locked fixtures equal", "flips": []}
+
+
+def binary_hashes(rows: list[dict]) -> dict:
+    """The hash of every measured binary, one per compiler name."""
+    hashes = {}
+    for row in rows:
+        name = row.get("compiler")
+        digest = row.get("compiler_sha256")
+        if isinstance(name, str) and isinstance(digest, str) and name not in hashes:
+            hashes[name] = digest
+    return hashes
+
+
+# Budget.
+
+
+def stop_reason(
+    elapsed: float,
+    experiments: int,
+    streak: int,
+    *,
+    total_seconds: int,
+    max_experiments: int,
+    max_streak: int,
+) -> str | None:
+    if elapsed >= total_seconds:
+        return f"total time limit reached ({total_seconds}s)"
+    if experiments >= max_experiments:
+        return f"experiment limit reached ({max_experiments})"
+    if streak >= max_streak:
+        return f"{streak} experiments in a row without a keep"
+    return None
+
+
+# Log rows.
+
+
+def build_log_row(
+    *,
+    key: str,
+    title: str,
+    languages: object,
+    predicted_gain: object,
+    branch: str | None,
+    commit: str | None,
+    worker: dict | None,
+    diff: list[str],
+    refused: list[str],
+    build: dict | None,
+    guard: dict | None,
+    verdict: dict | None,
+    binary: dict,
+    baseline_binary: dict,
+    parameters_sha256: str | None,
+    started_at: str,
+    ended_at: str,
+) -> dict:
+    decision = verdict["decision"] if verdict else "discard"
+    if refused:
+        decision = "discard"
+        reason = "refused paths: " + ", ".join(refused)
+    elif verdict is None:
+        reason = "not judged"
+    else:
+        reason = verdict["reason"]
+    tradeoff = bool(verdict and verdict.get("tradeoff"))
+    return {
+        "key": key,
+        "title": title,
+        "languages": languages,
+        "predicted_gain": predicted_gain,
+        "branch": branch,
+        "commit": commit,
+        "worker_exit": None if worker is None else worker.get("exit"),
+        "worker_timeout": bool(worker and worker.get("timeout")),
+        "diff_paths": diff,
+        "refused_paths": refused,
+        "build": build,
+        "guard": None
+        if guard is None
+        else {
+            "ok": guard.get("ok"),
+            "reason": guard.get("reason"),
+            "flip_count": len(guard.get("flips") or []),
+        },
+        "programs": [] if verdict is None else verdict.get("programs", []),
+        "language_totals": {} if verdict is None else verdict.get("totals", {}),
+        "decision": decision,
+        "reason": reason,
+        "tradeoff": tradeoff,
+        "binary_hashes": binary,
+        "baseline_binary_hashes": baseline_binary,
+        "parameters_sha256": parameters_sha256,
+        "started_at": started_at,
+        "ended_at": ended_at,
+    }
+
+
+def format_status(rows: list[dict]) -> str:
+    experiments = [row for row in rows if isinstance(row.get("key"), str)]
+    keeps = [row for row in experiments if row.get("decision") == "keep"]
+    streak = 0
+    for row in reversed(experiments):
+        if row.get("decision") == "keep":
+            break
+        streak += 1
+    lines = [
+        f"experiments: {len(experiments)}",
+        f"kept: {len(keeps)}",
+        f"discarded: {len(experiments) - len(keeps)}",
+        f"without a keep in a row: {streak}",
+    ]
+    for row in keeps:
+        flag = " trade-off" if row.get("tradeoff") else ""
+        lines.append(f"keep {row.get('key')} {row.get('branch')}{flag}")
+    if experiments:
+        last = experiments[-1]
+        lines.append(f"last: {last.get('key')} {last.get('decision')}: {last.get('reason')}")
+    return "\n".join(lines) + "\n"
+
+
+# Judging.
+
+
+def _discard(reason: str) -> dict:
+    return {
+        "decision": "discard",
+        "reason": reason,
+        "tradeoff": False,
+        "programs": [],
+        "totals": {},
+    }
+
+
+def evaluate(
+    baseline: dict,
+    slot: Path,
+    work: Path,
+    key: str,
+    *,
+    build_timeout: int,
+    measure_timeout: int,
+    guard_timeout: int,
+) -> dict:
+    """Build, measure, guard, and judge the slot commit. Returns the parts."""
+    build = build_slot(slot, build_timeout)
+    if not build["ok"]:
+        if build["timeout"]:
+            return {"build": build, "rows": None, "guard": None,
+                    "verdict": _discard("build timed out"), "binary": {}}
+        return {"build": build, "rows": None, "guard": None,
+                "verdict": _discard(f"build failed (rc {build['returncode']})"),
+                "binary": {}}
+    bindir = slot_bindir(slot)
+    stem = sanitize_branch_key(key)
+    measure_out = work / f"{stem}.measure.json"
+    measure = run_measure(
+        slot, bindir, measure_out, work / f"{stem}.measure.work",
+        baseline["parameters_path"], measure_timeout,
+    )
+    if measure["rows_path"] is None:
+        detail = f"measure failed: {measure['tail']}" if not measure["timeout"] else "measure timed out"
+        return {"build": build, "rows": None, "guard": None,
+                "verdict": _discard(detail), "binary": {}}
+    rows = read_json(Path(measure["rows_path"]), "measure rows")
+    if not isinstance(rows, list):
+        raise LoopError(3, f"measure output is not a row list: {measure['rows_path']}")
+    binary = binary_hashes(rows)
+    matrix_out = work / f"{stem}.matrix.json"
+    matrix = run_guard_matrix(
+        slot, bindir, matrix_out, work / f"{stem}.matrix.work",
+        baseline["parameters_path"], guard_timeout,
+    )
+    if matrix["matrix_path"] is None:
+        detail = f"guard matrix failed: {matrix['tail']}" if not matrix["timeout"] else "guard matrix timed out"
+        return {"build": build, "rows": [row for row in rows if isinstance(row, dict)],
+                "guard": None, "verdict": _discard(detail), "binary": binary}
+    changed_matrix = read_json(Path(matrix["matrix_path"]), "guard matrix")
+    if not isinstance(changed_matrix, dict):
+        raise LoopError(3, f"guard output is not a matrix document: {matrix['matrix_path']}")
+    guard = guard_check(baseline["matrix"], changed_matrix)
+    if not guard["ok"]:
+        return {"build": build, "rows": rows, "guard": guard,
+                "verdict": _discard(guard["reason"]), "binary": binary}
+    verdict = decide_keep(
+        [row for row in baseline["rows"] if isinstance(row, dict)],
+        [row for row in rows if isinstance(row, dict)],
+    )
+    return {"build": build, "rows": rows, "guard": guard, "verdict": verdict, "binary": binary}
+
+
+def work_for(log: Path, explicit: Path | None) -> Path:
+    if explicit is not None:
+        return explicit
+    return log.with_suffix(log.suffix + ".work")
+
+
+def cmd_judge(args: argparse.Namespace) -> int:
+    baseline = load_baseline(args.baseline)
+    slot = args.slot
+    if not is_worktree(slot):
+        raise LoopError(2, f"the slot is not a git worktree: {slot}")
+    if slot_status(slot):
+        raise LoopError(2, f"the slot tree is dirty; judge a commit, not work in progress: {slot}")
+    assert_pinned_pluc(slot)
+    started = utcnow()
+    branch = slot_branch(slot)
+    commit = slot_head(slot)
+    baseline_commit = str(baseline["meta"]["baseline_commit"])
+    diff = diff_paths(slot, baseline_commit)
+    refused = refused_paths(diff)
+    work = work_for(args.log, args.work)
+    if refused:
+        parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
+    else:
+        parts = evaluate(
+            baseline, slot, work, args.key,
+            build_timeout=args.build_timeout,
+            measure_timeout=args.measure_timeout,
+            guard_timeout=args.guard_timeout,
+        )
+    ended = utcnow()
+    row = build_log_row(
+        key=args.key,
+        title=args.title or "",
+        languages=args.languages.split(",") if args.languages else [],
+        predicted_gain=None,
+        branch=branch,
+        commit=commit,
+        worker=None,
+        diff=diff,
+        refused=refused,
+        build=parts["build"],
+        guard=parts["guard"],
+        verdict=parts["verdict"],
+        binary=parts["binary"],
+        baseline_binary=dict(baseline["meta"].get("compilers") or {}),
+        parameters_sha256=str(baseline["meta"].get("parameters_sha256")),
+        started_at=started,
+        ended_at=ended,
+    )
+    append_log_row(args.log, row)
+    print(f"{args.key}: {row['decision']}: {row['reason']}")
+    if row["decision"] == "keep":
+        print(f"kept branch for review: {branch}")
+        return 0
+    return 1
+
+
+def _streak(rows: list[dict]) -> int:
+    streak = 0
+    for row in reversed(rows):
+        if not isinstance(row.get("key"), str):
+            continue
+        if row.get("decision") == "keep":
+            break
+        streak += 1
+    return streak
+
+
+def run_one(
+    args: argparse.Namespace,
+    baseline: dict,
+    hypothesis: dict,
+    work: Path,
+) -> dict:
+    repo = controller_root()
+    slot = args.slot
+    key = hypothesis["key"]
+    started = utcnow()
+    branch = experiment_branch(key, args.branch_prefix)
+    ensure_slot(repo, slot, branch, str(baseline["meta"]["baseline_commit"]))
+    assert_pinned_pluc(slot)
+    orders = work / "orders"
+    orders.mkdir(parents=True, exist_ok=True)
+    order_path = orders / f"{sanitize_branch_key(key)}.order.md"
+    order_path.write_text(
+        f"# {hypothesis['title'] or key}\n\n{hypothesis['order']}\n", encoding="utf-8"
+    )
+    worker = run_worker(args.worker_template, slot, order_path, args.worker_timeout)
+    baseline_commit = str(baseline["meta"]["baseline_commit"])
+    diff = diff_paths(slot, baseline_commit)
+    refused = refused_paths(diff)
+    if not diff:
+        commit = slot_head(slot)
+        parts = {"build": None, "guard": None, "verdict": _discard("empty diff"), "binary": {}}
+    elif refused:
+        commit = slot_head(slot)
+        parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
+    else:
+        commit = commit_experiment(slot, key, str(hypothesis["title"] or ""))
+        parts = evaluate(
+            baseline, slot, work, key,
+            build_timeout=args.build_timeout,
+            measure_timeout=args.measure_timeout,
+            guard_timeout=args.guard_timeout,
+        )
+    ended = utcnow()
+    row = build_log_row(
+        key=key,
+        title=str(hypothesis["title"] or ""),
+        languages=hypothesis["languages"],
+        predicted_gain=hypothesis["predicted_gain"],
+        branch=branch,
+        commit=commit,
+        worker=worker,
+        diff=diff,
+        refused=refused,
+        build=parts["build"],
+        guard=parts["guard"],
+        verdict=parts["verdict"],
+        binary=parts["binary"],
+        baseline_binary=dict(baseline["meta"].get("compilers") or {}),
+        parameters_sha256=str(baseline["meta"].get("parameters_sha256")),
+        started_at=started,
+        ended_at=ended,
+    )
+    append_log_row(args.log, row)
+    return row
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    import time
+
+    hypotheses = load_hypotheses(args.hypotheses)
+    baseline = load_baseline(args.baseline)
+    work = work_for(args.log, args.work)
+    work.mkdir(parents=True, exist_ok=True)
+    rows = read_log_rows(args.log)
+    experiments = len([row for row in rows if isinstance(row.get("key"), str)])
+    start = time.monotonic()
+    while True:
+        elapsed = time.monotonic() - start
+        streak = _streak(rows)
+        reason = stop_reason(
+            elapsed, experiments, streak,
+            total_seconds=args.total_time,
+            max_experiments=args.max_experiments,
+            max_streak=args.max_streak,
+        )
+        if reason is not None:
+            print(f"loop stops: {reason}")
+            return 0
+        hypothesis = next_hypothesis(hypotheses, logged_keys(rows))
+        if hypothesis is None:
+            print("loop stops: no more hypotheses")
+            return 0
+        row = run_one(args, baseline, hypothesis, work)
+        rows.append(row)
+        experiments += 1
+        print(f"{row['key']}: {row['decision']}: {row['reason']}", flush=True)
+        if row["decision"] == "keep":
+            print(f"kept branch for review: {row['branch']}", flush=True)
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    print(format_status(read_log_rows(args.log)), end="")
+    return 0
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Cost experiment loop.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help="Run experiments until the budget stops the loop.")
+    run.add_argument("--hypotheses", type=Path, required=True)
+    run.add_argument("--baseline", type=Path, required=True)
+    run.add_argument("--log", type=Path, required=True)
+    run.add_argument("--slot", type=Path, required=True)
+    run.add_argument("--work", type=Path, default=None)
+    run.add_argument("--worker-template", required=True)
+    run.add_argument("--branch-prefix", default=BRANCH_PREFIX)
+    run.add_argument("--worker-timeout", type=int, default=DEFAULT_WORKER_TIMEOUT)
+    run.add_argument("--build-timeout", type=int, default=DEFAULT_BUILD_TIMEOUT)
+    run.add_argument("--measure-timeout", type=int, default=DEFAULT_MEASURE_TIMEOUT)
+    run.add_argument("--guard-timeout", type=int, default=DEFAULT_GUARD_TIMEOUT)
+    run.add_argument("--total-time", type=int, default=DEFAULT_TOTAL_SECONDS)
+    run.add_argument("--max-experiments", type=int, default=DEFAULT_MAX_EXPERIMENTS)
+    run.add_argument("--max-streak", type=int, default=DEFAULT_MAX_STREAK)
+    run.set_defaults(func=cmd_run)
+
+    judge = sub.add_parser("judge", help="Judge one existing slot commit without a worker.")
+    judge.add_argument("--baseline", type=Path, required=True)
+    judge.add_argument("--slot", type=Path, required=True)
+    judge.add_argument("--key", required=True)
+    judge.add_argument("--log", type=Path, required=True)
+    judge.add_argument("--work", type=Path, default=None)
+    judge.add_argument("--title", default="")
+    judge.add_argument("--languages", default="")
+    judge.add_argument("--build-timeout", type=int, default=DEFAULT_BUILD_TIMEOUT)
+    judge.add_argument("--measure-timeout", type=int, default=DEFAULT_MEASURE_TIMEOUT)
+    judge.add_argument("--guard-timeout", type=int, default=DEFAULT_GUARD_TIMEOUT)
+    judge.set_defaults(func=cmd_judge)
+
+    status = sub.add_parser("status", help="Summarize the experiment log.")
+    status.add_argument("--log", type=Path, required=True)
+    status.set_defaults(func=cmd_status)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    try:
+        return args.func(args)
+    except LoopError as exc:
+        print(f"loop: {exc}", file=sys.stderr)
+        return exc.code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

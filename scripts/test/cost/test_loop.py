@@ -1,0 +1,485 @@
+"""loop.py judges with injected fakes: no compiler build, no evaluator."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from cost import loop
+from cost.loop import (
+    FIXED_PLUC,
+    LOCKED_CASE_IDS,
+    LoopError,
+    PlucPinError,
+    append_log_row,
+    assert_pinned_pluc,
+    build_log_row,
+    decide_keep,
+    experiment_branch,
+    format_status,
+    guard_check,
+    load_hypotheses,
+    logged_keys,
+    next_hypothesis,
+    read_log_rows,
+    refused_paths,
+    sanitize_branch_key,
+    stop_reason,
+)
+
+
+def fee_row(
+    case_id: str,
+    language: str,
+    context_id: str,
+    fee: str | None,
+    cpu: int | None = 1000,
+    memory: int | None = 100,
+    witness: int | None = 50,
+    flat: int | None = 40,
+    text: int | None = 200,
+    status: str = "measured",
+    verdict: str = "accept",
+    role: str = "accepting",
+) -> dict:
+    return {
+        "case_id": case_id,
+        "language": language,
+        "source": f"examples/{case_id}",
+        "context_id": context_id,
+        "context_role": role,
+        "status": status,
+        "verdict": verdict,
+        "reject_kind": None,
+        "error": None,
+        "diagnostic": "",
+        "compiler": language,
+        "compiler_sha256": "aa" * 32,
+        "cpu": cpu,
+        "memory": memory,
+        "text_bytes": text,
+        "flat_bytes": flat,
+        "witness_bytes": witness,
+        "fee_lovelace": fee,
+    }
+
+
+HEX = "ab" * 32
+
+
+def matrix_case(case_id: str, cells: list[tuple[str, str, str | None]]) -> dict:
+    return {
+        "case_id": case_id,
+        "language": "pascard",
+        "source": f"examples/{case_id}",
+        "source_sha256": HEX,
+        "compiler": "pascard",
+        "compiler_sha256": HEX,
+        "compile_argv": [],
+        "pluc_version": "pluc version 0.2.0",
+        "parameters_sha256": HEX,
+        "mutation_depth": 8,
+        "mutation_generator": "bounded-preorder",
+        "status": "measured",
+        "note": None,
+        "uplc_sha256": HEX,
+        "rows": [
+            {
+                "name": name,
+                "verdict": verdict,
+                "reject_kind": kind,
+                "context_sha256": HEX,
+            }
+            for name, verdict, kind in cells
+        ],
+    }
+
+
+def matrix_document(cases: list[dict]) -> dict:
+    return {
+        "cases": cases,
+        "parameters_sha256": HEX,
+        "pluc_version": "pluc version 0.2.0",
+    }
+
+
+def locked_matrix(cells: list[tuple[str, str, str | None]]) -> dict:
+    return matrix_document([matrix_case(case_id, cells) for case_id in LOCKED_CASE_IDS])
+
+
+class HypothesisTest(unittest.TestCase):
+    def write(self, directory: Path, lines: list[str]) -> Path:
+        path = directory / "hypotheses.jsonl"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
+    def test_next_is_first_key_not_in_log(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            path = self.write(
+                directory,
+                [
+                    json.dumps({"key": "h1", "order": "do one"}),
+                    json.dumps({"key": "h2", "order": "do two"}),
+                ],
+            )
+            hypotheses = load_hypotheses(path)
+            self.assertEqual(next_hypothesis(hypotheses, set()), hypotheses[0])
+            self.assertEqual(next_hypothesis(hypotheses, {"h1"}), hypotheses[1])
+            self.assertIsNone(next_hypothesis(hypotheses, {"h1", "h2"}))
+
+    def test_log_keys_skip_rows_without_a_key(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            log = Path(raw) / "log.jsonl"
+            append_log_row(log, {"key": "h1", "decision": "discard"})
+            append_log_row(log, {"note": "no key here"})
+            rows = read_log_rows(log)
+            self.assertEqual(logged_keys(rows), {"h1"})
+            self.assertEqual(len(rows), 2)
+
+    def test_missing_log_is_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            self.assertEqual(read_log_rows(Path(raw) / "missing.jsonl"), [])
+
+    def test_hypothesis_without_order_is_an_input_error(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            path = self.write(directory, [json.dumps({"key": "h1"})])
+            with self.assertRaises(LoopError) as held:
+                load_hypotheses(path)
+            self.assertEqual(held.exception.code, 2)
+
+    def test_duplicate_key_is_an_input_error(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            path = self.write(
+                directory,
+                [
+                    json.dumps({"key": "h1", "order": "one"}),
+                    json.dumps({"key": "h1", "order": "two"}),
+                ],
+            )
+            with self.assertRaises(LoopError) as held:
+                load_hypotheses(path)
+            self.assertEqual(held.exception.code, 2)
+
+    def test_branch_names_stay_on_the_experiment_prefix(self) -> None:
+        self.assertEqual(experiment_branch("CU-214 Hoist!"), "family/cost-exp/cu-214-hoist")
+        self.assertEqual(sanitize_branch_key("!!!"), "exp")
+
+
+class RefusalTest(unittest.TestCase):
+    def test_each_forbidden_class_is_refused(self) -> None:
+        touched = [
+            "test/backend/foo.ml",
+            "scripts/cost/measure.py",
+            "scripts/test/cost/test_fee.py",
+            "bench/baseline.txt",
+            "Makefile",
+            "test/family/locked_fc01/family_vesting_claim.cabol",
+            "examples/out.compact",
+            "lode/MIDNIGHT-plan.md",
+            "lode/midnight-notes.md",
+            "src/uplc/optimize.ml",
+        ]
+        refused = refused_paths(touched)
+        self.assertIn("test/backend/foo.ml", refused)
+        self.assertIn("scripts/cost/measure.py", refused)
+        self.assertIn("scripts/test/cost/test_fee.py", refused)
+        self.assertIn("bench/baseline.txt", refused)
+        self.assertIn("Makefile", refused)
+        self.assertIn("test/family/locked_fc01/family_vesting_claim.cabol", refused)
+        self.assertIn("examples/out.compact", refused)
+        self.assertIn("lode/MIDNIGHT-plan.md", refused)
+        self.assertIn("lode/midnight-notes.md", refused)
+        self.assertNotIn("src/uplc/optimize.ml", refused)
+
+    def test_build_scratch_prefixes_are_refused(self) -> None:
+        refused = refused_paths(["_build-mre/foo", "_build-m2b-x/bar", "_build/default/x"])
+        self.assertIn("_build-mre/foo", refused)
+        self.assertIn("_build-m2b-x/bar", refused)
+        self.assertNotIn("_build/default/x", refused)
+
+    def test_similar_names_are_not_refused(self) -> None:
+        self.assertEqual(
+            refused_paths(["testing/foo", "scripts/costly/x.py", "Makefile.local", "src/bench.h"]),
+            [],
+        )
+
+
+class KeepRuleTest(unittest.TestCase):
+    def test_improvement_keeps(self) -> None:
+        base = [
+            fee_row("a", "cabol", "ctx", "1000"),
+            fee_row("b", "pascard", "ctx", "2000"),
+        ]
+        changed = [
+            fee_row("a", "cabol", "ctx", "900"),
+            fee_row("b", "pascard", "ctx", "2000"),
+        ]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "keep")
+        self.assertFalse(verdict["tradeoff"])
+        self.assertIn("cabol", verdict["reason"])
+        self.assertEqual(len(verdict["programs"]), 2)
+        self.assertEqual(verdict["totals"]["cabol"]["changed"], "900")
+
+    def test_exactly_half_a_percent_keeps(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "2000")]
+        changed = [fee_row("a", "cabol", "ctx", "1990")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "keep")
+
+    def test_below_half_a_percent_discards(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "2000")]
+        changed = [fee_row("a", "cabol", "ctx", "1991")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertEqual(verdict["reason"], "no improvement")
+
+    def test_unchanged_scores_discard(self) -> None:
+        rows = [fee_row("a", "cabol", "ctx", "1000")]
+        verdict = decide_keep(rows, [dict(row) for row in rows])
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertEqual(verdict["reason"], "no improvement")
+
+    def test_a_program_that_gets_worse_discards(self) -> None:
+        base = [
+            fee_row("a", "cabol", "ctx", "1000"),
+            fee_row("b", "cabol", "ctx", "1000"),
+        ]
+        changed = [
+            fee_row("a", "cabol", "ctx", "900"),
+            fee_row("b", "cabol", "ctx", "1001"),
+        ]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("fee rose for b/ctx", verdict["reason"])
+
+    def test_rising_raw_metric_keeps_with_tradeoff_flag(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000", cpu=1000, memory=100, witness=50)]
+        changed = [fee_row("a", "cabol", "ctx", "900", cpu=1100, memory=100, witness=50)]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "keep")
+        self.assertTrue(verdict["tradeoff"])
+        self.assertIn("trade-off", verdict["reason"])
+
+    def test_missing_fee_discards(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        changed = [fee_row("a", "cabol", "ctx", None, verdict="reject")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("fee missing", verdict["reason"])
+
+    def test_experiment_error_discards(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        bad = fee_row("a", "cabol", "ctx", None, status="error", verdict="error")
+        bad["diagnostic"] = "compile failed"
+        verdict = decide_keep(base, [bad])
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("experiment error", verdict["reason"])
+
+    def test_missing_row_discards(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        verdict = decide_keep(base, [])
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("missing row", verdict["reason"])
+
+    def test_reject_rows_without_a_score_are_skipped(self) -> None:
+        base = [
+            fee_row("a", "cabol", "ctx", "1000"),
+            fee_row("a", "cabol", "bad", None, verdict="reject"),
+        ]
+        changed = [
+            fee_row("a", "cabol", "ctx", "900"),
+            fee_row("a", "cabol", "bad", None, verdict="reject"),
+        ]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "keep")
+        self.assertEqual(len(verdict["programs"]), 1)
+
+
+class GuardCheckTest(unittest.TestCase):
+    def test_identical_matrices_pass(self) -> None:
+        cells = [("purpose.spending", "accept", None), ("reject.bad", "reject", "check")]
+        check = guard_check(locked_matrix(cells), locked_matrix(cells))
+        self.assertTrue(check["ok"])
+        self.assertEqual(check["flips"], [])
+
+    def test_a_verdict_flip_discards(self) -> None:
+        cells = [("purpose.spending", "accept", None), ("reject.bad", "reject", "check")]
+        baseline = locked_matrix(cells)
+        flipped = [matrix_case(case_id, cells) for case_id in LOCKED_CASE_IDS]
+        flipped[0]["rows"][0] = {
+            "name": "purpose.spending",
+            "verdict": "reject",
+            "reject_kind": "check",
+            "context_sha256": HEX,
+        }
+        check = guard_check(baseline, matrix_document(flipped))
+        self.assertFalse(check["ok"])
+        self.assertIn("guard flips: 1", check["reason"])
+
+    def test_a_rejection_kind_change_discards(self) -> None:
+        cells = [("reject.bad", "reject", "check")]
+        baseline = locked_matrix(cells)
+        changed = matrix_document(
+            [
+                matrix_case(case_id, [("reject.bad", "reject", "evaluator")])
+                for case_id in LOCKED_CASE_IDS
+            ]
+        )
+        check = guard_check(baseline, changed)
+        self.assertFalse(check["ok"])
+        self.assertIn("guard flips: 5", check["reason"])
+
+    def test_locked_fixtures_must_stay_one_matrix(self) -> None:
+        cells = [("purpose.spending", "accept", None)]
+        same = locked_matrix(cells)
+        drifted = matrix_document(
+            [
+                matrix_case(
+                    case_id,
+                    cells if case_id != "locked-fc01-karda" else [("purpose.spending", "reject", "check")],
+                )
+                for case_id in LOCKED_CASE_IDS
+            ]
+        )
+        # The drifted matrix compared with itself has no flips, but the
+        # five fixtures are no longer one matrix.
+        check = guard_check(drifted, drifted)
+        self.assertFalse(check["ok"])
+        self.assertIn("locked fixtures differ", check["reason"])
+        self.assertTrue(guard_check(same, same)["ok"])
+
+    def test_an_uncomparable_matrix_discards(self) -> None:
+        cells = [("purpose.spending", "accept", None)]
+        baseline = locked_matrix(cells)
+        changed = {"cases": [], "parameters_sha256": HEX, "pluc_version": "pluc version 0.2.0"}
+        check = guard_check(baseline, changed)
+        self.assertFalse(check["ok"])
+        self.assertIn("guard error", check["reason"])
+
+
+class BudgetTest(unittest.TestCase):
+    def test_each_limit_stops(self) -> None:
+        limits = {"total_seconds": 100, "max_experiments": 40, "max_streak": 8}
+        self.assertIsNone(stop_reason(10.0, 3, 3, **limits))
+        self.assertIn("time", stop_reason(100.0, 3, 3, **limits))
+        self.assertIn("experiment limit", stop_reason(10.0, 40, 3, **limits))
+        self.assertIn("without a keep", stop_reason(10.0, 9, 8, **limits))
+
+
+class LogRowTest(unittest.TestCase):
+    def test_row_carries_every_reported_field(self) -> None:
+        row = build_log_row(
+            key="h1",
+            title="t",
+            languages=["cabol"],
+            predicted_gain="1%",
+            branch="family/cost-exp/h1",
+            commit="abc",
+            worker={"exit": 0, "timeout": False},
+            diff=["src/x.ml"],
+            refused=[],
+            build={"ok": True, "returncode": 0, "timeout": False, "tail": ""},
+            guard={"ok": True, "reason": "no flips; locked fixtures equal", "flips": []},
+            verdict={
+                "decision": "keep",
+                "reason": "fee improved for cabol",
+                "tradeoff": False,
+                "programs": [{"case_id": "a"}],
+                "totals": {"cabol": {}},
+            },
+            binary={"cabol": "bb" * 32},
+            baseline_binary={"cabol": "aa" * 32},
+            parameters_sha256="cc" * 32,
+            started_at="2026-10-15T00:00:00Z",
+            ended_at="2026-10-15T01:00:00Z",
+        )
+        for name in (
+            "key", "branch", "commit", "worker_exit", "diff_paths",
+            "build", "guard", "programs", "decision", "reason",
+            "binary_hashes", "parameters_sha256", "started_at", "ended_at",
+        ):
+            self.assertIn(name, row)
+        self.assertEqual(row["decision"], "keep")
+
+    def test_refused_paths_override_the_verdict(self) -> None:
+        row = build_log_row(
+            key="h1",
+            title="t",
+            languages=[],
+            predicted_gain=None,
+            branch="b",
+            commit="c",
+            worker={"exit": 0, "timeout": False},
+            diff=["test/x.ml"],
+            refused=["test/x.ml"],
+            build=None,
+            guard=None,
+            verdict=None,
+            binary={},
+            baseline_binary={},
+            parameters_sha256=None,
+            started_at="s",
+            ended_at="e",
+        )
+        self.assertEqual(row["decision"], "discard")
+        self.assertIn("refused paths", row["reason"])
+
+    def test_status_summarizes_the_log(self) -> None:
+        text = format_status(
+            [
+                {"key": "h1", "decision": "discard", "reason": "no improvement"},
+                {"key": "h2", "decision": "keep", "reason": "fee improved for cabol",
+                 "branch": "family/cost-exp/h2", "tradeoff": True},
+                {"key": "h3", "decision": "discard", "reason": "fee rose for a/ctx"},
+            ]
+        )
+        self.assertIn("experiments: 3", text)
+        self.assertIn("kept: 1", text)
+        self.assertIn("without a keep in a row: 1", text)
+        self.assertIn("keep h2 family/cost-exp/h2 trade-off", text)
+
+
+class PlucPinTest(unittest.TestCase):
+    def test_the_fixed_evaluator_passes(self) -> None:
+        class Proc:
+            stdout = FIXED_PLUC + "\n"
+
+        def run(*args, **kwargs):
+            self.assertIn("direnv", args[0])
+            return Proc()
+
+        self.assertEqual(assert_pinned_pluc(Path("/slot"), run), FIXED_PLUC)
+
+    def test_any_other_evaluator_is_refused(self) -> None:
+        class Proc:
+            stdout = "/nix/store/other/bin/pluc\n"
+
+        def run(*args, **kwargs):
+            return Proc()
+
+        with self.assertRaises(PlucPinError) as held:
+            assert_pinned_pluc(Path("/slot"), run)
+        self.assertEqual(held.exception.code, 3)
+
+    def test_a_missing_evaluator_is_refused(self) -> None:
+        class Proc:
+            stdout = "\n"
+
+        def run(*args, **kwargs):
+            return Proc()
+
+        with self.assertRaises(PlucPinError):
+            assert_pinned_pluc(Path("/slot"), run)
+
+
+if __name__ == "__main__":
+    unittest.main()
