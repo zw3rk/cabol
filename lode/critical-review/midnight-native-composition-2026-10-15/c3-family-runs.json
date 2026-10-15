@@ -3,6 +3,15 @@
   "version": 1,
   "runs": [
     {
+      "frontend": "cabol",
+      "source": "test/midnight_family/fixtures/map_private_accounting.cabol",
+      "sourceSha256": "3db9b9fc3edf445a15992d55041adc8b8169177a1dbc8aa71747255665bf8eb9",
+      "packageDigest": "a5f5cc5a59d0c953821493a3629c2df62fdd40b06bd88665a753cf4a1e55bb05",
+      "report": "c3-cabol.json",
+      "capture": "verbatim completed public driver stdout, invoked by family replay wrapper",
+      "privateRun": "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/family-driver-c3-cabol-run1/c3-cabol"
+    },
+    {
       "frontend": "adabasic",
       "source": "test/midnight_family/fixtures/map_private_accounting.abas",
       "sourceSha256": "ac0ca1ea63be91241a7f866c2c3c980e3ffea4b5a1e77ce7c2ca8b3968295c46",

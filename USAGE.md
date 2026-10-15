@@ -1570,6 +1570,18 @@ raw transaction, ledger and tool logs remain in the private directory.
 Set `MIDNIGHT_TRANSFER_CASE=c5` to run the same-key transfer between the
 `BALANCES` and `RESERVES` ledger cells instead.
 
+`test-midnight-composition-family-native` replays privacy plus map debit (C3),
+same-map two-key transfer (C4) and two-map same-key transfer (C5) across all five
+frontends. It uses `MIDNIGHT_COMPOSITION_PROFILE`, `MIDNIGHT_RUNTIME_ROOT`,
+`MIDNIGHT_NATIVE_VERIFIER` and a fresh `MIDNIGHT_COMPOSITION_PRIVATE_DIR` outside
+Git. It serializes proof requests, prints per-source progress and preserves exact
+driver output and a partial `results.json` in that directory. For a
+focused rerun, invoke `scripts/test/midnight_composition_family_native.py` with
+the corresponding path flags and repeatable `--case c3|c4|c5` and
+`--language cabol|adabasic|pascard|karda|cardalog` selectors. Each rerun needs a
+fresh private directory. Source/entry mappings live beside the existing C2
+mappings in `test/midnight_family/composition_driver/`.
+
 `test-midnight-vector-native` uses `MIDNIGHT_VECTOR_PROFILE`,
 `MIDNIGHT_RUNTIME_ROOT`, `MIDNIGHT_NATIVE_VERIFIER` and a fresh
 `MIDNIGHT_VECTOR_PRIVATE_DIR` outside Git. It checks fixed two-element Uint64

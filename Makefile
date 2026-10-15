@@ -541,6 +541,12 @@ test-midnight-transfer-native: ## Compile and locally prove checked atomic map t
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
 	timeout --kill-after=15s 600 python3 scripts/test/midnight_transfer_native.py --case "$${MIDNIGHT_TRANSFER_CASE:-c4}" --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_TRANSFER_PROFILE" --private-dir "$$MIDNIGHT_TRANSFER_PRIVATE_DIR"
 
+.PHONY: test-midnight-composition-family-native
+test-midnight-composition-family-native: ## Replay privacy/map and both transfer scenarios across all five languages
+	@test -n "$$MIDNIGHT_COMPOSITION_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set MIDNIGHT_COMPOSITION_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_COMPOSITION_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/midnight_product/map_promotion/descriptor.exe
+	timeout --kill-after=15s 1900 python3 -u scripts/test/midnight_composition_family_native.py --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_COMPOSITION_PROFILE" --private-dir "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR"
+
 .PHONY: test-midnight-vector-native
 test-midnight-vector-native: ## Compile and locally prove fixed Uint64 pair inputs
 	@test -n "$$MIDNIGHT_VECTOR_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_VECTOR_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set MIDNIGHT_VECTOR_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_VECTOR_PRIVATE_DIR outside Git." >&2; exit 2; }
