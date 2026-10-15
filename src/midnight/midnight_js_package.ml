@@ -136,6 +136,15 @@ export function constantValue(c, where) {
 const isByteView = (v) =>
   v != null && v.buffer instanceof ArrayBuffer && v.BYTES_PER_ELEMENT === 1;
 
+function isUint64Pair(value) {
+  if (!Array.isArray(value) || value.length !== 2) return false;
+  for (let i = 0; i < 2; i++) {
+    if (!Object.hasOwn(value, i) || typeof value[i] !== 'bigint' ||
+        value[i] < 0n || value[i] > 18446744073709551615n) return false;
+  }
+  return true;
+}
+
 // Argument/witness-result validation, mirroring compactc's emitted checks
 // (same RT.typeError entry point; location names the exec-IR circuit since
 // CABOL sources have no contract.compact line numbers).
@@ -152,9 +161,7 @@ export function checkValue(entry, value, who, what, where) {
     ok = typeof value === 'bigint';
   } else if (def.kind === 'vector' && def.compactType === 'Vector<Uint<64>>' &&
              def.length === 2) {
-    ok = Array.isArray(value) && value.length === 2 &&
-      value.every((element) => typeof element === 'bigint' && element >= 0n &&
-        element <= 18446744073709551615n);
+    ok = isUint64Pair(value);
   }
   if (!ok) RT.typeError(who, what, where, def.compactType ?? def.kind, value);
   return value;
