@@ -144,7 +144,12 @@ def main() -> int:
             or provenance.get('map', {}).get('frontend') != args.frontend):
         raise RuntimeError('compiled ABI does not preserve the requested map/privacy provenance')
     protected_entries = provenance.get('protectedMapEntries')
-    if protected_entries != [mapping_doc['entries']['debit'].lower()]:
+    abi_entries = abi.get('declarationAbi', {}).get('entries', [])
+    debit_rows = [entry for entry in abi_entries
+                  if entry.get('sourceName') == mapping_doc['entries']['debit']]
+    if len(debit_rows) != 1 or not isinstance(debit_rows[0].get('compactName'), str):
+        raise RuntimeError('compiled ABI must resolve the selected debit source name exactly once')
+    if protected_entries != [debit_rows[0]['compactName']]:
         raise RuntimeError('compiled ABI does not mark the mapped debit entry as protected')
     privacy_declarations = provenance.get('privacyDeclarations')
     if not isinstance(privacy_declarations, list) or not privacy_declarations:
