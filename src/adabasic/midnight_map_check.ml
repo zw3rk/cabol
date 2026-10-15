@@ -787,6 +787,9 @@ let claims_source ~filename:_ ~source =
   in
   scan tokens
 
-let claims_composition_source ~filename ~source =
-  claims_source ~filename ~source
-  && Midnight_privacy_check.claims_source ~filename ~source
+let claims_composition_source ~filename:_ ~source =
+  let tokens = tokenize_code (code_text source) in
+  let privacy_marker = List.exists (function
+    | Word ("DIM" | "WITNESS" | "PERSISTENT-HASH" | "GET-LOCAL-WITNESS" | "MESSAGE64") -> true
+    | _ -> false) tokens in
+  claims_source ~filename:"" ~source && privacy_marker

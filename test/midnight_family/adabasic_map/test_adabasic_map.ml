@@ -357,6 +357,18 @@ let test_public_cli_check _ =
     ~check_source:BC.check_source ["check"; fixture_path] in
   assert_equal 0 status ~msg:"public CLI check must accept the map fixture"
 
+let test_frontend_cli_route_c1_through_c5 _ =
+  let map_source : F.map_source = { claims_source = MC.claims_source; check_source = MC.check_source } in
+  let composition_source : F.composition_source = {
+    claims_source = MC.claims_composition_source; check_source = MC.check_composition_source } in
+  let cases = [
+    fixture_path; accounting_path; composition_path; transfer_path; cross_transfer_path
+  ] in
+  List.iter (fun path ->
+    let status = F.run ~composition_source ~map_source
+      ~check_source:BC.check_source ["check"; path] in
+    assert_equal 0 status ~msg:("public frontend CLI source route: " ^ path)) cases
+
 let test_target _ =
   let source = replace_once (Lazy.force fixture)
     "TARGET MidnightZkirV1" "TARGET Cardano" in
@@ -790,6 +802,7 @@ let suite = "adabasic-map" >::: [
   "repeated-supported-shapes" >:: test_repeated_shapes;
   "prepare-map-native-eligibility" >:: test_prepare_map_native_eligibility;
   "public-cli-check" >:: test_public_cli_check;
+  "frontend-cli-routes-c1-through-c5" >:: test_frontend_cli_route_c1_through_c5;
   "target" >:: test_target;
   "ledger-and-argument-types" >:: test_ledger_and_argument_types;
   "empty-initial" >:: test_initial;
