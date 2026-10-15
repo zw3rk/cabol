@@ -976,10 +976,22 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                             fit
                             (C.TIf (C.TVar fit, after, C.TError reject))))
               in
-              (* Bytes with no following unB stay. An integer kind stays on a
-                 ledger spelling (the TxOutRef index is not unwrapped here)
-                 and drops on user Data so a later unIData can fault. A key
-                 hash drops only the kind test; the length stays in [proven]. *)
+              (* An integer kind on user Data is never dropped on the hope of
+                 a later read: with fault-guards off the check is replaced
+                 by the unwrap itself, which faults on exactly the inputs
+                 the test rejects, on every continuation path, whether the
+                 field is read later or not. Bytes with no following unB
+                 stay. An integer kind stays on a ledger spelling (the
+                 TxOutRef index is not unwrapped here). A key hash drops
+                 only the kind test; the length stays in [proven]. *)
+              let proven =
+                match sk with
+                | Shape_int
+                  when not (fault_on ()) && not (ledger_spelling cspelling) ->
+                    let unwrapped = H.fresh_var "lk_shape_int" in
+                    H.bind_primop C.PUnIData [ C.TVar head ] unwrapped proven
+                | _ -> proven
+              in
               let force =
                 match sk with
                 | Shape_bytes -> true

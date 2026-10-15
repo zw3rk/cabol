@@ -673,3 +673,13 @@
   (setenv KARDA_WORKSPACE_ROOT %{workspace_root}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; Guard-flags evaluator regressions: every verdict is pluc on compiled bytes.
+(test
+ (name test_guard_flags_eval)
+ (modules test_guard_flags_eval)
+ (libraries cabol.karda cabol.common cabol.backend unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
