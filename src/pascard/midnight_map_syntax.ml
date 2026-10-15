@@ -30,6 +30,7 @@ type expression =
       span : span;
     }
   | Equal of expression * expression * span
+  | Not_equal of expression * expression * span
 
 type call_stmt = {
   module_name : string;
@@ -69,6 +70,7 @@ type program = {
   target : string;
   target_span : span;
   ledger : ledger_decl;
+  additional_ledgers : ledger_decl list;
   consts : const_decl list;
   witnesses : witness_decl list;
   circuits : circuit list;
@@ -183,14 +185,16 @@ let parse ~filename source =
       let parse_return_value () =
         let left = parse_atom () in
         match (current ()).Ep_lex.kind with
-        | Ep_lex.K_eq ->
+        | Ep_lex.K_eq | Ep_lex.K_ne as operator ->
             ignore (take ());
             let right = parse_atom () in
-            let span = { (match left with Ref (_, span) | Int_lit (_, span) -> span
-              | Call { span; _ } | Equal (_, _, span) -> span) with
-              end_p = (match right with Ref (_, span) | Int_lit (_, span) -> span.end_p
-                | Call { span; _ } | Equal (_, _, span) -> span.end_p) } in
-            Equal (left, right, span)
+            let start_span = match left with Ref (_, span) | Int_lit (_, span) -> span
+              | Call { span; _ } | Equal (_, _, span) | Not_equal (_, _, span) -> span in
+            let end_span = match right with Ref (_, span) | Int_lit (_, span) -> span.end_p
+              | Call { span; _ } | Equal (_, _, span) | Not_equal (_, _, span) -> span.end_p in
+            let span = { start_span with end_p = end_span } in
+            if operator = Ep_lex.K_eq then Equal (left, right, span)
+            else Not_equal (left, right, span)
         | _ -> left
       in
       let rec parse_type () =
@@ -372,20 +376,23 @@ let parse ~filename source =
           | _ -> List.rev acc
         in
         let consts = parse_consts [] in
-        let ledger_first = expect_word "ledger" in
-        let ledger_name, _ = identifier () in
-        ignore (expect Ep_lex.K_colon);
-        let ledger_type = parse_type () in
-        let ledger_init = parse_init () in
-        let ledger_last = expect Ep_lex.K_semi in
-        let ledger =
-          {
-            ledger_name;
-            ledger_type;
-            ledger_init;
-            span = join ledger_first ledger_last;
-          }
+        let parse_ledger () =
+          let ledger_first = expect_word "ledger" in
+          let ledger_name, _ = identifier () in
+          ignore (expect Ep_lex.K_colon);
+          let ledger_type = parse_type () in
+          let ledger_init = parse_init () in
+          let ledger_last = expect Ep_lex.K_semi in
+          { ledger_name; ledger_type; ledger_init; span = join ledger_first ledger_last }
         in
+        let ledger = parse_ledger () in
+        let rec parse_additional_ledgers acc =
+          match (current ()).Ep_lex.kind with
+          | Ep_lex.K_ident word when lower word = "ledger" ->
+              parse_additional_ledgers (parse_ledger () :: acc)
+          | _ -> List.rev acc
+        in
+        let additional_ledgers = parse_additional_ledgers [] in
         let rec parse_witnesses acc =
           match (current ()).Ep_lex.kind with
           | Ep_lex.K_ident word when lower word = "witness" ->
@@ -423,6 +430,7 @@ let parse ~filename source =
             target;
             target_span;
             ledger;
+            additional_ledgers;
             consts;
             witnesses;
             circuits;
@@ -432,7 +440,7 @@ let parse ~filename source =
 
 let expression_span = function
   | Ref (_, span) | Int_lit (_, span) -> span
-  | Call { span; _ } | Equal (_, _, span) -> span
+  | Call { span; _ } | Equal (_, _, span) | Not_equal (_, _, span) -> span
 
 let statement_span = function
   | Call call -> call.span

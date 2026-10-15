@@ -8,6 +8,7 @@
 let fail message = failwith message
 let assert_true condition message = if not condition then fail message
 
+module F = Cabol_midnight_frontend.Frontend_cli
 module Map = Cabol_midnight.Map_input
 module MapPrivacy = Cabol_midnight.Map_privacy_input
 module Privacy = Cabol_midnight.Privacy_input
@@ -456,9 +457,131 @@ let test_original_spans () =
     assert_true (span.Cabol_midnight.Checked_input.line_start = 7)
       "undisclosed-insert diagnostic left its original source line") spans
 
+let transfer_fixture = "test/midnight_family/fixtures/map_transfer.pas"
+let cross_transfer_fixture = "test/midnight_family/fixtures/map_cross_cell_transfer.pas"
+let transfer_source = read_file transfer_fixture
+let cross_transfer_source = read_file cross_transfer_fixture
+
+let test_disclosed_transfer_shapes () =
+  let checked = check_source_named ~filename:transfer_fixture transfer_source in
+  (match Cabol_midnight.Product_service.prepare_map checked with
+   | Ok _ -> () | Error diagnostics -> fail ("C4 shared preparation failed: " ^
+       String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics)));
+  let contract = Map.contract checked in
+  let transfer = List.find (fun (entry : Map.entry) -> entry.name = "Transfer") contract.entries in
+  (match transfer.effects with
+   | [Map.Transfer_disclosed { map; source_key = Map.Reference (source, _);
+       target_key = Map.Reference (target, _); amount = Map.Reference (amount, _); _ };
+      Map.Return_uint64 { value = Map.Map_read { map = read_map; key = Map.Reference (read_key, _); _ }; _ }] ->
+       assert_true (map = contract.map && read_map = contract.map) "same-cell transfer escaped its map";
+       assert_true (source = List.nth transfer.arguments 0 && target = List.nth transfer.arguments 1
+         && amount = List.nth transfer.arguments 2 && read_key = target)
+         "same-cell transfer lost source/target/amount declaration identities"
+   | _ -> fail "C4 did not lower to guarded transfer and target read");
+  let renamed = transfer_source
+    |> fun source -> replace_all source "Balances" "Vault"
+    |> fun source -> replace_all source "SourceKey" "Origin"
+    |> fun source -> replace_all source "TargetKey" "Receiver"
+    |> fun source -> replace_all source "TransferAmount" "Delta"
+    |> fun source -> replace_once source "circuit Transfer" "circuit MoveFunds" in
+  ignore (check_source_named ~filename:transfer_fixture renamed);
+  let bad_guard = replace_once transfer_source "SourceKey <> TargetKey" "TargetKey <> SourceKey" in
+  assert_true (check_codes bad_guard <> []) "swapped C4 guard refused";
+  let late_guard = replace_once transfer_source
+    "  require SourceKey <> TargetKey;
+  MidnightV1.debit"
+    "  MidnightV1.debit" |> fun source -> replace_once source
+      "  MidnightV1.credit" "  require SourceKey <> TargetKey;
+  MidnightV1.credit" in
+  assert_true (check_codes late_guard <> []) "late C4 guard refused";
+  let wrong_credit = replace_once transfer_source
+    "MidnightV1.credit(Balances, TargetKey, TransferAmount)"
+    "MidnightV1.credit(Balances, SourceKey, TransferAmount)" in
+  assert_true (check_codes wrong_credit <> []) "wrong C4 target key refused";
+  let extra_guard = replace_once transfer_source "require SourceKey <> TargetKey;"
+    "require SourceKey <> TargetKey; require SourceKey <> TargetKey;" in
+  assert_true (check_codes extra_guard <> []) "extra C4 guard refused";
+  let extra_write = replace_once transfer_source "  return MidnightV1.read(Balances, TargetKey)"
+    "  MidnightV1.credit(Balances, TargetKey, TransferAmount) with disclosure;\n  return MidnightV1.read(Balances, TargetKey)" in
+  assert_true (check_codes extra_write <> []) "extra C4 write refused";
+  let different_amount = transfer_source
+    |> fun source -> replace_once source "params SourceKey: Bytes32; TargetKey: Bytes32; TransferAmount: Uint64;"
+         "params SourceKey: Bytes32; TargetKey: Bytes32; TransferAmount: Uint64; OtherAmount: Uint64;"
+    |> fun source -> replace_once source "MidnightV1.credit(Balances, TargetKey, TransferAmount)"
+         "MidnightV1.credit(Balances, TargetKey, OtherAmount)" in
+  assert_true (check_codes different_amount <> []) "different C4 write amount refused";
+  let cross = check_source_named ~filename:cross_transfer_fixture cross_transfer_source in
+  (match Cabol_midnight.Product_service.prepare_map cross with
+   | Ok _ -> () | Error diagnostics -> fail ("C5 shared preparation failed: " ^
+       String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics)));
+  let cross_contract = Map.contract cross in
+  assert_true (List.length cross_contract.additional_maps = 1) "C5 target map missing";
+  let move = List.find (fun (entry : Map.entry) -> entry.name = "MoveToReserve") cross_contract.entries in
+  (match move.effects with
+   | [Map.Cross_cell_transfer_disclosed { source_map; target_map; key = Map.Reference (key, _);
+        amount = Map.Reference (amount, _); _ };
+      Map.Return_uint64 { value = Map.Map_read { map = read_map; key = Map.Reference (read_key, _); _ }; _ }] ->
+       assert_true (source_map = cross_contract.map && target_map = List.hd cross_contract.additional_maps
+         && read_map = target_map && key = read_key && key = List.hd move.arguments
+         && amount = List.nth move.arguments 1) "C5 did not preserve cell/key/amount identities"
+   | _ -> fail "C5 did not lower to cross-cell transfer and receiver read");
+  let swapped = replace_once cross_transfer_source
+    "MidnightV1.debit(balances, AccountKey, Amount) with disclosure;
+  MidnightV1.credit(reserves, AccountKey, Amount)"
+    "MidnightV1.debit(reserves, AccountKey, Amount) with disclosure;
+  MidnightV1.credit(balances, AccountKey, Amount)" in
+  assert_true (check_codes swapped <> []) "swapped C5 cells refused";
+  let undeclared = replace_once cross_transfer_source "MidnightV1.credit(reserves, AccountKey, Amount)"
+    "MidnightV1.credit(unknown, AccountKey, Amount)" in
+  assert_true (check_codes undeclared <> []) "undeclared C5 target refused";
+  let extra_write = replace_once cross_transfer_source "  return MidnightV1.read(reserves, AccountKey)"
+    "  MidnightV1.credit(reserves, AccountKey, Amount) with disclosure;\n  return MidnightV1.read(reserves, AccountKey)" in
+  assert_true (check_codes extra_write <> []) "extra C5 write refused";
+  let different_amount = cross_transfer_source
+    |> fun source -> replace_once source "circuit MoveToReserve;\nparams AccountKey: Bytes32; Amount: Uint64;"
+         "circuit MoveToReserve;\nparams AccountKey: Bytes32; Amount: Uint64; OtherAmount: Uint64;"
+    |> fun source -> replace_once source "MidnightV1.credit(reserves, AccountKey, Amount)"
+         "MidnightV1.credit(reserves, AccountKey, OtherAmount)" in
+  assert_true (check_codes different_amount <> []) "different C5 write amount refused";
+  let unexpected_guard = replace_once cross_transfer_source "  MidnightV1.debit(balances, AccountKey, Amount)"
+    "  require AccountKey <> AccountKey;\n  MidnightV1.debit(balances, AccountKey, Amount)" in
+  assert_true (check_codes unexpected_guard <> []) "unexpected C5 guard refused"
+
+let test_frontend_cli_routes_c1_through_c5 () =
+  let map_source : F.map_source = {
+    claims_source = Cabol_pascard.Midnight_map_check.claims_source;
+    check_source = Cabol_pascard.Midnight_map_check.check_source } in
+  let composition_source : F.composition_source = {
+    claims_source = Cabol_pascard.Midnight_map_check.claims_composition_source;
+    check_source = Cabol_pascard.Midnight_map_check.check_composition_source } in
+  let fallback ~filename ~source =
+    match Cabol_pascard.Midnight_syntax.parse ~filename source with
+    | Ok program -> Cabol_pascard.Midnight_check.check program
+    | Error _ -> Error [] in
+  List.iter (fun path ->
+    let status = F.run ~composition_source ~map_source ~check_source:fallback ["check"; path] in
+    assert_true (status = 0) ("public PasCard CLI route failed: " ^ path))
+    [fixture; accounting_fixture; private_accounting_fixture; transfer_fixture; cross_transfer_fixture]
+
+let test_private_map_rejects_cross_half_shadowing () =
+  let witness_shadow = replace_all private_accounting_source "secretKey" "amount" in
+  assert_true (List.mem "PASCARD-C3-DECLARATION-COLLISION" (composition_codes witness_shadow))
+    "privacy witness cannot shadow public amount";
+  let derived_amount_shadow = replace_all private_accounting_source "derivedKey" "amount" in
+  assert_true (List.mem "PASCARD-C3-DECLARATION-COLLISION" (composition_codes derived_amount_shadow))
+    "derived privacy local cannot shadow public amount";
+  let derived_key_shadow = replace_all private_accounting_source "derivedKey" "accountKey" in
+  assert_true (List.mem "PASCARD-C3-DECLARATION-COLLISION" (composition_codes derived_key_shadow))
+    "derived privacy local cannot shadow public key"
+
 let test_selection () =
   let claims text = Cabol_pascard.Midnight_map_check.claims_source ~filename:"selector.pas" ~source:text in
+  let claims_composition text = Cabol_pascard.Midnight_map_check.claims_composition_source
+    ~filename:"selector.pas" ~source:text in
   assert_true (claims base_source) "approved map source missed map dispatch";
+  assert_true (claims_composition private_accounting_source) "C3 did not select composition checking";
+  assert_true (not (claims_composition transfer_source)) "C4 transfer was stolen by C3 composition";
+  assert_true (not (claims_composition cross_transfer_source)) "C5 transfer was stolen by C3 composition";
   assert_true (claims (replace_once base_source "target MidnightZkirV1" "target Wrong"))
     "wrong-target map source skipped located map checking";
   assert_true (claims (replace_once base_source "ledger balances: Map<Bytes32, Uint64>;" "ledger balances: Boolean;"))
@@ -506,4 +629,7 @@ let () =
   test_original_spans ();
   test_selection ();
   test_private_map_composition ();
+  test_frontend_cli_routes_c1_through_c5 ();
+  test_disclosed_transfer_shapes ();
+  test_private_map_rejects_cross_half_shadowing ();
   print_endline "PasCard Midnight map: typed Map<Bytes32,Uint64> admission and rejection controls passed"

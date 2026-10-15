@@ -45,6 +45,7 @@ type expression =
       span : span;
     }
   | Equal of expression * expression * span
+  | Not_equal of expression * expression * span
 (** Call arguments parse only [Ref]/[Int_lit]: computed keys and values
     (arithmetic such as [div]/[mod], nested calls) stay syntax errors
     with original spans. The [return] value additionally admits one
@@ -96,6 +97,7 @@ type program = {
   target : string;
   target_span : span;
   ledger : ledger_decl;
+  additional_ledgers : ledger_decl list;
   consts : const_decl list;
   witnesses : witness_decl list;
   circuits : circuit list;

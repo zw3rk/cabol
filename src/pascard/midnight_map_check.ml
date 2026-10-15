@@ -107,35 +107,41 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
             "PasCard map source requires target MidnightZkirV1";
           M.Unsupported_target program.S.target)
       in
-      (* The one public map cell: [Map<Bytes32, Uint64>] with an absent
-         initializer, which is the empty map by declaration contract. *)
-      let ledger_span = to_map_span program.S.ledger.S.span in
-      (match program.S.ledger.S.ledger_type with
-      | S.Applied (name, [ S.Named (key, _); S.Named (value, _) ], _)
-        when lower name = "map" && lower key = "bytes32"
-             && lower value = "uint64" ->
-          ()
-      | S.Applied (name, _, span) ->
-          fail (to_map_span span) "PASCARD-MAP-TYPE"
-            ("The public map cell is Map<Bytes32, Uint64>; " ^ name
-           ^ " keeps its existing route")
-      | S.Named (name, span) ->
-          fail (to_map_span span) "PASCARD-MAP-TYPE"
-            ("The public map cell is Map<Bytes32, Uint64>; " ^ name
-           ^ " keeps its existing route"));
-      (match program.S.ledger.S.ledger_init with
-      | None -> ()
-      | Some (S.Init (_, span)) ->
-          fail (to_map_span span) "PASCARD-MAP-INITIALIZER"
-            "The public map cell is initially empty; initializers are not admitted");
+      (* Public map cells are declared in source order; C5 transfers retain
+         cell 0 as the primary map and cell 1 as the sole additional map. *)
+      let ledgers = program.S.ledger :: program.S.additional_ledgers in
+      List.iter (fun (ledger : S.ledger_decl) ->
+        (match ledger.S.ledger_type with
+         | S.Applied (name, [ S.Named (key, _); S.Named (value, _) ], _)
+           when lower name = "map" && lower key = "bytes32" && lower value = "uint64" -> ()
+         | S.Applied (name, _, span) -> fail (to_map_span span) "PASCARD-MAP-TYPE"
+             ("The public map cell is Map<Bytes32, Uint64>; " ^ name ^ " keeps its existing route")
+         | S.Named (name, span) -> fail (to_map_span span) "PASCARD-MAP-TYPE"
+             ("The public map cell is Map<Bytes32, Uint64>; " ^ name ^ " keeps its existing route"));
+        match ledger.S.ledger_init with
+        | None -> ()
+        | Some (S.Init (_, span)) -> fail (to_map_span span) "PASCARD-MAP-INITIALIZER"
+            "The public map cell is initially empty; initializers are not admitted") ledgers;
       let ordinal = ref 0 in
       let fresh_id () =
         let id = { M.frontend; ordinal = !ordinal } in
         incr ordinal;
         id
       in
-      let map_id = fresh_id () in
-      let ledger_name = program.S.ledger.S.ledger_name in
+      let map_rows = List.map (fun (ledger : S.ledger_decl) ->
+        let id = fresh_id () in
+        let declaration : M.declaration = { M.id = id; name = ledger.S.ledger_name;
+          value_type = M.Map_bytes32_uint64; storage = M.Public_ledger;
+          initial_value = M.Empty_map; source_metadata = None;
+          span = to_map_span ledger.S.span } in
+        ledger, id, declaration) ledgers in
+      let map_id = match map_rows with (_, id, _) :: _ -> id | [] -> assert false in
+      let map_ids = List.map (fun (_, id, _) -> id) map_rows in
+      let map_id_of_name name = map_rows |> List.find_opt (fun ((ledger : S.ledger_decl), _, _) ->
+        String.equal (compact ledger.S.ledger_name) (compact name))
+        |> Option.map (fun (_, id, _) -> id) in
+      let map_id_of_expr = function S.Ref (name, _) -> map_id_of_name name | _ -> None in
+      let map_declarations = List.map (fun (_, _, declaration) -> declaration) map_rows in
       let declarations = ref [] in
       let note_declaration decl = declarations := decl :: !declarations in
       (* Entry-scoped resolution: parameter names live only inside
@@ -177,7 +183,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                     fail (to_map_span p.S.span) "PASCARD-MAP-ARGUMENT-NAME"
                       ("Duplicate map parameter " ^ p.S.param_name
                      ^ " in entry " ^ circuit.S.circuit_name);
-                  if String.equal (compact p.S.param_name) (compact ledger_name)
+                  if Option.is_some (map_id_of_name p.S.param_name)
                   then
                     fail (to_map_span p.S.span) "PASCARD-MAP-NAME-COLLISION"
                       ("Map parameter " ^ p.S.param_name
@@ -238,7 +244,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
               fail (to_map_span span) "PASCARD-MAP-KEY"
                 "Map keys are Bytes32 public parameters, not computed values";
               None
-          | S.Equal (_, _, span) ->
+          | S.Equal (_, _, span) | S.Not_equal (_, _, span) ->
               fail (to_map_span span) "PASCARD-MAP-KEY"
                 "Map keys are Bytes32 public parameters, not comparisons";
               None
@@ -268,7 +274,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
               fail (to_map_span span) "PASCARD-MAP-VALUE"
                 "Inserted values are Uint64 public parameters, not computed values";
               None
-          | S.Equal (_, _, span) ->
+          | S.Equal (_, _, span) | S.Not_equal (_, _, span) ->
               fail (to_map_span span) "PASCARD-MAP-VALUE"
                 "Inserted values are Uint64 public parameters, not comparisons";
               None
@@ -277,7 +283,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
           match expr with
           | S.Ref (name, span) ->
               let span = to_map_span span in
-              if String.equal (compact name) (compact ledger_name) then Some span
+              if Option.is_some (map_id_of_name name) then Some span
               else (
                 fail span "PASCARD-MAP-UNKNOWN-REFERENCE"
                   ("Unknown ledger map " ^ name
@@ -287,7 +293,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
               fail (to_map_span span) "PASCARD-MAP-TARGET"
                 "Map operations target the declared public ledger map";
               None
-          | S.Equal (_, _, span) ->
+          | S.Equal (_, _, span) | S.Not_equal (_, _, span) ->
               fail (to_map_span span) "PASCARD-MAP-TARGET"
                 "Map operations target the declared public ledger map";
               None
@@ -304,7 +310,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
               let call_span = to_map_span span in
               (match resolve_map_ref map, resolve_key key with
               | Some _, Some key_expr ->
-                  Some (key_expr, key_id_of (Some key_expr), call_span)
+                  Some (map_id_of_expr map, key_expr, key_id_of (Some key_expr), call_span)
               | _ -> None)
           | S.Call { module_name; func_name; span; _ }
             when lower module_name = "midnightv1"
@@ -320,7 +326,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
               fail (to_map_span span) "PASCARD-MAP-RETURN"
                 "Map entries return exactly MidnightV1.read of the ledger map";
               None
-          | S.Equal (_, _, span) ->
+          | S.Equal (_, _, span) | S.Not_equal (_, _, span) ->
               fail (to_map_span span) "PASCARD-MAP-RETURN"
                 "Map entries return exactly MidnightV1.read of the ledger map";
               None
@@ -348,7 +354,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                 | Some _, Some key_expr, Some value_expr -> (
                     match key_id_of (Some key_expr), value_expr with
                     | Some key_id, M.Reference (value_id, _) ->
-                        Some (key_id, value_id, key_expr, value_expr, span)
+                        Some (map_id_of_expr map, key_id, value_id, key_expr, value_expr, span)
                     | _ -> None)
                 | _ -> None)
             | _ ->
@@ -382,7 +388,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                     | Some _, Some key_expr, Some amount_expr ->
                         (match key_expr, amount_expr with
                          | M.Reference (key_id, _), M.Reference (amount_id, _) ->
-                             Some (key_id, amount_id, key_expr, amount_expr, operation, span)
+                             Some (map_id_of_expr map, key_id, amount_id, key_expr, amount_expr, operation, span)
                          | _ -> None)
                     | _ -> None)
                | _ ->
@@ -395,7 +401,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
           | [ S.Return (value, span) ] -> (
               let return_span = to_map_span span in
               match check_read_call value with
-              | Some (key_expr, Some key_id, read_span) ->
+              | Some (Some read_map, key_expr, Some key_id, read_span) ->
                   if List.length circuit.S.params <> 1 then (
                     fail return_span "PASCARD-MAP-ARGUMENT"
                       ("Read-only entry " ^ circuit.S.circuit_name
@@ -410,7 +416,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                               value =
                                 M.Map_read
                                   {
-                                    map = map_id;
+                                    map = read_map;
                                     key = key_expr;
                                     span = read_span;
                                   };
@@ -418,13 +424,67 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                             };
                         ] )
               | _ -> None)
+          | [ S.Require (S.Not_equal (left, right, guard_expr_span), guard_span);
+              S.Call debit; S.Call credit; S.Return (value, span) ] ->
+              let return_span = to_map_span span in
+              (match check_adjust_stmt debit, check_adjust_stmt credit, check_read_call value with
+               | Some (Some debit_map, debit_key, debit_amount, debit_key_expr, debit_amount_expr,
+                       M.Debit, debit_span),
+                 Some (Some credit_map, credit_key, credit_amount, credit_key_expr, _credit_amount_expr,
+                       M.Credit, _credit_span),
+                 Some (Some read_map, read_key_expr, Some read_key, read_span) ->
+                   let guard_ids = match left, right with
+                     | S.Ref (left_name, _), S.Ref (right_name, _) ->
+                         Option.bind (List.assoc_opt (upper left_name) !scope) (fun (left_id, _) ->
+                           Option.map (fun (right_id, _) -> left_id, right_id)
+                             (List.assoc_opt (upper right_name) !scope))
+                     | _ -> None in
+                   if List.rev !param_order <> [debit_key; credit_key; debit_amount]
+                      || debit_map <> credit_map || read_map <> credit_map
+                      || debit_amount <> credit_amount
+                      || guard_ids <> Some (debit_key, credit_key) || debit_key = credit_key
+                      || read_key <> credit_key then (
+                     fail (to_map_span guard_expr_span) "PASCARD-MAP-TRANSFER-SHAPE"
+                       "Transfer requires distinct guarded source/target keys, debit then credit of one amount, and target read";
+                     None)
+                   else Some (List.rev !param_order,
+                     [M.Transfer_disclosed { map = debit_map; source_key = debit_key_expr;
+                       target_key = credit_key_expr; amount = debit_amount_expr;
+                       same_key_rejection = { M.code = "PASCARD-TRANSFER-SAME-KEY";
+                         message = "source and target keys must differ"; span = to_map_span guard_span };
+                       span = debit_span };
+                      M.Return_uint64 { value = M.Map_read { map = read_map;
+                        key = read_key_expr; span = read_span }; span = return_span }])
+               | _ -> fail entry_span "PASCARD-MAP-TRANSFER-SHAPE"
+                   "Transfer requires one leading unequal-keys guard, debit, credit and target read"; None)
+          | [ S.Call debit; S.Call credit; S.Return (value, span) ] when List.length map_ids = 2 ->
+              let return_span = to_map_span span in
+              (match check_adjust_stmt debit, check_adjust_stmt credit, check_read_call value with
+               | Some (Some source_map, source_key, source_amount, source_key_expr, source_amount_expr,
+                       M.Debit, _),
+                 Some (Some target_map, target_key, target_amount, _, _, M.Credit, _),
+                 Some (Some read_map, read_key_expr, Some read_key, read_span) ->
+                   let expected_target = List.nth map_ids 1 in
+                   if source_map <> map_id || target_map <> expected_target || read_map <> expected_target
+                      || source_key <> target_key || source_key <> read_key
+                      || source_amount <> target_amount || List.rev !param_order <> [source_key; source_amount] then (
+                     fail return_span "PASCARD-MAP-CROSS-CELL-SHAPE"
+                       "Cross-cell transfer must debit cell 0 and credit cell 1 with one key and amount, then return cell 1";
+                     None)
+                   else Some (List.rev !param_order,
+                     [M.Cross_cell_transfer_disclosed { source_map; target_map;
+                       key = source_key_expr; amount = source_amount_expr; span = to_map_span program.S.span };
+                      M.Return_uint64 { value = M.Map_read { map = expected_target;
+                        key = read_key_expr; span = read_span }; span = return_span }])
+               | _ -> fail entry_span "PASCARD-MAP-CROSS-CELL-SHAPE"
+                   "Cross-cell transfer requires ordered source debit, receiver credit and receiver read"; None)
           | [ S.Call insert; S.Return (value, span) ] -> (
               let return_span = to_map_span span in
               if lower insert.S.func_name = "insert" then
               match check_insert_stmt insert, check_read_call value with
-              | ( Some (insert_key, _value_id, key_expr, value_expr, insert_span),
-                  Some (read_key_expr, Some read_key, read_span) ) ->
-                  if insert_key <> read_key then (
+              | ( Some (Some insert_map, insert_key, _value_id, key_expr, value_expr, insert_span),
+                  Some (Some read_map, read_key_expr, Some read_key, read_span) ) ->
+                  if insert_map <> read_map || insert_key <> read_key then (
                     fail insert_span "PASCARD-MAP-KEY"
                       ("Insert and read in entry " ^ circuit.S.circuit_name
                      ^ " must use the same public key argument");
@@ -444,7 +504,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                         [
                           M.Insert_disclosed
                             {
-                              map = map_id;
+                              map = insert_map;
                               key = key_expr;
                               value = value_expr;
                               span = insert_span;
@@ -454,7 +514,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                               value =
                                 M.Map_read
                                   {
-                                    map = map_id;
+                                    map = read_map;
                                     key = read_key_expr;
                                     span = read_span;
                                   };
@@ -464,9 +524,9 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
               | _ -> None
               else
                 match check_adjust_stmt insert, check_read_call value with
-                | (Some (adjust_key, amount_id, key_expr, amount_expr, operation, adjust_span),
-                   Some (read_key_expr, Some read_key, read_span)) ->
-                    if adjust_key <> read_key then (
+                | (Some (Some adjust_map, adjust_key, amount_id, key_expr, amount_expr, operation, adjust_span),
+                   Some (Some read_map, read_key_expr, Some read_key, read_span)) ->
+                    if adjust_map <> read_map || adjust_key <> read_key then (
                       fail adjust_span "PASCARD-MAP-KEY"
                         "Adjustment and result read must use the same public key";
                       None)
@@ -476,9 +536,9 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                       None)
                     else
                       Some (List.rev !param_order,
-                        [M.Adjust_disclosed { map = map_id; key = key_expr;
+                        [M.Adjust_disclosed { map = adjust_map; key = key_expr;
                            amount = amount_expr; operation; span = adjust_span };
-                         M.Return_uint64 { value = M.Map_read { map = map_id;
+                         M.Return_uint64 { value = M.Map_read { map = read_map;
                            key = read_key_expr; span = read_span }; span = return_span }])
                 | _ -> None)
           | [ S.Call stmt ] when lower stmt.S.func_name = "read" ->
@@ -530,18 +590,8 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
             name = program.S.program_name;
             target;
             map = map_id;
-            additional_maps = [];
-            declarations =
-              {
-                M.id = map_id;
-                name = ledger_name;
-                value_type = M.Map_bytes32_uint64;
-                storage = M.Public_ledger;
-                initial_value = M.Empty_map;
-                source_metadata = None;
-                span = ledger_span;
-              }
-              :: List.rev !declarations;
+            additional_maps = (match map_ids with _ :: rest -> rest | [] -> []);
+            declarations = map_declarations @ List.rev !declarations;
             entries;
             span = to_map_span program.S.span;
           }
@@ -569,6 +619,30 @@ let check_composition_source ~filename ~source =
       let has_privacy_prelude (circuit : S.circuit) =
         List.exists (function S.Assign _ | S.Require _ -> true | _ -> false) circuit.S.body
       in
+      let collision = match List.filter has_privacy_prelude program.S.circuits with
+        | [circuit] ->
+            let declarations =
+              List.map (fun (p : S.param_decl) -> p.S.param_name, p.S.span) circuit.S.params
+              @ List.map (fun (local : S.local_decl) -> local.S.local_name, local.S.span) circuit.S.locals
+              @ List.map (fun (decl : S.const_decl) -> decl.S.const_name, decl.S.span) program.S.consts
+              @ List.map (fun (decl : S.witness_decl) -> decl.S.witness_name, decl.S.span) program.S.witnesses
+              @ List.map (fun (decl : S.ledger_decl) -> decl.S.ledger_name, decl.S.span)
+                  (program.S.ledger :: program.S.additional_ledgers) in
+            let rec duplicate seen = function
+              | [] -> None
+              | (name, span) :: rest ->
+                  let key = lower name in
+                  if List.mem key seen then Some (name, span)
+                  else duplicate (key :: seen) rest in
+            duplicate [] declarations
+        | _ -> None in
+      (match collision with
+       | Some (name, span) -> failure span "PASCARD-C3-DECLARATION-COLLISION"
+           ("C3 privacy and map declarations cannot share the identifier " ^ name)
+       | None ->
+      let has_privacy_prelude (circuit : S.circuit) =
+        List.exists (function S.Assign _ | S.Require _ -> true | _ -> false) circuit.S.body
+      in
       let guarded = List.filter has_privacy_prelude program.S.circuits in
       let is_rmw_entry (entry : M.entry) = match entry.M.effects with
         | [M.Adjust_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
@@ -576,7 +650,7 @@ let check_composition_source ~filename ~source =
       in
       let span_of_expr = function
         | S.Ref (_, span) | S.Int_lit (_, span) -> span
-        | S.Call { span; _ } | S.Equal (_, _, span) -> span
+        | S.Call { span; _ } | S.Equal (_, _, span) | S.Not_equal (_, _, span) -> span
       in
       let type_is_bytes32 = function
         | S.Named (name, _) -> lower name = "bytes32"
@@ -710,4 +784,4 @@ let check_composition_source ~filename ~source =
                 | _ -> failure circuit.S.span "PASCARD-C3-SHAPE"
                     "C3 requires one ordered witness/hash/guard prelude on its same-key map adjustment entry")
            | _ -> failure program.S.span "PASCARD-C3-ENTRY"
-               "C3 requires exactly one guarded map adjustment entry")
+               "C3 requires exactly one guarded map adjustment entry"))
