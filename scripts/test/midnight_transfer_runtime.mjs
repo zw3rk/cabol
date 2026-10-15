@@ -216,17 +216,32 @@ try {
     .map(([key, value]) => [Buffer.from(key).toString('hex'), value.toString()])
     .sort(([left], [right]) => left.localeCompare(right));
   const beforeDirect = JSON.stringify(view());
+  const queryPrototype = compactRuntime.QueryContext?.prototype;
+  const originalQuery = queryPrototype?.query;
+  if (typeof originalQuery !== 'function') fail('SDK-query-prototype-unavailable');
+  let readQueries = 0, insertQueries = 0;
+  queryPrototype.query = function(program, ...rest) {
+    if (program?.some((op) => op && typeof op === 'object' && Object.hasOwn(op, 'ins')))
+      insertQueries += 1;
+    else readQueries += 1;
+    return originalQuery.call(this, program, ...rest);
+  };
   let directRefused = false;
   try {
-    directContract.circuits.transfer(directContext,
-      Uint8Array.from(Buffer.from(keys.source, 'hex')),
-      Uint8Array.from(Buffer.from(keys.wideTarget, 'hex')), 1n);
-  } catch (error) {
-    directRefused = error instanceof compactRuntime.CompactError &&
-      error.message.startsWith('failed assert: ');
+    try {
+      directContract.circuits.transfer(directContext,
+        Uint8Array.from(Buffer.from(keys.source, 'hex')),
+        Uint8Array.from(Buffer.from(keys.wideTarget, 'hex')), 1n);
+    } catch (error) {
+      directRefused = error instanceof compactRuntime.CompactError &&
+        error.message.startsWith('failed assert: ');
+    }
+  } finally {
+    queryPrototype.query = originalQuery;
   }
-  if (!directRefused || JSON.stringify(view()) !== beforeDirect)
-    fail('direct-query-context-overflow-mutated-or-not-refused');
+  if (!directRefused || readQueries !== 2 || insertQueries !== 0 ||
+      JSON.stringify(view()) !== beforeDirect)
+    fail('direct-query-context-overflow-wrote-before-refusal');
   await accept('transfer', keys.source, keys.target, '0', '7');
 
   // Prove amount 1, then graft those proof bytes onto the distinct amount 2
@@ -281,6 +296,8 @@ try {
     totalProofCount: proofCount, nativeVerifiedTransactions: nativeCount,
     swappedAmountProofRejected: true, staleStateApplyRejected: true,
     directQueryContextOverflowRefusedUnchanged: true,
+    overflowPreflightReadQueries: readQueries, overflowPreflightInsertQueries: insertQueries,
+    preflightNoWritesBeforeRefusal: true,
     refusals: refused, allRefusalsBeforeProofAndStateUnchanged: true,
     readbackEntries: entriesRead, chainSubmitted: false };
   writePrivate('transfer-runtime-result.json', JSON.stringify(report) + '\n');
