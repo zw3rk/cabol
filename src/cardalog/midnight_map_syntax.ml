@@ -15,18 +15,34 @@ let claims_source ~filename ~source =
   match Syntax.lex_tokens ~filename source with
   | Error _ -> false
   | Ok tokens ->
-      let rec scan at_statement_start = function
-        | [] -> false
+      let rec scan at_statement_start saw_privacy = function
+        | [] -> saw_privacy
         | token :: rest ->
             (match token.Syntax.kind, at_statement_start, rest with
-             | Syntax.Dot, _, _ -> scan true rest
+             | Syntax.Dot, _, _ -> scan true saw_privacy rest
              | Syntax.Neck, true,
                name :: opening :: _
-               when (match name.Syntax.kind with
-                     | Syntax.Ident "read_after_success" -> true
-                     | _ -> false)
-                    && opening.Syntax.kind = Syntax.Left_paren ->
-                 true
-             | _ -> scan false rest)
+               when opening.Syntax.kind = Syntax.Left_paren ->
+                 let privacy = match name.Syntax.kind with
+                   | Syntax.Ident ("host_callback" | "entry_local") -> true
+                   | _ -> false in
+                 scan false (saw_privacy || privacy) rest
+             | _ -> scan false saw_privacy rest)
       in
-      scan true tokens
+      (* C3 is selected from its actual privacy declarations. A generic map
+         write is never a route marker; every C1/C2/C4/C5 source continues to
+         enter the map checker through read_after_success. *)
+      let has_privacy = scan true false tokens in
+      if has_privacy then false
+      else
+        let rec has_map_read at_statement_start = function
+          | [] -> false
+          | token :: rest ->
+              (match token.Syntax.kind, at_statement_start, rest with
+               | Syntax.Dot, _, _ -> has_map_read true rest
+               | Syntax.Neck, true, name :: opening :: _
+                 when name.Syntax.kind = Syntax.Ident "read_after_success"
+                      && opening.Syntax.kind = Syntax.Left_paren -> true
+               | _ -> has_map_read false rest)
+        in
+        has_map_read true tokens

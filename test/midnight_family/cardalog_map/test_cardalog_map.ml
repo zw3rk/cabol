@@ -19,6 +19,8 @@ let accounting_fixture = "test/midnight_family/fixtures/map_accounting.clog"
 let boolean_fixture = "test/midnight_family/fixtures/boolean_transition.clog"
 let privacy_fixture = "test/midnight_family/fixtures/privacy_bulletin_board.clog"
 let private_accounting_fixture = "test/midnight_family/fixtures/map_private_accounting.clog"
+let transfer_fixture = "test/midnight_family/fixtures/map_transfer.clog"
+let cross_cell_transfer_fixture = "test/midnight_family/fixtures/map_cross_cell_transfer.clog"
 let filename = "map_balance.clog"
 
 let source () = read_file map_fixture
@@ -124,6 +126,15 @@ let test_claims () =
        (S.claims_source ~filename:"privacy_bulletin_board.clog"
           ~source:privacy_source))
     "the map selector claimed the privacy source";
+  let transfer_source = read_file transfer_fixture in
+  assert_true (K.claims_source ~filename:transfer_fixture ~source:transfer_source)
+    "the map selector missed the C4 transfer source";
+  let cross_cell_source = read_file cross_cell_transfer_fixture in
+  assert_true (K.claims_source ~filename:cross_cell_transfer_fixture ~source:cross_cell_source)
+    "the map selector missed the C5 transfer source";
+  let private_source = read_file private_accounting_fixture in
+  assert_true (not (K.claims_source ~filename:private_accounting_fixture ~source:private_source))
+    "the map selector claimed C3 from generic reads instead of its privacy markers";
   assert_true
     (not
        (S.claims_source ~filename:"cardano.clog"
@@ -327,6 +338,36 @@ let test_prepare_map () =
   assert_true
     (has_expression_spans provenance)
     "typed provenance omitted source spans on nested expressions"
+
+let test_prepare_transfers () =
+  List.iter
+    (fun fixture ->
+      let prepared = prepared (read_file fixture) in
+      assert_true
+        (Cabol_midnight.Product_service.map_capability prepared <> None)
+        (fixture ^ ": public product route omitted map capability");
+      let abi =
+        Yojson.Safe.from_string
+          (Cabol_midnight.Product_service.abi_text prepared)
+      in
+      let provenance =
+        member "frontendProvenance" abi |> Option.value ~default:`Null
+      in
+      assert_true
+        (member "format" provenance
+         = Some (`String "cabol-midnight-map-input-v1"))
+        (fixture ^ ": prepare_map omitted typed map provenance");
+      assert_true
+        (member "frontend" provenance = Some (`String "cardalog"))
+        (fixture ^ ": prepare_map lost CardaLog frontend provenance");
+      let exec =
+        Cabol_midnight.Exec_ir_emit.to_yojson
+          (Cabol_midnight.Product_service.ir prepared)
+      in
+      assert_true
+        (circuits exec <> [])
+        (fixture ^ ": prepare_map emitted no circuits"))
+    [ transfer_fixture; cross_cell_transfer_fixture ]
 
 let test_accounting_adjustments () =
   let text = read_file accounting_fixture in
@@ -608,6 +649,9 @@ let test_rejections () =
   assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
     (text ^ ":- host_callback('GET-LOCAL-WITNESS', 0, bytes32).\n")
     "privacy callback on a map contract";
+  assert_code "CARDALOG-MIDNIGHT-MAP-GUARD"
+    (text ^ ":- require_after_success(read_balance/1, equal(argument(1), argument(1)), \"IGNORED\").\n")
+    "unconsumed guard on an ordinary map entry";
   assert_code "CARDALOG-MIDNIGHT-MAP-ENTRY"
     (text ^ ":- predicate(missing/1).\n")
     "directive on an unexported entry";
@@ -618,7 +662,7 @@ let test_rejections () =
   assert_code "CARDALOG-MIDNIGHT-MAP-EXPORT"
     (replace_once text "[read_balance/1, insert_and_read/2]" "[]")
     "empty export set";
-  assert_code "CARDALOG-MIDNIGHT-MAP-ARITY"
+  assert_code "CARDALOG-MIDNIGHT-MAP-ENTRY"
     (replace_once text "[read_balance/1, insert_and_read/2]"
        "[read_balance/1, insert_and_read/3]")
     "ternary export";
@@ -655,6 +699,109 @@ let test_original_spans () =
     (span.C.line_start >= 1 && span.C.line_end >= span.C.line_start)
     "rejection span is not an ordered source range"
 
+let check_fixture path =
+  match K.check_source ~filename:path ~source:(read_file path) with
+  | Ok checked -> checked
+  | Error errors -> fail ("expected checked CardaLog transfer, got: " ^
+      String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ": " ^ d.C.message) errors))
+
+let test_transfer_entries () =
+  let c4 = M.contract (check_fixture transfer_fixture) in
+  let c4_transfer = List.find (fun (e : M.entry) -> e.M.name = "transfer") c4.M.entries in
+  (match c4_transfer.M.effects with
+   | [M.Transfer_disclosed {map; source_key=M.Reference (source_id,_); target_key=M.Reference (target_id,_);
+        amount=M.Reference (amount_id,_); same_key_rejection; _};
+      M.Return_uint64 {value=M.Map_read {map=read_map; key=M.Reference (read_key,_); _}; _}] ->
+       assert_true (map = c4.M.map && read_map = map) "C4 transfer/read use the one map";
+       assert_true (source_id <> target_id && target_id = read_key && amount_id <> source_id && amount_id <> target_id)
+         "C4 source/target/amount bindings are distinct and result returns target";
+       assert_true (same_key_rejection.M.code = "CARDALOG-TRANSFER-SAME-KEY") "C4 equality rejection is retained"
+   | _ -> fail "C4 did not lower to one guarded shared transfer effect and target read");
+  let c5 = M.contract (check_fixture cross_cell_transfer_fixture) in
+  assert_true (List.length c5.M.additional_maps = 1) "C5 declares its second map cell";
+  let c5_transfer = List.find (fun (e : M.entry) -> e.M.name = "move_to_reserve") c5.M.entries in
+  (match c5_transfer.M.effects with
+   | [M.Cross_cell_transfer_disclosed {source_map; target_map; key=M.Reference (key_id,_); amount=M.Reference (amount_id,_); _};
+      M.Return_uint64 {value=M.Map_read {map=return_map;key=M.Reference (return_key,_);_};_}] ->
+       assert_true (source_map = c5.M.map && target_map = List.hd c5.M.additional_maps && return_map = target_map)
+         "C5 source, target and result map identities are ordered";
+       assert_true (key_id = return_key && key_id <> amount_id) "C5 shares its public key and amount correctly"
+   | _ -> fail "C5 did not lower to the shared ordered cross-cell transfer effect")
+
+let test_transfer_rejections_and_renaming () =
+  let c4 = read_file transfer_fixture in
+  let c5 = read_file cross_cell_transfer_fixture in
+  let rejected label source = match K.check_source ~filename:"mutated.clog" ~source with
+    | Ok _ -> fail (label ^ " was accepted") | Error _ -> () in
+  rejected "C4 guard on amount instead of the actual keys" (replace_once c4
+    "not_equal(argument(1), argument(2))" "not_equal(argument(1), argument(3))");
+  rejected "C4 extra guard" (replace_once c4
+    ":- require_after_success(transfer/3, not_equal(argument(1), argument(2)), \"TRANSFER-SAME-KEY\")."
+    ":- require_after_success(transfer/3, not_equal(argument(1), argument(2)), \"TRANSFER-SAME-KEY\").\n:- require_after_success(transfer/3, not_equal(argument(1), argument(2)), \"LATE\").");
+  rejected "C4 swapped debit and credit bindings" (replace_once c4
+    "subtract(argument(1), argument(3))" "subtract(argument(2), argument(3))");
+  rejected "C4 mismatched transfer amounts" (replace_once c4
+    "add(argument(2), argument(3))" "add(argument(2), argument(2))");
+  rejected "C4 return reads the source key" (replace_once c4
+    "read_after_success(transfer/3, balances, key(argument(2))"
+    "read_after_success(transfer/3, balances, key(argument(1))");
+  rejected "C4 extra transfer effect" (replace_once c4
+    ":- read_after_success(transfer/3, balances, key(argument(2)), once)."
+    ":- write_after_success(transfer/3, balances, add(argument(1), argument(3)), once, disclosed).\n:- read_after_success(transfer/3, balances, key(argument(2)), once).");
+  rejected "C5 swapped source and target maps" (replace_once c5
+    "write_after_success(move_to_reserve/2, balances, subtract(argument(1), argument(2))"
+    "write_after_success(move_to_reserve/2, reserves, subtract(argument(1), argument(2))");
+  rejected "C5 returns the source cell" (replace_once c5
+    "read_after_success(move_to_reserve/2, reserves, key(argument(1))"
+    "read_after_success(move_to_reserve/2, balances, key(argument(1))");
+  rejected "C5 mismatched target key" (replace_once c5
+    "add(argument(1), argument(2)), once, disclosed).\n:- read_after_success(move_to_reserve/2, reserves, key(argument(1))"
+    "add(argument(2), argument(2)), once, disclosed).\n:- read_after_success(move_to_reserve/2, reserves, key(argument(1))");
+  rejected "C5 effect on another cell hidden beside transfer" (replace_once c5
+    ":- write_after_success(move_to_reserve/2, reserves, add(argument(1), argument(2)), once, disclosed)."
+    ":- write_after_success(move_to_reserve/2, reserves, add(argument(1), argument(2)), once, disclosed).\n:- write_after_success(move_to_reserve/2, balances, insert(argument(1), argument(2)), once, disclosed).");
+  rejected "malformed C4 write arity" (replace_once c4
+    ":- write_after_success(transfer/3, balances, subtract(argument(1), argument(3)), once, disclosed)."
+    ":- write_after_success(transfer/3).");
+  let c5_with_duplicate_write = replace_once c5
+    ":- write_after_success(seed_balance/2, balances, insert(argument(1), argument(2)), once, disclosed)."
+    ":- write_after_success(seed_balance/2, balances, insert(argument(1), argument(2)), once, disclosed).\n:- write_after_success(seed_balance/2, balances, insert(argument(1), argument(2)), once, disclosed)." in
+  (match K.check_source ~filename:"duplicate.clog" ~source:c5_with_duplicate_write with
+   | Ok _ -> () | Error _ -> fail "identical C5 write fact lost set semantics");
+  let c5_with_duplicate_read = replace_once c5
+    ":- read_after_success(seed_balance/2, balances, key(argument(1)), once)."
+    ":- read_after_success(seed_balance/2, balances, key(argument(1)), once).\n:- read_after_success(seed_balance/2, balances, key(argument(1)), once)." in
+  (match K.check_source ~filename:"duplicate.clog" ~source:c5_with_duplicate_read with
+   | Ok _ -> () | Error _ -> fail "identical C5 read fact lost set semantics");
+  rejected "C5 read on another cell hidden beside seed read" (replace_once c5
+    ":- read_after_success(seed_balance/2, balances, key(argument(1)), once)."
+    ":- read_after_success(seed_balance/2, balances, key(argument(1)), once).\n:- read_after_success(seed_balance/2, reserves, key(argument(1)), once).");
+  rejected "malformed C5 read arity" (replace_once c5
+    ":- read_after_success(seed_balance/2, balances, key(argument(1)), once)."
+    ":- read_after_success(seed_balance/2).");
+  let swap_lines source first second =
+    let pair = first ^ "\n" ^ second in
+    replace_once source pair (second ^ "\n" ^ first) in
+  let c4_source_write = ":- write_after_success(transfer/3, balances, subtract(argument(1), argument(3)), once, disclosed)." in
+  let c4_target_write = ":- write_after_success(transfer/3, balances, add(argument(2), argument(3)), once, disclosed)." in
+  (match K.check_source ~filename:"reordered.clog" ~source:(swap_lines c4 c4_source_write c4_target_write) with
+   | Ok _ -> () | Error _ -> fail "C4 directive text order was treated as execution order");
+  let c5_source_write = ":- write_after_success(move_to_reserve/2, balances, subtract(argument(1), argument(2)), once, disclosed)." in
+  let c5_target_write = ":- write_after_success(move_to_reserve/2, reserves, add(argument(1), argument(2)), once, disclosed)." in
+  (match K.check_source ~filename:"reordered.clog" ~source:(swap_lines c5 c5_source_write c5_target_write) with
+   | Ok _ -> () | Error _ -> fail "C5 directive text order was treated as execution order");
+  let renamed = replace_all
+    (replace_all
+      (replace_all
+        (replace_all
+          (replace_all c4 "balances_transfer" "fund_movement") "balances" "vault")
+        "transfer" "move_funds") "initialize" "seed_vault")
+    "read_balance" "lookup_vault" in
+  match K.check_source ~filename:"renamed.clog" ~source:renamed with
+  | Ok _ -> ()
+  | Error ds -> fail ("renamed C4 identifiers were rejected: " ^ String.concat "; "
+      (List.map (fun (d : C.diagnostic) -> d.C.code ^ ": " ^ d.C.message) ds))
+
 let cli_sources () : F.map_source =
   {
     F.claims_source = K.claims_source;
@@ -677,6 +824,10 @@ let test_cli_check_routes_map () =
   assert_true
     (run [ "check"; map_fixture ] = 0)
     "public CLI check did not admit the map fixture through the map route";
+  assert_true (run [ "check"; transfer_fixture ] = 0)
+    "public CLI check did not route C4 through the map path";
+  assert_true (run [ "check"; cross_cell_transfer_fixture ] = 0)
+    "public CLI check did not route C5 through the map path";
   assert_true
     (run [ "check"; boolean_fixture ] = 0)
     "public CLI check did not preserve the Boolean route";
@@ -695,7 +846,18 @@ let test_cli_check_routes_map () =
   (try Sys.remove path with Sys_error _ -> ());
   assert_true
     (status = 2)
-    "a claimed-but-bad map source did not fail closed instead of falling back"
+    "a claimed-but-bad map source did not fail closed instead of falling back";
+  let malformed_privacy = replace_once (read_file private_accounting_fixture)
+    ":- entry_local(debit/2, derived_key, bytes32, derived(persistent_hash(\"bboard:pk:\", local_secret)))."
+    "" in
+  let privacy_path = Filename.temp_file "cardalog_privacy_bad" ".clog" in
+  let channel = open_out_bin privacy_path in
+  Fun.protect ~finally:(fun () -> close_out_noerr channel)
+    (fun () -> output_string channel malformed_privacy);
+  let privacy_status = run ["check"; privacy_path] in
+  (try Sys.remove privacy_path with Sys_error _ -> ());
+  assert_true (privacy_status = 2)
+    "malformed source with genuine privacy markers did not fail closed through composition"
 
 let test_private_accounting_composition () =
   let source = read_file private_accounting_fixture in
@@ -725,6 +887,7 @@ let () =
   test_no_fallback ();
   test_admission ();
   test_prepare_map ();
+  test_prepare_transfers ();
   test_accounting_adjustments ();
   test_renamed_contract ();
   test_readonly_single_entry ();
@@ -732,6 +895,8 @@ let () =
   test_duplicate_effects_collapse ();
   test_rejections ();
   test_original_spans ();
+  test_transfer_entries ();
+  test_transfer_rejections_and_renaming ();
   test_cli_check_routes_map ();
   test_private_accounting_composition ();
   print_endline

@@ -1,0 +1,18 @@
+{
+  "format": "cabol-midnight-composition-cases",
+  "version": 1,
+  "frontend": "cardalog",
+  "source": "test/midnight_family/fixtures/map_transfer.clog",
+  "cli": "_build/default/src/cardalog/cardalog_main.exe",
+  "mapping": {
+    "cell": "balances",
+    "entries": {"initialize": "initialize", "transfer": "transfer", "read": "read_balance"},
+    "keys": {
+      "source": "0101010101010101010101010101010101010101010101010101010101010101",
+      "target": "0202020202020202020202020202020202020202020202020202020202020202",
+      "absent": "0303030303030303030303030303030303030303030303030303030303030303",
+      "wideSource": "0404040404040404040404040404040404040404040404040404040404040404",
+      "wideTarget": "0505050505050505050505050505050505050505050505050505050505050505"
+    }
+  }
+}

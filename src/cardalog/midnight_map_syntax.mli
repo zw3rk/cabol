@@ -1,4 +1,4 @@
-(** Located map source surface for CardaLog's approved Midnight C1/C2 map
+(** Located map source surface for CardaLog's approved Midnight C1/C2/C4/C5 map
     subset.
 
     The parser and lexer infrastructure is shared with the finite Boolean
@@ -6,7 +6,9 @@
     directive/clause sources, and this module adds no new token or grammar
     production. The map grammar is identified lexically by
     {!claims_source}: a source is a map candidate when it declares the
-    map-only [read_after_success] directive at statement level. Contract,
+    map-only [read_after_success] directive at statement level, unless actual
+    C3 privacy markers ([host_callback] or [entry_local]) select the composed
+    map/privacy route. Contract,
     cell, entry, role and argument names are never consulted here. *)
 
 type span = Midnight_syntax.span
@@ -24,7 +26,8 @@ val parse : ?filename:string -> string -> (program, parse_error) result
 
 (** Lexically identify a CardaLog map source before any resolver runs.
     True only when a statement-level [:- read_after_success(] directive is
-    present. Finite Boolean sources (which stage writes with
-    [write_after_success/4] but never stage a [read_after_success]), privacy
-    sources and Cardano sources are not claimed. *)
+    present and the source does not declare an actual C3 privacy marker.
+    Finite Boolean sources (which stage writes with [write_after_success/4]
+    but never stage a [read_after_success]), privacy sources and Cardano
+    sources are not claimed. *)
 val claims_source : filename:string -> source:string -> bool

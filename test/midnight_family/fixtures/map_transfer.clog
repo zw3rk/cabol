@@ -1,0 +1,39 @@
+:- module(balances_transfer, [initialize/2, transfer/3, read_balance/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(balances, map(bytes32, uint64), empty_map).
+
+:- predicate(initialize/2).
+:- argument(initialize/2, 1, bytes32, in).
+:- argument(initialize/2, 2, uint64, in).
+:- determinism(initialize/2, det).
+:- public_input(initialize/2, 1, account_key, bytes32).
+:- public_input(initialize/2, 2, amount, uint64).
+:- write_after_success(initialize/2, balances, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(initialize/2, balances, key(argument(1)), once).
+:- entry(initialize/2, uint64).
+
+:- predicate(transfer/3).
+:- argument(transfer/3, 1, bytes32, in).
+:- argument(transfer/3, 2, bytes32, in).
+:- argument(transfer/3, 3, uint64, in).
+:- determinism(transfer/3, det).
+:- public_input(transfer/3, 1, source_key, bytes32).
+:- public_input(transfer/3, 2, target_key, bytes32).
+:- public_input(transfer/3, 3, amount, uint64).
+:- require_after_success(transfer/3, not_equal(argument(1), argument(2)), "TRANSFER-SAME-KEY").
+:- write_after_success(transfer/3, balances, subtract(argument(1), argument(3)), once, disclosed).
+:- write_after_success(transfer/3, balances, add(argument(2), argument(3)), once, disclosed).
+:- read_after_success(transfer/3, balances, key(argument(2)), once).
+:- entry(transfer/3, uint64).
+
+:- predicate(read_balance/1).
+:- argument(read_balance/1, 1, bytes32, in).
+:- determinism(read_balance/1, det).
+:- public_input(read_balance/1, 1, account_key, bytes32).
+:- read_after_success(read_balance/1, balances, key(argument(1)), once).
+:- entry(read_balance/1, uint64).
+
+initialize(AccountKey, Amount).
+transfer(SourceKey, TargetKey, Amount).
+read_balance(AccountKey).
