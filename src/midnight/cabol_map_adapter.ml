@@ -101,6 +101,22 @@ let of_ir ~target (ir : M.t) =
             Uint64_literal (raw, span where)
         | _ -> parse_map_read where e
       in
+      let adjustment_amount (where : Cabol_common.Ast.loc) map_name
+          (key : M.expression) operation (value : M.expression) =
+        (* The source IR already renders the effective inserted value. Recover
+           only the exact old-left, same-map/key shape emitted by its ADD and
+           SUBTRACT lowering; the checked input stores the original amount. *)
+        let operator = match operation with M.Map_add -> "+" | _ -> "-" in
+        let prefix = "(" ^ map_name ^ ".lookup(" ^ String.trim key.compact ^ ") " ^ operator ^ " " in
+        let raw = String.trim value.compact in
+        let prefix_len = String.length prefix in
+        if String.length raw <= prefix_len || not (String.starts_with ~prefix raw)
+           || raw.[String.length raw - 1] <> ')' then raise Not_found;
+        let amount = String.trim (String.sub raw prefix_len (String.length raw - prefix_len - 1)) in
+        match expression where (M.expression amount amount) with
+        | (Reference _ | Uint64_literal _) as amount -> amount
+        | Map_read _ -> raise Not_found
+      in
         let entries = List.mapi (fun index (c : M.circuit) ->
           if c.return_type <> "Uint<64>" then raise Not_found;
           let arguments = List.map id_for c.public_args in
@@ -114,7 +130,7 @@ let of_ir ~target (ir : M.t) =
                 disclosure = true; loc }
               when map_name = map.compact_name ->
                 Adjust_disclosed { map = map_id; key = expression loc key;
-                  amount = expression loc value;
+                  amount = adjustment_amount loc map_name key operation value;
                   operation = (match operation with M.Map_add -> Credit | _ -> Debit);
                   span = span loc }
             | M.Return { value; value_type = "Uint<64>"; loc } ->

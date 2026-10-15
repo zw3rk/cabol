@@ -253,7 +253,10 @@ let test_accounting_source_checked_roundtrip () =
         (match update.amount with I.Reference _ -> () | _ -> fail "public amount became a computed value")
     | _ -> fail "source arithmetic did not enter the checked adjustment boundary")
     ["CREDIT", I.Credit; "DEBIT", I.Debit];
-  let lowered = Cabol_midnight.Map_input_lower.lower input in
+  let lowered = match Cabol_midnight.Product_service.prepare_map input with
+    | Ok prepared -> Cabol_midnight.Product_service.ir prepared
+    | Error diagnostics -> fail ("accounting preparation failed: " ^
+        String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.message) diagnostics)) in
   List.iter (fun (name, operation, operator) ->
     let entry = List.find (fun (c : M.circuit) -> c.source_name = name) lowered.circuits in
     match entry.body with
@@ -285,10 +288,25 @@ let test_adjustment_rejects_unbound_or_wrong_key_amount () =
          I.Return_uint64 { result with value = I.Map_read {
            map = update.map; key = update.amount; span = update.span } }]
     | _ -> fail "missing credit fixture"));
-  List.iter (fun value -> refuses (malformed (function
-    | [I.Adjust_disclosed update; tail] ->
-        [I.Adjust_disclosed { update with amount = I.Uint64_literal (value, update.span) }; tail]
-    | _ -> fail "missing credit fixture"))) ["-1"; "18446744073709551616"; "01"]
+  (* Literal entries have only the key argument. Keep this shape valid so an
+     argument-list error cannot mask a broken decimal/range check. *)
+  let literal_entry value = { source with entries = List.map (fun (entry : I.entry) ->
+    if entry.name <> "CREDIT" then entry else
+      match entry.effects with
+      | [I.Adjust_disclosed update; tail] ->
+          { entry with arguments = [List.hd entry.arguments]; effects =
+            [I.Adjust_disclosed { update with amount = I.Uint64_literal (value, update.span) }; tail] }
+      | _ -> fail "missing credit fixture") source.entries } in
+  List.iter (fun value -> match I.check (literal_entry value) with
+    | Error diagnostics -> check (List.exists (fun (d : I.diagnostic) -> d.code = "MIDNIGHT-UINT64") diagnostics)
+        "invalid decimal was refused without its Uint64 diagnostic"
+    | Ok _ -> fail "invalid Uint64 adjustment literal was admitted")
+    ["-1"; "18446744073709551616"; "01"];
+  List.iter (fun value -> match I.check (literal_entry value) with
+    | Ok _ -> ()
+    | Error diagnostics -> fail ("valid Uint64 adjustment literal rejected: " ^
+        String.concat "; " (List.map (fun (d : I.diagnostic) -> d.code) diagnostics)))
+    ["0"; "18446744073709551615"]
 
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
