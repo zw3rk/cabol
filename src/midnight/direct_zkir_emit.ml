@@ -12383,10 +12383,43 @@ let collect_transcript_queries circuit ledger_cells =
 
 (* Bind a read-modify-write result to the selected old map value and key. *)
 let map_read_modify_binding_blockers circuit queries =
+  let assigned_source wire_id =
+    match first_producer_for_wire circuit wire_id with
+    | Some { opcode = Wire_assign; encoder_payload = Some payload; _ } ->
+        json_string_value "sourceExpressionInputWireId" payload
+    | Some ({ opcode = Expr_reference; _ } as instruction) ->
+        Option.bind (reference_source_and_output instruction) fst
+    | _ -> None
+  in
+  let rec same_expression_wire seen left right =
+    if left = right then true
+    else if List.mem left seen then false
+    else
+      match assigned_source left with
+      | Some source -> same_expression_wire (left :: seen) source right
+      | None ->
+          (match assigned_source right with
+          | Some source -> same_expression_wire (right :: seen) left source
+          | None -> false)
+  in
+  let rec expression_producer seen wire_id =
+    if List.mem wire_id seen then None
+    else
+      match first_producer_for_wire circuit wire_id with
+      | Some ({ opcode = Wire_assign; encoder_payload = Some payload; _ }) ->
+          Option.bind (json_string_value "sourceExpressionInputWireId" payload)
+            (expression_producer (wire_id :: seen))
+      | Some ({ opcode = Expr_reference; _ } as instruction) ->
+          Option.bind (reference_source_and_output instruction)
+            (fun (source, _output) ->
+              Option.bind source (expression_producer (wire_id :: seen)))
+      | producer -> producer
+  in
   let same_wire left right =
     left = right
     || List.mem right (equivalent_reference_wire_ids circuit left)
     || List.mem left (equivalent_reference_wire_ids circuit right)
+    || same_expression_wire [] left right
   in
   let read_at index =
     match List.nth_opt queries index with
@@ -12394,6 +12427,73 @@ let map_read_modify_binding_blockers circuit queries =
         Some (read.cell, read.key_wire_id, read.output_wire_id, read.value_type)
     | _ -> None
   in
+  let transfer_sequence_is_bound () =
+    match queries with
+    | [ Q_map_read source_old; Q_map_read target_old;
+        Q_map_insert source_write; Q_map_insert target_write;
+        Q_map_read target_fresh ] ->
+        let read_matches read write =
+          match read, write with
+          | Q_map_read read, Q_map_insert write ->
+              read.cell = write.cell
+              && same_wire read.key_wire_id write.key_wire_id
+              && read.key_type = Some "Bytes<32>"
+              && read.value_type = Some "Uint<64>"
+              && write.key_type = Some "Bytes<32>"
+              && write.value_type = Some "Uint<64>"
+          | _ -> false
+        in
+        let arithmetic_rhs write old_output_wire expected =
+          match write with
+          | Q_map_insert write -> (match expression_producer [] write.value_wire_id with
+          | Some ({ opcode = Expr_binary_op; encoder_payload = Some payload; _ } as producer) ->
+              let op =
+                Option.value (json_string_value "operatorKind" payload)
+                  ~default:(Option.value (json_string_value "operator" payload) ~default:"")
+                |> uint_arithmetic_operator_canonical
+                |> Option.value ~default:""
+              in
+              let left = json_string_value "leftInputWireId" payload in
+              let right = json_string_value "rightInputWireId" payload in
+              let arithmetic_before_writes =
+                let position id =
+                  let rec loop i = function
+                    | [] -> max_int
+                    | (instruction : instruction) :: rest ->
+                        if instruction.instruction_id = id then i else loop (i + 1) rest
+                  in loop 0 circuit.instructions
+                in
+                position producer.instruction_id < position source_write.insert_instruction.instruction_id
+                && position producer.instruction_id < position target_write.insert_instruction.instruction_id
+              in
+              if op = expected
+                 && Option.fold ~none:false ~some:(same_wire old_output_wire) left
+                 && arithmetic_before_writes
+              then right else None
+          | Some _ -> None
+          | _ -> None)
+          | _ -> None
+        in
+        let checks = [
+          source_old.cell = target_old.cell;
+          source_old.key_type = Some "Bytes<32>" && target_old.key_type = Some "Bytes<32>";
+          not (same_wire source_old.key_wire_id target_old.key_wire_id);
+          source_old.value_type = Some "Uint<64>" && target_old.value_type = Some "Uint<64>";
+          read_matches (Q_map_read source_old) (Q_map_insert source_write);
+          read_matches (Q_map_read target_old) (Q_map_insert target_write);
+          target_fresh.cell = target_write.cell && same_wire target_fresh.key_wire_id target_write.key_wire_id;
+          target_fresh.key_type = Some "Bytes<32>" && target_fresh.value_type = Some "Uint<64>";
+          source_write.read_modify && source_write.read_modify_operator = Some "-";
+          target_write.read_modify && target_write.read_modify_operator = Some "+";
+          (match arithmetic_rhs (Q_map_insert source_write) source_old.output_wire_id "subtract",
+                 arithmetic_rhs (Q_map_insert target_write) target_old.output_wire_id "add" with
+           | Some source_delta, Some target_delta -> same_wire source_delta target_delta
+           | _ -> false)
+        ] in
+        List.for_all Fun.id checks
+    | _ -> false
+  in
+  let transfer_bound = transfer_sequence_is_bound () in
   queries
   |> List.mapi (fun index query -> (index, query))
   |> List.filter_map (fun (index, query) ->
@@ -12436,7 +12536,7 @@ let map_read_modify_binding_blockers circuit queries =
                    && arithmetic_binds_old
                | _ -> false
              in
-             if ordered_binding then None
+             if ordered_binding || transfer_bound then None
              else Some "official-irsource-map-read-modify-old-value-binding-unproven"
          | _ -> None)
   |> unique_strings

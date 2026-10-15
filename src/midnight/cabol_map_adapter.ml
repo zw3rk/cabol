@@ -117,10 +117,62 @@ let of_ir ~target (ir : M.t) =
         | (Reference _ | Uint64_literal _) as amount -> amount
         | Map_read _ -> raise Not_found
       in
+      let same_amount left right = match left, right with
+        | Reference (a, _), Reference (b, _) -> a = b
+        | Uint64_literal (a, _), Uint64_literal (b, _) -> a = b
+        | _ -> false
+      in
+      let parse_equal_keys (where : Cabol_common.Ast.loc) (condition : M.expression) =
+        match Direct_zkir_plan.parse_top_level_binary condition.compact with
+        | Some (left, "==", right) ->
+            let normalize text = Direct_zkir_plan.strip_balanced_outer_parens (String.trim text) in
+            let left = normalize left and right = normalize right in
+            let source_key = expression where (M.expression left left) in
+            let target_key = expression where (M.expression right right) in
+            (match source_key, target_key with
+            | Reference _, Reference _ -> source_key, target_key
+            | _ -> raise Not_found)
+        | _ -> raise Not_found
+      in
+      let transfer_effects (circuit : M.circuit) arguments =
+        match circuit.body with
+        | [ M.If { condition; then_body = [M.Reject rejection]; else_body = []; loc = guard_loc };
+            M.MapInsert { map_name = source_map; key = source_key; value = source_value;
+              operation = M.Map_subtract; disclosure = true; loc = source_loc };
+            M.MapInsert { map_name = target_map; key = target_key; value = target_value;
+              operation = M.Map_add; disclosure = true; loc = target_loc };
+            M.Return { value; value_type = "Uint<64>"; loc = return_loc } ]
+          when source_map = map.compact_name && target_map = map.compact_name ->
+            let source_key_t, target_key_t = parse_equal_keys guard_loc condition in
+            let source_id = match source_key_t with Reference (id, _) -> id | _ -> assert false in
+            let target_id = match target_key_t with Reference (id, _) -> id | _ -> assert false in
+            let amount = adjustment_amount source_loc source_map source_key M.Map_subtract source_value in
+            let target_amount = adjustment_amount target_loc target_map target_key M.Map_add target_value in
+            if not (same_amount amount target_amount) then raise Not_found;
+            let expected_arguments = match amount with
+              | Reference (amount_id, _) -> [source_id; target_id; amount_id]
+              | Uint64_literal _ -> [source_id; target_id]
+              | Map_read _ -> raise Not_found in
+            if arguments <> expected_arguments then raise Not_found;
+            let returned = parse_map_read return_loc value in
+            (match returned with
+            | Map_read { key = Reference (returned_id, _); _ } when returned_id = target_id ->
+                let reason = match rejection.reason with Some reason when reason <> "" -> reason | _ -> raise Not_found in
+                [ Transfer_disclosed { map = map_id; source_key = source_key_t;
+                    target_key = target_key_t; amount;
+                    same_key_rejection = { code = rejection.code; message = reason;
+                      span = span guard_loc };
+                    span = span source_loc };
+                  Return_uint64 { value = returned; span = span return_loc } ]
+            | _ -> raise Not_found)
+        | _ -> raise Not_found
+      in
         let entries = List.mapi (fun index (c : M.circuit) ->
           if c.return_type <> "Uint<64>" then raise Not_found;
           let arguments = List.map id_for c.public_args in
-          let effects = List.map (function
+          let effects = match c.body with
+          | M.If { then_body = [M.Reject _]; _ } :: _ -> transfer_effects c arguments
+          | _ -> List.map (function
             | M.MapInsert { map_name; key; value; operation = M.Map_insert; disclosure = true; loc }
               when map_name = map.compact_name ->
                 Insert_disclosed { map = map_id; key = expression loc key;

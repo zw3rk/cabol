@@ -763,6 +763,25 @@ let wire_type ctx wire_id =
   | Some wire -> wire.typ
   | None -> None
 
+(* The ZKIR draft gives repeated ledger references occurrence names such as
+   [balances@v2]. Resolve only that generated suffix form, and only for a
+   ledger wire whose canonical base is an enrolled cell. *)
+let cell_for_ledger_wire ctx (wire : wire) =
+  match wire.role, wire.storage, wire.name with
+  | Some "ledger", Some "ledger", Some name ->
+      (match Hashtbl.find_opt ctx.cells_by_name name with
+      | Some cell -> Some cell
+      | None ->
+          (match String.rindex_opt name '@' with
+          | Some index when index + 2 < String.length name
+                            && name.[index + 1] = 'v' ->
+              let base = String.sub name 0 index in
+              let version = String.sub name (index + 2) (String.length name - index - 2) in
+              if version <> "" && String.for_all (function '0'..'9' -> true | _ -> false) version
+              then Hashtbl.find_opt ctx.cells_by_name base else None
+          | _ -> None))
+  | _ -> None
+
 let descriptor_for_type ctx typ what =
   match typ with
   | None -> error ("exec-ir-missing-type", what)
@@ -778,14 +797,11 @@ let subst_wire subst wire =
 let map_cell_for_wire ctx wire_id =
   match Hashtbl.find_opt ctx.wires wire_id with
   | None -> error ("exec-ir-map-read-no-cell", wire_id)
-  | Some wire -> (
-      match wire.name with
-      | None -> error ("exec-ir-ledger-wire-nameless", wire_id)
-      | Some name -> (
-          match Hashtbl.find_opt ctx.cells_by_name name with
-          | Some cell when Option.is_some cell.cell_desc.desc_key -> Ok cell
-          | Some _ -> error ("exec-ir-map-read-not-map", name)
-          | None -> error ("exec-ir-ledger-wire-no-cell", name)))
+  | Some wire ->
+      (match cell_for_ledger_wire ctx wire with
+      | Some cell when Option.is_some cell.cell_desc.desc_key -> Ok cell
+      | Some _ -> error ("exec-ir-map-read-not-map", Option.value wire.name ~default:wire_id)
+      | None -> error ("exec-ir-ledger-wire-no-cell", Option.value wire.name ~default:wire_id))
 
 (* M2a (found rendering the first map-read fixture): the draft's
    mapInputWireId is the map OPERAND's expression wire — the child
@@ -822,16 +838,11 @@ let emit_eval_row ctx ~stale_subst row =
           | Ok source -> (
               match wire_role ctx source with
               | Some "ledger" -> (
-                  let wire_name =
-                    match Hashtbl.find_opt ctx.wires source with
-                    | Some wire -> wire.name
-                    | None -> None
-                  in
-                  match wire_name with
+                  match Hashtbl.find_opt ctx.wires source with
                   | None -> error ("exec-ir-ledger-wire-nameless", source)
-                  | Some name -> (
-                      match Hashtbl.find_opt ctx.cells_by_name name with
-                      | None -> error ("exec-ir-ledger-wire-no-cell", name)
+                  | Some wire -> (
+                    match cell_for_ledger_wire ctx wire with
+                      | None -> error ("exec-ir-ledger-wire-no-cell", Option.value wire.name ~default:source)
                       | Some cell when Option.is_some cell.cell_desc.desc_key ->
                           (* E1: a map cell has no scalar read op — the
                              field Idx is folded into the consuming
@@ -1151,7 +1162,7 @@ let emit_eval_row ctx ~stale_subst row =
                         ("descriptor", `String cell.cell_desc.desc_id);
                         ("keyWire", `String key_wire);
                         ("into", `String into);
-                      ]))
+                              ]))
           | _ -> error ("exec-ir-bad-map-lookup", row.instr_id))
       | Some other -> error ("exec-ir-unknown-expr-kind", other)
       | None -> error ("exec-ir-expr-kind-missing", row.instr_id))

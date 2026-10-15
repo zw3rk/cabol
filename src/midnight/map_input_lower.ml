@@ -46,11 +46,29 @@ let lower checked =
         M.expression (String.lowercase_ascii d.name ^ "(" ^ key.source ^ ")")
           (compact_name d.name ^ ".lookup(" ^ key.compact ^ ")")
   in
+  let generated = ref [] in
+  let used_names = ref (List.map (fun (d : declaration) -> compact_name d.name) c.declarations) in
+  let fresh_local entry field span =
+    let base = "__c4_" ^ compact_name entry ^ "_" ^ field in
+    let rec choose suffix =
+      let candidate = base ^ (if suffix = 0 then "" else "_" ^ string_of_int suffix) in
+      if List.mem candidate !used_names then choose (suffix + 1) else candidate in
+    let name = choose 0 in
+    used_names := name :: !used_names;
+    generated := !generated @ [{ M.source_name = String.uppercase_ascii name;
+      compact_name = name; group_path = []; storage = M.Working;
+      value_type = { M.picture = None; usage = None; compact_type = "Uint<64>" };
+      map_of = None; occurs = None; value = None; loc = loc span }];
+    M.expression name name
+  in
+  let assign target source span =
+    M.Assign { target; source; disclosure = false; loc = loc span }
+  in
   let circuits = List.map (fun (entry : entry) ->
-    let body = List.map (function
+    let body = List.concat_map (function
       | Insert_disclosed { map; key; value; span } ->
-          M.MapInsert { map_name = native_name map; key = render key; value = render value;
-            operation = M.Map_insert; disclosure = true; loc = loc span }
+          [M.MapInsert { map_name = native_name map; key = render key; value = render value;
+            operation = M.Map_insert; disclosure = true; loc = loc span }]
       | Adjust_disclosed { map; key; amount; operation; span } ->
           let key = render key and amount = render amount in
           let map_name = native_name map in
@@ -62,14 +80,49 @@ let lower checked =
           let value = M.expression
             ("(" ^ map_name ^ "(" ^ key.source ^ ") " ^ operator ^ " " ^ amount.source ^ ")")
             ("(" ^ map_name ^ ".lookup(" ^ key.compact ^ ") " ^ operator ^ " " ^ amount.compact ^ ")") in
-          M.MapInsert { map_name; key; value;
+          [M.MapInsert { map_name; key; value;
             operation = (match operation with Credit -> M.Map_add | Debit -> M.Map_subtract);
-            disclosure = true; loc = loc span }
+            disclosure = true; loc = loc span }]
+      | Transfer_disclosed { map; source_key; target_key; amount;
+          same_key_rejection; span } ->
+          let map_decl = decl map in
+          let map_name = native_name map in
+          let source_key = render source_key and target_key = render target_key in
+          let amount = render amount in
+          let source_old = fresh_local entry.name "source_old" span in
+          let target_old = fresh_local entry.name "target_old" span in
+          let source_new = fresh_local entry.name "source_new" span in
+          let target_new = fresh_local entry.name "target_new" span in
+          let key_equal = M.expression
+            ("(" ^ source_key.source ^ " = " ^ target_key.source ^ ")")
+            ("(" ^ source_key.compact ^ " == " ^ target_key.compact ^ ")") in
+          let map_read (key : M.expression) = M.expression
+            (String.lowercase_ascii map_decl.name ^ "(" ^ key.source ^ ")")
+            (compact_name map_decl.name ^ ".lookup(" ^ key.compact ^ ")") in
+          let source_read = map_read source_key and target_read = map_read target_key in
+          let source_result = M.expression
+            ("(" ^ source_old.source ^ " - " ^ amount.source ^ ")")
+            ("(" ^ source_old.compact ^ " - " ^ amount.compact ^ ")") in
+          let target_result = M.expression
+            ("(" ^ target_old.source ^ " + " ^ amount.source ^ ")")
+            ("(" ^ target_old.compact ^ " + " ^ amount.compact ^ ")") in
+          [ M.If { condition = key_equal;
+              then_body = [M.Reject { code = same_key_rejection.code;
+                reason = Some same_key_rejection.message; loc = loc same_key_rejection.span }];
+              else_body = []; loc = loc same_key_rejection.span };
+            assign source_old source_read span;
+            assign target_old target_read span;
+            assign source_new source_result span;
+            assign target_new target_result span;
+            M.MapInsert { map_name; key = source_key; value = source_new;
+              operation = M.Map_subtract; disclosure = true; loc = loc span };
+            M.MapInsert { map_name; key = target_key; value = target_new;
+              operation = M.Map_add; disclosure = true; loc = loc span } ]
       | Return_uint64 { value; span } ->
-          M.Return { value = render value; value_type = "Uint<64>"; loc = loc span }) entry.effects in
+          [M.Return { value = render value; value_type = "Uint<64>"; loc = loc span }]) entry.effects in
     { M.source_name = entry.name; compact_name = compact_name entry.name;
       public_args = List.map (fun id -> mdecl (decl id)) entry.arguments;
       return_type = "Uint<64>"; body; loc = loc entry.span }) c.entries in
   { M.contract_name = c.name; compact_name = compact_name c.name;
-    declarations = List.map mdecl c.declarations; synthetic_values = []; conditions = [];
+    declarations = List.map mdecl c.declarations @ !generated; synthetic_values = []; conditions = [];
     circuits; diagnostics = [] }
