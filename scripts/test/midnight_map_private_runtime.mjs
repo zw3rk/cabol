@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
-import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { assertProofConstructor } from '../../runtime/midnight/prove.mjs';
 
@@ -26,7 +25,6 @@ const hook = registerHooks({ resolve(specifier, context, next) {
   return next(specifier, context);
 } });
 const fail = (code) => { const error = new Error(code); error.code = code; throw error; };
-const write = (name, bytes) => { const fd = fs.openSync(path.join(privateDir, name), 'wx', 0o600); try { fs.writeFileSync(fd, bytes); fs.fsyncSync(fd); } finally { fs.closeSync(fd); } };
 const b = (hex) => ({ kind: 'bytes', hex });
 const u = (decimal) => ({ kind: 'uint', decimal: String(decimal) });
 let stage = 'load';
@@ -39,13 +37,7 @@ try {
   const { prepareWitnesses } = await runtime('witnesses.mjs');
   const { createSdkProviders } = await runtime('wallet.mjs');
   const { loadProfile, sdkNetworkId } = await runtime('config.mjs');
-  const verifierIdentity = spawnSync(verifierArg, ['--version'], { encoding: 'utf8', timeout: 5000,
-    env: { PATH: process.env.PATH ?? '' } });
-  assert.equal(verifierIdentity.status, 0, 'native verifier identity probe');
-  const verifierVersion = JSON.parse(verifierIdentity.stdout);
-  assert.equal(verifierVersion.format, 'cabol-midnight-native-verification');
-  assert.equal(verifierVersion.ledgerVersion, '8.0.3');
-  assert.equal(verifierVersion.proofVerifying, true);
+  const { verifyNativeTransaction } = await runtime('native-verification.mjs');
   const loaded = await loadCheckedContract({ validatedBundle: checked });
   assert.equal(loaded.packageDigest, checked.packageDigest);
   const cap = loaded.mapCapability;
@@ -69,6 +61,8 @@ try {
   const callback = abi.declarationAbi.witnessCallbacks[0];
   assert.equal(callback.arguments.length, 0);
   const profile = await loadProfile({ stateDirectory: privateDir, profilePath: path.resolve(profileArg), requireWallet: false });
+  assert.equal(path.resolve(profile.nativeVerifier?.path ?? ''), path.resolve(verifierArg),
+    'profile native verifier pin must match the supplied verifier');
   const loadedAgain = await loadCheckedContract({ validatedBundle: checked });
   const secrets = JSON.parse(fs.readFileSync(path.join(privateDir, 'secrets.json'), 'utf8'));
   const secret = Uint8Array.from(Buffer.from(secrets.owner, 'hex'));
@@ -126,6 +120,7 @@ try {
   let proofProviderCalls = 0;
   const realProveTx = providers.proofProvider.proveTx.bind(providers.proofProvider);
   providers.proofProvider.proveTx = (...args) => { proofProviderCalls++; return realProveTx(...args); };
+  let nativeVerifiedCalls = 0;
   const { ContractRuntimeError } = await import('@midnight-ntwrk/compact-js/effect/ContractRuntimeError');
   const keyArg = { kind: 'bytes', hex: Buffer.from(key).toString('hex') };
   const wrongKeyArg = { kind: 'bytes', hex: Buffer.from(wrongKey).toString('hex') };
@@ -153,20 +148,18 @@ try {
     const pre = await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, inputs, zero);
     assert.equal(pre.private.result, expected);
     const tx = await providers.proofProvider.proveTx(pre.private.unprovenTx);
-    const statePath = path.join(privateDir, `${stage}.state`), txPath = path.join(privateDir, `${stage}.tx`);
-    write(path.basename(statePath), chain.serialize());
-    write(path.basename(txPath), tx.eraseSignatures().bind().serialize());
     stage = `native-verify-${invocation.entry.compactName}`;
-    const result = spawnSync(verifierArg, [statePath, txPath, String(Math.floor(Date.now() / 1000))],
-      { encoding: 'utf8', timeout: 120000, env: { PATH: process.env.PATH ?? '' } });
-    if (result.error || result.status !== 0) fail('native-verifier-refused-accepted-call');
-    const verified = JSON.parse(result.stdout);
-    assert.equal(verified.format, 'cabol-midnight-native-verification');
-    assert.equal(verified.sourceRevision, verifierVersion.sourceRevision);
-    assert.equal(verified.status, 'verified');
-    assert(Number.isInteger(verified.contractProofsVerified) && verified.contractProofsVerified >= 1);
-    const verifiedTx = tx.wellFormed(chain, strictness, new Date());
-    const t = BigInt(Math.floor(Date.now() / 1000));
+    const verificationTime = new Date();
+    const verification = await verifyNativeTransaction({ profile, transaction: tx, state: chain,
+      timestampSeconds: Math.floor(verificationTime.getTime() / 1000),
+      deadlineEpochMs: verificationTime.getTime() + 120000 });
+    assert.equal(verification.path, path.resolve(verifierArg));
+    assert.equal(verification.ledgerVersion, '8.0.3');
+    assert.equal(verification.proofVerifying, true);
+    assert(Number.isInteger(verification.verifiedContractCalls) && verification.verifiedContractCalls >= 1);
+    nativeVerifiedCalls += verification.verifiedContractCalls;
+    const verifiedTx = tx.wellFormed(chain, strictness, verificationTime);
+    const t = BigInt(Math.floor(verificationTime.getTime() / 1000));
     const [next, applied] = chain.apply(verifiedTx, new ledger.TransactionContext(chain,
       { secondsSinceEpoch: t, secondsSinceEpochErr: 0, parentBlockHash: zero, lastBlockTime: t }));
     assert.equal(applied.type, 'success'); chain = next; state = chain.index(address);
@@ -218,8 +211,9 @@ try {
   process.stdout.write(JSON.stringify({ format: 'cabol-midnight-map-private-sdk-cycle', version: 1,
     capability: cap.id, selectedEntries: [init.sourceName, debit.sourceName, read.sourceName],
     packageDigest: loaded.packageDigest,
-    acceptedCalls: 3, nativeStrictVerifications: 3,
-    nativeVerifier: { ledgerVersion: verifierVersion.ledgerVersion, sourceRevision: verifierVersion.sourceRevision },
+    acceptedCalls: 3, nativeStrictVerifications: nativeVerifiedCalls,
+    nativeVerifier: { ledgerVersion: '8.0.3', sourceRevision: profile.nativeVerifier.sourceRevision,
+      sha256: profile.nativeVerifier.sha256, verifiedCalls: nativeVerifiedCalls },
     sdkVersions,
     refusals: { wrongWitness: true, missingAuthorizedKeyBeforeSeed: true,
       missingAuthorizedKeyAfterSeed: true, underflow: true },
