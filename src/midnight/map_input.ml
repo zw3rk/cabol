@@ -13,9 +13,10 @@ type statement =
   | Insert_disclosed of { map : declaration_id; key : expression; value : expression; span : span }
   | Adjust_disclosed of { map : declaration_id; key : expression; amount : expression; operation : adjustment; span : span }
   | Transfer_disclosed of { map : declaration_id; source_key : expression; target_key : expression; amount : expression; same_key_rejection : rejection; span : span }
+  | Cross_cell_transfer_disclosed of { source_map : declaration_id; target_map : declaration_id; key : expression; amount : expression; span : span }
   | Return_uint64 of { value : expression; span : span }
 type entry = { id : declaration_id; name : string; arguments : declaration_id list; effects : statement list; result_type : value_type; span : span }
-type contract = { frontend : string; name : string; target : target; map : declaration_id; declarations : declaration list; entries : entry list; span : span }
+type contract = { frontend : string; name : string; target : target; map : declaration_id; additional_maps : declaration_id list; declarations : declaration list; entries : entry list; span : span }
 type diagnostic = { code : string; message : string; span : span }
 type checked = Checked of contract
 
@@ -58,10 +59,13 @@ let check c =
   in
   if List.length (List.sort_uniq compare ids) <> List.length ids then
     fail c.span "MIDNIGHT-DECLARATION-ID" "Declaration and entry IDs must be unique";
+  let map_ids = c.map :: c.additional_maps in
   let ledger_decls = List.filter (fun (d : declaration) -> d.storage = Public_ledger) c.declarations in
   (match ledger_decls with
-  | [d] when d.id = c.map && d.value_type = Map_bytes32_uint64 && d.initial_value = Empty_map -> ()
-  | _ -> fail c.span "MIDNIGHT-MAP" "Exactly one empty public Map<Bytes<32>, Uint<64>> ledger cell is admitted");
+  | [d] when map_ids = [d.id] && d.value_type = Map_bytes32_uint64 && d.initial_value = Empty_map -> ()
+  | [first; second] when map_ids = [first.id; second.id]
+      && List.for_all (fun (d : declaration) -> d.value_type = Map_bytes32_uint64 && d.initial_value = Empty_map) [first; second] -> ()
+  | _ -> fail c.span "MIDNIGHT-MAP" "One map cell is required, or exactly two ordered empty public Map<Bytes<32>, Uint<64>> cells for cross-cell transfer");
   let source_metadata_valid value_type = function
     | None -> true
     | Some metadata ->
@@ -76,7 +80,7 @@ let check c =
   in
   List.iter (fun (d : declaration) ->
     check_span d.span;
-    match d.storage, d.initial_value, d.id = c.map, d.value_type with
+    match d.storage, d.initial_value, List.mem d.id map_ids, d.value_type with
     | Public_ledger, Empty_map, true, Map_bytes32_uint64
       when source_metadata_valid d.value_type d.source_metadata -> ()
     | Public_argument, No_initial_value, false, Bytes32
@@ -120,7 +124,7 @@ let check c =
     | Map_read { map; key; span = s } ->
         check_span s;
         check_id s map;
-        if map <> c.map then fail s "MIDNIGHT-MAP-READ" "Read must use the declared map";
+        if not (List.mem map map_ids) then fail s "MIDNIGHT-MAP-READ" "Read must use a declared map cell";
         check_expr Bytes32 key;
         if expected <> Uint64 then fail s "MIDNIGHT-TYPE" "Map reads return Uint<64>"
   in
@@ -151,7 +155,7 @@ let check c =
     | [Return_uint64 { value = Map_read { map; key; span = read_span }; span = return_span }] ->
         check_span return_span;
         check_span read_span;
-        if map <> c.map then fail return_span "MIDNIGHT-MAP-READ" "Read must use the declared map";
+        if not (List.mem map map_ids) then fail return_span "MIDNIGHT-MAP-READ" "Read must use a declared map cell";
         check_expr Uint64 (Map_read { map; key; span = read_span });
         (match key_ref key with Some k when e.arguments = [k] -> ()
         | _ -> fail return_span "MIDNIGHT-ARGUMENT" "Read entry accepts exactly its public key argument")
@@ -162,8 +166,8 @@ let check c =
         check_span return_span;
         check_id insert_span map;
         check_id insert_span read_map;
-        if map <> c.map || read_map <> c.map then
-          fail insert_span "MIDNIGHT-MAP-WRITE" "Insert and read must target the declared map";
+        if not (List.mem map map_ids && List.mem read_map map_ids) then
+          fail insert_span "MIDNIGHT-MAP-WRITE" "Insert and read must target declared map cells";
         check_expr Bytes32 key;
         check_expr Uint64 value;
         (match key_ref key, key_ref read_key, key_ref value with
@@ -223,7 +227,36 @@ let check c =
                && e.arguments = [source_id; target_id] @ amount_args -> ()
         | _ -> fail transfer_span "MIDNIGHT-MAP-TRANSFER"
             "Transfer requires distinct public source and target keys, its public Uint<64> amount, and a same-target result read")
+    | [Cross_cell_transfer_disclosed { source_map; target_map; key; amount; span = transfer_span };
+       Return_uint64 { value = Map_read { map = read_map; key = read_key; span = read_span }; span = return_span }]
+      when List.length map_ids = 2 ->
+        check_span transfer_span;
+        check_span read_span;
+        check_span return_span;
+        check_id transfer_span source_map;
+        check_id transfer_span target_map;
+        check_id read_span read_map;
+        if source_map <> c.map || Some target_map <> List.nth_opt map_ids 1
+           || read_map <> target_map then
+          fail transfer_span "MIDNIGHT-CROSS-CELL" "Cross-cell transfer must use cell 0 as source and cell 1 as target/result";
+        check_expr Bytes32 key;
+        check_expr Uint64 amount;
+        check_expr Bytes32 read_key;
+        let amount_args = match amount with
+          | Reference (amount_id, _) -> Some [amount_id]
+          | Uint64_literal _ -> Some []
+          | Map_read _ -> None in
+        (match key_ref key, key_ref read_key, amount_args with
+        | Some key_id, Some result_key, Some amount_args
+          when key_id = result_key && e.arguments = key_id :: amount_args -> ()
+        | _ -> fail transfer_span "MIDNIGHT-CROSS-CELL-ARGUMENTS"
+            "Cross-cell transfer requires one shared public key and a public Uint<64> amount or canonical literal")
     | _ -> fail e.span "MIDNIGHT-OPERATIONS" "Only a single map read, disclosed insert/read, or checked adjustment/read is admitted") c.entries;
+  (if List.length map_ids = 2 then (
+    let transfers = List.filter (fun (e : entry) ->
+      List.exists (function Cross_cell_transfer_disclosed _ -> true | _ -> false) e.effects) c.entries in
+    if List.length transfers <> 1 then
+      fail c.span "MIDNIGHT-CROSS-CELL-BUNDLE" "A two-cell map contract must contain exactly one checked cross-cell transfer"));
   match List.rev !errors with [] -> Ok (Checked c) | diagnostics -> Error diagnostics
 
 let native_name (Checked c) wanted =
@@ -277,10 +310,15 @@ let provenance (Checked c) =
             "code", `String same_key_rejection.code;
             "message", `String same_key_rejection.message;
             "span", span same_key_rejection.span]; "span", span s]
+    | Cross_cell_transfer_disclosed {source_map; target_map; key; amount; span=s} ->
+        `Assoc ["kind", `String "cross-cell-disclosed-transfer";
+          "sourceMap", id source_map; "targetMap", id target_map;
+          "key", expr key; "amount", expr amount; "span", span s]
     | Return_uint64 {value; span=s} -> `Assoc ["kind", `String "return-uint64"; "value", expr value; "span", span s] in
   `Assoc ["format", `String map_type_format_id; "frontend", `String c.frontend;
     "contract", `String c.name; "target", `String (match c.target with Midnight_zkir_v1 -> "MIDNIGHT-ZKIR-V1" | Unsupported_target t -> t);
     "span", span c.span; "map", id c.map;
+    "additionalMaps", `List (List.map id c.additional_maps);
     "declarations", `List (List.map (fun (d : declaration) -> `Assoc ["id", id d.id;
       "name", `String d.name; "type", typ d.value_type;
       "sourceMetadata", (match d.source_metadata with

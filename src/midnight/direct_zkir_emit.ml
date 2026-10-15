@@ -12474,10 +12474,15 @@ let map_read_modify_binding_blockers circuit queries =
           | _ -> None)
           | _ -> None
         in
+        let key_cell_shape =
+          (source_old.cell = target_old.cell
+           && not (same_wire source_old.key_wire_id target_old.key_wire_id))
+          || (source_old.cell = 0 && target_old.cell = 1
+              && same_wire source_old.key_wire_id target_old.key_wire_id)
+        in
         let checks = [
-          source_old.cell = target_old.cell;
+          key_cell_shape;
           source_old.key_type = Some "Bytes<32>" && target_old.key_type = Some "Bytes<32>";
-          not (same_wire source_old.key_wire_id target_old.key_wire_id);
           source_old.value_type = Some "Uint<64>" && target_old.value_type = Some "Uint<64>";
           read_matches (Q_map_read source_old) (Q_map_insert source_write);
           read_matches (Q_map_read target_old) (Q_map_insert target_write);

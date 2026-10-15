@@ -7,5 +7,11 @@
 (test
  (name test_map_transfer)
  (libraries cabol.midnight cabol.parser cabol.validation yojson unix)
- (deps ../fixtures/map_transfer.cabol)
+ (deps ../fixtures/map_transfer.cabol ../fixtures/map_transfer_swapped_keys.cabol)
+ (action (chdir %{workspace_root} (run %{test}))))
+
+(test
+ (name test_map_cross_cell)
+ (libraries cabol.midnight cabol.parser cabol.validation yojson unix)
+ (deps ../fixtures/map_cross_cell_transfer.cabol)
  (action (chdir %{workspace_root} (run %{test}))))

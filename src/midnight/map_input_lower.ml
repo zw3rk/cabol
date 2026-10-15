@@ -48,8 +48,8 @@ let lower checked =
   in
   let generated = ref [] in
   let used_names = ref (List.map (fun (d : declaration) -> compact_name d.name) c.declarations) in
-  let fresh_local entry field span =
-    let base = "__c4_" ^ compact_name entry ^ "_" ^ field in
+  let fresh_local prefix entry field span =
+    let base = prefix ^ compact_name entry ^ "_" ^ field in
     let rec choose suffix =
       let candidate = base ^ (if suffix = 0 then "" else "_" ^ string_of_int suffix) in
       if List.mem candidate !used_names then choose (suffix + 1) else candidate in
@@ -89,10 +89,10 @@ let lower checked =
           let map_name = native_name map in
           let source_key = render source_key and target_key = render target_key in
           let amount = render amount in
-          let source_old = fresh_local entry.name "source_old" span in
-          let target_old = fresh_local entry.name "target_old" span in
-          let source_new = fresh_local entry.name "source_new" span in
-          let target_new = fresh_local entry.name "target_new" span in
+          let source_old = fresh_local "__c4_" entry.name "source_old" span in
+          let target_old = fresh_local "__c4_" entry.name "target_old" span in
+          let source_new = fresh_local "__c4_" entry.name "source_new" span in
+          let target_new = fresh_local "__c4_" entry.name "target_new" span in
           let key_equal = M.expression
             ("(" ^ source_key.source ^ " = " ^ target_key.source ^ ")")
             ("(" ^ source_key.compact ^ " == " ^ target_key.compact ^ ")") in
@@ -117,6 +117,35 @@ let lower checked =
             M.MapInsert { map_name; key = source_key; value = source_new;
               operation = M.Map_subtract; disclosure = true; loc = loc span };
             M.MapInsert { map_name; key = target_key; value = target_new;
+              operation = M.Map_add; disclosure = true; loc = loc span } ]
+      | Cross_cell_transfer_disclosed { source_map; target_map; key; amount; span } ->
+          let source_map_decl = decl source_map and target_map_decl = decl target_map in
+          let source_map_name = compact_name source_map_decl.name
+          and target_map_name = compact_name target_map_decl.name in
+          let key = render key and amount = render amount in
+          let source_old = fresh_local "__c5_" entry.name "source_old" span in
+          let target_old = fresh_local "__c5_" entry.name "target_old" span in
+          let source_new = fresh_local "__c5_" entry.name "source_new" span in
+          let target_new = fresh_local "__c5_" entry.name "target_new" span in
+          let map_read (map_decl : declaration) map_name =
+            M.expression
+              (String.lowercase_ascii map_decl.name ^ "(" ^ key.source ^ ")")
+              (map_name ^ ".lookup(" ^ key.compact ^ ")") in
+          let source_old_read = map_read source_map_decl source_map_name
+          and target_old_read = map_read target_map_decl target_map_name in
+          let source_result = M.expression
+            ("(" ^ source_old.source ^ " - " ^ amount.source ^ ")")
+            ("(" ^ source_old.compact ^ " - " ^ amount.compact ^ ")") in
+          let target_result = M.expression
+            ("(" ^ target_old.source ^ " + " ^ amount.source ^ ")")
+            ("(" ^ target_old.compact ^ " + " ^ amount.compact ^ ")") in
+          [ assign source_old source_old_read span;
+            assign target_old target_old_read span;
+            assign source_new source_result span;
+            assign target_new target_result span;
+            M.MapInsert { map_name = source_map_name; key; value = source_new;
+              operation = M.Map_subtract; disclosure = true; loc = loc span };
+            M.MapInsert { map_name = target_map_name; key; value = target_new;
               operation = M.Map_add; disclosure = true; loc = loc span } ]
       | Return_uint64 { value; span } ->
           [M.Return { value = render value; value_type = "Uint<64>"; loc = loc span }]) entry.effects in

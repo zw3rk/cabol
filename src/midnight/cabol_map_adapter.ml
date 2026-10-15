@@ -26,6 +26,130 @@ let ir_errors (ir : M.t) =
       Some { code = d.code; message = d.message; span = span d.loc }
     else None) ir.diagnostics
 
+let of_two_maps ~target (ir : M.t) (source_map : M.declaration) (target_map : M.declaration) =
+  let outside () = Outside_subset in
+  let map_shape (d : M.declaration) =
+    d.value_type.compact_type = "Map<Bytes<32>, Uint<64>>"
+    && d.value = None && d.occurs = None && d.group_path = []
+  in
+  if not (map_shape source_map && map_shape target_map) then outside ()
+  else
+    let indexed = List.mapi (fun i (d : M.declaration) -> i, d) ir.declarations in
+    let id_for (d : M.declaration) =
+      let equal (candidate : M.declaration) =
+        candidate.compact_name = d.compact_name && candidate.source_name = d.source_name
+        && candidate.storage = d.storage && candidate.value_type = d.value_type
+        && candidate.map_of = d.map_of && candidate.value = d.value
+        && candidate.occurs = d.occurs && candidate.group_path = d.group_path
+        && candidate.loc = d.loc in
+      match List.find_opt (fun (_, candidate) -> equal candidate) indexed with
+      | Some (ordinal, _) -> id ordinal
+      | None -> raise Not_found
+    in
+    let source_id = id_for source_map and target_id = id_for target_map in
+    let declarations = List.map (fun (d : M.declaration) ->
+      let storage, initial_value, value_type = match type_of_decl d, d.storage, d.map_of with
+        | Some Map_bytes32_uint64, M.Ledger, Some _ -> Public_ledger, Empty_map, Map_bytes32_uint64
+        | Some ((Bytes32 | Uint64) as typ), M.Linkage, None -> Public_argument, No_initial_value, typ
+        | _ -> raise Not_found in
+      { id = id_for d; name = d.source_name; value_type; storage; initial_value;
+        source_metadata = Some { group_path = d.group_path; picture = d.value_type.picture;
+          usage = (match d.value_type.usage with
+            | Some Cabol_common.Ast.OctetVector -> Some "OCTET-VECTOR"
+            | None -> None | _ -> raise Not_found) };
+        span = span d.loc }) ir.declarations in
+    let find_decl name = List.find_opt (fun (d : M.declaration) -> d.compact_name = name) ir.declarations in
+    let public_reference where raw expected =
+      match find_decl (String.trim raw) with
+      | Some d when d.map_of = None && d.storage = M.Linkage
+                    && type_of_decl d = Some expected -> Reference (id_for d, span where)
+      | _ -> raise Not_found
+    in
+    let map_read where (map_name : string) (expression : M.expression) =
+      let raw = String.trim expression.compact in
+      let prefixes = [map_name ^ ".lookup("; map_name ^ "("] in
+      let rec parse = function
+        | [] -> raise Not_found
+        | prefix :: rest ->
+            let plen = String.length prefix and len = String.length raw in
+            if len > plen && String.starts_with ~prefix raw && raw.[len - 1] = ')' then
+              let key = String.sub raw plen (len - plen - 1) |> String.trim in
+              let key = public_reference where key Bytes32 in
+              Map_read { map = (if map_name = source_map.compact_name then source_id else target_id);
+                key; span = span where }
+            else parse rest
+      in parse prefixes
+    in
+    let key_of where (expression : M.expression) =
+      public_reference where expression.compact Bytes32
+    in
+    let delta_of where map_name operation key (value : M.expression) =
+      let operator = match operation with M.Map_add -> "+" | M.Map_subtract -> "-" | _ -> raise Not_found in
+      let prefix = "(" ^ map_name ^ ".lookup(" ^ String.trim key.Midnight_ir.compact ^ ") " ^ operator ^ " " in
+      let raw = String.trim value.compact in
+      if not (String.starts_with ~prefix raw) || raw.[String.length raw - 1] <> ')' then raise Not_found;
+      let amount = String.sub raw (String.length prefix) (String.length raw - String.length prefix - 1) |> String.trim in
+      public_reference where amount Uint64
+    in
+    let entries = List.mapi (fun index (c : M.circuit) ->
+      if c.return_type <> "Uint<64>" then raise Not_found;
+      let arguments = List.map id_for c.public_args in
+      let effects = match c.body with
+        | [ M.MapInsert { map_name = source_name; key = source_key; value = source_value;
+              operation = M.Map_subtract; disclosure = true; loc = source_loc };
+            M.MapInsert { map_name = target_name; key = target_key; value = target_value;
+              operation = M.Map_add; disclosure = true; loc = target_loc };
+            M.Return { value = result; value_type = "Uint<64>"; loc = return_loc } ]
+          when source_name = source_map.compact_name && target_name = target_map.compact_name ->
+            let key = key_of source_loc source_key in
+            let target_key_expr = target_key in
+            let target_key = key_of target_loc target_key_expr in
+            let amount = delta_of source_loc source_name M.Map_subtract source_key source_value in
+            let target_amount = delta_of target_loc target_name M.Map_add target_key_expr target_value in
+            let returned = map_read return_loc target_name result in
+            (match key, target_key, amount, target_amount, returned with
+            | Reference (key_id, _), Reference (target_key_id, _),
+              Reference (amount_id, _), Reference (target_amount_id, _),
+              Map_read { map = result_map; key = Reference (result_key, _); _ }
+              when key_id = target_key_id && amount_id = target_amount_id
+                   && arguments = [key_id; amount_id] && result_map = target_id
+                   && result_key = key_id ->
+                [Cross_cell_transfer_disclosed { source_map = source_id; target_map = target_id;
+                  key; amount; span = span source_loc };
+                 Return_uint64 { value = returned; span = span return_loc }]
+            | _ -> raise Not_found)
+        | [ M.MapInsert { map_name; key; value; operation = M.Map_insert;
+              disclosure = true; loc = insert_loc };
+            M.Return { value = result; value_type = "Uint<64>"; loc = return_loc } ]
+          when map_name = source_map.compact_name || map_name = target_map.compact_name ->
+            let map_id = if map_name = source_map.compact_name then source_id else target_id in
+            let key = key_of insert_loc key in
+            let value = public_reference insert_loc value.compact Uint64 in
+            let returned = map_read return_loc map_name result in
+            (match key, value, returned with
+            | Reference (key_id, _), Reference (value_id, _),
+              Map_read { map = result_map; key = Reference (result_key, _); _ }
+              when result_map = map_id && result_key = key_id && arguments = [key_id; value_id] ->
+                [Insert_disclosed { map = map_id; key; value; span = span insert_loc };
+                 Return_uint64 { value = returned; span = span return_loc }]
+            | _ -> raise Not_found)
+        | [ M.Return { value; value_type = "Uint<64>"; loc = return_loc } ]
+          when arguments <> [] ->
+            let map_name = match value.compact with
+              | text when String.starts_with ~prefix:(source_map.compact_name ^ ".lookup(") text -> source_map.compact_name
+              | text when String.starts_with ~prefix:(target_map.compact_name ^ ".lookup(") text -> target_map.compact_name
+              | _ -> raise Not_found in
+            let value = map_read return_loc map_name value in
+            (match value with Map_read { key = Reference (key_id, _); _ } when arguments = [key_id] ->
+              [Return_uint64 { value; span = span return_loc }]
+            | _ -> raise Not_found)
+        | _ -> raise Not_found in
+      { id = id (List.length declarations + index); name = c.source_name; arguments;
+        effects; result_type = Uint64; span = span c.loc }) ir.circuits in
+    let contract = { frontend; name = ir.contract_name; target; map = source_id;
+      additional_maps = [target_id]; declarations; entries; span = span (List.hd ir.circuits).loc } in
+    match check contract with Ok checked -> Checked checked | Error diagnostics -> Invalid diagnostics
+
 let of_ir ~target (ir : M.t) =
   try
   let errors = ir_errors ir in
@@ -34,6 +158,7 @@ let of_ir ~target (ir : M.t) =
   if target <> Midnight_zkir_v1 || ir.synthetic_values <> [] || ir.circuits = [] then outside () else
   let maps = List.filter (fun (d : M.declaration) -> d.storage = M.Ledger && d.map_of <> None) ir.declarations in
   match maps with
+  | [source_map; target_map] -> of_two_maps ~target ir source_map target_map
   | [map] ->
     if map.value_type.compact_type <> "Map<Bytes<32>, Uint<64>>"
        || map.value <> None || map.occurs <> None || map.group_path <> [] then outside ()
@@ -146,6 +271,13 @@ let of_ir ~target (ir : M.t) =
             let source_key_t, target_key_t = parse_equal_keys guard_loc condition in
             let source_id = match source_key_t with Reference (id, _) -> id | _ -> assert false in
             let target_id = match target_key_t with Reference (id, _) -> id | _ -> assert false in
+            let source_write_key = expression source_loc source_key in
+            let target_write_key = expression target_loc target_key in
+            let same_reference left right = match left, right with
+              | Reference (left_id, _), Reference (right_id, _) -> left_id = right_id
+              | _ -> false in
+            if not (same_reference source_write_key source_key_t
+                    && same_reference target_write_key target_key_t) then raise Not_found;
             let amount = adjustment_amount source_loc source_map source_key M.Map_subtract source_value in
             let target_amount = adjustment_amount target_loc target_map target_key M.Map_add target_value in
             if not (same_amount amount target_amount) then raise Not_found;
@@ -190,7 +322,7 @@ let of_ir ~target (ir : M.t) =
             | _ -> raise Not_found) c.body in
           { id = id (List.length decls + index); name = c.source_name; arguments;
             effects; result_type = Uint64; span = span c.loc }) ir.circuits in
-        let contract = { frontend; name = ir.contract_name; target; map = map_id;
+        let contract = { frontend; name = ir.contract_name; target; map = map_id; additional_maps = [];
           declarations = decls; entries; span = span (List.hd ir.circuits).loc } in
         (match check contract with Ok checked -> Checked checked | Error diagnostics -> Invalid diagnostics))
   | _ -> outside ()

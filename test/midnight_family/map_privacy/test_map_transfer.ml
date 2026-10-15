@@ -15,6 +15,19 @@ let () =
   check (not (List.exists (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
     d.severity = Cabol_midnight.Midnight_ir.Error) ir.diagnostics))
     "authentic transfer fixture failed Midnight lowering";
+  let swapped_program = match Cabol_parser.Parse.parse_and_validate_file
+      "test/midnight_family/fixtures/map_transfer_swapped_keys.cabol" with
+    | Ok program -> program
+    | Error error -> fail (Cabol_parser.Parse.format_error error) in
+  check (Cabol_validation.Type_checker.check_program swapped_program = [])
+    "swapped-key transfer mutation failed CABOL type checking";
+  let swapped_ir = Cabol_midnight.Midnight_ir.lower_program swapped_program in
+  check (match Cabol_midnight.Cabol_map_adapter.of_ir
+      ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 swapped_ir with
+    | Cabol_midnight.Cabol_map_adapter.Checked _ -> false
+    | Cabol_midnight.Cabol_map_adapter.Invalid _
+    | Cabol_midnight.Cabol_map_adapter.Outside_subset -> true)
+    "source swap was incorrectly normalized to the guard's source/target keys";
   let checked = match Cabol_midnight.Cabol_map_adapter.of_ir
       ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
     | Cabol_midnight.Cabol_map_adapter.Checked checked -> checked
