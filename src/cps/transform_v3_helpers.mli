@@ -14,11 +14,13 @@ val validate_exact_list :
   reject:string -> Cps_ast.term -> Cps_ast.term
 val validate_exact_list_explicit :
   ?policy:Cabol_common.Check_policy.t ->
+  ?force_explicit:bool ->
   from_var:Cps_ast.var ->
   expected:int ->
   reject:string -> Cps_ast.term -> Cps_ast.term
 val validate_exact_list_with_fields_explicit :
   ?policy:Cabol_common.Check_policy.t ->
+  ?force_explicit:bool ->
   from_var:Cps_ast.var ->
   expected:int ->
   fields:(int * Cps_ast.var) list ->

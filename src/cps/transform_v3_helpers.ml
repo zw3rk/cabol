@@ -43,11 +43,13 @@ let validate_exact_list ~from_var ~expected ~reject body =
     [reject] term: every position is tested with [NullList] before it is
     stepped over, so a constructor with fewer fields than declared never
     reaches a [TailList] fault. Costs [expected] more [NullList] tests than
-    [validate_exact_list]. The surplus test at the end is the same. *)
-let validate_exact_list_explicit ?(policy = Policy.all_on) ~from_var ~expected
-    ~reject body =
-  if not (Policy.class_on policy Policy.Fault_guards) then
-    validate_exact_list ~from_var ~expected ~reject body
+    [validate_exact_list]. The surplus test at the end is the same.
+    [force_explicit] keeps the explicit short-list failure with
+    fault-guards off; user Data always passes it. *)
+let validate_exact_list_explicit ?(policy = Policy.all_on)
+    ?(force_explicit = false) ~from_var ~expected ~reject body =
+  if (not force_explicit) && not (Policy.class_on policy Policy.Fault_guards)
+  then validate_exact_list ~from_var ~expected ~reject body
   else
   let rec walk current remaining =
     let is_null = fresh_var "v3_shape_is_null" in
@@ -66,9 +68,10 @@ let validate_exact_list_explicit ?(policy = Policy.all_on) ~from_var ~expected
 (** As [validate_exact_list_explicit], while projecting selected fields
     from the same walk: a null test before every step, so a short or long
     list ends in the explicit [reject] and the heads projected afterwards
-    cannot fault. *)
-let validate_exact_list_with_fields_explicit ?(policy = Policy.all_on) ~from_var
-    ~expected ~fields ~reject body =
+    cannot fault. [force_explicit] keeps the explicit short-list failure
+    with fault-guards off; user Data always passes it. *)
+let validate_exact_list_with_fields_explicit ?(policy = Policy.all_on)
+    ?(force_explicit = false) ~from_var ~expected ~fields ~reject body =
   let field_at index =
     List.find_opt (fun (field_index, _) -> field_index = index) fields
   in
@@ -88,8 +91,8 @@ let validate_exact_list_with_fields_explicit ?(policy = Policy.all_on) ~from_var
       in
       bind_primop PTailList [TVar current] tail rest
   in
-  if not (Policy.class_on policy Policy.Fault_guards) then
-    walk_faulting from_var 0
+  if (not force_explicit) && not (Policy.class_on policy Policy.Fault_guards)
+  then walk_faulting from_var 0
   else
   let rec walk current index =
     let is_null = fresh_var "v3_shape_is_null" in
@@ -491,9 +494,9 @@ let bind_declared_fields ?(policy = Policy.all_on) ?(ledger = false) ~from_var
   let fault_on = Policy.class_on policy Policy.Fault_guards in
   if ledger && not ledger_on then
     project_fields_unchecked ~from_var ~expected ~fields body
-  else if fault_on then
-    validate_exact_list_with_fields_explicit ~from_var ~expected ~fields
-      ~reject body
+  else if (not ledger) || fault_on then
+    validate_exact_list_with_fields_explicit ~force_explicit:(not ledger)
+      ~from_var ~expected ~fields ~reject body
   else
     validate_exact_list_with_fields ~from_var ~expected ~fields ~reject body
 
@@ -532,8 +535,9 @@ let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
   if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
     project_fields_unchecked ~from_var ~expected ~fields:vars checks
   else
-    validate_exact_list_with_fields_explicit ~policy ~from_var ~expected
-      ~fields:vars ~reject checks
+    validate_exact_list_with_fields_explicit ~policy
+      ~force_explicit:(not ledger_shape) ~from_var ~expected ~fields:vars
+      ~reject checks
 
 (** Find the LINKAGE name bound to txInfo Data by the V3 preamble.
     That is the first 05 of the ScriptContext 01. *)
