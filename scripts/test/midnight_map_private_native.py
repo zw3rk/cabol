@@ -67,6 +67,12 @@ def run(argv: list[str], cwd: Path, timeout: int, log: Path,
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cli', type=Path, required=True)
+    parser.add_argument('--source', type=Path, default=SOURCE,
+                        help='private-accounting fixture for the selected frontend')
+    parser.add_argument('--frontend', default='cabol',
+                        help='frontend provenance expected in the checked ABI')
+    parser.add_argument('--mapping', type=Path,
+                        help='JSON map-entry/value mapping; defaults to the CABOL fixture')
     parser.add_argument('--descriptor-checker', type=Path, required=True)
     parser.add_argument('--runtime-root', type=Path, required=True)
     parser.add_argument('--profile', type=Path, required=True)
@@ -74,6 +80,19 @@ def main() -> int:
     parser.add_argument('--private-dir', type=Path, required=True)
     parser.add_argument('--timeout', type=int, default=240)
     args = parser.parse_args()
+    source_path = args.source.expanduser().resolve(strict=True)
+    try:
+        source_label = str(source_path.relative_to(ROOT))
+    except ValueError:
+        raise RuntimeError('fixture source must be inside the candidate checkout') from None
+    mapping_doc = (json.loads(args.mapping.expanduser().resolve(strict=True).read_text())
+                   if args.mapping else MAP)
+    if (not isinstance(mapping_doc, dict) or not isinstance(mapping_doc.get('entries'), dict)
+            or not all(isinstance(mapping_doc['entries'].get(name), str) and mapping_doc['entries'][name]
+                       for name in ('initialize', 'debit', 'read'))
+            or not isinstance(mapping_doc.get('values'), dict)
+            or not isinstance(mapping_doc['values'].get('initial'), str)):
+        raise RuntimeError('mapping must provide initialize/debit/read entries and an initial value')
     os.umask(0o077)
     private = args.private_dir.expanduser().resolve()
     if private.exists() and (not private.is_dir() or any(private.iterdir())):
@@ -100,7 +119,7 @@ def main() -> int:
         'CABOL_MIDNIGHT_RUNTIME_ROOT': str(args.runtime_root.resolve())})
     bundle = private / 'bundle'
     mapping = private / 'mapping.json'
-    mapping.write_text(json.dumps(MAP)); mapping.chmod(0o600)
+    mapping.write_text(json.dumps(mapping_doc)); mapping.chmod(0o600)
     # Raw owner/wrong witnesses are held only in the private run directory.
     secret_doc = {'owner': secrets.token_hex(32), 'wrong': secrets.token_hex(32)}
     while secret_doc['owner'] == secret_doc['wrong']:
@@ -110,10 +129,10 @@ def main() -> int:
     module_path = private / 'witness.mjs'
     module_path.write_text('export const version=1; export function getSecret({privateState}) { return [privateState, privateState.secret]; }\n')
     module_path.chmod(0o600)
-    checked = run([args.cli, 'check', SOURCE, '--json'], ROOT, args.timeout, private / 'check.log', execution_env)
+    checked = run([args.cli, 'check', source_path, '--json'], ROOT, args.timeout, private / 'check.log', execution_env)
     if json.loads(checked.stdout).get('sourceChecked') is not True:
         raise RuntimeError('public source check did not confirm the fixture')
-    compiled = run([args.cli, 'compile', SOURCE, '-o', bundle, '--profile', args.profile,
+    compiled = run([args.cli, 'compile', source_path, '-o', bundle, '--profile', args.profile,
                     '--timeout', '120', '--json'], ROOT, args.timeout, private / 'compile.log', execution_env)
     compile_report = json.loads(compiled.stdout)
     if compile_report.get('artifactReady') is not True or compile_report.get('proofVerified') != 'not-requested':
@@ -126,11 +145,11 @@ def main() -> int:
     abi = json.loads((bundle / 'contract.midnight-abi.json').read_text())
     provenance = abi.get('frontendProvenance', {})
     if (provenance.get('format') != 'cabol-midnight-map-privacy-input-v1'
-            or provenance.get('privacyFrontend') != 'cabol'
-            or provenance.get('map', {}).get('frontend') != 'cabol'):
-        raise RuntimeError('compiled ABI does not preserve the CABOL map/privacy provenance')
+            or provenance.get('privacyFrontend') != args.frontend
+            or provenance.get('map', {}).get('frontend') != args.frontend):
+        raise RuntimeError('compiled ABI does not preserve the requested map/privacy provenance')
     protected_entries = provenance.get('protectedMapEntries')
-    if protected_entries != [MAP['entries']['debit'].lower()]:
+    if protected_entries != [mapping_doc['entries']['debit'].lower()]:
         raise RuntimeError('compiled ABI does not mark the mapped debit entry as protected')
     privacy_declarations = provenance.get('privacyDeclarations')
     if not isinstance(privacy_declarations, list) or not privacy_declarations:
@@ -138,19 +157,19 @@ def main() -> int:
     declaration_ids = set()
     for declaration in privacy_declarations:
         identity = declaration.get('id', {})
-        if identity.get('frontend') != 'cabol' or not isinstance(identity.get('ordinal'), int):
+        if identity.get('frontend') != args.frontend or not isinstance(identity.get('ordinal'), int):
             raise RuntimeError('compiled ABI has an invalid privacy declaration identity')
         declaration_ids.add(identity['ordinal'])
     privacy_entries = provenance.get('privacyEntries')
     if (not isinstance(privacy_entries, list) or len(privacy_entries) != 1
-            or privacy_entries[0].get('name') != MAP['entries']['debit']):
+            or privacy_entries[0].get('name') != mapping_doc['entries']['debit']):
         raise RuntimeError('compiled ABI lacks the protected debit privacy entry')
     privacy_entry = privacy_entries[0]
     privacy_entry_id = privacy_entry.get('id', {})
-    if (privacy_entry_id.get('frontend') != 'cabol'
+    if (privacy_entry_id.get('frontend') != args.frontend
             or not isinstance(privacy_entry_id.get('ordinal'), int)
             or not privacy_entry.get('arguments')
-            or any(argument.get('frontend') != 'cabol'
+            or any(argument.get('frontend') != args.frontend
                    or argument.get('ordinal') not in declaration_ids
                    for argument in privacy_entry['arguments'])):
         raise RuntimeError('compiled ABI privacy entry identities do not link to declarations')
@@ -205,7 +224,10 @@ def main() -> int:
     if result.get('packageDigest') != compile_report.get('packageDigest'):
         raise RuntimeError('SDK cycle package digest differs from public compilation')
     print(json.dumps({'format': 'cabol-midnight-map-private-driver', 'version': 1,
-                      'source': str(SOURCE.relative_to(ROOT)), 'capability': CAPABILITY,
+                      'source': source_label, 'frontend': args.frontend, 'capability': CAPABILITY,
+                      'sourceSha256': sha256(source_path),
+                      'driver': str(Path(__file__).resolve()), 'driverSha256': sha256(Path(__file__).resolve()),
+                      'runtimeHarness': str(RUNTIME.resolve()), 'runtimeHarnessSha256': sha256(RUNTIME),
                       'cli': str(args.cli.resolve()), 'cliSha256': sha256(args.cli.resolve()),
                       'runtimeRoot': str(args.runtime_root.resolve()),
                       'nativeVerifier': {'path': str(verifier_path), 'sha256': verifier_digest,
