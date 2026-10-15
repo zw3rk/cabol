@@ -258,7 +258,7 @@ their R1 lanes' records.
    `tx[`mint;`asset(`script;…)]` checks and lowers under any of the
    three combinators; at runtime `derive_own_policy` dispatches on the
    ScriptInfo tag (minting: currency symbol; spending: own-reference
-   resolution mirroring value_view's KRD-42 law; rewarding: fail-closed
+   resolution mirroring value_view's KRD-21 law; rewarding: fail-closed
    "does not carry a derivable own policy id"). Under the minting
    combinator the derive is skipped — the already-validated ScriptInfo
    field IS the own policy id (one read, no second dispatch). The
