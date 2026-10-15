@@ -517,13 +517,27 @@ let validate_for_product ~abi ~exec =
   | Ok circuits -> Ok (circuits, None)
   | Error scalar_error -> (
       let map_result = Direct_executor_template.validate_map_audit ~abi ~exec in
+      let rmw_result = Direct_executor_template.validate_map_rmw_audit ~abi ~exec in
       let selected = match map_result with
         | Ok circuits -> Some (circuits, narrow_capability)
-        | Error _ -> (match Direct_executor_template.validate_map_rmw_audit ~abi ~exec with
+        | Error _ -> (match rmw_result with
           | Ok circuits -> Some (circuits, narrow_rmw_capability)
           | Error _ -> None) in
       match selected with
-      | None -> Error scalar_error
+      | None ->
+          let has_map = List.exists (fun d -> opt "kind" d = Some (`String "map"))
+            (ls "descriptors" exec) in
+          let has_rmw = List.exists (fun c -> List.exists (fun step ->
+            opt "step" step = Some (`String "query-map-insert")
+            && (match opt "mapWrite" step with
+                | Some (`Assoc fields) ->
+                    List.assoc_opt "readModifyWrite" fields = Some (`Bool true)
+                | _ -> false)) (ls "body" c)) (ls "circuits" exec) in
+          if has_map then
+            (match (if has_rmw then rmw_result else map_result) with
+            | Error error -> Error error
+            | Ok _ -> assert false)
+          else Error scalar_error
       | Some (circuits, derive) ->
           if not (opt_in_enabled ()) then
             Error { Direct_executor_template.code = "executor-invalid";
