@@ -88,12 +88,15 @@ def main() -> int:
         raise RuntimeError('established clean execution environment is unavailable')
     family_driver = importlib.util.module_from_spec(family_spec)
     family_spec.loader.exec_module(family_driver)
-    execution_env = family_driver.clean_env()
-    for name in ('home', 'xdg-cache', 'tmp'):
-        directory = private / name
-        directory.mkdir(mode=0o700); directory.chmod(0o700)
-    execution_env.update({'HOME': str(private / 'home'), 'XDG_CACHE_HOME': str(private / 'xdg-cache'),
-        'TMPDIR': str(private / 'tmp'), 'TMP': str(private / 'tmp'), 'TEMP': str(private / 'tmp'),
+    composition_path = ROOT / 'scripts/test/midnight_composition_native.py'
+    composition_spec = importlib.util.spec_from_file_location('midnight_composition_native', composition_path)
+    if composition_spec is None or composition_spec.loader is None:
+        raise RuntimeError('established clean execution environment is unavailable')
+    composition_driver = importlib.util.module_from_spec(composition_spec)
+    sys.modules[composition_spec.name] = composition_driver
+    composition_spec.loader.exec_module(composition_driver)
+    execution_env = composition_driver.clean_execution_env(family_driver, private)
+    execution_env.update({'TMP': str(private / 'tmp'), 'TEMP': str(private / 'tmp'),
         'CABOL_MIDNIGHT_RUNTIME_ROOT': str(args.runtime_root.resolve())})
     bundle = private / 'bundle'
     mapping = private / 'mapping.json'
