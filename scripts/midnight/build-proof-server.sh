@@ -104,15 +104,21 @@ log_file="$log_dir/cargo-build-$(date -u +%Y%m%dT%H%M%SZ).log"
 binary="$target_dir/debug/midnight-proof-server"
 receipt="$work_dir/build-info.json"
 export CARGO_BUILD_JOBS=1
+rustc_version=$(rustc --version)
+cargo_version=$(cargo --version)
+rustc_host=$(rustc -vV | awk -F ': ' '$1 == "host" { print $2 }')
+build_command=(cargo build --locked -p midnight-proof-server \
+  --manifest-path "$source_root/Cargo.toml" --target-dir "$target_dir")
 
 printf 'Pinned source: %s (%s)\nCargo workspace version: %s\nCargo.lock SHA-256: %s\n' \
   "$source_repo@$source_revision" "$source_root" "$server_version" "$lock_sha256"
+printf 'Native host: %s %s (%s)\nRust toolchain: %s; %s\n' \
+  "$(uname -s)" "$(uname -m)" "$rustc_host" "$rustc_version" "$cargo_version"
 printf 'Building midnight-proof-server with one Cargo job; target=%s; log=%s\n' "$target_dir" "$log_file"
 set +e
 set -o pipefail
 timeout --signal=TERM --kill-after=30s "$timeout_seconds" \
-  cargo build --locked -p midnight-proof-server \
-    --manifest-path "$source_root/Cargo.toml" --target-dir "$target_dir" 2>&1 | tee "$log_file"
+  "${build_command[@]}" 2>&1 | tee "$log_file"
 build_status=$?
 set -e
 
@@ -122,11 +128,13 @@ if [[ -x $binary ]]; then
 fi
 
 python3 - "$receipt" "$source_repo" "$source_revision" "$source_tag" "$source_root" "$server_version" \
-  "$lock_sha256" "$binary" "$binary_sha256" "$build_status" "$log_file" <<'PY'
+  "$lock_sha256" "$binary" "$binary_sha256" "$build_status" "$log_file" \
+  "$(uname -s)" "$(uname -m)" "$rustc_host" "$rustc_version" "$cargo_version" \
+  "${build_command[@]}" <<'PY'
 import json, sys
 from pathlib import Path
 (path, repo, revision, tag, source, version, lock_sha, binary, binary_sha,
- build_status, log) = sys.argv[1:]
+ build_status, log, host_os, host_arch, rust_host, rustc, cargo, *command) = sys.argv[1:]
 record = {
     "format": "cabol-midnight-proof-server-build",
     "version": 2 if tag else 1,
@@ -137,6 +145,10 @@ record = {
     "cargoLockSha256": lock_sha,
     "binaryPath": binary,
     "binarySha256": binary_sha or None,
+    "host": {"os": host_os, "architecture": host_arch, "rustTarget": rust_host},
+    "rustcVersion": rustc,
+    "cargoVersion": cargo,
+    "buildCommand": command,
     "buildExitCode": int(build_status),
     "outcome": "success" if build_status == "0" else "failed",
     "logPath": log,
