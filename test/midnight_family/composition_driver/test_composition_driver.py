@@ -37,9 +37,11 @@ def report_for(driver, case):
             "packageDigest": "ab" * 32,
             "derivedCapability": {**driver.CAPABILITY_HEADER, "circuits": circuits},
             "selectedEntries": selected,
-            "acceptedCalls": [names[key] for key in
-                              ("initialize", "credit", "debit", "read", "initialize", "initialize")],
-            "proofCount": 7, "acceptedProofCount": 6,
+            "acceptedCalls": [names[key] for key in (
+                "initialize", "credit", "debit", "read",
+                "initialize", "credit", "debit", "debit",
+                "initialize", "credit", "debit", "credit")],
+            "proofCount": 13, "acceptedProofCount": 12,
             "localLedgerVerified": True, "chainSubmitted": False,
             "strictNativeProofVerification": True,
             "refusals": {"absentReadBeforeSeed": True, "absentCreditBeforeSeed": True,
@@ -54,7 +56,11 @@ def report_for(driver, case):
             "adversarialControls": {"staleStateProofRejected": True,
                                      "absentKeyReadRejected": True,
                                      "alternateAmountResult": "171213",
-                                     "alternateAmountProofStrictlyVerified": True}}
+                                     "alternateAmountProofStrictlyVerified": True,
+                                     "fullWidthZeroPlusMaximum": True,
+                                     "fullWidthMaximumMinusMaximum": True,
+                                     "fullWidthMaximumPlusZero": True,
+                                     "fullWidthZeroMinusZero": True}}
 
 
 def main() -> int:
@@ -130,6 +136,11 @@ def main() -> int:
     row = copy.deepcopy(base)
     row["adversarialControls"]["alternateAmountProofStrictlyVerified"] = False
     mutations.append(("alternate-amount-prover-control-required", row))
+    for control in ("fullWidthZeroPlusMaximum", "fullWidthMaximumMinusMaximum",
+                    "fullWidthMaximumPlusZero", "fullWidthZeroMinusZero"):
+        row = copy.deepcopy(base)
+        row["adversarialControls"][control] = False
+        mutations.append((f"{control}-proof-control-required", row))
     row = copy.deepcopy(base)
     row["refusals"]["absentCreditBeforeSeed"] = False
     mutations.append(("absent-credit-must-refuse-before-seed", row))
@@ -156,8 +167,8 @@ def main() -> int:
     except json.JSONDecodeError:
         summary = {}
     check("validate-only-public-entry", result.returncode == 0
-          and summary.get("acceptedProofsRequired") == 6
-          and summary.get("totalProofsRequired") == 7 and summary.get("chainSubmitted") is False)
+          and summary.get("acceptedProofsRequired") == 12
+          and summary.get("totalProofsRequired") == 13 and summary.get("chainSubmitted") is False)
     return 1 if failures else 0
 
 

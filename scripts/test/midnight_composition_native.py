@@ -162,8 +162,10 @@ def check_capability(capability: object) -> list[dict]:
 
 
 def validate_runtime_report(report: dict, mapping: dict, package_digest: str) -> dict:
-    expected_calls = [mapping["entries"][name]
-                      for name in ("initialize", "credit", "debit", "read", "initialize", "initialize")]
+    expected_calls = [mapping["entries"][name] for name in (
+        "initialize", "credit", "debit", "read",
+        "initialize", "credit", "debit", "debit",
+        "initialize", "credit", "debit", "credit")]
     if (report.get("format") != "cabol-midnight-composition-runtime" or report.get("version") != 1
             or report.get("packageDigest") != package_digest):
         raise DriverError("SDK response is not for the exact compiled package")
@@ -202,8 +204,12 @@ def validate_runtime_report(report: dict, mapping: dict, package_digest: str) ->
     if (adversarial.get("staleStateProofRejected") is not True
             or adversarial.get("absentKeyReadRejected") is not True
             or adversarial.get("alternateAmountResult") != "171213"
-            or adversarial.get("alternateAmountProofStrictlyVerified") is not True):
-        raise DriverError("SDK response omits actual stale-state, wrong-key, or amount-binding controls")
+            or adversarial.get("alternateAmountProofStrictlyVerified") is not True
+            or adversarial.get("fullWidthZeroPlusMaximum") is not True
+            or adversarial.get("fullWidthMaximumMinusMaximum") is not True
+            or adversarial.get("fullWidthMaximumPlusZero") is not True
+            or adversarial.get("fullWidthZeroMinusZero") is not True):
+        raise DriverError("SDK response omits actual stale-state, amount-binding, or full-width arithmetic controls")
     return {"derivedCapability": report["derivedCapability"], "selectedEntries": selected}
 
 
@@ -232,8 +238,8 @@ def main() -> int:
     if args.validate_only:
         print(json.dumps({"format": "cabol-midnight-composition-cases-validation", "version": 1,
                           "frontend": case["frontend"], "entries": case["mapping"]["entries"],
-                          "capabilityHeader": CAPABILITY_HEADER, "acceptedProofsRequired": 6,
-                          "totalProofsRequired": 7,
+                          "capabilityHeader": CAPABILITY_HEADER, "acceptedProofsRequired": 12,
+                          "totalProofsRequired": 13,
                           "rejectionsBeforeProof": 8, "chainSubmitted": False}, separators=(",", ":")))
         return 0
     for key in ("profile", "runtime_root", "descriptor_checker", "private_dir", "report"):

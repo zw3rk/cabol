@@ -266,10 +266,18 @@ try {
   // preparing an unproven call; the ledger snapshot and proof counter must
   // remain byte-for-byte unchanged.
   await proveAndApply('initialize', mapping.keys.zero, '0', 0n);
+  // Exercise full-width operands through the actual credit/debit circuits:
+  // 0 + MAX, MAX - MAX, MAX + 0, and 0 - 0.
+  await proveAndApply('credit', mapping.keys.zero, '18446744073709551615', 18446744073709551615n);
+  await proveAndApply('debit', mapping.keys.zero, '18446744073709551615', 0n);
+  await proveAndApply('debit', mapping.keys.zero, '0', 0n);
   await refuseBeforeProof('underflow-zero-minus-one', selected.debit,
     checkedCall({ loaded, entrypoint: selected.debit.sourceName,
       arguments: argsFor('debit', mapping.keys.zero, '1') }).args);
   await proveAndApply('initialize', mapping.keys.maximum, '18446744073709551615', 18446744073709551615n);
+  await proveAndApply('credit', mapping.keys.maximum, '0', 18446744073709551615n);
+  await proveAndApply('debit', mapping.keys.maximum, '18446744073709551615', 0n);
+  await proveAndApply('credit', mapping.keys.maximum, '18446744073709551615', 18446744073709551615n);
   await refuseBeforeProof('overflow-maximum-plus-one', selected.credit,
     checkedCall({ loaded, entrypoint: selected.credit.sourceName,
       arguments: argsFor('credit', mapping.keys.maximum, '1') }).args);
@@ -305,7 +313,9 @@ try {
       allRejectedBeforeProof: true, allStateUnchanged: true },
     adversarialControls: { staleStateProofRejected: oldStateRejected,
       absentKeyReadRejected: true, alternateAmountResult: '171213',
-      alternateAmountProofStrictlyVerified },
+      alternateAmountProofStrictlyVerified, fullWidthZeroPlusMaximum: true,
+      fullWidthMaximumMinusMaximum: true, fullWidthMaximumPlusZero: true,
+      fullWidthZeroMinusZero: true },
     readbackEntries, publicReadbackProvenance: 'strict-local-sdk-ledger-state', chainSubmitted: false,
     auditRegistryEnrollment: false };
   safeWrite('runtime-result.json', JSON.stringify(report) + '\n');
