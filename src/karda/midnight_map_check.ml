@@ -620,6 +620,33 @@ let check_transfer_source ~filename ~source =
         initial_value=M.Empty_map;source_metadata=None;span=to_m d.span}) map_ids in
       let map_entries = List.filter (fun (d : P.top_declaration)->d.combinator="mapEntry") program.declarations in
       let lambdas = program.lambdas in
+      let names = List.map (fun (d : P.top_declaration) -> d.name) program.declarations
+        @ List.map (fun (l : P.lambda) -> l.name) lambdas in
+      let has_duplicates values =
+        let rec loop seen = function [] -> false | value::rest -> List.mem value seen || loop (value::seen) rest in
+        loop [] values in
+      if has_duplicates names then
+        fail program.span "KARDA-MIDNIGHT-TRANSFER-DUPLICATE-NAME"
+          "Top-level declarations and lambda names must be unique";
+      List.iter (fun (d : P.top_declaration) ->
+        if d.module_name <> "MidnightV1" then
+          fail d.span "KARDA-MIDNIGHT-TRANSFER-ENTRY-MODULE" "mapEntry must use MidnightV1.mapEntry";
+        match d.args with
+        | [P.Backtick _; P.Name _; P.Apply p]
+          when p.module_name = "MidnightV1" && p.combinator = "params" -> ()
+        | _ -> fail d.span "KARDA-MIDNIGHT-TRANSFER-ENTRY" "mapEntry has symbol, lambda, and typed params") map_entries;
+      let referenced_lambdas = List.filter_map (fun (d : P.top_declaration) ->
+        match d.args with [_; P.Name (name,_); _] -> Some name | _ -> None) map_entries in
+      if has_duplicates referenced_lambdas
+         || List.sort String.compare referenced_lambdas <> List.sort String.compare (List.map (fun (l : P.lambda)->l.name) lambdas) then
+        fail program.span "KARDA-MIDNIGHT-TRANSFER-LAMBDA-COVERAGE"
+          "Every lambda must resolve from exactly one mapEntry";
+      if has_duplicates (List.map (fun (e : P.export_decl) -> e.entry_name) program.exports)
+         || has_duplicates (List.map (fun (e : P.export_decl) -> e.symbol) program.exports)
+         || List.sort String.compare (List.map (fun (e : P.export_decl) -> e.entry_name) program.exports)
+              <> List.sort String.compare (List.map (fun (d : P.top_declaration) -> d.name) map_entries) then
+        fail program.span "KARDA-MIDNIGHT-TRANSFER-EXPORT-COVERAGE"
+          "Every mapEntry and export symbol must resolve exactly once";
       let transfers = List.filter (fun (l : P.lambda)->transfer_shape l) lambdas in
       let transfer = match transfers with [l]->l|_->fail program.span "KARDA-MIDNIGHT-TRANSFER-ENTRY" "Exactly one transfer entry is admitted" in
       let exports = program.exports in
@@ -724,12 +751,12 @@ let check_source ~filename ~source =
 let claims_composition_source ~filename ~source =
   (* C3 composition is selected by its declared witness callback. Generic
      map disclosure and require guards remain in the map frontend. *)
-  let marker = "witnessCallback" in
-  let rec has_marker i =
-    i + String.length marker <= String.length source
-    && (String.sub source i (String.length marker) = marker || has_marker (i + 1))
-  in
-  has_marker 0
+  let has_callback = match Locked_lex.lex source with
+    | Error _ -> false
+    | Ok tokens -> List.exists (function
+        | { Locked_lex.tok = Locked_lex.TIdent "witnessCallback32"; _ } -> true
+        | _ -> false) tokens in
+  has_callback
   && Midnight_map_syntax.claims_source ~filename ~source
 
 let check_composition_source ~filename ~source =

@@ -670,6 +670,22 @@ let test_private_accounting_composition () =
 let test_transfer_composition () =
   let path = "test/midnight_family/fixtures/map_transfer.karda" in
   let source = read path in
+  let public_status text =
+    let temp = Filename.temp_file "karda-transfer-route" ".karda" in
+    Fun.protect ~finally:(fun () -> Sys.remove temp) (fun () ->
+      let channel = open_out_bin temp in output_string channel text; close_out channel;
+      with_map_flag "1" (fun () ->
+        Cabol_midnight_frontend.Frontend_cli.run
+          ~composition_source:{ claims_source=K.claims_composition_source;
+            check_source=K.check_composition_source }
+          ~map_source:{ claims_source=K.claims_source; check_source=K.check_source }
+          ~privacy_source:{ claims_source=Cabol_karda.Midnight_privacy_check.claims_source;
+            check_source=Cabol_karda.Midnight_privacy_check.check_source }
+          ~check_source:BF.check_source ["check"; temp])) in
+  let public_reject label text =
+    let status = public_status text in
+    if status = 0 then fail (label ^ " passed the public Karda CLI route") in
+  assert_true (public_status source = 0) "valid C4 failed the public Karda CLI route";
   let checked = checked_of path source in
   let contract = M.contract checked in
   assert_true (List.length contract.M.entries = 3) "C4 must retain seed, transfer, and read entries";
@@ -685,6 +701,21 @@ let test_transfer_composition () =
          "C4 guard, ordered transfer, and return must use declared arguments"
    | _ -> fail "C4 did not lower to one typed transfer followed by target read");
   let expect_reject label bad = if not (rejected path bad) then fail (label ^ " was accepted") in
+  let wrong_module = replace_once source "transferEntry:MidnightV1.mapEntry"
+    "transferEntry:Other.mapEntry" in
+  expect_reject "non-Midnight mapEntry module" wrong_module;
+  public_reject "non-Midnight mapEntry module" wrong_module;
+  let duplicate_lambda = source
+    |> fun s -> replace_once s "readBalance:{" "seedAccount:{"
+    |> fun s -> replace_once s "[`read;readBalance;" "[`read;seedAccount;" in
+  expect_reject "duplicate lambda resolution" duplicate_lambda;
+  public_reject "duplicate lambda resolution" duplicate_lambda;
+  let shadow_marker = replace_once source "MAP-XFER-001" "witnessCallback is not involved" in
+  assert_true (not (K.claims_composition_source ~filename:path ~source:shadow_marker))
+    "callback-like guard text must not select C3 composition";
+  ignore (checked_of path shadow_marker);
+  assert_true (public_status shadow_marker = 0)
+    "callback-like guard text incorrectly selected C3 on the public route";
   expect_reject "wrong C4 amount" (replace_once source
     "disclosedCredit[`balances;targetKey;amount]"
     "disclosedCredit[`balances;targetKey;sourceKey]");
@@ -717,6 +748,7 @@ let test_transfer_composition () =
     "sourceDebit:MidnightV1.disclosedDebit" "amount:MidnightV1.disclosedDebit");
   let cross_path = "test/midnight_family/fixtures/map_cross_cell_transfer.karda" in
   let cross_source = read cross_path in
+  assert_true (public_status cross_source = 0) "valid C5 failed the public Karda CLI route";
   let cross_checked = checked_of cross_path cross_source in
   let cross = M.contract cross_checked in
   assert_true (List.length cross.M.additional_maps = 1) "C5 must retain both maps";
