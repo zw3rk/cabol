@@ -212,7 +212,8 @@ try {
   const directContract = new loaded.module.Contract({});
   const directContext = compactRuntime.createCircuitContext(address,
     new Uint8Array(32), compactRuntime.ContractState.deserialize(state.serialize()).data, {});
-  const view = () => [...loaded.module.ledger(directContext.currentQueryContext.state).balances]
+  const view = () => [...loaded.module.ledger(directContext.currentQueryContext.state)[
+    cellRow.compactName]]
     .map(([key, value]) => [Buffer.from(key).toString('hex'), value.toString()])
     .sort(([left], [right]) => left.localeCompare(right));
   const beforeDirect = JSON.stringify(view());
@@ -229,7 +230,7 @@ try {
   let directRefused = false;
   try {
     try {
-      directContract.circuits.transfer(directContext,
+      directContract.circuits[selected.transfer.compactName](directContext,
         Uint8Array.from(Buffer.from(keys.source, 'hex')),
         Uint8Array.from(Buffer.from(keys.wideTarget, 'hex')), 1n);
     } catch (error) {

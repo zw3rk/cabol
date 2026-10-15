@@ -39,7 +39,8 @@ try {
       path.resolve(validatedBundle.root) !== bundle) fail('validated-bundle-or-private-directory');
   const { entries, keys, cells } = mapping;
   const roles = ['initializeSource', 'initializeTarget', 'transfer', 'readSource', 'readTarget'];
-  if (!entries || !keys || cells?.source !== 'BALANCES' || cells?.target !== 'RESERVES' ||
+  if (!entries || !keys || typeof cells?.source !== 'string' || !cells.source ||
+      typeof cells?.target !== 'string' || !cells.target || cells.source === cells.target ||
       !roles.every((role) => typeof entries[role] === 'string') ||
       !['primary', 'absent', 'wide', 'full'].every((role) =>
         typeof keys[role] === 'string' && /^[0-9a-f]{64}$/.test(keys[role])) ||
@@ -69,9 +70,13 @@ try {
       capability.circuits?.length !== 5) fail('C5-derived-capability');
   const cellRows = [selectedRow(loaded.abi.storage, cells.source),
     selectedRow(loaded.abi.storage, cells.target)];
+  const mappedCells = loaded.abi.storage.filter((row) => row.storage === 'ledger' &&
+    row.compactType === 'Map<Bytes<32>, Uint<64>>');
   if (cellRows.some((row) => row.storage !== 'ledger' ||
       row.compactType !== 'Map<Bytes<32>, Uint<64>>') ||
-      cellRows[0].compactName === cellRows[1].compactName) fail('C5-cell-mapping');
+      cellRows[0].compactName === cellRows[1].compactName || mappedCells.length !== 2 ||
+      !isDeepStrictEqual(mappedCells.map((row) => row.compactName),
+        cellRows.map((row) => row.compactName))) fail('C5-cell-mapping');
   const selected = Object.fromEntries(Object.entries(entries).map(([role, name]) => {
     const row = selectedRow(loaded.abi.entries, name);
     const shape = capability.circuits.find((item) => item.compactName === row.compactName)?.queryShape;
@@ -211,9 +216,8 @@ try {
   const directContract = new loaded.module.Contract({});
   const directContext = compactRuntime.createCircuitContext(address,
     new Uint8Array(32), compactRuntime.ContractState.deserialize(state.serialize()).data, {});
-  const view = () => [cells.source, cells.target].map((cellName) =>
-    [...loaded.module.ledger(directContext.currentQueryContext.state)[
-      selectedRow(cellRows, cellName).compactName]]
+  const view = () => cellRows.map((row) =>
+    [...loaded.module.ledger(directContext.currentQueryContext.state)[row.compactName]]
       .map(([key, value]) => [Buffer.from(key).toString('hex'), value.toString()])
       .sort(([left], [right]) => left.localeCompare(right)));
   const beforeDirect = JSON.stringify(view());
