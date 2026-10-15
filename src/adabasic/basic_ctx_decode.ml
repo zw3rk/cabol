@@ -230,14 +230,29 @@ let project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body =
                               in
                               match purpose with
                               | None | Some Core.Any -> body decoded
-                              | Some _ ->
+                              | Some named ->
                                   with_unconstr ~policy ~ledger:true supply
                                     span scriptinfo (fun si_pair ->
-                                      with_snd supply span si_pair
-                                        (fun si_fields ->
-                                          body
-                                            { decoded with
-                                              si_fields = Some si_fields })))))))))
+                                      let after si_fields =
+                                        body
+                                          { decoded with
+                                            si_fields = Some si_fields }
+                                      in
+                                      if
+                                        not
+                                          (Policy.class_on policy
+                                             Policy.Purpose)
+                                      then with_snd supply span si_pair after
+                                      else
+                                        let tag, _ =
+                                          purpose_tag_arity named
+                                        in
+                                        with_fst supply span si_pair
+                                          (fun si_tag ->
+                                            check_tag supply span si_tag tag
+                                              "AdaBasic wrong script purpose"
+                                              (with_snd supply span si_pair
+                                                 after))))))))))
 
 (* Decode the ScriptContext triple and, for a named purpose, check the
    purpose tag and exact arity once. R2 decodes with no purpose check.

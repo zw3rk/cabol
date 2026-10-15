@@ -328,8 +328,19 @@ let with_scriptinfo b ~scriptinfo_d ~tag ~arity ~reject
   let purpose = class_on b Cabol_common.Check_policy.Purpose in
   if ledger && purpose then
     expect_constr_exact b ~d:scriptinfo_d ~tag ~arity ~reject k
-  else if not ledger then
+  else if (not ledger) && (not purpose) then
     un_constr b ~scrut:scriptinfo_d (fun _tag fields -> k fields)
+  else if not ledger then
+    (* Ledger-context off, purpose on: the purpose tag test stays; the
+       kind and arity shape checks go. *)
+    un_constr b ~scrut:scriptinfo_d (fun tag_var fields ->
+        let eq_k = fresh b "sit" in
+        let ok = fresh b "siok" in
+        C.TLetCont
+          ( eq_k,
+            [ ok ],
+            C.TIf (v b ok, k fields, reject),
+            C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k) ))
   else
     expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0 ~reject (fun () ->
         un_constr b ~scrut:scriptinfo_d (fun _tag fields ->

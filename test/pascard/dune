@@ -918,6 +918,18 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Guard-flags evaluator regressions: every verdict is pluc on compiled bytes.
+(test
+ (name test_guard_flags_eval)
+ (modules test_guard_flags_eval)
+ (libraries cabol.pascard cabol.common cabol.backend unix ounit2)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; -O LEVEL / --no-optimize on `pascard compile` (CLI option test).
 (test
  (name test_optflag_cli)
