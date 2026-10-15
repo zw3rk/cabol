@@ -1,0 +1,30 @@
+{
+  "format": "cabol-midnight-native-verifier-build",
+  "version": 1,
+  "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+  "upstreamLockSha256": "48ea101a9e7e7b1f4733d642eb2caaae0be0b80bd5e470c1f3e466357643fba2",
+  "resolvedLockSha256": "fd1aa68f558ae5c65f366089a560b0e02997365074c02bb386c154b5fbc9c9ec",
+  "templateSha256": "6512aa6ec9e2951706c205ea5ade06e947cb742373e781bc8395d5a037ec599f",
+  "sourceSha256": "232bfdd9554532bb8b671224f0cfeafbca889b6068c9e46e260c61dad60ba159",
+  "ledgerFeatures": [
+    "proof-verifying"
+  ],
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "cargo": "cargo 1.95.0 (f2d3ce0bd 2026-03-21)",
+  "host": "rustc 1.95.0 (59807616e 2026-04-14)\nbinary: rustc\ncommit-hash: 59807616e1fa2540724bfbac14d7976d7e4a3860\ncommit-date: 2026-04-14\nhost: aarch64-apple-darwin\nrelease: 1.95.0\nLLVM version: 22.1.2",
+  "executedArgv": [
+    "cargo",
+    "build",
+    "--locked",
+    "--offline",
+    "-p",
+    "cabol-midnight-native-verifier",
+    "--manifest-path",
+    "/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015/build/midnight-native-verifier/package/Cargo.toml",
+    "--target-dir",
+    "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target"
+  ],
+  "exitCode": 0,
+  "binarySha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+  "binaryPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier"
+}
