@@ -130,7 +130,7 @@ def main() -> int:
             or provenance.get('map', {}).get('frontend') != 'cabol'):
         raise RuntimeError('compiled ABI does not preserve the CABOL map/privacy provenance')
     protected_entries = provenance.get('protectedMapEntries')
-    if protected_entries != [mapping['entries']['debit'].lower()]:
+    if protected_entries != [MAP['entries']['debit'].lower()]:
         raise RuntimeError('compiled ABI does not mark the mapped debit entry as protected')
     privacy_declarations = provenance.get('privacyDeclarations')
     if not isinstance(privacy_declarations, list) or not privacy_declarations:
@@ -143,7 +143,7 @@ def main() -> int:
         declaration_ids.add(identity['ordinal'])
     privacy_entries = provenance.get('privacyEntries')
     if (not isinstance(privacy_entries, list) or len(privacy_entries) != 1
-            or privacy_entries[0].get('name') != mapping['entries']['debit']):
+            or privacy_entries[0].get('name') != MAP['entries']['debit']):
         raise RuntimeError('compiled ABI lacks the protected debit privacy entry')
     privacy_entry = privacy_entries[0]
     privacy_entry_id = privacy_entry.get('id', {})

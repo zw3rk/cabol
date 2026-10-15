@@ -33,10 +33,10 @@ try {
   assert.equal(checked.format, 'cabol-midnight-validated-bundle');
   assert.equal(path.resolve(checked.root), bundle);
   const { loadCheckedContract } = await runtime('loader.mjs');
-  const { checkedCall, compileContract } = await runtime('call.mjs');
+  const { checkedCall, compileContract, mapAbsencePreparationContext } = await runtime('call.mjs');
   const { prepareWitnesses } = await runtime('witnesses.mjs');
   const { createSdkProviders } = await runtime('wallet.mjs');
-  const { loadProfile, sdkNetworkId } = await runtime('config.mjs');
+  const { loadProfile, sdkNetworkId, localTransactionError, RuntimeError } = await runtime('config.mjs');
   const { verifyNativeTransaction } = await runtime('native-verification.mjs');
   const loaded = await loadCheckedContract({ validatedBundle: checked });
   assert.equal(loaded.packageDigest, checked.packageDigest);
@@ -57,8 +57,8 @@ try {
   assert.equal(shape(init), 'insert-present-read');
   assert.equal(shape(debit), 'guarded-debit-present-read');
   assert.equal(shape(read), 'present-read');
-  assert.equal(abi.declarationAbi.witnessCallbacks.length, 1);
-  const callback = abi.declarationAbi.witnessCallbacks[0];
+  assert.equal(abi.witnessCallbacks.length, 1);
+  const callback = abi.witnessCallbacks[0];
   assert.equal(callback.arguments.length, 0);
   const profile = await loadProfile({ stateDirectory: privateDir, profilePath: path.resolve(profileArg), requireWallet: false });
   assert.equal(path.resolve(profile.nativeVerifier?.path ?? ''), path.resolve(verifierArg),
@@ -82,7 +82,6 @@ try {
     assert.equal(metadata.version, expected, `pinned SDK version ${name}`);
     return [name, metadata.version];
   }));
-  const { CompactError } = compact;
   const domain = new TextEncoder().encode('bboard:pk:');
   const byte10 = new compact.CompactTypeBytes(10), byte32 = new compact.CompactTypeBytes(32);
   const pairType = {
@@ -121,7 +120,6 @@ try {
   const realProveTx = providers.proofProvider.proveTx.bind(providers.proofProvider);
   providers.proofProvider.proveTx = (...args) => { proofProviderCalls++; return realProveTx(...args); };
   let nativeVerifiedCalls = 0;
-  const { ContractRuntimeError } = await import('@midnight-ntwrk/compact-js/effect/ContractRuntimeError');
   const keyArg = { kind: 'bytes', hex: Buffer.from(key).toString('hex') };
   const wrongKeyArg = { kind: 'bytes', hex: Buffer.from(wrongKey).toString('hex') };
   const makeCall = (e, amount, witness) => checkedCall({ loaded, entrypoint: e.sourceName,
@@ -131,10 +129,12 @@ try {
     const proofCallsBefore = proofProviderCalls;
     let rejection;
     try { await operation(); } catch (error) { rejection = error; }
-    const compactFailure = rejection instanceof CompactError ? rejection :
-      rejection instanceof Error && rejection.cause instanceof ContractRuntimeError ? rejection.cause.cause : null;
-    assert(compactFailure instanceof CompactError && compactFailure.message.startsWith('failed assert: '),
-      `${label} must be a genuine SDK contract assertion during preparation`);
+    const absenceContext = label.startsWith('missing-key-') || label === 'missing-authorized-key'
+      ? mapAbsencePreparationContext({ loaded, entry: debit }) : null;
+    const classified = await localTransactionError(rejection, { preparing: true,
+      preparationErrorContext: absenceContext });
+    assert(classified instanceof RuntimeError && classified.code === 'MIDNIGHT-PRODUCT-REJECT',
+      `${label} must be a genuine SDK refusal during preparation; observed ${String(rejection?.name)}: ${String(rejection?.message).slice(0, 180)}; cause=${String(rejection?.cause?.name)}:${String(rejection?.cause?.message).slice(0, 180)}; rootCause=${String(rejection?.cause?.cause?.name)}:${String(rejection?.cause?.cause?.message).slice(0, 180)}; context=${JSON.stringify(absenceContext)}`);
     assert.equal(proofProviderCalls, proofCallsBefore, `${label} must refuse before invoking the proof provider`);
     assert(snapshot().equals(before), `${label} must preserve complete ledger bytes`);
   };
@@ -222,7 +222,8 @@ try {
   hook.deregister();
 } catch (error) {
   const code = typeof error?.code === 'string' && /^[a-z][a-z0-9-]{0,80}$/.test(error.code) ? error.code : 'scenario-failed';
-  process.stderr.write(JSON.stringify({ format: 'cabol-midnight-map-private-sdk-cycle-error', stage, code }) + '\n');
+  process.stderr.write(JSON.stringify({ format: 'cabol-midnight-map-private-sdk-cycle-error', stage, code,
+    errorType: String(error?.name ?? 'Error'), message: String(error?.message ?? '').slice(0, 1000) }) + '\n');
   process.exitCode = 1;
   hook.deregister();
 }
