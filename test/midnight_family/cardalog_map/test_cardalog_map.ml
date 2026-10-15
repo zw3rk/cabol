@@ -18,6 +18,7 @@ let map_fixture = "test/midnight_family/fixtures/map_balance.clog"
 let accounting_fixture = "test/midnight_family/fixtures/map_accounting.clog"
 let boolean_fixture = "test/midnight_family/fixtures/boolean_transition.clog"
 let privacy_fixture = "test/midnight_family/fixtures/privacy_bulletin_board.clog"
+let private_accounting_fixture = "test/midnight_family/fixtures/map_private_accounting.clog"
 let filename = "map_balance.clog"
 
 let source () = read_file map_fixture
@@ -668,7 +669,9 @@ let test_cli_check_routes_map () =
     }
   in
   let run args =
-    F.run ~map_source:(cli_sources ()) ~privacy_source:privacy
+    F.run ~composition_source:{ F.claims_source = K.claims_composition_source;
+                                check_source = K.check_composition_source }
+      ~map_source:(cli_sources ()) ~privacy_source:privacy
       ~check_source:B.check_source args
   in
   assert_true
@@ -677,6 +680,8 @@ let test_cli_check_routes_map () =
   assert_true
     (run [ "check"; boolean_fixture ] = 0)
     "public CLI check did not preserve the Boolean route";
+  assert_true (run ["check"; private_accounting_fixture] = 0)
+    "public CLI check did not route map/privacy composition through native preparation";
   let bad =
     replace_once (source ()) ":- target(midnight_zkir_v1)."
       ":- target(midnight_zkir_v2)."
@@ -692,6 +697,28 @@ let test_cli_check_routes_map () =
     (status = 2)
     "a claimed-but-bad map source did not fail closed instead of falling back"
 
+let test_private_accounting_composition () =
+  let source = read_file private_accounting_fixture in
+  assert_true (K.claims_composition_source ~filename:private_accounting_fixture ~source)
+    "the composed map/privacy source was not selected";
+  let checked = match K.check_composition_source ~filename:private_accounting_fixture ~source with
+    | Ok checked -> checked
+    | Error errors -> fail ("expected checked composition, got: " ^
+        String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ": " ^ d.C.message) errors)) in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["debit"])
+    "composition should protect exactly the debit entry";
+  let rejected label source = match K.check_composition_source ~filename:private_accounting_fixture ~source with
+    | Ok _ -> fail (label ^ " was accepted") | Error _ -> () in
+  rejected "extra second guard" (replace_once source
+    ":- require_after_success(debit/2, equal(local(derived_key), argument(1)), \"NOT THE ACCOUNT OWNER\")."
+    ":- require_after_success(debit/2, equal(local(derived_key), argument(1)), \"NOT THE ACCOUNT OWNER\").\n:- require_after_success(debit/2, equal(local(derived_key), argument(1)), \"LATE\").");
+  rejected "privacy statement in read entry" (replace_once source
+    ":- predicate(read_balance/1)."
+    ":- entry_local(read_balance/1, stray, bytes32, witness('GET-LOCAL-WITNESS')).\n:- predicate(read_balance/1).");
+  rejected "privacy statement in initialize entry" (replace_once source
+    ":- predicate(initialize/2)."
+    ":- entry_local(initialize/2, stray, bytes32, witness('GET-LOCAL-WITNESS')).\n:- predicate(initialize/2).")
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_claims ();
@@ -706,6 +733,7 @@ let () =
   test_rejections ();
   test_original_spans ();
   test_cli_check_routes_map ();
+  test_private_accounting_composition ();
   print_endline
     "CardaLog Midnight map source: claims, admission, scoped names, \
      prepare_map eligibility, renamed/readonly/repeated shapes, dedup, \

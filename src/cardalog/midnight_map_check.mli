@@ -75,3 +75,8 @@ val check_source :
 val claims_source : filename:string -> source:string -> bool
 (** Lexical map grammar identification; see
     {!Midnight_map_syntax.claims_source}. *)
+
+val claims_composition_source : filename:string -> source:string -> bool
+val check_composition_source : filename:string -> source:string ->
+  (Cabol_midnight.Map_privacy_input.checked,
+   Cabol_midnight.Checked_input.diagnostic list) Stdlib.result

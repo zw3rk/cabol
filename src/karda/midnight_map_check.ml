@@ -574,3 +574,185 @@ let check_source ~filename ~source =
                      { M.code = "KARDA-MIDNIGHT-MAP-OUTSIDE-SUBSET";
                        message = "Karda source is outside the supported Midnight map subset";
                        span } ])
+
+(* C3 parses the full source with the richer located privacy grammar, then
+   admits only the one privacy prelude attached to a map debit.  The map
+   projection below is constructed only after validating every statement;
+   no source effect is discarded to make an otherwise invalid entry pass. *)
+let claims_composition_source ~filename ~source =
+  Midnight_privacy_syntax.claims_source ~filename ~source
+  && Midnight_map_syntax.claims_source ~filename ~source
+
+let check_composition_source ~filename ~source =
+  let module P = Midnight_privacy_syntax in
+  let module PI = Cabol_midnight.Privacy_input in
+  let module MPI = Cabol_midnight.Map_privacy_input in
+  let module MI = Cabol_midnight.Map_input in
+  let module CI = Cabol_midnight.Checked_input in
+  let checked_span (s : P.span) : CI.span = {
+    CI.filename = s.filename; line_start = s.line_start; col_start = s.col_start;
+    line_end = s.line_end; col_end = s.col_end } in
+  let pspan (s : P.span) : PI.span = {
+    PI.filename = s.filename; line_start = s.line_start; col_start = s.col_start;
+    line_end = s.line_end; col_end = s.col_end } in
+  let sspan (s : P.span) : S.span = {
+    S.filename = s.filename; line_start = s.line_start; col_start = s.col_start;
+    line_end = s.line_end; col_end = s.col_end } in
+  let diagnostic span code message =
+    Error [{ CI.code; message; span = checked_span span }]
+  in
+  let exception Refusal of P.span * string * string in
+  match P.parse ~filename source with
+  | Error (d :: _) -> Error [{ CI.code = d.code; message = d.message; span = checked_span d.span }]
+  | Error [] -> Error []
+  | Ok program ->
+    let rec map_expr = function
+      | P.Int (n, s) -> S.Int (string_of_int n, sspan s)
+      | P.Backtick (n, s) -> S.Backtick (n, sspan s)
+      | P.Name (n, s) -> S.Name (n, sspan s)
+      | P.Apply a -> S.Apply { module_name = a.module_name; combinator = a.combinator;
+                               args = List.map map_expr a.args; span = sspan a.span }
+      | P.Bool (_, s) | P.String (_, s) | P.And (_, _, s) | P.Or (_, _, s)
+      | P.Equal (_, _, s) | P.Not_equal (_, _, s) ->
+          raise (Refusal (s, "KARDA-C3-MAP-EXPRESSION", "Unsupported expression in a map declaration or operation"))
+    in
+    let map_declarations = List.filter_map (fun (d : P.top_declaration) ->
+      if List.mem d.combinator ["ledgerMap"; "mapEntry"] then
+            Some ({ S.name = d.name; name_span = sspan d.name_span; module_name = d.module_name;
+                    combinator = d.combinator; args = List.map map_expr d.args; span = sspan d.span } : S.top_declaration)
+      else None) program.declarations in
+    let map_lambdas = List.map (fun (l : P.lambda) ->
+      let statements = List.filter_map (function
+        | P.Bind b ->
+            (match b.value with
+             | P.Apply { combinator = ("disclosedInsert" | "disclosedCredit" | "disclosedDebit"); _ } ->
+                 Some ({ S.name = b.name; name_span = sspan b.name_span; value = map_expr b.value;
+                         span = sspan b.span } : S.binding)
+             | _ -> None)
+        | P.Require _ -> None) l.statements in
+      ({ S.name = l.name; name_span = sspan l.name_span;
+         parameters = List.map (fun (n, at) -> n, sspan at) l.parameters;
+         statements; tail = map_expr l.tail; span = sspan l.span } : S.lambda)) program.lambdas in
+    let map_program : S.program = {
+      filename = program.filename; import_symbol = program.import_symbol;
+      import_span = sspan program.import_span; declarations = map_declarations;
+      lambdas = map_lambdas;
+      exports = List.map (fun (e : P.export_decl) ->
+        ({ S.symbol = e.symbol; symbol_span = sspan e.symbol_span; entry_name = e.entry_name;
+           entry_span = sspan e.entry_span; span = sspan e.span } : S.export_decl)) program.exports;
+      span = sspan program.span } in
+    (try
+      match check map_program with
+      | Invalid ds -> Error (List.map to_common_diagnostic ds)
+      | Outside_subset -> diagnostic program.span "KARDA-C3-MAP" "Source is outside the Karda map composition subset"
+      | Checked map_checked ->
+        let map_contract = MI.contract map_checked in
+        let private_top = List.filter (fun (d : P.top_declaration) ->
+          d.combinator = "bytes10" || d.combinator = "witnessCallback32") program.declarations in
+        let private_lambdas = List.filter (fun (l : P.lambda) ->
+          List.exists (function P.Require _ -> true | P.Bind b ->
+            (match b.value with P.Apply { combinator = "fetchWitness" | "persistentHash"; _ } -> true | _ -> false)
+          ) l.statements) program.lambdas in
+        let fail_at span code msg = raise (Refusal (span, code, msg)) in
+        (* Existing C3 admits exactly one guarded RMW. *)
+        let rmw = List.filter (fun (e : MI.entry) -> match e.MI.effects with
+          | [MI.Adjust_disclosed { operation = MI.Debit; _ }; MI.Return_uint64 _] -> true
+          | _ -> false) map_contract.entries in
+        let unprotected_ok (l : P.lambda) =
+          List.for_all (function
+            | P.Require _ -> false
+            | P.Bind b ->
+                (match b.value with
+                 | P.Apply { module_name = "MidnightV1";
+                             combinator = ("disclosedInsert" | "disclosedCredit" | "disclosedDebit"); _ } -> true
+                 | _ -> false)) l.statements in
+        if List.length program.declarations <> List.length map_declarations + 2
+           || List.length private_top <> 2 || List.length private_lambdas <> 1 || List.length rmw <> 1 then
+          fail_at program.span "KARDA-C3-SHAPE" "Composition requires one domain, one witness callback, and one guarded debit entry";
+        let guarded = List.hd private_lambdas in
+        if not (List.for_all (fun (l : P.lambda) -> l.name = guarded.name || unprotected_ok l) program.lambdas) then
+          fail_at program.span "KARDA-C3-EXTRA-PRELUDE" "Privacy statements are allowed only in the protected debit entry";
+        let map_entry = List.hd rmw in
+        if map_entry.MI.name <> guarded.name then
+          fail_at guarded.span "KARDA-C3-ENTRY" "The witness guard and map debit must use the same entry name";
+        (match guarded.statements with
+         | [P.Bind fetch; P.Bind hash; P.Require req; P.Bind action] ->
+           let action_name = match action.value with
+             | P.Apply { module_name = "MidnightV1"; combinator = "disclosedDebit"; args = [_; P.Name (k, _); P.Name (amount, _)]; _ } -> k, amount
+             | _ -> fail_at action.span "KARDA-C3-ACTION" "Protected entry must end its prelude with one disclosedDebit action" in
+           let check_apply span value expected arity = match value with
+             | P.Apply { module_name = "MidnightV1"; combinator; args; _ }
+               when combinator = expected && List.length args = arity -> args
+             | _ -> fail_at span "KARDA-C3-PRELUDE" ("Expected " ^ expected) in
+           let fetch_args = check_apply fetch.span fetch.value "fetchWitness" 1 in
+           let hash_args = check_apply hash.span hash.value "persistentHash" 2 in
+           let callback = match fetch_args with [P.Backtick (n, _)] -> n | _ -> fail_at fetch.span "KARDA-C3-CALLBACK" "fetchWitness must use the declared callback" in
+           let domain, secret = match hash_args with [P.Backtick (d, _); P.Name (s, _)] -> d, s | _ -> fail_at hash.span "KARDA-C3-HASH" "Hash must use the domain and fetched witness" in
+           let derived = hash.name and secret_decl = fetch.name in
+           if secret <> secret_decl then
+             fail_at hash.span "KARDA-C3-HASH" "The hash must consume the fetched witness local";
+           let key_span = match req.condition with
+            | P.Equal (P.Name (d, _), P.Name (k, at), _) when d = derived ->
+                let map_key_name, _ = action_name in
+                if k <> map_key_name then fail_at req.span "KARDA-C3-GUARD" "Guard must compare the derived key with the map key argument";
+                at
+            | _ -> fail_at req.span "KARDA-C3-GUARD" "Guard must require derived key equality with the public map key" in
+           if snd action_name <> (match List.nth guarded.parameters 1 with n, _ -> n) then
+             fail_at action.span "KARDA-C3-ACTION" "Debit amount must be the second public entry argument";
+           let domain_decl = match private_top with
+             | [d; _] when d.combinator = "bytes10" -> d
+             | [_; d] when d.combinator = "bytes10" -> d
+             | _ -> fail_at program.span "KARDA-C3-DOMAIN" "One fixed bytes10 domain is required" in
+           let callback_decl = List.find (fun (d : P.top_declaration) -> d.combinator = "witnessCallback32") private_top in
+           let domain_value = match domain_decl.module_name, domain_decl.args with
+             | "MidnightV1", [P.String ("bboard:pk:", _)] -> ()
+             | _ -> fail_at domain_decl.span "KARDA-C3-DOMAIN" "Domain must be MidnightV1.bytes10[\"bboard:pk:\"]" in
+           ignore domain_value;
+           if callback_decl.module_name <> "MidnightV1" || callback_decl.args <> []
+              || callback <> callback_decl.name || domain <> domain_decl.name then
+             fail_at guarded.span "KARDA-C3-PRELUDE" "Witness/hash bindings must use the declared callback and domain";
+           let map_key = match map_entry.MI.arguments with id :: _ ->
+             List.find (fun (d : MI.declaration) -> d.MI.id = id) map_contract.declarations
+             | [] -> fail_at guarded.span "KARDA-C3-KEY" "Map debit needs a public key" in
+           let ptype width = PI.Bytes { width; policy = PI.Exact } in
+           let max_ord =
+             let decl_ordinals = List.map (fun (d : MI.declaration) -> d.MI.id.MI.ordinal) map_contract.declarations in
+             let entry_ordinals = List.map (fun (e : MI.entry) -> e.MI.id.MI.ordinal) map_contract.entries in
+             List.fold_left max (-1) (decl_ordinals @ entry_ordinals) in
+           let id n : PI.declaration_id = { frontend = "karda"; ordinal = max_ord + n } in
+           let domain_id = id 1 and secret_id = id 2 and derived_id = id 3 and entry_id = id 4 in
+           let key_id : PI.declaration_id = { frontend = map_key.MI.id.MI.frontend; ordinal = map_key.MI.id.MI.ordinal } in
+           let key_decl : PI.declaration = { id = key_id; name = map_key.MI.name; value_type = ptype 32;
+             storage = PI.Public_argument; initial_value = PI.Absent; span = { PI.filename = map_key.MI.span.MI.filename;
+               line_start = map_key.MI.span.MI.line_start; col_start = map_key.MI.span.MI.col_start;
+               line_end = map_key.MI.span.MI.line_end; col_end = map_key.MI.span.MI.col_end } } in
+           let decls : PI.declaration list = [
+             { id = domain_id; name = domain_decl.name; value_type = ptype 10; storage = PI.Local;
+               initial_value = PI.Bytes_lit "bboard:pk:"; span = pspan domain_decl.span };
+             { id = secret_id; name = secret_decl; value_type = ptype 32; storage = PI.Witness;
+               initial_value = PI.Absent; span = pspan fetch.span };
+             { id = derived_id; name = derived; value_type = ptype 32; storage = PI.Local;
+               initial_value = PI.Absent; span = pspan hash.span }; key_decl ] in
+           let reference id span = PI.Reference (id, pspan span) in
+           let contract_name =
+             let base = Filename.basename filename in
+             try Filename.chop_extension base with Invalid_argument _ -> base in
+           let privacy : PI.contract = { frontend = "karda"; name = contract_name;
+             target = PI.Midnight_zkir_v1; declarations = decls;
+             entries = [{ id = entry_id; name = guarded.name; arguments = [key_id]; result_type = PI.Unit;
+               span = pspan guarded.span; effects = [
+                 PI.Fetch_witness { callback = "GET-LOCAL-WITNESS"; target = secret_id; span = pspan fetch.span };
+                 PI.Assign_local { target = derived_id; value = PI.Hash { args = [reference domain_id domain_decl.span; reference secret_id fetch.span]; span = pspan hash.span }; span = pspan hash.span };
+                 PI.If { condition = PI.Not (PI.Equal (reference derived_id req.span, reference key_id key_span, pspan req.span), pspan req.span);
+                   then_body = [PI.Reject { code = req.code; message = "Map key does not match the private account"; span = pspan req.span }]; else_body = []; span = pspan req.span }
+               ] }]; span = pspan program.span } in
+           (match MPI.check { privacy; map = map_contract } with
+            | Ok checked -> Ok checked
+            | Error ds -> Error (List.map (fun (d : MPI.diagnostic) ->
+                { CI.code = d.code; message = d.message; span = { CI.filename = d.span.PI.filename;
+                  line_start = d.span.PI.line_start; col_start = d.span.PI.col_start;
+                  line_end = d.span.PI.line_end; col_end = d.span.PI.col_end } }) ds))
+         | _ -> fail_at guarded.span "KARDA-C3-PRELUDE-ORDER" "Require exactly witness fetch, persistent hash, key guard, and one map debit action in that order")
+    with
+    | Refusal (span, code, message) -> diagnostic span code message
+    | Failure message -> diagnostic program.span "KARDA-C3-SHAPE" message)

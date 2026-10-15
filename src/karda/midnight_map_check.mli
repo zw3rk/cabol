@@ -42,3 +42,8 @@ val check_source :
 (** Parse and check a map source. A claimed map source never falls back
     to Boolean or privacy admission: every refusal, including
     [Outside_subset], surfaces as a map diagnostic. *)
+
+val claims_composition_source : filename:string -> source:string -> bool
+val check_composition_source : filename:string -> source:string ->
+  (Cabol_midnight.Map_privacy_input.checked,
+   Cabol_midnight.Checked_input.diagnostic list) Stdlib.result

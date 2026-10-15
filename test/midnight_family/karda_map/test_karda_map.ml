@@ -10,6 +10,7 @@ let assert_true condition message = if not condition then fail message
 
 let fixture_path = "test/midnight_family/fixtures/map_balance.karda"
 let accounting_path = "test/midnight_family/fixtures/map_accounting.karda"
+let private_accounting_path = "test/midnight_family/fixtures/map_private_accounting.karda"
 let boolean_path = "test/midnight_family/karda/boolean_transition.karda"
 let privacy_path = "test/midnight_family/fixtures/privacy_bulletin_board.karda"
 
@@ -421,7 +422,7 @@ let test_cli_never_falls_back () =
     output_string channel source;
     close_out channel;
     let boolean_called = ref false and map_called = ref false in
-    let map_source = {
+    let map_source : Cabol_midnight_frontend.Frontend_cli.map_source = {
       Cabol_midnight_frontend.Frontend_cli.claims_source =
         K.claims_source;
       check_source = (fun ~filename ~source ->
@@ -471,7 +472,7 @@ let test_renamed_boolean_stays_boolean () =
     output_string channel renamed;
     close_out channel;
     let map_claims = ref 0 in
-    let map_source = {
+    let map_source : Cabol_midnight_frontend.Frontend_cli.map_source = {
       Cabol_midnight_frontend.Frontend_cli.claims_source =
         (fun ~filename ~source ->
           let claimed = K.claims_source ~filename ~source in
@@ -618,6 +619,39 @@ let test_accounting_adjustments () =
       "disclosedCredit[`balances;v;k]" in
   rejected_with "KARDA-MIDNIGHT-MAP-KEY" accounting_path wrong_key
 
+let test_private_accounting_composition () =
+  let source = read private_accounting_path in
+  assert_true (K.claims_composition_source ~filename:private_accounting_path ~source)
+    "the composed map/privacy source was not selected";
+  let checked = match K.check_composition_source ~filename:private_accounting_path ~source with
+    | Ok checked -> checked
+    | Error errors -> fail ("expected checked composition, got: " ^
+        String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ": " ^ d.C.message) errors)) in
+  let protected = Cabol_midnight.Map_privacy_input.protected_map_entry_names checked in
+  assert_true (protected = ["debit"]) "only the debit entry should be protected";
+  let status = with_map_flag "1" (fun () ->
+    Cabol_midnight_frontend.Frontend_cli.run
+      ~composition_source:{ claims_source = K.claims_composition_source;
+        check_source = K.check_composition_source }
+      ~map_source:{ claims_source = K.claims_source; check_source = K.check_source }
+      ~privacy_source:{ claims_source = Cabol_karda.Midnight_privacy_check.claims_source;
+        check_source = Cabol_karda.Midnight_privacy_check.check_source }
+      ~check_source:BF.check_source ["check"; private_accounting_path]) in
+  assert_true (status = 0) "public Karda check did not route the composed source through map/privacy preparation";
+  let expect_reject label source =
+    match K.check_composition_source ~filename:private_accounting_path ~source with
+    | Ok _ -> fail (label ^ " was accepted")
+    | Error _ -> () in
+  expect_reject "second key guard" (replace_once source
+    "require[\"ACCOUNT-AUTH-001\";derivedKey=accountKey];"
+    "require[\"ACCOUNT-AUTH-001\";derivedKey=accountKey]; require[\"LATE\";derivedKey=accountKey];");
+  expect_reject "late key guard" (replace_once source
+    "require[\"ACCOUNT-AUTH-001\";derivedKey=accountKey];\n  debitAction:"
+    "debitAction:");
+  expect_reject "privacy statement in seed entry" (replace_once source
+    "initialize:{[k;v]\n  action:"
+    "initialize:{[k;v]\n  require[\"EXTRA\";k=k];\n  action:")
+
 let () =
   test_claims_source ();
   test_reference_contract ();
@@ -631,4 +665,5 @@ let () =
   test_renamed_boolean_stays_boolean ();
   test_multiline_effect_spans ();
   test_accounting_adjustments ();
+  test_private_accounting_composition ();
   print_endline "Karda Midnight map syntax/checker: typed ledger map and rejection controls passed"

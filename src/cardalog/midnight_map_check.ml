@@ -799,3 +799,161 @@ let check_source ~filename ~source =
       with
       | Refusal diagnostic -> Error [ diagnostic ]
       | Refusals diagnostics -> Error diagnostics)
+
+let claims_composition_source ~filename ~source =
+  claims_source ~filename ~source && Midnight_privacy_syntax.claims_source ~filename ~source
+
+let check_composition_source ~filename ~source =
+  let module PI = Cabol_midnight.Privacy_input in
+  let module MPI = Cabol_midnight.Map_privacy_input in
+  let module MI = Cabol_midnight.Map_input in
+  let module CI = Cabol_midnight.Checked_input in
+  let pspan (s : S.span) : PI.span = {
+    PI.filename = s.Syntax.start_pos.filename;
+    line_start = s.Syntax.start_pos.line; col_start = max 0 (s.Syntax.start_pos.column - 1);
+    line_end = s.Syntax.end_pos.line; col_end = max 0 (s.Syntax.end_pos.column - 1) } in
+  let cspan (s : S.span) : CI.span = {
+    CI.filename = s.Syntax.start_pos.filename;
+    line_start = s.Syntax.start_pos.line; col_start = max 0 (s.Syntax.start_pos.column - 1);
+    line_end = s.Syntax.end_pos.line; col_end = max 0 (s.Syntax.end_pos.column - 1) } in
+  let bad span code message = raise (Refusal { CI.code; message; span = cspan span }) in
+  let atom (term : S.term S.located) = match term.node with
+    | T.Atom name -> name | _ -> bad term.span "CARDALOG-C3-TERM" "Expected an atom" in
+  let integer (term : S.term S.located) = match term.node with
+    | T.Integer value -> value | _ -> bad term.span "CARDALOG-C3-TERM" "Expected an integer" in
+  let call (term : S.term S.located) name = match term.node with
+    | T.Call (fn, args) when fn.node = name -> args
+    | _ -> bad term.span "CARDALOG-C3-SHAPE" ("Expected " ^ name ^ "(...)") in
+  let indicator (directive : S.directive) = match directive.arguments with
+    | first :: _ -> (match first.node with T.Indicator (name, arity) -> name, arity
+      | _ -> bad first.span "CARDALOG-C3-ENTRY" "Expected an entry indicator")
+    | [] -> bad directive.span "CARDALOG-C3-ENTRY" "Missing entry indicator" in
+  let offset source (p : Syntax.position) =
+    let line = ref 1 and index = ref 0 in
+    while !line < p.line && !index < String.length source do
+      if source.[!index] = '\n' then incr line;
+      incr index
+    done;
+    !index + max 0 (p.column - 1)
+  in
+  let mask_directives source (nodes : S.directive list) =
+    let bytes = Bytes.of_string source in
+    List.iter (fun (d : S.directive) ->
+      let first = max 0 (offset source d.span.Syntax.start_pos)
+      and last = min (Bytes.length bytes) (offset source d.span.Syntax.end_pos) in
+      for i = first to last - 1 do if Bytes.get bytes i <> '\n' then Bytes.set bytes i ' ' done
+    ) nodes;
+    Bytes.to_string bytes
+  in
+  match S.parse ~filename source with
+  | Error e -> Error [{ CI.code = "CARDALOG-C3-SYNTAX"; message = e.message; span = cspan e.span }]
+  | Ok program ->
+    let directives = List.filter_map (fun (s : S.statement S.located) -> match s.node with T.Directive d -> Some d | _ -> None) program in
+    let private_directives = List.filter (fun (d : S.directive) -> List.mem d.name.node ["host_callback"; "entry_local"; "require_after_success"]) directives in
+    try
+      (* Validate every privacy directive and its ownership before masking
+         those exact located nodes for the existing map checker. Clauses and
+         all ordinary map directives remain byte-for-byte intact. *)
+      let pre_host = match private_directives |> List.filter (fun (d : S.directive) -> d.name.node="host_callback") with
+        | [d] -> d | d::_ -> bad d.span "CARDALOG-C3-CALLBACK" "Only one host callback is admitted"
+        | [] -> bad (match program with s::_ -> s.span | [] -> fallback_span filename) "CARDALOG-C3-CALLBACK" "Missing GET-LOCAL-WITNESS callback" in
+      (match pre_host.arguments with
+       | [{node=T.Atom "GET-LOCAL-WITNESS";_}; arity; {node=T.Atom "bytes32";_}] when Z.equal (integer arity) Z.zero -> ()
+       | _ -> bad pre_host.span "CARDALOG-C3-CALLBACK" "C3 requires zero-argument bytes32 GET-LOCAL-WITNESS");
+      let pre_locals = List.filter (fun (d : S.directive) -> d.name.node="entry_local") private_directives in
+      let pre_guard = match private_directives |> List.filter (fun (d : S.directive) -> d.name.node="require_after_success") with
+        | [d] -> d | d::_ -> bad d.span "CARDALOG-C3-GUARD" "Only one account key guard is admitted"
+        | [] -> bad pre_host.span "CARDALOG-C3-GUARD" "The debit requires one account key guard" in
+      let pre_entry, pre_arity = indicator pre_guard in
+      if not (Z.equal pre_arity (Z.of_int 2)) then bad pre_guard.span "CARDALOG-C3-ENTRY" "The protected debit takes key and amount arguments";
+      (match pre_guard.arguments with
+       | [_; _; {node=T.String _;_}] -> ()
+       | _ -> bad pre_guard.span "CARDALOG-C3-GUARD" "Guard requires one equality and a rejection message");
+      if List.length pre_locals <> 2 || List.length private_directives <> 4 then
+        bad pre_guard.span "CARDALOG-C3-LOCALS" "C3 admits exactly a witness, derived local, key guard, and enrolled callback";
+      List.iter (fun (d : S.directive) -> let name, arity = indicator d in
+        if name <> pre_entry || not (Z.equal arity pre_arity) || List.length d.arguments <> 4 then
+          bad d.span "CARDALOG-C3-LOCALS" "Privacy locals belong only to the protected entry and have a type and initializer") pre_locals;
+      let pre_witness, pre_derived = match pre_locals with [w;h] -> w,h | _ -> assert false in
+      let pre_witness_name = atom (List.nth pre_witness.arguments 1) in
+      let pre_derived_name = atom (List.nth pre_derived.arguments 1) in
+      if atom (List.nth pre_witness.arguments 2) <> "bytes32" || atom (List.nth pre_derived.arguments 2) <> "bytes32" then
+        bad pre_witness.span "CARDALOG-C3-TYPE" "Witness and derived locals must be bytes32";
+      (match call (List.nth pre_witness.arguments 3) "witness" with
+       | [{node=T.Atom "GET-LOCAL-WITNESS";_}] -> ()
+       | _ -> bad pre_witness.span "CARDALOG-C3-CALLBACK" "Witness local must use GET-LOCAL-WITNESS");
+      let pre_hash = match call (List.nth pre_derived.arguments 3) "derived" with [x] -> x | _ -> bad pre_derived.span "CARDALOG-C3-HASH" "Derived local contains one hash" in
+      let pre_domain, pre_secret = match call pre_hash "persistent_hash" with [d;s] -> d,s | _ -> bad pre_derived.span "CARDALOG-C3-HASH" "Persistent hash takes the domain and witness" in
+      (match pre_domain.node with T.String "bboard:pk:" -> () | _ -> bad pre_domain.span "CARDALOG-C3-DOMAIN" "Domain separator is bboard:pk:");
+      if atom pre_secret <> pre_witness_name then bad pre_secret.span "CARDALOG-C3-HASH" "Hash must consume the fetched witness local";
+      let pre_left, pre_right = match (List.nth pre_guard.arguments 1).node with
+        | T.Call (fn,[l;r]) when fn.node="equal" -> l,r
+        | _ -> bad pre_guard.span "CARDALOG-C3-GUARD" "Guard is equal(local(derived), argument(1))" in
+      (match call pre_left "local" with [x] when atom x = pre_derived_name -> () | _ -> bad pre_left.span "CARDALOG-C3-GUARD" "Guard must compare the derived local");
+      (match call pre_right "argument" with [x] when Z.equal (integer x) Z.one -> () | _ -> bad pre_right.span "CARDALOG-C3-GUARD" "Guard must compare against argument(1)");
+      let map_checked = match check_source ~filename ~source:(mask_directives source private_directives) with
+        | Ok checked -> checked | Error (d :: _) -> raise (Refusal d)
+        | Error [] -> bad (match program with s::_ -> s.span | [] -> fallback_span filename) "CARDALOG-C3-MAP" "Map check failed" in
+      let map = MI.contract map_checked in
+      let globals = List.filter (fun (d : S.directive) -> d.name.node = "host_callback") private_directives in
+      let host = match globals with [d] -> d | d::_ -> bad d.span "CARDALOG-C3-CALLBACK" "Only one host callback is admitted" | [] -> bad (match program with s::_ -> s.span | [] -> fallback_span filename) "CARDALOG-C3-CALLBACK" "Missing GET-LOCAL-WITNESS callback" in
+      (match host.arguments with
+       | [{node = T.Atom "GET-LOCAL-WITNESS"; _}; arity; {node = T.Atom "bytes32"; _}] when Z.equal (integer arity) Z.zero -> ()
+       | _ -> bad host.span "CARDALOG-C3-CALLBACK" "C3 requires zero-argument bytes32 GET-LOCAL-WITNESS");
+      let locals = List.filter (fun (d : S.directive) -> d.name.node = "entry_local") private_directives in
+      let guards = List.filter (fun (d : S.directive) -> d.name.node = "require_after_success") private_directives in
+      let guard = match guards with [d] -> d | d::_ -> bad d.span "CARDALOG-C3-GUARD" "Only one account key guard is admitted" | [] -> bad host.span "CARDALOG-C3-GUARD" "The debit requires one account key guard" in
+      let entry_name, arity = indicator guard in
+      if not (Z.equal arity (Z.of_int 2)) then bad guard.span "CARDALOG-C3-ENTRY" "The protected debit takes key and amount";
+      let entry = match List.find_opt (fun (e : MI.entry) -> e.MI.name = entry_name) map.entries with Some e -> e | None -> bad guard.span "CARDALOG-C3-ENTRY" "Guard must name a checked map entry" in
+      let is_debit (e : MI.entry) = match e.MI.effects with [MI.Adjust_disclosed {operation=MI.Debit;_}; MI.Return_uint64 _] -> true | _ -> false in
+      let debits = List.filter is_debit map.entries in
+      (match debits with [e] when e.MI.name = entry_name -> () | _ -> bad guard.span "CARDALOG-C3-ENTRY" "Exactly one same-named debit entry is protected");
+      if List.length locals <> 2 then bad guard.span "CARDALOG-C3-LOCALS" "The protected entry has exactly a witness and derived key local";
+      List.iter (fun d -> let n,a = indicator d in if n <> entry_name || not (Z.equal a arity) then bad d.span "CARDALOG-C3-LOCALS" "Privacy locals belong only to the protected entry") locals;
+      let witness, derived = match locals with [a;b] -> a,b | _ -> assert false in
+      let witness_name = atom (List.nth witness.arguments 1) and derived_name = atom (List.nth derived.arguments 1) in
+      if atom (List.nth witness.arguments 2) <> "bytes32" || atom (List.nth derived.arguments 2) <> "bytes32" then bad witness.span "CARDALOG-C3-TYPE" "Witness and hash locals must be bytes32";
+      (match call (List.nth witness.arguments 3) "witness" with [{node=T.Atom "GET-LOCAL-WITNESS";_}] -> () | _ -> bad witness.span "CARDALOG-C3-CALLBACK" "Witness local must use GET-LOCAL-WITNESS");
+      let hash = match call (List.nth derived.arguments 3) "derived" with [x] -> x | _ -> bad derived.span "CARDALOG-C3-HASH" "Derived local has one hash expression" in
+      let domain, secret = match call hash "persistent_hash" with [a;b] -> a,b | _ -> bad derived.span "CARDALOG-C3-HASH" "Hash takes domain and witness" in
+      (match domain.node with T.String "bboard:pk:" -> () | _ -> bad domain.span "CARDALOG-C3-DOMAIN" "Domain is the fixed bboard:pk: bytes10 value");
+      if atom secret <> witness_name then bad secret.span "CARDALOG-C3-HASH" "Hash must consume the declared witness local";
+      let left,right = match (List.nth guard.arguments 1).node with
+        | T.Call (name,[l;r]) when name.node="equal" -> l,r
+        | _ -> bad guard.span "CARDALOG-C3-GUARD" "Guard is equal(local(derived), argument(1))" in
+      (match call left "local" with [x] when atom x = derived_name -> () | _ -> bad left.span "CARDALOG-C3-GUARD" "Guard must compare the derived local");
+      (match call right "argument" with [x] when Z.equal (integer x) Z.one -> () | _ -> bad right.span "CARDALOG-C3-GUARD" "Guard compares against argument(1)");
+      let directives_for name = List.filter (fun (d : S.directive) -> d.name.node=name && (try let n,a=indicator d in n=entry_name && Z.equal a arity with _->false)) directives in
+      (match directives_for "write_after_success", directives_for "read_after_success" with
+       | [_w],[_r] -> ()
+       | _ -> bad guard.span "CARDALOG-C3-MAP-EFFECT" "The guarded entry has exactly one disclosed debit and one same-key read");
+      let maxid = List.fold_left (fun n (d : MI.declaration) -> max n d.MI.id.MI.ordinal) (-1) map.declarations in
+      let maxid = List.fold_left (fun n (e : MI.entry) -> max n e.MI.id.MI.ordinal) maxid map.entries in
+      let id n : PI.declaration_id = { frontend="cardalog"; ordinal=maxid+n } in
+      let domain_id=id 1 and witness_id=id 2 and derived_id=id 3 and guard_id=id 4 in
+      let key_id = match entry.MI.arguments with x::_ -> ({ frontend=x.MI.frontend; ordinal=x.MI.ordinal } : PI.declaration_id) | [] -> bad guard.span "CARDALOG-C3-KEY" "Debit needs key argument" in
+      let key_map_id = List.hd entry.MI.arguments in
+      let key_map = List.find (fun (d : MI.declaration) -> d.MI.id=key_map_id) map.declarations in
+      let bytes32 = PI.Bytes {width=32;policy=PI.Exact} in
+      let key_decl : PI.declaration = {id=key_id; name=key_map.MI.name; value_type=bytes32; storage=PI.Public_argument; initial_value=PI.Absent;
+        span={PI.filename=key_map.MI.span.MI.filename;line_start=key_map.MI.span.MI.line_start;col_start=key_map.MI.span.MI.col_start;line_end=key_map.MI.span.MI.line_end;col_end=key_map.MI.span.MI.col_end}} in
+      let domain_decl_name = "c3_domain_" ^ entry_name in
+      let declarations : PI.declaration list = [
+        {id=domain_id;name=domain_decl_name;value_type=PI.Bytes {width=10;policy=PI.Exact};storage=PI.Local;initial_value=PI.Bytes_lit "bboard:pk:";span=pspan domain.span};
+        {id=witness_id;name=witness_name;value_type=bytes32;storage=PI.Witness;initial_value=PI.Absent;span=pspan witness.span};
+        {id=derived_id;name=derived_name;value_type=bytes32;storage=PI.Local;initial_value=PI.Absent;span=pspan derived.span}; key_decl] in
+      let ref id span = PI.Reference (id, pspan span) in
+      let contract_name = match directives with
+        | d::_ -> (match d.arguments with {node=T.Atom name;_}::_ -> name | _ -> "cardalog_contract")
+        | [] -> "cardalog_contract" in
+      let privacy : PI.contract = { frontend="cardalog";name=contract_name;target=PI.Midnight_zkir_v1;declarations;
+        entries=[{id=guard_id;name=entry_name;arguments=[key_id];result_type=PI.Unit;span=pspan guard.span;effects=[
+          PI.Fetch_witness {callback="GET-LOCAL-WITNESS";target=witness_id;span=pspan witness.span};
+          PI.Assign_local {target=derived_id;value=PI.Hash {args=[ref domain_id domain.span;ref witness_id secret.span];span=pspan hash.span};span=pspan derived.span};
+          PI.If {condition=PI.Not (PI.Equal(ref derived_id left.span,ref key_id right.span,pspan guard.span),pspan guard.span);then_body=[PI.Reject {code="CARDALOG-C3-AUTH";message="Account key does not match witness";span=pspan guard.span}];else_body=[];span=pspan guard.span}
+        ]}];span=(match program with s::_ -> pspan s.span | [] -> pspan (fallback_span filename))} in
+      (match MPI.check {privacy; map} with
+       | Ok checked -> Ok checked
+       | Error ds -> Error (List.map (fun (d : MPI.diagnostic) -> {CI.code=d.MPI.code;message=d.MPI.message;span={CI.filename=d.MPI.span.PI.filename;line_start=d.MPI.span.PI.line_start;col_start=d.MPI.span.PI.col_start;line_end=d.MPI.span.PI.line_end;col_end=d.MPI.span.PI.col_end}}) ds))
+    with Refusal d -> Error [d]
