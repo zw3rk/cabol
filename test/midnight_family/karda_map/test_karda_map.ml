@@ -623,6 +623,9 @@ let test_private_accounting_composition () =
   let source = read private_accounting_path in
   assert_true (K.claims_composition_source ~filename:private_accounting_path ~source)
     "the composed map/privacy source was not selected";
+  assert_true (not (K.claims_composition_source ~filename:accounting_path
+    ~source:(read accounting_path)))
+    "ordinary C2 map accounting was routed through C3 composition";
   let checked = match K.check_composition_source ~filename:private_accounting_path ~source with
     | Ok checked -> checked
     | Error errors -> fail ("expected checked composition, got: " ^
@@ -650,7 +653,61 @@ let test_private_accounting_composition () =
     "debitAction:");
   expect_reject "privacy statement in seed entry" (replace_once source
     "initialize:{[k;v]\n  action:"
-    "initialize:{[k;v]\n  require[\"EXTRA\";k=k];\n  action:")
+    "initialize:{[k;v]\n  require[\"EXTRA\";k=k];\n  action:");
+  let shadowed = source
+    |> fun s -> replace_once s "initialize:{[k;v]" "initialize:{[k;amount]"
+    |> fun s -> replace_once s "disclosedInsert[`balances;k;v]" "disclosedInsert[`balances;k;amount]"
+    |> fun s -> replace_once s "publicUint64[`v]" "publicUint64[`amount]"
+    |> fun s -> replace_once s "localSecret" "amount"
+    |> fun s -> replace_once s ";localSecret]" ";amount]" in
+  expect_reject "privacy local shadowing a public amount" shadowed;
+  let missing_callback = replace_once source "getWitness:MidnightV1.witnessCallback32[];\n" "" in
+  assert_true (not (K.claims_composition_source ~filename:private_accounting_path ~source:missing_callback))
+    "a source without its witness callback marker should not select C3";
+  assert_true (rejected private_accounting_path missing_callback)
+    "removing the callback must not allow private statements to fall back to an unguarded map"
+
+let test_transfer_composition () =
+  let path = "test/midnight_family/fixtures/map_transfer.karda" in
+  let source = read path in
+  let checked = checked_of path source in
+  let contract = M.contract checked in
+  assert_true (List.length contract.M.entries = 3) "C4 must retain seed, transfer, and read entries";
+  let transfer = List.find (fun (e : M.entry) -> e.M.name = "transfer") contract.M.entries in
+  (match transfer.M.effects with
+   | [M.Transfer_disclosed { map; source_key=M.Reference (source_key,_);
+       target_key=M.Reference (target_key,_); amount=M.Reference (amount,_); _ };
+      M.Return_uint64 { value=M.Map_read { map=read_map; key=M.Reference (read_key,_); _ }; _ }] ->
+       assert_true (map=contract.M.map && read_map=contract.M.map) "C4 must use one map";
+       assert_true (source_key=List.nth transfer.M.arguments 0
+         && target_key=List.nth transfer.M.arguments 1
+         && amount=List.nth transfer.M.arguments 2 && read_key=target_key)
+         "C4 guard, ordered transfer, and return must use declared arguments"
+   | _ -> fail "C4 did not lower to one typed transfer followed by target read");
+  let expect_reject label bad = if not (rejected path bad) then fail (label ^ " was accepted") in
+  expect_reject "wrong C4 amount" (replace_once source
+    "disclosedCredit[`balances;targetKey;amount]"
+    "disclosedCredit[`balances;targetKey;sourceKey]");
+  expect_reject "missing C4 key guard" (replace_once source
+    "require[\"MAP-XFER-001\";sourceKey<>targetKey];\n  sourceDebit:"
+    "sourceDebit:");
+  let cross_path = "test/midnight_family/fixtures/map_cross_cell_transfer.karda" in
+  let cross_source = read cross_path in
+  let cross_checked = checked_of cross_path cross_source in
+  let cross = M.contract cross_checked in
+  assert_true (List.length cross.M.additional_maps = 1) "C5 must retain both maps";
+  let move = List.find (fun (e : M.entry) -> e.M.name = "move" || e.M.name = "moveToReserve") cross.M.entries in
+  (match move.M.effects with
+   | [M.Cross_cell_transfer_disclosed { source_map; target_map; key=M.Reference (key,_); amount=M.Reference (amount,_); _ };
+      M.Return_uint64 { value=M.Map_read { map; key=M.Reference (read_key,_); _ }; _ }] ->
+       assert_true (source_map=cross.M.map && target_map=List.hd cross.M.additional_maps && map=target_map)
+         "C5 write/read cell order changed";
+       assert_true (key=List.nth move.M.arguments 0 && amount=List.nth move.M.arguments 1 && read_key=key)
+         "C5 must bind both writes and target read to the same key/amount"
+   | _ -> fail "C5 did not lower to one typed cross-cell transfer and target read");
+  if not (rejected cross_path (replace_once cross_source
+    "disclosedCredit[`reserves;accountKey;amount]"
+    "disclosedCredit[`balances;accountKey;amount]")) then fail "wrong C5 receiver was accepted"
 
 let () =
   test_claims_source ();
@@ -666,4 +723,5 @@ let () =
   test_multiline_effect_spans ();
   test_accounting_adjustments ();
   test_private_accounting_composition ();
+  test_transfer_composition ();
   print_endline "Karda Midnight map syntax/checker: typed ledger map and rejection controls passed"
