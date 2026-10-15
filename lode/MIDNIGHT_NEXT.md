@@ -1,26 +1,115 @@
 # Midnight native backend and language family plan
 
-**Updated:** 2026-10-14. CABOL’s native direct-ZKIR backend is the default.
+**Updated:** 2026-10-15. CABOL’s native direct-ZKIR backend is the default.
 The route is CABOL source → Midnight contract IR → execution IR plus native
 ZKIR → official serialization and key generation → CABOL executor → Midnight
 proving and transaction SDKs. Execution IR and native ZKIR are generated from
 the same contract IR.
 Compact remains a reference compiler.
 
-Complete CABOL's native map transcript work and open the same native backend to
-AdaBasic, PasCard, Karda and CardaLog through one checked Midnight interface.
-Preserve each language's own syntax and analysis. The first family contract
-should exercise a Boolean ledger transition; privacy and maps follow as
-separate increments. The existing Cardano CPS-to-UPLC route remains the
-Cardano route.
+CABOL, AdaBasic, PasCard, Karda and CardaLog share one checked Midnight interface,
+with each language's own syntax and analysis. Boolean and approved privacy
+references pass native compilation, SDK state cycles and local proofs. The
+approved narrow C1 map forms also pass all five installed source/compile/package/
+SDK routes and native proofs. CABOL's installed map completes the shared
+local-devnet deployment/readback vertical; the latest public-Preprod map cycle
+remains open. The existing Cardano CPS-to-UPLC route remains the Cardano route.
 
-The checked interface, Boolean adapters and approved privacy references for all
-five languages are complete. Each privacy reference passes public native
-compilation, an SDK state cycle and two local proofs. The exact C1 audit circuits
-also pass native proofs and SDK-bound final-statement verification. The narrow
-ordinary C1 map path now passes its exact-opt-in public package/runtime check,
-including strict local proof verification and readback. Family map syntax and
-new network outcomes remain separate milestones.
+## Next-session handoff (2026-10-15)
+
+**User direction:** continue Kalxas work separately now. When returning to this
+Midnight branch, first inspect Kalxas's then-current implementation and execution
+evidence: the adapter may already be finished. Its unimplemented status recorded
+on October 14 is a dated checkpoint, not a prediction about the next session.
+
+**Resume checkout:** `/Users/angerman/Projects/zw3rk/cabol-midnight-native-integration-20261013`,
+branch `midnight/preprod-selfhost-20261014`. The checkpoint before this final
+handoff commit is `bbbc1c99a45f8688f661b122bee91d7b40193e25`. Use `git log -1`
+for the handoff commit itself. The original `cabol` checkout remains on
+`integration/corpus-idiomatic-translation-20260917` with unrelated untracked
+files; preserve those files. Midnight changes have not been merged to master or
+pushed. This is the existing living handoff; older execution sections retain
+their own source pins and scope.
+
+| Workstream | Completed at this checkpoint | Next pickup |
+| --- | --- | --- |
+| CABOL/Midnight product | R0–R4: exact 8.0.3 service, shared map seam and approved forms in all five languages, installed SDK/native proof qualification, CABOL local-devnet map cycle. R6 retains the v8/native route; R7 recovery/integration is complete. | R5: qualify a current public-Preprod provider, recovered wallet and latest installed native-map chain cycle. |
+| Kalxas → Midnight adapter | Specification at `b315fe3ae0ed20fba07222daaf3b6735a8c02fb7`; independent verification, author corrections and actual GPT-6 Astra ACCEPT preserved by `764e18992`. | Check subsequent Kalxas work first. Any remaining implementation/qualification follows A0–A5 in the adapter specification below. |
+
+**First action on return, before starting services:** inspect the Kalxas worktree,
+branches, handoff and runtime evidence under
+`/Users/angerman/Projects/bitgongjakso/kalxas`. The inspected source was
+`ea0eed4943a4414e49eb3145165e10e709c5a7fe`; that is the spec's baseline, not a
+requirement to discard later owner work. Find the implemented adapter revision,
+its immutable Bean artifact tuple, supported network/history, and actually
+executed A0–A5 outcomes. A reviewed specification alone is not implementation
+or live-service evidence. Preserve independent repository ownership and published
+artifact boundaries when adopting a newer producer tuple.
+
+The adapter supplies Midnight's **Cardano mainchain view** through PostgreSQL;
+the official Midnight node and chain/API/wallet indexer services are still
+needed. If Kalxas has qualified that view, use the supported deployment and
+connection recipe it supplies. Otherwise, the retained standard db-sync stack
+remains an independent way to finish R5. Decide service placement from the
+then-current infrastructure; avoid rebuilding work already completed in Kalxas.
+
+**Services are deliberately off.** On October 15 the user asked to reclaim the
+laptop's Docker memory: all eight Preprod containers were stopped and Docker
+Desktop's VM/backend exited. Do not start them merely to read this handoff or
+continue adapter/compiler work. Persistent chain/database state is retained in
+`~/.local/share/cabol-midnight-preprod`. Before stopping, Cardano reported
+82.55% sync, db-sync block 3751009 dated August 4, 2025, and Midnight best 0.
+Those samples do not establish a usable current Preprod provider. PostgreSQL
+and Cardano stopped with exit 0; db-sync exited 137, so verify its recovered
+cursor and continued forward progress when resuming. The configured Docker VM
+is still 16 GiB; the stop did not lower that setting.
+
+If resuming the existing laptop stack is the chosen network path, use this
+recipe from the resume checkout (not executed by this handoff):
+
+```sh
+# Read-only pickup; inspect Kalxas's own handoff/worktrees as well.
+git status --short
+git log -1 --oneline
+git -C /Users/angerman/Projects/bitgongjakso/kalxas worktree list
+git -C /Users/angerman/Projects/bitgongjakso/kalxas log -6 --oneline
+
+# Only when resuming the retained public-Preprod network services.
+docker desktop start
+make midnight-preprod-up
+make midnight-preprod-status
+```
+
+For the required WebSocket acknowledgement, also set
+`MIDNIGHT_PREPROD_WS_NODE` to an actual Node.js 22+ executable and rerun status;
+see [self-hosted stack usage](../USAGE.md#self-hosted-preprod-stack). Reuse the
+private base and pinned images; preparation, a fresh database and a new wallet
+are not prerequisites to resume. Require Cardano/db-sync current catch-up,
+correct genesis, a positive current Midnight tip with peers, matching node/indexer
+height and hash, HTTP/WebSocket checks, and current-runtime SDK compatibility.
+Then sync the recovered Preprod wallet, determine actual NIGHT/DUST availability,
+and complete the latest installed native-map deploy → insert → read → absent-key
+refusal with unchanged state → final indexer readback. Wallet references are in
+the R7 recovery note below; balances/funding remain unverified. Keep secrets,
+wallet caches and raw private SDK payloads outside Git.
+
+Reuse unchanged local evidence instead of rerunning heavyweight builds for this
+handoff. The [installed family evidence](critical-review/midnight-native-integration-2026-10-14/family-map-installed-qualification.json)
+records 20 native proofs plus two renamed PasCard proofs; the
+[local-devnet map evidence](critical-review/midnight-native-integration-2026-10-14/native-map-devnet-qualification.json)
+records three confirmed CABOL transactions and actual indexer readback.
+The other four languages have installed SDK/proof qualification, not separate
+chain deployments. Historical G5 public-Preprod deployments below remain valid;
+the newer R5 gate is a distinct result. Full executed details are under
+[remaining-work execution status](#current-remaining-work-execution-status).
+
+The [final adapter-spec Astra verdict](critical-review/midnight-native-integration-2026-10-14/kalxas-midnight-spec-astra-review.txt)
+accepts the specification only. Its initial adapter mode is a full authentic-head
+frozen replay generation; check Kalxas for subsequent executed live-turnover and
+fork/cache qualification. Broader map shapes, arrays, generic Data, richer language
+forms, a matched MinoCrab experiment and Mainnet qualification are separate future
+slices. Keep the approved v8 pins and native path unless later evidence supports
+an explicit retarget decision. Mainnet transactions/deployment are outside R5.
 
 ## Established deployments and qualification
 
@@ -47,11 +136,11 @@ and [remaining-gates record](midnight-product-work-orders/H-remaining-gates-curr
 
 | Area | Implemented today | Remaining work |
 | --- | --- | --- |
-| CABOL native product | Direct scalar source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Opt-in ordinary C1 map path is locally qualified; broader map shapes and installed-product preprod readiness remain separate |
-| Map emission and replay | Full layout/encoding checks, independent upstream VM replay, both exact C1 circuits proved natively against captured SDK final statements, and ordinary opt-in C1 package/runtime/readback qualification | Wider map shapes remain outside the qualified subset; network deployment requires separate authorization |
-| AdaBasic and PasCard | Public Midnight Boolean and approved privacy source check/compile, SDK state cycles and local ledger-verified proofs through checked interfaces; existing Cardano routes | Broader scalar types and maps; installed/deployed qualification |
-| Karda | Approved q-style Boolean and privacy actions, public native commands, SDK state cycles and local ledger-verified proofs; existing Cardano routes | Arrays and maps on Midnight; installed/deployed qualification |
-| CardaLog | Approved ground Boolean and privacy relations, set deduplication, ordered writes after success, public native commands, SDK state cycles and local ledger-verified proofs | Broader finite rules and maps; existing checked-but-unlowered Cardano forms remain gaps |
+| CABOL native product | Direct scalar and exact opt-in C1 map compilation, native serialization/keys, installed package/runtime, deploy/call/read/status workflow and local-devnet map cycle; historical G4/G5 cycles above | Latest installed-map public-Preprod readiness and cycle; broader map shapes |
+| Map emission and replay | Full layout/encoding checks, independent upstream VM replay, both exact C1 audit circuits proved against captured SDK final statements, and five installed ordinary C1 native SDK routes | Wider map shapes; public-Preprod map qualification |
+| AdaBasic and PasCard | Approved Boolean/privacy source routes and exact C1 map syntax; installed map source/compile/package/SDK qualification and native proofs; existing Cardano routes | Broader scalar types/map shapes; separate chain deployments beyond the shared CABOL vertical |
+| Karda | Approved q-style Boolean/privacy actions and exact C1 map forms; installed native SDK map qualification and proofs; existing Cardano routes | Arrays and broader map shapes; separate chain deployment |
+| CardaLog | Approved ground Boolean/privacy relations, set deduplication, ordered writes and exact C1 map forms; installed native SDK map qualification and proofs | Broader finite rules/map shapes; separate chain deployment; existing checked-but-unlowered Cardano forms |
 
 The October investigation disproved the supposed upstream `membershipProof`
 and `selectedValueMembershipBinding` fields. Map reads use public transcript
@@ -61,7 +150,8 @@ and [existing work order](critical-review/midnight-membership-reverse-eng-2026-1
 retain the technical contract. Their earlier provider and per-lane ceremony
 instructions are superseded by the current repository Build/Harden policy.
 
-Two details affect the next implementation briefs:
+The following two observations were the pre-N0/N1 baseline; later N4/R0–R7
+execution below records their implemented outcomes:
 
 - `map_read_js/replay.valid.json` and M3 positive/mismatch/wide replay tests
   already exist. They validate replay and adapter behavior. Extend them into
@@ -566,8 +656,9 @@ is preserved verbatim. The
 binds the manager source, image pins and actual service observations. It is
 startup evidence, not current-chain or deployment qualification.
 
-All eight services run: Cardano node 11.1.3, db-sync 13.7.2.1, PostgreSQL 17,
-Midnight node 1.0.400, NATS 2.12.3 and the three indexer 4.3.800-rc.1 services.
+The October 14 startup ran all eight services: Cardano node 11.1.3,
+db-sync 13.7.2.1, PostgreSQL 17, Midnight node 1.0.400, NATS 2.12.3 and the
+three indexer 4.3.800-rc.1 services.
 The indexer is the security release candidate on the v8 maintenance line;
 db-sync uses amd64 emulation on this arm64 host. The official node image's
 Preprod specification is retained, and archive state/block pruning is disabled
