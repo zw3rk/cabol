@@ -47,6 +47,8 @@ def report_for(driver, case):
             "refusals": {"absentReadBeforeSeed": True, "absentCreditBeforeSeed": True,
                          "absentDebitBeforeSeed": True, "absentReadAfterSeed": True,
                          "absentCreditAfterSeed": True, "absentDebitAfterSeed": True,
+                         "absentCreditZeroBeforeSeed": True, "absentDebitZeroBeforeSeed": True,
+                         "absentCreditZeroAfterSeed": True, "absentDebitZeroAfterSeed": True,
                          "underflowZeroMinusOne": True, "overflowMaximumPlusOne": True,
                          "allRejectedBeforeProof": True, "allStateUnchanged": True},
             "readbackEntries": {mapping["keys"]["primary"]: "171207",
@@ -148,6 +150,9 @@ def main() -> int:
     row["refusals"]["absentDebitAfterSeed"] = False
     mutations.append(("absent-debit-must-refuse-after-seed", row))
     row = copy.deepcopy(base)
+    row["refusals"]["absentCreditZeroAfterSeed"] = False
+    mutations.append(("absent-zero-credit-must-refuse", row))
+    row = copy.deepcopy(base)
     row["readbackEntries"][case["mapping"]["keys"]["maximum"]] = "0"
     mutations.append(("max-uint64-readback-required", row))
     row = copy.deepcopy(base)
@@ -168,7 +173,9 @@ def main() -> int:
         summary = {}
     check("validate-only-public-entry", result.returncode == 0
           and summary.get("acceptedProofsRequired") == 12
-          and summary.get("totalProofsRequired") == 13 and summary.get("chainSubmitted") is False)
+          and summary.get("totalProofsRequired") == 13
+          and summary.get("rejectionsBeforeProof") == 12
+          and summary.get("chainSubmitted") is False)
     return 1 if failures else 0
 
 

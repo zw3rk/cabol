@@ -200,9 +200,15 @@ try {
     arguments: argsFor('credit', mapping.keys.absent, '1') });
   const absentDebitCall = checkedCall({ loaded, entrypoint: selected.debit.sourceName,
     arguments: argsFor('debit', mapping.keys.absent, '1') });
+  const absentCreditZeroCall = checkedCall({ loaded, entrypoint: selected.credit.sourceName,
+    arguments: argsFor('credit', mapping.keys.absent, '0') });
+  const absentDebitZeroCall = checkedCall({ loaded, entrypoint: selected.debit.sourceName,
+    arguments: argsFor('debit', mapping.keys.absent, '0') });
   await refuseBeforeProof('absent-read-before-seed', selected.read, absentCall.args, absenceContexts.read);
   await refuseBeforeProof('absent-credit-before-seed', selected.credit, absentCreditCall.args, absenceContexts.credit);
   await refuseBeforeProof('absent-debit-before-seed', selected.debit, absentDebitCall.args, absenceContexts.debit);
+  await refuseBeforeProof('absent-credit-zero-before-seed', selected.credit, absentCreditZeroCall.args, absenceContexts.credit);
+  await refuseBeforeProof('absent-debit-zero-before-seed', selected.debit, absentDebitZeroCall.args, absenceContexts.debit);
   const proveAndApply = async (role, key, amount, expected) => {
     const entry = selected[role];
     const checked = checkedCall({ loaded, entrypoint: entry.sourceName, arguments: argsFor(role, key, amount) });
@@ -238,6 +244,8 @@ try {
   await refuseBeforeProof('absent-read-after-seed', selected.read, absentCall.args, absenceContexts.read);
   await refuseBeforeProof('absent-credit-after-seed', selected.credit, absentCreditCall.args, absenceContexts.credit);
   await refuseBeforeProof('absent-debit-after-seed', selected.debit, absentDebitCall.args, absenceContexts.debit);
+  await refuseBeforeProof('absent-credit-zero-after-seed', selected.credit, absentCreditZeroCall.args, absenceContexts.credit);
+  await refuseBeforeProof('absent-debit-zero-after-seed', selected.debit, absentDebitZeroCall.args, absenceContexts.debit);
   // Prove an alternate amount against the same pre-credit state, then verify
   // it without applying it. This exercises the actual prover and demonstrates
   // that the amount argument changes the circuit result (171213 vs 171212).
@@ -309,6 +317,8 @@ try {
     localLedgerVerified: true, strictNativeProofVerification: strictness.verifyNativeProofs === true,
     refusals: { absentReadBeforeSeed: true, absentCreditBeforeSeed: true, absentDebitBeforeSeed: true,
       absentReadAfterSeed: true, absentCreditAfterSeed: true, absentDebitAfterSeed: true,
+      absentCreditZeroBeforeSeed: true, absentDebitZeroBeforeSeed: true,
+      absentCreditZeroAfterSeed: true, absentDebitZeroAfterSeed: true,
       underflowZeroMinusOne: true, overflowMaximumPlusOne: true,
       allRejectedBeforeProof: true, allStateUnchanged: true },
     adversarialControls: { staleStateProofRejected: oldStateRejected,

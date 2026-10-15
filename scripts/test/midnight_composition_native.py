@@ -189,6 +189,8 @@ def validate_runtime_report(report: dict, mapping: dict, package_digest: str) ->
     expected_controls = {"absentReadBeforeSeed": True, "absentCreditBeforeSeed": True,
                          "absentDebitBeforeSeed": True, "absentReadAfterSeed": True,
                          "absentCreditAfterSeed": True, "absentDebitAfterSeed": True,
+                         "absentCreditZeroBeforeSeed": True, "absentDebitZeroBeforeSeed": True,
+                         "absentCreditZeroAfterSeed": True, "absentDebitZeroAfterSeed": True,
                          "underflowZeroMinusOne": True, "overflowMaximumPlusOne": True,
                          "allRejectedBeforeProof": True, "allStateUnchanged": True}
     if report.get("refusals") != expected_controls:
@@ -240,7 +242,7 @@ def main() -> int:
                           "frontend": case["frontend"], "entries": case["mapping"]["entries"],
                           "capabilityHeader": CAPABILITY_HEADER, "acceptedProofsRequired": 12,
                           "totalProofsRequired": 13,
-                          "rejectionsBeforeProof": 8, "chainSubmitted": False}, separators=(",", ":")))
+                          "rejectionsBeforeProof": 12, "chainSubmitted": False}, separators=(",", ":")))
         return 0
     for key in ("profile", "runtime_root", "descriptor_checker", "private_dir", "report"):
         if getattr(args, key) is None:

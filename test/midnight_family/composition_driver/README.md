@@ -7,12 +7,14 @@ descriptor validation, runtime opt-in refusal, SDK proof generation, and strict
 local ledger verification. It uses the exact source names from the mapping;
 it does not infer behavior from a fixture filename.
 
-The native cycle accepts and strictly verifies six state-changing proofs for
-the mapped initialize/credit/debit/read path and the zero/max boundary seeds.
-It also proves and checks an uncommitted alternate credit amount. Eight missing
-key or arithmetic-boundary calls must classify as product rejections during
-unproven preparation, leave the complete ledger snapshot unchanged, and make
-no proof-provider call.
+The native cycle requires twelve accepted and strictly verified state-changing
+proofs for the mapped initialize/credit/debit/read path, including actual
+full-width `0 + UINT64_MAX`, `UINT64_MAX - UINT64_MAX`, `UINT64_MAX + 0`, and
+`0 - 0` transactions. It also proves and checks an uncommitted alternate
+credit amount. Twelve missing-key or arithmetic-boundary calls, including
+zero-delta credit/debit on absent keys before and after seeding, must classify
+as product rejections during unproven preparation, leave the complete ledger
+snapshot unchanged, and make no proof-provider call.
 
 Run source-only mapping and validator controls with:
 
