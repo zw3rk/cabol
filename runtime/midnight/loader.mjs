@@ -143,7 +143,7 @@ export async function loadCheckedContract({ validatedBundle, env = process.env }
         } catch { fail('PACKAGE'); }
       }
     }
-    const abi = await loadAbi({ abi: abiJson, env });
+    const abi = await loadAbi({ abi: abiJson, env, mapCapability });
     const circuits = freeze(b.circuits), zkConfigProvider = boundZkProvider(bytes, circuits);
     installRuntimeResolver();
     const url = pathToFileURL(join(root, 'contract/index.js'));
