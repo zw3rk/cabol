@@ -54,8 +54,8 @@ fi
 source_ref="github:${source_repo}/${source_revision}"
 
 printf 'Resolving pinned source %s\n' "$source_ref"
-metadata=$(nix flake metadata --json "$source_ref")
-source_root=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["path"])' <<<"$metadata")
+metadata=$(nix flake prefetch --json "$source_ref")
+source_root=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["storePath"])' <<<"$metadata")
 locked_revision=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["locked"]["rev"])' <<<"$metadata")
 if [[ $locked_revision != "$source_revision" ]]; then
   echo "resolved source revision differs from the selected pin" >&2
