@@ -31,6 +31,31 @@ test('grouped fields preserve distinct runtime aliases', async () => {
   raw.declarationAbi.storage = ['left_value','right_value'].map(compactName=>({sourceName:'VALUE',compactName,compactType:'Uint<64>',groupPath:[compactName.split('_')[0]]}));
   assert.equal((await loadAbi({abi:raw})).storage.length,2);
 });
+
+test('two map rows require the exact derived C5 two-cell capability', async () => {
+  const raw = fixture();
+  raw.declarationAbi.storage = ['balances', 'reserves'].map((compactName) => ({
+    sourceName: compactName.toUpperCase(), compactName, compactType: 'Map<Bytes<32>, Uint<64>>',
+    storage: 'ledger', boundaryKind: 'map', mapOf: { key_type: 'BYTESTRING', value_type: 'INTEGER' },
+    mapBoundary: {
+      key: { mapType: 'BYTESTRING', compactType: 'Bytes<32>', exactByteLength: 32, boundaryKind: 'bytes', byteLengthPolicy: 'exact' },
+      value: { mapType: 'INTEGER', compactType: 'Uint<64>', boundaryKind: 'uint', minimumInteger: 0 },
+    },
+  }));
+  await assert.rejects(loadAbi({ abi: raw }), /Map shape/);
+  const env = { CABOL_MIDNIGHT_MAP_READS: '1' };
+  const mapCapability = {
+    id: 'c5-map-cross-cell-transfer-bytes32-uint64-v1', cells: [0, 1], keyWidth: 32, valueWidth: 8,
+    circuits: [{ compactName: 'transfer', queryShape: 'cross-cell-transfer-present-read' }],
+  };
+  assert.equal((await loadAbi({ abi: raw, mapCapability, env })).storage.length, 2);
+  for (const bad of [
+    { ...mapCapability, id: 'c4-map-transfer-bytes32-uint64-v1' },
+    { ...mapCapability, cells: [1, 0] },
+    { ...mapCapability, valueWidth: 4 },
+    { ...mapCapability, circuits: [{ compactName: 'transfer', queryShape: 'present-read' }] },
+  ]) await assert.rejects(loadAbi({ abi: raw, mapCapability: bad, env }), /Map shape/);
+});
 test('resolveEntry never chooses first of ambiguous caller-supplied rows', () => {
   assert.throws(() => resolveEntry({abi:{entries:[entry('A','a'),entry('a','b')]},name:'a'}), /Ambiguous/);
 });

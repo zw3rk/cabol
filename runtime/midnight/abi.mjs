@@ -32,7 +32,7 @@ function freeze(value) {
  * Map ledger storage metadata admits only the enrolled single-cell shape and
  * only with the current CABOL_MIDNIGHT_MAP_READS=1 opt-in; argument, result
  * and witness codecs stay scalar-only. */
-export async function loadAbi({ abi, path, env = process.env } = {}) {
+export async function loadAbi({ abi, path, env = process.env, mapCapability } = {}) {
   if ((abi === undefined) === (path === undefined)) fail('Supply one ABI object or file');
   if (path !== undefined) {
     try { abi = JSON.parse(await readFile(path, 'utf8')); }
@@ -56,7 +56,19 @@ export async function loadAbi({ abi, path, env = process.env } = {}) {
     checkValue(callback, true);
   }
   const mapRows = storage.filter((row) => isMapStorageRow(row));
-  if (mapRows.length > 1) fail('Map shape is outside the enrolled subset');
+  if (mapRows.length > 1) {
+    const c5 = mapCapability?.id === 'c5-map-cross-cell-transfer-bytes32-uint64-v1' &&
+      Array.isArray(mapCapability.cells) && mapCapability.cells.length === 2 &&
+      mapCapability.cells[0] === 0 && mapCapability.cells[1] === 1 &&
+      mapCapability.keyWidth === 32 && mapCapability.valueWidth === 8 &&
+      Array.isArray(mapCapability.circuits) && mapCapability.circuits.length > 0 &&
+      mapCapability.circuits.every((row) => row?.queryShape === 'cross-cell-transfer-present-read' ||
+        row?.queryShape === 'cell0-insert-present-read' || row?.queryShape === 'cell1-insert-present-read' ||
+        row?.queryShape === 'cell0-present-read' || row?.queryShape === 'cell1-present-read');
+    if (!c5 || mapRows.length !== 2) {
+      fail('Map shape is outside the enrolled subset');
+    }
+  }
   for (const row of storage) {
     if (isMapStorageRow(row)) {
       if (!mapReadsOptIn({ env })) fail('Map ledger storage requires CABOL_MIDNIGHT_MAP_READS=1');
