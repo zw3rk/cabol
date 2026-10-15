@@ -73,3 +73,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## compile-examples provenance
+
+- 2026-10-15 (lane family/compile-examples): one-token source fix in the cabol artifact (:277): `WS-CLAIM-SIGNATURE` spelled `CLAIM-SIGNATURE` — the declared `05 CLAIM-SIGNATURE PIC X(72)` bind target (:203, bound :250); the misspelled name is undeclared and died as `[BE-CPS-WF] Free variable: WS-CLAIM-SIGNATURE`. Meaning unchanged; the artifact now compiles at -O 1.
