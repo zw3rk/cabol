@@ -94,8 +94,11 @@ let of_ir ~target (ir : M.t) =
         in parse prefixes
       in
       let expression (where : Cabol_common.Ast.loc) (e : M.expression) =
-        match by_compact ir.declarations (String.trim e.compact) with
+        let raw = String.trim e.compact in
+        match by_compact ir.declarations raw with
         | Some d when d.map_of = None -> Reference (id_for d, span where)
+        | _ when raw <> "" && String.for_all (fun ch -> ch >= '0' && ch <= '9') raw ->
+            Uint64_literal (raw, span where)
         | _ -> parse_map_read where e
       in
         let entries = List.mapi (fun index (c : M.circuit) ->
@@ -106,6 +109,14 @@ let of_ir ~target (ir : M.t) =
               when map_name = map.compact_name ->
                 Insert_disclosed { map = map_id; key = expression loc key;
                   value = expression loc value; span = span loc }
+            | M.MapInsert { map_name; key; value;
+                operation = ((M.Map_add | M.Map_subtract) as operation);
+                disclosure = true; loc }
+              when map_name = map.compact_name ->
+                Adjust_disclosed { map = map_id; key = expression loc key;
+                  amount = expression loc value;
+                  operation = (match operation with M.Map_add -> Credit | _ -> Debit);
+                  span = span loc }
             | M.Return { value; value_type = "Uint<64>"; loc } ->
                 Return_uint64 { value = parse_map_read loc value; span = span loc }
             | _ -> raise Not_found) c.body in

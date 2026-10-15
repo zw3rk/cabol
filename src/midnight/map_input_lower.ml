@@ -51,6 +51,20 @@ let lower checked =
       | Insert_disclosed { map; key; value; span } ->
           M.MapInsert { map_name = native_name map; key = render key; value = render value;
             operation = M.Map_insert; disclosure = true; loc = loc span }
+      | Adjust_disclosed { map; key; amount; operation; span } ->
+          let key = render key and amount = render amount in
+          let map_name = native_name map in
+          let operator = match operation with Credit -> "+" | Debit -> "-" in
+          (* Execution-IR mapWrite metadata describes the source operation;
+             the inserted wire must already contain the new value. Expand
+             exactly once here so execution and native constraints share the
+             same old-value read and checked arithmetic expression. *)
+          let value = M.expression
+            ("(" ^ map_name ^ "(" ^ key.source ^ ") " ^ operator ^ " " ^ amount.source ^ ")")
+            ("(" ^ map_name ^ ".lookup(" ^ key.compact ^ ") " ^ operator ^ " " ^ amount.compact ^ ")") in
+          M.MapInsert { map_name; key; value;
+            operation = (match operation with Credit -> M.Map_add | Debit -> M.Map_subtract);
+            disclosure = true; loc = loc span }
       | Return_uint64 { value; span } ->
           M.Return { value = render value; value_type = "Uint<64>"; loc = loc span }) entry.effects in
     { M.source_name = entry.name; compact_name = compact_name entry.name;

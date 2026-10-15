@@ -7,7 +7,11 @@ type initial_value = Empty_map | No_initial_value
 type source_metadata = { group_path : string list; picture : string option; usage : string option }
 type declaration = { id : declaration_id; name : string; value_type : value_type; storage : storage; initial_value : initial_value; source_metadata : source_metadata option; span : span }
 type expression = Reference of declaration_id * span | Uint64_literal of string * span | Map_read of { map : declaration_id; key : expression; span : span }
-type statement = Insert_disclosed of { map : declaration_id; key : expression; value : expression; span : span } | Return_uint64 of { value : expression; span : span }
+type adjustment = Credit | Debit
+type statement =
+  | Insert_disclosed of { map : declaration_id; key : expression; value : expression; span : span }
+  | Adjust_disclosed of { map : declaration_id; key : expression; amount : expression; operation : adjustment; span : span }
+  | Return_uint64 of { value : expression; span : span }
 type entry = { id : declaration_id; name : string; arguments : declaration_id list; effects : statement list; result_type : value_type; span : span }
 type contract = { frontend : string; name : string; target : target; map : declaration_id; declarations : declaration list; entries : entry list; span : span }
 type diagnostic = { code : string; message : string; span : span }
@@ -167,7 +171,29 @@ let check c =
             | _ -> fail insert_span "MIDNIGHT-MAP-VALUE" "Inserted value must be a public Uint<64> argument")
         | _ -> fail insert_span "MIDNIGHT-MAP-KEY" "Insert and read entry arguments must be its public key and Uint<64> value");
         check_expr Bytes32 read_key
-    | _ -> fail e.span "MIDNIGHT-OPERATIONS" "Only a single map read or disclosed insert followed by same-key read is admitted") c.entries;
+    | [Adjust_disclosed { map; key; amount; operation = _; span = adjust_span };
+       Return_uint64 { value = Map_read { map = read_map; key = read_key; span = read_span }; span = return_span }] ->
+        check_span adjust_span;
+        check_span read_span;
+        check_span return_span;
+        check_id adjust_span map;
+        check_id read_span read_map;
+        if map <> c.map || read_map <> c.map then
+          fail adjust_span "MIDNIGHT-MAP-WRITE" "Adjustment and result read must target the declared map";
+        check_expr Bytes32 key;
+        check_expr Bytes32 read_key;
+        check_expr Uint64 amount;
+        let amount_args = match amount with
+          | Reference (amount_id, _) -> Some [amount_id]
+          | Uint64_literal _ -> Some []
+          | Map_read _ -> None
+        in
+        (match key_ref key, key_ref read_key, amount_args with
+        | Some updated_key, Some returned_key, Some amount_args
+          when updated_key = returned_key && e.arguments = updated_key :: amount_args -> ()
+        | _ -> fail adjust_span "MIDNIGHT-MAP-AMOUNT"
+            "Adjustment requires its public key and a public Uint<64> amount or canonical literal, followed by a same-key result read")
+    | _ -> fail e.span "MIDNIGHT-OPERATIONS" "Only a single map read, disclosed insert/read, or checked adjustment/read is admitted") c.entries;
   match List.rev !errors with [] -> Ok (Checked c) | diagnostics -> Error diagnostics
 
 let native_name (Checked c) wanted =
@@ -210,6 +236,10 @@ let provenance (Checked c) =
   let statement = function
     | Insert_disclosed {map; key; value; span=s} -> `Assoc ["kind", `String "disclosed-insert";
         "map", id map; "key", expr key; "value", expr value; "span", span s]
+    | Adjust_disclosed {map; key; amount; operation; span=s} ->
+        `Assoc ["kind", `String "disclosed-adjustment";
+          "operation", `String (match operation with Credit -> "credit" | Debit -> "debit");
+          "map", id map; "key", expr key; "amount", expr amount; "span", span s]
     | Return_uint64 {value; span=s} -> `Assoc ["kind", `String "return-uint64"; "value", expr value; "span", span s] in
   `Assoc ["format", `String map_type_format_id; "frontend", `String c.frontend;
     "contract", `String c.name; "target", `String (match c.target with Midnight_zkir_v1 -> "MIDNIGHT-ZKIR-V1" | Unsupported_target t -> t);

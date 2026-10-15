@@ -5,8 +5,8 @@ let read_file path =
   let channel = open_in_bin path in
   Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
     really_input_string channel (in_channel_length channel))
-let parse_ir ?(source = read_file fixture) () =
-  match Cabol_parser.Parse.parse_string ~filename:fixture source with
+let parse_ir ?(filename = fixture) ?(source = read_file fixture) () =
+  match Cabol_parser.Parse.parse_string ~filename source with
   | Error error -> fail (Cabol_parser.Parse.format_error error)
   | Ok program -> Cabol_midnight.Midnight_ir.lower_program program
 let checked ir =
@@ -236,6 +236,60 @@ let test_default_metadata_keeps_full_uint64_native_eligibility () =
            check (List.exists (fun d -> member "max" d = Some (`String "18446744073709551615")) descriptors)
              "default metadata narrowed the public Uint64 range")
 
+let test_accounting_source_checked_roundtrip () =
+  let module I = Cabol_midnight.Map_input in
+  let module M = Cabol_midnight.Midnight_ir in
+  let filename = "test/midnight_family/fixtures/map_accounting.cabol" in
+  let original = parse_ir ~filename ~source:(read_file filename) () in
+  let input = checked original in
+  let source = I.contract input in
+  check (List.length source.entries = 4) "accounting source lost entries";
+  List.iter (fun (name, operation) ->
+    let entry = List.find (fun (e : I.entry) -> e.name = name) source.entries in
+    match entry.effects with
+    | [I.Adjust_disclosed update; I.Return_uint64 _] ->
+        check (update.operation = operation) "credit/debit operation was reversed";
+        check (update.span.filename = filename) "adjustment lost original source filename";
+        (match update.amount with I.Reference _ -> () | _ -> fail "public amount became a computed value")
+    | _ -> fail "source arithmetic did not enter the checked adjustment boundary")
+    ["CREDIT", I.Credit; "DEBIT", I.Debit];
+  let lowered = Cabol_midnight.Map_input_lower.lower input in
+  List.iter (fun (name, operation, operator) ->
+    let entry = List.find (fun (c : M.circuit) -> c.source_name = name) lowered.circuits in
+    match entry.body with
+    | [M.MapInsert update; M.Return _] ->
+        check (update.operation = operation && update.disclosure) "lowering changed disclosed adjustment semantics";
+        check (String.contains update.value.compact operator) "lowering omitted the checked arithmetic expression";
+        check (String.starts_with ~prefix:"(balances.lookup(" update.value.compact)
+          "adjustment does not compute from the actual old map value"
+    | _ -> fail "adjustment did not use the shared map lowering")
+    ["CREDIT", M.Map_add, '+'; "DEBIT", M.Map_subtract, '-'];
+  let provenance = I.provenance input in
+  check (member "frontend" provenance = Some (`String "cabol")) "accounting provenance lost frontend"
+
+let test_adjustment_rejects_unbound_or_wrong_key_amount () =
+  let module I = Cabol_midnight.Map_input in
+  let filename = "test/midnight_family/fixtures/map_accounting.cabol" in
+  let source = I.contract (checked (parse_ir ~filename ~source:(read_file filename) ())) in
+  let malformed change = { source with entries = List.map (fun (entry : I.entry) ->
+    if entry.name <> "CREDIT" then entry else { entry with effects = change entry.effects }) source.entries } in
+  let refuses contract = match I.check contract with
+    | Error _ -> () | Ok _ -> fail "invalid adjustment amount/key was admitted" in
+  refuses (malformed (function
+    | [I.Adjust_disclosed update; tail] ->
+        [I.Adjust_disclosed { update with amount = update.key }; tail]
+    | _ -> fail "missing credit fixture"));
+  refuses (malformed (function
+    | [I.Adjust_disclosed update; I.Return_uint64 result] ->
+        [I.Adjust_disclosed update;
+         I.Return_uint64 { result with value = I.Map_read {
+           map = update.map; key = update.amount; span = update.span } }]
+    | _ -> fail "missing credit fixture"));
+  List.iter (fun value -> refuses (malformed (function
+    | [I.Adjust_disclosed update; tail] ->
+        [I.Adjust_disclosed { update with amount = I.Uint64_literal (value, update.span) }; tail]
+    | _ -> fail "missing credit fixture"))) ["-1"; "18446744073709551616"; "01"]
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_authentic_cabol_roundtrip ();
@@ -244,4 +298,6 @@ let () =
   test_target_and_return_shape_are_refused ();
   test_cabol_adapter_refuses_inconsistent_projection ();
   test_entry_scoped_source_names_get_distinct_native_names ();
-  test_default_metadata_keeps_full_uint64_native_eligibility ()
+  test_default_metadata_keeps_full_uint64_native_eligibility ();
+  test_accounting_source_checked_roundtrip ();
+  test_adjustment_rejects_unbound_or_wrong_key_amount ()
