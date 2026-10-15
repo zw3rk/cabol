@@ -19,6 +19,7 @@ from cost.loop import (
     append_log_row,
     assert_pinned_pluc,
     build_log_row,
+    build_slot,
     decide_keep,
     experiment_branch,
     format_status,
@@ -446,6 +447,51 @@ class LogRowTest(unittest.TestCase):
         self.assertIn("kept: 1", text)
         self.assertIn("without a keep in a row: 1", text)
         self.assertIn("keep h2 family/cost-exp/h2 trade-off", text)
+
+
+class BuildSlotTest(unittest.TestCase):
+    def test_direnv_allow_failure_fails_the_build(self) -> None:
+        calls = []
+
+        def fake_run(argv, cwd, timeout, env=None):
+            calls.append(argv)
+            return {"returncode": 1, "timeout": False, "tail": "blocked"}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                result = build_slot(Path(raw), 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(result["ok"])
+        self.assertIn("direnv allow failed", result["tail"])
+        self.assertEqual(len(calls), 1)
+
+    def test_success_needs_the_install_bindir(self) -> None:
+        calls = []
+
+        def fake_run(argv, cwd, timeout, env=None):
+            calls.append((argv, env))
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = Path(raw)
+                missing = build_slot(slot, 60)
+                bindir = slot / "_build" / "install" / "default" / "bin"
+                bindir.mkdir(parents=True)
+                present = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(missing["ok"])
+        self.assertIn("without", missing["tail"])
+        self.assertTrue(present["ok"])
+        build_call = [call for call in calls if "dune" in call[0]][0]
+        self.assertEqual(build_call[0][-5:], ["dune", "build", "-j", "1", "@install"])
+        self.assertEqual(build_call[1], {"DUNE_CACHE": "disabled"})
 
 
 class PlucPinTest(unittest.TestCase):

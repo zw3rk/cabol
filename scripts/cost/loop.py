@@ -483,9 +483,14 @@ def run_command(
     }
 
 
+def allow_direnv(slot: Path) -> dict:
+    """Approve the slot's .envrc so ``direnv exec`` works there."""
+    return run_command(["direnv", "allow", str(slot)], slot, 120)
+
+
 def build_slot(slot: Path, timeout: int) -> dict:
     """Build only the compiler binaries in the slot."""
-    allow = run_command(["direnv", "allow", str(slot)], slot, 120)
+    allow = allow_direnv(slot)
     if allow["returncode"] != 0:
         return {
             "ok": False,
@@ -982,6 +987,9 @@ def cmd_judge(args: argparse.Namespace) -> int:
         raise LoopError(2, f"the slot is not a git worktree: {slot}")
     if slot_status(slot):
         raise LoopError(2, f"the slot tree is dirty; judge a commit, not work in progress: {slot}")
+    allow = allow_direnv(slot)
+    if allow["returncode"] != 0:
+        raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
     assert_pinned_pluc(slot)
     started = utcnow()
     branch = slot_branch(slot)
@@ -1050,6 +1058,9 @@ def run_one(
     started = utcnow()
     branch = experiment_branch(key, args.branch_prefix)
     ensure_slot(repo, slot, branch, str(baseline["meta"]["baseline_commit"]))
+    allow = allow_direnv(slot)
+    if allow["returncode"] != 0:
+        raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
     assert_pinned_pluc(slot)
     orders = work / "orders"
     orders.mkdir(parents=True, exist_ok=True)
