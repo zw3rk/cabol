@@ -55,7 +55,8 @@ def report_for(driver, case):
                                 mapping["keys"]["zero"]: "0",
                                 mapping["keys"]["maximum"]: str(driver.MAX_UINT64)},
             "publicReadbackProvenance": "strict-local-sdk-ledger-state",
-            "adversarialControls": {"staleStateProofRejected": True,
+            "adversarialControls": {"staleStateTransactionApplyRejected": True,
+                                     "crossAmountProofRejected": True,
                                      "absentKeyReadRejected": True,
                                      "alternateAmountResult": "171213",
                                      "alternateAmountProofStrictlyVerified": True,
@@ -133,8 +134,11 @@ def main() -> int:
     row["refusals"]["allStateUnchanged"] = False
     mutations.append(("rejected-actions-must-preserve-state", row))
     row = copy.deepcopy(base)
-    row["adversarialControls"]["staleStateProofRejected"] = False
-    mutations.append(("stale-state-proof-control-required", row))
+    row["adversarialControls"]["staleStateTransactionApplyRejected"] = False
+    mutations.append(("stale-state-ledger-apply-control-required", row))
+    row = copy.deepcopy(base)
+    row["adversarialControls"]["crossAmountProofRejected"] = False
+    mutations.append(("cross-amount-proof-control-required", row))
     row = copy.deepcopy(base)
     row["adversarialControls"]["alternateAmountProofStrictlyVerified"] = False
     mutations.append(("alternate-amount-prover-control-required", row))

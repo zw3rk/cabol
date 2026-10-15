@@ -203,7 +203,8 @@ def validate_runtime_report(report: dict, mapping: dict, package_digest: str) ->
             or report.get("publicReadbackProvenance") != "strict-local-sdk-ledger-state"):
         raise DriverError("SDK public readback does not confirm exact zero/max/final Uint64 values")
     adversarial = report.get("adversarialControls", {})
-    if (adversarial.get("staleStateProofRejected") is not True
+    if (adversarial.get("staleStateTransactionApplyRejected") is not True
+            or adversarial.get("crossAmountProofRejected") is not True
             or adversarial.get("absentKeyReadRejected") is not True
             or adversarial.get("alternateAmountResult") != "171213"
             or adversarial.get("alternateAmountProofStrictlyVerified") is not True

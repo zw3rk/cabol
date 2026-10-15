@@ -19,7 +19,8 @@ const mapping = JSON.parse(fs.readFileSync(path.resolve(mappingArg), 'utf8'));
 const validatedBundle = JSON.parse(fs.readFileSync(path.resolve(checkedArg), 'utf8'));
 const runtime = (name) => import(pathToFileURL(path.join(runtimeRoot, name)).href);
 const { loadCheckedContract } = await runtime('loader.mjs');
-const { sdkNetworkId, RuntimeError, localTransactionError, loadProfile } = await runtime('config.mjs');
+const { sdkNetworkId, RuntimeError, localTransactionError, loadProfile,
+  endpointUrl, credentialHeaders } = await runtime('config.mjs');
 const expectedShapes = { initialize: 'insert-present-read', credit: 'credit-present-read',
   debit: 'debit-present-read', read: 'present-read' };
 
@@ -132,6 +133,10 @@ try {
   const networkId = sdkNetworkId({ profile });
   const network = await sdkImport('@midnight-ntwrk/midnight-js-network-id');
   network.setNetworkId(networkId);
+  const proofProviderModule = await sdkImport('@midnight-ntwrk/midnight-js-http-client-proof-provider');
+  const provingProvider = proofProviderModule.httpClientProvingProvider(
+    await endpointUrl({ profile, endpoint: 'proofServer' }), loaded.zkConfigProvider,
+    { timeout: 600000, headers: await credentialHeaders({ profile, endpoint: 'proofServer' }) });
   const zeroKey = '00'.repeat(32);
   let chain = ledger.LedgerState.blank(networkId);
   const strictness = new ledger.WellFormedStrictness();
@@ -260,12 +265,48 @@ try {
     ledgerParameters: chain.parameters, initialPrivateState: structuredClone(witnessSetup.initialPrivateState),
   }, zeroKey);
   if (alternatePrepared.private.result !== 171213n) fail('alternate-amount-not-bound-to-result');
-  const alternateTx = await providers.proofProvider.proveTx(alternatePrepared.private.unprovenTx);
+  const targetPrepared = await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
+    compiledContract, contractAddress: address, coinPublicKey: zeroKey,
+    circuitId: selected.credit.compactName,
+    args: checkedCall({ loaded, entrypoint: selected.credit.sourceName,
+      arguments: argsFor('credit', mapping.keys.primary, '7') }).args,
+    initialContractState: compactRuntime.ContractState.deserialize(state.serialize()),
+    initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
+    ledgerParameters: chain.parameters, initialPrivateState: structuredClone(witnessSetup.initialPrivateState),
+  }, zeroKey);
+  if (targetPrepared.private.result !== 171212n) fail('cross-amount-target-result-mismatch');
+  let alternateProofBytes;
+  const captureAlternateProvider = {
+    check: (preimage, keyLocation) => provingProvider.check(preimage, keyLocation),
+    prove: async (preimage, keyLocation, overwriteBindingInput) => {
+      const proof = await provingProvider.prove(preimage, keyLocation, overwriteBindingInput);
+      alternateProofBytes = proof.slice();
+      return proof;
+    },
+  };
+  const alternateTx = await alternatePrepared.private.unprovenTx.prove(
+    captureAlternateProvider, ledger.CostModel.initialCostModel());
   if (!serializeChain(alternateTx.eraseProofs()).equals(serializeChain(alternatePrepared.private.unprovenTx.eraseProofs())))
     fail('alternate-amount-proof-not-bound');
   alternateTx.wellFormed(chain, strictness, new Date());
+  if (!(alternateProofBytes instanceof Uint8Array) || alternateProofBytes.length === 0)
+    fail('alternate-proof-bytes-not-captured');
   proofCount += 1;
   const alternateAmountProofStrictlyVerified = true;
+  const replayProvider = {
+    check: (preimage, keyLocation) => provingProvider.check(preimage, keyLocation),
+    prove: async () => alternateProofBytes.slice(),
+  };
+  const replayTx = await targetPrepared.private.unprovenTx.prove(
+    replayProvider, ledger.CostModel.initialCostModel());
+  if (!serializeChain(replayTx.eraseProofs()).equals(serializeChain(targetPrepared.private.unprovenTx.eraseProofs())))
+    fail('cross-amount-replay-not-bound-to-target');
+  const beforeCrossAmountReplay = serializeChain(chain);
+  let crossAmountProofRejected = false;
+  try { replayTx.wellFormed(chain, strictness, new Date()); }
+  catch { crossAmountProofRejected = true; }
+  if (!crossAmountProofRejected) fail('cross-amount-proof-was-accepted');
+  if (!beforeCrossAmountReplay.equals(serializeChain(chain))) fail('cross-amount-replay-mutated-ledger');
   const credit = await proveAndApply('credit', mapping.keys.primary, mapping.values.credit, 171212n);
   await proveAndApply('debit', mapping.keys.primary, mapping.values.debit, 171207n);
   await proveAndApply('read', mapping.keys.primary, null, 171207n);
@@ -295,11 +336,14 @@ try {
   // verification when that state has advanced.
   stage = 'old-state-proof-control';
   const beforeStaleReplay = serializeChain(chain);
-  let oldStateRejected = false;
-  try { credit.wellFormed(chain, strictness, new Date()); }
-  catch { oldStateRejected = true; }
-  if (!oldStateRejected) fail('old-state-proof-was-accepted');
-  if (!beforeStaleReplay.equals(serializeChain(chain))) fail('old-state-control-mutated-ledger');
+  const staleVerified = credit.wellFormed(chain, strictness, new Date());
+  const staleNow = new Date(), staleSeconds = BigInt(Math.floor(staleNow.getTime() / 1000));
+  const staleContext = new ledger.TransactionContext(chain, { secondsSinceEpoch: staleSeconds,
+    secondsSinceEpochErr: 0, parentBlockHash: zeroKey, lastBlockTime: staleSeconds });
+  const [staleNext, staleResult] = chain.apply(staleVerified, staleContext);
+  if (staleResult.type !== 'failure') fail('old-state-transaction-not-rejected-by-ledger-apply');
+  if (!beforeStaleReplay.equals(serializeChain(chain)) ||
+      !beforeStaleReplay.equals(serializeChain(staleNext))) fail('old-state-control-mutated-ledger');
   const final = await readCurrent(compactRuntime.ContractState.deserialize(state.serialize()));
   const rows = final.ledger?.length === 1 && Array.isArray(final.ledger[0].value?.entries)
     ? final.ledger[0].value.entries : null;
@@ -321,7 +365,8 @@ try {
       absentCreditZeroAfterSeed: true, absentDebitZeroAfterSeed: true,
       underflowZeroMinusOne: true, overflowMaximumPlusOne: true,
       allRejectedBeforeProof: true, allStateUnchanged: true },
-    adversarialControls: { staleStateProofRejected: oldStateRejected,
+    adversarialControls: { staleStateTransactionApplyRejected: true,
+      crossAmountProofRejected,
       absentKeyReadRejected: true, alternateAmountResult: '171213',
       alternateAmountProofStrictlyVerified, fullWidthZeroPlusMaximum: true,
       fullWidthMaximumMinusMaximum: true, fullWidthMaximumPlusZero: true,
