@@ -1,14 +1,14 @@
 {
   "cells": {
-    "source": "BALANCES",
-    "target": "RESERVES"
+    "source": "balances",
+    "target": "reserves"
   },
   "entries": {
-    "initializeSource": "SEED-SOURCE",
-    "initializeTarget": "SEED-TARGET",
-    "transfer": "MOVE",
-    "readSource": "READ-SOURCE",
-    "readTarget": "READ-TARGET"
+    "initializeSource": "seedSource",
+    "initializeTarget": "seedTarget",
+    "transfer": "move",
+    "readSource": "readSource",
+    "readTarget": "readTarget"
   },
   "keys": {
     "primary": "0101010101010101010101010101010101010101010101010101010101010101",

@@ -1,9 +1,9 @@
 {
-  "cell": "BALANCES",
+  "cell": "balances",
   "entries": {
-    "initialize": "SEED",
-    "transfer": "TRANSFER",
-    "read": "READ-BALANCE"
+    "initialize": "seed",
+    "transfer": "transfer",
+    "read": "read"
   },
   "keys": {
     "source": "0101010101010101010101010101010101010101010101010101010101010101",
