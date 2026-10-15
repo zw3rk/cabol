@@ -722,7 +722,7 @@ let test_qualified_validate_time_after _ =
       | _ -> None)
     (procedure_stmts prog)
 
-(* CBL-31 strict upper fence with a qualified bound (corpus spelling,
+(* CBL-52 strict upper fence with a qualified bound (corpus spelling,
    CU-005) and the locked qualified subject; keeps its lowering. *)
 let test_qualified_validate_time_before _ =
   let prog =
@@ -870,7 +870,7 @@ let test_inline_comment_tails _ =
   in
   assert_equal [ "TX-INFO" ] names
 
-(* the bare * after tokens stays MULTIPLY (DEF-C-10, M-C's CBL-31) *)
+(* the bare * after tokens stays MULTIPLY (DEF-C-10, M-C's CBL-53) *)
 let test_bare_star_still_multiplies _ =
   let prog =
     parse_ok

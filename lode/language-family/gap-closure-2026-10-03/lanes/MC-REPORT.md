@@ -319,7 +319,7 @@ apply verbatim (controller-owned file; numbering continues after CBL-30):
 
 ---
 
-**CBL-31 — COMPUTE arithmetic: glyph `*` and `/`, word `MOD`; zero-divisor
+**CBL-53 — COMPUTE arithmetic: glyph `*` and `/`, word `MOD`; zero-divisor
 law.** Fee/price/bond arithmetic is expressed in COMPUTE expressions (and
 the same expressions inside IF conditions) with the glyph operators
 `COMPUTE WS-TOTAL = WS-PRICE * WS-QTY.` / `COMPUTE WS-SHARE = WS-POT /
@@ -355,7 +355,7 @@ C-family spellings (`%`, `%%`, `**` — no exponentiation exists; CBL-25).
 
 Also amend the CBL-25 list: strike nothing (word-form arithmetic was
 never listed), but the CBL-26 gap-law citations for "modulo not
-expressible" should now cite CBL-31 instead — modulo IS expressible as
+expressible" should now cite CBL-53 instead — modulo IS expressible as
 `FUNCTION MOD-INTEGER` (pre-existing) and word `MOD` (this lane); what
 remains a gap is only compound-operand MOD and arbitrary-precision floor
 division spelled infix.

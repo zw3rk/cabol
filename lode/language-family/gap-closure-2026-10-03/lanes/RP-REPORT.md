@@ -48,7 +48,7 @@ F1 — §3.6 PC-03 note and the cwd-sensitivity explanation corrected
 (report accuracy only; **PC-03 re-pinning is surfaced to the controller
 for a deliberate re-pin at merge** — the controller re-pins after round
 2); F2 — Tag-only-arm arity-0 pinning added to the §2 semantics table
-and the §7 PAS-22 proposal; F3 — the mixed `ValuePaidToAtLeast` combo
+and the §7 PAS-33 proposal; F3 — the mixed `ValuePaidToAtLeast` combo
 assert test added (`PASC-P5-E022`, lane suite now 18 cases). No
 substrate or lowering change: the implementation was judged sound.
 
@@ -371,7 +371,7 @@ pascard (recorded honestly):
 
 ---
 
-### PAS-22 — Typed redeemer payload reads: `Context.Redeemer.Tag`, `IntField(n)`, `BytesField(n)`
+### PAS-33 — Typed redeemer payload reads: `Context.Redeemer.Tag`, `IntField(n)`, `BytesField(n)`
 
 **DO** — read a Constr redeemer's typed payload as **operands of existing
 predicates** through the dotted accessor family (amends PAS-13's
@@ -430,7 +430,7 @@ thresholds and comparisons between two reads remain inexpressible
 Replace the DON'T sentence "constructor payload binding
 (`Claim: begin … Redeemer.preimage … end`): the redeemer carries operands
 only through these predicate checks" with: "…the redeemer carries operands
-through these predicate checks and, since PAS-22, through typed
+through these predicate checks and, since PAS-33, through typed
 `Context.Redeemer.Tag` / `IntField(n)` / `BytesField(n)` operand reads;
 free `Redeemer.<field>` bindings remain unattested." The hash-family
 DON'T is unchanged.

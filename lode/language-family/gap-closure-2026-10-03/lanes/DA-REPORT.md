@@ -231,7 +231,7 @@ Numbering continues after ABA-24.
 
 ---
 
-**ABA-25 — Continuation output-datum reads (typed predicates in REQUIRE
+**ABA-45 — Continuation output-datum reads (typed predicates in REQUIRE
 position).** An advancing arm may verify its own next state through two
 sanctioned typed predicates over the transaction outputs' inline datums:
 `CONTINUATION_DATUM_INT_AT_LEAST(Party, Tag, Arity, Field, Bound)` and
@@ -269,7 +269,7 @@ index at or beyond the declared arity, or reading outputs by inventing an
 own-script identity (lane I-* surface not landed).
 
 **ABA-20 register row amendment** (row "no output/other-datum reads" in
-the ABA-20 gap table): the continuation half is retired by ABA-25 —
+the ABA-20 gap table): the continuation half is retired by ABA-45 —
 remaining honestly in the row: non-continuation arbitrary output-datum
 reads (no per-output positional addressing, no value-projection binding of
 a continuation datum to a local), other-datum reads outside the

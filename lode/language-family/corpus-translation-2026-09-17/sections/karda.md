@@ -609,8 +609,8 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DK-REPORT.md`).
 
 ---
 
-**KRD-20 — Continuation datum reads are checked `tx[...]` views, fail-closed
-and exactly-one.** DO: read the unique datum-carrying output at a party
+**KRD-40 — Continuation datum reads are checked `tx[...]` views, fail-closed
+and exactly-one.** (renumbered from KRD-20 on 2026-10-14, ruling 12) DO: read the unique datum-carrying output at a party
 credential as a checked view — ``tx[`outputs;`datum_tag_at("cred56")]`` for
 the datum's Constr tag, ``tx[`outputs;`datum_field_at("cred56"; tag; index;
 `int)]`` for a declared-typed integer field — and consume it in `require` as
@@ -635,7 +635,7 @@ field all fail the read fail-closed.
 
 **KRD-15(5) amendment** — append to row 5: *"Datum reads on outputs are no
 longer in this row: the checked datum views (`datum_tag_at` /
-`datum_field_at`, KRD-20) are sanctioned on the current route
+`datum_field_at`, KRD-40) are sanctioned on the current route
 (2026-10-03 gap-closure, lane D-K). The row keeps the remaining pre-lock
 traversal views (`where` masks, `credential'`, `int'`, `sha256'` beyond the
 checked-view set)."*
@@ -677,11 +677,11 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TK-REPORT.md`).
 Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (amends KRD-06/KRD-09/KRD-15/KRD-16; continues the v1.1 numbering with
-KRD-20 — the controller owns the file and final numbering).
+KRD-41 — the controller owns the file and final numbering).
 
 ```markdown
-**KRD-20 — Validity upper-bound view and fences (post gap-closure
-2026-10-03).** The checked-view idiom covers both validity endpoints:
+**KRD-41 — Validity upper-bound view and fences (post gap-closure
+2026-10-03).** (renumbered from KRD-20 on 2026-10-14, ruling 12) The checked-view idiom covers both validity endpoints:
 ``tx[`validity;`to]`` reads the effective *finite* upper bound in POSIX ms
 — closed ``t`` ("valid through ``t``") reads as ``t``, open ``t`` ("valid
 before ``t``") reads as ``t−1`` — the mirror of ``tx[`validity;`from]``
@@ -725,12 +725,12 @@ Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (controller applies; numbering continues at the controller's discretion —
 the W1 lanes' proposals landed as KRD-20 on the integration branch, so
-this is written as KRD-21 there; renumber freely, the ID is cited
+this is written as KRD-42 there; renumber freely, the ID is cited
 nowhere else):
 
 ---
 
-**KRD-21 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
+**KRD-42 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** (renumbered from KRD-21 on 2026-10-14, ruling 12) DO: state
 fee/price/bond math as integer-width arithmetic in `require` comparisons
 over checked views (KRD-20), with the bound a literal, a name bound to
 one, an integer view, or arithmetic over those:
@@ -767,7 +767,7 @@ integer domain — a 10^32 literal or a folded 2.5e25 product refuses
 `KARD-E2704`, it does not widen the comparison's range.
 
 **Amendment to the KRD-15 preamble** (attested-operator set): the locked
-surface's sanctioned expression set now additionally includes the KRD-21
+surface's sanctioned expression set now additionally includes the KRD-42
 arithmetic operators `` * `` / `` / `` / `` mod `` over integer widths in
 require comparisons; the expressibility-gap rows KRD-15(5)/(6) as amended
 by KRD-20 are unchanged, and subtraction/addition remain unsanctioned on
@@ -824,7 +824,7 @@ locked-form artifacts verify on the route directly):
   encoding — `KARD-E2823` located, round 2);
 - `&` `|`, and `+` on integer widths (the CU-039:88
   `(datum`waitTime)+datum`lockTime` window fence — this is the
-  q-surface's attested addition, distinct from KRD-21's canonical-route
+  q-surface's attested addition, distinct from KRD-42's canonical-route
   arithmetic law, which stays as written);
 - `1b`/`0b` atoms, the `spendingValidator[M.T; policy]` combinator
   (fixes purpose, required-Just datum presence, and the datum's Constr

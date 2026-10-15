@@ -96,7 +96,7 @@ PROPOSAL (KRD-24 draft) is present and verbatim-ready.
    expression` (located parse-stage refusal — NOT `vector: empty`; column
    numbers differ from the report's variant only by my `&/ ` placement).
    Probe F (upper-bound fence `datum\`deadline>=tx[\`validity;\`to]`):
-   exit 0, `ok:` — KRD-20's T-K view live, corroborating the CU-129/CU-227
+   exit 0, `ok:` — KRD-41's T-K view live, corroborating the CU-129/CU-227
    header-premise supersession (both headers read: CU-227:62 "no upper-bound
    view exists"; CU-129:71-73 "the range's upper end, which no documented
    locked-surface view exposes"). Probe E (code-bearing no-export): exit 1,

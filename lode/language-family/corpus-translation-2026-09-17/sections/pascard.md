@@ -688,7 +688,9 @@ full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/RP-REPORT.md
 
 ---
 
-### PAS-22 — Typed redeemer payload reads: `Context.Redeemer.Tag`, `IntField(n)`, `BytesField(n)`
+### PAS-33 — Typed redeemer payload reads: `Context.Redeemer.Tag`, `IntField(n)`, `BytesField(n)`
+
+*Renumbered from PAS-22 on 2026-10-14 (ruling 12).*
 
 **DO** — read a Constr redeemer's typed payload as **operands of existing
 predicates** through the dotted accessor family (amends PAS-13's
@@ -747,7 +749,7 @@ thresholds and comparisons between two reads remain inexpressible
 Replace the DON'T sentence "constructor payload binding
 (`Claim: begin … Redeemer.preimage … end`): the redeemer carries operands
 only through these predicate checks" with: "…the redeemer carries operands
-through these predicate checks and, since PAS-22, through typed
+through these predicate checks and, since PAS-33, through typed
 `Context.Redeemer.Tag` / `IntField(n)` / `BytesField(n)` operand reads;
 free `Redeemer.<field>` bindings remain unattested." The hash-family
 DON'T is unchanged.
@@ -965,13 +967,13 @@ Verbatim-ready amendment for
 >     in` (dossier §9.1) — only comparison `>=` is evidenced (FC03:6)~~ —
 >     **narrowed by gap-closure M-P (2026-10-03):** infix `*`, `div`,
 >     `mod` are now sanctioned at the Integer operand slots of the
->     `>=`-comparison family (PAS-22). Still closed and still recorded as
+>     `>=`-comparison family (PAS-34). Still closed and still recorded as
 >     a capability gap when hit: `+`, `-`, `and`, `or`, `xor`, `not`,
 >     `in`, any comparison other than `>=`, parenthesized grouping, and
 >     arithmetic in bytes slots, `CountUnique` thresholds,
 >     `AuthoritySpent` indices, or `const`/set-member initializers.
 
-**Add PAS-22 — Integer arithmetic in `>=` operand slots** (new sanctioned
+**Add PAS-34 — Integer arithmetic in `>=` operand slots** (renumbered from PAS-22 on 2026-10-14, ruling 12) (new sanctioned
 rule):
 
 **DO** — write fee/price/bond math inline in an Integer operand slot of
@@ -1017,9 +1019,7 @@ record the gap).
 
 Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries three entries numbered PAS-22: Value/token predicates
-(lane VP, line 558); Typed redeemer payload reads (lane RP, line
-691); Integer arithmetic in `>=` operand slots (lane M-P, line
-974). Cite them by title or lane, not by number alone.
+(lane VP, line 558); Typed redeemer payload reads (lane RP, line 691); Integer arithmetic in `>=` operand slots (lane M-P, line 976). Cite them by title or lane, not by number alone.
 
 ---
 

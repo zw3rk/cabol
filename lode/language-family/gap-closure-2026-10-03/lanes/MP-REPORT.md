@@ -270,13 +270,13 @@ Verbatim-ready amendment for
 >     in` (dossier §9.1) — only comparison `>=` is evidenced (FC03:6)~~ —
 >     **narrowed by gap-closure M-P (2026-10-03):** infix `*`, `div`,
 >     `mod` are now sanctioned at the Integer operand slots of the
->     `>=`-comparison family (PAS-22). Still closed and still recorded as
+>     `>=`-comparison family (PAS-34). Still closed and still recorded as
 >     a capability gap when hit: `+`, `-`, `and`, `or`, `xor`, `not`,
 >     `in`, any comparison other than `>=`, parenthesized grouping, and
 >     arithmetic in bytes slots, `CountUnique` thresholds,
 >     `AuthoritySpent` indices, or `const`/set-member initializers.
 
-**Add PAS-22 — Integer arithmetic in `>=` operand slots** (new sanctioned
+**Add PAS-34 — Integer arithmetic in `>=` operand slots** (new sanctioned
 rule):
 
 **DO** — write fee/price/bond math inline in an Integer operand slot of

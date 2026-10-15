@@ -1354,7 +1354,7 @@ let validity_endpoint ~(upper : bool)
                 (* NegInf is also an infinite upper bound (the degenerate
                    empty interval): route it to the same [infinite] arm so
                    EVERY fence over tx[`validity;`to] is FALSE — the
-                   documented fail-closed law (KRD-20), review finding 2.
+                   documented fail-closed law (KRD-41), review finding 2.
                    Malformed tags still TError. *)
                 let is_neginf = H.fresh_var "vv_is_neginf" in
                 H.bind_primop

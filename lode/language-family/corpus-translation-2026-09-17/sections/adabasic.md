@@ -600,8 +600,8 @@ Numbering continues after ABA-24.
 
 ---
 
-**ABA-25 — Continuation output-datum reads (typed predicates in REQUIRE
-position).** An advancing arm may verify its own next state through two
+**ABA-45 — Continuation output-datum reads (typed predicates in REQUIRE
+position).** (renumbered from ABA-25 on 2026-10-14, ruling 12) An advancing arm may verify its own next state through two
 sanctioned typed predicates over the transaction outputs' inline datums:
 `CONTINUATION_DATUM_INT_AT_LEAST(Party, Tag, Arity, Field, Bound)` and
 `CONTINUATION_DATUM_BYTES_EQUAL(Party, Tag, Arity, Field, Expected)`.
@@ -638,7 +638,7 @@ index at or beyond the declared arity, or reading outputs by inventing an
 own-script identity (lane I-* surface not landed).
 
 **ABA-20 register row amendment** (row "no output/other-datum reads" in
-the ABA-20 gap table): the continuation half is retired by ABA-25 —
+the ABA-20 gap table): the continuation half is retired by ABA-45 —
 remaining honestly in the row: non-continuation arbitrary output-datum
 reads (no per-output positional addressing, no value-projection binding of
 a continuation datum to a local), other-datum reads outside the
@@ -653,7 +653,7 @@ Applied verbatim from lane T-A's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TA-REPORT.md`).
 
 Verbatim, ready to paste. Amendment to the ABA-20 table row, then a new
-rule continuing the numbering (ABA-25).
+rule continuing the numbering (ABA-46).
 
 ---
 
@@ -662,10 +662,10 @@ LD-A3 names it but fixes no spelling | Gap until spelled"):
 
 | Construct | Status | Required action |
 |---|---|---|
-| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-25); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-25 |
+| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-46); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-46 |
 
-**ABA-25 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
-pins the strictness.** The pre-lock surface exposes the validity interval's
+**ABA-46 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
+pins the strictness.** (renumbered from ABA-25 on 2026-10-14, ruling 12) The pre-lock surface exposes the validity interval's
 UPPER bound as the readable projection `Ctx.ValidityEnd` (type PosixTime),
 decidable only inside a `REQUIRE` fence against a PosixTime bound:
 `REQUIRE Ctx.ValidityEnd < t` (strict) and `REQUIRE Ctx.ValidityEnd <= t`
@@ -714,8 +714,8 @@ number after ABA-24):
 
 ---
 
-**ABA-25 — Integer arithmetic is a typed `COMPUTE` statement, never
-inline policy math; `MOD` pairs with floor `/`.** Fee/price/bond
+**ABA-47 — Integer arithmetic is a typed `COMPUTE` statement, never
+inline policy math; `MOD` pairs with floor `/`.** (renumbered from ABA-25 on 2026-10-14, ruling 12) Fee/price/bond
 arithmetic is spelled as linear typed statements whose operands are
 parameters, integer literals, previously COMPUTEd locals, or `+ - * /
 MOD` over them (gap-closure 2026-10-03 lane M-A). `/` is **floor**
@@ -756,7 +756,7 @@ arithmetic" posture):
 
 | Construct | Status | Required action |
 |---|---|---|
-| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-25; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
+| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-47; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
 
 Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries four entries numbered ABA-25: Typed value predicates in
