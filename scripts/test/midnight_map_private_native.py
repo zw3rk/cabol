@@ -22,6 +22,7 @@ MAP = {
     'values': {'initial': '171205'},
 }
 CAPABILITY = 'c3-map-guarded-rmw-bytes32-uint64-v1'
+PROCESS_DRIVER = None
 
 
 def sha256(path: Path) -> str:
@@ -34,28 +35,18 @@ def sha256(path: Path) -> str:
 
 def run(argv: list[str], cwd: Path, timeout: int, log: Path,
         env: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
-    process = subprocess.Popen([str(x) for x in argv], cwd=cwd, stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               start_new_session=True, env=env or {**{k: v for k, v in os.environ.items()
+    if PROCESS_DRIVER is None:
+        raise RuntimeError('bounded process supervisor was not initialized')
+    effective_env = env or {**{k: v for k, v in os.environ.items()
                                if not k.startswith(('CABOL_MIDNIGHT_', 'CABOL_PRIVACY_'))},
-                               'CABOL_MIDNIGHT_MAP_READS': '1'})
-    try:
-        stdout, stderr = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        try:
-            stdout, stderr = process.communicate(timeout=5)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            stdout, stderr = process.communicate(timeout=3)
-        raise RuntimeError(f'{Path(argv[0]).name} exceeded {timeout}s deadline') from None
-    result = subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+                            'CABOL_MIDNIGHT_MAP_READS': '1'}
+    label = PROCESS_DRIVER.safe_label(log.stem)
+    PROCESS_DRIVER.run_command(label, argv, cwd=cwd, env=effective_env, timeout=timeout,
+                               private_dir=log.parent)
+    stdout_path = log.parent / f'{label}.stdout.log'
+    stderr_path = log.parent / f'{label}.stderr.log'
+    stdout, stderr = stdout_path.read_bytes(), stderr_path.read_bytes()
+    result = subprocess.CompletedProcess(argv, 0, stdout, stderr)
     fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'wb') as stream:
         stream.write(result.stdout + b'\n--- stderr ---\n' + result.stderr)
@@ -107,6 +98,10 @@ def main() -> int:
         raise RuntimeError('established clean execution environment is unavailable')
     family_driver = importlib.util.module_from_spec(family_spec)
     family_spec.loader.exec_module(family_driver)
+    global PROCESS_DRIVER
+    PROCESS_DRIVER = family_driver
+    signal.signal(signal.SIGINT, family_driver.handle_signal)
+    signal.signal(signal.SIGTERM, family_driver.handle_signal)
     composition_path = ROOT / 'scripts/test/midnight_composition_native.py'
     composition_spec = importlib.util.spec_from_file_location('midnight_composition_native', composition_path)
     if composition_spec is None or composition_spec.loader is None:
