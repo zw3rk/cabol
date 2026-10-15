@@ -475,7 +475,22 @@ let compile_command (opts : Cli_args.compile_options) =
         Cabol_common.Check_policy.report policy;
         match Cabol_common.Check_policy.refusal ~route:"midnight" policy with
         | Some msg ->
-            Printf.eprintf "error: %s\n" msg;
+            let open Cabol_common.Check_policy in
+            let file, line, column =
+              match
+                List.find_map
+                  (fun (_, origin) ->
+                    match origin with
+                    | Source directive ->
+                        Some (directive.file, directive.line, directive.column)
+                    | Command_line -> None)
+                  policy.suppressed
+              with
+              | Some point -> point
+              | None -> (opts.input_file, 1, 1)
+            in
+            Printf.eprintf "error: [CABOL-CHECK-ROUTE] %s:%d:%d: %s\n" file
+              line column msg;
             compile_error_exit opts "INPUT"
         | None -> compile_midnight_command opts program
       end;

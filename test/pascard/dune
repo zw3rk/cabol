@@ -930,6 +930,17 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Guard-flags CLI regression (F9): located route refusals.
+(test
+ (name test_guard_refusal)
+ (modules test_guard_refusal)
+ (libraries ounit2 unix)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; -O LEVEL / --no-optimize on `pascard compile` (CLI option test).
 (test
  (name test_optflag_cli)

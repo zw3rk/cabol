@@ -249,6 +249,12 @@ val resolve_check_policy :
 (** The product CLI warns once, then offers that policy to compile. *)
 val with_check_policy : Cabol_common.Check_policy.t -> (unit -> 'a) -> 'a
 
+(** The route refusal as the CLI prints it: [file:line:col: KARD-E2840:
+    message], pointing at the source directive that suppresses a class,
+    or at the input file point for a command-line-only suppression. *)
+val refusal_text :
+  filename:string -> Cabol_common.Check_policy.t -> string -> string
+
 val compile_datum_deadline_legs :
   path:string ->
   residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->

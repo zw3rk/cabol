@@ -755,18 +755,40 @@ let switch_diagnostic (err : Ep_lex.error) =
     ~origin:Diagnostic.Parser ~language_id
     ~primary:(Ep_syntax.to_loc err.at) ()
 
-let refusal_diagnostic ~filename message =
+(** The route refusal points at the source directive that suppresses a
+    class, or at the input file point for a command-line-only
+    suppression. *)
+let refusal_diagnostic ~filename policy message =
+  let open Cabol_common.Check_policy in
+  let primary =
+    match
+      List.find_map
+        (fun (_, origin) ->
+          match origin with
+          | Source directive ->
+              Some
+                {
+                  Diagnostic.filename = directive.file;
+                  line_start = directive.line;
+                  line_end = directive.line;
+                  col_start = directive.column;
+                  col_end = directive.column + 1;
+                }
+          | Command_line -> None)
+        policy.suppressed
+    with
+    | Some primary -> primary
+    | None ->
+        {
+          Diagnostic.filename;
+          line_start = 1;
+          line_end = 1;
+          col_start = 1;
+          col_end = 2;
+        }
+  in
   Diagnostic.error ~code:"PASC-CHECK-ROUTE" ~message ~origin:Diagnostic.Lowering
-    ~language_id
-    ~primary:
-      {
-        Diagnostic.filename;
-        line_start = 1;
-        line_end = 1;
-        col_start = 1;
-        col_end = 2;
-      }
-    ()
+    ~language_id ~primary ()
 
 let resolve_check_policy ~filename src cli =
   match Ep_lex.compiler_switches ~file:filename src with
@@ -791,7 +813,7 @@ let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename =
         | Some route -> (
             match Cabol_common.Check_policy.refusal ~route policy with
             | None -> Ok policy
-            | Some message -> Error (refusal_diagnostic ~filename message)))
+            | Some message -> Error (refusal_diagnostic ~filename policy message)))
     | None -> (
         match
           resolve_check_policy ~filename src Cabol_common.Check_policy.empty_cli
@@ -799,7 +821,7 @@ let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename =
         | Error diag -> Error diag
         | Ok (policy, Some message) ->
             Cabol_common.Check_policy.report policy;
-            Error (refusal_diagnostic ~filename message)
+            Error (refusal_diagnostic ~filename policy message)
         | Ok (policy, None) ->
             Cabol_common.Check_policy.report policy;
             Ok policy)
@@ -994,7 +1016,8 @@ let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
     resolve_check_policy ~filename src Cabol_common.Check_policy.empty_cli
   with
   | Error diag -> [ diag ]
-  | Ok (_, Some message) -> [ refusal_diagnostic ~filename message ]
+  | Ok (policy, Some message) ->
+      [ refusal_diagnostic ~filename policy message ]
   | Ok _ -> (
       if looks_like_legacy_surface src then legacy_retire_diagnostics ~filename
       else
@@ -1024,7 +1047,8 @@ let parse_source ?(filename = "<input>") (src : string) :
     resolve_check_policy ~filename src Cabol_common.Check_policy.empty_cli
   with
   | Error diag -> Error [ diag ]
-  | Ok (_, Some message) -> Error [ refusal_diagnostic ~filename message ]
+  | Ok (policy, Some message) ->
+      Error [ refusal_diagnostic ~filename policy message ]
   | Ok _ -> (
   if looks_like_legacy_surface src then
     Error (legacy_retire_diagnostics ~filename)

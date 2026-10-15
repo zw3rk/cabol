@@ -602,7 +602,7 @@ let finish_with_check_policy ~filename src check_cli f =
       1
   | Ok (check_policy, Some message) ->
       Cabol_common.Check_policy.report check_policy;
-      prerr_endline ("error: " ^ message);
+      prerr_endline (Surface.refusal_text ~filename check_policy message);
       1
   | Ok (check_policy, None) ->
       Cabol_common.Check_policy.report check_policy;

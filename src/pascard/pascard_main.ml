@@ -200,8 +200,11 @@ let cmd_compile ?requested_optimization
         | Error diag -> (Some (fail_check_diag diag), Cabol_common.Check_policy.all_on)
         | Ok (policy, Some msg) ->
             Cabol_common.Check_policy.report policy;
-            prerr_endline ("error: " ^ msg);
-            (Some 1, policy)
+            let diag =
+              Cabol_pascard.Product_compile.refusal_diagnostic ~filename:path
+                policy msg
+            in
+            (Some (fail_check_diag diag), policy)
         | Ok (policy, None) ->
             Cabol_common.Check_policy.report policy;
             (None, policy))
@@ -525,7 +528,9 @@ let cmd_compile_public_profile ?requested_optimization
             (Some 1, Cabol_common.Check_policy.all_on)
         | Ok (policy, Some msg) ->
             Cabol_common.Check_policy.report policy;
-            prerr_endline ("error: " ^ msg);
+            emit_machine_diagnostic
+              [ Cabol_pascard.Product_compile.refusal_diagnostic
+                  ~filename:profile.source policy msg ];
             (Some 1, policy)
         | Ok (policy, None) ->
             Cabol_common.Check_policy.report policy;

@@ -594,3 +594,14 @@
   (chdir %{workspace_root}
    (run %{test}))))
 
+; Guard-flags CLI regression (F9): located Midnight route refusals.
+(test
+ (name test_guard_refusal)
+ (libraries ounit2 unix)
+ (modules test_guard_refusal)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+

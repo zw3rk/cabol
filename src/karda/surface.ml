@@ -3114,6 +3114,23 @@ let refusal_span (policy : Cabol_common.Check_policy.t) : Syntax.span =
   | Some span -> span
   | None -> Locked_ast.point_span ~line:1 ~col:1
 
+let refusal_text ~filename policy message =
+  let file, line, column =
+    match
+      List.find_map
+        (fun (_, origin) ->
+          match origin with
+          | Cabol_common.Check_policy.Source directive ->
+              Some (directive.file, directive.line, directive.column)
+          | Cabol_common.Check_policy.Command_line -> None)
+        policy.Cabol_common.Check_policy.suppressed
+    with
+    | Some point -> point
+    | None -> (filename, 1, 1)
+  in
+  Printf.sprintf "%s:%d:%d: %s: %s" file line column
+    Locked_ast.code_check_route message
+
 let resolve_check_policy ~filename src cli =
   match Locked_parse.scan_unchecked ~filename src with
   | Error (span, message) ->
