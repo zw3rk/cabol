@@ -184,7 +184,7 @@ let test_entry_scoped_source_names_get_distinct_native_names () =
       key = I.Reference (key.I.id, span line); span = span line }; span = span line }];
     result_type = I.Uint64; span = span line } in
   let source = { I.frontend = "test"; name = "SCOPED"; target = I.Midnight_zkir_v1;
-    map = map.I.id; declarations = [map; key1; key2; key3];
+    map = map.I.id; additional_maps = []; declarations = [map; key1; key2; key3];
     entries = [entry key1 3 4; entry key2 4 5; entry key3 6 6]; span = span 1 } in
   match I.check source with
   | Error _ -> fail "scoped public argument names were rejected"
@@ -220,7 +220,7 @@ let test_default_metadata_keeps_full_uint64_native_eligibility () =
     effects = [I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ amount; span };
       I.Return_uint64 { value = read; span }]; result_type = I.Uint64; span } in
   let input = { I.frontend = "test"; name = "DEFAULT-METADATA"; target = I.Midnight_zkir_v1;
-    map = map.I.id; declarations = [map; key; amount]; entries = [entry]; span } in
+    map = map.I.id; additional_maps = []; declarations = [map; key; amount]; entries = [entry]; span } in
   match I.check input with
   | Error diagnostics -> fail ("default metadata was rejected: " ^ String.concat "; " (List.map (fun d -> d.I.code) diagnostics))
   | Ok checked ->

@@ -536,10 +536,11 @@ let contract_of_ir (ir : Midnight_ir.t) =
   | _ -> Contract_outside)
 
 let of_ir (ir : Midnight_ir.t) =
-  if not (List.exists (fun (decl : Midnight_ir.declaration) ->
-      decl.storage = Midnight_ir.Ledger) ir.declarations)
-  then Outside_subset
-  else
+  match ir_errors ir with
+  | errors when errors <> [] -> Invalid errors
+  | _ when not (List.exists (fun (decl : Midnight_ir.declaration) ->
+      decl.storage = Midnight_ir.Ledger) ir.declarations) -> Outside_subset
+  | _ ->
     match contract_of_ir ir with
     | Typed_contract contract ->
         (match Privacy_input.check contract with

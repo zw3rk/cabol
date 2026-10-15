@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import stat
 import subprocess
@@ -68,6 +69,25 @@ def main() -> int:
     if not source.is_relative_to(ROOT):
         raise RuntimeError('fixture source must be inside the candidate checkout')
     mapping_doc = json.loads(args.mapping.resolve(strict=True).read_text()) if args.mapping else case['mapping']
+    expected_mapping = case['mapping']
+    if (not isinstance(mapping_doc, dict) or set(mapping_doc) != set(expected_mapping)
+            or not isinstance(mapping_doc.get('entries'), dict)
+            or set(mapping_doc['entries']) != set(expected_mapping['entries'])
+            or not all(isinstance(name, str) and name for name in mapping_doc['entries'].values())
+            or not isinstance(mapping_doc.get('keys'), dict)
+            or set(mapping_doc['keys']) != set(expected_mapping['keys'])
+            or not all(isinstance(key, str) and re.fullmatch(r'[0-9a-fA-F]{64}', key)
+                       for key in mapping_doc['keys'].values())
+            or len({key.lower() for key in mapping_doc['keys'].values()}) != len(expected_mapping['keys'])):
+        raise RuntimeError('mapping must be a plain entry/cell/key object for the selected transfer case')
+    if args.case == 'c4':
+        if not isinstance(mapping_doc['cell'], str) or not mapping_doc['cell']:
+            raise RuntimeError('C4 mapping needs one nonempty source cell name')
+    elif (not isinstance(mapping_doc['cells'], dict)
+          or set(mapping_doc['cells']) != {'source', 'target'}
+          or not all(isinstance(name, str) and name for name in mapping_doc['cells'].values())
+          or mapping_doc['cells']['source'] == mapping_doc['cells']['target']):
+        raise RuntimeError('C5 mapping needs distinct source and target cell names')
     runtime = ROOT / 'scripts/test' / case['runtime']
     if not 1 <= args.timeout <= 600:
         raise RuntimeError('per-command timeout must be between 1 and 600 seconds')

@@ -1,3 +1,20 @@
+## 2026-10-15 Midnight loop-wire assertions — preexisting at the prior handoff; open
+
+The native composition batch's broad backend sweep encountered two failures in
+`Midnight backend:15:loop temp wiring (MZK-O R7)`:
+
+- `16:exec-IR stale dup fires`: `replacing return reads a fresh wire, got wire-0028_dup_1`.
+- `17:exec-IR stable sharing unsplit`: `no new dup wires in ledger_read_abi` / `not equal`.
+
+Sol independently reproduced both in the current binary and after rebuilding
+`test/test_midnight.exe` at the exact prior handoff
+`f281527bdee01b08eecde897f9a020c19602af11`. The focused two-test runs fail with
+identical diagnostics; the prior checkout remained clean. Root cause is not
+assigned. These failures predate this batch and remain a separate investigation.
+The broad run was stopped with exit 143 and does not establish a full-suite pass.
+The composition handoff records its affected checks and actual native proof
+results separately.
+
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use
