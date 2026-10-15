@@ -79,11 +79,16 @@ overflow refusal; the repaired executor makes two reads and zero inserts.
 The public wrapper already withheld caller context on failure, so external
 state corruption was not established by that defect.
 
-C5 two-cell transfer passes modern native compilation/key generation and nine
-runtime graph mutations. Its first full SDK run stopped before proof at the
-remaining one-map ABI loader limit; exact C5 admission is being repaired.
-Bounded-data work proceeds from a tiny fixed-vector probe. C5 and bounded-data
-proof qualification remain pending.
+C5 two-cell transfer now passes fourteen accepted SDK state-cycle calls and
+one alternative-amount proof, all fifteen verified by the official native
+ledger. It uses the same public key across `BALANCES` and `RESERVES`; missing
+source/target (including zero amounts), underflow and overflow refuse before
+proving. The actual overflow query spy observes two reads and zero inserts.
+Full-width transfer, both-cell readback, swapped-proof `InvalidProof` and
+stale-state refusal pass; see `c5-cabol.json`. Its initial one-map ABI limit is
+repaired only for the exact graph-derived C5 capability; standalone two-map
+ABI input remains refused. Bounded-data work proceeds from a tiny fixed-vector
+probe and remains unqualified.
 
 An attempted ten-lane external Muse wave failed before authors ran: its provider
 rejected the requested Luna/Astra model IDs despite accepting profile names.

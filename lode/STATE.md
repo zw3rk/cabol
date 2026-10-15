@@ -194,8 +194,9 @@ ledger verifier with `proof-verifying` enabled. Independent historical Rust
 also passes a four-call C2 cycle on the unmodified installed runtime, with
 encrypted evidence and actual native verification. CABOL C3 privacy/map passes
 three native proofs; CABOL C4 atomic transfer passes eleven, including an
-actual SDK preflight overflow probe with zero writes. C3 family expansion,
-C5 and bounded-data qualification are active.
+actual SDK preflight overflow probe with zero writes. CABOL C5 transfer between
+two ledger maps passes fifteen native proofs and the same zero-write overflow
+probe. C3 family expansion and bounded-data qualification are active.
 The local qualification indexer remains a distinct local-devnet service.
 All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,
