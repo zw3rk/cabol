@@ -6,7 +6,7 @@ import { decodeValue } from './values.mjs';
 import { checkedContract } from './describe.mjs';
 import { publicContract, checkAddress } from './read.mjs';
 import { isMapStorageRow, MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID,
-  MAP_GUARDED_RMW_CAPABILITY_ID } from './map-capability.mjs';
+  MAP_GUARDED_RMW_CAPABILITY_ID, MAP_TRANSFER_CAPABILITY_ID } from './map-capability.mjs';
 import { fail, RuntimeError, readSecret, validateProfile, withDeadline } from './config.mjs';
 import { resolveDeployment, registerDeployment, cacheBundle } from './registry.mjs';
 import { createPrivateStore } from './private-state.mjs';
@@ -34,7 +34,7 @@ export function checkedCall({ loaded, entrypoint, arguments: supplied = [] }) {
 export function mapAbsencePreparationContext({ loaded, entry }) {
   const capability = loaded?.mapCapability;
   if (!capability || ![MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID,
-      MAP_GUARDED_RMW_CAPABILITY_ID].includes(capability.id) ||
+      MAP_GUARDED_RMW_CAPABILITY_ID, MAP_TRANSFER_CAPABILITY_ID].includes(capability.id) ||
       capability.cell !== 0 || capability.keyWidth !== 32 || capability.valueWidth !== 8 ||
       !Array.isArray(capability.circuits) || capability.circuits.length === 0 ||
       !Array.isArray(loaded?.abi?.entries) || !loaded.abi.entries.includes(entry)) return null;
@@ -42,7 +42,9 @@ export function mapAbsencePreparationContext({ loaded, entry }) {
   const admitted = capability.id === MAP_CAPABILITY_ID ? ['present-read']
     : capability.id === MAP_RMW_CAPABILITY_ID
       ? ['present-read', 'credit-present-read', 'debit-present-read']
-      : ['present-read', 'guarded-credit-present-read', 'guarded-debit-present-read'];
+      : capability.id === MAP_GUARDED_RMW_CAPABILITY_ID
+        ? ['present-read', 'guarded-credit-present-read', 'guarded-debit-present-read']
+        : ['present-read', 'transfer-present-read'];
   if (!admitted.includes(selected?.queryShape)) return null;
   const mapRows = Array.isArray(loaded.abi.storage) ? loaded.abi.storage.filter(isMapStorageRow) : [];
   if (mapRows.length !== 1 || mapRows[0].storage !== 'ledger' ||
@@ -51,7 +53,8 @@ export function mapAbsencePreparationContext({ loaded, entry }) {
       mapRows[0].mapBoundary?.value?.compactType !== 'Uint<64>') return null;
   return Object.freeze({ kind: capability.id === MAP_CAPABILITY_ID
     ? 'c1-map-absence-read' : capability.id === MAP_RMW_CAPABILITY_ID
-      ? 'c2-map-absence-read' : 'c3-map-absence-read', capabilityId: capability.id,
+      ? 'c2-map-absence-read' : capability.id === MAP_GUARDED_RMW_CAPABILITY_ID
+        ? 'c3-map-absence-read' : 'c4-map-absence-read', capabilityId: capability.id,
     cell: capability.cell, keyWidth: capability.keyWidth, valueWidth: capability.valueWidth,
     compactName: entry.compactName, queryShape: selected.queryShape });
 }

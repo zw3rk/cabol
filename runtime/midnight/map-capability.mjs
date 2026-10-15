@@ -10,6 +10,7 @@ const fail = (message) => { throw inputError(message); };
 export const MAP_CAPABILITY_ID = 'c1-map-bytes32-uint64-v1';
 export const MAP_RMW_CAPABILITY_ID = 'c2-map-rmw-bytes32-uint64-v1';
 export const MAP_GUARDED_RMW_CAPABILITY_ID = 'c3-map-guarded-rmw-bytes32-uint64-v1';
+export const MAP_TRANSFER_CAPABILITY_ID = 'c4-map-transfer-bytes32-uint64-v1';
 export const MAP_CELL = 0;
 export const MAP_KEY_WIDTH = 32;
 export const MAP_VALUE_WIDTH = 8;
@@ -113,7 +114,7 @@ function descriptorById(descriptors, id) {
 
 /** Narrow descriptor vocabulary for the enrolled C1 shape, as OCaml policy:
  * exactly Bytes<32>, Uint<64>, the single map and the Uint<8> cell index. */
-function checkScalarDescriptor(desc, { guarded = false } = {}) {
+function checkScalarDescriptor(desc, { guarded = false, transfer = false } = {}) {
   if (!desc || typeof desc !== 'object' || Array.isArray(desc)) fail('Unsupported descriptor');
   if (desc.kind === 'map' || isMapCompactType(desc.compactType)) {
     fail('Map shape is outside the enrolled subset');
@@ -126,7 +127,7 @@ function checkScalarDescriptor(desc, { guarded = false } = {}) {
     desc.bits === 8 && desc.max === '255';
   const domain10 = guarded && desc.kind === 'bytes' && desc.compactType === 'Bytes<10>' &&
     desc.length === 10;
-  const boolean = guarded && desc.kind === 'boolean' && desc.compactType === 'Boolean';
+  const boolean = (guarded || transfer) && desc.kind === 'boolean' && desc.compactType === 'Boolean';
   if (!bytes32 && !uint64 && !uint8cell && !domain10 && !boolean) {
     fail('Map shape is outside the enrolled subset');
   }
@@ -134,12 +135,12 @@ function checkScalarDescriptor(desc, { guarded = false } = {}) {
 
 /** Validate exec descriptors for the single enrolled map plus its exact
  * key/value refs. Returns { mapId, keyId, valueId }. */
-function checkDescriptors(descriptors, { guarded = false } = {}) {
+function checkDescriptors(descriptors, { guarded = false, transfer = false } = {}) {
   if (!Array.isArray(descriptors)) fail('Unsupported descriptor');
   uniqueIds(descriptors.map((d) => d?.id), 'Duplicate descriptor');
   for (const desc of descriptors) {
     if (!desc || typeof desc !== 'object' || Array.isArray(desc)) fail('Unsupported descriptor');
-    if (desc.kind !== 'map' && !isMapCompactType(desc.compactType)) checkScalarDescriptor(desc, { guarded });
+    if (desc.kind !== 'map' && !isMapCompactType(desc.compactType)) checkScalarDescriptor(desc, { guarded, transfer });
   }
   const maps = descriptors.filter((d) => d?.kind === 'map' || isMapCompactType(d?.compactType));
   if (maps.length !== 1) fail('Map shape is outside the enrolled subset');
@@ -171,7 +172,7 @@ function checkDescriptors(descriptors, { guarded = false } = {}) {
   }
   for (const desc of descriptors) {
     if (desc === map) continue;
-    checkScalarDescriptor(desc, { guarded });
+    checkScalarDescriptor(desc, { guarded, transfer });
   }
   return { mapId: map.id, keyId: keyDesc.id, valueId: valueDesc.id };
 }
@@ -519,6 +520,162 @@ function circuitRmwShape({ circuit, cell, mapId, keyId, valueId, args }) {
   return insert.mapWrite.operation === 'add' ? 'credit-present-read' : 'debit-present-read';
 }
 
+function circuitTransferShape({ circuit, cell, mapId, keyId, valueId, args }) {
+  const wires = wireTable(circuit);
+  const type = (id) => wireTypeOf(wires, id);
+  const inputs = circuit?.publicInputs;
+  if (!Array.isArray(inputs) || inputs.length !== 3 || !Array.isArray(args) || args.length !== 3 ||
+      args[0]?.compactType !== MAP_KEY_COMPACT || args[1]?.compactType !== MAP_KEY_COMPACT ||
+      args[2]?.compactType !== MAP_VALUE_COMPACT ||
+      circuit.returnType !== MAP_VALUE_COMPACT || circuit.returnDescriptor !== valueId) {
+    fail('Transfer arguments/return mismatch');
+  }
+  inputs.forEach((input, index) => {
+    const expected = index === 2 ? MAP_VALUE_COMPACT : MAP_KEY_COMPACT;
+    if (input?.descriptor !== (index === 2 ? valueId : keyId) ||
+        type(input.wire) !== expected || wires.get(input.wire)?.role !== 'public-input') {
+      fail('Transfer public input mismatch');
+    }
+  });
+  const [sourceKey, targetKey, amount] = inputs.map((input) => input.wire);
+  if (sourceKey === targetKey) fail('Transfer keys must be distinct public inputs');
+  for (const wire of wires.values()) {
+    if (![MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT, 'Boolean'].includes(wire?.type) ||
+        (wire?.type === MAP_COMPACT && wire.constant != null)) {
+      fail('Transfer wire width is outside the enrolled subset');
+    }
+  }
+  const body = circuit?.body;
+  if (!Array.isArray(body) || !body.length) fail('Transfer body missing');
+  const defined = new Set([...wires.values()]
+    .filter((wire) => wire?.role === 'public-input' || wire?.role === 'ledger' || wire?.constant != null)
+    .map((wire) => wire.id));
+  const aliases = new Map();
+  const origin = (id) => {
+    const seen = new Set();
+    while (aliases.has(id)) {
+      if (seen.has(id)) fail('Transfer reference cycle');
+      seen.add(id); id = aliases.get(id);
+    }
+    return id;
+  };
+  const bound = (id) => {
+    if (!wires.has(id) || !defined.has(id)) fail('Transfer reads an unbound wire');
+  };
+  const fresh = (id) => {
+    if (!wires.has(id) || defined.has(id)) fail('Transfer rebinds a defined wire');
+    defined.add(id);
+  };
+  let guard = null;
+  const binaries = [], queries = [], returns = [];
+  body.forEach((step, index) => {
+    switch (step?.step) {
+      case 'eval': {
+        const expr = step.expr;
+        if (expr?.kind === 'reference') {
+          bound(expr.wire);
+          if (type(expr.wire) !== type(step.into)) fail('Transfer reference width mismatch');
+          fresh(step.into); aliases.set(step.into, expr.wire);
+        } else if (expr?.kind === 'binary-op') {
+          const left = expr.left?.wire, right = expr.right?.wire;
+          bound(left); bound(right);
+          const op = expr.operatorKind ?? expr.operator;
+          if (['equal', '=='].includes(op)) {
+            if (guard || queries.length || type(step.into) !== 'Boolean' ||
+                origin(left) !== sourceKey || origin(right) !== targetKey) {
+              fail('Transfer guard must compare source and target keys before reads');
+            }
+            fresh(step.into); guard = { wire: step.into, checked: false };
+          } else if (['subtract', '-', 'add', '+'].includes(op)) {
+            if (!guard?.checked || queries.length > 2 || type(step.into) !== MAP_VALUE_COMPACT ||
+                type(left) !== MAP_VALUE_COMPACT || type(right) !== MAP_VALUE_COMPACT) {
+              fail('Transfer arithmetic must precede both writes');
+            }
+            fresh(step.into);
+            binaries.push({ output: step.into, left: origin(left), right: origin(right), op, index });
+          } else fail('Transfer expression operator unsupported');
+        } else fail('Transfer expression unsupported');
+        break;
+      }
+      case 'assign':
+        bound(step.valueWire);
+        if (type(step.targetWire) !== type(step.valueWire) ||
+            type(step.targetWire) === MAP_COMPACT || step.disclosure !== false) {
+          fail('Transfer local assignment mismatch');
+        }
+        fresh(step.targetWire); aliases.set(step.targetWire, step.valueWire);
+        break;
+      case 'if':
+        bound(step.conditionWire);
+        if (!guard || guard.checked || origin(step.conditionWire) !== guard.wire || queries.length ||
+            !Array.isArray(step.then) || step.then.length !== 1 ||
+            step.then[0]?.step !== 'fail' || typeof step.then[0].code !== 'string' ||
+            typeof step.then[0].reason !== 'string' ||
+            !Array.isArray(step.else) || step.else.length !== 0) {
+          fail('Transfer equal-key guard must reject');
+        }
+        guard.checked = true;
+        break;
+      case 'query-map-read':
+      case 'query-map-insert': {
+        if (!guard?.checked || step.cell !== MAP_CELL || step.descriptor !== mapId) {
+          fail('Transfer key guard/cell mismatch');
+        }
+        bound(step.keyWire);
+        if (type(step.keyWire) !== MAP_KEY_COMPACT) fail('Transfer key width mismatch');
+        if (step.step === 'query-map-read') {
+          if (type(step.into) !== MAP_VALUE_COMPACT) fail('Transfer read width mismatch');
+          fresh(step.into);
+        } else {
+          bound(step.valueWire);
+          if (type(step.valueWire) !== MAP_VALUE_COMPACT || step.disclosure !== true) {
+            fail('Transfer writes require disclosed Uint64 values');
+          }
+          const m = step.mapWrite;
+          if (!['subtract', 'add'].includes(m?.operation) ||
+              m.sourceOperation !== m.operation || m.operationSemantics !== 'read-modify-write' ||
+              m.readModifyWrite !== true ||
+              m.readModifyOperator !== (m.operation === 'subtract' ? '-' : '+')) {
+            fail('Transfer mapWrite metadata mismatch');
+          }
+        }
+        queries.push({ step, index, key: origin(step.keyWire),
+          value: step.step === 'query-map-read' ? step.into : origin(step.valueWire) });
+        break;
+      }
+      case 'return':
+        bound(step.wire); returns.push({ step, index }); break;
+      default: fail('Transfer contains an unsupported execution step');
+    }
+  });
+  if (!guard?.checked || queries.length !== 5 || binaries.length !== 2 || returns.length !== 1 ||
+      returns[0].index !== body.length - 1) fail('Transfer graph incomplete');
+  const [sourceRead, targetRead, sourceWrite, targetWrite, targetPost] = queries;
+  if (sourceRead.step.step !== 'query-map-read' || targetRead.step.step !== 'query-map-read' ||
+      sourceWrite.step.step !== 'query-map-insert' || targetWrite.step.step !== 'query-map-insert' ||
+      targetPost.step.step !== 'query-map-read' ||
+      sourceRead.key !== sourceKey || targetRead.key !== targetKey ||
+      sourceWrite.key !== sourceKey || targetWrite.key !== targetKey || targetPost.key !== targetKey ||
+      sourceWrite.step.mapWrite.operation !== 'subtract' ||
+      targetWrite.step.mapWrite.operation !== 'add') {
+    fail('Transfer query order/key mismatch');
+  }
+  const subtract = binaries.find((row) => ['subtract', '-'].includes(row.op));
+  const add = binaries.find((row) => ['add', '+'].includes(row.op));
+  if (!subtract || !add || subtract.output !== sourceWrite.value || add.output !== targetWrite.value ||
+      subtract.left !== sourceRead.value || add.left !== targetRead.value ||
+      subtract.right !== amount || add.right !== amount ||
+      subtract.index >= sourceWrite.index || add.index >= sourceWrite.index) {
+    fail('Transfer writes must use preflight old-value arithmetic');
+  }
+  if (origin(returns[0].step.wire) !== targetPost.value) {
+    fail('Transfer must return target post-read');
+  }
+  checkTranscriptOrder({ circuit, body, publicInputs: inputs,
+    reads: [sourceRead, targetRead, targetPost], inserts: [sourceWrite, targetWrite], returns });
+  return 'transfer-present-read';
+}
+
 function circuitGuardedRmwShape({ circuit, cell, mapId, keyId, valueId, args, descriptors }) {
   const body = circuit?.body;
   if (!Array.isArray(body)) fail('Guarded RMW body missing');
@@ -713,7 +870,10 @@ export function deriveMapCapability({ abi, exec } = {}) {
   } else if (decl.witnessCallbacks.length !== 0) {
     fail('Witness callbacks are outside the enrolled subset');
   }
-  const { mapId, keyId, valueId } = checkDescriptors(descriptors, { guarded: hasGuard });
+  const hasTransfer = circuits.some((circuit) =>
+    circuit?.body?.filter((step) => step?.step === 'query-map-insert').length === 2);
+  const { mapId, keyId, valueId } = checkDescriptors(descriptors,
+    { guarded: hasGuard, transfer: hasTransfer });
   const dcell = descriptors.find((d) => d?.id === 'dcell');
   if (!dcell || dcell.kind !== 'uint' || dcell.compactType !== 'Uint<8>' ||
       dcell.bits !== 8 || dcell.max !== '255') {
@@ -761,10 +921,12 @@ export function deriveMapCapability({ abi, exec } = {}) {
     const guarded = circuit?.body?.some((step) => step?.step === 'witness');
     const rmw = circuit?.body?.some((step) =>
       step?.step === 'query-map-insert' && step?.mapWrite?.readModifyWrite === true);
+    const transfer = circuit?.body?.filter((step) => step?.step === 'query-map-insert').length === 2;
     const queryShape = guarded
       ? circuitGuardedRmwShape({ circuit, cell, mapId, keyId, valueId, args, descriptors })
+      : transfer ? circuitTransferShape({ circuit, cell, mapId, keyId, valueId, args })
       : rmw
-        ? (hasGuard ? fail('Guarded bundle has an unguarded RMW entry') :
+        ? (hasGuard || hasTransfer ? fail('Mixed RMW bundle is outside the enrolled subset') :
           circuitRmwShape({ circuit, cell, mapId, keyId, valueId, args }))
         : circuitQueryShape({ circuit: hasGuard ? { ...circuit, wires: circuit.wires.filter((wire) =>
             [MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT].includes(wire?.type)) } : circuit,
@@ -773,7 +935,8 @@ export function deriveMapCapability({ abi, exec } = {}) {
     return { compactName, queryShape };
   });
   return {
-    id: hasGuard ? MAP_GUARDED_RMW_CAPABILITY_ID : hasRmw ? MAP_RMW_CAPABILITY_ID : MAP_CAPABILITY_ID,
+    id: hasGuard ? MAP_GUARDED_RMW_CAPABILITY_ID : hasTransfer ? MAP_TRANSFER_CAPABILITY_ID :
+      hasRmw ? MAP_RMW_CAPABILITY_ID : MAP_CAPABILITY_ID,
     cell: MAP_CELL,
     keyWidth: MAP_KEY_WIDTH,
     valueWidth: MAP_VALUE_WIDTH,

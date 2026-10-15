@@ -4,6 +4,7 @@ let env_var = "CABOL_MIDNIGHT_MAP_READS"
 let capability_id = "c1-map-bytes32-uint64-v1"
 let rmw_capability_id = "c2-map-rmw-bytes32-uint64-v1"
 let guarded_rmw_capability_id = "c3-map-guarded-rmw-bytes32-uint64-v1"
+let transfer_capability_id = "c4-map-transfer-bytes32-uint64-v1"
 let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
 let enrolled_map_key = "Bytes<32>"
 let enrolled_map_value = "Uint<64>"
@@ -34,7 +35,7 @@ let find_descriptor table id =
   | Some (_, compact, raw) -> (compact, raw)
   | None -> fail ("Unknown descriptor " ^ id)
 
-let check_descriptors ?(guarded = false) table =
+let check_descriptors ?(guarded = false) ?(transfer = false) table =
   let compacts = List.map (fun (_, c, _) -> c) table in
   let maps = List.filter (fun c -> c = enrolled_map_compact) compacts in
   if List.length maps <> 1 then fail "Promotion admits exactly one map cell";
@@ -46,7 +47,8 @@ let check_descriptors ?(guarded = false) table =
   List.iter
     (fun c ->
       if not (List.mem c ([ enrolled_map_key; enrolled_map_value; enrolled_map_compact; "Uint<8>" ]
-          @ if guarded then ["Bytes<10>"; "Boolean"] else []))
+          @ if guarded then ["Bytes<10>"; "Boolean"]
+            else if transfer then ["Boolean"] else []))
       then fail ("Scalar width is outside the promoted subset: " ^ c))
     compacts;
   (* The single map descriptor must reference the exact key/value widths. *)
@@ -463,6 +465,160 @@ let classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
     ~queries:(List.map (fun (kind, index, _, _) -> kind, 0, index) !queries);
   if operation = "add" then "credit-present-read" else "debit-present-read"
 
+(* C4 is a single transfer transaction. Both prior balances and both checked
+   arithmetic results must exist before either disclosed write. A later
+   query cannot be substituted for a prior balance or the returned balance. *)
+let classify_transfer_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
+  let wires = wire_table circuit in
+  let typ = wire_type wires in
+  let inputs = ls "publicInputs" circuit in
+  let input_wires = List.map (fun p -> ss "wire" p, ss "descriptor" p) inputs in
+  if public_input_types ~exec_table circuit <>
+     [enrolled_map_key; enrolled_map_key; enrolled_map_value]
+  then fail "Transfer arguments must be source key, target key, Uint64 amount";
+  let _, map_desc = find_descriptor exec_table map_desc_id in
+  let key_desc = ss "descriptor" (get "key" map_desc) in
+  (match inputs with
+  | [source; target; amount] when
+      ss "descriptor" source = key_desc && ss "descriptor" target = key_desc
+      && ss "descriptor" amount = uint64_desc -> ()
+  | _ -> fail "Transfer argument descriptors mismatch");
+  if ss "returnType" circuit <> enrolled_map_value
+     || ss "returnDescriptor" circuit <> uint64_desc
+  then fail "Transfer must return Uint64";
+  List.iter (fun (_, t, _, _) ->
+    if not (List.mem t [enrolled_map_key; enrolled_map_value;
+                        enrolled_map_compact; "Boolean"])
+    then fail "Transfer wire width is outside the enrolled subset") wires;
+  let source_key, _ = List.nth input_wires 0
+  and target_key, _ = List.nth input_wires 1
+  and amount, _ = List.nth input_wires 2 in
+  if source_key = target_key then fail "Transfer keys must be distinct public inputs";
+  let defined = ref [] and aliases = ref [] and binaries = ref []
+  and queries = ref [] and returns = ref [] in
+  List.iter (fun (id, _, role, raw) ->
+    if role = Some "public-input" || role = Some "ledger"
+       || (match opt "constant" raw with None | Some `Null -> false | Some _ -> true)
+    then defined := id :: !defined) wires;
+  let root id = resolve_alias !aliases id in
+  let bound id =
+    ignore (typ id);
+    if not (List.mem id !defined) then fail "Transfer reads an unbound wire" in
+  let fresh id =
+    ignore (typ id);
+    if List.mem id !defined then fail "Transfer rebinds a defined wire";
+    defined := id :: !defined in
+  let body = ls "body" circuit in
+  let guard = ref None in
+  List.iteri (fun index step ->
+    match ss "step" step with
+    | "eval" ->
+      let output = ss "into" step and expr = get "expr" step in
+      (match ss "kind" expr with
+      | "reference" ->
+        let source = ss "wire" expr in
+        bound source;
+        if typ output <> typ source then fail "Transfer reference width mismatch";
+        fresh output; aliases := (output, source) :: !aliases
+      | "binary-op" ->
+        let left = ss "wire" (get "left" expr)
+        and right = ss "wire" (get "right" expr) in
+        bound left; bound right;
+        let op = match opt "operatorKind" expr with
+          | Some (`String value) -> value | _ -> ss "operator" expr in
+        if List.mem op ["equal"; "=="] then (
+          if !guard <> None || !queries <> [] || typ output <> "Boolean"
+             || root left <> source_key || root right <> target_key
+          then fail "Transfer guard must compare source and target keys before reads";
+          fresh output; guard := Some (output, false))
+        else if List.mem op ["subtract"; "-"; "add"; "+"] then (
+          if !guard = None || not (snd (Option.get !guard))
+             || List.length !queries > 2
+             || typ output <> enrolled_map_value
+             || typ left <> enrolled_map_value || typ right <> enrolled_map_value
+          then fail "Transfer arithmetic must precede both writes";
+          fresh output; binaries := (output, root left, root right, op, index) :: !binaries)
+        else fail "Transfer expression operator unsupported"
+      | _ -> fail "Transfer admits only copies, guard, and checked arithmetic")
+    | "assign" ->
+      let target = ss "targetWire" step and value = ss "valueWire" step in
+      bound value;
+      if typ target <> typ value || typ target = enrolled_map_compact
+         || get "disclosure" step <> `Bool false
+      then fail "Transfer local assignment mismatch";
+      fresh target; aliases := (target, value) :: !aliases
+    | "if" ->
+      let condition = ss "conditionWire" step in
+      bound condition;
+      (match !guard with
+      | Some (comparison, false) when root condition = comparison && !queries = [] ->
+        (match ls "then" step, ls "else" step with
+        | [rejection], [] when ss "step" rejection = "fail" ->
+          ignore (ss "code" rejection); ignore (ss "reason" rejection);
+          guard := Some (comparison, true)
+        | _ -> fail "Transfer equal-key guard must reject")
+      | _ -> fail "Transfer key guard must precede map reads")
+    | "query-map-read" | "query-map-insert" as kind ->
+      if !guard = None || not (snd (Option.get !guard)) then
+        fail "Transfer key guard must precede map queries";
+      if nn "cell" step <> 0 || ss "descriptor" step <> map_desc_id
+      then fail "Transfer map cell/descriptor mismatch";
+      let key = ss "keyWire" step in
+      bound key;
+      if typ key <> enrolled_map_key then fail "Transfer map key width mismatch";
+      let key_root = root key in
+      if kind = "query-map-read" then (
+        let output = ss "into" step in
+        if typ output <> enrolled_map_value then fail "Transfer read width mismatch";
+        fresh output;
+        queries := !queries @ [(kind, key_root, output, index)])
+      else (
+        let value = ss "valueWire" step in
+        bound value;
+        if typ value <> enrolled_map_value || get "disclosure" step <> `Bool true
+        then fail "Transfer writes require disclosed Uint64 values";
+        let meta = get "mapWrite" step in
+        let op = ss "operation" meta in
+        if not (List.mem op ["subtract"; "add"])
+           || ss "sourceOperation" meta <> op
+           || ss "operationSemantics" meta <> "read-modify-write"
+           || get "readModifyWrite" meta <> `Bool true
+           || ss "readModifyOperator" meta <> (if op = "subtract" then "-" else "+")
+        then fail "Transfer mapWrite metadata mismatch";
+        queries := !queries @ [(kind, key_root, root value, index)])
+    | "return" ->
+      let returned = ss "wire" step in
+      bound returned; returns := (index, root returned) :: !returns
+    | _ -> fail "Transfer contains an unsupported execution step") body;
+  (match !guard with Some (_, true) -> () | _ -> fail "Transfer needs equal-key rejection");
+  let source_old, target_old, source_new, target_new, final_read, first_write =
+    match !queries with
+    | [("query-map-read", k1, old1, _);
+       ("query-map-read", k2, old2, _);
+       ("query-map-insert", k3, new1, write1);
+       ("query-map-insert", k4, new2, _);
+       ("query-map-read", k5, post, _)]
+      when k1 = source_key && k2 = target_key && k3 = source_key
+           && k4 = target_key && k5 = target_key ->
+        old1, old2, new1, new2, post, write1
+    | _ -> fail "Transfer requires two prior reads, two ordered writes, and target post-read" in
+  (match !binaries with
+  | [(add_out, add_left, add_right, add_op, add_index);
+     (sub_out, sub_left, sub_right, sub_op, sub_index)]
+     when add_out = target_new && sub_out = source_new
+       && add_left = target_old && add_right = amount
+       && sub_left = source_old && sub_right = amount
+       && List.mem add_op ["add"; "+"]
+       && List.mem sub_op ["subtract"; "-"]
+       && add_index < first_write && sub_index < first_write -> ()
+  | _ -> fail "Transfer writes must use preflight old-value arithmetic");
+  (match !returns with
+  | [(index, result)] when index = List.length body - 1 && result = final_read -> ()
+  | _ -> fail "Transfer must return exactly the target post-read");
+  check_transcript_order ~circuit ~public_inputs:input_wires
+    ~queries:(List.map (fun (kind, _, _, index) -> kind, 0, index) !queries);
+  "transfer-present-read"
+
 (* C3 checks the complete witness/hash/guard lineage before reusing the C2
    arithmetic and map-state check on the suffix. Projecting the suffix is safe
    only after the prefix and its transcript event have been checked: no prefix
@@ -730,6 +886,37 @@ let narrow_guarded_rmw_capability ~abi ~exec =
     "circuits", `List rows;
   ]
 
+let narrow_transfer_capability ~abi ~exec =
+  let exec_table = descriptor_table exec in
+  let map_desc_id = check_descriptors ~transfer:true exec_table in
+  let uint64_desc =
+    match List.find_opt (fun (_, compact, _) -> compact = enrolled_map_value) exec_table with
+    | Some (id, _, _) -> id
+    | None -> fail "Transfer value descriptor missing" in
+  check_cells ~exec ~map_desc_id;
+  check_abi ~abi ();
+  let transfer = ref false in
+  let rows = List.map (fun circuit ->
+    let inserts = List.fold_left (fun count step ->
+      if ss "step" step = "query-map-insert" then count + 1 else count)
+      0 (ls "body" circuit) in
+    let shape = if inserts = 2 then (
+      transfer := true;
+      classify_transfer_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit)
+      else if inserts <= 1 then
+        classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit
+      else fail "Transfer capability has too many map writes" in
+    `Assoc ["compactName", `String (ss "compactName" circuit);
+            "queryShape", `String shape]) (ls "circuits" exec) in
+  if not !transfer then fail "Transfer capability requires a transfer entry";
+  `Assoc [
+    "id", `String transfer_capability_id;
+    "cell", `Int 0;
+    "keyWidth", `Int 32;
+    "valueWidth", `Int 8;
+    "circuits", `List rows;
+  ]
+
 let validate_for_product ~abi ~exec =
   match Direct_executor_template.validate ~abi ~exec with
   | Ok circuits -> Ok (circuits, None)
@@ -739,11 +926,17 @@ let validate_for_product ~abi ~exec =
       let has_witness = List.exists (fun circuit -> List.exists (fun step ->
         opt "step" step = Some (`String "witness")) (ls "body" circuit))
         (ls "circuits" exec) in
+      let has_transfer = List.exists (fun circuit ->
+        List.length (List.filter (fun step ->
+          opt "step" step = Some (`String "query-map-insert"))
+          (ls "body" circuit)) = 2) (ls "circuits" exec) in
       let selected = match map_result with
         | Ok circuits -> Some (circuits, narrow_capability)
         | Error _ -> (match rmw_result with
           | Ok circuits -> Some (circuits,
-              if has_witness then narrow_guarded_rmw_capability else narrow_rmw_capability)
+              if has_witness then narrow_guarded_rmw_capability
+              else if has_transfer then narrow_transfer_capability
+              else narrow_rmw_capability)
           | Error _ -> None) in
       match selected with
       | None ->
