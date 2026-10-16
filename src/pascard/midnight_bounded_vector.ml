@@ -140,7 +140,7 @@ let check_source ~filename ~source =
       ignore (expect_word "ledger");
       let ledger_name, ledger_token = expect_ident () in
       ignore (expect Ep_lex.K_colon);
-      let ledger_type, _, _, _ledger_type_span = parse_type () in
+      let ledger_type, ledger_type_argument, ledger_type_length, _ledger_type_span = parse_type () in
       ignore (expect Ep_lex.K_assign);
       let initial_value, initial = expect_int () in
       if initial_value <> "0" then fail initial "The scalar ledger must initialize to zero";
@@ -155,43 +155,47 @@ let check_source ~filename ~source =
             ignore (expect Ep_lex.K_semi);
             ignore (expect_word "params");
             let has_params = (current ()).kind <> Ep_lex.K_begin && (current ()).kind <> Ep_lex.K_semi in
-            let vector, vector_span = if has_params then begin
+            let current_vector, next_vector, next_vector_span = if has_params then begin
               let parameter_name, param_token = expect_ident () in
               ignore (expect Ep_lex.K_colon);
-              let _typ_name, element, length, typ_span = parse_type () in
-              if Option.fold ~none:true ~some:(fun element -> String.lowercase_ascii element <> "uint64") element
+              let type_name, element, length, typ_span = parse_type () in
+              if String.lowercase_ascii type_name <> "vector"
+                 || Option.fold ~none:true ~some:(fun element -> String.lowercase_ascii element <> "uint64") element
                  || length <> "2" then fail param_token "Vector parameters must have type Vector<Uint64, 2>";
               (match vector with
                | Some previous when String.lowercase_ascii previous <> String.lowercase_ascii parameter_name ->
                    fail param_token "Vector parameter name must be consistent across circuits"
                | _ -> ());
               ignore (expect Ep_lex.K_semi);
-              Some parameter_name, Some (let first = source_span param_token.span in
-                { first with line_end = typ_span.line_end; col_end = typ_span.col_end })
+              let parameter_span = Some (let first = source_span param_token.span in
+                { first with line_end = typ_span.line_end; col_end = typ_span.col_end }) in
+              Some parameter_name, Some parameter_name, parameter_span
             end else begin
               ignore (expect Ep_lex.K_semi);
-              vector, vector_span
+              None, vector, vector_span
             end in
             ignore (expect_word "begin");
             let entry_span = source_span entry_token.span in
             let write = match (current ()).kind with
-              | Ep_lex.K_ident word when String.lowercase_ascii word = "midnightv1" -> parse_write ledger_name (Option.value vector ~default:"<missing>")
+              | Ep_lex.K_ident word when String.lowercase_ascii word = "midnightv1" -> parse_write ledger_name (Option.value current_vector ~default:"<missing>")
               | _ -> None
             in
-            let returned = parse_return ledger_name (Option.value vector ~default:"<missing>") in
+            let returned = parse_return ledger_name (Option.value current_vector ~default:"<missing>") in
             ignore (expect_word "end");
             ignore (expect Ep_lex.K_semi);
-            let operation = match write, returned with
-              | None, (`Ledger, _) -> Read_ledger
-              | Some index, (`Ledger, _) -> Set_from_vector { index; result = Ledger_read }
-              | Some index, (`Element selected, _) when index = selected ->
+            let operation = match has_params, write, returned with
+              | false, None, (`Ledger, _) -> Read_ledger
+              | true, Some index, (`Ledger, _) -> Set_from_vector { index; result = Ledger_read }
+              | true, Some index, (`Element selected, _) when index = selected ->
                   Set_from_vector { index; result = Selected_element }
               | _ -> fail entry_token "Circuit body must be one disclosed vector write followed by a matching supported return"
             in
-            circuits vector vector_span ({ name = entry_name; operation; span = entry_span } :: entries)
+            circuits next_vector next_vector_span ({ name = entry_name; operation; span = entry_span } :: entries)
         | Ep_lex.K_ident word when String.lowercase_ascii word = "endprogram" ->
             ignore (take ());
             ignore (expect Ep_lex.K_dot);
+            if (current ()).kind <> Ep_lex.K_eof then
+              fail (current ()) "Unexpected source after EndProgram";
             let vector_name, vector_span = match vector, vector_span with
               | Some name, Some span -> name, span
               | _ -> fail name_token "At least one fixed vector parameter is required"
@@ -205,7 +209,9 @@ let check_source ~filename ~source =
                  checked_diagnostic d.code d.message d.span) diagnostics))
         | _ -> fail (current ()) "Expected a circuit declaration or EndProgram"
       in
-      if String.lowercase_ascii ledger_type <> "uint64" then fail ledger_token "Ledger must have scalar Uint64 type";
+      if String.lowercase_ascii ledger_type <> "uint64"
+         || ledger_type_argument <> None || ledger_type_length <> "" then
+        fail ledger_token "Ledger must have scalar Uint64 type";
       circuits None None []
     in
     try parse_contract () with Parse_failure (span, message) ->

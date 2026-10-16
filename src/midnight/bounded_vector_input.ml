@@ -98,7 +98,7 @@ let check source =
   if Hashtbl.mem seen vector_key then () else Hashtbl.add seen vector_key "vector";
   List.iter (fun (entry : entry) ->
     let key = rendered_name entry.name in
-    if key = "" then add entry.span "MIDNIGHT-VECTOR-ENTRY" "Entry name is required"
+    if String.trim entry.name = "" then add entry.span "MIDNIGHT-VECTOR-ENTRY" "Entry name is required"
     else if Hashtbl.mem seen key then
       add entry.span "MIDNIGHT-VECTOR-DUPLICATE-NAME"
         ("Entry or declaration name is already used: " ^ entry.name)

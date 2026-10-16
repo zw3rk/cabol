@@ -213,6 +213,11 @@ let test_shared_frontend_vector_lowering () =
   (match B.check rendered_declaration_collision with
    | Error _ -> ()
    | Ok _ -> fail "shared seam admitted declaration names that collide after Compact rendering");
+  let blank_entry = { source with entries = [
+    { name = " "; operation = B.Read_ledger; span } ] } in
+  (match B.check blank_entry with
+   | Error _ -> ()
+   | Ok _ -> fail "shared seam admitted a blank source entry name");
   let checked = match B.check source with
     | Ok checked -> checked
     | Error diagnostics -> fail (String.concat "; " (List.map (fun (d : B.diagnostic) -> d.message) diagnostics)) in
@@ -274,13 +279,18 @@ let test_adabasic_bounded_vector_source () =
      "LEDGER Counter AS UINT64 INITIAL 0\nWITNESS Secret AS VECTOR<UINT64, 2>", "vector witness");
     ("ARGUMENT Values AS VECTOR<UINT64, 2>",
      "ARGUMENT Other AS VECTOR<UINT64, 2>", "inconsistent vector declaration name");
+    ("VALIDATOR SetFirst", "VALIDATOR RETURN", "non-identifier validator name");
   ] in
   ignore checked;
   List.iter (fun (before, after, label) ->
     let malformed = replace_once source before after in
     match Cabol_adabasic.Midnight_bounded_vector.check_source ~filename:path ~source:malformed with
     | Error _ -> ()
-    | Ok _ -> fail ("AdaBasic admitted " ^ label)) cases
+    | Ok _ -> fail ("AdaBasic admitted " ^ label)) cases;
+  (match Cabol_adabasic.Midnight_bounded_vector.check_source ~filename:path
+    ~source:(source ^ "\nTRAILING-TOKEN\n") with
+   | Error _ -> ()
+   | Ok _ -> fail "AdaBasic admitted tokens after END CONTRACT")
 
 let test_pascard_bounded_vector_source () =
   let path = "test/midnight_family/vector_boundary/bounded_vector_working_return.pas" in
@@ -307,12 +317,30 @@ let test_pascard_bounded_vector_source () =
      "ledger counter: Uint64 := 0;\nwitness secret: Vector<Uint64, 2>;", "vector witness");
     ("params values: Vector<Uint64, 2>;", "params other: Vector<Uint64, 2>;",
      "inconsistent vector declaration name");
+    ("Vector<Uint64, 2>", "Bogus<Uint64, 2>", "wrong vector type constructor");
+    ("ledger counter: Uint64 := 0;", "ledger counter: Uint64<Uint64, 2> := 0;",
+     "generic scalar ledger type");
   ] in
   List.iter (fun (before, after, label) ->
     let malformed = replace_once source before after in
     match Cabol_pascard.Midnight_bounded_vector.check_source ~filename:path ~source:malformed with
     | Error _ -> ()
-    | Ok _ -> fail ("PasCard admitted " ^ label)) cases
+    | Ok _ -> fail ("PasCard admitted " ^ label)) cases;
+  let missing_param_for_write = replace_once source
+    "params values: Vector<Uint64, 2>;" "params;" in
+  (match Cabol_pascard.Midnight_bounded_vector.check_source ~filename:path ~source:missing_param_for_write with
+   | Error _ -> ()
+   | Ok _ -> fail "PasCard admitted vector write without a parameter in that circuit");
+  let param_dropped_by_readonly = replace_once source
+    "circuit readCounter;\nparams;"
+    "circuit readCounter;\nparams values: Vector<Uint64, 2>;" in
+  (match Cabol_pascard.Midnight_bounded_vector.check_source ~filename:path ~source:param_dropped_by_readonly with
+   | Error _ -> ()
+   | Ok _ -> fail "PasCard silently dropped a vector parameter from a read-only circuit");
+  (match Cabol_pascard.Midnight_bounded_vector.check_source ~filename:path
+    ~source:(source ^ " TRAILING-TOKEN") with
+   | Error _ -> ()
+   | Ok _ -> fail "PasCard admitted tokens after EndProgram")
 
 let () =
   test_fixed_vector_input_to_scalar_ledger ();

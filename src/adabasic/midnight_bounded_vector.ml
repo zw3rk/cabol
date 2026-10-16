@@ -129,7 +129,9 @@ let parse_source ~filename source =
         if i >= Array.length lines then fail (at (Array.length lines)) "Expected END CONTRACT"
         else match line i with
         | [ end_; contract ] when is_word "END" end_ && is_word "CONTRACT" contract ->
-            (match vector_name with
+            if i <> Array.length lines - 1 then
+              fail (at (i + 1)) "Unexpected source after END CONTRACT"
+            else (match vector_name with
              | None -> fail (at i) "Expected a fixed VECTOR<UINT64, 2> argument"
              | Some vector_name ->
                  let contract = { frontend = "AdaBasic"; name = contract_name;
@@ -142,8 +144,9 @@ let parse_source ~filename source =
                       checked_diagnostic d.code d.message d.span) ds)))
         | [ validator; entry_name ] when is_word "VALIDATOR" validator ->
             let entry_span = at i in
-            let entry_name = Option.value (identifier entry_name) ~default:"" in
-            (match parse_arg (line (i + 1)) with
+            (match identifier entry_name with
+             | None -> fail (at i) "Expected an identifier after VALIDATOR"
+             | Some entry_name -> match parse_arg (line (i + 1)) with
              | Some vector_token ->
                  let vector = vector_token in
                  let vector_span = at (i + 1) in
