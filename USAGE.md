@@ -1786,6 +1786,43 @@ helper never constructs or proves transactions. The driver supports repeated
 `--case` and `--language` selectors for focused replay; partial reports remain
 incomplete after a failed or interrupted run.
 
+`make test-midnight-product-guarded-proofs` adds the C7/C8 adversarial native
+replay across the same installed CLIs. Use the same compiler/runtime/profile
+variables, `MIDNIGHT_NATIVE_VERIFIER`, and a different fresh
+`MIDNIGHT_INSTALLED_PRIVATE_DIR`. It checks authorization, missing/equal keys,
+arithmetic limits, unchanged rejected state, swapped proofs and stale-state
+application. A cryptographically valid old proof is distinct from permission
+to apply its transcript to the current ledger.
+
+For local Kalxas integration, prepare a new wallet without opening an existing
+wallet profile:
+
+```sh
+python3 scripts/test/midnight_kalxas_product_lifecycle.py prepare \
+  --runtime-root "$MIDNIGHT_RUNTIME_ROOT" \
+  --private-dir "$MIDNIGHT_KALXAS_PRIVATE_DIR"
+```
+
+The directory must be new, absolute and outside Git. Give the owner workstream
+only its public `funding-request.json`. Keep its wallet and witness files
+private. Kalxas must provide a live disposable stack with successful local SDK
+lifecycle controls, its bound node/genesis receipts, loopback GraphQL/WebSocket
+and prover URLs, and funding for this fresh wallet on that same genesis.
+The current counter-fixture receipt is not a CABOL receipt.
+
+Compile `test/midnight_family/fixtures/map_private_transfer.cabol` with the
+installed CABOL CLI, `CABOL_MIDNIGHT_MAP_READS=1`, and a devnet profile pointing
+to those endpoints, the newly prepared wallet files, exact
+`wallet.genesisState`, and the pinned native verifier. The probe's
+`check-bundle` command checks this installed source/package route read-only.
+Its `run --live` command takes explicit `--cli`, `--runtime-runner`, `--bundle`,
+`--profile`, `--hold-receipt`, `--indexer-http`, `--indexer-ws`, `--proof-url`,
+`--funding-tx-hash`, and fresh private `--state-directory`,
+`--command-directory` and `--report` paths; see `run --help` for the bounded
+arguments. It drives deploy, seed, guarded transfer, rejection and reconnect
+through separate public CLI processes and checks inclusion and indexed state.
+An incomplete report or successful wallet preparation is not chain evidence.
+
 `deploy` prints only the confirmed contract address to stdout by default.
 Progress and the recovery operation ID go to stderr. `--json` requests a
 structured receipt. The local deployment registry binds network, address,
