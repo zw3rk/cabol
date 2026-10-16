@@ -16,6 +16,17 @@ boundaries. Its four steps are:
 3. Deploy and save the confirmed contract address.
 4. POST, read public state, CLEAR with the same private state, and read again.
 
+The current native source surface also includes opt-in C1–C5 and C7–C8 map
+forms and bounded C6 vectors in all five CABOL-family frontends. The exact
+boundaries and links to each frontend's canonical C7/C8 fixtures are in the
+[USAGE capability and source index](../USAGE.md#native-midnight-source-frontends).
+For those source checks, use one installed frontend for `check SOURCE`,
+`compile SOURCE`, and `check BUNDLE --prove`; the same link gives the complete
+command sequence, private scenario and witness-config requirements, and
+evidence profile setup. This local proof qualification is separate from the
+board deployment flow below and needs a local proof service, not a wallet seed
+or chain/indexer.
+
 Install with `make build-midnight-product` and add
 `build/midnight-product-cabol/bin` to `PATH`, or build `nix build .#cabol`.
 Prepare a devnet profile, a matching local proof server, an indexer, and a

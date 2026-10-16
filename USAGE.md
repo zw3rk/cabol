@@ -1379,36 +1379,76 @@ does not apply. Register entry: CBL-75 in
 
 ### Native Midnight source frontends
 
-AdaBasic, PasCard, Karda and CardaLog accept the shared Boolean state-transition
-subset through their ordinary source commands. Each source declares the
-Midnight ZKIR v1 target, a Boolean public ledger, a Boolean public argument, a
-unit entry and one write after successful validation. The canonical examples
-are [AdaBasic](test/midnight_family/fixtures/boolean_transition.abas),
-[PasCard](test/midnight_family/fixtures/boolean_transition.pascard),
-[Karda](test/midnight_family/fixtures/boolean_transition.karda) and
-[CardaLog](test/midnight_family/fixtures/boolean_transition.clog); the
-[language-specific syntax and boundaries](lode/MIDNIGHT_NEXT.md#f0-agree-the-smallest-public-language-contract)
-show how each keeps its own source idiom.
+CABOL, AdaBasic, PasCard, Karda and CardaLog use the same installed `check`,
+`compile` and `check BUNDLE --prove` route while keeping their own source
+syntax. The opt-in qualification covers C1–C8 in all five frontends. C1–C5
+and C7–C8 are exact map shapes and require `CABOL_MIDNIGHT_MAP_READS=1`;
+C6 is a bounded vector form. This is not general map, array or relation
+support.
 
-Use `check SOURCE --json` to validate a source file and `compile SOURCE` to
-write a profile-bound bundle through the shared checked-input service. The
-frontends do not emit compact compiler output. For example:
+| Case | Qualified shape |
+| --- | --- |
+| C1 | One initially empty public `Map<Bytes32, Uint64>` cell; keyed read or disclosed insert followed by same-key read |
+| C2 | Full-width `Uint64` map credit/debit |
+| C3 | `Bytes32` private witness, persistent-hash ownership guard and map debit |
+| C4 | Atomic transfer between two keys in one map |
+| C5 | Atomic same-key transfer between two maps |
+| C6 | Fixed two-element `Vector<Uint64>` input, literal indexes 0/1, and direct element or same-cell scalar `Uint64` read-after-write return |
+| C7 | Privately guarded transfer between keys in one map |
+| C8 | Privately guarded transfer between two maps |
+
+C6 admits no vector ledger, witness or result, dynamic index, computed return,
+post-write guard or capture, or Boolean return. Across the map cases,
+unsupported shapes and unsafe ordering refuse before provider work. The
+[capability boundaries and current qualification status](lode/MIDNIGHT_NEXT.md)
+are the maintained reference; [the canonical installed coverage index](lode/critical-review/midnight-native-product-2026-10-16/installed-public-coverage.json)
+links the immutable reports. Existing family fixtures are the source examples:
+[C1](test/golden/midnight/map_read_js/map_read_js.cabol),
+[C2](test/midnight_family/fixtures/map_accounting.cabol),
+[C3](test/midnight_family/fixtures/map_private_accounting.cabol),
+[C4](test/midnight_family/fixtures/map_transfer.cabol),
+[C5](test/midnight_family/fixtures/map_cross_cell_transfer.cabol), and
+[C6](test/midnight_family/vector_boundary/bounded_vector_working_return.cabol).
+The C7 and C8 canonical files are linked for every frontend here:
+
+| Frontend | C7 private transfer | C8 private cross-cell transfer |
+| --- | --- | --- |
+| CABOL | [map_private_transfer.cabol](test/midnight_family/fixtures/map_private_transfer.cabol) | [map_private_cross_cell_transfer.cabol](test/midnight_family/fixtures/map_private_cross_cell_transfer.cabol) |
+| AdaBasic | [map_private_transfer.abas](test/midnight_family/fixtures/map_private_transfer.abas) | [map_private_cross_cell_transfer.abas](test/midnight_family/fixtures/map_private_cross_cell_transfer.abas) |
+| PasCard | [map_private_transfer.pas](test/midnight_family/fixtures/map_private_transfer.pas) | [map_private_cross_cell_transfer.pas](test/midnight_family/fixtures/map_private_cross_cell_transfer.pas) |
+| Karda | [map_private_transfer.karda](test/midnight_family/fixtures/map_private_transfer.karda) | [map_private_cross_cell_transfer.karda](test/midnight_family/fixtures/map_private_cross_cell_transfer.karda) |
+| CardaLog | [map_private_transfer.clog](test/midnight_family/fixtures/map_private_transfer.clog) | [map_private_cross_cell_transfer.clog](test/midnight_family/fixtures/map_private_cross_cell_transfer.clog) |
+
+For an installed proof, select the matching immutable frontend executable and
+source file, then use that same executable for all three steps. For example,
+with installed CABOL and C7 (change the CLI and suffix for another language):
 
 ```bash
-cardalog check test/midnight_family/fixtures/boolean_transition.clog --json
-cardalog compile test/midnight_family/fixtures/boolean_transition.clog \
-  -o build/cardalog-transition --profile profile.json --timeout 300 --json
-cabol check build/cardalog-transition --prove scenarios.json \
-  --profile profile.json
+export CABOL_MIDNIGHT_MAP_READS=1
+CLI=/nix/store/zsqzmn8n410hv6x1b2x7if1vq236qi33-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol
+SOURCE=test/midnight_family/fixtures/map_private_transfer.cabol
+PROFILE=/absolute/local-proof-profile.json
+PRIVATE=/absolute/private/fresh-c7-run
+mkdir -m 700 -p "$PRIVATE"
+"$CLI" check "$SOURCE" --json
+"$CLI" compile "$SOURCE" -o "$PRIVATE/bundle" --profile "$PROFILE" --timeout 180 --json
+"$CLI" check "$PRIVATE/bundle" --prove "$PRIVATE/scenarios.json" \
+  --profile "$PROFILE" --state-dir "$PRIVATE/state" --timeout 180 --json \
+  --witness-config "$PRIVATE/witness.json"
 ```
 
-`adabasic`, `pascard` and `karda` use the same `check` and `compile` options
-with their corresponding fixture. `make test-midnight-family-ocaml` runs the
-focused offline frontend and CLI checks; it does not run a proof. Maps, arrays
-and advanced relations remain outside the family subset.
-The pinned profile still identifies the deployed proof-server 8.0.3 line; the
-locally built upstream 8.1.0 server is a source-revision compatibility probe,
-not qualification of that deployed service.
+`scenarios.json` and `witness.json` must use the versioned formats produced by
+`scripts/test/midnight_product_installed.py`; the private C7/C8 scenario holds
+the 32-byte `secret` as hex, and the witness config maps the ABI callback to
+that state field. Keep both files, proof state, and encrypted evidence inside
+the fresh private directory outside Git. The profile is public configuration
+with the pinned verifier and an evidence password-file path; this proof route
+needs an owned local proof service but no wallet seed or chain/indexer. Encode
+`Uint64` values as decimal strings in typed JSON, never JavaScript numbers.
+The command sequence checks the source, emits an unproved bundle, then asks
+the same frontend to prove that bundle; inspect the encrypted evidence to
+verify exact ledger values. See the qualification driver below for focused
+selectors and the fuller C7/C8 adversarial replay.
 
 Run the real native family check with configured ZKIR/runtime tools, a running
 proof server, and a profile that names an encrypted-storage password file:
@@ -1432,7 +1472,9 @@ guards and ordered disclosed writes. The complete references are
 [CardaLog](test/midnight_family/fixtures/privacy_bulletin_board.clog).
 They use the same public `check` and `compile` commands. A claimed privacy
 source receives its own located diagnostics and cannot fall back to Boolean
-admission. Post-write reads remain outside this subset.
+admission. Only the narrow direct scalar `Uint64` read-after-write return
+listed for C6 is admitted; post-write guards, captures, computed returns and
+Boolean returns remain outside the qualified forms.
 
 Run the real privacy batch with a fresh private directory outside Git:
 
@@ -1488,58 +1530,32 @@ python3 /absolute/integration/scripts/midnight/workflow.py heavy \
 Keep Dune/Cargo at one build job and OUnit sequential. The helper bounds both
 lock waiting and execution; it forwards live output and stops only its own
 child process group on timeout. These transcript checks cover encoding/replay;
-ordinary public map admission is limited to the exact opt-in C1 subset below.
+source admission is limited to the opt-in C1–C5 and C7–C8 shapes above, plus
+bounded C6.
 An audit artifact is not itself an installable product bundle.
 
-#### Opt-in C1 map package qualification
+#### Installed native map and vector qualification
 
-CABOL, AdaBasic, PasCard, Karda and CardaLog admit the shared map shape with
-`CABOL_MIDNIGHT_MAP_READS=1`: one initially empty `Map<Bytes32, Uint64>` cell,
-a public read taking a `Bytes32` key, or a disclosed `Bytes32`/`Uint64` insert
-followed by a same-key read. Both forms return full unsigned `Uint64`.
-Entry and cell names are arbitrary. Witnesses, branches, extra queries,
-raw `Data` and multiple cells refuse before provider work. The four language
-examples are in `test/midnight_family/fixtures/map_balance.*`; CABOL's example
-is `test/golden/midnight/map_read_js/map_read_js.cabol`.
+`make test-midnight-product-installed-proofs` runs C2 accounting, C3 private
+debit, C4/C5 transfers, C6 bounded vectors and C7/C8 guarded transfers through
+all five immutable installed CLIs. Set `MIDNIGHT_COMPILER_OUTPUT` to the Nix
+compiler output, `MIDNIGHT_RUNTIME_ROOT` to its embedded
+`share/cabol/midnight` runtime, `MIDNIGHT_INSTALLED_PROFILE` to a local proof
+profile with the pinned official native verifier and an evidence password
+file, and `MIDNIGHT_INSTALLED_PRIVATE_DIR` to a fresh directory outside Git.
+This route needs an owned proof service, no wallet seed or chain/indexer. It
+checks exact full-width results from encrypted evidence, including ledger
+read circuits after writes. The helper never constructs or proves
+transactions. Use repeated `--case` and `--language` selectors for focused
+replay.
 
-The shared immutable checker retains declaration identity, argument order and
-original source spans. The runtime derives capability from the production
-ABI/execution IR. A compile reports `proofVerified: not-requested`; native
-qualification executes proofs separately. `make build-midnight-product`
-installs all five compilers with the same pinned tools/runtime.
-
-Run the current CABOL qualification with the profile, installed runtime share
-directory, and a fresh private directory outside Git:
-
-```bash
-MIDNIGHT_C1_PROFILE=/absolute/profile.json \
-MIDNIGHT_RUNTIME_ROOT=/absolute/runtime/share/cabol/midnight \
-MIDNIGHT_C1_PRIVATE_DIR=/absolute/private/fresh-c1-run \
-MIDNIGHT_C1_REPORT=build/midnight-c1-public/results.json \
-  python3 /absolute/integration/scripts/midnight/workflow.py heavy \
-    --control-dir /absolute/integration/build/midnight-remaining-workflow-20261014 \
-    --seconds 1800 -- nix develop -c make test-midnight-c1-public
-```
-
-For all five references, use `test-midnight-map-family-native` with
-`MIDNIGHT_FAMILY_PROFILE`, `MIDNIGHT_FAMILY_PRIVATE_DIR`, `MIDNIGHT_RUNTIME_ROOT`
-and `MIDNIGHT_MAP_FAMILY_REPORT`. `MIDNIGHT_MAP_FAMILY_CASES` selects a JSON
-source/CLI/entry/cell mapping; the default is
-`test/midnight_family/fixtures/map_family_cases_v1.json`. To qualify installed
-compilers, change its CLI paths to the five actual installed executables.
-The driver records their bytes and the production runtime identity.
-
-These checks execute source check, compile, production descriptor validation,
-SDK preparation, strict local proof verification, and sorted public readback.
-They discriminate missing keys in empty and nonempty maps, unchanged state,
-wrong key width and uint overflow. The default references also execute the
-maximum uint64 value. No transaction is submitted by this proof driver.
-Exact mode requires the actual service version to match the complete profile;
-`--mode compatibility` explicitly records mismatches as unqualified.
-The original artifact-coupled runner remains
-`scripts/test/midnight_c1_public_qualification.py`; use its matching compiler
-and frozen audit bundle for that historical enrollment, rather than assigning
-those artifact hashes to newly compiled family sources.
+`make test-midnight-product-guarded-proofs` adds the C7/C8 adversarial native
+replay across those installed CLIs. Use the same compiler/runtime/profile
+variables, `MIDNIGHT_NATIVE_VERIFIER`, and a different fresh
+`MIDNIGHT_INSTALLED_PRIVATE_DIR`. It checks authorization, missing/equal keys,
+arithmetic limits, unchanged rejected state, swapped proofs and stale-state
+application. The canonical source links, per-language C7/C8 matrix, and
+manual same-frontend command sequence are in [Native Midnight source frontends](#native-midnight-source-frontends).
 
 `test-midnight-map-drivers` runs offline validation/process-cleanup controls.
 For checked map credit/debit, use `test-midnight-composition-native` with
