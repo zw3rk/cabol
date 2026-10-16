@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -1246,6 +1247,274 @@ class CandidateHashTest(unittest.TestCase):
             problem = loop.check_candidate_hashes(rows, matrix, bindir)
             self.assertIsNotNone(problem)
             self.assertIn("missing its compiler path", problem or "")
+
+
+class RunOneHarness:
+    """Real git controller and slot with a fake pipeline and real commits."""
+
+    def __init__(self, testcase: unittest.TestCase, root: Path) -> None:
+        self.testcase = testcase
+        self.root = root
+
+    def git(self, repo: Path, *args: str) -> str:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.testcase.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        return (proc.stdout or "").strip()
+
+    def make_controller(self) -> tuple[Path, str]:
+        repo = self.root / "controller"
+        repo.mkdir()
+        self.git(repo, "init", "-q", "--initial-branch=master")
+        self.git(repo, "config", "user.email", "loop-test@example.invalid")
+        self.git(repo, "config", "user.name", "loop-test")
+        self.git(repo, "config", "commit.gpgsign", "false")
+        (repo / "src").mkdir()
+        (repo / "src/compiler.ml").write_text("base compiler\n", encoding="utf-8")
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-qm", "fixture baseline")
+        return repo, self.git(repo, "rev-parse", "HEAD")
+
+    def make_slot(self, repo: Path, oid: str, branch: str) -> Path:
+        slot = self.root / "slot"
+        self.git(repo, "worktree", "add", "-q", "-b", branch, str(slot), oid)
+        return slot
+
+    def make_baseline(self, work: Path, oid: str) -> tuple[dict, list[dict], dict]:
+        bindir = work / "bin"
+        bindir.mkdir(parents=True, exist_ok=True)
+        compiler_bin = bindir / "cabol"
+        compiler_bin.write_bytes(b"fake cabol binary")
+        digest = hashlib.sha256(b"fake cabol binary").hexdigest()
+
+        def row(case_id: str, fee: str) -> dict:
+            entry = fee_row(case_id, "cabol", "ctx", fee)
+            entry["compiler_sha256"] = digest
+            entry["compiler_path"] = str(compiler_bin)
+            return entry
+
+        base_rows = [row("a", "1000"), row("b", "2000")]
+        improved = [row("a", "900"), row("b", "2000")]
+        matrix = locked_matrix([("purpose.spending", "accept", None)])
+        for case in matrix["cases"]:
+            case["compiler"] = "cabol"
+            case["compiler_sha256"] = digest
+        baseline = {
+            "meta": {"baseline_commit": oid, "compilers": {"cabol": digest}},
+            "rows": base_rows,
+            "matrix": matrix,
+            "parameters_path": work / "parameters.json",
+            "directory": work,
+        }
+        baseline["parameters_path"].write_text("{}\n", encoding="utf-8")
+        return baseline, improved, matrix
+
+    def make_args(self, slot: Path, log: Path) -> object:
+        return loop.parse_args(
+            [
+                "run",
+                "--hypotheses", str(self.root / "hyp.jsonl"),
+                "--baseline", str(self.root / "baseline"),
+                "--log", str(log),
+                "--slot", str(slot),
+                "--worker-template", "not-used",
+            ]
+        )
+
+    def hypothesis(self, key: str) -> dict:
+        return {
+            "key": key,
+            "title": key,
+            "languages": ["cabol"],
+            "order": "improve the compiler",
+            "predicted_gain": None,
+        }
+
+    def pipeline(self, repo, worker, improved, matrix):
+        def fake_measure(slot, bindir, out, workdir, parameters, timeout):
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(improved), encoding="utf-8")
+            return {"returncode": 0, "timeout": False, "tail": "", "rows_path": str(out)}
+
+        def fake_matrix(slot, bindir, out, workdir, parameters, timeout):
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(matrix), encoding="utf-8")
+            return {"returncode": 0, "timeout": False, "tail": "", "matrix_path": str(out)}
+
+        return (
+            patch.object(loop, "controller_root", return_value=repo),
+            patch.object(
+                loop, "allow_direnv",
+                return_value={"returncode": 0, "timeout": False, "tail": ""},
+            ),
+            patch.object(loop, "assert_pinned_pluc", return_value=loop.FIXED_PLUC),
+            patch.object(loop, "run_worker", side_effect=worker),
+            patch.object(
+                loop, "build_slot",
+                return_value={"ok": True, "returncode": 0, "timeout": False,
+                              "attempts": 1, "tail": ""},
+            ),
+            patch.object(loop, "run_measure", side_effect=fake_measure),
+            patch.object(loop, "run_guard_matrix", side_effect=fake_matrix),
+        )
+
+    def changing_worker(self, text: str):
+        def worker(template, slot, order_path, timeout):
+            (slot / "src/compiler.ml").write_text(text, encoding="utf-8")
+            return {"exit": 0, "timeout": False, "tail": ""}
+        return worker
+
+
+class BranchOwnershipTest(unittest.TestCase):
+    """run_one keeps branch ownership across worker moves and key collisions."""
+
+    def test_switching_worker_is_refused_without_committing(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            harness.git(repo, "branch", "unrelated-controller-branch", oid)
+            slot = harness.make_slot(repo, oid, "family/cost-exp/switch")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def switching_worker(template, slot_arg, order_path, timeout):
+                harness.git(slot_arg, "checkout", "-q", "unrelated-controller-branch")
+                (slot_arg / "src/compiler.ml").write_text(
+                    "worker change on another branch\n", encoding="utf-8"
+                )
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(repo, switching_worker, improved, matrix)
+            for entered in patches:
+                entered.start()
+            try:
+                row = loop.run_one(args, baseline, harness.hypothesis("switch"), work, [])
+            finally:
+                for entered in patches:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertIn("worker left the slot on", row["reason"])
+            self.assertEqual(row["branch"], "family/cost-exp/switch")
+            # The other branch gained no commit and the slot was not repaired.
+            self.assertEqual(
+                harness.git(repo, "rev-parse", "unrelated-controller-branch"), oid
+            )
+            self.assertEqual(
+                harness.git(slot, "rev-parse", "--abbrev-ref", "HEAD"),
+                "unrelated-controller-branch",
+            )
+            self.assertEqual(len(loop.read_log_rows(args.log)), 1)
+
+    def test_detached_worker_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/detach")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def detaching_worker(template, slot_arg, order_path, timeout):
+                harness.git(slot_arg, "checkout", "-q", "--detach", "HEAD")
+                (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(repo, detaching_worker, improved, matrix)
+            for entered in patches:
+                entered.start()
+            try:
+                row = loop.run_one(args, baseline, harness.hypothesis("detach"), work, [])
+            finally:
+                for entered in patches:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertIn("want family/cost-exp/detach", row["reason"])
+
+    def test_colliding_keys_keep_distinct_branches(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = root / "slot"
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            args = harness.make_args(slot, root / "log.jsonl")
+            rows: list[dict] = []
+            for key, text in (("A B", "first kept fixture\n"), ("A-B", "second\n")):
+                patches = harness.pipeline(
+                    repo, harness.changing_worker(text), improved, matrix
+                )
+                for entered in patches:
+                    entered.start()
+                try:
+                    rows.append(
+                        loop.run_one(args, baseline, harness.hypothesis(key), work, rows)
+                    )
+                finally:
+                    for entered in patches:
+                        entered.stop()
+            self.assertEqual([row["decision"] for row in rows], ["keep", "keep"])
+            self.assertNotEqual(rows[0]["branch"], rows[1]["branch"])
+            for row, text in zip(rows, ("first kept fixture\n", "second\n")):
+                tip = harness.git(repo, "rev-parse", row["branch"])
+                self.assertEqual(tip, row["commit"])
+                content = harness.git(repo, "show", f"{tip}:src/compiler.ml")
+                self.assertEqual(content, text.strip())
+
+    def test_preexisting_branch_name_forces_a_suffix(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            harness.git(repo, "branch", "family/cost-exp/dup", oid)
+            self.assertEqual(
+                loop.claim_branch(repo, [], "dup"), "family/cost-exp/dup-2"
+            )
+            self.assertEqual(
+                loop.claim_branch(
+                    repo, [{"branch": "family/cost-exp/dup-2"}], "dup"
+                ),
+                "family/cost-exp/dup-3",
+            )
+
+    def test_head_change_during_evaluation_discards(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/drift")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def drifting_matrix(slot_arg, bindir, out, workdir, parameters, timeout):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(matrix), encoding="utf-8")
+                harness.git(slot_arg, "commit", "-q", "--allow-empty", "-m", "drift")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "matrix_path": str(out)}
+
+            patches = list(
+                harness.pipeline(repo, harness.changing_worker("change\n"), improved, matrix)
+            )
+            patches[-1] = patch.object(loop, "run_guard_matrix", side_effect=drifting_matrix)
+            for entered in patches:
+                entered.start()
+            try:
+                args = harness.make_args(slot, root / "log.jsonl")
+                row = loop.run_one(args, baseline, harness.hypothesis("drift"), work, [])
+            finally:
+                for entered in patches:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertIn("HEAD changed", row["reason"])
 
 
 class PlucPinTest(unittest.TestCase):

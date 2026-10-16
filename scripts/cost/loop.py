@@ -422,6 +422,41 @@ def experiment_branch(key: str, prefix: str = BRANCH_PREFIX) -> str:
     return f"{prefix}/{sanitize_branch_key(key)}"
 
 
+def logged_branches(rows: list[dict]) -> set[str]:
+    return {row["branch"] for row in rows if isinstance(row.get("branch"), str)}
+
+
+def claim_branch(
+    repo: Path,
+    rows: list[dict],
+    key: str,
+    prefix: str = BRANCH_PREFIX,
+    slot_ref: str | None = None,
+) -> str:
+    """A collision-free experiment branch for ``key``.
+
+    Distinct keys can sanitize to one stem (``A B`` and ``A-B``); the
+    log and the repository decide the first free name, so a new
+    experiment never force-resets a previous experiment's branch. A
+    branch the slot already sits on is reused when the log has not
+    consumed it, so a retry after a crash continues where it stopped.
+    """
+    stem = sanitize_branch_key(key)
+    taken = logged_branches(rows)
+    candidate = f"{prefix}/{stem}"
+    if candidate not in taken and (
+        not branch_ref_exists(repo, candidate)
+        or slot_ref == f"refs/heads/{candidate}"
+    ):
+        return candidate
+    suffix = 2
+    while True:
+        candidate = f"{prefix}/{stem}-{suffix}"
+        if candidate not in taken and not branch_ref_exists(repo, candidate):
+            return candidate
+        suffix += 1
+
+
 # Evaluator pin.
 
 
@@ -1488,39 +1523,81 @@ def _streak(rows: list[dict]) -> int:
     return streak
 
 
+def check_post_worker_slot(slot: Path, branch: str) -> str | None:
+    """The worker must leave the slot root on the experiment branch.
+
+    Returns None when the slot is still ours, otherwise the discard
+    reason. Detached, switched, and replaced HEADs refuse without
+    staging, committing, or evaluating on another branch.
+    """
+    if slot_toplevel(slot) != os.path.realpath(slot):
+        return f"worker replaced the slot checkout (want worktree root {slot})"
+    actual = slot_branch(slot)
+    if actual != branch:
+        return f"worker left the slot on {actual}, want {branch}"
+    return None
+
+
+def check_recorded_commit(slot: Path, branch: str, commit: str) -> str | None:
+    """The recorded commit and tracked tree must survive build and evaluation."""
+    if slot_branch(slot) != branch:
+        return f"slot left {branch} during build or evaluation"
+    if slot_head(slot) != commit:
+        return "slot HEAD changed during build or evaluation"
+    if git_ok(slot, "status", "--porcelain", "--untracked-files=no").strip():
+        return "slot tracked tree changed during build or evaluation"
+    return None
+
+
 def run_one(
     args: argparse.Namespace,
     baseline: dict,
     hypothesis: dict,
     work: Path,
+    rows: list[dict] | None = None,
 ) -> dict:
     repo = controller_root()
     slot = args.slot
     key = hypothesis["key"]
     started = utcnow()
-    branch = experiment_branch(key, args.branch_prefix)
-    ensure_slot(repo, slot, branch, str(baseline["meta"]["baseline_commit"]))
+    claimed = rows if rows is not None else read_log_rows(args.log)
+    try:
+        slot_ref = verify_registered_slot(repo, slot)[1]
+    except LoopError:
+        slot_ref = None
+    branch = claim_branch(repo, claimed, key, args.branch_prefix, slot_ref)
+    ensure_slot(
+        repo, slot, branch, str(baseline["meta"]["baseline_commit"]),
+        branch_prefix=args.branch_prefix,
+    )
     allow = allow_direnv(slot)
     if allow["returncode"] != 0:
         raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
     assert_pinned_pluc(slot)
     orders = work / "orders"
     orders.mkdir(parents=True, exist_ok=True)
-    order_path = orders / f"{sanitize_branch_key(key)}.order.md"
+    order_path = orders / f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:8]}.order.md"
     order_path.write_text(
         f"# {hypothesis['title'] or key}\n\n{hypothesis['order']}\n", encoding="utf-8"
     )
     worker = run_worker(args.worker_template, slot, order_path, args.worker_timeout)
     baseline_commit = str(baseline["meta"]["baseline_commit"])
-    diff = diff_paths(slot, baseline_commit)
-    refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
-    if not diff:
+    moved = check_post_worker_slot(slot, branch)
+    if moved is not None:
+        commit = slot_head(slot)
+        parts = {"build": None, "guard": None, "verdict": _discard(moved), "binary": {}}
+        diff: list[str] = []
+        refused: list[str] = []
+    else:
+        diff = diff_paths(slot, baseline_commit)
+        refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
+    if moved is None and not diff:
         commit = slot_head(slot)
         parts = {"build": None, "guard": None, "verdict": _discard("empty diff"), "binary": {}}
-    elif refused:
+    elif moved is None and refused:
         commit = slot_head(slot)
         parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
-    else:
+    elif moved is None:
         commit = commit_experiment(slot, key, str(hypothesis["title"] or ""))
         parts = evaluate(
             baseline, slot, work, key,
@@ -1528,6 +1605,10 @@ def run_one(
             measure_timeout=args.measure_timeout,
             guard_timeout=args.guard_timeout,
         )
+        drifted = check_recorded_commit(slot, branch, commit)
+        if drifted is not None:
+            parts = {"build": parts["build"], "rows": parts["rows"],
+                     "guard": parts["guard"], "verdict": _discard(drifted), "binary": {}}
     ended = utcnow()
     row = build_log_row(
         key=key,
@@ -1578,7 +1659,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if hypothesis is None:
             print("loop stops: no more hypotheses")
             return 0
-        row = run_one(args, baseline, hypothesis, work)
+        row = run_one(args, baseline, hypothesis, work, rows)
         rows.append(row)
         experiments += 1
         print(f"{row['key']}: {row['decision']}: {row['reason']}", flush=True)
