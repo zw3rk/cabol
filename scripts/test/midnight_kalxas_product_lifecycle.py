@@ -178,10 +178,16 @@ def http_json(url: str, *, body: dict | None = None) -> dict:
     payload = json.dumps(body, separators=(',', ':')).encode() if body is not None else None
     request = Request(url, data=payload,
                       headers={'content-type': 'application/json'} if payload is not None else {})
-    with build_opener(ProxyHandler({})).open(request, timeout=5) as response:
-        raw = response.read(MAX_JSON + 1)
+    try:
+        with build_opener(ProxyHandler({})).open(request, timeout=5) as response:
+            raw = response.read(MAX_JSON + 1)
+    except (OSError, TimeoutError):
+        raise chain.DriverError('SETUP', 'kalxas-http-request-failed') from None
     need(len(raw) <= MAX_JSON, 'http-response-too-large')
-    parsed = json.loads(raw)
+    try:
+        parsed = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise chain.DriverError('SETUP', 'kalxas-http-response-invalid-json') from None
     need(isinstance(parsed, dict), 'http-response-not-object')
     return parsed
 
@@ -353,6 +359,8 @@ def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[
     endpoint = read_json(endpoint_path, private=True)
     owner_run = read_json(run_receipt_path, private=True)
     controls = owner_run.get('controls')
+    need(owner_run.get('schema') == 'kalxas-native-disposable-stack-run-v1',
+         'owner-run-schema-invalid')
     need(isinstance(controls, dict)
          and isinstance(controls.get('contract'), dict)
          and isinstance(controls.get('facade'), dict),
@@ -411,11 +419,14 @@ def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[
          and isinstance(observed, dict)
          and all(identity.get(key) == observed.get(key)
                  for key in ('network', 'genesisHash', 'profileHash', 'generation', 'writerFence'))
-         and isinstance(ready, dict),
+         and isinstance(ready, dict) and ready.get('status') == 'ready',
          'live-kalxas-identity-differs-from-hold')
     sys.path.insert(0, str(ROOT))
     from scripts.midnight.proof_service_qualification import fetch_version
-    proof_version = fetch_version(args.proof_url, timeout=5)
+    try:
+        proof_version = fetch_version(args.proof_url, timeout=5)
+    except RuntimeError:
+        raise chain.DriverError('SETUP', 'live-proof-version-unavailable') from None
     need(proof_version == '8.0.3', 'live-proof-version-not-8.0.3')
     need(request.get('unshieldedAddress') and request.get('dustReceiverAddress')
          and HEX64.fullmatch(request.get('nativeNightTokenType', ''))
@@ -587,7 +598,10 @@ def run(args: argparse.Namespace) -> dict:
     args.runtime_runner = args.runtime_runner.resolve(strict=True)
     args.bundle = args.bundle.resolve(strict=True)
     args.profile = args.profile.resolve(strict=True)
-    args.hold_receipt = args.hold_receipt.resolve(strict=True)
+    try:
+        args.hold_receipt = args.hold_receipt.resolve(strict=True)
+    except OSError:
+        raise chain.DriverError('SETUP', 'owner-reference-hold-missing') from None
     installed_wrapper(args.cli, args.runtime_runner)
     profile = read_json(args.profile)
     need(profile.get('wallet', {}).get('seedFile') == str(private_file(private / 'wallet.seed'))
