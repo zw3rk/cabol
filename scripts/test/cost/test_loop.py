@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -1721,6 +1722,91 @@ class EnvPinTest(unittest.TestCase):
             for argv in calls:
                 self.assertIn("--pluc", argv)
                 self.assertEqual(argv[argv.index("--pluc") + 1], loop.FIXED_PLUC)
+
+
+class WorkerTimeoutTest(unittest.TestCase):
+    """Timeouts kill the whole process group and discard the work (F8)."""
+
+    def test_timeout_kills_descendants_before_return(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            marker = root / "descendant-wrote.txt"
+            child = (
+                "import time; from pathlib import Path; time.sleep(2); "
+                f"Path({str(marker)!r}).write_text('child survived')"
+            )
+            worker_script = root / "descendant-worker.py"
+            worker_script.write_text(
+                "import subprocess, sys, time\n"
+                f"subprocess.Popen([sys.executable, '-c', {child!r}])\n"
+                "time.sleep(30)\n",
+                encoding="utf-8",
+            )
+            order = root / "order.md"
+            order.write_text("work\n", encoding="utf-8")
+            result = loop.run_worker(
+                f"{sys.executable} {worker_script}", root, order, 1,
+            )
+            self.assertTrue(result["timeout"])
+            self.assertEqual(result["exit"], "timeout")
+            time.sleep(2)
+            self.assertFalse(marker.exists())
+
+    def test_timed_out_worker_discards_without_committing(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/slow")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def slow_worker(template, slot_arg, order_path, timeout):
+                (slot_arg / "src/compiler.ml").write_text("too late\n", encoding="utf-8")
+                return {"exit": "timeout", "timeout": True, "tail": ""}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(repo, slow_worker, improved, matrix)
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            try:
+                row = loop.run_one(args, baseline, harness.hypothesis("slow"), work, [])
+            finally:
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertIn("worker timed out", row["reason"])
+            self.assertTrue(row["worker_timeout"])
+            self.assertEqual(harness.git(repo, "rev-parse", row["branch"]), oid)
+
+    def test_timed_out_build_discards(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            work = Path(raw)
+            baseline = {
+                "meta": {"baseline_commit": "0" * 40},
+                "rows": [],
+                "matrix": {},
+                "parameters_path": work / "parameters.json",
+                "directory": work,
+            }
+            real_build, real_pin = loop.build_slot, loop.assert_pinned_pluc
+            loop.build_slot = lambda slot, timeout: {
+                "ok": False, "returncode": 124, "timeout": True,
+                "attempts": 1, "tail": "",
+            }
+            loop.assert_pinned_pluc = lambda slot, run=None: loop.FIXED_PLUC
+            try:
+                parts = loop.evaluate(
+                    baseline, Path("/slot"), work, "slow-build",
+                    build_timeout=10, measure_timeout=10, guard_timeout=10,
+                )
+            finally:
+                loop.build_slot, loop.assert_pinned_pluc = real_build, real_pin
+            self.assertEqual(parts["verdict"]["decision"], "discard")
+            self.assertIn("build timed out", parts["verdict"]["reason"])
+            self.assertTrue(parts["build"]["timeout"])
 
 
 class PlucPinTest(unittest.TestCase):

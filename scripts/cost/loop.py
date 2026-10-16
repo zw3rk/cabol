@@ -63,6 +63,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import uuid
@@ -724,6 +725,73 @@ def commit_experiment(slot: Path, key: str, title: str) -> str:
     return slot_head(slot)
 
 
+def _tail(text: str, limit: int = 2000) -> str:
+    if len(text) > limit:
+        return text[-limit:]
+    return text
+
+
+def _partial_output(exc: subprocess.TimeoutExpired) -> str:
+    partial = ""
+    for stream in (exc.stdout, exc.stderr):
+        if stream:
+            partial += (
+                stream.decode("utf-8", "replace")
+                if isinstance(stream, bytes)
+                else stream
+            )
+    return partial
+
+
+def run_process_group(
+    argv: list[str], cwd: Path, timeout: int, env: dict | None = None, what: str = ""
+) -> dict:
+    """Run one command in its own process group.
+
+    On timeout the whole group is killed and reaped before returning,
+    so no descendant can outlive the call and modify the tree after
+    Git is inspected. Returns returncode, timeout flag, and a log tail.
+    """
+    merged = dict(os.environ)
+    if env:
+        merged.update(env)
+    try:
+        proc = subprocess.Popen(
+            argv,
+            cwd=str(cwd),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+            env=merged,
+        )
+    except OSError as exc:
+        raise LoopError(3, f"cannot start {what or ' '.join(argv)}: {exc}")
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        partial = _partial_output(exc)
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (OSError, ProcessLookupError):
+            pass
+        try:
+            out, err = proc.communicate(timeout=120)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (OSError, ProcessLookupError):
+                pass
+            out, err = proc.communicate()
+        partial += (out or "") + (err or "")
+        return {"returncode": 124, "timeout": True, "tail": _tail(partial)}
+    return {
+        "returncode": proc.returncode,
+        "timeout": False,
+        "tail": _tail((out or "") + (err or "")),
+    }
+
+
 def run_worker(template: str, slot: Path, order_path: Path, timeout: int) -> dict:
     """Run the worker command template. ``{slot}`` and ``{order}`` expand."""
     argv_text = template.replace("{slot}", str(slot)).replace("{order}", str(order_path))
@@ -733,60 +801,17 @@ def run_worker(template: str, slot: Path, order_path: Path, timeout: int) -> dic
         raise LoopError(2, f"cannot parse the worker template: {exc}")
     if not argv:
         raise LoopError(2, "the worker template is empty")
-    try:
-        proc = subprocess.run(
-            argv,
-            cwd=str(slot),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return {"exit": "timeout", "timeout": True, "tail": ""}
-    except OSError as exc:
-        raise LoopError(3, f"cannot start the worker: {exc}")
-    tail = ((proc.stdout or "") + (proc.stderr or ""))[-2000:]
-    return {"exit": proc.returncode, "timeout": False, "tail": tail}
-
-
-def _tail(text: str, limit: int = 2000) -> str:
-    if len(text) > limit:
-        return text[-limit:]
-    return text
+    result = run_process_group(argv, slot, timeout, what="the worker")
+    if result["timeout"]:
+        return {"exit": "timeout", "timeout": True, "tail": result["tail"]}
+    return {"exit": result["returncode"], "timeout": False, "tail": result["tail"]}
 
 
 def run_command(
     argv: list[str], cwd: Path, timeout: int, env: dict | None = None
 ) -> dict:
     """Run one command. Returns returncode, timeout flag, and a log tail."""
-    merged = dict(os.environ)
-    if env:
-        merged.update(env)
-    try:
-        proc = subprocess.run(
-            argv,
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-            env=merged,
-        )
-    except subprocess.TimeoutExpired as exc:
-        partial = ""
-        if exc.stdout:
-            partial += exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else exc.stdout
-        if exc.stderr:
-            partial += exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else exc.stderr
-        return {"returncode": 124, "timeout": True, "tail": _tail(partial)}
-    except OSError as exc:
-        raise LoopError(3, f"cannot start {' '.join(argv)}: {exc}")
-    return {
-        "returncode": proc.returncode,
-        "timeout": False,
-        "tail": _tail((proc.stdout or "") + (proc.stderr or "")),
-    }
+    return run_process_group(argv, cwd, timeout, env=env, what=" ".join(argv))
 
 
 def allow_direnv(slot: Path) -> dict:
@@ -1609,11 +1634,17 @@ def run_one(
         f"# {hypothesis['title'] or key}\n\n{hypothesis['order']}\n", encoding="utf-8"
     )
     worker = run_worker(args.worker_template, slot, order_path, args.worker_timeout)
-    # The worker may edit the slot .envrc or PATH: reassert the pin
-    # under the worker's environment before going further.
-    assert_pinned_pluc(slot)
     baseline_commit = str(baseline["meta"]["baseline_commit"])
-    moved = check_post_worker_slot(slot, branch)
+    if worker.get("timeout"):
+        # Timed-out work is discarded: run_worker already killed and
+        # reaped the whole process group, so the tree below is stable.
+        timed_out: str | None = "worker timed out"
+    else:
+        timed_out = None
+        # The worker may edit the slot .envrc or PATH: reassert the pin
+        # under the worker's environment before going further.
+        assert_pinned_pluc(slot)
+    moved = None if timed_out else check_post_worker_slot(slot, branch)
     if moved is not None:
         commit = slot_head(slot)
         parts = {"build": None, "guard": None, "verdict": _discard(moved), "binary": {}}
@@ -1622,7 +1653,11 @@ def run_one(
     else:
         diff = diff_paths(slot, baseline_commit)
         refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
-    if moved is None and not diff:
+    if timed_out is not None:
+        commit = slot_head(slot)
+        parts = {"build": None, "guard": None,
+                 "verdict": _discard(timed_out), "binary": {}}
+    elif moved is None and not diff:
         commit = slot_head(slot)
         parts = {"build": None, "guard": None, "verdict": _discard("empty diff"), "binary": {}}
     elif moved is None and refused:
