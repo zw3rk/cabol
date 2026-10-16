@@ -16,25 +16,51 @@ import secrets
 import signal
 import sys
 import time
+from urllib.parse import urlsplit
 
 import midnight_map_family_native as processes
 from midnight_map_private_native import sha256
-from midnight_transfer_native import CASES as TRANSFERS
+from midnight_transfer_native import CASES as TRANSFERS, module
 
 ROOT = Path(__file__).resolve().parents[2]
 LANGUAGES = {'cabol': 'cabol', 'adabasic': 'abas', 'pascard': 'pas',
              'karda': 'karda', 'cardalog': 'clog'}
 SOURCES = {'c2': 'map_accounting', 'c3': 'map_private_accounting',
-           'c4': 'map_transfer', 'c5': 'map_cross_cell_transfer'}
+           'c4': 'map_transfer', 'c5': 'map_cross_cell_transfer',
+           'c6': 'bounded_vector_working_return',
+           'c7': 'map_private_transfer', 'c8': 'map_private_cross_cell_transfer'}
 CAPABILITIES = {'c2': 'c2-map-rmw-bytes32-uint64-v1',
                 'c3': 'c3-map-guarded-rmw-bytes32-uint64-v1',
+                'c6': None,
                 **{case: spec['capability'] for case, spec in TRANSFERS.items()}}
 MAX = 2**64 - 1
 
 
 def mapping(case: str, language: str) -> dict:
     base = ROOT / 'test/midnight_family/composition_driver'
-    if case == 'c2':
+    if case == 'c6':
+        roles = ('first', 'second', 'direct', 'ledger', 'read')
+        if language == 'cabol':
+            names = ('SET-FIRST', 'SET-SECOND', 'SET-FIRST-DIRECT-RETURN',
+                     'SET-FIRST-RETURN-LEDGER', 'READ-COUNTER')
+        elif language == 'cardalog':
+            names = ('set_first', 'set_second', 'set_first_direct_return',
+                     'set_first_return_ledger', 'read_counter')
+        else:
+            names = ('setFirst', 'setSecond', 'setFirstDirectReturn',
+                     'setFirstReturnLedger', 'readCounter')
+            if language == 'adabasic':
+                names = tuple(name[0].upper() + name[1:] for name in names)
+        return {'entries': dict(zip(roles, names))}
+    if case == 'c6':
+        pair = lambda a, b: {'kind': 'vector', 'items': [u(a), u(b)]}
+        call('read', [], 0, True)
+        for role, values, result in [('first', (7, 99), 7), ('second', (13, 99), 99),
+                                     ('direct', (23, 41), 23), ('ledger', (31, 47), 31),
+                                     ('first', (MAX, 0), MAX), ('second', (MAX, 0), 0)]:
+            call(role, [pair(*values)], result)
+            call('read', [], result, True)
+    elif case == 'c2':
         name = 'map_accounting_cases_v1.json' if language == 'cabol' else f'map_accounting_{language}_v1.json'
         return json.loads((base / name).read_text())['mapping']
     if language != 'cabol':
@@ -64,7 +90,7 @@ def scenario(case: str, names: dict, key: str, owner: str) -> tuple[dict, dict]:
         call('initialize', [b(key), u(MAX)], MAX)
         call('debit', [b(key), u(5)], MAX - 5)
         call('read', [b(key)], MAX - 5, True)
-    elif case == 'c4':
+    elif case in ('c4', 'c7'):
         call('initialize', [b(key), u(MAX - 5)], MAX - 5)
         call('initialize', [b(target), u(0)], 0)
         call('transfer', [b(key), b(target), u(5)], 5)
@@ -76,7 +102,7 @@ def scenario(case: str, names: dict, key: str, owner: str) -> tuple[dict, dict]:
         call('transfer', [b(key), u(5)], 5)
         call('readSource', [b(key)], MAX - 10, True)
         call('readTarget', [b(key)], 5, True)
-    private_state = {'secret': b(owner)} if case == 'c3' else {}
+    private_state = {'secret': b(owner)} if case in ('c3', 'c7', 'c8') else {}
     return ({'format': 'cabol-midnight-proof-scenarios', 'version': 1,
              'scenarios': [{'privateState': private_state, 'calls': calls}]},
             {'capability': CAPABILITIES[case], 'calls': expected})
@@ -103,6 +129,16 @@ def main() -> int:
         raise RuntimeError('installed qualification requires immutable Nix compiler and runtime outputs')
     profile = args.profile.expanduser().resolve(strict=True)
     profile_doc = json.loads(profile.read_text())
+    endpoint = profile_doc.get('endpoints', {}).get('proofServer', '')
+    url = urlsplit(endpoint)
+    if (url.hostname not in {'127.0.0.1', 'localhost', '::1'} or
+            url.scheme not in {'http', 'https'} or url.username or url.password or
+            url.query or url.fragment):
+        raise RuntimeError('installed qualification requires an owned loopback proof service')
+    identity = module('installed_proof_service_identity', ROOT / 'scripts/midnight/proof_service_qualification.py')
+    proof_version = identity.fetch_version(endpoint, timeout=5)
+    if proof_version != '8.0.3':
+        raise RuntimeError('actual local proof service does not report the pinned 8.0.3 version')
     verifier = profile_doc.get('nativeVerifier', {})
     if verifier.get('sourceRevision') != '615be91b079ed8df4026c1fd75352ea6d49de1a4':
         raise RuntimeError('profile must pin the official proof-verifying native verifier')
@@ -119,7 +155,8 @@ def main() -> int:
             runtime_package = runtime.parents[2]
             if str(runtime_package / 'bin/cabol-midnight-runtime') not in wrapper:
                 raise RuntimeError(f'{language} does not embed the supplied runtime')
-            source = ROOT / 'test/midnight_family/fixtures' / f'{SOURCES[case]}.{LANGUAGES[language]}'
+            fixture_dir = 'vector_boundary' if case == 'c6' else 'fixtures'
+            source = ROOT / 'test/midnight_family' / fixture_dir / f'{SOURCES[case]}.{LANGUAGES[language]}'
             source.resolve(strict=True)
             selected.append((case, language, cli, source, mapping(case, language)))
     private = args.private_dir.expanduser().resolve()
@@ -144,6 +181,7 @@ def main() -> int:
     report = {'format': 'cabol-midnight-product-installed', 'version': 1,
               'compilerOutput': str(install), 'runtimeRoot': str(runtime),
               'nativeVerifier': verifier, 'publicRouteUnmodified': True,
+              'proofServerVersion': proof_version,
               'selection': [{'case': case, 'frontend': language}
                             for case, language, *_ in selected],
               'rows': rows, 'complete': False}
@@ -168,11 +206,14 @@ def main() -> int:
                                       timeout=min(args.command_timeout, remaining), private_dir=cell)
                 return json.loads((cell / f'{name}.stdout.log').read_text())
 
-            owner = secrets.token_hex(32)
-            (cell / 'secrets.json').write_text(json.dumps({'owner': owner}) + '\n')
-            prepared = run('prepare', [runtime / 'node', ROOT / 'scripts/test/midnight_installed_evidence.mjs',
-                                      'prepare', runtime, cell, profile])
-            scenarios, expected = scenario(case, names, prepared['key'], owner)
+            owner, key = '', '01' * 32
+            if case in ('c3', 'c7', 'c8'):
+                owner = secrets.token_hex(32)
+                (cell / 'secrets.json').write_text(json.dumps({'owner': owner}) + '\n')
+                prepared = run('prepare', [runtime / 'node', ROOT / 'scripts/test/midnight_installed_evidence.mjs',
+                                          'prepare', runtime, cell, profile])
+                key = prepared['key']
+            scenarios, expected = scenario(case, names, key, owner)
             (cell / 'scenarios.json').write_text(json.dumps(scenarios) + '\n')
             (cell / 'expected.json').write_text(json.dumps(expected) + '\n')
             checked = run('check', [cli, 'check', source, '--json'])
@@ -186,14 +227,15 @@ def main() -> int:
             manifest = json.loads((cell / 'bundle/manifest.json').read_text())
             if manifest.get('sourceDigestSha256') != sha256(source):
                 raise RuntimeError(f'{label}: original source/package binding mismatch')
-            if manifest.get('mapCapability', {}).get('id') != CAPABILITIES[case]:
+            if (manifest.get('mapCapability') or {}).get('id') != CAPABILITIES[case]:
                 raise RuntimeError(f'{label}: compiled capability mismatch')
             provenance = abi.get('frontendProvenance', {})
-            if provenance.get('frontend', provenance.get('privacyFrontend')) != language:
+            if (not (case == 'c6' and language == 'cabol') and
+                    provenance.get('frontend', provenance.get('privacyFrontend')) != language):
                 raise RuntimeError(f'{label}: compiled frontend provenance mismatch')
             callbacks = abi['declarationAbi']['witnessCallbacks']
             witness_args = []
-            if case == 'c3':
+            if case in ('c3', 'c7', 'c8'):
                 if len(callbacks) != 1:
                     raise RuntimeError('private fixture must expose exactly one actual ABI callback')
                 config = {'format': 'cabol-midnight-witness-config', 'version': 1,

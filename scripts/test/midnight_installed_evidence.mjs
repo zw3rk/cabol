@@ -46,7 +46,7 @@ try {
     const { createHash } = await import('node:crypto');
     const packageDigest = createHash('sha256').update(fs.readFileSync(file('bundle/manifest.json'))).digest('hex');
     assert.equal(attestation.packageDigest, packageDigest);
-    assert.equal(manifest.mapCapability?.id, expected.capability);
+    assert.equal(manifest.mapCapability?.id ?? null, expected.capability);
     const runtime = (name) => import(pathToFileURL(path.join(runtimeRoot, name)).href);
     const { createPrivateStore } = await runtime('private-state.mjs');
     const { readSecret } = await runtime('config.mjs');

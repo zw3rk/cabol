@@ -43,13 +43,35 @@ Compact runtime and checks the existing encrypted proof evidence after the CLI
 finishes. It does not construct/prove/apply transactions. Public attestations
 remain opaque. Native proof verification and exact scalar outputs from actual
 ledger read circuits are checked separately from package/key-generation success.
-Results are pending; this active section is not a completion claim.
+The first shared CABOL verticals pass: C7 has 11 unique native verifications,
+C8 has 16, and C6 has 13, including direct element and scalar read-after-write
+returns followed by actual ledger read circuits. Guard failures precede proof
+requests and leave serialized state unchanged; swapped amount proofs are
+cryptographically rejected. A valid old proof may still verify, while applying
+its stale transcript to the advanced ledger refuses. These are distinct checks.
+The two loop-wire failures were stale test predictions; strengthened unique-wire
+and actual executor value checks plus the affected goldens pass. No emitter
+change was needed for that finding.
 
-Kalxas was inspected at `29f43a5f` on
-`midnight/full-indexer-exec-20261015`. Its latest handoff records accepted source
-fixes for the native node/toolkit build, but no accepted full build/startup or
-owned-stack A0–A5/N0–N7 lifecycle qualification. Recheck its current branch and
-execution evidence before integration; do not take over the owner workstream.
+Reports and the verbatim early Astra reviews are preserved in
+[`critical-review/midnight-native-product-2026-10-16/`](critical-review/midnight-native-product-2026-10-16/).
+The shared verticals used author-built CLIs and a source runtime with immutable
+SDK dependencies; they do not establish final installed family qualification.
+The separate installed C2 baseline smoke passes five native verifications and
+two ledger readbacks. All-four frontend source additions and the final immutable
+package/matrix, integrated checks and Astra acceptance remain pending.
+`make test-midnight-product-installed-proofs` runs the new installed proof matrix;
+the older `test-midnight-product-installed` SDK/cleanup check keeps its scope.
+
+Kalxas was rechecked at `70879175` on
+`midnight/full-indexer-exec-20261015`. Its current handoff now records successful
+node/toolkit build 153 and SDK restoration 154; pinned prover build 155 is
+running. No owned-stack A0–A5/N0–N7 lifecycle is qualified yet. Recheck its current
+branch and execution evidence before integration; do not take over the owner
+workstream. Its toolkit-generated disposable genesis uses ledger 8.1.3, its
+worker uses 8.1.0, and the selected SDK/prover compatibility still needs actual
+lifecycle evidence. A live reference hold exposes public endpoint provenance;
+it deliberately retains no wallet material for CABOL to reuse.
 
 ## Previous completed checkpoint handoff (2026-10-15)
 

@@ -1,0 +1,110 @@
+{
+  "format": "cabol-midnight-fixed-vector-driver",
+  "version": 1,
+  "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-product-20261016/test/midnight_family/vector_boundary/bounded_vector_working_return.cabol",
+  "sourceSha256": "85df6ed27c479cf7b46d92a98f4dd591991dcfbf4b29f1e916a6f406a7275173",
+  "cliSha256": "e7ac88b9467993b9fba04165756e614aecefa33b43c1fec52360cbdc1cc29461",
+  "sdkDriverSha256": "7d722d114721fb02161e2db057d592f04f831b10c910a277529e54b5ab361ee7",
+  "driverSha256": "ffcdebfb827695ba9f70b60fec94eb6d1f585b21efea7d88df32310e9cbcd4b0",
+  "runtimeRoot": "/Users/angerman/.local/share/cabol-midnight-native-product-20261016/guarded-runtime-source",
+  "proofServerVersion": "8.0.3",
+  "nativeVerifier": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+    "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+    "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4"
+  },
+  "directSdkArgumentGate": {
+    "format": "cabol-midnight-vector-direct-sparse-probe",
+    "refusedAtTypeGate": [
+      "first-hole",
+      "second-hole",
+      "explicit-undefined"
+    ],
+    "validPairResult": "7"
+  },
+  "scenario": {
+    "format": "cabol-midnight-fixed-vector-sdk-cycle",
+    "version": 1,
+    "packageDigest": "4be1ed9918c0a4f06786e71e2c69f91e45f37bb7a3433497809ad1ca100d4c5c",
+    "vectorType": "Vector<Uint<64>>",
+    "length": 2,
+    "accepted": [
+      {
+        "entry": "READ-COUNTER",
+        "result": "0"
+      },
+      {
+        "entry": "SET-FIRST",
+        "result": "7"
+      },
+      {
+        "entry": "READ-COUNTER",
+        "result": "7"
+      },
+      {
+        "entry": "SET-SECOND",
+        "result": "99"
+      },
+      {
+        "entry": "READ-COUNTER",
+        "result": "99"
+      },
+      {
+        "entry": "SET-FIRST-DIRECT-RETURN",
+        "result": "23"
+      },
+      {
+        "entry": "READ-COUNTER",
+        "result": "23"
+      },
+      {
+        "entry": "SET-FIRST-RETURN-LEDGER",
+        "result": "31"
+      },
+      {
+        "entry": "READ-COUNTER",
+        "result": "31"
+      },
+      {
+        "entry": "SET-FIRST",
+        "result": "18446744073709551615"
+      },
+      {
+        "entry": "READ-COUNTER",
+        "result": "18446744073709551615"
+      },
+      {
+        "entry": "SET-SECOND",
+        "result": "0"
+      },
+      {
+        "entry": "READ-COUNTER",
+        "result": "0"
+      }
+    ],
+    "proofCount": 13,
+    "nativeVerifiedCalls": 13,
+    "nativeVerifier": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+      "basename": "cabol-midnight-native-verifier",
+      "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+      "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+      "ledgerVersion": "8.0.3",
+      "proofVerifying": true,
+      "verifiedContractCalls": 1
+    },
+    "argumentRefusals": [
+      "length-zero",
+      "length-one",
+      "length-three",
+      "negative",
+      "overflow",
+      "unsafe-number",
+      "wrong-element",
+      "extra-field"
+    ],
+    "malformedArgumentsRefusedBeforeProviders": true,
+    "readbackProvenance": "production proof session accepted ledger; genuine read circuit",
+    "chainSubmitted": false
+  }
+}

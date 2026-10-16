@@ -69,7 +69,9 @@ def clean_execution_env(infra, private_dir: Path) -> dict[str, str]:
             env.pop(key, None)
     for name in ("xdg-config", "xdg-cache", "tmp"):
         (private_dir / name).mkdir(mode=0o700)
-    env["HOME"] = str(private_dir)
+    # Preserve the real home for public upstream proving parameters. Explicit
+    # product state/profile paths keep this run independent of ambient state.
+    env["CABOL_MIDNIGHT_STATE_DIR"] = str(private_dir / "state")
     env["TMPDIR"] = str(private_dir / "tmp")
     env["XDG_CONFIG_HOME"] = str(private_dir / "xdg-config")
     env["XDG_CACHE_HOME"] = str(private_dir / "xdg-cache")

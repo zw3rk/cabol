@@ -1,0 +1,144 @@
+{
+  "format": "cabol-midnight-c7-guarded-transfer-driver",
+  "version": 1,
+  "source": "test/midnight_family/fixtures/map_private_transfer.cabol",
+  "frontend": "cabol",
+  "sourceSha256": "6f22c4962ab4612ea142eebe7f3744fc45037a13552dfe1c1838a18bb74453d2",
+  "cliSha256": "6bada41145de874849b652ec3d401555de11dfed1304ebe5056b652838a7c85c",
+  "sdkDriverSha256": "dd0e64437d360d5155460572b44dad5da86b9f67382dd308938356a5f3d5d402",
+  "driverSha256": "2e5f7de6b4c60d62644a3e6365f7f7c89548a85b37297144e2876b2578172297",
+  "runtimeRoot": "/Users/angerman/.local/share/cabol-midnight-native-product-20261016/guarded-runtime-source",
+  "proofServerVersion": "8.0.3",
+  "nativeVerifier": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+    "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+    "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+    "ledgerVersion": "8.0.3"
+  },
+  "preflight": null,
+  "scenario": {
+    "format": "cabol-midnight-c7-guarded-transfer-runtime",
+    "version": 1,
+    "packageDigest": "717cba7715fa927b8b5dc23f824c9014369d65e6a104bff86e0aebc5e34cfbbd",
+    "derivedCapability": {
+      "id": "c7-map-guarded-transfer-bytes32-uint64-v1",
+      "cell": 0,
+      "keyWidth": 32,
+      "valueWidth": 8,
+      "circuits": [
+        {
+          "compactName": "seed_account",
+          "queryShape": "insert-present-read"
+        },
+        {
+          "compactName": "transfer",
+          "queryShape": "guarded-transfer-present-read"
+        },
+        {
+          "compactName": "read_balance",
+          "queryShape": "present-read"
+        }
+      ]
+    },
+    "selectedEntries": {
+      "initialize": {
+        "sourceName": "SEED-ACCOUNT",
+        "compactName": "seed_account",
+        "queryShape": "insert-present-read"
+      },
+      "transfer": {
+        "sourceName": "TRANSFER",
+        "compactName": "transfer",
+        "queryShape": "guarded-transfer-present-read"
+      },
+      "read": {
+        "sourceName": "READ-BALANCE",
+        "compactName": "read_balance",
+        "queryShape": "present-read"
+      }
+    },
+    "accepted": [
+      {
+        "role": "initialize",
+        "sourceName": "SEED-ACCOUNT",
+        "result": "10"
+      },
+      {
+        "role": "initialize",
+        "sourceName": "SEED-ACCOUNT",
+        "result": "4"
+      },
+      {
+        "role": "transfer",
+        "sourceName": "TRANSFER",
+        "result": "7"
+      },
+      {
+        "role": "read",
+        "sourceName": "READ-BALANCE",
+        "result": "7"
+      },
+      {
+        "role": "read",
+        "sourceName": "READ-BALANCE",
+        "result": "7"
+      },
+      {
+        "role": "initialize",
+        "sourceName": "SEED-ACCOUNT",
+        "result": "18446744073709551615"
+      },
+      {
+        "role": "initialize",
+        "sourceName": "SEED-ACCOUNT",
+        "result": "0"
+      },
+      {
+        "role": "transfer",
+        "sourceName": "TRANSFER",
+        "result": "18446744073709551615"
+      },
+      {
+        "role": "read",
+        "sourceName": "READ-BALANCE",
+        "result": "0"
+      },
+      {
+        "role": "transfer",
+        "sourceName": "TRANSFER",
+        "result": "7"
+      }
+    ],
+    "acceptedProofCount": 10,
+    "totalProofCount": 11,
+    "nativeVerifiedTransactions": 11,
+    "proofProviderCalls": 10,
+    "swappedAmountProofRejected": true,
+    "swappedAmountProofNativeRejected": true,
+    "staleStateApplyRejected": true,
+    "staleNativeProofStatus": "verified",
+    "directQueryContextOverflowRefusedUnchanged": true,
+    "overflowPreflightReadQueries": 2,
+    "overflowPreflightInsertQueries": 0,
+    "preflightNoWritesBeforeRefusal": true,
+    "refusals": {
+      "same-key-empty": true,
+      "missing-source-empty": true,
+      "missing-target": true,
+      "same-key-present": true,
+      "same-key-zero": true,
+      "missing-source": true,
+      "underflow": true,
+      "wrong-witness-zero": true,
+      "overflow": true
+    },
+    "allRefusalsBeforeProofAndStateUnchanged": true,
+    "readbackEntries": {
+      "0202020202020202020202020202020202020202020202020202020202020202": "7",
+      "0505050505050505050505050505050505050505050505050505050505050505": "18446744073709551615",
+      "44e598e7b37a4e783c571c7579ecf01ff53b55cabd183c7b3b485e0b39b583eb": "7",
+      "4ed53509c4004a412448a9eda6b03ec528c1074a5b36d739d936a1d90d0442c3": "0"
+    },
+    "chainSubmitted": false
+  }
+}
