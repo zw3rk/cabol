@@ -938,9 +938,30 @@ let test_bounded_vector_source () =
   assert_true (rejects (replace_once source "read_after_success(read_counter/0, counter, once)."
     "read_after_success(read_counter/1, counter, once)."))
     "CardaLog accepted a declaration with the wrong predicate arity";
+  let append_directive directive =
+    replace_once source "set_first(Values)." (directive ^ "\nset_first(Values).") in
+  List.iter (fun (kind,directive) ->
+    assert_true (rejects (append_directive directive)) ("CardaLog accepted undeclared or malformed " ^ kind)) [
+      "write", ":- write_after_success(ghost/1, counter, element(argument(1), 0), once, disclosed).";
+      "write wrong arity", ":- write_after_success(set_first/2, counter, element(argument(1), 0), once, disclosed).";
+      "write malformed indicator", ":- write_after_success(ghost, counter, element(argument(1), 0), once, disclosed).";
+      "read", ":- read_after_success(ghost/1, counter, once).";
+      "read wrong arity", ":- read_after_success(read_counter/1, counter, once).";
+      "read malformed indicator", ":- read_after_success(ghost, counter, once).";
+      "return", ":- return_after_success(ghost/1, element(argument(1), 0), once).";
+      "return wrong arity", ":- return_after_success(set_first/2, element(argument(1), 0), once).";
+      "return malformed indicator", ":- return_after_success(ghost, element(argument(1), 0), once)."];
   let renamed=replace_all source "set_second" "store_tail" in
   assert_true (match VC.check_source ~filename:path ~source:renamed with Ok _->true|Error _->false)
-    "CardaLog vector checker hard-coded a fixture role name"
+    "CardaLog vector checker hard-coded a fixture role name";
+  let checked_for filename source = match VC.check_source ~filename ~source with
+    | Ok checked -> Cabol_midnight.Bounded_vector_input.contract checked
+    | Error ds -> fail ("CardaLog vector identity check failed: " ^ String.concat "; " (List.map (fun (d:C.diagnostic)->d.C.code) ds)) in
+  assert_true ((checked_for "different_filename.clog" source).name="bounded_vector_working_return")
+    "CardaLog vector contract identity must come from the declared module";
+  let renamed_module=replace_once source "module(bounded_vector_working_return," "module(vector_identity," in
+  assert_true ((checked_for "different_filename.clog" renamed_module).name="vector_identity")
+    "CardaLog vector module renaming must preserve its source identity"
 
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";

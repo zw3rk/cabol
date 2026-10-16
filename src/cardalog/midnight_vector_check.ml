@@ -72,7 +72,6 @@ let check_source ~filename ~source =
             | T.List xs -> List.map indicator xs
             | _ -> bad exports.span "CARDALOG-MIDNIGHT-VECTOR-EXPORT" "Module exports are a predicate list")
         | _ -> bad module_decl.span "CARDALOG-MIDNIGHT-VECTOR-MODULE" "module/2 declares the contract and exported entries" in
-      ignore module_name;
       (match (one "use_module").arguments with
        | [{node=T.Atom "midnight_zkir_v1";_}] -> ()
        | _ -> bad (one "use_module").span "CARDALOG-MIDNIGHT-VECTOR-TARGET" "Vector source uses midnight_zkir_v1");
@@ -154,6 +153,15 @@ let check_source ~filename ~source =
       if List.sort compare facts<>List.sort compare predicates then
         bad ledger.span "CARDALOG-MIDNIGHT-VECTOR-FACT" "Every declared predicate has exactly one matching entry fact";
       let writes=by "write_after_success" and reads=by "read_after_success" and returns=by "return_after_success" in
+      let validate_effect_owners (kind:string) (effects:S.directive list) =
+        List.iter (fun (d:S.directive) ->
+          let key=directive_indicator d in
+          if not (List.mem key predicates) then
+            bad d.span "CARDALOG-MIDNIGHT-VECTOR-EFFECT-OWNER"
+              (kind ^ " names an undeclared entry predicate")) effects in
+      validate_effect_owners "write_after_success" writes;
+      validate_effect_owners "read_after_success" reads;
+      validate_effect_owners "return_after_success" returns;
       let index_of_selector (term:S.term S.located) = match node term with
         | T.Call (fn,[array;index]) when fn.node="element" ->
             (match node array with
@@ -196,7 +204,7 @@ let check_source ~filename ~source =
            | _ -> bad entry_directive.span "CARDALOG-MIDNIGHT-VECTOR-RETURN" "Vector setter has either one direct result or one scalar ledger read")
         end in
         {B.name=name;operation;span=to_bspan span}) predicates in
-      let contract:B.contract={frontend="cardalog";name=(try Filename.chop_extension(Filename.basename filename) with _->Filename.basename filename);
+      let contract:B.contract={frontend="cardalog";name=module_name;
         target=B.Midnight_zkir_v1;ledger_name;ledger_span=to_bspan ledger.span;vector_name;vector_span=to_bspan ledger.span;
         entries;span=to_bspan fallback} in
       (match B.check contract with
