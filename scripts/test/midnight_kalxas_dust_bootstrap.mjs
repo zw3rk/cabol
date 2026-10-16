@@ -38,10 +38,12 @@ function timeoutSignal(signal, ms) {
   return { signal: controller.signal, close() { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); } };
 }
 export function abortable(promise, signal, onLateValue) {
-  if (signal.aborted) return Promise.resolve(promise).then((value) => {
-    try { onLateValue?.(value); } catch {}
-    throw safe('pending');
-  }, () => { throw safe('pending'); });
+  if (signal.aborted) {
+    Promise.resolve(promise).then((value) => {
+      try { onLateValue?.(value); } catch {}
+    }, () => {});
+    return Promise.reject(safe('pending'));
+  }
   return new Promise((resolvePromise, rejectPromise) => {
     let settled = false;
     const onAbort = () => {

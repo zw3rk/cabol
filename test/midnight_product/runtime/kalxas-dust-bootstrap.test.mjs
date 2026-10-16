@@ -200,6 +200,16 @@ test('late facade initialization after cancellation is stopped instead of leaked
   assert.equal(stopCalls, 2);
 });
 
+test('pre-aborted initialization rejects immediately even if its promise never settles', async () => {
+  const controller = new AbortController(); controller.abort();
+  const never = new Promise(() => {});
+  const outcome = await Promise.race([
+    abortable(never, controller.signal).then(() => 'resolved', (error) => error?.safeKind),
+    new Promise((resolvePromise) => setTimeout(() => resolvePromise('still-pending'), 50)),
+  ]);
+  assert.equal(outcome, 'pending');
+});
+
 test('interrupted registration resumes its durable SDK identifier without submitting again', async (t) => {
   const f = await privateFixture(t);
   const registrationIdentifier = '4'.repeat(64), registrationHash = '2'.repeat(64);
