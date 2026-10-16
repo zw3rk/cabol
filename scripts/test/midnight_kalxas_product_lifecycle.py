@@ -2,7 +2,8 @@
 """Fresh-wallet CABOL C7 lifecycle on an owned, disposable Kalxas local stack.
 
 `prepare` writes a new wallet only into a mode-0700 directory and emits its
-public funding request. The owner stack does not yet accept that request; `run`
+public funding request. `check-bundle` makes a read-only installed CLI C7
+admission check. The owner stack does not yet accept the funding request; `run`
 needs an actual indexed funding transaction and a live owner hold. All contract
 transactions use the installed public CABOL CLI, one process per operation.
 """
@@ -79,6 +80,14 @@ def write_private(path: Path, data: bytes) -> None:
         os.fsync(output.fileno())
 
 
+def update_private(path: Path, value: dict) -> None:
+    """Atomically advance an existing private, non-secret evidence report."""
+    private_file(path)
+    temporary = path.with_name(path.name + '.' + secrets.token_hex(8) + '.next')
+    write_private(temporary, (json.dumps(value, sort_keys=True, indent=2) + '\n').encode())
+    os.replace(temporary, path)
+
+
 def read_json(path: Path, *, private: bool = False) -> dict:
     if private:
         private_file(path)
@@ -100,6 +109,16 @@ def loopback(url: str, schemes: tuple[str, ...], path: str | None = None) -> str
         good = False
     need(good, 'endpoint-must-be-exact-loopback')
     return url
+
+
+def installed_wrapper(cli: Path, runner: Path) -> None:
+    need(cli.is_relative_to(STORE) and cli.parent.name == 'bin'
+         and cli.name == 'cabol' and cli.is_file() and os.access(cli, os.X_OK)
+         and runner.is_relative_to(STORE) and runner.is_file() and os.access(runner, os.X_OK),
+         'installed-cabol-cli-and-runner-required')
+    defaults = re.findall(r"^export CABOL_MIDNIGHT_RUNTIME_RUNNER=\$\{CABOL_MIDNIGHT_RUNTIME_RUNNER-'([^']+)'\}$",
+                          cli.read_text(), flags=re.MULTILINE)
+    need(defaults == [str(runner)], 'installed-cli-wrapper-runner-mismatch')
 
 
 def http_json(url: str, *, body: dict | None = None) -> dict:
@@ -160,19 +179,28 @@ def prepare(args: argparse.Namespace) -> dict:
          and (runtime / 'node_modules').is_dir(), 'installed-runtime-root-required')
     seed = secrets.token_bytes(32)
     password = secrets.token_hex(24)
+    owner_secret = secrets.token_bytes(32)
+    wrong_secret = secrets.token_bytes(32)
+    while wrong_secret == owner_secret:
+        wrong_secret = secrets.token_bytes(32)
     seed_path = private / 'wallet.seed'
     password_path = private / 'wallet.password'
     write_private(seed_path, seed.hex().encode() + b'\n')
     write_private(password_path, password.encode() + b'\n')
+    write_private(private / 'owner-witness.hex', owner_secret.hex().encode() + b'\n')
+    write_private(private / 'wrong-witness.hex', wrong_secret.hex().encode() + b'\n')
     helper = private / IDENTITY_HELPER.name
     shutil.copyfile(IDENTITY_HELPER, helper)
     helper.chmod(0o600)
     (private / 'node_modules').symlink_to(runtime / 'node_modules', target_is_directory=True)
     try:
         result = subprocess.run([runtime / 'node', helper],
-                                input=json.dumps({'rootSeedHex': seed.hex(), 'network': 'undeployed'}).encode(),
+                                input=json.dumps({'rootSeedHex': seed.hex(),
+                                                  'ownerSecretHex': owner_secret.hex(),
+                                                  'network': 'undeployed'}).encode(),
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=private,
-                                env={'PATH': '/usr/bin:/bin', 'HOME': str(private)}, timeout=30, check=True)
+                                env={'PATH': '/usr/bin:/bin', 'HOME': os.environ['HOME']},
+                                timeout=30, check=True)
         identity = json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
         raise chain.DriverError('SETUP', 'official-wallet-public-derivation-failed') from None
@@ -199,6 +227,18 @@ def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[
          and hold.get('servicesLive') is True
          and hold.get('compatibilityQualified') is False,
          'owner-reference-hold-not-active')
+    expires = hold.get('observedAtUnix', 0) + hold.get('holdGrantedSeconds', 0)
+    services = hold.get('servicePids')
+    need(type(expires) is int and time.time() < expires
+         and isinstance(services, dict)
+         and all(type(services.get(name)) is int and services[name] > 0
+                 for name in ('node', 'proof', 'postgres', 'native-index')),
+         'owner-reference-hold-expired-or-unbound')
+    try:
+        for pid in services.values():
+            os.kill(pid, 0)
+    except OSError:
+        raise chain.DriverError('SETUP', 'owner-reference-hold-process-exited') from None
     endpoint_path = Path(hold.get('nodeEndpointPath', ''))
     run_receipt_path = Path(hold.get('runReceiptPath', ''))
     need(endpoint_path.is_absolute() and run_receipt_path.is_absolute()
@@ -207,6 +247,11 @@ def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[
          'owner-node-endpoint-receipt-unbound')
     endpoint = read_json(endpoint_path, private=True)
     owner_run = read_json(run_receipt_path, private=True)
+    controls = owner_run.get('controls')
+    need(isinstance(controls, dict)
+         and isinstance(controls.get('contract'), dict)
+         and isinstance(controls.get('facade'), dict),
+         'owner-lifecycle-controls-missing')
     genesis = endpoint.get('genesisHash')
     need(endpoint.get('schema') == 'kalxas-local-node-endpoint-v1'
          and endpoint.get('network') == 'undeployed'
@@ -216,6 +261,8 @@ def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[
          and owner_run.get('walletMaterialRetained') is False
          and owner_run.get('proofReady') is True
          and owner_run.get('status') == 'HOLDING_FOR_REFERENCE'
+         and controls['contract'].get('status') == 'passed'
+         and controls['facade'].get('status') == 'passed'
          and isinstance(owner_run.get('profile'), dict)
          and owner_run['profile'].get('genesisHash') == genesis
          and owner_run['profile'].get('runtimeVersion') == 'node-1.0.400'
@@ -250,10 +297,16 @@ def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[
     indexer_root = args.indexer_http.removesuffix('/api/v4/graphql')
     identity = http_json(indexer_root + '/identity')
     ready = http_json(indexer_root + '/ready')
-    observed = hold.get('liveStatus', {}).get('nativeIdentity')
+    live_status = hold.get('liveStatus')
+    observed = live_status.get('nativeIdentity') if isinstance(live_status, dict) else None
     need(identity.get('status') == 'ready' and identity.get('genesisHash') == genesis
          and identity.get('profileHash') == owner_run['profile'].get('profileHash')
-         and identity == observed and isinstance(ready, dict),
+         and identity.get('generation') == owner_run.get('generation')
+         and identity.get('writerFence') == 1
+         and isinstance(observed, dict)
+         and all(identity.get(key) == observed.get(key)
+                 for key in ('network', 'genesisHash', 'profileHash', 'generation', 'writerFence'))
+         and isinstance(ready, dict),
          'live-kalxas-identity-differs-from-hold')
     sys.path.insert(0, str(ROOT))
     from scripts.midnight.proof_service_qualification import fetch_version
@@ -307,17 +360,42 @@ def bundle_gate(args: argparse.Namespace, profile: dict, invoke) -> tuple[str, d
     return package_digest, abi
 
 
+def check_bundle(args: argparse.Namespace) -> dict:
+    args.cli = args.cli.resolve(strict=True)
+    args.runtime_runner = args.runtime_runner.resolve(strict=True)
+    args.bundle = args.bundle.resolve(strict=True)
+    args.profile = args.profile.resolve(strict=True)
+    installed_wrapper(args.cli, args.runtime_runner)
+    profile = read_json(args.profile)
+    environment = {'PATH': '/usr/bin:/bin', 'HOME': os.environ['HOME'],
+                   'LANG': 'C', 'LC_ALL': 'C'}
+    deadline = time.monotonic() + args.command_timeout * 2
+    def invoke(label, argv):
+        return chain.run_cli(label, [str(value) for value in argv], env=environment,
+                             cwd=ROOT, deadline=deadline, timeout=args.command_timeout)
+    package_digest, _ = bundle_gate(args, profile, invoke)
+    return {'format': 'cabol-kalxas-c7-bundle-admission', 'status': 'pass',
+            'sourceSha256': digest(SOURCE), 'packageDigest': package_digest,
+            'installedCliSha256': digest(args.cli),
+            'runtimeRunnerSha256': digest(args.runtime_runner)}
+
+
 def witness_config(private: Path, abi: dict, *, wrong: bool) -> Path:
     callbacks = abi.get('declarationAbi', {}).get('witnessCallbacks', [])
     need(len(callbacks) == 1 and callbacks[0].get('arguments') == [],
          'c7-witness-callback-abi-mismatch')
     name = callbacks[0].get('compactName')
     need(isinstance(name, str) and name, 'c7-witness-callback-name-missing')
-    label, byte = ('wrong', 0xa5) if wrong else ('owner', 0x5a)
+    label = 'wrong' if wrong else 'owner'
+    secret_path = private_file(private / f'{label}-witness.hex')
     module = private / f'{label}-witness.mjs'
     config = private / f'{label}-witness.json'
-    write_private(module, (f'export const version=1; export function getSecret({{privateState}})'
-                           f'{{return [privateState,Uint8Array.from(Array(32).fill({byte}))];}}\n').encode())
+    write_private(module, ("import {readFileSync} from 'node:fs';\n"
+                           f"const path={json.dumps(str(secret_path))};\n"
+                           "export const version=1; export function getSecret({privateState})"
+                           "{const hex=readFileSync(path,'utf8').trim();"
+                           "if(!/^[0-9a-f]{64}$/.test(hex))throw Error('invalid-witness');"
+                           "return [privateState,Uint8Array.from(Buffer.from(hex,'hex'))];}\n").encode())
     write_private(config, (json.dumps({'format': 'cabol-midnight-witness-config',
         'version': 1, 'callbacks': {name: {'kind': 'module', 'version': 1,
         'modulePath': str(module), 'exportName': 'getSecret'}}}) + '\n').encode())
@@ -337,11 +415,7 @@ def run(args: argparse.Namespace) -> dict:
     args.bundle = args.bundle.resolve(strict=True)
     args.profile = args.profile.resolve(strict=True)
     args.hold_receipt = args.hold_receipt.resolve(strict=True)
-    need(args.cli.is_relative_to(STORE) and args.cli.parent.name == 'bin'
-         and args.cli.name == 'cabol' and args.cli.is_file() and os.access(args.cli, os.X_OK)
-         and args.runtime_runner.is_relative_to(STORE)
-         and args.runtime_runner.is_file() and os.access(args.runtime_runner, os.X_OK),
-         'installed-cabol-cli-and-runner-required')
+    installed_wrapper(args.cli, args.runtime_runner)
     profile = read_json(args.profile)
     need(profile.get('wallet', {}).get('seedFile') == str(private_file(private / 'wallet.seed'))
          and profile.get('wallet', {}).get('passwordFile') == str(private_file(private / 'wallet.password')),
@@ -371,11 +445,9 @@ def run(args: argparse.Namespace) -> dict:
     scratch = private_dir(args.command_directory, new=True)
     need(state != private and scratch != private and state != scratch,
          'run-private-directories-overlap')
-    environment = {'PATH': '/usr/bin:/bin', 'HOME': str(scratch / 'home'),
+    environment = {'PATH': '/usr/bin:/bin', 'HOME': os.environ['HOME'],
                    'TMPDIR': str(scratch), 'LANG': 'C', 'LC_ALL': 'C',
-                   'CABOL_MIDNIGHT_MAP_READS': '1',
-                   'CABOL_MIDNIGHT_RUNTIME_RUNNER': str(args.runtime_runner)}
-    (scratch / 'home').mkdir(mode=0o700)
+                   'CABOL_MIDNIGHT_MAP_READS': '1'}
     deadline = time.monotonic() + args.total_timeout
     base = ['--profile', str(args.profile), '--network', 'devnet',
             '--state-dir', str(state), '--timeout', str(args.command_timeout), '--json']
@@ -390,7 +462,7 @@ def run(args: argparse.Namespace) -> dict:
     need(HEX64.fullmatch(source_key) and source_key != TARGET_KEY,
          'c7-public-source-key-invalid')
     report = {'format': 'cabol-kalxas-c7-local-lifecycle', 'version': 1,
-              'status': 'running', 'network': 'undeployed',
+              'status': 'incomplete', 'network': 'undeployed',
               'nodeGenesisHash': endpoint['genesisHash'],
               'ownerHoldSha256': digest(args.hold_receipt),
               'nodeEndpointSha256': read_json(args.hold_receipt).get('nodeEndpointSha256'),
@@ -400,16 +472,23 @@ def run(args: argparse.Namespace) -> dict:
               'bundlePackageDigest': package_digest,
               'nativeVerifierSha256': verifier['sha256'],
               'fundingTxHash': funding_hash, 'transactions': [], 'readbacks': []}
+    write_private(args.report, (json.dumps(report, sort_keys=True, indent=2) + '\n').encode())
+    def publish():
+        update_private(args.report, report)
     def mapped_read(label):
         response, _ = invoke(label, [args.cli, 'contract', address, '--read'])
         rows = chain.read_ledger(response, network='devnet', address=address,
                                  package_digest=package_digest, cell_name=CELL)
         report['readbacks'].append({'step': label, 'entries': rows})
+        publish()
         return {row['key']: row['value'] for row in rows}
     def accepted(label, command):
         response, _ = invoke(label, command)
         receipt = chain.confirmed(response, network='devnet',
                                   address=address if label != 'deploy' else None)
+        if label != 'deploy':
+            report['transactions'].append({'step': label, **receipt, 'indexed': False})
+            publish()
         indexed = transaction_at_indexer(args.indexer_http, receipt['txHash'])
         block = indexed['block']
         need(block.get('hash', '').lower() == receipt['blockHash'].lower()
@@ -418,13 +497,22 @@ def run(args: argparse.Namespace) -> dict:
         op = receipt['operationId']
         status, _ = invoke(label + '-status', [args.cli, 'transaction', op, 'status'])
         resume, _ = invoke(label + '-resume', [args.cli, 'transaction', op, 'resume'])
-        need(status == resume == response, 'new-process-status-resume-not-idempotent')
-        report['transactions'].append({'step': label, **receipt})
+        need(status == resume
+             and chain.confirmed(status, network='devnet', address=address) == receipt
+             and chain.confirmed(resume, network='devnet', address=address) == receipt,
+             'new-process-status-resume-not-idempotent')
+        if label == 'deploy':
+            report['transactions'][0] = {'step': label, **receipt, 'indexed': True}
+        else:
+            report['transactions'][-1] = {'step': label, **receipt, 'indexed': True}
+        publish()
         return receipt
     deployed, _ = invoke('deploy', [args.cli, 'deploy', args.bundle,
                                     '--witness-config', owner_witness])
     deployment = chain.confirmed(deployed, network='devnet')
     address = deployment['contractAddress']
+    report['transactions'].append({'step': 'deploy', **deployment, 'indexed': False})
+    publish()
     accepted('deploy', [args.cli, 'transaction', deployment['operationId'], 'status'])
     need(mapped_read('empty') == {}, 'fresh-contract-map-not-empty')
     for label, key, amount in [('seed-source', source_key, '20'),
@@ -441,6 +529,9 @@ def run(args: argparse.Namespace) -> dict:
              label + '-did-not-reject')
         need(mapped_read(label + '-unchanged') == before,
              label + '-changed-ledger')
+        report.setdefault('rejections', []).append({'step': label, 'errorCode': result['errorCode'],
+                                                      'ledgerUnchanged': True})
+        publish()
     rejected('wrong-witness', '1', wrong_witness)
     rejected('underflow', '21', owner_witness)
     transfer = accepted('authorized-transfer',
@@ -450,10 +541,12 @@ def run(args: argparse.Namespace) -> dict:
     need(mapped_read('transferred') == {source_key: '13', TARGET_KEY: '10'},
          'authorized-transfer-readback-mismatch')
     report['kalxasContractAction'] = contract_action(args.indexer_http, address, transfer)
+    publish()
     # The read and status calls above each launch a new public CLI process.
     need(mapped_read('reconnected') == {source_key: '13', TARGET_KEY: '10'},
          'new-process-reconnect-readback-mismatch')
     report['status'] = 'pass'
+    publish()
     return report
 
 
@@ -463,6 +556,10 @@ def parser() -> argparse.ArgumentParser:
     setup = sub.add_parser('prepare', help='create fresh private wallet and public owner funding request')
     setup.add_argument('--private-dir', type=Path, required=True)
     setup.add_argument('--runtime-root', type=Path, required=True)
+    offline = sub.add_parser('check-bundle', help='read-only installed CLI C7 source and bundle admission')
+    for name in ('cli', 'runtime-runner', 'bundle', 'profile'):
+        offline.add_argument('--' + name, type=Path, required=True)
+    offline.add_argument('--command-timeout', type=int, default=60)
     live = sub.add_parser('run', help='run installed CABOL C7 against a funded owned local stack')
     live.add_argument('--live', action='store_true')
     for name in ('private-dir', 'state-directory', 'command-directory', 'cli',
@@ -481,6 +578,9 @@ def main() -> int:
     try:
         if args.command == 'prepare':
             result = prepare(args)
+        elif args.command == 'check-bundle':
+            need(1 <= args.command_timeout <= 600, 'invalid-check-deadline')
+            result = check_bundle(args)
         else:
             need(1 <= args.command_timeout <= 600
                  and args.command_timeout <= args.total_timeout <= 7200,
@@ -489,12 +589,20 @@ def main() -> int:
                  and not chain.is_inside_checkout(args.report.parent.resolve()),
                  'report-must-be-new-and-outside-checkout')
             result = run(args)
-            write_private(args.report, (json.dumps(result, sort_keys=True, indent=2) + '\n').encode())
         print(json.dumps(result, separators=(',', ':')))
         return 0
     except (chain.DriverError, OSError, ValueError, KeyError, subprocess.SubprocessError,
             json.JSONDecodeError) as error:
         reason = error.reason if isinstance(error, chain.DriverError) else type(error).__name__
+        if args.command == 'run' and args.report.is_file():
+            try:
+                partial = read_json(args.report, private=True)
+                if partial.get('format') == 'cabol-kalxas-c7-local-lifecycle' and partial.get('status') != 'pass':
+                    partial['status'] = 'incomplete'
+                    partial['failure'] = reason if re.fullmatch(r'[A-Za-z0-9-]{1,128}', reason) else type(error).__name__
+                    update_private(args.report, partial)
+            except (OSError, ValueError, chain.DriverError):
+                pass
         print('midnight Kalxas CABOL lifecycle: ' + reason, file=sys.stderr)
         return 1
 

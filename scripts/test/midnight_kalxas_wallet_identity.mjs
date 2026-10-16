@@ -16,8 +16,9 @@ try {
     if (chunks.reduce((sum, item) => sum + item.length, 0) > 4096) throw Error('input-size');
   }
   const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  if (Object.keys(input).sort().join(',') !== 'network,rootSeedHex' ||
-      input.network !== 'undeployed' || !/^[0-9a-f]{64}$/.test(input.rootSeedHex))
+  if (Object.keys(input).sort().join(',') !== 'network,ownerSecretHex,rootSeedHex' ||
+      input.network !== 'undeployed' || !/^[0-9a-f]{64}$/.test(input.rootSeedHex) ||
+      !/^[0-9a-f]{64}$/.test(input.ownerSecretHex))
     throw Error('input-shape');
   raw = Buffer.from(input.rootSeedHex, 'hex');
   const result = HDWallet.fromSeed(raw);
@@ -36,8 +37,10 @@ try {
     toValue: ([left, right]) => [...byte10.toValue(left), ...byte32.toValue(right)],
     fromValue: value => [byte10.fromValue(value), byte32.fromValue(value)],
   };
+  const ownerSecret = Buffer.from(input.ownerSecretHex, 'hex');
+  secrets.push(ownerSecret);
   const sourceKey = Buffer.from(persistentHash(pair,
-    [domain, Uint8Array.from(Buffer.alloc(32, 0x5a))])).toString('hex');
+    [domain, Uint8Array.from(ownerSecret)])).toString('hex');
   if (!/^[0-9a-f]{64}$/.test(sourceKey) || typeof address !== 'string' || !address)
     throw Error('public-identity');
   process.stdout.write(JSON.stringify({format: 'cabol-kalxas-public-wallet-identity',
