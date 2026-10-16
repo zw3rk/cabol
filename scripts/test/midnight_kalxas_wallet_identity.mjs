@@ -5,7 +5,7 @@
 import { HDWallet, Roles } from '@midnight-ntwrk/wallet-sdk-hd';
 import { createKeystore, PublicKey } from '@midnight-ntwrk/wallet-sdk-unshielded-wallet';
 import { CompactTypeBytes, persistentHash } from '@midnight-ntwrk/compact-runtime';
-import { DustSecretKey } from '@midnight-ntwrk/ledger-v8';
+import { DustSecretKey, nativeToken } from '@midnight-ntwrk/ledger-v8';
 import { DustAddress } from '@midnight-ntwrk/wallet-sdk-address-format';
 
 let raw;
@@ -38,6 +38,7 @@ try {
   secrets.push(dust.key);
   dustSecretKey = DustSecretKey.fromSeed(dust.key);
   const dustReceiverAddress = DustAddress.encodePublicKey('undeployed', dustSecretKey.publicKey);
+  const nativeNightTokenType = nativeToken().raw;
   const domain = new TextEncoder().encode('bboard:pk:');
   const byte10 = new CompactTypeBytes(10), byte32 = new CompactTypeBytes(32);
   const pair = {
@@ -49,12 +50,13 @@ try {
   secrets.push(ownerSecret);
   const sourceKey = Buffer.from(persistentHash(pair,
     [domain, Uint8Array.from(ownerSecret)])).toString('hex');
-  if (!/^[0-9a-f]{64}$/.test(sourceKey) || typeof address !== 'string' || !address ||
+  if (!/^[0-9a-f]{64}$/.test(sourceKey) || !/^[0-9a-f]{64}$/.test(nativeNightTokenType) ||
+      typeof address !== 'string' || !address ||
       typeof dustReceiverAddress !== 'string' || !dustReceiverAddress)
     throw Error('public-identity');
   process.stdout.write(JSON.stringify({format: 'cabol-kalxas-public-wallet-identity',
     version: 1, network: 'undeployed', unshieldedAddress: address,
-    dustReceiverAddress, sourceKey}) + '\n');
+    dustReceiverAddress, nativeNightTokenType, sourceKey}) + '\n');
 } catch {
   process.stderr.write('CABOL fresh wallet public derivation failed\n');
   process.exitCode = 1;

@@ -31,6 +31,7 @@ import midnight_map_chain_cycle as chain
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'test/midnight_family/fixtures/map_private_transfer.cabol'
 IDENTITY_HELPER = ROOT / 'scripts/test/midnight_kalxas_wallet_identity.mjs'
+DUST_BOOTSTRAP = ROOT / 'scripts/test/midnight_kalxas_dust_bootstrap.mjs'
 STORE = Path('/nix/store')
 CAPABILITY = 'c7-map-guarded-transfer-bytes32-uint64-v1'
 NODE_SOURCE = '3acfd2edecdcd91373b6a506933f4c14ad3f0308'
@@ -194,7 +195,7 @@ def graphql(url: str, query: str, variables: dict) -> dict:
 
 def transaction_at_indexer(url: str, tx_hash: str) -> dict:
     data = graphql(url, 'query($offset:TransactionOffset!){transactions(offset:$offset)'
-                   '{hash block{hash height} unshieldedCreatedOutputs{owner value}}}',
+                   '{hash block{hash height} unshieldedCreatedOutputs{owner tokenType value outputIndex intentHash}}}',
                    {'offset': {'hash': tx_hash}})
     rows = data.get('transactions')
     need(isinstance(rows, list), 'indexed-transaction-rows-missing')
@@ -222,6 +223,52 @@ def contract_action(url: str, address: str, receipt: dict) -> dict:
          'kalxas-contract-action-state-invalid')
     return {'txHash': tx['hash'], 'blockHash': block['hash'], 'blockHeight': block['height'],
             'stateSha256': hashlib.sha256(bytes.fromhex(state)).hexdigest()}
+
+
+def bootstrap_gate(result: dict, request: dict, funding_hash: str,
+                   funding_outputs: list[dict], indexer_url: str) -> dict:
+    readiness = result.get('readiness')
+    need(result.get('format') == 'cabol-kalxas-dust-bootstrap'
+         and result.get('version') == 1 and result.get('status') == 'ready'
+         and result.get('fundingTxHash') == funding_hash
+         and result.get('dustReceiverAddress') == request['dustReceiverAddress']
+         and result.get('nativeNightTokenType') == request['nativeNightTokenType']
+         and HEX64.fullmatch(result.get('registrationTxHash', ''))
+         and HEX64.fullmatch(result.get('blockHash', ''))
+         and type(result.get('blockHeight')) is int and result['blockHeight'] >= 0
+         and isinstance(readiness, dict), 'fresh-wallet-dust-bootstrap-invalid')
+    indices = readiness.get('fundingOutputIndexes')
+    available = {row['outputIndex'] for row in funding_outputs}
+    need(isinstance(indices, list) and indices
+         and all(type(index) is int and index in available for index in indices)
+         and len(indices) == len(set(indices))
+         and readiness.get('nativeNightTokenType') == request['nativeNightTokenType']
+         and isinstance(readiness.get('nightUnshielded'), str)
+         and readiness['nightUnshielded'].isdecimal()
+         and int(readiness['nightUnshielded']) > 0
+         and type(readiness.get('dustCoins')) is int and readiness['dustCoins'] > 0
+         and isinstance(readiness.get('dustBalance'), str)
+         and readiness['dustBalance'].isdecimal()
+         and int(readiness['dustBalance']) > 0,
+         'fresh-wallet-dust-bootstrap-readiness-invalid')
+    if result.get('fundingOutputIndex') is not None:
+        need(len(indices) == 1 and result['fundingOutputIndex'] == indices[0]
+             and readiness.get('fundingOutputIndex') == indices[0],
+             'fresh-wallet-dust-bootstrap-output-index-differs')
+    indexed = transaction_at_indexer(indexer_url, result['registrationTxHash'])
+    block = indexed['block']
+    need(str(block.get('hash', '')).lower() == result['blockHash']
+         and block.get('height') == result['blockHeight'],
+         'fresh-wallet-dust-registration-indexed-inclusion-differs')
+    return {'status': 'ready', 'fundingTxHash': funding_hash,
+            'fundingOutputIndexes': indices,
+            'nativeNightTokenType': request['nativeNightTokenType'],
+            'dustReceiverAddress': request['dustReceiverAddress'],
+            'registrationTxHash': result['registrationTxHash'],
+            'blockHash': result['blockHash'], 'blockHeight': result['blockHeight'],
+            'readiness': {'nightUnshielded': readiness['nightUnshielded'],
+                          'dustCoins': readiness['dustCoins'],
+                          'dustBalance': readiness['dustBalance']}}
 
 
 def prepare(args: argparse.Namespace) -> dict:
@@ -261,11 +308,13 @@ def prepare(args: argparse.Namespace) -> dict:
          and isinstance(identity.get('unshieldedAddress'), str)
          and isinstance(identity.get('dustReceiverAddress'), str)
          and identity['dustReceiverAddress'].startswith('mn_dust_undeployed1')
+         and HEX64.fullmatch(identity.get('nativeNightTokenType', ''))
          and HEX64.fullmatch(identity.get('sourceKey', '')),
          'official-wallet-public-identity-invalid')
     request = {'format': 'cabol-kalxas-disposable-funding-request', 'version': 1,
                'network': 'undeployed', 'unshieldedAddress': identity['unshieldedAddress'],
                'dustReceiverAddress': identity['dustReceiverAddress'],
+               'nativeNightTokenType': identity['nativeNightTokenType'],
                'purpose': 'fund NIGHT to this fresh wallet and register its NIGHT UTXOs for DUST generation to the distinct DUST receiver on the same generated local genesis'}
     write_private(private / 'funding-request.json', (json.dumps(request, sort_keys=True) + '\n').encode())
     write_private(private / 'public-identity.json',
@@ -273,7 +322,7 @@ def prepare(args: argparse.Namespace) -> dict:
     return {'fundingRequest': str(private / 'funding-request.json'),
             'unshieldedAddress': identity['unshieldedAddress'],
             'dustReceiverAddress': identity['dustReceiverAddress'],
-            'ownerGate': 'fund this independent NIGHT address, have the fresh wallet sign DUST registration to its published receiver, and expose live loopback endpoints'}
+            'ownerGate': 'fund this independent native NIGHT address and expose live loopback endpoints; CABOL registers its own DUST receiver'}
 
 
 def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[dict, dict, dict, dict, str]:
@@ -369,6 +418,7 @@ def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[
     proof_version = fetch_version(args.proof_url, timeout=5)
     need(proof_version == '8.0.3', 'live-proof-version-not-8.0.3')
     need(request.get('unshieldedAddress') and request.get('dustReceiverAddress')
+         and HEX64.fullmatch(request.get('nativeNightTokenType', ''))
          and request.get('network') == 'undeployed',
          'fresh-wallet-funding-request-invalid')
     return endpoint, identity, owner_run, node_build, proof_version
@@ -530,6 +580,7 @@ def run(args: argparse.Namespace) -> dict:
     request = read_json(private / 'funding-request.json', private=True)
     need(identity.get('unshieldedAddress') == request.get('unshieldedAddress')
          and identity.get('dustReceiverAddress') == request.get('dustReceiverAddress')
+         and identity.get('nativeNightTokenType') == request.get('nativeNightTokenType')
          and identity.get('format') == 'cabol-kalxas-public-wallet-identity',
          'prepared-wallet-request-mismatch')
     args.cli = args.cli.resolve(strict=True)
@@ -548,9 +599,13 @@ def run(args: argparse.Namespace) -> dict:
     need(HEX64.fullmatch(funding_hash) is not None, 'owner-funding-transaction-hash-required')
     funding = transaction_at_indexer(args.indexer_http, funding_hash)
     outputs = funding.get('unshieldedCreatedOutputs', [])
-    need(any(isinstance(row, dict) and row.get('owner') == request['unshieldedAddress']
-             and isinstance(row.get('value'), str) and row['value'].isdecimal()
-             and int(row['value']) > 0 for row in outputs),
+    funding_outputs = [row for row in outputs if isinstance(row, dict)
+                       and row.get('owner') == request['unshieldedAddress']
+                       and row.get('tokenType', '').lower() == request['nativeNightTokenType']
+                       and type(row.get('outputIndex')) is int and row['outputIndex'] >= 0
+                       and isinstance(row.get('value'), str) and row['value'].isdecimal()
+                       and int(row['value']) > 0]
+    need(funding_outputs,
          'owner-funding-not-indexed-for-fresh-wallet')
     verifier = profile.get('nativeVerifier', {})
     verifier_path = Path(verifier.get('path', ''))
@@ -601,6 +656,23 @@ def run(args: argparse.Namespace) -> dict:
     write_private(args.report, (json.dumps(report, sort_keys=True, indent=2) + '\n').encode())
     def publish():
         update_private(args.report, report)
+    need(DUST_BOOTSTRAP.is_file() and not DUST_BOOTSTRAP.is_symlink(),
+         'fresh-wallet-dust-bootstrap-helper-missing')
+    runtime_root = args.runtime_runner.parent.parent / 'share/cabol/midnight'
+    node = runtime_root / 'node'
+    need(runtime_root.is_relative_to(STORE) and node.is_file() and os.access(node, os.X_OK),
+         'fresh-wallet-dust-bootstrap-node-missing')
+    report['bootstrap'] = {'status': 'incomplete', 'fundingTxHash': funding_hash}
+    publish()
+    bootstrap, _ = chain.run_cli('fresh-wallet-dust-bootstrap',
+                                 [str(node), str(DUST_BOOTSTRAP), str(runtime_root),
+                                  str(private), str(args.profile), funding_hash,
+                                  str(args.command_timeout)],
+                                 env=environment, cwd=scratch, deadline=deadline,
+                                 timeout=args.command_timeout)
+    report['bootstrap'] = bootstrap_gate(bootstrap, request, funding_hash,
+                                         funding_outputs, args.indexer_http)
+    publish()
     def mapped_read(label):
         response, _ = invoke(label, [args.cli, 'contract', address, '--read'])
         rows = chain.read_ledger(response, network='devnet', address=address,

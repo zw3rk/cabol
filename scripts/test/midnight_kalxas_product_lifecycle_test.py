@@ -10,6 +10,30 @@ import tempfile
 import time
 import unittest
 
+import midnight_kalxas_product_lifecycle as lifecycle
+
+
+class BootstrapAdmissionTest(unittest.TestCase):
+    def test_public_result_requires_owned_native_funding_and_spendable_dust(self):
+        request = {'dustReceiverAddress': 'mn_dust_undeployed1prepared',
+                   'nativeNightTokenType': '00' * 32}
+        funding = [{'outputIndex': 2}]
+        base = {'format': 'cabol-kalxas-dust-bootstrap', 'version': 1,
+                'status': 'ready', 'fundingTxHash': '11' * 32,
+                'registrationTxHash': '22' * 32, 'blockHash': '33' * 32,
+                'blockHeight': 4, 'dustReceiverAddress': request['dustReceiverAddress'],
+                'nativeNightTokenType': request['nativeNightTokenType'],
+                'readiness': {'fundingOutputIndexes': [2],
+                              'nativeNightTokenType': request['nativeNightTokenType'],
+                              'nightUnshielded': '10', 'dustCoins': 1,
+                              'dustBalance': '1'}}
+        for change in ({'nativeNightTokenType': 'ff' * 32},
+                       {'readiness': {**base['readiness'], 'fundingOutputIndexes': [3]}},
+                       {'readiness': {**base['readiness'], 'dustBalance': '0'}}):
+            with self.subTest(change=change), self.assertRaises(lifecycle.chain.DriverError):
+                lifecycle.bootstrap_gate({**base, **change}, request, '11' * 32,
+                                         funding, 'http://127.0.0.1:1/api/v4/graphql')
+
 
 class LifecycleSignalTest(unittest.TestCase):
     def test_sigterm_stops_owned_cli_process_group(self):
