@@ -1,19 +1,44 @@
-## 2026-10-15 Midnight loop-wire assertions — preexisting at the prior handoff; open
+## 2026-10-15 Midnight loop-wire assertions — resolved 2026-10-16
 
-The native composition batch's broad backend sweep encountered two failures in
-`Midnight backend:15:loop temp wiring (MZK-O R7)`:
+The two reported failures in `Midnight backend:15:loop temp wiring (MZK-O R7)`
+were stale test predictions; generated execution behavior was correct:
 
-- `16:exec-IR stale dup fires`: `replacing return reads a fresh wire, got wire-0028_dup_1`.
-- `17:exec-IR stable sharing unsplit`: `no new dup wires in ledger_read_abi` / `not equal`.
+- `16:exec-IR stale dup fires` looked for `#` in the replacing return wire.
+  Exec-IR's collision-safe duplicate spelling is `_dup_N`, so the actual fresh
+  wire was `wire-0028_dup_1`. The test now checks that it is separately and
+  uniquely declared, differs from its base wire, and is consumed by the return.
+  It also runs the generated Exec-IR through the embedded Lane E interpreter.
+  `SEARCH-TEXT` A returns `ZBZBZBZBZBZB`, B returns `AZAZAZAZAZAZ`, and absent C
+  returns the unchanged `ABABABABABAB`. This confirms read-after-write behavior.
+- `17:exec-IR stable sharing unsplit` counted `#` characters in serialized JSON.
+  That count missed the `_dup_N` spelling. It now compares duplicate wire-table
+  entries against each fixture's golden and requires unique IDs in every
+  circuit; `ledger_read_abi` retains its one expected fresh ledger-read wire.
+- The exact exec-IR goldens for `r7_inspect_replacing` and `ledger_read_abi` now
+  record `_dup_N` names and their updated references.
 
-Sol independently reproduced both in the current binary and after rebuilding
-`test/test_midnight.exe` at the exact prior handoff
-`f281527bdee01b08eecde897f9a020c19602af11`. The focused two-test runs fail with
-identical diagnostics; the prior checkout remained clean. Root cause is not
-assigned. These failures predate this batch and remain a separate investigation.
-The broad run was stopped with exit 143 and does not establish a full-suite pass.
-The composition handoff records its affected checks and actual native proof
-results separately.
+The bounded build passed:
+
+```sh
+timeout --kill-after=10s 240 /bin/bash -p scripts/test/midnight_ocaml_env.sh \
+  dune build -j 1 test/test_midnight.exe
+```
+
+The exact sequential selection passed in 23.16 seconds; it ran 3 selected tests
+and skipped 772 unrelated rows:
+
+```sh
+timeout --kill-after=10s 180 /bin/bash -p scripts/test/midnight_ocaml_env.sh \
+  _build/default/test/test_midnight.exe \
+  -only-test 'Midnight backend:15:loop temp wiring (MZK-O R7):16:exec-IR stale dup fires' \
+  -only-test 'Midnight backend:15:loop temp wiring (MZK-O R7):17:exec-IR stable sharing unsplit' \
+  -only-test 'Midnight backend:250:exec-IR goldens match' -runner sequential
+```
+
+No Exec-IR emitter change was needed. The earlier
+broad run was stopped with exit 143 and still does not establish a full-suite
+pass; the composition handoff records its affected checks and actual native
+proof results separately.
 
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 

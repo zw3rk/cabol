@@ -69251,42 +69251,178 @@ let test_midnight_r7_trap_tests_split _ =
   assert_equal ~msg:"trap tests use distinct wires" 2
     (List.length (List.sort_uniq String.compare wires))
 
-(* Stale reads across an assignment re-emit into fresh wires: the
-   inspect-replacing return must read the post-assign value. *)
+let r7_stale_replacing_driver_source =
+  {|// Execute generated R7 exec-IR with the embedded Lane E interpreter.
+// argv: exec.json out.json. Values exercise replacement, nonreplacement,
+// and a searched byte that is absent from the target.
+import { readFileSync, writeFileSync } from 'node:fs';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+const [execPath, outPath] = process.argv.slice(2);
+const results = [];
+try {
+  const ir = JSON.parse(readFileSync(execPath, 'utf8'));
+  const { loadExecIr } = await import(
+    new URL('./cabol-compact-executor/src/contract.mjs', import.meta.url).href
+  );
+  const E = loadExecIr(ir);
+  const circuit = ir.circuits.find((row) => row.compactName === 'run');
+  if (!circuit) throw new Error('run circuit is missing');
+  const COIN = new Uint8Array(32).fill(7);
+  for (const [name, needle, expected] of [
+    ['replace_all_A', 0x41, 'ZBZBZBZBZBZB'],
+    ['replace_all_B', 0x42, 'AZAZAZAZAZAZ'],
+    ['absent_C_unchanged', 0x43, 'ABABABABABAB'],
+  ]) {
+    const inst = new E.Contract({});
+    const init = inst.initialState({
+      initialPrivateState: {},
+      initialZswapLocalState: { coinPublicKey: COIN },
+    });
+    const ctx = RT.createCircuitContext(
+      RT.dummyContractAddress(), COIN, init.currentContractState.data, {});
+    const result = inst.circuits.run(ctx, new Uint8Array([needle])).result;
+    const actual = Buffer.from(result).toString('ascii');
+    results.push({ name, actual, expected, ok: actual === expected });
+  }
+} catch (e) {
+  results.push({ name: 'harness', ok: false,
+    error: `${e.name}: ${String(e.message)}` });
+}
+writeFileSync(outPath, JSON.stringify(results, null, 2) + '\n');
+|}
+
+(* Stale reads across an assignment re-emit into a fresh wire. Check that the
+   fresh exec wire differs from its original and is uniquely declared, then
+   run the generated Exec-IR through Lane E and check read-after-write results
+   for replacement and nonreplacement inputs. *)
 let test_midnight_exec_stale_dup_fires _ =
   let _ir, exec = midnight_exec_render "r7_inspect_replacing" in
   let json = Yojson.Safe.from_string exec in
-  let returns =
-    match r7_json_field "circuits" json with
-    | Some (`List circuits) ->
+  let circuits = r7_json_field "circuits" json |> Option.value ~default:(`List []) in
+  let circuit =
+    match circuits with
+    | `List rows -> List.find_opt (fun row ->
+        r7_json_field "compactName" row = Some (`String "run")) rows
+    | _ -> None
+  in
+  let circuit = Option.value circuit ~default:`Null in
+  let ids =
+    match r7_json_field "wires" circuit with
+    | Some (`List wires) ->
         List.filter_map
-          (fun circuit ->
-            match r7_json_field "body" circuit with
-            | Some (`List steps) ->
-                List.find_opt
-                  (fun step ->
-                    match r7_json_field "step" step with
-                    | Some (`String "return") -> true
-                    | _ -> false)
-                  (List.rev steps)
-            | _ -> None)
-          circuits
+          (fun wire -> match r7_json_field "id" wire with
+            | Some (`String id) -> Some id | _ -> None)
+          wires
     | _ -> []
   in
-  assert_bool "replacing has a return" (returns <> []);
-  List.iter
-    (fun ret ->
-      match r7_json_field "wire" ret with
-      | Some (`String wire) ->
-          assert_bool
-            ("replacing return reads a fresh wire, got " ^ wire)
-            (String.contains wire '#')
-      | _ -> assert_failure "replacing return lacks a wire")
-    returns
+  assert_bool "replacing circuit wire table is present" (ids <> []);
+  let returns =
+    match r7_json_field "body" circuit with
+    | Some (`List steps) ->
+        List.filter_map
+          (fun step -> if r7_json_field "step" step = Some (`String "return")
+            then Some step else None) steps
+    | _ -> []
+  in
+  let ret = match List.rev returns with
+    | ret :: _ -> ret
+    | [] -> assert_failure "replacing has a return"
+  in
+  let wire = match r7_json_field "wire" ret with
+    | Some (`String wire) -> wire
+    | _ -> assert_failure "replacing return lacks a wire"
+  in
+  let fresh_suffix = "_dup_" in
+  assert_bool ("return reads a stale-value duplicate, got " ^ wire)
+    (count_occurrences fresh_suffix wire = 1);
+  let base = String.sub wire 0 (String.index wire '_') in
+  assert_bool "the original base wire remains declared" (List.mem base ids);
+  assert_bool "fresh duplicate is distinct from its original wire" (wire <> base);
+  assert_equal ~msg:"fresh duplicate wire has one declaration" 1
+    (List.length (List.filter ((=) wire) ids));
+  (match Sys.command "command -v node >/dev/null 2>&1" with
+  | 0 -> ()
+  | _ -> skip_if true "node is not available");
+  let node_modules = project_file "build/midnight-direct/executor/node_modules" in
+  skip_if (not (Sys.file_exists node_modules))
+    "compact-runtime modules are not installed";
+  let node_modules =
+    if Filename.is_relative node_modules then
+      Filename.concat (Sys.getcwd ()) node_modules
+    else node_modules
+  in
+  let dir = make_temp_dir "r7_stale_replacing" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try
+         let rec remove_tree path =
+           if (Unix.lstat path).Unix.st_kind = Unix.S_DIR then (
+             Array.iter (fun name ->
+               if name <> "." && name <> ".." then
+                 remove_tree (Filename.concat path name)) (Sys.readdir path);
+             Unix.rmdir path)
+           else Sys.remove path
+         in
+         remove_tree dir
+       with _ -> ()))
+    (fun () ->
+      let exec_root = Filename.concat dir "cabol-compact-executor/src" in
+      Unix.mkdir (Filename.concat dir "cabol-compact-executor") 0o755;
+      Unix.mkdir exec_root 0o755;
+      List.iter
+        (fun (name, content) -> write_text_file (Filename.concat exec_root name) content)
+        Cabol_midnight.Midnight_js_package.executor_sources;
+      write_text_file (Filename.concat exec_root "index.mjs")
+        {|export { loadExecIr } from './contract.mjs';
+export { buildDescriptorMap, zeroValue, constantValue, checkValue } from './descriptors.mjs';
+export { evalExpr, mapInitProgram, mapReadProgram, mapInsertProgram, readProgram, writeProgram, runSteps, runCircuitBody } from './runner.mjs';
+|};
+      Unix.symlink node_modules (Filename.concat dir "node_modules");
+      let exec_path = Filename.concat dir "r7_inspect_replacing.exec.json" in
+      write_text_file exec_path exec;
+      let driver_path = Filename.concat dir "driver.mjs" in
+      write_text_file driver_path r7_stale_replacing_driver_source;
+      let out_path = Filename.concat dir "results.json" in
+      let command = Printf.sprintf "%s %s %s %s" "node"
+        (Filename.quote driver_path) (Filename.quote exec_path)
+        (Filename.quote out_path) in
+      let code, stdout_path, stderr_path =
+        Cabol_midnight.Backend.run_shell_command_bounded ~timeout_seconds:120 command
+      in
+      Fun.protect
+        ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ())
+          [stdout_path; stderr_path])
+        (fun () ->
+          let diagnostic =
+            Printf.sprintf "stale replacing Lane E driver exits 0 (stdout=%s stderr=%s)"
+              (read_file stdout_path) (read_file stderr_path)
+          in
+          assert_equal ~msg:diagnostic 0 code;
+          let results = match Yojson.Safe.from_string (read_file out_path) with
+            | `List rows -> rows
+            | _ -> assert_failure "stale replacing driver returned no results"
+          in
+          assert_equal ~msg:"all value-level cases ran" 3 (List.length results);
+          List.iter (fun row ->
+            assert_equal ~msg:(Option.value (exec_json_string "name" row)
+              ~default:"R7 replacing value case") (Some true)
+              (match exec_json_field "ok" row with Some (`Bool value) -> Some value | _ -> None);
+            assert_equal ~msg:"R7 replacing result matches its post-assign value"
+              (exec_json_string "expected" row) (exec_json_string "actual" row)) results))
 
 (* Fresh-wire dups fire only where staleness demands: no family gains dup
    wires beyond what its golden pins (ledger dups predate this fix). *)
 let test_midnight_exec_stable_sharing_unsplit _ =
+  let duplicate_wire_ids rendered =
+    let json = Yojson.Safe.from_string rendered in
+    exec_json_list "circuits" json
+    |> List.concat_map (fun circuit ->
+         exec_json_list "wires" circuit
+         |> List.filter_map (exec_json_string "id")
+         |> List.filter (fun id ->
+              String.contains id '#'
+              || count_occurrences "_dup_" id > 0))
+  in
   List.iter
     (fun name ->
       let _ir, rendered = midnight_exec_render name in
@@ -69295,9 +69431,20 @@ let test_midnight_exec_stable_sharing_unsplit _ =
         project_file (Filename.concat dir "contract.midnight-exec.json.golden")
       in
       let golden = read_file golden_path in
-      assert_equal ~msg:("no new dup wires in " ^ name)
-        (count_occurrences "#" golden)
-        (count_occurrences "#" rendered))
+      let golden_dups = duplicate_wire_ids golden
+      and rendered_dups = duplicate_wire_ids rendered in
+      assert_equal ~msg:("no new duplicate wires in " ^ name)
+        (List.length golden_dups) (List.length rendered_dups);
+      let json = Yojson.Safe.from_string rendered in
+      List.iter
+        (fun circuit ->
+          let ids =
+            exec_json_list "wires" circuit
+            |> List.filter_map (exec_json_string "id")
+          in
+          assert_equal ~msg:("wire ids stay unique in " ^ name)
+            (List.length ids) (List.length (List.sort_uniq String.compare ids)))
+        (exec_json_list "circuits" json))
     midnight_exec_families
 
 let r7_convergence_driver_source =

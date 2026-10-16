@@ -102,10 +102,12 @@ Relevant integrated checks pass:
   from this binary's `-list-test`, passed together with repeated `-only-test`
   arguments and `-runner sequential`, under a 240-second bound.
 
-The broad backend sweep was interrupted and is not green. Two loop-wire
-assertions reproduce identically after rebuilding the exact prior `f281527bd`
-handoff; their root cause remains unassigned. They are recorded in
-[`GAPS.md`](GAPS.md#2026-10-15-midnight-loop-wire-assertions--preexisting-at-the-prior-handoff-open).
+The broad backend sweep was interrupted and is not green. The two reported
+loop-wire failures were stale wire-name assertions, not generated behavior:
+Lane E execution now confirms inspect-replacing returns the expected value
+after assignment, and the focused duplicate-count and exec-IR golden checks
+pass. The exact focused results are recorded in
+[`GAPS.md`](GAPS.md#2026-10-15-midnight-loop-wire-assertions--resolved-2026-10-16).
 Three affected RMW tests now pin the narrower actual rejection diagnostic while
 retaining readiness-false and independent fail-closed assertions.
 
