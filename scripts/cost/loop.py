@@ -73,7 +73,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cost import guard as guard_mod  # noqa: E402
-from cost.fee import sha256_bytes  # noqa: E402
+from cost.fee import sha256_bytes, sha256_file  # noqa: E402
 
 
 FIXED_PLUC = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
@@ -230,9 +230,89 @@ def append_log_row(path: Path, row: dict) -> None:
 
 # Baseline directory.
 
+EXPECTED_COMPILERS = ("adabasic", "cabol", "cardalog", "karda", "pascard")
+
+
+def _is_hex64(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{64}", value))
+
+
+def _check_baseline_pin(
+    what: str, name: object, digest: object, compilers: dict
+) -> None:
+    """One measured baseline row or case must carry its metadata pin."""
+    if name not in compilers or digest != compilers[name]:
+        raise LoopError(2, f"{what}: compiler pin mismatch for {name}")
+
+
+def _check_baseline_rows(
+    path: Path, rows: list, meta: dict, compilers: dict
+) -> set[str]:
+    """Measure rows must agree with the baseline metadata. Returns compilers seen."""
+    want_parameters = meta.get("parameters_sha256")
+    want_pluc = meta.get("pluc_version")
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise LoopError(2, f"{path}: malformed row")
+        label = f"{row.get('case_id')}/{row.get('context_id')}"
+        if row.get("parameters_sha256") != want_parameters:
+            raise LoopError(2, f"{path}: {label} parameter digest is not the baseline's")
+        if row.get("pluc_version") != want_pluc:
+            raise LoopError(2, f"{path}: {label} evaluator is not the baseline's")
+        status = row.get("status")
+        if status not in ("measured", "excluded"):
+            raise LoopError(2, f"{path}: {label} has status {status}")
+        name = row.get("compiler")
+        digest = row.get("compiler_sha256")
+        if status == "measured":
+            _check_baseline_pin(f"{path}: {label}", name, digest, compilers)
+            seen.add(name)
+        elif digest is not None and digest != compilers.get(name):
+            raise LoopError(2, f"{path}: {label} compiler pin mismatch for {name}")
+    return seen
+
+
+def _check_baseline_matrix(path: Path, matrix: dict, meta: dict, compilers: dict) -> None:
+    """Guard cases must agree with the baseline metadata."""
+    if matrix.get("parameters_sha256") != meta.get("parameters_sha256"):
+        raise LoopError(2, f"{path}: parameter digest is not the baseline's")
+    if matrix.get("pluc_version") != meta.get("pluc_version"):
+        raise LoopError(2, f"{path}: evaluator is not the baseline's")
+    cases = matrix.get("cases")
+    if not isinstance(cases, list):
+        raise LoopError(2, f"{path}: not a case list")
+    seen = set()
+    for case in cases:
+        if not isinstance(case, dict):
+            raise LoopError(2, f"{path}: malformed case")
+        label = str(case.get("case_id"))
+        if case.get("parameters_sha256") != meta.get("parameters_sha256"):
+            raise LoopError(2, f"{path}: {label} parameter digest is not the baseline's")
+        if case.get("pluc_version") != meta.get("pluc_version"):
+            raise LoopError(2, f"{path}: {label} evaluator is not the baseline's")
+        status = case.get("status")
+        if status not in ("measured", "excluded", None):
+            raise LoopError(2, f"{path}: {label} has status {status}")
+        name = case.get("compiler")
+        digest = case.get("compiler_sha256")
+        if status == "measured" or (status is None and digest is not None):
+            _check_baseline_pin(f"{path}: {label}", name, digest, compilers)
+            seen.add(name)
+        elif digest is not None and digest != compilers.get(name):
+            raise LoopError(2, f"{path}: {label} compiler pin mismatch for {name}")
+    if seen != set(EXPECTED_COMPILERS):
+        raise LoopError(2, f"{path}: cases do not cover all five compilers: {sorted(seen)}")
+
 
 def load_baseline(directory: Path) -> dict:
-    """Baseline inputs. The parameter copy must hash to the recorded digest."""
+    """Baseline inputs, fully pinned.
+
+    The baseline commit must be an immutable commit id. All five
+    compiler pins are required and must agree with the measure rows
+    and guard cases, whose parameter and evaluator identities must
+    match the metadata too.
+    """
     meta_path = directory / "baseline.json"
     measure_path = directory / "measure.json"
     matrix_path = directory / "matrix.json"
@@ -247,8 +327,20 @@ def load_baseline(directory: Path) -> dict:
         parameters_text = parameters_path.read_text(encoding="utf-8")
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise LoopError(2, f"cannot read baseline in {directory}: {exc}")
-    if not isinstance(meta, dict) or not meta.get("baseline_commit"):
-        raise LoopError(2, f"{meta_path}: missing baseline_commit")
+    if not isinstance(meta, dict) or not looks_like_commit_id(meta.get("baseline_commit") or ""):
+        raise LoopError(2, f"{meta_path}: baseline_commit is not an immutable commit id")
+    compilers = meta.get("compilers")
+    if (
+        not isinstance(compilers, dict)
+        or sorted(compilers) != sorted(EXPECTED_COMPILERS)
+        or not all(_is_hex64(digest) for digest in compilers.values())
+    ):
+        raise LoopError(
+            2, f"{meta_path}: compilers must pin all five compilers "
+            f"({', '.join(EXPECTED_COMPILERS)})"
+        )
+    if not isinstance(meta.get("pluc_version"), str) or not meta.get("pluc_version"):
+        raise LoopError(2, f"{meta_path}: missing pluc_version")
     if not isinstance(rows, list):
         raise LoopError(2, f"{measure_path}: not a row list")
     if not isinstance(matrix, dict):
@@ -265,6 +357,12 @@ def load_baseline(directory: Path) -> dict:
     if failed:
         names = ", ".join(str(row.get("case_id")) for row in failed[:5])
         raise LoopError(2, f"baseline measure rows contain experiment errors: {names}")
+    seen_rows = _check_baseline_rows(measure_path, rows, meta, compilers)
+    if seen_rows != set(EXPECTED_COMPILERS):
+        raise LoopError(
+            2, f"{measure_path}: rows do not cover all five compilers: {sorted(seen_rows)}"
+        )
+    _check_baseline_matrix(matrix_path, matrix, meta, compilers)
     return {
         "meta": meta,
         "rows": rows,
@@ -1032,14 +1130,89 @@ def guard_check(baseline_matrix: dict, changed_matrix: dict) -> dict:
 
 
 def binary_hashes(rows: list[dict]) -> dict:
-    """The hash of every measured binary, one per compiler name."""
+    """One measured binary digest per compiler name.
+
+    Excluded rows carry no digest and are skipped. A measured row
+    without a digest, a malformed digest, or two digests for one
+    compiler raises ValueError: callers judging candidates must
+    discard on that error instead of collapsing to the first digest.
+    """
     hashes = {}
     for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("candidate rows contain a malformed row")
+        if row.get("status") == "excluded":
+            continue
         name = row.get("compiler")
         digest = row.get("compiler_sha256")
-        if isinstance(name, str) and isinstance(digest, str) and name not in hashes:
-            hashes[name] = digest
+        label = f"{row.get('case_id')}/{row.get('context_id')}"
+        if not isinstance(name, str) or not _is_hex64(digest):
+            raise ValueError(f"candidate row {label} is missing its compiler hash")
+        if name in hashes and hashes[name] != digest:
+            raise ValueError(f"candidate compiler hashes disagree for {name}")
+        hashes[name] = digest
     return hashes
+
+
+def check_candidate_hashes(
+    rows: list, changed_matrix: dict, bindir: Path | None = None
+) -> str | None:
+    """Candidate compiler hashes must agree across rows, guard, and binaries.
+
+    Returns None when every measured row and guard case carries one
+    consistent digest per compiler and each recorded binary still
+    hashes to its row digest; otherwise returns the discard reason.
+    """
+    try:
+        hashes = binary_hashes(rows)
+    except ValueError as exc:
+        return str(exc)
+    cases = changed_matrix.get("cases")
+    if not isinstance(cases, list):
+        return "guard matrix has no case list"
+    case_hashes: dict[str, str] = {}
+    for case in cases:
+        if not isinstance(case, dict):
+            return "guard matrix has a malformed case"
+        name = case.get("compiler")
+        digest = case.get("compiler_sha256")
+        label = str(case.get("case_id"))
+        if case.get("status") == "excluded" and digest is None:
+            continue
+        if not isinstance(name, str) or not _is_hex64(digest):
+            return f"guard case {label} is missing its compiler hash"
+        if name in case_hashes and case_hashes[name] != digest:
+            return f"candidate guard hashes disagree for {name}"
+        case_hashes[name] = digest
+    for name, digest in case_hashes.items():
+        if hashes.get(name) != digest:
+            return (
+                f"candidate compiler hash for {name} "
+                "differs between measure and guard"
+            )
+    for name in hashes:
+        if name not in case_hashes:
+            return (
+                f"candidate compiler hash for {name} "
+                "differs between measure and guard"
+            )
+    if bindir is not None:
+        seen_paths: dict[str, str] = {}
+        for row in rows:
+            if not isinstance(row, dict) or row.get("status") == "excluded":
+                continue
+            label = f"{row.get('case_id')}/{row.get('context_id')}"
+            path = row.get("compiler_path")
+            if not isinstance(path, str) or not path:
+                return f"candidate row {label} is missing its compiler path"
+            if path not in seen_paths:
+                try:
+                    seen_paths[path] = sha256_file(Path(path))
+                except OSError:
+                    return f"candidate binary for {label} is missing: {path}"
+            if seen_paths[path] != row.get("compiler_sha256"):
+                return f"candidate binary for {label} does not match its measured hash"
+    return None
 
 
 # Budget.
@@ -1226,6 +1399,10 @@ def evaluate(
     changed_matrix = read_json(Path(matrix["matrix_path"]), "guard matrix")
     if not isinstance(changed_matrix, dict):
         raise LoopError(3, f"guard output is not a matrix document: {matrix['matrix_path']}")
+    hash_problem = check_candidate_hashes(rows, changed_matrix, bindir)
+    if hash_problem is not None:
+        return {"build": build, "rows": [row for row in rows if isinstance(row, dict)],
+                "guard": None, "verdict": _discard(hash_problem), "binary": {}}
     guard = guard_check(baseline["matrix"], changed_matrix)
     if not guard["ok"]:
         return {"build": build, "rows": rows, "guard": guard,
@@ -1247,6 +1424,10 @@ def cmd_judge(args: argparse.Namespace) -> int:
     baseline = load_baseline(args.baseline)
     slot = args.slot
     verify_registered_slot(controller_root(), slot)
+    baseline_commit = str(baseline["meta"]["baseline_commit"])
+    resolved_commit = git_ok(slot, "rev-parse", f"{baseline_commit}^{{commit}}")
+    if resolved_commit != baseline_commit:
+        raise LoopError(2, f"baseline commit {baseline_commit} does not resolve: {slot}")
     if slot_status(slot):
         raise LoopError(2, f"the slot tree is dirty; judge a commit, not work in progress: {slot}")
     allow = allow_direnv(slot)
@@ -1256,7 +1437,6 @@ def cmd_judge(args: argparse.Namespace) -> int:
     started = utcnow()
     branch = slot_branch(slot)
     commit = slot_head(slot)
-    baseline_commit = str(baseline["meta"]["baseline_commit"])
     diff = diff_paths(slot, baseline_commit)
     refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
     work = work_for(args.log, args.work)

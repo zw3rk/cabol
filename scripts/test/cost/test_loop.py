@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -867,15 +868,24 @@ class EvaluateFreshOutputsTest(unittest.TestCase):
     """evaluate() judges only successful runs at fresh paths (F1)."""
 
     def make_baseline(self, directory: Path) -> tuple[dict, list[dict]]:
-        base_rows = [
-            fee_row("a", "cabol", "ctx", "1000"),
-            fee_row("b", "pascard", "ctx", "2000"),
-        ]
-        improved = [
-            fee_row("a", "cabol", "ctx", "900"),
-            fee_row("b", "pascard", "ctx", "2000"),
-        ]
+        bindir = directory / "bin"
+        bindir.mkdir(exist_ok=True)
+        compiler_bin = bindir / "cabol"
+        compiler_bin.write_bytes(b"fake cabol binary")
+        digest = hashlib.sha256(b"fake cabol binary").hexdigest()
+
+        def row(case_id: str, fee: str) -> dict:
+            entry = fee_row(case_id, "cabol", "ctx", fee)
+            entry["compiler_sha256"] = digest
+            entry["compiler_path"] = str(compiler_bin)
+            return entry
+
+        base_rows = [row("a", "1000"), row("b", "2000")]
+        improved = [row("a", "900"), row("b", "2000")]
         matrix = locked_matrix([("purpose.spending", "accept", None)])
+        for case in matrix["cases"]:
+            case["compiler"] = "cabol"
+            case["compiler_sha256"] = digest
         parameters = directory / "parameters.json"
         parameters.write_text("{}\n", encoding="utf-8")
         baseline = {
@@ -998,6 +1008,244 @@ class EvaluateFreshOutputsTest(unittest.TestCase):
                 all_outs += outs
             self.assertEqual(len(all_outs), 4)
             self.assertEqual(len(set(all_outs)), 4)
+
+
+class BaselinePinTest(unittest.TestCase):
+    """load_baseline refuses unpinned or drifting baseline artifacts (F6)."""
+
+    PINS = {
+        "adabasic": "11" * 32,
+        "cabol": "22" * 32,
+        "cardalog": "33" * 32,
+        "karda": "44" * 32,
+        "pascard": "55" * 32,
+    }
+    PLUC = "pluc version 0.2.0"
+    COMMIT = "ab" * 20
+
+    def write_baseline(self, directory: Path) -> dict:
+        parameters = '{"protocol": 1}\n'
+        digest = hashlib.sha256(parameters.encode("utf-8")).hexdigest()
+
+        def row(case_id: str, compiler: str, status: str = "measured") -> dict:
+            return {
+                "case_id": case_id,
+                "language": compiler,
+                "context_id": "ctx",
+                "status": status,
+                "verdict": "accept" if status == "measured" else None,
+                "compiler": compiler,
+                "compiler_sha256": self.PINS[compiler] if status == "measured" else None,
+                "parameters_sha256": digest,
+                "pluc_version": self.PLUC,
+                "fee_lovelace": "1000" if status == "measured" else None,
+            }
+
+        rows = [row(f"case-{name}", name) for name in loop.EXPECTED_COMPILERS]
+        rows.append(row("excluded-case", "cardalog", status="excluded"))
+
+        def case(case_id: str, compiler: str, status: str = "measured") -> dict:
+            return {
+                "case_id": case_id,
+                "compiler": compiler,
+                "compiler_sha256": self.PINS[compiler] if status == "measured" else None,
+                "status": status,
+                "parameters_sha256": digest,
+                "pluc_version": self.PLUC,
+                "rows": [],
+            }
+
+        matrix = {
+            "cases": [case(f"case-{name}", name) for name in loop.EXPECTED_COMPILERS]
+            + [case("excluded-case", "cardalog", status="excluded")],
+            "parameters_sha256": digest,
+            "pluc_version": self.PLUC,
+        }
+        meta = {
+            "baseline_commit": self.COMMIT,
+            "compilers": dict(self.PINS),
+            "parameters_sha256": digest,
+            "pluc_version": self.PLUC,
+        }
+        (directory / "baseline.json").write_text(json.dumps(meta), encoding="utf-8")
+        (directory / "measure.json").write_text(json.dumps(rows), encoding="utf-8")
+        (directory / "matrix.json").write_text(json.dumps(matrix), encoding="utf-8")
+        (directory / "parameters.json").write_text(parameters, encoding="utf-8")
+        return {"meta": meta, "rows": rows, "matrix": matrix, "digest": digest}
+
+    def rewrite(self, directory: Path, name: str, mutate) -> Path:
+        path = directory / name
+        value = json.loads(path.read_text(encoding="utf-8"))
+        mutate(value)
+        path.write_text(json.dumps(value), encoding="utf-8")
+        return directory
+
+    def test_pinned_baseline_loads(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            self.write_baseline(directory)
+            loaded = loop.load_baseline(directory)
+            self.assertEqual(loaded["meta"]["baseline_commit"], self.COMMIT)
+
+    def test_wrong_compiler_pin_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            self.write_baseline(directory)
+            self.rewrite(
+                directory, "baseline.json",
+                lambda meta: meta["compilers"].update(cabol="0" * 64),
+            )
+            with self.assertRaises(LoopError):
+                loop.load_baseline(directory)
+
+    def test_missing_compiler_pins_are_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            self.write_baseline(directory)
+            self.rewrite(directory, "baseline.json", lambda meta: meta.pop("compilers"))
+            with self.assertRaises(LoopError):
+                loop.load_baseline(directory)
+
+    def test_row_parameter_drift_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            self.write_baseline(directory)
+
+            def drift(rows):
+                rows[0]["parameters_sha256"] = "0" * 64
+
+            self.rewrite(directory, "measure.json", drift)
+            with self.assertRaises(LoopError):
+                loop.load_baseline(directory)
+
+    def test_wrong_metadata_evaluator_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            self.write_baseline(directory)
+            self.rewrite(
+                directory, "baseline.json",
+                lambda meta: meta.update(pluc_version="wrong evaluator"),
+            )
+            with self.assertRaises(LoopError):
+                loop.load_baseline(directory)
+
+    def test_branch_name_commit_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            self.write_baseline(directory)
+            self.rewrite(
+                directory, "baseline.json",
+                lambda meta: meta.update(baseline_commit="master"),
+            )
+            with self.assertRaises(LoopError):
+                loop.load_baseline(directory)
+
+    def test_measured_row_with_a_foreign_digest_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            self.write_baseline(directory)
+
+            def drift(rows):
+                rows[0]["compiler_sha256"] = "f" * 64
+
+            self.rewrite(directory, "measure.json", drift)
+            with self.assertRaises(LoopError):
+                loop.load_baseline(directory)
+
+    def test_guard_case_with_a_foreign_digest_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            self.write_baseline(directory)
+
+            def drift(matrix):
+                matrix["cases"][0]["compiler_sha256"] = "f" * 64
+
+            self.rewrite(directory, "matrix.json", drift)
+            with self.assertRaises(LoopError):
+                loop.load_baseline(directory)
+
+
+class CandidateHashTest(unittest.TestCase):
+    """check_candidate_hashes binds rows, guard cases, and binaries (F6)."""
+
+    def make_rows(self, directory: Path) -> tuple[list[dict], dict, Path]:
+        bindir = directory / "bin"
+        bindir.mkdir(exist_ok=True)
+        binaries = {}
+        for name, content in (("cabol", b"cabol binary"), ("pascard", b"pascard binary")):
+            path = bindir / name
+            path.write_bytes(content)
+            binaries[name] = (str(path), hashlib.sha256(content).hexdigest())
+        rows = []
+        for case_id, compiler in (("a", "cabol"), ("b", "pascard")):
+            entry = fee_row(case_id, compiler, "ctx", "1000")
+            entry["compiler_sha256"] = binaries[compiler][1]
+            entry["compiler_path"] = binaries[compiler][0]
+            rows.append(entry)
+        matrix = {
+            "cases": [
+                {
+                    "case_id": "a",
+                    "compiler": "cabol",
+                    "compiler_sha256": binaries["cabol"][1],
+                    "status": "measured",
+                },
+                {
+                    "case_id": "b",
+                    "compiler": "pascard",
+                    "compiler_sha256": binaries["pascard"][1],
+                    "status": "measured",
+                },
+            ]
+        }
+        return rows, matrix, bindir
+
+    def test_consistent_hashes_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            rows, matrix, bindir = self.make_rows(Path(raw))
+            self.assertIsNone(loop.check_candidate_hashes(rows, matrix, bindir))
+
+    def test_conflicting_row_digests_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            rows, matrix, bindir = self.make_rows(Path(raw))
+            rows.append(dict(rows[0], compiler_sha256="0" * 64))
+            problem = loop.check_candidate_hashes(rows, matrix, bindir)
+            self.assertIsNotNone(problem)
+            self.assertIn("disagree", problem or "")
+            with self.assertRaises(ValueError):
+                loop.binary_hashes(rows)
+
+    def test_measure_guard_drift_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            rows, matrix, bindir = self.make_rows(Path(raw))
+            matrix["cases"][0]["compiler_sha256"] = "0" * 64
+            problem = loop.check_candidate_hashes(rows, matrix, bindir)
+            self.assertIsNotNone(problem)
+            self.assertIn("differs between measure and guard", problem or "")
+
+    def test_missing_row_digest_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            rows, matrix, bindir = self.make_rows(Path(raw))
+            del rows[0]["compiler_sha256"]
+            problem = loop.check_candidate_hashes(rows, matrix, bindir)
+            self.assertIsNotNone(problem)
+            self.assertIn("missing its compiler hash", problem or "")
+
+    def test_rewritten_binary_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            rows, matrix, bindir = self.make_rows(Path(raw))
+            (bindir / "cabol").write_bytes(b"rebuilt binary")
+            problem = loop.check_candidate_hashes(rows, matrix, bindir)
+            self.assertIsNotNone(problem)
+            self.assertIn("does not match its measured hash", problem or "")
+
+    def test_missing_compiler_path_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            rows, matrix, bindir = self.make_rows(Path(raw))
+            del rows[0]["compiler_path"]
+            problem = loop.check_candidate_hashes(rows, matrix, bindir)
+            self.assertIsNotNone(problem)
+            self.assertIn("missing its compiler path", problem or "")
 
 
 class PlucPinTest(unittest.TestCase):
