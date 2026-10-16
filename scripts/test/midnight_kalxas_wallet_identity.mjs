@@ -5,9 +5,12 @@
 import { HDWallet, Roles } from '@midnight-ntwrk/wallet-sdk-hd';
 import { createKeystore, PublicKey } from '@midnight-ntwrk/wallet-sdk-unshielded-wallet';
 import { CompactTypeBytes, persistentHash } from '@midnight-ntwrk/compact-runtime';
+import { DustSecretKey } from '@midnight-ntwrk/ledger-v8';
+import { DustAddress } from '@midnight-ntwrk/wallet-sdk-address-format';
 
 let raw;
 let wallet;
+let dustSecretKey;
 const secrets = [];
 try {
   const chunks = [];
@@ -30,6 +33,11 @@ try {
     throw Error('hd-role');
   secrets.push(unshielded.key);
   const address = PublicKey.fromKeyStore(createKeystore(unshielded.key, 'undeployed')).address;
+  const dust = account.selectRole(Roles.Dust).deriveKeyAt(0);
+  if (dust?.type !== 'keyDerived' || dust.key?.length !== 32) throw Error('dust-hd-role');
+  secrets.push(dust.key);
+  dustSecretKey = DustSecretKey.fromSeed(dust.key);
+  const dustReceiverAddress = DustAddress.encodePublicKey('undeployed', dustSecretKey.publicKey);
   const domain = new TextEncoder().encode('bboard:pk:');
   const byte10 = new CompactTypeBytes(10), byte32 = new CompactTypeBytes(32);
   const pair = {
@@ -41,15 +49,18 @@ try {
   secrets.push(ownerSecret);
   const sourceKey = Buffer.from(persistentHash(pair,
     [domain, Uint8Array.from(ownerSecret)])).toString('hex');
-  if (!/^[0-9a-f]{64}$/.test(sourceKey) || typeof address !== 'string' || !address)
+  if (!/^[0-9a-f]{64}$/.test(sourceKey) || typeof address !== 'string' || !address ||
+      typeof dustReceiverAddress !== 'string' || !dustReceiverAddress)
     throw Error('public-identity');
   process.stdout.write(JSON.stringify({format: 'cabol-kalxas-public-wallet-identity',
-    version: 1, network: 'undeployed', unshieldedAddress: address, sourceKey}) + '\n');
+    version: 1, network: 'undeployed', unshieldedAddress: address,
+    dustReceiverAddress, sourceKey}) + '\n');
 } catch {
   process.stderr.write('CABOL fresh wallet public derivation failed\n');
   process.exitCode = 1;
 } finally {
   for (const key of secrets) key.fill(0);
+  dustSecretKey?.clear();
   wallet?.clear();
   raw?.fill(0);
 }

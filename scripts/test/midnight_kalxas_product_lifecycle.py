@@ -116,9 +116,61 @@ def installed_wrapper(cli: Path, runner: Path) -> None:
          and cli.name == 'cabol' and cli.is_file() and os.access(cli, os.X_OK)
          and runner.is_relative_to(STORE) and runner.is_file() and os.access(runner, os.X_OK),
          'installed-cabol-cli-and-runner-required')
+    wrapper = cli.read_text()
     defaults = re.findall(r"^export CABOL_MIDNIGHT_RUNTIME_RUNNER=\$\{CABOL_MIDNIGHT_RUNTIME_RUNNER-'([^']+)'\}$",
+                          wrapper, flags=re.MULTILINE)
+    wrapped = cli.parent / '.cabol-wrapped'
+    need(defaults == [str(runner)] and wrapped.is_file()
+         and re.search(r'^exec -a "\$0" "' + re.escape(str(wrapped)) + r'"\s+"\$@"\s*$',
+                       wrapper, flags=re.MULTILINE) is not None,
+         'installed-cli-wrapper-runner-mismatch')
+
+
+def installed_tool_pin(cli: Path, profile: dict) -> dict:
+    defaults = re.findall(r"^export CABOL_MIDNIGHT_INSTALLED_TOOLS=\$\{CABOL_MIDNIGHT_INSTALLED_TOOLS-'([^']+)'\}$",
                           cli.read_text(), flags=re.MULTILINE)
-    need(defaults == [str(runner)], 'installed-cli-wrapper-runner-mismatch')
+    need(len(defaults) == 1, 'installed-cli-tools-wrapper-missing')
+    tools_path = Path(defaults[0])
+    need(tools_path.is_absolute() and tools_path.is_relative_to(STORE),
+         'installed-tools-path-not-immutable')
+    installed = read_json(tools_path)
+    tool_path = Path(installed.get('path', ''))
+    need(installed.get('format') == 'cabol-midnight-installed-tools'
+         and installed.get('version') == 1
+         and installed.get('zkirVersion') == '2.1.0'
+         and installed.get('serializerRevision') == chain.SERIALIZER['revision']
+         and tool_path.is_absolute() and tool_path.is_relative_to(STORE)
+         and HEX64.fullmatch(installed.get('sha256', ''))
+         and digest(tool_path) == installed['sha256'],
+         'installed-zkir-tool-pin-invalid')
+    zkir = profile.get('zkir')
+    need(isinstance(zkir, dict) and zkir.get('version') == '2.1.0'
+         and zkir.get('path') in (None, str(tool_path))
+         and zkir.get('sha256') in (None, installed['sha256']),
+         'profile-zkir-tool-pin-differs')
+    return {'path': str(tool_path), 'sha256': installed['sha256'],
+            'version': installed['zkirVersion'],
+            'installedToolsSha256': digest(tools_path)}
+
+
+def canonical_profile_pins(cli: Path, profile: dict, pinned: dict) -> dict:
+    tool = installed_tool_pin(cli, profile)
+    serializer = profile.get('serializer')
+    base = {key: value for key, value in chain.SERIALIZER.items() if key != 'revision'}
+    need(isinstance(serializer, dict)
+         and all(serializer.get(key) == value for key, value in base.items())
+         and serializer.get('revision', chain.SERIALIZER['revision']) == chain.SERIALIZER['revision']
+         and profile.get('runtime') == chain.RUNTIME_PINS
+         and profile.get('irMinor') == 0
+         and pinned.get('runtime') == chain.RUNTIME_PINS
+         and pinned.get('irMinor') == 0
+         and pinned.get('serializer') == chain.SERIALIZER
+         and isinstance(pinned.get('zkir'), dict)
+         and pinned['zkir'].get('version') == tool['version']
+         and pinned['zkir'].get('sha256') == tool['sha256'],
+         'bundle-compiler-profile-pins-differ')
+    return {'runtime': chain.RUNTIME_PINS, 'serializer': chain.SERIALIZER,
+            'irMinor': 0, 'zkir': tool}
 
 
 def http_json(url: str, *, body: dict | None = None) -> dict:
@@ -207,20 +259,24 @@ def prepare(args: argparse.Namespace) -> dict:
     need(identity.get('format') == 'cabol-kalxas-public-wallet-identity'
          and identity.get('network') == 'undeployed'
          and isinstance(identity.get('unshieldedAddress'), str)
+         and isinstance(identity.get('dustReceiverAddress'), str)
+         and identity['dustReceiverAddress'].startswith('mn_dust_undeployed1')
          and HEX64.fullmatch(identity.get('sourceKey', '')),
          'official-wallet-public-identity-invalid')
     request = {'format': 'cabol-kalxas-disposable-funding-request', 'version': 1,
                'network': 'undeployed', 'unshieldedAddress': identity['unshieldedAddress'],
-               'purpose': 'fund fresh CABOL wallet with NIGHT and spendable DUST on the same generated local genesis'}
+               'dustReceiverAddress': identity['dustReceiverAddress'],
+               'purpose': 'fund NIGHT to this fresh wallet and register its NIGHT UTXOs for DUST generation to the distinct DUST receiver on the same generated local genesis'}
     write_private(private / 'funding-request.json', (json.dumps(request, sort_keys=True) + '\n').encode())
     write_private(private / 'public-identity.json',
                   (json.dumps(identity, sort_keys=True) + '\n').encode())
     return {'fundingRequest': str(private / 'funding-request.json'),
             'unshieldedAddress': identity['unshieldedAddress'],
-            'ownerGate': 'owner stack must fund this independent address and expose live loopback endpoints'}
+            'dustReceiverAddress': identity['dustReceiverAddress'],
+            'ownerGate': 'fund this independent NIGHT address, have the fresh wallet sign DUST registration to its published receiver, and expose live loopback endpoints'}
 
 
-def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[dict, dict]:
+def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[dict, dict, dict, dict, str]:
     hold = read_json(args.hold_receipt, private=True)
     need(hold.get('schema') == 'kalxas-native-disposable-stack-live-v1'
          and hold.get('status') == 'REFERENCE_HOLD_ACTIVE'
@@ -310,10 +366,80 @@ def live_owner(args: argparse.Namespace, profile: dict, request: dict) -> tuple[
          'live-kalxas-identity-differs-from-hold')
     sys.path.insert(0, str(ROOT))
     from scripts.midnight.proof_service_qualification import fetch_version
-    need(fetch_version(args.proof_url, timeout=5) == '8.0.3', 'live-proof-version-not-8.0.3')
-    need(request.get('unshieldedAddress') and request.get('network') == 'undeployed',
+    proof_version = fetch_version(args.proof_url, timeout=5)
+    need(proof_version == '8.0.3', 'live-proof-version-not-8.0.3')
+    need(request.get('unshieldedAddress') and request.get('dustReceiverAddress')
+         and request.get('network') == 'undeployed',
          'fresh-wallet-funding-request-invalid')
-    return endpoint, identity
+    return endpoint, identity, owner_run, node_build, proof_version
+
+
+def version_tuple(args: argparse.Namespace, pins: dict, endpoint: dict,
+                  owner_run: dict, node_build: dict, verifier_id: dict,
+                  verifier_pin: dict, indexer_identity: dict, proof_version: str) -> dict:
+    runtime_root = args.runtime_runner.parent.parent / 'share/cabol/midnight'
+    node = runtime_root / 'node'
+    need(node.is_file() and runtime_root.is_relative_to(STORE),
+         'installed-runtime-node-missing')
+    version = subprocess.run([node, '--version'], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, timeout=10, check=True).stdout.decode().strip()
+    need(re.fullmatch(r'v24\.[0-9]+\.[0-9]+', version) is not None,
+         'installed-node-version-not-24')
+    packages = {}
+    for package in ('ledger-v8', 'compact-runtime', 'compact-js', 'midnight-js-contracts',
+                    'wallet-sdk-facade', 'wallet-sdk-hd', 'wallet-sdk-address-format',
+                    'wallet-sdk-dust-wallet'):
+        path = runtime_root / 'node_modules/@midnight-ntwrk' / package / 'package.json'
+        document = read_json(path)
+        need(document.get('name') == '@midnight-ntwrk/' + package
+             and isinstance(document.get('version'), str),
+             'installed-sdk-package-identity-invalid')
+        packages[package] = {'version': document['version'], 'packageSha256': digest(path)}
+    need(packages['compact-runtime']['version'] == pins['runtime']['compactRuntime']
+         and packages['compact-js']['version'] == pins['runtime']['compactJs']
+         and packages['midnight-js-contracts']['version'] == pins['runtime']['midnightJs']
+         and packages['wallet-sdk-facade']['version'] == pins['runtime']['walletFacade'],
+         'installed-sdk-package-versions-differ')
+    compiler = args.cli.parent / '.cabol-wrapped'
+    need(compiler.is_file() and compiler.is_relative_to(STORE),
+         'installed-compiler-executable-missing')
+    toolkit = node_build.get('toolkit')
+    sdk = owner_run.get('sdk')
+    need(isinstance(toolkit, dict) and isinstance(sdk, dict)
+         and isinstance(toolkit.get('path'), str)
+         and HEX64.fullmatch(toolkit.get('sha256', ''))
+         and HEX64.fullmatch(sdk.get('packageLockSha256', ''))
+         and HEX64.fullmatch(owner_run.get('workerSha256', '')),
+         'owner-version-identities-missing')
+    toolkit_path = Path(toolkit.get('path', ''))
+    need(toolkit_path.is_absolute() and digest(toolkit_path) == toolkit['sha256'],
+         'owner-toolkit-binary-differs')
+    return {
+        'compiler': {'wrapperPath': str(args.cli), 'wrapperSha256': digest(args.cli),
+                     'executableSha256': digest(compiler)},
+        'runtime': {'runnerPath': str(args.runtime_runner),
+                    'runnerSha256': digest(args.runtime_runner),
+                    'nodeVersion': version, 'nodeSha256': digest(node),
+                    'packages': packages},
+        'compilerPins': pins,
+        'proofServer': {'version': proof_version},
+        'nativeVerifier': {'ledgerVersion': verifier_id['ledgerVersion'],
+                           'proofVerifying': verifier_id['proofVerifying'],
+                           'sourceRevision': verifier_id['sourceRevision'],
+                           'sha256': verifier_pin['sha256']},
+        'ownerNode': {'runtimeVersion': owner_run['profile']['runtimeVersion'],
+                      'nodeVersionOutput': node_build.get('version_output'),
+                      'nodeBinarySha256': endpoint['nodeBinarySha256'],
+                      'toolkitVersionOutput': toolkit.get('version_output'),
+                      'toolkitBinarySha256': toolkit['sha256'],
+                      'buildReceiptSha256': endpoint['nodeBuildReceiptSha256'],
+                      'genesisHash': endpoint['genesisHash'],
+                      'genesisStateSha256': endpoint['genesisStateSha256']},
+        'kalxas': {'generation': indexer_identity['generation'],
+                   'profileHash': indexer_identity['profileHash'],
+                   'workerSha256': owner_run['workerSha256'],
+                   'sdkOutputPath': sdk.get('nixOutputPath'),
+                   'sdkPackageLockSha256': sdk['packageLockSha256']}}
 
 
 def bundle_gate(args: argparse.Namespace, profile: dict, invoke) -> tuple[str, dict]:
@@ -329,14 +455,9 @@ def bundle_gate(args: argparse.Namespace, profile: dict, invoke) -> tuple[str, d
          and package.get('packageDigest') == package_digest
          and manifest.get('sourceDigestSha256') == source_hash,
          'installed-bundle-source-or-package-mismatch')
-    pinned = manifest.get('profile', {})
-    need(isinstance(pinned, dict) and isinstance(pinned.get('zkir'), dict),
-         'bundle-compiler-profile-missing')
-    need(pinned.get('runtime') == profile.get('runtime')
-         and pinned.get('zkir', {}).get('sha256') == profile.get('zkir', {}).get('sha256')
-         and pinned.get('serializer') == profile.get('serializer')
-         and pinned.get('irMinor') == profile.get('irMinor'),
-         'bundle-compiler-profile-pins-differ')
+    pinned = manifest.get('profile')
+    need(isinstance(pinned, dict), 'bundle-compiler-profile-missing')
+    canonical_profile_pins(args.cli, profile, pinned)
     capability = manifest.get('mapCapability')
     need(isinstance(capability, dict) and capability.get('id') == CAPABILITY
          and capability.get('cell') == 0 and capability.get('keyWidth') == 32
@@ -368,7 +489,7 @@ def check_bundle(args: argparse.Namespace) -> dict:
     installed_wrapper(args.cli, args.runtime_runner)
     profile = read_json(args.profile)
     environment = {'PATH': '/usr/bin:/bin', 'HOME': os.environ['HOME'],
-                   'LANG': 'C', 'LC_ALL': 'C'}
+                   'LANG': 'C', 'LC_ALL': 'C', 'CABOL_MIDNIGHT_MAP_READS': '1'}
     deadline = time.monotonic() + args.command_timeout * 2
     def invoke(label, argv):
         return chain.run_cli(label, [str(value) for value in argv], env=environment,
@@ -408,6 +529,7 @@ def run(args: argparse.Namespace) -> dict:
     identity = read_json(private / 'public-identity.json', private=True)
     request = read_json(private / 'funding-request.json', private=True)
     need(identity.get('unshieldedAddress') == request.get('unshieldedAddress')
+         and identity.get('dustReceiverAddress') == request.get('dustReceiverAddress')
          and identity.get('format') == 'cabol-kalxas-public-wallet-identity',
          'prepared-wallet-request-mismatch')
     args.cli = args.cli.resolve(strict=True)
@@ -421,7 +543,7 @@ def run(args: argparse.Namespace) -> dict:
          and profile.get('wallet', {}).get('passwordFile') == str(private_file(private / 'wallet.password')),
          'profile-must-use-fresh-prepared-wallet')
     need(profile.get('runtime') == chain.RUNTIME_PINS, 'profile-sdk-runtime-pins-mismatch')
-    endpoint, indexer_identity = live_owner(args, profile, request)
+    endpoint, indexer_identity, owner_run, node_build, proof_version = live_owner(args, profile, request)
     funding_hash = args.funding_tx_hash.lower()
     need(HEX64.fullmatch(funding_hash) is not None, 'owner-funding-transaction-hash-required')
     funding = transaction_at_indexer(args.indexer_http, funding_hash)
@@ -456,6 +578,9 @@ def run(args: argparse.Namespace) -> dict:
                              cwd=scratch, deadline=deadline,
                              timeout=args.command_timeout, expected=expected)
     package_digest, abi = bundle_gate(args, profile, invoke)
+    pins = canonical_profile_pins(args.cli, profile, read_json(args.bundle / 'manifest.json')['profile'])
+    versions = version_tuple(args, pins, endpoint, owner_run, node_build,
+                             verifier_id, verifier, indexer_identity, proof_version)
     owner_witness = witness_config(private, abi, wrong=False)
     wrong_witness = witness_config(private, abi, wrong=True)
     source_key = identity['sourceKey']
@@ -471,6 +596,7 @@ def run(args: argparse.Namespace) -> dict:
               'runtimeRunnerSha256': digest(args.runtime_runner),
               'bundlePackageDigest': package_digest,
               'nativeVerifierSha256': verifier['sha256'],
+              'versions': versions,
               'fundingTxHash': funding_hash, 'transactions': [], 'readbacks': []}
     write_private(args.report, (json.dumps(report, sort_keys=True, indent=2) + '\n').encode())
     def publish():
@@ -572,8 +698,7 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-def main() -> int:
-    args = parser().parse_args()
+def dispatch(args: argparse.Namespace) -> int:
     os.umask(0o077)
     try:
         if args.command == 'prepare':
@@ -605,6 +730,18 @@ def main() -> int:
                 pass
         print('midnight Kalxas CABOL lifecycle: ' + reason, file=sys.stderr)
         return 1
+
+
+def main() -> int:
+    args = parser().parse_args()
+    previous = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
+    for sig in previous:
+        signal.signal(sig, chain.signal_handler)
+    try:
+        return dispatch(args)
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
 
 
 if __name__ == '__main__':
