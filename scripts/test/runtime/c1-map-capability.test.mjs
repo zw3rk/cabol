@@ -14,6 +14,7 @@ import {
   MAP_RMW_CAPABILITY_ID,
   MAP_GUARDED_RMW_CAPABILITY_ID,
   MAP_GUARDED_TRANSFER_CAPABILITY_ID,
+  MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID,
   assertManifestCapability,
   deriveMapCapability,
   mapReadsOptIn,
@@ -502,6 +503,12 @@ test('manifest agreement is exact; scalar manifests omit the field', () => {
     mapCapability: { ...structuredClone(capability), extra: 1 } }, capability }));
   assert.throws(() => assertManifestCapability(
     { manifest: { mapCapability: structuredClone(capability) }, capability: null }));
+  const guardedCrossCell = { id: MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID,
+    cells: [0, 1], keyWidth: 32, valueWidth: 8, circuits: [] };
+  assert.doesNotThrow(() => assertManifestCapability({
+    manifest: { mapCapability: structuredClone(guardedCrossCell) }, capability: guardedCrossCell }));
+  assert.throws(() => assertManifestCapability({ manifest: { mapCapability: {
+    ...structuredClone(guardedCrossCell), cell: 0 } }, capability: guardedCrossCell }));
   assert.doesNotThrow(() => assertManifestCapability({ manifest: {}, capability: null }));
 });
 

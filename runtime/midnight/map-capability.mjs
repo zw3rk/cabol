@@ -1121,7 +1121,9 @@ export function assertManifestCapability({ manifest, capability }) {
   if (!claimed || typeof claimed !== 'object' || Array.isArray(claimed)) {
     fail('Conflicting map capability');
   }
-  const expectedKeys = [capability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID ? 'cells' : 'cell',
+  const isCrossCell = capability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID ||
+    capability.id === MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID;
+  const expectedKeys = [isCrossCell ? 'cells' : 'cell',
     'circuits', 'id', 'keyWidth', 'valueWidth'].sort();
   if (JSON.stringify(Object.keys(claimed).sort()) !== JSON.stringify(expectedKeys)) {
     fail('Conflicting map capability');
