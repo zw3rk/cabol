@@ -45,6 +45,18 @@ test('ready gates bind SDK identifier, exact spent funding inputs, replacement o
   assert.equal(hasRegistrationInclusion({ ...tx, transactionResult: { status: 'FAILURE' } }, registrationIdentifier, 'night-fresh', TOKEN, inputs), false);
   assert.equal(hasRegistrationInclusion(tx, tx.hash, 'night-fresh', TOKEN, inputs), false);
   assert.equal(hasRegistrationInclusion(tx, registrationIdentifier, 'night-fresh', TOKEN, inputs), true);
+  assert.equal(hasRegistrationInclusion({ ...tx, unshieldedSpentOutputs: [...tx.unshieldedSpentOutputs,
+    { ...tx.unshieldedSpentOutputs[0], intentHash: '5'.repeat(64), outputIndex: 9 }] },
+  registrationIdentifier, 'night-fresh', TOKEN, inputs), false);
+  assert.equal(hasRegistrationInclusion({ ...tx, unshieldedSpentOutputs: [
+    ...tx.unshieldedSpentOutputs, ...tx.unshieldedSpentOutputs,
+  ] }, registrationIdentifier, 'night-fresh', TOKEN, inputs), false);
+  assert.equal(hasRegistrationInclusion({ ...tx, unshieldedCreatedOutputs: [
+    ...tx.unshieldedCreatedOutputs, { ...tx.unshieldedCreatedOutputs[0], outputIndex: 1 },
+  ] }, registrationIdentifier, 'night-fresh', TOKEN, inputs), false);
+  assert.equal(hasRegistrationInclusion({ ...tx, unshieldedCreatedOutputs: [
+    { ...tx.unshieldedCreatedOutputs[0], value: '40' },
+  ] }, registrationIdentifier, 'night-fresh', TOKEN, inputs), false);
   const replacement = tx.unshieldedCreatedOutputs[0];
   const registeredState = { unshielded: { availableCoins: [{ utxo: { intentHash: replacement.intentHash,
     outputNo: replacement.outputIndex, owner: OWNER, type: TOKEN, value: 41n },
@@ -102,6 +114,17 @@ test('genesis refusal happens before reading wallet seed or opening wallet modul
   }));
   assert.equal(reads, 0);
   assert.equal(moduleImports, 0);
+});
+
+test('missing private password file is a sanitized environment refusal', async (t) => {
+  const f = await privateFixture(t); await rm(f.passwordPath);
+  let secretReads = 0;
+  const config = validConfig();
+  await assert.rejects(main(['/runtime', f.privateDir, f.profilePath, TX, '5'], {
+    config, runtimeConfig: config, loader: { installRuntimeResolver() {} },
+    readSeed: async () => { secretReads++; return 'ab'.repeat(32); },
+  }), (error) => error?.safeKind === 'environment');
+  assert.equal(secretReads, 0);
 });
 
 function keyModules({ init = () => { throw Error('unexpected-init'); }, nightAddress = 'wrong-night' } = {}) {
@@ -170,6 +193,11 @@ test('late facade initialization after cancellation is stopped instead of leaked
   resolveInit({ stop: async () => { stopCalls++; } });
   await new Promise((resolvePromise) => setImmediate(resolvePromise));
   assert.equal(stopCalls, 1);
+  controller.abort();
+  await assert.rejects(abortable(Promise.resolve({ stop: async () => { stopCalls++; } }), controller.signal,
+    (wallet) => { void wallet.stop(); }), /pending/);
+  await new Promise((resolvePromise) => setImmediate(resolvePromise));
+  assert.equal(stopCalls, 2);
 });
 
 test('interrupted registration resumes its durable SDK identifier without submitting again', async (t) => {

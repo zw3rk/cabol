@@ -38,7 +38,10 @@ function timeoutSignal(signal, ms) {
   return { signal: controller.signal, close() { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); } };
 }
 export function abortable(promise, signal, onLateValue) {
-  if (signal.aborted) return Promise.reject(safe('pending'));
+  if (signal.aborted) return Promise.resolve(promise).then((value) => {
+    try { onLateValue?.(value); } catch {}
+    throw safe('pending');
+  }, () => { throw safe('pending'); });
   return new Promise((resolvePromise, rejectPromise) => {
     let settled = false;
     const onAbort = () => {
@@ -127,23 +130,6 @@ async function writeAttempt(path, record) {
   } catch { throw safe(); }
   finally { await handle?.close().catch(() => {}); await directory?.close().catch(() => {}); }
 }
-async function privateSecret(path) {
-  let handle;
-  try {
-    const info = await lstat(path);
-    check(info.isFile() && !info.isSymbolicLink() && (info.mode & 0o077) === 0);
-    handle = await open(path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK);
-    const stat = await handle.stat();
-    check(stat.isFile() && stat.size >= 32 && stat.size <= 256);
-    const bytes = Buffer.alloc(stat.size + 1);
-    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
-    check(bytesRead === stat.size);
-    const value = bytes.subarray(0, bytesRead).toString('utf8').trim();
-    check(/^(?:[a-fA-F0-9]{2}){16,64}$/.test(value));
-    return value;
-  } catch (error) { if (error?.safeKind) throw error; throw safe(); }
-  finally { await handle?.close().catch(() => {}); }
-}
 async function assertPrivateFile(path) {
   try {
     const info = await lstat(path);
@@ -189,17 +175,37 @@ export function selectFundingUtxos({ indexedOutputs, availableCoins, fundingTxHa
 export function hasRegistrationInclusion(transaction, registrationIdentifier, owner, nativeTokenType, fundingOutpoints) {
   const identifiers = transaction?.identifiers ?? [];
   const spent = transaction?.unshieldedSpentOutputs ?? [];
+  const created = transaction?.unshieldedCreatedOutputs ?? [];
+  const inputIds = Array.isArray(fundingOutpoints)
+    ? fundingOutpoints.map((input) => `${input.intentHash.toLowerCase()}:${input.outputIndex}`) : [];
+  const spentIds = Array.isArray(spent)
+    ? spent.map((row) => `${String(row.intentHash).toLowerCase()}:${row.outputIndex}`) : [];
+  const expectedValue = Array.isArray(fundingOutpoints)
+    ? fundingOutpoints.reduce((sum, input) => sum + BigInt(input.value), 0n) : 0n;
+  let replacementValue = 0n;
+  let validCreated = Array.isArray(created) && created.length > 0 && created.every((out) => {
+    if (out.owner?.toLowerCase() !== owner.toLowerCase() ||
+        out.tokenType?.toLowerCase() !== nativeTokenType.toLowerCase() ||
+        out.registeredForDustGeneration !== true || !Number.isSafeInteger(out.outputIndex) ||
+        out.outputIndex < 0 || !hash64(out.intentHash) || !/^[0-9]+$/.test(String(out.value)) ||
+        BigInt(out.value) <= 0n) return false;
+    replacementValue += BigInt(out.value);
+    return true;
+  });
   const exactFundingSpent = Array.isArray(fundingOutpoints) && fundingOutpoints.length > 0 &&
-    fundingOutpoints.every((input) => spent.some((row) => row.owner?.toLowerCase() === owner.toLowerCase() &&
+    inputIds.length === new Set(inputIds).size && spent.length === inputIds.length &&
+    spentIds.length === new Set(spentIds).size &&
+    fundingOutpoints.every((input) => spent.filter((row) => row.owner?.toLowerCase() === owner.toLowerCase() &&
       row.tokenType?.toLowerCase() === nativeTokenType.toLowerCase() &&
       String(row.intentHash).toLowerCase() === input.intentHash.toLowerCase() &&
-      row.outputIndex === input.outputIndex && String(row.value) === input.value));
+      row.outputIndex === input.outputIndex && String(row.value) === input.value).length === 1);
+  const uniqueReplacements = validCreated && created.length === new Set(
+    created.map((out) => `${String(out.intentHash).toLowerCase()}:${out.outputIndex}`)).size;
   return !!transaction && hash64(transaction.hash) && Array.isArray(identifiers) &&
     identifiers.some((id) => hash64(id) && lowerHash(id) === lowerHash(registrationIdentifier)) &&
     transaction.transactionResult?.status === 'SUCCESS' && hash64(transaction.block?.hash) &&
     Number.isSafeInteger(transaction.block?.height) &&
-    exactFundingSpent && (transaction.unshieldedCreatedOutputs ?? []).some((out) => out.owner?.toLowerCase() === owner.toLowerCase() &&
-      out.tokenType?.toLowerCase() === nativeTokenType.toLowerCase() && out.registeredForDustGeneration === true);
+    exactFundingSpent && uniqueReplacements && replacementValue === expectedValue;
 }
 export function spendableDust(state) {
   const balance = state?.dust?.balance?.(new Date());
@@ -236,7 +242,7 @@ async function indexerQuery({ endpoint, query, variables, signal }) {
     const json = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     check(!json.errors && json.data);
     return json.data;
-  } catch (error) { if (error?.safeKind) throw error; throw safe(); }
+  } catch (error) { if (error?.safeKind) throw error; throw safe(signal.aborted ? 'pending' : 'environment'); }
   finally { if (reader && !consumed) await reader.cancel().catch(() => {}); timer.close(); }
 }
 
@@ -401,6 +407,7 @@ async function run(argv, deps = {}) {
         nativeNightTokenType: nativeTokenType.toLowerCase(), registrationIdentifier, fundingOutpoints };
       // Durable public identifier before submission makes reruns resume-only.
       await writeAttempt(attemptPath, attempt);
+      check(!controller.signal.aborted, 'pending');
       const submittedIdentifier = lowerHash(await abortable(facadeWallet.submitTransaction(finalized), controller.signal));
       check(submittedIdentifier === registrationIdentifier, 'pending');
     }
