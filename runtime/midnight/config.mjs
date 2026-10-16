@@ -1,6 +1,7 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import { readFile } from "node:fs/promises";
 import { resolve, isAbsolute } from "node:path";
+import { isIP } from "node:net";
 
 const messages = Object.freeze({
   INPUT: ["Invalid runtime input", 2],
@@ -173,6 +174,22 @@ export function validateProfile({ profile, network, requireWallet = false }) {
         typeof pin.path !== "string" || !isAbsolute(pin.path) ||
         typeof pin.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(pin.sha256) ||
         pin.sourceRevision !== "615be91b079ed8df4026c1fd75352ea6d49de1a4")
+      fail("ENVIRONMENT");
+  }
+  const genesisState = profile.wallet?.genesisState;
+  if (genesisState !== undefined) {
+    if (!genesisState || typeof genesisState !== "object" || Array.isArray(genesisState) ||
+        !isAbsolute(genesisState.path ?? "") ||
+        typeof genesisState.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(genesisState.sha256) ||
+        typeof genesisState.genesisHash !== "string" || !/^[0-9a-f]{64}$/.test(genesisState.genesisHash))
+      fail("INPUT");
+    if (profile.networkId !== "devnet") fail("ENVIRONMENT");
+    let rpc;
+    try { rpc = new URL(profile.endpoints?.rpc); } catch { fail("INPUT"); }
+    const host = rpc.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const loopback = host === "localhost" || host === "::1" ||
+      (isIP(host) === 4 && host.startsWith("127."));
+    if (!loopback || rpc.username || rpc.password || rpc.search || rpc.hash || profile.credentials?.rpc)
       fail("ENVIRONMENT");
   }
   for (const key of ["rpc", "indexer", "indexerWS", "proofServer"]) {
