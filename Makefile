@@ -564,11 +564,17 @@ test-midnight-map-drivers: ## Check actual driver validation and owned-process c
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_family/map_driver/test_map_driver.py
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_family/installed_driver/test_installed_driver.py
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_product/acceptance/test_map_chain_cycle.py
+	@timeout --kill-after=10s 60 python3 -B scripts/test/midnight_product_installed_test.py
 
 .PHONY: test-midnight-family-installed
 test-midnight-family-installed: ## Check all five installed CLI identities and read-only Boolean source routes
 	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" || { echo "Set MIDNIGHT_COMPILER_OUTPUT and MIDNIGHT_RUNTIME_ROOT (package output root)." >&2; exit 2; }
 	@timeout --kill-after=10s 900 python3 scripts/test/midnight_family_installed.py --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --report build/midnight-family-installed/results.json
+
+.PHONY: test-midnight-product-installed-sources
+test-midnight-product-installed-sources: ## Check all 35 installed source routes without profiles, compilation or proofs
+	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" || { echo "Set compiler/runtime outputs and a fresh MIDNIGHT_INSTALLED_PRIVATE_DIR outside Git for source-check logs." >&2; exit 2; }
+	@timeout --kill-after=10s 180 python3 -u scripts/test/midnight_product_installed.py --source-checks-only --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --private-dir "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" --report "$${MIDNIGHT_INSTALLED_REPORT:-build/midnight-product-installed-sources/results.json}" --command-timeout 10 --total-timeout 170
 
 .PHONY: test-midnight-product-installed-proofs
 test-midnight-product-installed-proofs: ## Prove native product slices through immutable installed family CLIs and check ledger readbacks

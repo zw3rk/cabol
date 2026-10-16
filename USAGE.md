@@ -1536,6 +1536,14 @@ An audit artifact is not itself an installable product bundle.
 
 #### Installed native map and vector qualification
 
+`make test-midnight-product-installed-sources` checks all 35 C2–C8 source forms
+through the immutable installed CLIs without a profile, proof service, wallet or
+key generation. Set `MIDNIGHT_COMPILER_OUTPUT`, `MIDNIGHT_RUNTIME_ROOT` to its
+`share/cabol/midnight` directory, and `MIDNIGHT_INSTALLED_PRIVATE_DIR` to a fresh
+directory outside Git for command logs. Its separate source-check report marks
+proof and chain outcomes `not-requested`. The driver accepts repeated `--case`
+and `--language` selectors with `--source-checks-only` for focused checks.
+
 `make test-midnight-product-installed-proofs` runs C2 accounting, C3 private
 debit, C4/C5 transfers, C6 bounded vectors and C7/C8 guarded transfers through
 all five immutable installed CLIs. Set `MIDNIGHT_COMPILER_OUTPUT` to the Nix

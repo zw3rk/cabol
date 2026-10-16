@@ -110,12 +110,94 @@ def scenario(case: str, names: dict, key: str, owner: str) -> tuple[dict, dict]:
             {'capability': CAPABILITIES[case], 'calls': expected})
 
 
+def select_sources(args, install: Path, runtime: Path) -> list:
+    selected = []
+    for case in dict.fromkeys(args.case or SOURCES):
+        for language in dict.fromkeys(args.language or LANGUAGES):
+            cli = install / 'bin' / language
+            if not cli.is_file() or not os.access(cli, os.X_OK):
+                raise RuntimeError(f'installed CLI missing: {language}')
+            # A caller cannot qualify one runtime while the public CLI uses another.
+            wrapper = cli.read_text()
+            runtime_package = runtime.parents[2]
+            if str(runtime_package / 'bin/cabol-midnight-runtime') not in wrapper:
+                raise RuntimeError(f'{language} does not embed the supplied runtime')
+            fixture_dir = 'vector_boundary' if case == 'c6' else 'fixtures'
+            source = ROOT / 'test/midnight_family' / fixture_dir / f'{SOURCES[case]}.{LANGUAGES[language]}'
+            source.resolve(strict=True)
+            selected.append((case, language, cli, source, mapping(case, language)))
+    return selected
+
+
+def source_checks(args, install: Path, runtime: Path, selected: list) -> int:
+    """Exercise installed source admission only, without a profile or proof service."""
+    private = args.private_dir.expanduser().resolve()
+    if private.exists() and (not private.is_dir() or any(private.iterdir())):
+        raise RuntimeError('source-check directory must be new or empty')
+    if any((p / '.git').exists() for p in (private, *private.parents)):
+        raise RuntimeError('source-check logs must stay outside Git checkouts')
+    os.umask(0o077)
+    private.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private.chmod(0o700)
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, processes.handle_signal)
+    env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+           'CABOL_MIDNIGHT_MAP_READS': '1'}
+    deadline = time.monotonic() + args.total_timeout
+    rows = []
+    report = {'format': 'cabol-midnight-product-installed-source-checks', 'version': 1,
+              'compilerOutput': str(install), 'runtimeRoot': str(runtime),
+              'selection': [{'case': case, 'frontend': language}
+                            for case, language, *_ in selected],
+              'rows': rows, 'complete': False, 'proofVerified': 'not-requested',
+              'chainOutcome': 'not-requested'}
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+
+    def write_report():
+        args.report.write_text(json.dumps(report, indent=2) + '\n')
+
+    write_report()
+    try:
+        for case, language, cli, source, _ in selected:
+            label = f'{case}-{language}'
+            remaining = int(deadline - time.monotonic())
+            if remaining < 1:
+                raise RuntimeError('installed source-check total deadline expired')
+            cell = private / label
+            cell.mkdir(mode=0o700)
+            processes.run_command('check', [cli, 'check', source, '--json'], cwd=ROOT,
+                                  env=env, timeout=min(args.command_timeout, remaining),
+                                  private_dir=cell)
+            checked = json.loads((cell / 'check.stdout.log').read_text())
+            if (checked.get('sourceChecked') is not True or
+                    checked.get('target') != 'MIDNIGHT-ZKIR-V1' or
+                    checked.get('compileSucceeded') is not False or
+                    checked.get('artifactReady') is not False or
+                    checked.get('deploymentReady') is not False or
+                    checked.get('proofVerified') != 'not-requested' or
+                    checked.get('chainOutcome') != 'not-requested'):
+                raise RuntimeError(f'{label}: expected read-only source admission')
+            rows.append({'case': case, 'frontend': language,
+                         'source': str(source.relative_to(ROOT)),
+                         'sourceSha256': sha256(source), 'cliSha256': sha256(cli),
+                         'sourceCheck': checked})
+            write_report()
+            print(f'{label}: source check PASS (no compilation or proof)', flush=True)
+        report['complete'] = True
+        return 0
+    finally:
+        write_report()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--install-root', type=Path, required=True)
     parser.add_argument('--runtime-root', type=Path, required=True,
                         help='immutable share/cabol/midnight directory embedded in the installed CLI')
-    parser.add_argument('--profile', type=Path, required=True)
+    parser.add_argument('--profile', type=Path,
+                        help='required for proof qualification; unused with --source-checks-only')
+    parser.add_argument('--source-checks-only', action='store_true',
+                        help='check installed source admission without compilation, profiles or proofs')
     parser.add_argument('--private-dir', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--case', choices=tuple(SOURCES), action='append')
@@ -123,12 +205,17 @@ def main() -> int:
     parser.add_argument('--command-timeout', type=int, default=240)
     parser.add_argument('--total-timeout', type=int, default=3600)
     args = parser.parse_args()
+    if not args.source_checks_only and args.profile is None:
+        parser.error('--profile is required unless --source-checks-only is selected')
     if not 1 <= args.command_timeout <= 600 or not 1 <= args.total_timeout <= 7200:
         raise RuntimeError('invalid bounded command/total timeout')
     install = args.install_root.expanduser().resolve(strict=True)
     runtime = args.runtime_root.expanduser().resolve(strict=True)
     if not all(path.is_relative_to('/nix/store') for path in (install, runtime)):
         raise RuntimeError('installed qualification requires immutable Nix compiler and runtime outputs')
+    selected = select_sources(args, install, runtime)
+    if args.source_checks_only:
+        return source_checks(args, install, runtime, selected)
     profile = args.profile.expanduser().resolve(strict=True)
     profile_doc = json.loads(profile.read_text())
     endpoint = profile_doc.get('endpoints', {}).get('proofServer', '')
@@ -146,21 +233,6 @@ def main() -> int:
         raise RuntimeError('profile must pin the official proof-verifying native verifier')
     if sha256(Path(verifier['path']).resolve(strict=True)) != verifier.get('sha256'):
         raise RuntimeError('native verifier digest does not match')
-    selected = []
-    for case in dict.fromkeys(args.case or SOURCES):
-        for language in dict.fromkeys(args.language or LANGUAGES):
-            cli = install / 'bin' / language
-            if not cli.is_file() or not os.access(cli, os.X_OK):
-                raise RuntimeError(f'installed CLI missing: {language}')
-            # A caller cannot qualify one runtime while the public CLI uses another.
-            wrapper = cli.read_text()
-            runtime_package = runtime.parents[2]
-            if str(runtime_package / 'bin/cabol-midnight-runtime') not in wrapper:
-                raise RuntimeError(f'{language} does not embed the supplied runtime')
-            fixture_dir = 'vector_boundary' if case == 'c6' else 'fixtures'
-            source = ROOT / 'test/midnight_family' / fixture_dir / f'{SOURCES[case]}.{LANGUAGES[language]}'
-            source.resolve(strict=True)
-            selected.append((case, language, cli, source, mapping(case, language)))
     private = args.private_dir.expanduser().resolve()
     if private.exists() and (not private.is_dir() or any(private.iterdir())):
         raise RuntimeError('private directory must be new or empty')
