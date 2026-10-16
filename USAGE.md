@@ -1841,6 +1841,16 @@ contents, in the profile. The seed file contains the raw SDK hexadecimal seed,
 not a wallet recovery phrase. Optional endpoint credentials use a `tokenFile`
 and exactly one of `header` or `queryParameter`.
 
+For a generated disposable local chain, optional
+`wallet.genesisState` contains an absolute `path` to its public serialized
+ledger state, the file's lowercase `sha256`, and the node's lowercase
+`genesisHash` (both 64 hex digits). This is devnet-only with a loopback RPC.
+Before reading the seed, the runtime checks the bounded regular file, canonical
+pinned-SDK decoding, and `chain_getBlockHash(0)`. Wallet cost calculation and
+DUST setup then use that state's exact parameters. Omitting this object keeps
+the existing profile behavior. This binding does not establish SDK/node
+compatibility; the disposable lifecycle must still qualify that combination.
+
 The `prove` operation also requires a `nativeVerifier` profile pin containing
 the absolute executable `path`, its 64-character lowercase SHA-256 digest, and
 the official ledger source `sourceRevision`. The runtime checks the executable
@@ -1885,7 +1895,22 @@ values and typed byte JSON must have the exact ABI length. `OCTET-VECTOR`
 requires exact bytes. Read output preserves byte values as hex, including
 zero bytes. There is no built-in text view. The historical manual client
 displayed decoded text instead.
-Composite boundary values are not supported.
+The bounded public-input exception is exactly two `Uint64` values:
+`{"kind":"vector","items":[{"kind":"uint","decimal":"7"},{"kind":"uint","decimal":"99"}]}`.
+Both elements must be present, correctly typed, and in the full Uint64 range.
+Static selection can return an element directly or write one scalar ledger
+cell and return its read-after-write value. The five language examples are in
+`test/midnight_family/vector_boundary/bounded_vector_working_return.*`.
+Other composite boundaries, vector ledger/witness/results, and dynamic indexing
+remain unsupported.
+
+Private transfers compose the fresh ownership witness and persistent hash
+guard with C4/C5 arithmetic. They derive separate capabilities
+`c7-map-guarded-transfer-bytes32-uint64-v1` and
+`c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1`; C1–C5 keep their meanings
+and the existing map opt-in. Authorization and both arithmetic checks precede
+either ledger write. See `test/midnight_family/fixtures/map_private_transfer.*`
+and `map_private_cross_cell_transfer.*` for the idiomatic source forms.
 
 For this board, save the following non-secret configuration as
 `board-witnesses.json` and pass `--witness-config board-witnesses.json` on
