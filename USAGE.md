@@ -1393,7 +1393,7 @@ support.
 | C3 | `Bytes32` private witness, persistent-hash ownership guard and map debit |
 | C4 | Atomic transfer between two keys in one map |
 | C5 | Atomic same-key transfer between two maps |
-| C6 | Fixed two-element `Vector<Uint64>` input, literal indexes 0/1, and direct element or same-cell scalar `Uint64` read-after-write return |
+| C6 | Fixed two-element `Vector<Uint64>` input, literal indexes 1/2 in CABOL/AdaBasic/PasCard or 0/1 in Karda/CardaLog, and direct element or same-cell scalar `Uint64` read-after-write return |
 | C7 | Privately guarded transfer between keys in one map |
 | C8 | Privately guarded transfer between two maps |
 
@@ -1409,15 +1409,15 @@ links the immutable reports. Existing family fixtures are the source examples:
 [C4](test/midnight_family/fixtures/map_transfer.cabol),
 [C5](test/midnight_family/fixtures/map_cross_cell_transfer.cabol), and
 [C6](test/midnight_family/vector_boundary/bounded_vector_working_return.cabol).
-The C7 and C8 canonical files are linked for every frontend here:
+The C6–C8 canonical files are linked for every frontend here:
 
-| Frontend | C7 private transfer | C8 private cross-cell transfer |
-| --- | --- | --- |
-| CABOL | [map_private_transfer.cabol](test/midnight_family/fixtures/map_private_transfer.cabol) | [map_private_cross_cell_transfer.cabol](test/midnight_family/fixtures/map_private_cross_cell_transfer.cabol) |
-| AdaBasic | [map_private_transfer.abas](test/midnight_family/fixtures/map_private_transfer.abas) | [map_private_cross_cell_transfer.abas](test/midnight_family/fixtures/map_private_cross_cell_transfer.abas) |
-| PasCard | [map_private_transfer.pas](test/midnight_family/fixtures/map_private_transfer.pas) | [map_private_cross_cell_transfer.pas](test/midnight_family/fixtures/map_private_cross_cell_transfer.pas) |
-| Karda | [map_private_transfer.karda](test/midnight_family/fixtures/map_private_transfer.karda) | [map_private_cross_cell_transfer.karda](test/midnight_family/fixtures/map_private_cross_cell_transfer.karda) |
-| CardaLog | [map_private_transfer.clog](test/midnight_family/fixtures/map_private_transfer.clog) | [map_private_cross_cell_transfer.clog](test/midnight_family/fixtures/map_private_cross_cell_transfer.clog) |
+| Frontend | C6 bounded vector | C7 private transfer | C8 private cross-cell transfer |
+| --- | --- | --- | --- |
+| CABOL | [bounded_vector_working_return.cabol](test/midnight_family/vector_boundary/bounded_vector_working_return.cabol) | [map_private_transfer.cabol](test/midnight_family/fixtures/map_private_transfer.cabol) | [map_private_cross_cell_transfer.cabol](test/midnight_family/fixtures/map_private_cross_cell_transfer.cabol) |
+| AdaBasic | [bounded_vector_working_return.abas](test/midnight_family/vector_boundary/bounded_vector_working_return.abas) | [map_private_transfer.abas](test/midnight_family/fixtures/map_private_transfer.abas) | [map_private_cross_cell_transfer.abas](test/midnight_family/fixtures/map_private_cross_cell_transfer.abas) |
+| PasCard | [bounded_vector_working_return.pas](test/midnight_family/vector_boundary/bounded_vector_working_return.pas) | [map_private_transfer.pas](test/midnight_family/fixtures/map_private_transfer.pas) | [map_private_cross_cell_transfer.pas](test/midnight_family/fixtures/map_private_cross_cell_transfer.pas) |
+| Karda | [bounded_vector_working_return.karda](test/midnight_family/vector_boundary/bounded_vector_working_return.karda) | [map_private_transfer.karda](test/midnight_family/fixtures/map_private_transfer.karda) | [map_private_cross_cell_transfer.karda](test/midnight_family/fixtures/map_private_cross_cell_transfer.karda) |
+| CardaLog | [bounded_vector_working_return.clog](test/midnight_family/vector_boundary/bounded_vector_working_return.clog) | [map_private_transfer.clog](test/midnight_family/fixtures/map_private_transfer.clog) | [map_private_cross_cell_transfer.clog](test/midnight_family/fixtures/map_private_cross_cell_transfer.clog) |
 
 For an installed proof, select the matching immutable frontend executable and
 source file, then use that same executable for all three steps. For example,
