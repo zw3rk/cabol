@@ -1,0 +1,158 @@
+{
+  "format": "cabol-midnight-product-installed",
+  "version": 1,
+  "compilerOutput": "/nix/store/zsqzmn8n410hv6x1b2x7if1vq236qi33-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "runtimeRoot": "/nix/store/fvb2w1ihl57jvb7x5n4qx2x1xfsw4mh5-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+  "nativeVerifier": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+    "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+    "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4"
+  },
+  "publicRouteUnmodified": true,
+  "proofServerVersion": "8.0.3",
+  "selection": [
+    {
+      "case": "c6",
+      "frontend": "adabasic"
+    },
+    {
+      "case": "c6",
+      "frontend": "pascard"
+    },
+    {
+      "case": "c6",
+      "frontend": "karda"
+    },
+    {
+      "case": "c6",
+      "frontend": "cardalog"
+    }
+  ],
+  "rows": [
+    {
+      "case": "c6",
+      "frontend": "adabasic",
+      "source": "test/midnight_family/vector_boundary/bounded_vector_working_return.abas",
+      "sourceSha256": "74d3697fc5d2f1f02e9cc53abc3b7b5c6b8ce8d827ab83833d857f397c707d21",
+      "cliSha256": "30948010fb540c6e7de57422e8f1f3d5412519f6a90a9653b6c0743885199a1a",
+      "capability": null,
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "5c68b01c4f57fbee1bf16a9242256b161c4f261aa0053481340043428ad42d99",
+        "networkId": "devnet",
+        "evidenceRef": "6d2ab0c2-e122-4e3d-aba2-c5b56b7e5fb3",
+        "circuits": [
+          "readcounter",
+          "setfirst",
+          "setsecond",
+          "setfirstdirectreturn",
+          "setfirstreturnledger"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 13,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 13
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "5c68b01c4f57fbee1bf16a9242256b161c4f261aa0053481340043428ad42d99",
+        "nativeVerifiedCalls": 13,
+        "checkedResults": 13,
+        "ledgerReadbackCalls": 7,
+        "encryptedEvidence": true
+      },
+      "directSdkArgumentGate": {
+        "format": "cabol-midnight-vector-direct-sparse-probe",
+        "refusedAtTypeGate": [
+          "first-hole",
+          "second-hole",
+          "explicit-undefined"
+        ],
+        "boundaryRefusals": [
+          "length-zero",
+          "length-one",
+          "length-three",
+          "negative",
+          "overflow",
+          "number",
+          "wrong-element"
+        ],
+        "validPairResult": "7"
+      }
+    },
+    {
+      "case": "c6",
+      "frontend": "pascard",
+      "source": "test/midnight_family/vector_boundary/bounded_vector_working_return.pas",
+      "sourceSha256": "c35d4073cec4dc5854c555070372b1b8d36651ee8c66581cbf7e013d6b142456",
+      "cliSha256": "85d58fbd8db3d45b048c825876fa4343e87d2e20f775fbd7301fd1cd9c17dbe1",
+      "capability": null,
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "b99204dd3a817bd273c50f118cdad530da4c65ec1acf87d2eb59f8d8a7e7b1e2",
+        "networkId": "devnet",
+        "evidenceRef": "86ed1638-0d36-4d4c-897d-372ebff9d0b0",
+        "circuits": [
+          "readcounter",
+          "setfirst",
+          "setsecond",
+          "setfirstdirectreturn",
+          "setfirstreturnledger"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 13,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 13
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "b99204dd3a817bd273c50f118cdad530da4c65ec1acf87d2eb59f8d8a7e7b1e2",
+        "nativeVerifiedCalls": 13,
+        "checkedResults": 13,
+        "ledgerReadbackCalls": 7,
+        "encryptedEvidence": true
+      },
+      "directSdkArgumentGate": {
+        "format": "cabol-midnight-vector-direct-sparse-probe",
+        "refusedAtTypeGate": [
+          "first-hole",
+          "second-hole",
+          "explicit-undefined"
+        ],
+        "boundaryRefusals": [
+          "length-zero",
+          "length-one",
+          "length-three",
+          "negative",
+          "overflow",
+          "number",
+          "wrong-element"
+        ],
+        "validPairResult": "7"
+      }
+    }
+  ],
+  "complete": false
+}
