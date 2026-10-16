@@ -12428,15 +12428,14 @@ let map_read_modify_binding_blockers circuit queries =
     || List.mem left (equivalent_reference_wire_ids circuit right)
     || same_expression_wire [] left right
   in
+  let map_queries = List.filter (function Q_witness _ -> false | _ -> true) queries in
   let read_at index =
-    let map_queries = List.filter (function Q_witness _ -> false | _ -> true) queries in
     match List.nth_opt map_queries index with
     | Some (Q_map_read read) ->
         Some (read.cell, read.key_wire_id, read.output_wire_id, read.value_type)
     | _ -> None
   in
   let transfer_sequence_is_bound () =
-    let map_queries = List.filter (function Q_witness _ -> false | _ -> true) queries in
     match map_queries with
     | [ Q_map_read source_old; Q_map_read target_old;
         Q_map_insert source_write; Q_map_insert target_write;
@@ -12508,7 +12507,7 @@ let map_read_modify_binding_blockers circuit queries =
     | _ -> false
   in
   let transfer_bound = transfer_sequence_is_bound () in
-  queries
+  map_queries
   |> List.mapi (fun index query -> (index, query))
   |> List.filter_map (fun (index, query) ->
          match query with

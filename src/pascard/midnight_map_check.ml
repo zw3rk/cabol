@@ -79,7 +79,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
         if not allow_composition_prelude then parsed_program
         else { parsed_program with S.circuits = List.map (fun (circuit : S.circuit) ->
           { circuit with S.body = List.filter (function
-            | S.Assign _ | S.Require (S.Equal _) -> false
+            | S.Assign _ | S.Require (S.Equal _, _) -> false
             | S.Require _ | S.Call _ | S.Return _ -> true) circuit.S.body }) parsed_program.S.circuits }
       in
       let errors = ref [] in
@@ -675,6 +675,9 @@ let check_composition_source ~filename ~source =
                     S.Call _; S.Return _] -> Some (fetch, hash, derived_ref, key_ref, guard_span)
                  | [S.Assign fetch; S.Assign hash; S.Require (S.Equal (derived_ref, key_ref, _), guard_span);
                     S.Require (S.Not_equal _, _); S.Call _; S.Call _; S.Return _] ->
+                     Some (fetch, hash, derived_ref, key_ref, guard_span)
+                 | [S.Assign fetch; S.Assign hash; S.Require (S.Equal (derived_ref, key_ref, _), guard_span);
+                    S.Call _; S.Call _; S.Return _] ->
                      Some (fetch, hash, derived_ref, key_ref, guard_span)
                  | _ -> None
                in
