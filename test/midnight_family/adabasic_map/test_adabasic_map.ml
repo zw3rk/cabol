@@ -14,6 +14,8 @@ let privacy_path = "test/midnight_family/fixtures/privacy_bulletin_board.abas"
 let composition_path = "test/midnight_family/fixtures/map_private_accounting.abas"
 let transfer_path = "test/midnight_family/fixtures/map_transfer.abas"
 let cross_transfer_path = "test/midnight_family/fixtures/map_cross_cell_transfer.abas"
+let guarded_transfer_path = "test/midnight_family/fixtures/map_private_transfer.abas"
+let guarded_cross_transfer_path = "test/midnight_family/fixtures/map_private_cross_cell_transfer.abas"
 
 let read path =
   let channel = open_in_bin path in
@@ -54,8 +56,10 @@ let fixture = lazy (read fixture_path)
 let composition_fixture = lazy (read composition_path)
 let transfer_fixture = lazy (read transfer_path)
 let cross_transfer_fixture = lazy (read cross_transfer_path)
+let guarded_transfer_fixture = lazy (read guarded_transfer_path)
+let guarded_cross_transfer_fixture = lazy (read guarded_cross_transfer_path)
 
-let check_composition_ok source =
+let check_composition_prepared source =
   match MC.check_composition_source ~filename:composition_path ~source with
   | Error diagnostics ->
       let messages = List.map (fun (d : CI.diagnostic) ->
@@ -63,11 +67,13 @@ let check_composition_ok source =
       assert_failure (String.concat "\n" messages)
   | Ok checked ->
       (match PS.prepare_map_privacy checked with
-       | Ok _ -> ()
+       | Ok prepared -> prepared
        | Error diagnostics ->
            let messages = List.map (fun (d : CI.diagnostic) ->
              Printf.sprintf "%s: %s" d.CI.code d.CI.message) diagnostics in
            assert_failure (String.concat "\n" messages))
+
+let check_composition_ok source = ignore (check_composition_prepared source)
 
 let check_composition_error source =
   match MC.check_composition_source ~filename:composition_path ~source with
@@ -794,6 +800,27 @@ let test_cross_cell_transfer _ =
   assert_bool "undeclared cross-cell receiver refused"
     (check_transfer_error cross_transfer_path undeclared <> [])
 
+let test_guarded_transfer_composition _ =
+  let same_cell = Lazy.force guarded_transfer_fixture in
+  let same_prepared = check_composition_prepared same_cell in
+  let same_capability = PS.map_capability same_prepared |> Option.value ~default:`Null in
+  assert_equal (Some (`String "c7-map-guarded-transfer-bytes32-uint64-v1"))
+    (member "id" same_capability);
+  let wrong_source = replace_once same_cell
+    "REQUIRE DerivedKey = SourceKey" "REQUIRE DerivedKey = TargetKey" in
+  assert_bool "C7 ownership guard must bind the transfer source key"
+    (check_composition_error wrong_source <> []);
+
+  let cross_cell = Lazy.force guarded_cross_transfer_fixture in
+  let cross_prepared = check_composition_prepared cross_cell in
+  let cross_capability = PS.map_capability cross_prepared |> Option.value ~default:`Null in
+  assert_equal (Some (`String "c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1"))
+    (member "id" cross_capability);
+  let wrong_owner = replace_once cross_cell
+    "REQUIRE DerivedKey = OwnerKey" "REQUIRE DerivedKey = MoveAmount" in
+  assert_bool "C8 ownership guard must bind the shared transfer key"
+    (check_composition_error wrong_owner <> [])
+
 let suite = "adabasic-map" >::: [
   "fixture-insert-read-complete" >:: test_fixture_complete;
   "accounting-adjustments" >:: test_accounting_adjustments;
@@ -826,6 +853,7 @@ let suite = "adabasic-map" >::: [
   "composition-renamed-bindings" >:: test_composition_renamed_bindings;
   "same-cell-transfer" >:: test_same_cell_transfer;
   "cross-cell-transfer" >:: test_cross_cell_transfer;
+  "guarded-transfer-composition" >:: test_guarded_transfer_composition;
 ]
 
 let () =

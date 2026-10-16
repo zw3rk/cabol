@@ -326,10 +326,15 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
             id = declaration.M.id; resolved;
             span = argument.MS.name.MS.span }];
           (declaration, resolved, argument.MS.span)) validator.MS.arguments in
+        let is_privacy_guard (statement : MS.statement) =
+          match statement.MS.node with
+          | MS.Require_else_reject { condition = { A.node = A.Binary (A.Equal, _, _); _ }; _ } -> true
+          | _ -> false
+        in
         let map_body = List.filter (fun (statement : MS.statement) ->
           match statement.MS.node with
           | MS.Dim _ -> false
-          | MS.Require_else_reject _ when allow_composition_prelude -> false
+          | MS.Require_else_reject _ when allow_composition_prelude && is_privacy_guard statement -> false
           | MS.Require_else_reject _ | MS.Write _ | MS.Return_read _ -> true) validator.MS.body in
         if not allow_composition_prelude && List.exists (fun (statement : MS.statement) ->
             match statement.MS.node with MS.Dim _ -> true | _ -> false) validator.MS.body then
@@ -548,12 +553,14 @@ let check_composition_source ~filename ~source =
        | Error diagnostics -> Error diagnostics
        | Ok checked_map ->
          let map_contract = M.contract checked_map in
-         let is_rmw_entry (entry : M.entry) =
+         let is_guarded_entry (entry : M.entry) =
            match entry.M.effects with
            | [M.Adjust_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
+           | [M.Transfer_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
+           | [M.Cross_cell_transfer_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
            | _ -> false
          in
-         let rmw_entries = List.filter is_rmw_entry map_contract.M.entries in
+         let guarded_entries = List.filter is_guarded_entry map_contract.M.entries in
          let privacy_statements (validator : MS.validator) =
            List.filter (fun (statement : MS.statement) ->
              match statement.MS.node with
@@ -562,7 +569,7 @@ let check_composition_source ~filename ~source =
          in
          let guarded_validators = List.filter (fun validator ->
            privacy_statements validator <> []) program.MS.validators in
-         (match rmw_entries, guarded_validators with
+         (match guarded_entries, guarded_validators with
           | [map_rmw], [validator]
             when normalized validator.MS.name.MS.spelling = normalized map_rmw.M.name ->
               let protected_prefix = match validator.MS.body with
@@ -570,7 +577,9 @@ let check_composition_source ~filename ~source =
                   { MS.node = MS.Require_else_reject _; _ } :: rest ->
                     not (List.exists (fun (statement : MS.statement) ->
                       match statement.MS.node with
-                      | MS.Dim _ | MS.Require_else_reject _ -> true
+                      | MS.Dim _ -> true
+                      | MS.Require_else_reject { condition = { A.node = A.Binary (A.Not_equal, _, _); _ }; _ } -> false
+                      | MS.Require_else_reject _ -> true
                       | _ -> false) rest)
                 | _ -> false
               in
@@ -699,7 +708,7 @@ let check_composition_source ~filename ~source =
                | _ -> failure validator.MS.span "ABAS-C3-GUARD"
                       "C3 requires one fixed domain, witness/hash locals, key equality guard, and map-key argument")
           | _ -> failure program.MS.span "ABAS-C3-ENTRY"
-              "C3 requires exactly one guarded same-key map adjustment entry")))
+              "Guarded composition requires exactly one protected map entry with its typed result read")))
 
 (* Lexical map-grammar detection over comment/string-stripped code tokens,
    independent of lex success and of the declared target: a wrong target

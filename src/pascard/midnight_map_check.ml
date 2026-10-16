@@ -79,8 +79,8 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
         if not allow_composition_prelude then parsed_program
         else { parsed_program with S.circuits = List.map (fun (circuit : S.circuit) ->
           { circuit with S.body = List.filter (function
-            | S.Assign _ | S.Require _ -> false
-            | S.Call _ | S.Return _ -> true) circuit.S.body }) parsed_program.S.circuits }
+            | S.Assign _ | S.Require (S.Equal _) -> false
+            | S.Require _ | S.Call _ | S.Return _ -> true) circuit.S.body }) parsed_program.S.circuits }
       in
       let errors = ref [] in
       let fail span code message =
@@ -644,8 +644,10 @@ let check_composition_source ~filename ~source =
         List.exists (function S.Assign _ | S.Require _ -> true | _ -> false) circuit.S.body
       in
       let guarded = List.filter has_privacy_prelude program.S.circuits in
-      let is_rmw_entry (entry : M.entry) = match entry.M.effects with
+      let is_guarded_entry (entry : M.entry) = match entry.M.effects with
         | [M.Adjust_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
+        | [M.Transfer_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
+        | [M.Cross_cell_transfer_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
         | _ -> false
       in
       let span_of_expr = function
@@ -664,13 +666,16 @@ let check_composition_source ~filename ~source =
       | Error diagnostics -> Error diagnostics
       | Ok checked_map ->
           let map_contract = M.contract checked_map in
-          let rmw_entries = List.filter is_rmw_entry map_contract.M.entries in
-          (match rmw_entries, guarded with
+          let guarded_entries = List.filter is_guarded_entry map_contract.M.entries in
+          (match guarded_entries, guarded with
            | [map_entry], [circuit]
              when lower map_entry.M.name = lower circuit.S.circuit_name ->
                let source_shape = match circuit.S.body with
                  | [S.Assign fetch; S.Assign hash; S.Require (S.Equal (derived_ref, key_ref, _), guard_span);
                     S.Call _; S.Return _] -> Some (fetch, hash, derived_ref, key_ref, guard_span)
+                 | [S.Assign fetch; S.Assign hash; S.Require (S.Equal (derived_ref, key_ref, _), guard_span);
+                    S.Require (S.Not_equal _, _); S.Call _; S.Call _; S.Return _] ->
+                     Some (fetch, hash, derived_ref, key_ref, guard_span)
                  | _ -> None
                in
                let other_preludes = List.exists (fun (other : S.circuit) ->
@@ -784,4 +789,4 @@ let check_composition_source ~filename ~source =
                 | _ -> failure circuit.S.span "PASCARD-C3-SHAPE"
                     "C3 requires one ordered witness/hash/guard prelude on its same-key map adjustment entry")
            | _ -> failure program.S.span "PASCARD-C3-ENTRY"
-               "C3 requires exactly one guarded map adjustment entry"))
+               "Guarded composition requires exactly one protected map entry with its typed result read"))

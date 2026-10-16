@@ -16,6 +16,8 @@ module Privacy = Cabol_midnight.Privacy_input
 let fixture = "test/midnight_family/fixtures/map_balance.pas"
 let accounting_fixture = "test/midnight_family/fixtures/map_accounting.pas"
 let private_accounting_fixture = "test/midnight_family/fixtures/map_private_accounting.pas"
+let guarded_transfer_fixture = "test/midnight_family/fixtures/map_private_transfer.pas"
+let guarded_cross_transfer_fixture = "test/midnight_family/fixtures/map_private_cross_cell_transfer.pas"
 
 let read_file path =
   let channel = open_in_bin path in
@@ -25,6 +27,8 @@ let read_file path =
 let base_source = read_file fixture
 let accounting_source = read_file accounting_fixture
 let private_accounting_source = read_file private_accounting_fixture
+let guarded_transfer_source = read_file guarded_transfer_fixture
+let guarded_cross_transfer_source = read_file guarded_cross_transfer_fixture
 
 let replace_once text old replacement =
   let old_length = String.length old in
@@ -547,6 +551,55 @@ let test_disclosed_transfer_shapes () =
     "  require AccountKey <> AccountKey;\n  MidnightV1.debit(balances, AccountKey, Amount)" in
   assert_true (check_codes unexpected_guard <> []) "unexpected C5 guard refused"
 
+let test_guarded_transfer_composition () =
+  let checked = check_composition guarded_transfer_source in
+  let contract = MapPrivacy.contract checked in
+  let transfer = List.find (fun (entry : Map.entry) -> entry.name = "Transfer") contract.map.entries in
+  (match transfer.effects with
+   | [Map.Transfer_disclosed { map; source_key = Map.Reference (source, _);
+       target_key = Map.Reference (target, _); amount = Map.Reference (amount, _); _ };
+      Map.Return_uint64 { value = Map.Map_read { map = read_map;
+        key = Map.Reference (read_key, _); _ }; _ }] ->
+       assert_true (map = contract.map.map && read_map = map && source = List.nth transfer.arguments 0
+         && target = List.nth transfer.arguments 1 && amount = List.nth transfer.arguments 2
+         && read_key = target) "C7 did not preserve guarded source/target/amount identities"
+   | _ -> fail "C7 did not lower to guarded atomic transfer and target read");
+  let wrong_source = replace_once guarded_transfer_source
+    "require DerivedKey = SourceKey;" "require DerivedKey = TargetKey;" in
+  assert_true (composition_codes wrong_source <> []) "C7 owner/source key mismatch accepted";
+  let prepared = match Cabol_midnight.Product_service.prepare_map_privacy checked with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("C7 preparation failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics)) in
+  let capability = Cabol_midnight.Product_service.map_capability prepared |> Option.value ~default:`Null in
+  assert_true (capability |> function `Assoc fields ->
+    List.assoc_opt "id" fields = Some (`String "c7-map-guarded-transfer-bytes32-uint64-v1")
+    | _ -> false) "C7 capability missing";
+
+  let cross_checked = check_composition guarded_cross_transfer_source in
+  let cross_contract = MapPrivacy.contract cross_checked in
+  let move = List.find (fun (entry : Map.entry) -> entry.name = "MoveToReserve") cross_contract.map.entries in
+  (match move.effects with
+   | [Map.Cross_cell_transfer_disclosed { source_map; target_map; key = Map.Reference (key, _);
+       amount = Map.Reference (amount, _); _ };
+      Map.Return_uint64 { value = Map.Map_read { map = read_map;
+        key = Map.Reference (read_key, _); _ }; _ }] ->
+       assert_true (source_map = cross_contract.map.map && target_map = List.hd cross_contract.map.additional_maps
+         && read_map = target_map && key = List.hd move.arguments && key = read_key
+         && amount = List.nth move.arguments 1) "C8 did not preserve cell/key/amount identities"
+   | _ -> fail "C8 did not lower to guarded cross-cell transfer and target read");
+  let wrong_owner = replace_once guarded_cross_transfer_source
+    "require DerivedKey = OwnerKey;" "require DerivedKey = MoveAmount;" in
+  assert_true (composition_codes wrong_owner <> []) "C8 owner/key mismatch accepted";
+  let cross_prepared = match Cabol_midnight.Product_service.prepare_map_privacy cross_checked with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("C8 preparation failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics)) in
+  let cross_capability = Cabol_midnight.Product_service.map_capability cross_prepared |> Option.value ~default:`Null in
+  assert_true (cross_capability |> function `Assoc fields ->
+    List.assoc_opt "id" fields = Some (`String "c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1")
+    | _ -> false) "C8 capability missing"
+
 let test_frontend_cli_routes_c1_through_c5 () =
   let map_source : F.map_source = {
     claims_source = Cabol_pascard.Midnight_map_check.claims_source;
@@ -580,6 +633,8 @@ let test_selection () =
     ~filename:"selector.pas" ~source:text in
   assert_true (claims base_source) "approved map source missed map dispatch";
   assert_true (claims_composition private_accounting_source) "C3 did not select composition checking";
+  assert_true (claims_composition guarded_transfer_source) "C7 did not select composition checking";
+  assert_true (claims_composition guarded_cross_transfer_source) "C8 did not select composition checking";
   assert_true (not (claims_composition transfer_source)) "C4 transfer was stolen by C3 composition";
   assert_true (not (claims_composition cross_transfer_source)) "C5 transfer was stolen by C3 composition";
   assert_true (claims (replace_once base_source "target MidnightZkirV1" "target Wrong"))
@@ -631,5 +686,6 @@ let () =
   test_private_map_composition ();
   test_frontend_cli_routes_c1_through_c5 ();
   test_disclosed_transfer_shapes ();
+  test_guarded_transfer_composition ();
   test_private_map_rejects_cross_half_shadowing ();
   print_endline "PasCard Midnight map: typed Map<Bytes32,Uint64> admission and rejection controls passed"
