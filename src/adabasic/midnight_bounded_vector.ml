@@ -48,13 +48,14 @@ let line_span filename (tokens : Syntax.token list) = match tokens with
   | [] -> { filename; line_start = 1; col_start = 1; line_end = 1; col_end = 1 }
 
 let claim_tokens tokens =
-  let rec scan = function
+  let rec scan previous = function
     | [] -> false
-    | { Syntax.kind = Syntax.Identifier name; _ } :: _
-      when String.uppercase_ascii name = "VECTOR" -> true
-    | _ :: rest -> scan rest
+    | ({ Syntax.kind = Syntax.Identifier name; _ } as current) :: rest
+      when String.uppercase_ascii name = "VECTOR" ->
+        (match previous with Some token when is_word "AS" token -> true | _ -> scan (Some current) rest)
+    | token :: rest -> scan (Some token) rest
   in
-  scan tokens
+  scan None tokens
 
 let claims_source ~filename:_ ~source =
   match Syntax.lex ~filename:"<bounded-vector-probe>" source with
@@ -62,11 +63,11 @@ let claims_source ~filename:_ ~source =
   | Error _ ->
       (* A broken lexical candidate must stay on this fail-closed route. *)
       let text = String.uppercase_ascii source in
-      let rec contains i =
-        i + 6 <= String.length text
-        && (String.sub text i 6 = "VECTOR" || contains (i + 1))
+      let rec contains needle i =
+        i + String.length needle <= String.length text
+        && (String.sub text i (String.length needle) = needle || contains needle (i + 1))
       in
-      contains 0
+      contains "AS VECTOR" 0 || contains "VECTOR<" 0
 
 let parse_index vector tokens = match tokens with
   | name :: open_paren :: value :: close_paren :: []

@@ -21,12 +21,15 @@ let checked_diagnostic code message span : Cabol_midnight.Checked_input.diagnost
 }
 
 let claims_source ~filename:_ ~source =
-  let contains_vector tokens = List.exists (fun (token : Ep_lex.token) ->
-    match token.kind with
-    | Ep_lex.K_ident name -> String.equal (String.uppercase_ascii name) "VECTOR"
-    | _ -> false) tokens in
+  let rec contains_vector previous = function
+    | [] -> false
+    | ({ Ep_lex.kind = Ep_lex.K_ident name; _ } as token) :: rest
+      when String.equal (String.uppercase_ascii name) "VECTOR" ->
+        (match previous with Some { Ep_lex.kind = Ep_lex.K_colon; _ } -> true
+         | _ -> contains_vector (Some token) rest)
+    | token :: rest -> contains_vector (Some token) rest in
   match Ep_lex.tokenize ~file:"<bounded-vector-probe>" source with
-  | Ok tokens -> contains_vector tokens
+  | Ok tokens -> contains_vector None tokens
   | Error _ ->
   let upper = String.uppercase_ascii source in
   let rec contains needle i =
@@ -34,7 +37,7 @@ let claims_source ~filename:_ ~source =
     && (String.sub upper i (String.length needle) = needle
         || contains needle (i + 1))
   in
-  contains "VECTOR" 0
+  contains ": VECTOR" 0 || contains "VECTOR<" 0
 
 let check_source ~filename ~source =
   let syntax_error span message =

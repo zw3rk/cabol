@@ -257,6 +257,9 @@ let test_adabasic_bounded_vector_source () =
     | Error diagnostics -> fail (String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.message) diagnostics)) in
   check (Cabol_adabasic.Midnight_bounded_vector.claims_source ~filename:path ~source)
     "AdaBasic bounded vector source was not selected";
+  check (not (Cabol_adabasic.Midnight_bounded_vector.claims_source ~filename:path
+    ~source:"REM VECTOR<UINT64, 2> is only a comment\n"))
+    "AdaBasic bounded-vector source selection matched a comment";
   let cases = [
     ("VECTOR<UINT64, 2>", "VECTOR<UINT64, 3>", "wrong vector length");
     ("Values(1)", "Values(0)", "out-of-range static index");
@@ -287,6 +290,9 @@ let test_pascard_bounded_vector_source () =
     | Error diagnostics -> fail (String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.message) diagnostics)) in
   check (Cabol_pascard.Midnight_bounded_vector.claims_source ~filename:path ~source)
     "PasCard bounded vector source was not selected";
+  check (not (Cabol_pascard.Midnight_bounded_vector.claims_source ~filename:path
+    ~source:"// Vector<Uint64, 2> is only a comment\nprogram Ordinary; EndProgram."))
+    "PasCard bounded-vector source selection matched a comment";
   ignore checked;
   let cases = [
     ("Vector<Uint64, 2>", "Vector<Uint64, 3>", "wrong vector length");
