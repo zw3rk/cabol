@@ -184,7 +184,7 @@ The Kalxas–Midnight adapter spec received independent and Astra acceptance;
 implementation work continues separately in Kalxas. On return, check its current
 implementation/evidence before choosing the provider or restarting Docker.
 For the resumed offline compiler work, start at the
-[active native composition section](MIDNIGHT_NEXT.md#active-native-composition-work-2026-10-15).
+[active native product section](MIDNIGHT_NEXT.md#active-native-product-milestone-2026-10-16).
 On October 15, C2 full-Uint64 accounting passed 65 real native contract proof
 verifications across all five frontends, including swapped-proof refusal.
 The SDK WASM strictness flag alone does not verify contract proofs in the
@@ -200,9 +200,23 @@ overflow controls. The first bounded-vector CABOL slice passes nine native proof
 fixed two-element Uint64 public inputs, static indexes and scalar state/results;
 malformed and sparse inputs refuse before proving. Astra's final bounded review
 accepts the integrated batch with F1–F5 closed. Family and affected runtime/backend
-checks pass; two broader loop-wire assertions reproduce at the prior handoff and
-remain in GAPS.md. The final handoff, exact limits and replay commands are at the
-top of MIDNIGHT_NEXT.md. The owned proof server is stopped; Docker remains off.
+checks pass. The two loop-wire assertions recorded at that handoff were resolved
+on October 16 with corrected unique-wire predictions and actual executor value
+checks; see GAPS.md. That checkpoint stopped its owned proof server.
+
+On October 16, the new immutable installed compiler/runtime packages qualify
+all 35 C2–C8/language combinations through public source check, compile and
+`check BUNDLE --prove`: 205 actual native call verifications and 90 local ledger
+readbacks. C7/C8 are separately derived privately guarded transfer capabilities;
+the existing C1–C5 meanings and map opt-in remain. All five languages support
+the bounded pair input, direct element returns and direct Uint64 scalar ledger
+read-after-write returns. Post-write guards, captures, computed returns and
+Boolean returns retain the native ordering refusal. General collections and
+vector storage/witness/results remain outside this slice. The canonical reports
+preserve the two incomplete driver runs and the focused runs that complete
+their missing cells; no incomplete report was relabeled complete.
+The final handoff, remaining Kalxas lifecycle gate, limits, replay commands and
+owned-service state live at the top of MIDNIGHT_NEXT.md. Docker stays off.
 The local qualification indexer remains a distinct local-devnet service.
 All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,
