@@ -23,12 +23,12 @@ The new integration checkout is
 The previous composition checkout keeps its handoff as its last commit. Nothing
 is pushed or deployed remotely; Docker and the retained Preprod stack stay off.
 
-The required batch is immutable installed C2–C5 public `compile` → `--prove`
-qualification across all five languages; additive privately guarded C7/C8
-transfers; bounded public-vector element and scalar read-after-write returns
-across the family; repair of the two loop-wire failures; and a disposable local
-Kalxas lifecycle once its owner qualifies the stack. This last dependency stays
-required: compiler-only results cannot close the overall goal.
+The offline compiler/runtime batch is complete and accepted by actual
+`gpt-6-astra`. The overall goal stays open: the disposable local Kalxas lifecycle
+has not executed. The completed scope is immutable installed C2–C8 public
+`compile` → `--prove` across all five languages, privately guarded C7/C8
+transfers, bounded vector-element and scalar read-after-write returns, and the
+two loop-wire repairs. Kalxas integration remains a required outcome.
 
 Luna authors own isolated guarded-transfer, vector and loop-wire worktrees.
 Sol provides coordination/integration inspection; Astra reviews consequential
@@ -43,9 +43,12 @@ Compact runtime and checks the existing encrypted proof evidence after the CLI
 finishes. It does not construct/prove/apply transactions. Public attestations
 remain opaque. Native proof verification and exact scalar outputs from actual
 ledger read circuits are checked separately from package/key-generation success.
-The first shared CABOL verticals pass: C7 has 11 unique native verifications,
-C8 has 16, and C6 has 13, including direct element and scalar read-after-write
-returns followed by actual ledger read circuits. Guard failures precede proof
+The installed public matrix passes all 35 language/capability cells: **205
+native call verifications and 90 local ledger readbacks**. C6 has 13 verified
+calls per language, including direct element and scalar read-after-write
+returns followed by actual ledger read circuits. The installed C7/C8
+adversarial matrix passes all ten cells: **135 native transaction verifications**
+(five C7 runs of 11; five C8 runs of 16). Guard failures precede proof
 requests and leave serialized state unchanged; swapped amount proofs are
 cryptographically rejected. A valid old proof may still verify, while applying
 its stale transcript to the advanced ledger refuses. These are distinct checks.
@@ -55,15 +58,30 @@ change was needed for that finding.
 
 Reports and the verbatim early Astra reviews are preserved in
 [`critical-review/midnight-native-product-2026-10-16/`](critical-review/midnight-native-product-2026-10-16/).
-The shared verticals used author-built CLIs and a source runtime with immutable
-SDK dependencies; they do not establish final installed family qualification.
-The separate installed C2 baseline smoke passes five native verifications and
-two ledger readbacks. All-four frontend source additions and the final immutable
-package/matrix, integrated checks and Astra acceptance remain pending.
+Earlier shared verticals and the C2 baseline smoke retain their recorded scope;
+they are not added to the final installed totals. The canonical coverage index,
+four unmodified public-run fragments, adversarial report, immutable build
+identities and final Astra acceptance are in that directory. Two public runs
+halted on driver provenance-name expectations; their successful rows remain
+valid and their reports remain incomplete. Focused runs supply the missing
+cells. No proof output or attestation was reconstructed.
 `make test-midnight-product-installed-proofs` runs the new installed proof matrix;
-the older `test-midnight-product-installed` SDK/cleanup check keeps its scope.
+`make test-midnight-product-guarded-proofs` runs the installed C7/C8 adversarial
+matrix. The older `test-midnight-product-installed` SDK/cleanup check keeps its
+scope. Family, product OCaml and map transcript gates pass. The immutable runtime
+passes 248 Node checks with no skips, plus two separate wallet adapter checks.
+All 31 selected backend rows execute successfully across the main selection
+and the two focused reruns after supplying the immutable SDK fixture path;
+the whole 775-case backend suite was not run.
 
-Kalxas was rechecked at `70879175` on
+Only direct same-cell Uint64 read-after-write returns are newly admitted.
+Post-write guards, captures, computed results, Boolean returns and unsafe query
+ordering still refuse. C7/C8 retain public seed helpers for example setup; this
+qualifies guarded numeric transfers, not token custody or production readiness.
+General records, dynamic collections and vector ledger/witness/results remain
+outside this milestone.
+
+Kalxas was rechecked at `366bafdc` on
 `midnight/full-indexer-exec-20261015`. Its current handoff now records successful
 node/toolkit build 153 and SDK restoration 154; pinned prover build 155 is
 running. No owned-stack A0–A5/N0–N7 lifecycle is qualified yet. Recheck its current
@@ -72,6 +90,22 @@ workstream. Its toolkit-generated disposable genesis uses ledger 8.1.3, its
 worker uses 8.1.0, and the selected SDK/prover compatibility still needs actual
 lifecycle evidence. A live reference hold exposes public endpoint provenance;
 it deliberately retains no wallet material for CABOL to reuse.
+
+The executable local probe is
+`scripts/test/midnight_kalxas_product_lifecycle.py`. Its installed C7
+`check-bundle` admission passes with the final immutable compiler/runtime;
+fresh wallet preparation and interrupted child-process cleanup pass. The public
+funding request includes distinct NIGHT and DUST receiver identities. The owner
+genesis tool currently accepts root seeds, not external public recipients, so
+it cannot fund this request. A bounded fresh-client DUST registration bootstrap
+is being connected before the public CLI deployment. Once that client seam is
+complete, the remaining owner capability is a qualified live local stack and
+indexed NIGHT funding to the fresh wallet, with exact endpoints/genesis receipts.
+Do not access the owner's erased roots or existing wallet secrets.
+
+The owned proof server was gracefully stopped at **09:16:24 UTC**; session exit
+was zero and port 16304 was verified closed. Docker and the retained Preprod
+services were not started. The independent Kalxas owner's build was left alone.
 
 ## Previous completed checkpoint handoff (2026-10-15)
 
