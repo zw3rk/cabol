@@ -338,7 +338,6 @@ try {
     const result = await verifyNativeTransaction({ profile, transaction: provenTransfer, state: chain,
       timestampSeconds: Math.floor(Date.now() / 1000), deadlineEpochMs: Date.now() + 60000 });
     if (result.verifiedContractCalls < 1) fail('stale-native-proof-missing');
-    nativeCount += 1;
     staleNativeProofStatus = 'verified';
   } catch (error) {
     if (error instanceof RuntimeError && error.code === 'MIDNIGHT-PRODUCT-REJECT')
