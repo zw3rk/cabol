@@ -567,6 +567,14 @@ MidnightV1.export[`b;bEntry];
   assert_true (types = [ "bool"; "bytes" ])
     "cross-entry public arguments do not keep their distinct types"
 
+let test_index_is_owned_by_bounded_vector_frontend () =
+  let source=read fixture_path in
+  let indexed=replace_once source "key=stored" "key=stored[0]" in
+  assert_true (K.claims_source ~filename:fixture_path ~source:indexed)
+    "an indexed privacy candidate lost its privacy route";
+  assert_true (rejected fixture_path indexed)
+    "generic privacy admission accepted an array index"
+
 let () =
   test_claims_source ();
   test_reference_and_typed_ids ();
@@ -578,6 +586,7 @@ let () =
   test_per_entry_lexical_scope ();
   test_independent_callback_use ();
   test_public_local_scopes ();
+  test_index_is_owned_by_bounded_vector_frontend ();
   print_endline
     "Karda Midnight privacy: typed post/clear admission, general \
      single-write/uint circuits, per-entry lexical scope, and source \

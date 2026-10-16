@@ -1392,6 +1392,8 @@ let parse_compile_args (args : string list) :
 
 let run_midnight_cli args =
   Cabol_midnight_frontend.Frontend_cli.run
+    ~bounded_source:{ claims_source = Midnight_vector_check.claims_source;
+                      check_source = Midnight_vector_check.check_source }
     ~composition_source:{ claims_source = Midnight_map_check.claims_composition_source;
                           check_source = Midnight_map_check.check_composition_source }
     ~map_source:{ claims_source = Midnight_map_check.claims_source;
@@ -1414,6 +1416,7 @@ let main () =
     when Cabol_midnight_frontend.Frontend_cli.selected
            ~claims_source:(fun ~filename ~source ->
              Midnight_map_check.claims_source ~filename ~source
+             || Midnight_vector_check.claims_source ~filename ~source
              || Midnight_privacy_check.claims_source ~filename ~source
              || Midnight_frontend.claims_source ~filename ~source) (command :: rest) ->
       run_midnight_cli (command :: rest)

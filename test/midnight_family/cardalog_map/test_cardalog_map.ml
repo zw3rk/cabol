@@ -5,6 +5,7 @@ module P = Cabol_cardalog.Midnight_privacy_check
 module M = Cabol_midnight.Map_input
 module C = Cabol_midnight.Checked_input
 module F = Cabol_midnight_frontend.Frontend_cli
+module VC = Cabol_cardalog.Midnight_vector_check
 
 let fail message = failwith message
 let assert_true condition message = if not condition then fail message
@@ -881,6 +882,66 @@ let test_private_accounting_composition () =
     ":- predicate(initialize/2)."
     ":- entry_local(initialize/2, stray, bytes32, witness('GET-LOCAL-WITNESS')).\n:- predicate(initialize/2).")
 
+let test_guarded_transfer_composition () =
+  let path = "test/midnight_family/fixtures/map_private_transfer.clog" in
+  let source = read_file path in
+  assert_true (K.claims_composition_source ~filename:path ~source)
+    "guarded transfer did not select the CardaLog composition route";
+  let checked = match K.check_composition_source ~filename:path ~source with
+    | Ok checked -> checked
+    | Error errors -> fail ("expected guarded transfer, got: " ^
+        String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ": " ^ d.C.message) errors)) in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["transfer"])
+    "C7 must protect exactly the transfer entry";
+  let map = M.contract (Cabol_midnight.Map_privacy_input.checked_map checked) in
+  let transfer = List.find (fun (entry : M.entry) -> entry.M.name="transfer") map.M.entries in
+  (match transfer.M.effects with
+   | [M.Transfer_disclosed {source_key=M.Reference (source_key,_); target_key=M.Reference (target_key,_); _};
+      M.Return_uint64 {value=M.Map_read {key=M.Reference (read_key,_); _}; _}] ->
+       assert_true (source_key=List.nth transfer.M.arguments 0 &&
+         target_key=List.nth transfer.M.arguments 1 && read_key=target_key)
+         "C7 must retain source-key ownership binding and target read"
+   | _ -> fail "C7 did not lower to an atomic transfer and target read");
+  let wrong_guard = replace_once source
+    "equal(local(derived_key), argument(1))"
+    "equal(local(derived_key), argument(2))" in
+  match K.check_composition_source ~filename:path ~source:wrong_guard with
+  | Ok _ -> fail "C7 accepted ownership of the target account instead of the source"
+  | Error _ -> ()
+
+let test_private_cross_cell_transfer () =
+  let path="test/midnight_family/fixtures/map_private_cross_cell_transfer.clog" in
+  let source=read_file path in
+  assert_true (K.claims_composition_source ~filename:path ~source) "C8 did not select CardaLog composition";
+  let checked=match K.check_composition_source ~filename:path ~source with
+    | Ok x -> x | Error ds -> fail ("expected private cross-cell transfer, got: " ^
+        String.concat "; " (List.map (fun (d:C.diagnostic)->d.C.code ^ ": " ^ d.C.message) ds)) in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked=["move_to_reserve"])
+    "C8 must protect exactly the cross-cell transfer entry";
+  let map=M.contract (Cabol_midnight.Map_privacy_input.checked_map checked) in
+  let move=List.find (fun (e:M.entry)->e.M.name="move_to_reserve") map.M.entries in
+  (match move.M.effects with [M.Cross_cell_transfer_disclosed _; M.Return_uint64 _] -> () | _ -> fail "C8 did not preserve the atomic cross-cell transfer");
+  (match K.check_composition_source ~filename:path ~source:(replace_once source
+      "equal(local(derived_key), argument(1))" "equal(local(derived_key), argument(2))") with
+   | Ok _ -> fail "C8 accepted ownership comparison against the amount" | Error _ -> ())
+
+let test_bounded_vector_source () =
+  let path="test/midnight_family/fixtures/bounded_vector_working_return.clog" in
+  let source=read_file path in
+  assert_true (VC.claims_source ~filename:path ~source) "CardaLog vector source was not selected";
+  let checked=match VC.check_source ~filename:path ~source with Ok x->x | Error ds -> fail ("CardaLog vector check failed: " ^ String.concat "; " (List.map (fun (d:C.diagnostic)->d.C.code) ds)) in
+  assert_true (List.length (Cabol_midnight.Bounded_vector_input.contract checked).entries=5) "CardaLog vector route must preserve all five roles";
+  let rejects changed=match VC.check_source ~filename:path ~source:changed with Ok _->false|Error _->true in
+  assert_true (rejects (replace_once source "element(argument(1), 0)" "element(argument(1), 2)")) "CardaLog accepted an out-of-range vector index";
+  assert_true (rejects (replace_once source "set_second(Values)." "set_first(Values)."))
+    "CardaLog accepted a duplicate fact in place of one declared predicate";
+  assert_true (rejects (replace_once source "read_after_success(read_counter/0, counter, once)."
+    "read_after_success(read_counter/1, counter, once)."))
+    "CardaLog accepted a declaration with the wrong predicate arity";
+  let renamed=replace_all source "set_second" "store_tail" in
+  assert_true (match VC.check_source ~filename:path ~source:renamed with Ok _->true|Error _->false)
+    "CardaLog vector checker hard-coded a fixture role name"
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_claims ();
@@ -899,6 +960,9 @@ let () =
   test_transfer_rejections_and_renaming ();
   test_cli_check_routes_map ();
   test_private_accounting_composition ();
+  test_guarded_transfer_composition ();
+  test_private_cross_cell_transfer ();
+  test_bounded_vector_source ();
   print_endline
     "CardaLog Midnight map source: claims, admission, scoped names, \
      prepare_map eligibility, renamed/readonly/repeated shapes, dedup, \

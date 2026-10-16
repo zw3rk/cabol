@@ -1023,6 +1023,8 @@ let main () =
       0
   | _ :: "midnight" :: rest ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~bounded_source:{ claims_source = Cabol_cardalog.Midnight_vector_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_vector_check.check_source }
         ~composition_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_composition_source;
                               check_source = Cabol_cardalog.Midnight_map_check.check_composition_source }
         ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;
@@ -1041,10 +1043,13 @@ let main () =
     when Cabol_midnight_frontend.Frontend_cli.selected
            ~claims_source:(fun ~filename ~source ->
              Cabol_cardalog.Midnight_map_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_vector_check.claims_source ~filename ~source
              || Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
              || Cabol_cardalog.Midnight_syntax.claims_source ~filename ~source)
            ("check" :: rest) ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~bounded_source:{ claims_source = Cabol_cardalog.Midnight_vector_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_vector_check.check_source }
         ~composition_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_composition_source;
                               check_source = Cabol_cardalog.Midnight_map_check.check_composition_source }
         ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;
@@ -1073,10 +1078,13 @@ let main () =
     when Cabol_midnight_frontend.Frontend_cli.selected
            ~claims_source:(fun ~filename ~source ->
              Cabol_cardalog.Midnight_map_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_vector_check.claims_source ~filename ~source
              || Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
              || Cabol_cardalog.Midnight_syntax.claims_source ~filename ~source)
            ("compile" :: rest) ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~bounded_source:{ claims_source = Cabol_cardalog.Midnight_vector_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_vector_check.check_source }
         ~composition_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_composition_source;
                               check_source = Cabol_cardalog.Midnight_map_check.check_composition_source }
         ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;

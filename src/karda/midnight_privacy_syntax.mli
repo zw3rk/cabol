@@ -56,6 +56,10 @@ type expression =
   | Or of expression * expression * span
   | Equal of expression * expression * span
   | Not_equal of expression * expression * span
+  | Index of expression * expression * span
+  (** Located array/q indexing such as [values[0]]. Generic privacy
+      admission refuses this node; the bounded-vector checker owns its
+      narrowly static Uint64 use. *)
   | Apply of { module_name : string; combinator : string;
                args : expression list; span : span }
   (** [MidnightV1.combinator[arg;...]] (possibly nested). *)

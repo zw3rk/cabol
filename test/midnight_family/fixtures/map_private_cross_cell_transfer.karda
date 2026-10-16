@@ -1,0 +1,36 @@
+imports:`MidnightV1;
+
+balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];
+reserves:MidnightV1.ledgerMap[`reserves;MidnightV1.emptyMap[]];
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+getWitness:MidnightV1.witnessCallback32[];
+
+seedBalance:{[accountKey;amount]
+  seedAction:MidnightV1.disclosedInsert[`balances;accountKey;amount];
+  MidnightV1.insertThenRead[seedAction;`balances;accountKey]
+};
+seedReserve:{[accountKey;amount]
+  seedAction:MidnightV1.disclosedInsert[`reserves;accountKey;amount];
+  MidnightV1.insertThenRead[seedAction;`reserves;accountKey]
+};
+readBalance:{[accountKey] MidnightV1.mapRead[`balances;accountKey]};
+readReserve:{[accountKey] MidnightV1.mapRead[`reserves;accountKey]};
+moveToReserve:{[accountKey;amount]
+  localSecret:MidnightV1.fetchWitness[`getWitness];
+  derivedKey:MidnightV1.persistentHash[`boardPk;localSecret];
+  require["ACCOUNT-AUTH-001";derivedKey=accountKey];
+  sourceDebit:MidnightV1.disclosedDebit[`balances;accountKey;amount];
+  targetCredit:MidnightV1.disclosedCredit[`reserves;accountKey;amount];
+  MidnightV1.mapRead[`reserves;accountKey]
+};
+
+sourceEntry:MidnightV1.mapEntry[`seedSource;seedBalance;MidnightV1.params[MidnightV1.publicBytes32[`accountKey];MidnightV1.publicUint64[`amount]]];
+targetEntry:MidnightV1.mapEntry[`seedTarget;seedReserve;MidnightV1.params[MidnightV1.publicBytes32[`accountKey];MidnightV1.publicUint64[`amount]]];
+sourceReadEntry:MidnightV1.mapEntry[`readSource;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`accountKey]]];
+targetReadEntry:MidnightV1.mapEntry[`readTarget;readReserve;MidnightV1.params[MidnightV1.publicBytes32[`accountKey]]];
+transferEntry:MidnightV1.mapEntry[`move;moveToReserve;MidnightV1.params[MidnightV1.publicBytes32[`accountKey];MidnightV1.publicUint64[`amount]]];
+MidnightV1.export[`seedSource;sourceEntry];
+MidnightV1.export[`seedTarget;targetEntry];
+MidnightV1.export[`readSource;sourceReadEntry];
+MidnightV1.export[`readTarget;targetReadEntry];
+MidnightV1.export[`move;transferEntry];

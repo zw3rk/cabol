@@ -4,6 +4,7 @@ module M = Cabol_midnight.Map_input
 module C = Cabol_midnight.Checked_input
 module BS = Cabol_karda.Midnight_syntax
 module BF = Cabol_karda.Midnight_frontend
+module VC = Cabol_karda.Midnight_vector_check
 
 let fail message = failwith message
 let assert_true condition message = if not condition then fail message
@@ -778,6 +779,99 @@ let test_transfer_composition () =
     |> fun s -> rename s "amount" "units" 10 in
   ignore (checked_of cross_path renamed_cross)
 
+let test_guarded_transfer_composition () =
+  let path = "test/midnight_family/fixtures/map_private_transfer.karda" in
+  let source = read path in
+  assert_true (K.claims_composition_source ~filename:path ~source)
+    "guarded transfer did not select the Karda composition route";
+  let checked = match K.check_composition_source ~filename:path ~source with
+    | Ok checked -> checked
+    | Error errors -> fail ("expected guarded transfer, got: " ^
+        String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ": " ^ d.C.message) errors)) in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["transfer"])
+    "C7 must protect exactly the transfer entry";
+  let map = M.contract (Cabol_midnight.Map_privacy_input.checked_map checked) in
+  let transfer = List.find (fun (entry : M.entry) -> entry.M.name="transfer") map.M.entries in
+  (match transfer.M.effects with
+   | [M.Transfer_disclosed {source_key=M.Reference (source_key,_); target_key=M.Reference (target_key,_); _};
+      M.Return_uint64 {value=M.Map_read {key=M.Reference (read_key,_); _}; _}] ->
+       assert_true (source_key=List.nth transfer.M.arguments 0 &&
+         target_key=List.nth transfer.M.arguments 1 && read_key=target_key)
+         "C7 must retain source-key ownership binding and target read"
+   | _ -> fail "C7 did not lower to an atomic transfer and target read");
+  let wrong_guard = replace_once source
+    "derivedKey=sourceKey" "derivedKey=targetKey" in
+  (match K.check_composition_source ~filename:path ~source:wrong_guard with
+   | Ok _ -> fail "C7 accepted ownership of the target account instead of the source"
+   | Error _ -> ());
+  let renamed = source
+    |> fun s -> replace_once s "transfer:{" "settleFunds:{"
+    |> fun s -> replace_once s "transferEntry:MidnightV1.mapEntry[`transfer;transfer;"
+      "settleEntry:MidnightV1.mapEntry[`settled;settleFunds;"
+    |> fun s -> replace_once s "MidnightV1.export[`transfer;transferEntry]"
+      "MidnightV1.export[`settled;settleEntry]" in
+  let renamed_checked = match K.check_composition_source ~filename:path ~source:renamed with
+    | Ok checked -> checked
+    | Error errors -> fail ("renamed C7 entry was rejected: " ^
+        String.concat "; " (List.map (fun (d:C.diagnostic)->d.C.code) errors)) in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names renamed_checked=["settled"])
+    "C7 resolves guarded lambda through the renamed mapEntry export"
+
+let test_private_cross_cell_transfer () =
+  let path = "test/midnight_family/fixtures/map_private_cross_cell_transfer.karda" in
+  let source = read path in
+  assert_true (K.claims_composition_source ~filename:path ~source) "C8 did not select Karda composition";
+  let checked = match K.check_composition_source ~filename:path ~source with
+    | Ok checked -> checked
+    | Error errors -> fail ("expected private cross-cell transfer, got: " ^
+        String.concat "; " (List.map (fun (d:C.diagnostic) -> d.C.code ^ ": " ^ d.C.message) errors)) in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["move"])
+    "C8 must protect exactly the cross-cell transfer entry";
+  let map = M.contract (Cabol_midnight.Map_privacy_input.checked_map checked) in
+  let move = List.find (fun (entry:M.entry) -> entry.M.name="move") map.M.entries in
+  (match move.M.effects with
+   | [M.Cross_cell_transfer_disclosed _; M.Return_uint64 _] -> ()
+   | _ -> fail "C8 did not preserve atomic cross-cell write and target read");
+  (match K.check_composition_source ~filename:path ~source:(replace_once source
+      "derivedKey=accountKey" "derivedKey=amount") with
+   | Ok _ -> fail "C8 accepted ownership comparison against the amount"
+   | Error _ -> ());
+  let renamed = source
+    |> fun s -> replace_once s "moveToReserve:{" "rebalanceReserve:{"
+    |> fun s -> replace_once s "transferEntry:MidnightV1.mapEntry[`move;moveToReserve;"
+      "rebalanceEntry:MidnightV1.mapEntry[`rebalance;rebalanceReserve;"
+    |> fun s -> replace_once s "MidnightV1.export[`move;transferEntry]"
+      "MidnightV1.export[`rebalance;rebalanceEntry]" in
+  let renamed_checked = match K.check_composition_source ~filename:path ~source:renamed with
+    | Ok checked -> checked
+    | Error errors -> fail ("renamed C8 entry was rejected: " ^
+        String.concat "; " (List.map (fun (d:C.diagnostic)->d.C.code) errors)) in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names renamed_checked=["rebalance"])
+    "C8 resolves guarded lambda through the renamed mapEntry export"
+
+let test_bounded_vector_source () =
+  let path="test/midnight_family/fixtures/bounded_vector_working_return.karda" in
+  let source=read path in
+  assert_true (VC.claims_source ~filename:path ~source) "Karda vector source was not selected";
+  let checked=match VC.check_source ~filename:path ~source with
+    | Ok x -> x | Error ds -> fail ("Karda vector check failed: " ^ String.concat "; " (List.map (fun (d:C.diagnostic)->d.C.code) ds)) in
+  assert_true (List.length (Cabol_midnight.Bounded_vector_input.contract checked).entries=5) "Karda vector route must preserve all five roles";
+  let rejects changed = match VC.check_source ~filename:path ~source:changed with Ok _ -> false | Error _ -> true in
+  assert_true (rejects (replace_once source "values[0]" "values[2]")) "Karda vector checker accepted an out-of-range static index";
+  assert_true (rejects (replace_once source "values[0]" "values[index]")) "Karda vector checker accepted a dynamic index";
+  assert_true (rejects (replace_once source "setFirst:{[values]" "setFirst:{[otherValues]"))
+    "Karda vector checker accepted a descriptor name that differs from its lambda binder";
+  assert_true (rejects (replace_once source "selected:values[0]" "values:values[0]"))
+    "Karda vector checker accepted a local shadowing its vector parameter";
+  let renamed = source
+    |> fun s -> replace_once s "setFirstEntry:MidnightV1.vectorEntry[`setFirst;setFirst;"
+      "writeLowEntry:MidnightV1.vectorEntry[`writeLow;writeLow;"
+    |> fun s -> replace_once s "MidnightV1.export[`setFirst;setFirstEntry]"
+      "MidnightV1.export[`writeLow;writeLowEntry]"
+    |> fun s -> replace_once s "setFirst:{[values]" "writeLow:{[values]" in
+  assert_true (match VC.check_source ~filename:path ~source:renamed with Ok _->true|Error _->false)
+    "Karda vector checker hard-coded a fixture role name"
+
 let () =
   test_claims_source ();
   test_reference_contract ();
@@ -793,4 +887,7 @@ let () =
   test_accounting_adjustments ();
   test_private_accounting_composition ();
   test_transfer_composition ();
+  test_guarded_transfer_composition ();
+  test_private_cross_cell_transfer ();
+  test_bounded_vector_source ();
   print_endline "Karda Midnight map syntax/checker: typed ledger map and rejection controls passed"

@@ -759,7 +759,7 @@ let claims_composition_source ~filename ~source =
   has_callback
   && Midnight_map_syntax.claims_source ~filename ~source
 
-let check_composition_source ~filename ~source =
+let check_c3_composition_source ~filename ~source =
   let module P = Midnight_privacy_syntax in
   let module PI = Cabol_midnight.Privacy_input in
   let module MPI = Cabol_midnight.Map_privacy_input in
@@ -789,7 +789,7 @@ let check_composition_source ~filename ~source =
       | P.Apply a -> S.Apply { module_name = a.module_name; combinator = a.combinator;
                                args = List.map map_expr a.args; span = sspan a.span }
       | P.Bool (_, s) | P.String (_, s) | P.And (_, _, s) | P.Or (_, _, s)
-      | P.Equal (_, _, s) | P.Not_equal (_, _, s) ->
+      | P.Equal (_, _, s) | P.Not_equal (_, _, s) | P.Index (_, _, s) ->
           raise (Refusal (s, "KARDA-C3-MAP-EXPRESSION", "Unsupported expression in a map declaration or operation"))
     in
     let map_declarations = List.filter_map (fun (d : P.top_declaration) ->
@@ -938,3 +938,191 @@ let check_composition_source ~filename ~source =
     with
     | Refusal (span, code, message) -> diagnostic span code message
     | Failure message -> diagnostic program.span "KARDA-C3-SHAPE" message)
+
+(* C7 keeps the existing C4 map transfer grammar and adds one located,
+   entry-scoped ownership prelude. Strip only those parsed privacy nodes for
+   the map checker, preserving all source offsets and the public same-key
+   rejection guard. *)
+let check_guarded_transfer_source ~filename ~source =
+  let module P = Midnight_privacy_syntax in
+  let module PI = Cabol_midnight.Privacy_input in
+  let module MPI = Cabol_midnight.Map_privacy_input in
+  let module MI = Cabol_midnight.Map_input in
+  let module CI = Cabol_midnight.Checked_input in
+  let cspan (s : P.span) : CI.span = {
+    CI.filename=s.filename; line_start=s.line_start; col_start=s.col_start;
+    line_end=s.line_end; col_end=s.col_end } in
+  let pspan (s : P.span) : PI.span = {
+    PI.filename=s.filename; line_start=s.line_start; col_start=s.col_start;
+    line_end=s.line_end; col_end=s.col_end } in
+  let error span code message = Error [{ CI.code; message; span=cspan span }] in
+  let exception Refusal of P.span * string * string in
+  let fail span code message = raise (Refusal (span,code,message)) in
+  let module_name span = function
+    | P.Apply {module_name="MidnightV1";combinator;args;_} -> combinator,args
+    | _ -> fail span "KARDA-C7-EXPRESSION" "Expected a MidnightV1 privacy combinator" in
+  let masked_source program =
+    let private_declarations = List.filter (fun (d : P.top_declaration) ->
+      List.mem d.combinator ["bytes10"; "witnessCallback32"]) program.P.declarations in
+    let protected = List.filter (fun (l : P.lambda) ->
+      List.exists (function P.Bind b ->
+        (match b.value with P.Apply {combinator=("fetchWitness"|"persistentHash");_}->true|_->false)
+        | P.Require {condition=P.Equal _;_}->true | _->false) l.statements) program.P.lambdas in
+    let privacy_statements = List.concat_map (fun (l : P.lambda) ->
+      List.filter_map (function
+        | P.Bind b when (match b.value with P.Apply {combinator=("fetchWitness"|"persistentHash");_}->true|_->false) -> Some b.span
+        | P.Require {condition=P.Equal _;span;_} -> Some span
+        | _ -> None) l.statements) protected in
+    let spans = List.map (fun (d : P.top_declaration) -> d.span) private_declarations
+      @ privacy_statements in
+    let offset line column =
+      let at = ref 0 and current_line = ref 1 in
+      while !current_line < line && !at < String.length source do
+        if source.[!at] = '\n' then incr current_line;
+        incr at
+      done;
+      min (String.length source) (!at + max 0 column)
+    in
+    let bytes = Bytes.of_string source in
+    List.iter (fun (span : P.span) ->
+      let first = offset span.line_start span.col_start
+      and last = offset span.line_end span.col_end in
+      let last = if last < String.length source && source.[last]=';' then last+1 else last in
+      for i = first to min (Bytes.length bytes) last - 1 do
+        if Bytes.get bytes i <> '\n' then Bytes.set bytes i ' '
+      done) spans;
+    Bytes.to_string bytes
+  in
+  match P.parse ~filename source with
+  | Error (d :: _) -> error d.span d.code d.message
+  | Error [] -> Error []
+  | Ok program ->
+    try
+      let domains = List.filter (fun (d : P.top_declaration) -> d.combinator="bytes10") program.declarations in
+      let callbacks = List.filter (fun (d : P.top_declaration) -> d.combinator="witnessCallback32") program.declarations in
+      let private_lambdas = List.filter (fun (l : P.lambda) ->
+        List.exists (function P.Bind b ->
+          (match b.value with P.Apply {combinator=("fetchWitness"|"persistentHash");_}->true|_->false)
+          | _ -> false) l.statements) program.lambdas in
+      let domain = match domains with [d] -> d | d::_ -> fail d.span "KARDA-C7-DOMAIN" "Exactly one fixed domain is admitted" | [] -> fail program.span "KARDA-C7-DOMAIN" "Missing fixed domain" in
+      let callback = match callbacks with [d] -> d | d::_ -> fail d.span "KARDA-C7-CALLBACK" "Exactly one witness callback is admitted" | [] -> fail program.span "KARDA-C7-CALLBACK" "Missing witness callback" in
+      let guarded = match private_lambdas with [l] -> l | l::_ -> fail l.span "KARDA-C7-ENTRY" "Exactly one guarded transfer entry is admitted" | [] -> fail program.span "KARDA-C7-ENTRY" "Missing guarded transfer entry" in
+      if List.length program.declarations <> 2 + List.length (List.filter (fun (d : P.top_declaration) -> List.mem d.combinator ["ledgerMap";"mapEntry"]) program.declarations) then
+        fail program.span "KARDA-C7-DECLARATION" "Only two privacy declarations, map cells and map entries are admitted";
+      (match domain.module_name, domain.args with
+       | "MidnightV1", [P.String ("bboard:pk:", _)] -> ()
+       | _ -> fail domain.span "KARDA-C7-DOMAIN" "Domain is MidnightV1.bytes10[\"bboard:pk:\"]");
+      if callback.module_name <> "MidnightV1" || callback.args <> [] then
+        fail callback.span "KARDA-C7-CALLBACK" "Callback is MidnightV1.witnessCallback32[]";
+      let fetch, hash, owner_guard, same_key, debit, credit = match guarded.statements with
+        | [P.Bind {name=fn;value=fv;span=fs;_}; P.Bind {name=hn;value=hv;span=hs;_};
+           P.Require {condition=oc;code=ocd;span=os;_}; P.Require {condition=sc;span=ss;_};
+           P.Bind {name=dn;value=dv;span=ds;_}; P.Bind {name=cn;value=cv;span=cs;_}] ->
+            (fn,(),fv,fs),(hn,(),hv,hs),(oc,ocd,os),Some (sc,ss),(dn,dv,ds),(cn,cv,cs)
+        | [P.Bind {name=fn;value=fv;span=fs;_}; P.Bind {name=hn;value=hv;span=hs;_};
+           P.Require {condition=oc;code=ocd;span=os;_}; P.Bind {name=dn;value=dv;span=ds;_}; P.Bind {name=cn;value=cv;span=cs;_}] ->
+            (fn,(),fv,fs),(hn,(),hv,hs),(oc,ocd,os),None,(dn,dv,ds),(cn,cv,cs)
+        | _ -> fail guarded.span "KARDA-C7-SHAPE" "Transfer order is witness, hash, owner guard, ordered debit and credit, target read" in
+      let fetch_name,_,fetch_value,fetch_span = fetch in
+      let hash_name,_,hash_value,hash_span = hash in
+      let fetch_combinator,fetch_args = module_name fetch_span fetch_value in
+      let hash_combinator,hash_args = module_name hash_span hash_value in
+      (match fetch_combinator, fetch_args with
+       | "fetchWitness", [P.Backtick (name, _)] when name=callback.name -> ()
+       | _ -> fail fetch_span "KARDA-C7-WITNESS" "Witness fetch must use the declared callback");
+      (match hash_combinator, hash_args with
+       | "persistentHash", [P.Backtick (name, _); P.Name (secret, _)]
+         when name=domain.name && secret=fetch_name -> ()
+       | _ -> fail hash_span "KARDA-C7-HASH" "Hash must use the fixed domain and fetched witness");
+      let source_name, target_name, amount_name = match guarded.parameters, same_key with
+        | [(s,_);(t,_);(a,_)], Some _ -> s,Some t,a
+        | [(s,_);(a,_)], None -> s,None,a
+        | _ -> fail guarded.span "KARDA-C7-ARITY" "Transfer takes either source, target and amount or shared key and amount" in
+      let owner_condition,owner_code,owner_span=owner_guard in
+      (match owner_condition with
+       | P.Equal (P.Name (derived,_),P.Name (source,_),_) when derived=hash_name && source=source_name -> ()
+       | _ -> fail owner_span "KARDA-C7-OWNER-GUARD" "Owner guard compares the derived key with the source key");
+      (match same_key,target_name with
+       | Some (same_condition,same_span),Some target -> (match same_condition with
+         | P.Not_equal (P.Name (source,_),P.Name (actual,_),_) when source=source_name && actual=target -> ()
+         | _ -> fail same_span "KARDA-C7-KEY-GUARD" "Transfer rejects equal source and target keys")
+       | None,None -> ()
+       | _ -> fail guarded.span "KARDA-C7-KEY-GUARD" "Distinct-key guard is required only for same-cell transfer");
+      let check_action (_name,value,span) expected key = match value with
+        | P.Apply a when a.module_name="MidnightV1" && a.combinator=expected ->
+            (match a.args with
+             | [P.Backtick _; P.Name (actual_key,_); P.Name (amount,_)]
+               when actual_key=key && amount=amount_name -> ()
+             | _ -> fail span "KARDA-C7-ACTION" "Both transfer actions use their public keys and shared amount")
+        | _ -> fail span "KARDA-C7-ACTION" ("Expected "^expected) in
+      check_action debit "disclosedDebit" source_name;
+      check_action credit "disclosedCredit" (Option.value target_name ~default:source_name);
+      let masked = masked_source program in
+      let map_checked = match check_source ~filename ~source:masked with
+        | Ok checked -> checked
+        | Error (d::_) -> fail program.span d.CI.code d.CI.message
+        | Error [] -> fail program.span "KARDA-C7-MAP" "Masked map source was refused" in
+      let map = MI.contract map_checked in
+      let map_entry_decls = List.filter (fun (d : P.top_declaration) -> d.combinator="mapEntry") program.declarations in
+      let map_entry_name,entry_symbol = match List.filter_map (fun (d : P.top_declaration) ->
+        match d.args with
+        | [P.Backtick (symbol,_); P.Name (lambda,_); _] when lambda=guarded.name -> Some (d.name,symbol)
+        | _ -> None) map_entry_decls with
+        | [resolved] -> resolved
+        | _::_ -> fail guarded.span "KARDA-C7-MAP-ENTRY" "Guarded lambda must resolve from one mapEntry declaration"
+        | [] -> fail guarded.span "KARDA-C7-MAP-ENTRY" "Guarded lambda has no mapEntry declaration" in
+      let export_count = List.length (List.filter (fun (e : P.export_decl) -> e.entry_name=map_entry_name && e.symbol=entry_symbol) program.exports) in
+      if export_count<>1 then fail guarded.span "KARDA-C7-MAP-ENTRY" "Guarded mapEntry symbol must have one matching export";
+      let entry = match List.find_opt (fun (e : MI.entry) -> e.MI.name=entry_symbol) map.entries with
+        | Some e -> e | None -> fail guarded.span "KARDA-C7-MAP-ENTRY" "Guarded transfer needs its exported map entry" in
+      (match entry.effects with
+       | [MI.Transfer_disclosed _; MI.Return_uint64 _]
+       | [MI.Cross_cell_transfer_disclosed _; MI.Return_uint64 _] -> ()
+       | _ -> fail guarded.span "KARDA-C7-MAP-EFFECT" "Guarded source must lower to one atomic transfer and target read");
+      if List.exists (fun (l : P.lambda) -> l.name<>guarded.name && List.exists (function P.Require _ -> true | P.Bind b ->
+        (match b.value with P.Apply {combinator=("fetchWitness"|"persistentHash");_}->true|_->false)) l.statements) program.lambdas then
+        fail program.span "KARDA-C7-EXTRA-PRIVACY" "Privacy operations belong only to the transfer entry";
+      let key_map_id = match entry.arguments with id::_ -> id | [] -> fail guarded.span "KARDA-C7-KEY" "Transfer source key is missing" in
+      let key_map = match List.find_opt (fun (d : MI.declaration) -> d.MI.id=key_map_id) map.declarations with
+        | Some d -> d | None -> fail guarded.span "KARDA-C7-KEY" "Transfer source key declaration is missing" in
+      let max_ordinal = List.fold_left (fun n (d : MI.declaration) -> max n d.MI.id.MI.ordinal) (-1) map.declarations in
+      let max_ordinal = List.fold_left (fun n (e : MI.entry) -> max n e.MI.id.MI.ordinal) max_ordinal map.entries in
+      let id n : PI.declaration_id = {frontend="karda";ordinal=max_ordinal+n} in
+      let domain_id=id 1 and witness_id=id 2 and derived_id=id 3 and guard_id=id 4 in
+      let bytes width = PI.Bytes {width;policy=PI.Exact} in
+      let key_span = {PI.filename=key_map.MI.span.filename;line_start=key_map.MI.span.line_start;
+        col_start=key_map.MI.span.col_start;line_end=key_map.MI.span.line_end;col_end=key_map.MI.span.col_end} in
+      let key_decl : PI.declaration = {id={frontend=key_map.id.frontend;ordinal=key_map.id.ordinal};name=key_map.name;
+        value_type=bytes 32;storage=PI.Public_argument;initial_value=PI.Absent;span=key_span} in
+      let declarations : PI.declaration list = [
+        {id=domain_id;name=domain.name;value_type=bytes 10;storage=PI.Local;initial_value=PI.Bytes_lit "bboard:pk:";span=pspan domain.span};
+        {id=witness_id;name=fetch_name;value_type=bytes 32;storage=PI.Witness;initial_value=PI.Absent;span=pspan fetch_span};
+        {id=derived_id;name=hash_name;value_type=bytes 32;storage=PI.Local;initial_value=PI.Absent;span=pspan hash_span};
+        key_decl] in
+      let reference id span = PI.Reference(id,pspan span) in
+      let contract_name = try Filename.chop_extension(Filename.basename filename) with _ -> Filename.basename filename in
+      let privacy : PI.contract = {frontend="karda";name=contract_name;target=PI.Midnight_zkir_v1;declarations;
+        entries=[{id=guard_id;name=entry.name;arguments=[{frontend=key_map.id.frontend;ordinal=key_map.id.ordinal}];result_type=PI.Unit;span=pspan guarded.span;effects=[
+          PI.Fetch_witness {callback="GET-LOCAL-WITNESS";target=witness_id;span=pspan fetch_span};
+          PI.Assign_local {target=derived_id;value=PI.Hash {args=[reference domain_id domain.span;reference witness_id fetch_span];span=pspan hash_span};span=pspan hash_span};
+          PI.If {condition=PI.Not(PI.Equal(reference derived_id owner_span,reference {frontend=key_map.id.frontend;ordinal=key_map.id.ordinal} owner_span,pspan owner_span),pspan owner_span);
+            then_body=[PI.Reject{code=owner_code;message="Map key does not match the private account";span=pspan owner_span}];else_body=[];span=pspan owner_span}
+        ]}];span=pspan program.span} in
+      (match MPI.check {privacy;map} with
+       | Ok checked -> Ok checked
+       | Error ds -> Error(List.map(fun(d:MPI.diagnostic)->{CI.code=d.code;message=d.message;span={CI.filename=d.span.PI.filename;line_start=d.span.PI.line_start;col_start=d.span.PI.col_start;line_end=d.span.PI.line_end;col_end=d.span.PI.col_end}})ds))
+    with Refusal (span,code,message) -> error span code message
+
+let check_composition_source ~filename ~source =
+  let guarded_transfer = match Midnight_privacy_syntax.parse ~filename source with
+    | Ok program -> List.exists (fun (l : Midnight_privacy_syntax.lambda) ->
+        let has_witness = List.exists (function Midnight_privacy_syntax.Bind b ->
+          (match b.value with Midnight_privacy_syntax.Apply {combinator="fetchWitness";_}->true|_->false)
+          | _ -> false) l.statements in
+        let has_transfer = List.exists (function Midnight_privacy_syntax.Bind b ->
+          (match b.value with Midnight_privacy_syntax.Apply {combinator="disclosedCredit";_}->true|_->false)
+          | _ -> false) l.statements in
+        has_witness && has_transfer) program.lambdas
+    | Error _ -> false in
+  if guarded_transfer then check_guarded_transfer_source ~filename ~source
+  else check_c3_composition_source ~filename ~source

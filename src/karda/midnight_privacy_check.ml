@@ -7,7 +7,9 @@ type result =
   | Invalid of P.diagnostic list
   | Checked of P.checked
 
-let claims_source = S.claims_source
+let claims_source ~filename ~source =
+  S.claims_source ~filename ~source
+  && not (Midnight_vector_syntax.claims_source ~filename ~source)
 
 let convert_span (span : S.span) : P.span =
   { filename = span.filename; line_start = span.line_start;
@@ -151,6 +153,7 @@ let check (program : S.program) =
       | S.Bool (_, span) | S.Int (_, span) | S.String (_, span)
       | S.Backtick (_, span) | S.Name (_, span) | S.And (_, _, span)
       | S.Or (_, _, span) | S.Equal (_, _, span) | S.Not_equal (_, _, span)
+      | S.Index (_, _, span)
       | S.Apply { span; _ } -> span
     in
     let check_module module_name span =
@@ -602,6 +605,10 @@ let check (program : S.program) =
                       | S.Not_equal (left, right, span) ->
                           let span = convert_span span in
                           P.Not (P.Equal (to_expression left, to_expression right, span), span)
+                      | S.Index (_, _, span) ->
+                          fail_entry span "KARDA-MIDNIGHT-PRIVACY-VECTOR"
+                            "Array indexing is supported only by the bounded-vector frontend";
+                          P.Bool_lit (false, convert_span span)
                       | S.Apply { span; combinator; _ } ->
                           fail_entry span "KARDA-MIDNIGHT-NESTED"
                             ("Combinator " ^ combinator

@@ -15,6 +15,21 @@ let claims_source ~filename ~source =
   match Syntax.lex_tokens ~filename source with
   | Error _ -> false
   | Ok tokens ->
+      let has_vector =
+        let rec scan = function
+          | { Syntax.kind = Syntax.Neck; _ }
+            :: { Syntax.kind = Syntax.Ident "argument"; _ }
+            :: { Syntax.kind = Syntax.Left_paren; _ } :: rest ->
+              let rec in_directive = function
+                | { Syntax.kind = Syntax.Dot; _ } :: tail -> scan tail
+                | { Syntax.kind = Syntax.Ident "vector"; _ } :: _ -> true
+                | _ :: tail -> in_directive tail
+                | [] -> false
+              in in_directive rest
+          | _ :: rest -> scan rest
+          | [] -> false
+        in scan tokens
+      in
       let rec scan at_statement_start saw_privacy = function
         | [] -> saw_privacy
         | token :: rest ->
@@ -33,7 +48,7 @@ let claims_source ~filename ~source =
          write is never a route marker; every C1/C2/C4/C5 source continues to
          enter the map checker through read_after_success. *)
       let has_privacy = scan true false tokens in
-      if has_privacy then false
+      if has_privacy || has_vector then false
       else
         let rec has_map_read at_statement_start = function
           | [] -> false

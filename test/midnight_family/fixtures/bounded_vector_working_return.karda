@@ -1,0 +1,34 @@
+imports:`MidnightV1;
+
+counter:MidnightV1.ledgerUint64[`counter;0];
+setFirstEntry:MidnightV1.vectorEntry[`setFirst;setFirst;MidnightV1.params[MidnightV1.publicUint64Vector[`values;2]]];
+setSecondEntry:MidnightV1.vectorEntry[`setSecond;setSecond;MidnightV1.params[MidnightV1.publicUint64Vector[`values;2]]];
+setFirstDirectEntry:MidnightV1.vectorEntry[`setFirstDirectReturn;setFirstDirect;MidnightV1.params[MidnightV1.publicUint64Vector[`values;2]]];
+setFirstLedgerEntry:MidnightV1.vectorEntry[`setFirstReturnLedger;setFirstLedger;MidnightV1.params[MidnightV1.publicUint64Vector[`values;2]]];
+readCounterEntry:MidnightV1.vectorEntry[`readCounter;readCounter;MidnightV1.params[]];
+
+setFirst:{[values]
+  selected:values[0];
+  writeAction:MidnightV1.write[`counter;selected];
+  selected
+};
+setSecond:{[values]
+  selected:values[1];
+  writeAction:MidnightV1.write[`counter;selected];
+  selected
+};
+setFirstDirect:{[values]
+  writeAction:MidnightV1.write[`counter;values[0]];
+  values[0]
+};
+setFirstLedger:{[values]
+  writeAction:MidnightV1.write[`counter;values[0]];
+  MidnightV1.ledgerRead[`counter]
+};
+readCounter:{[] MidnightV1.ledgerRead[`counter]};
+
+MidnightV1.export[`setFirst;setFirstEntry];
+MidnightV1.export[`setSecond;setSecondEntry];
+MidnightV1.export[`setFirstDirectReturn;setFirstDirectEntry];
+MidnightV1.export[`setFirstReturnLedger;setFirstLedgerEntry];
+MidnightV1.export[`readCounter;readCounterEntry];

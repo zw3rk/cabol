@@ -16,6 +16,7 @@ type expression =
   | Or of expression * expression * span
   | Equal of expression * expression * span
   | Not_equal of expression * expression * span
+  | Index of expression * expression * span
   | Apply of { module_name : string; combinator : string;
                args : expression list; span : span }
 
@@ -101,7 +102,18 @@ let claims_source ~filename:_ ~source =
       let saw_midnight = List.exists (function
         | { Locked_lex.tok = Locked_lex.TSym "MidnightV1"; _ } -> true
         | _ -> false) tokens in
+      let bounded_vector =
+        let rec scan = function
+          | { Locked_lex.tok = Locked_lex.TIdent "MidnightV1"; _ }
+            :: { Locked_lex.tok = Locked_lex.TDot; _ }
+            :: { Locked_lex.tok = Locked_lex.TIdent "vectorEntry"; _ }
+            :: { Locked_lex.tok = Locked_lex.TLbrack; _ } :: _ -> true
+          | _ :: rest -> scan rest
+          | [] -> false
+        in scan tokens
+      in
       if not (has_import && saw_midnight) then false
+      else if bounded_vector then false
       else
         (* A privacy combinator identifier anywhere in the token stream.
            The Boolean [booleanTransition]/[write] form has none of these,
@@ -161,6 +173,7 @@ let parse ~filename source =
         | Bool (_, span) | Int (_, span) | String (_, span)
         | Backtick (_, span) | Name (_, span) | And (_, _, span)
         | Or (_, _, span) | Equal (_, _, span) | Not_equal (_, _, span)
+        | Index (_, _, span)
         | Apply { span; _ } -> span
       in
       let rec parse_expression () = parse_or ()
@@ -199,18 +212,25 @@ let parse ~filename source =
             else Not_equal (left, right, span)
         | _ -> left
       and parse_application () =
-        match current () with
-        | Some ({ tok = Locked_lex.TIdent module_name; _ } as first)
-          when peek2 () = Some Locked_lex.TDot ->
+        let base = match current () with
+          | Some ({ tok = Locked_lex.TIdent module_name; _ } as first)
+            when peek2 () = Some Locked_lex.TDot ->
+              ignore (take ());
+              ignore (expect Locked_lex.TDot "`:` after module name");
+              let combinator, _ = ident () in
+              ignore (expect Locked_lex.TLbrack "`[` before combinator arguments");
+              let args = parse_arg_list () in
+              let close = expect Locked_lex.TRbrack "`]` after combinator arguments" in
+              Apply { module_name; combinator; args;
+                      span = span_of_range (token_span first) (token_span close) }
+          | _ -> parse_primary () in
+        match base, current () with
+        | Name _, Some { tok = Locked_lex.TLbrack; _ } ->
             ignore (take ());
-            ignore (expect Locked_lex.TDot "`:` after module name");
-            let combinator, _ = ident () in
-            ignore (expect Locked_lex.TLbrack "`[` before combinator arguments");
-            let args = parse_arg_list () in
-            let close = expect Locked_lex.TRbrack "`]` after combinator arguments" in
-            Apply { module_name; combinator; args;
-                    span = span_of_range (token_span first) (token_span close) }
-        | _ -> parse_primary ()
+            let selected = parse_expression () in
+            let close = expect Locked_lex.TRbrack "`]` after array index" in
+            Index (base, selected, span_of_range (expression_span base) (token_span close))
+        | _ -> base
       and parse_arg_list () =
         match peek () with
         | Some Locked_lex.TRbrack -> []
@@ -254,6 +274,7 @@ let parse ~filename source =
         | Or (left, right, _) -> Or (left, right, span)
         | Equal (left, right, _) -> Equal (left, right, span)
         | Not_equal (left, right, _) -> Not_equal (left, right, span)
+        | Index (base, selected, _) -> Index (base, selected, span)
         | Apply record -> Apply { record with span }
       in
       let parse_require () =
@@ -278,10 +299,6 @@ let parse ~filename source =
             ignore (take ());
             ignore (expect Locked_lex.TColon "`:` after binding name");
             let value = parse_expression () in
-            (match value with
-             | Apply _ -> ()
-             | _ -> failure (expression_span value)
-                        "A lambda binding must apply a MidnightV1 combinator");
             Bind { name; name_span = token_span name_token; value;
                    span = span_of_range (token_span name_token) (expression_span value) }
         | _ -> failure (current_span ())
@@ -370,11 +387,9 @@ let parse ~filename source =
               end
           | Some token, _ -> failure (token_span token)
               "Expected a declaration, lambda, or MidnightV1.export"
-        (* A lambda whose trailing application is the tail: the body loop
-           must not consume the final application as a binding. The
-           [at_tail_application] lookahead stops the body before the last
-           application when it runs to the closing brace with no
-           statement separator. *)
+        (* A lambda's last expression is its tail. The body loop uses this
+           balanced-token lookahead to leave that expression for the normal
+           parser, including scalar names and fixed vector indexing. *)
         and parse_lambda_body () =
           let name, first = ident () in
           let name_span = token_span first in
@@ -397,21 +412,19 @@ let parse ~filename source =
           ignore (expect Locked_lex.TRbrack "`]` after lambda parameters");
           let statements = ref [] in
           (* True when the remaining tokens up to the matching `}` form
-             exactly one application (the tail). *)
-          let at_tail_application () =
+             one tail expression. A name followed by `:` starts a binding,
+             and `require` starts a guard statement. *)
+          let at_tail_expression () =
             let depth_brack = ref 0 in
             let depth_brace = ref 0 in
             let depth_paren = ref 0 in
             let j = ref !index in
             let result = ref false in
             let stop = ref false in
-            (* A tail application starts [Module . name []; scan it. *)
-            (match (!index < Array.length tokens
-                    && (match tokens.(!index).Locked_lex.tok with
-                        | Locked_lex.TIdent _ -> true | _ -> false),
-                    !index + 1 < Array.length tokens
-                    && tokens.(!index + 1).Locked_lex.tok = Locked_lex.TDot) with
-             | true, true -> ()
+            (match current (), peek2 () with
+             | Some {Locked_lex.tok=Locked_lex.TIdent "require";_}, _ -> stop := true
+             | Some {Locked_lex.tok=Locked_lex.TIdent _;_}, Some Locked_lex.TColon -> stop := true
+             | Some ({Locked_lex.tok=(Locked_lex.TIdent _ | Locked_lex.TSym _ | Locked_lex.TInt _);_}), _ -> ()
              | _ -> stop := true);
             while not !stop && !j < Array.length tokens do
               (match tokens.(!j).Locked_lex.tok with
@@ -429,15 +442,14 @@ let parse ~filename source =
                | Locked_lex.TRParen ->
                    if !depth_paren > 0 then decr depth_paren else stop := true
                | Locked_lex.TSemi ->
-                   if !depth_brack = 0 && !depth_brace = 0 && !depth_paren = 0 then
-                     stop := true
+                   if !depth_brack = 0 && !depth_brace = 0 && !depth_paren = 0 then stop := true
                | _ -> ());
               if not !stop then incr j
             done;
             !result
           in
           let rec body () =
-            if at_tail_application () then ()
+            if at_tail_expression () then ()
             else
               match peek () with
               | Some Locked_lex.TRbrace ->
@@ -459,7 +471,7 @@ let parse ~filename source =
           body ();
           let tail = parse_expression () in
           (match tail with
-           | Apply _ -> ()
+           | Apply _ | Name _ | Index _ -> ()
            | _ -> failure (expression_span tail)
                     "The lambda tail must apply a MidnightV1 sequencing combinator");
           let close = expect Locked_lex.TRbrace "`}` after lambda body" in
