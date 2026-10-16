@@ -34,7 +34,9 @@ let compile ?(pretty=false) filename source =
     source_map_locs=Some {loc_map=decl_locs; use_locs=[]; use_site_names=[];
                          output_file=filename ^ ".uplc"};
   } in
-  let config = {(B.Backend_config.default ()) with pretty; emit_source_map=true} in
+  (* Ruling 25: authored-use provenance pins the O1 lowering. *)
+  let config = {(B.Backend_config.default ()) with pretty; emit_source_map=true;
+    optimization=Cabol_common.Optimization_level.O1} in
   let outcome = B.Compile.compile_from_cps config input in
   match outcome.artifacts with
   | None -> assert_failure (String.concat "\n" (List.map B.Diagnostic.to_string outcome.diagnostics))

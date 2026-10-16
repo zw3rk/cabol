@@ -20,6 +20,7 @@ module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Arts = Cabol_backend.Backend_artifacts
 module Source_map = Cabol_backend.Source_map_v3
+module Opt = Cabol_common.Optimization_level
 
 let resolve ?(extra = []) name fallback =
   match Sys.getenv_opt name with
@@ -57,10 +58,10 @@ let read_file path = In_channel.with_open_bin path In_channel.input_all
 
 (* Compile through the shipped public entry point only; the test never
    reimplements lowering. *)
-let compile_public ~filename source =
+let compile_public_with ?requested_optimization ~filename source =
   let outcome =
-    Canonical.compile_source_for_output ~output_file:"/tmp/b05-source.uplc"
-      ~filename source
+    Canonical.compile_source_for_output_with ?requested_optimization
+      ~output_file:"/tmp/b05-source.uplc" ~filename source
   in
   let diagnostics =
     String.concat "; "
@@ -71,6 +72,14 @@ let compile_public ~filename source =
   match outcome.Compile.artifacts with
   | None -> assert_failure "public compile produced no artifact"
   | Some artifacts -> artifacts
+
+let compile_public ~filename source =
+  compile_public_with ~filename source
+
+(* Ruling 25: coordinate fidelity pins the O1 lowering; UPLC identity
+   pins stay on the O3 default. *)
+let compile_public_o1 ~filename source =
+  compile_public_with ~requested_optimization:Opt.O1 ~filename source
 
 let decode_of (artifacts : Arts.t) =
   match artifacts.Arts.source_map_v3 with
@@ -127,7 +136,7 @@ let assert_uplc_identity label (artifacts : Arts.t) pretty_sha compact_sha =
    17 REQUIRE Paid >= MinimumPaid                           [col 17] *)
 let test_claim_parameter_truth _ =
   let filename = claim_path in
-  let artifacts = compile_public ~filename (read_file filename) in
+  let artifacts = compile_public_o1 ~filename (read_file filename) in
   let decoded = decode_of artifacts in
   (* Beneficiary: binder at its declaration, then the paid-to predicate use
      (the shared paid walk references the credential twice), then the signer
@@ -211,7 +220,7 @@ let control_source =
 
 let test_control_moves_coordinates _ =
   let filename = "claim-control.abas" in
-  let control_artifacts = compile_public ~filename control_source in
+  let control_artifacts = compile_public_o1 ~filename control_source in
   let decoded = decode_of control_artifacts in
   assert_coordinates "control" "adabasic_parameter_0"
     [ (5, 1); (10, 30); (10, 30); (16, 31) ]
@@ -224,7 +233,7 @@ let test_control_moves_coordinates _ =
     decoded;
   assert_exact_filename "adabasic_parameter_0" filename decoded;
   (* Moving coordinates must not move semantics: identical UPLC text. *)
-  let base_artifacts = compile_public ~filename:claim_path (read_file claim_path) in
+  let base_artifacts = compile_public_o1 ~filename:claim_path (read_file claim_path) in
   assert_equal ~msg:"control pretty UPLC unchanged"
     base_artifacts.Arts.uplc_text control_artifacts.Arts.uplc_text;
   assert_equal ~msg:"control compact UPLC unchanged"
