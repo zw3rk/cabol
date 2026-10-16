@@ -233,7 +233,7 @@ def main() -> int:
                 raise RuntimeError(f'{label}: compiled capability mismatch')
             provenance = abi.get('frontendProvenance', {})
             vector_frontends = {'adabasic': 'AdaBasic', 'pascard': 'PasCard',
-                                'karda': 'Karda', 'cardalog': 'CardaLog'}
+                                'karda': 'karda', 'cardalog': 'cardalog'}
             if case == 'c6' and language != 'cabol':
                 provenance_ok = (provenance.get('format') == 'cabol-midnight-bounded-vector-provenance'
                                  and provenance.get('version') == 1
