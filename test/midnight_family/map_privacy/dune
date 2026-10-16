@@ -15,3 +15,9 @@
  (libraries cabol.midnight cabol.parser cabol.validation yojson unix)
  (deps ../fixtures/map_cross_cell_transfer.cabol)
  (action (chdir %{workspace_root} (run %{test}))))
+
+(test
+ (name test_guarded_transfer)
+ (libraries cabol.midnight cabol.parser cabol.validation yojson unix)
+ (deps ../fixtures/map_private_transfer.cabol ../fixtures/map_private_cross_cell_transfer.cabol)
+ (action (chdir %{workspace_root} (run %{test}))))

@@ -6,6 +6,8 @@ let rmw_capability_id = "c2-map-rmw-bytes32-uint64-v1"
 let guarded_rmw_capability_id = "c3-map-guarded-rmw-bytes32-uint64-v1"
 let transfer_capability_id = "c4-map-transfer-bytes32-uint64-v1"
 let cross_cell_transfer_capability_id = "c5-map-cross-cell-transfer-bytes32-uint64-v1"
+let guarded_transfer_capability_id = "c7-map-guarded-transfer-bytes32-uint64-v1"
+let guarded_cross_cell_transfer_capability_id = "c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1"
 let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
 let enrolled_map_key = "Bytes<32>"
 let enrolled_map_value = "Uint<64>"
@@ -191,7 +193,8 @@ let classify_circuit ~cell_index ~exec_table ~map_desc_id ~uint64_desc ~circuit 
   List.iter
     (fun (_, t, _, _) ->
       if not (List.mem t [ enrolled_map_key; enrolled_map_value; enrolled_map_compact ])
-      then fail "Circuit wire width is outside the promoted subset")
+      then fail (Printf.sprintf "Circuit %s wire type %s is outside the promoted subset"
+        (ss "compactName" circuit) t))
     wtable;
   let return_type = ss "returnType" circuit in
   if return_type <> enrolled_map_value then fail "Promoted map circuits return the read value";
@@ -750,7 +753,8 @@ let classify_cross_cell_transfer ~exec_table ~map_desc_id ~uint64_desc ~circuit 
    arithmetic and map-state check on the suffix. Projecting the suffix is safe
    only after the prefix and its transcript event have been checked: no prefix
    wire except the public inputs can serve as C2's key or amount. *)
-let classify_guarded_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
+let classify_guarded_rmw_circuit ?(transfer = false) ?(cross_cell = false)
+    ~exec_table ~map_desc_id ~uint64_desc ~circuit () =
   let body = ls "body" circuit in
   let first_read =
     let rec find index = function
@@ -905,14 +909,19 @@ let classify_guarded_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit 
        | `Assoc fields -> `Assoc (("seq", `Int index) :: List.remove_assoc "seq" fields)
        | _ -> assert false) in
   let projected_wires = List.filter_map (fun (_, t, _, raw) ->
-    if List.mem t [enrolled_map_key; enrolled_map_value; enrolled_map_compact]
+    if List.mem t ([enrolled_map_key; enrolled_map_value; enrolled_map_compact]
+      @ if transfer && not cross_cell then ["Boolean"] else [])
     then Some raw else None) wires in
   let projected = `Assoc (
     ("body", `List suffix) :: ("wires", `List projected_wires) ::
     ("transcriptOrder", `List projected_transcript) ::
     List.remove_assoc "body" (List.remove_assoc "wires"
       (List.remove_assoc "transcriptOrder" (obj circuit)))) in
-  let shape = classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected in
+  let shape = if cross_cell then
+      classify_cross_cell_transfer ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected
+    else if transfer then
+      classify_transfer_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected
+    else classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected in
   "guarded-" ^ shape
 
 let narrow_capability ~abi ~exec =
@@ -995,7 +1004,7 @@ let narrow_guarded_rmw_capability ~abi ~exec =
       (ls "body" circuit) in
     let shape = if has_witness then (
       guarded := true;
-      classify_guarded_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit)
+      classify_guarded_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit ())
       else (
         let visible_wires = ls "wires" circuit |> List.filter (fun wire ->
           List.mem (ss "type" wire)
@@ -1083,6 +1092,64 @@ let narrow_cross_cell_transfer_capability ~abi ~exec =
     "circuits", `List rows;
   ]
 
+let narrow_guarded_transfer_capability ~count ~abi ~exec =
+  let cross_cell = count = 2 in
+  let exec_table = descriptor_table exec in
+  let map_desc_id = check_descriptors ~guarded:true ~transfer:true exec_table in
+  let uint64_desc =
+    match List.find_opt (fun (_, compact, _) -> compact = enrolled_map_value) exec_table with
+    | Some (id, _, _) -> id
+    | None -> fail "Guarded transfer value descriptor missing" in
+  check_cells ~count ~exec ~map_desc_id;
+  check_abi ~count ~guarded:true ~abi ();
+  let guarded = ref false and transfer = ref false in
+  let rows = List.map (fun circuit ->
+    let body = ls "body" circuit in
+    let helper_circuit =
+      let visible_wires = ls "wires" circuit |> List.filter (fun wire ->
+        List.mem (ss "type" wire)
+          [enrolled_map_key; enrolled_map_value; enrolled_map_compact]) in
+      `Assoc ( ("wires", `List visible_wires) :: List.remove_assoc "wires" (obj circuit)) in
+    let has_witness = List.exists (fun step -> ss "step" step = "witness") body in
+    let inserts = List.filter (fun step -> ss "step" step = "query-map-insert") body in
+    let shape = match List.length inserts, has_witness with
+      | 2, true ->
+          transfer := true; guarded := true;
+          classify_guarded_rmw_circuit ~transfer:true ~cross_cell
+            ~exec_table ~map_desc_id ~uint64_desc ~circuit ()
+      | 2, false ->
+          transfer := true;
+          if cross_cell then
+            classify_cross_cell_transfer ~exec_table ~map_desc_id ~uint64_desc ~circuit
+          else classify_transfer_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit
+      | _, true -> fail "A guarded transfer requires exactly two ordered map writes"
+      | (0 | 1), false when cross_cell ->
+          let queries = List.filter (fun step ->
+            List.mem (ss "step" step) ["query-map-read"; "query-map-insert"]) body in
+          let cell_index = match queries with
+            | first :: _ -> nn "cell" first
+            | [] -> fail "Cross-cell helper circuit has no map query" in
+          if not (List.mem cell_index [0; 1]) then fail "Cross-cell helper cell mismatch";
+          Printf.sprintf "cell%d-%s" cell_index
+            (classify_circuit ~cell_index ~exec_table ~map_desc_id ~uint64_desc
+              ~circuit:helper_circuit)
+      | (0 | 1), false ->
+          classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc
+            ~circuit:helper_circuit
+      | _ -> fail "Guarded transfer has too many map writes" in
+    `Assoc ["compactName", `String (ss "compactName" circuit);
+            "queryShape", `String shape]) (ls "circuits" exec) in
+  if not !guarded || not !transfer then
+    fail "Guarded transfer capability requires a guarded two-write entry";
+  `Assoc [
+    "id", `String (if cross_cell then guarded_cross_cell_transfer_capability_id
+      else guarded_transfer_capability_id);
+    (if cross_cell then "cells", `List [`Int 0; `Int 1] else "cell", `Int 0);
+    "keyWidth", `Int 32;
+    "valueWidth", `Int 8;
+    "circuits", `List rows;
+  ]
+
 let validate_for_product ~abi ~exec =
   match Direct_executor_template.validate ~abi ~exec with
   | Ok circuits -> Ok (circuits, None)
@@ -1100,7 +1167,11 @@ let validate_for_product ~abi ~exec =
         | Ok circuits -> Some (circuits, narrow_capability)
         | Error _ -> (match rmw_result with
           | Ok circuits -> Some (circuits,
-              if has_witness then narrow_guarded_rmw_capability
+              if has_witness && has_transfer then (
+                if List.length (ls "cells" exec) = 2 then
+                  narrow_guarded_transfer_capability ~count:2
+                else narrow_guarded_transfer_capability ~count:1)
+              else if has_witness then narrow_guarded_rmw_capability
               else if has_transfer then (
                 if List.length (ls "cells" exec) = 2 then
                   narrow_cross_cell_transfer_capability

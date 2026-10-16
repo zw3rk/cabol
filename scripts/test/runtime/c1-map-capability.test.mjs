@@ -13,6 +13,7 @@ import {
   MAP_CAPABILITY_ID,
   MAP_RMW_CAPABILITY_ID,
   MAP_GUARDED_RMW_CAPABILITY_ID,
+  MAP_GUARDED_TRANSFER_CAPABILITY_ID,
   assertManifestCapability,
   deriveMapCapability,
   mapReadsOptIn,
@@ -168,6 +169,130 @@ const rmwCircuit = (operation = 'add') => {
   ];
   return circuit;
 };
+
+const guardedTransferFixture = () => {
+  const abi = validAbi();
+  const source = { ...keyArg(), sourceName: 'SOURCE-KEY', compactName: 'source_key' };
+  const target = { ...keyArg(), sourceName: 'TARGET-KEY', compactName: 'target_key' };
+  const amount = { ...valArg(), sourceName: 'TRANSFER-AMOUNT', compactName: 'transfer_amount' };
+  abi.declarationAbi.entries.push({ sourceName: 'TRANSFER', compactName: 'gamma_transfer',
+    returnType: 'Uint<64>', publicArgs: [source, target, amount] });
+  abi.declarationAbi.witnessCallbacks = [{ sourceName: 'GET-LOCAL-WITNESS',
+    compactName: 'get_local_witness', arguments: [], returnType: 'Bytes<32>' }];
+  const exec = validExec();
+  exec.descriptors.splice(3, 0,
+    { id: 'd3', kind: 'bytes', compactType: 'Bytes<10>', length: 10 },
+    { id: 'd4', kind: 'boolean', compactType: 'Boolean' });
+  const wires = [
+    { id: 'wire-0001', type: 'Bytes<32>', role: 'public-input', constant: null, descriptor: 'd0' },
+    { id: 'wire-0002', type: 'Bytes<32>', role: 'public-input', constant: null, descriptor: 'd0' },
+    { id: 'wire-0003', type: 'Uint<64>', role: 'public-input', constant: null, descriptor: 'd1' },
+    { id: 'wire-0004', type: 'Map<Bytes<32>, Uint<64>>', role: 'ledger', constant: null, descriptor: 'd2' },
+    { id: 'wire-0005', type: 'Boolean', role: null, constant: null, descriptor: 'd4' },
+    { id: 'wire-0006', type: 'Map<Bytes<32>, Uint<64>>', role: null, constant: null, descriptor: 'd2' },
+    { id: 'wire-0007', type: 'Uint<64>', role: null, constant: null, descriptor: 'd1' },
+    { id: 'wire-0008', type: 'Map<Bytes<32>, Uint<64>>', role: null, constant: null, descriptor: 'd2' },
+    { id: 'wire-0009', type: 'Uint<64>', role: null, constant: null, descriptor: 'd1' },
+    { id: 'wire-0010', type: 'Uint<64>', role: null, constant: null, descriptor: 'd1' },
+    { id: 'wire-0011', type: 'Uint<64>', role: null, constant: null, descriptor: 'd1' },
+    { id: 'wire-0012', type: 'Map<Bytes<32>, Uint<64>>', role: null, constant: null, descriptor: 'd2' },
+    { id: 'wire-0013', type: 'Map<Bytes<32>, Uint<64>>', role: null, constant: null, descriptor: 'd2' },
+    { id: 'wire-0014', type: 'Uint<64>', role: null, constant: null, descriptor: 'd1' },
+    { id: 'wire-0015', type: 'Bytes<10>', role: 'constant', constant: { kind: 'bytes', hex: '62626f6172643a706b3a' }, descriptor: 'd3' },
+    { id: 'wire-0016', type: 'Bytes<32>', role: 'witness', constant: null, descriptor: 'd0' },
+    { id: 'wire-0017', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+    { id: 'wire-0018', type: 'Bytes<10>', role: null, constant: null, descriptor: 'd3' },
+    { id: 'wire-0019', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+    { id: 'wire-0020', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+    { id: 'wire-0021', type: 'Boolean', role: null, constant: null, descriptor: 'd4' },
+    { id: 'wire-0022', type: 'Boolean', role: null, constant: null, descriptor: 'd4' },
+    { id: 'wire-0019-copy', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+    { id: 'wire-0020-copy', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+    { id: 'wire-0012-post', type: 'Map<Bytes<32>, Uint<64>>', role: null, constant: null, descriptor: 'd2' },
+  ];
+  const prefix = [
+    { step: 'witness', target: 'GET-LOCAL-WITNESS', compactTarget: 'get_local_witness',
+      args: [], into: 'wire-0016', returnType: 'Bytes<32>', returnDescriptor: 'd0' },
+    { step: 'eval', into: 'wire-0017', expr: { kind: 'reference', wire: 'wire-0016' } },
+    { step: 'eval', into: 'wire-0018', expr: { kind: 'reference', wire: 'wire-0015' } },
+    { step: 'eval', into: 'wire-0019', expr: { kind: 'persistent-hash', inputs: [
+      { wire: 'wire-0018', descriptor: 'd3' }, { wire: 'wire-0017', descriptor: 'd0' }] } },
+    { step: 'assign', target: 'derived_key', targetWire: 'wire-0020',
+      valueWire: 'wire-0019', disclosure: false },
+    { step: 'eval', into: 'wire-0019-copy', expr: { kind: 'reference', wire: 'wire-0020' } },
+    { step: 'eval', into: 'wire-0020-copy', expr: { kind: 'reference', wire: 'wire-0001' } },
+    { step: 'eval', into: 'wire-0021', expr: { kind: 'binary-op', operatorKind: 'not-equal',
+      operator: '!=', left: { wire: 'wire-0019-copy' }, right: { wire: 'wire-0020-copy' } } },
+    { step: 'if', conditionWire: 'wire-0021', then: [
+      { step: 'fail', code: 'AUTH', reason: 'unauthorized' }], else: [] },
+  ];
+  // The transfer suffix keeps the second (equal-key) guard inside the same
+  // circuit, after ownership validation and before any map query.
+  const suffix = [
+    { step: 'eval', into: 'wire-0005', expr: { kind: 'binary-op', operatorKind: 'equal',
+      operator: '==', left: { wire: 'wire-0001' }, right: { wire: 'wire-0002' } } },
+    { step: 'if', conditionWire: 'wire-0005', then: [
+      { step: 'fail', code: 'SAME', reason: 'keys must differ' }], else: [] },
+    { step: 'eval', into: 'wire-0006', expr: { kind: 'reference', wire: 'wire-0004' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0001', into: 'wire-0007' },
+    { step: 'eval', into: 'wire-0008', expr: { kind: 'reference', wire: 'wire-0006' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0002', into: 'wire-0009' },
+    { step: 'eval', into: 'wire-0010', expr: { kind: 'binary-op', operatorKind: 'subtract',
+      operator: '-', left: { wire: 'wire-0007' }, right: { wire: 'wire-0003' } } },
+    { step: 'eval', into: 'wire-0011', expr: { kind: 'binary-op', operatorKind: 'add',
+      operator: '+', left: { wire: 'wire-0009' }, right: { wire: 'wire-0003' } } },
+    { step: 'eval', into: 'wire-0012', expr: { kind: 'reference', wire: 'wire-0008' } },
+    { step: 'query-map-insert', cell: 0, descriptor: 'd2', keyWire: 'wire-0001',
+      valueWire: 'wire-0010', mapWrite: { operation: 'subtract', sourceOperation: 'subtract',
+        operationSemantics: 'read-modify-write', readModifyWrite: true, readModifyOperator: '-' }, disclosure: true },
+    { step: 'eval', into: 'wire-0013', expr: { kind: 'reference', wire: 'wire-0012' } },
+    { step: 'query-map-insert', cell: 0, descriptor: 'd2', keyWire: 'wire-0002',
+      valueWire: 'wire-0011', mapWrite: { operation: 'add', sourceOperation: 'add',
+        operationSemantics: 'read-modify-write', readModifyWrite: true, readModifyOperator: '+' }, disclosure: true },
+    { step: 'eval', into: 'wire-0012-post', expr: { kind: 'reference', wire: 'wire-0013' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0002', into: 'wire-0014' },
+    { step: 'return', wire: 'wire-0014', returnType: 'Uint<64>', returnDescriptor: 'd1' },
+  ];
+  const body = [...prefix, ...suffix];
+  const queries = [
+    ['query-map-read', 0, 12], ['query-map-read', 0, 14],
+    ['query-map-insert', 0, 18], ['query-map-insert', 0, 20],
+    ['query-map-read', 0, 22],
+  ];
+  const transcriptOrder = [
+    ...[source, target, amount].map((arg, seq) => ({ seq, kind: 'input',
+      wire: ['wire-0001', 'wire-0002', 'wire-0003'][seq], descriptor: seq === 2 ? 'd1' : 'd0' })),
+    { seq: 3, kind: 'witness', compactTarget: 'get_local_witness', stepIndex: 'body[0]' },
+    ...queries.map(([kind, cell, index], offset) => ({ seq: 4 + offset, kind, cell,
+      stepIndex: `body[${index}]` })),
+    { seq: 9, kind: 'return', stepIndex: `body[${body.length - 1}]` },
+  ];
+  exec.circuits.push({ sourceName: 'TRANSFER', compactName: 'gamma_transfer',
+    returnType: 'Uint<64>', returnDescriptor: 'd1',
+    publicInputs: [
+      { name: source.sourceName, compactName: source.compactName, descriptor: 'd0', wire: 'wire-0001', order: 0 },
+      { name: target.sourceName, compactName: target.compactName, descriptor: 'd0', wire: 'wire-0002', order: 1 },
+      { name: amount.sourceName, compactName: amount.compactName, descriptor: 'd1', wire: 'wire-0003', order: 2 },
+    ], wires, body, transcriptOrder, status: 'ready', unavailable: null });
+  return { abi: { declarationAbi: abi.declarationAbi }, exec };
+};
+
+test('C7 derives guarded same-cell atomic transfer and binds the equal-key guard', () => {
+  const fixture = guardedTransferFixture();
+  assert.deepEqual(deriveMapCapability(fixture), {
+    id: MAP_GUARDED_TRANSFER_CAPABILITY_ID, cell: 0, keyWidth: 32, valueWidth: 8,
+    circuits: [
+      { compactName: 'alpha_write', queryShape: 'insert-present-read' },
+      { compactName: 'beta_read', queryShape: 'present-read' },
+      { compactName: 'gamma_transfer', queryShape: 'guarded-transfer-present-read' },
+    ],
+  });
+
+  const changed = guardedTransferFixture();
+  const transfer = changed.exec.circuits.find((circuit) => circuit.compactName === 'gamma_transfer');
+  transfer.body[9].expr.right.wire = 'wire-0001';
+  assert.throws(() => deriveMapCapability(changed), /guard|transfer|subset/i);
+});
 
 test('C2 derives only an actual checked read/compute/write/read graph', () => {
   for (const operation of ['add', 'subtract']) {

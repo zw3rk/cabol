@@ -57,8 +57,16 @@ function mapAbsenceContext(context) {
     context.capabilityId === 'c5-map-cross-cell-transfer-bytes32-uint64-v1' &&
     ['cell0-present-read', 'cell1-present-read',
       'cross-cell-transfer-present-read'].includes(context.queryShape);
-  return (c1 || c2 || c3 || c4 || c5) &&
-    (c5 ? (context.queryShape === 'cross-cell-transfer-present-read'
+  const c7 = context?.kind === 'c7-map-absence-read' &&
+    context.capabilityId === 'c7-map-guarded-transfer-bytes32-uint64-v1' &&
+    ['present-read', 'guarded-transfer-present-read'].includes(context.queryShape);
+  const c8 = context?.kind === 'c8-map-absence-read' &&
+    context.capabilityId === 'c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1' &&
+    ['guarded-cross-cell-transfer-present-read', 'cell0-present-read', 'cell1-present-read']
+      .includes(context.queryShape);
+  return (c1 || c2 || c3 || c4 || c5 || c7 || c8) &&
+    ((c5 || c8) ? (context.queryShape === 'cross-cell-transfer-present-read' ||
+      context.queryShape === 'guarded-cross-cell-transfer-present-read'
       ? JSON.stringify(context.cells) === '[0,1]'
       : [0, 1].includes(context.cell)) : context.cell === 0) &&
     context.keyWidth === 32 && context.valueWidth === 8 &&

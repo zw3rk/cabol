@@ -12422,13 +12422,15 @@ let map_read_modify_binding_blockers circuit queries =
     || same_expression_wire [] left right
   in
   let read_at index =
-    match List.nth_opt queries index with
+    let map_queries = List.filter (function Q_witness _ -> false | _ -> true) queries in
+    match List.nth_opt map_queries index with
     | Some (Q_map_read read) ->
         Some (read.cell, read.key_wire_id, read.output_wire_id, read.value_type)
     | _ -> None
   in
   let transfer_sequence_is_bound () =
-    match queries with
+    let map_queries = List.filter (function Q_witness _ -> false | _ -> true) queries in
+    match map_queries with
     | [ Q_map_read source_old; Q_map_read target_old;
         Q_map_insert source_write; Q_map_insert target_write;
         Q_map_read target_fresh ] ->

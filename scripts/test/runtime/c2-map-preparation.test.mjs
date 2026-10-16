@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapAbsencePreparationContext } from '../../../runtime/midnight/call.mjs';
 import { MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID,
-  MAP_GUARDED_RMW_CAPABILITY_ID } from '../../../runtime/midnight/map-capability.mjs';
+  MAP_GUARDED_RMW_CAPABILITY_ID, MAP_GUARDED_TRANSFER_CAPABILITY_ID,
+  MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID } from '../../../runtime/midnight/map-capability.mjs';
 
 const entry = { compactName: 'credit' };
 const ledger = { storage: 'ledger', compactType: 'Map<Bytes<32>, Uint<64>>',
@@ -45,4 +46,38 @@ test('C3 preparation context binds only a selected guarded update or read', () =
   for (const shape of ['insert-present-read', 'credit-present-read', 'unknown']) {
     assert.equal(mapAbsencePreparationContext({ loaded: loaded(MAP_GUARDED_RMW_CAPABILITY_ID, shape), entry }), null);
   }
+});
+
+test('guarded C4 and C5 preparation contexts preserve their transfer identities', () => {
+  const c7 = loaded(MAP_GUARDED_TRANSFER_CAPABILITY_ID, 'guarded-transfer-present-read');
+  assert.deepEqual(mapAbsencePreparationContext({ loaded: c7, entry }), {
+    kind: 'c7-map-absence-read', capabilityId: MAP_GUARDED_TRANSFER_CAPABILITY_ID,
+    cell: 0, keyWidth: 32, valueWidth: 8, compactName: 'credit',
+    queryShape: 'guarded-transfer-present-read',
+  });
+  assert.equal(mapAbsencePreparationContext({
+    loaded: loaded(MAP_GUARDED_TRANSFER_CAPABILITY_ID, 'debit-present-read'), entry,
+  }), null);
+
+  const secondLedger = { ...ledger, sourceName: 'RESERVES', compactName: 'reserves' };
+  const c8 = { mapCapability: {
+    id: MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID, cells: [0, 1],
+    keyWidth: 32, valueWidth: 8,
+    circuits: [{ compactName: 'credit', queryShape: 'guarded-cross-cell-transfer-present-read' }],
+  }, abi: { entries: [entry], storage: [ledger, secondLedger] } };
+  assert.deepEqual(mapAbsencePreparationContext({ loaded: c8, entry }), {
+    kind: 'c8-map-absence-read', capabilityId: MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID,
+    cells: [0, 1], keyWidth: 32, valueWidth: 8, compactName: 'credit',
+    queryShape: 'guarded-cross-cell-transfer-present-read',
+  });
+  for (const queryShape of ['cell0-present-read', 'cell1-present-read']) {
+    c8.mapCapability.circuits = [{ compactName: 'credit', queryShape }];
+    assert.deepEqual(mapAbsencePreparationContext({ loaded: c8, entry }), {
+      kind: 'c8-map-absence-read', capabilityId: MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID,
+      cell: queryShape === 'cell0-present-read' ? 0 : 1,
+      keyWidth: 32, valueWidth: 8, compactName: 'credit', queryShape,
+    });
+  }
+  c8.mapCapability.cells = [0, 2];
+  assert.equal(mapAbsencePreparationContext({ loaded: c8, entry }), null);
 });

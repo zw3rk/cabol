@@ -165,22 +165,69 @@ let check contract =
             | None -> fail entry_span "MIDNIGHT-COMPOSITION-MAP-ENTRY"
                 "Every privacy guard must pair with a same-named checked map entry"
             | Some map_entry ->
+                let check_key_binding map_key_id map_key_ref return_key_ref message =
+                  match find_map map_key_id, find_privacy key_id with
+                  | Some map_key, Some privacy_key ->
+                      if map_key.name <> privacy_key.name
+                         || not (same_span map_key.span privacy_key.span)
+                         || not (same_id map_key_id map_key_ref)
+                         || not (same_id map_key_id return_key_ref)
+                      then fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING" message
+                  | _ -> fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
+                      "Guard key must resolve to the map entry public key"
+                in
+                let map_return_key = function
+                  | Map_input.Return_uint64 { value = Map_input.Map_read {
+                      key = Map_input.Reference (return_key, _); _ }; _ } -> Some return_key
+                  | _ -> None
+                in
+                let check_privacy_key_identity map_key_id =
+                  match find_map map_key_id, find_privacy key_id with
+                  | Some map_key, Some privacy_key ->
+                      if map_key.name <> privacy_key.name
+                         || not (same_span map_key.span privacy_key.span) then
+                        fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
+                          "Hash guard and transfer must share the same source key declaration"
+                  | _ -> fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
+                      "Guard key must resolve to the transfer public key"
+                in
                 (match map_entry.arguments, map_entry.effects with
                 | map_key_id :: _,
                   [ Map_input.Adjust_disclosed { key = Map_input.Reference (adjust_key, _); _ };
-                    Map_input.Return_uint64 { value = Map_input.Map_read { key = Map_input.Reference (return_key, _); _ }; _ } ] ->
-                    (match find_map map_key_id, find_privacy key_id with
-                    | Some map_key, Some privacy_key ->
-                        if map_key.name <> privacy_key.name
-                           || not (same_span map_key.span privacy_key.span)
-                           || not (same_id map_key_id adjust_key)
-                           || not (same_id map_key_id return_key)
-                        then fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
-                            "Hash guard, map adjustment and result read must share the same source key declaration"
-                    | _ -> fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
-                        "Guard key must resolve to the map entry public key")
+                    returned ] ->
+                    (match map_return_key returned with
+                    | Some return_key -> check_key_binding map_key_id adjust_key return_key
+                        "Hash guard, map adjustment and result read must share the same source key declaration"
+                    | None -> fail entry_span "MIDNIGHT-COMPOSITION-MAP-ENTRY"
+                        "A guarded adjustment must return a same-key map read")
+                | source_key_id :: _,
+                  [ Map_input.Transfer_disclosed {
+                      source_key = Map_input.Reference (source_key, _);
+                      target_key = Map_input.Reference (target_key, _); _ };
+                    returned ] ->
+                    (match map_return_key returned with
+                    | Some return_key ->
+                        check_privacy_key_identity source_key_id;
+                        if not (same_id source_key_id source_key)
+                           || not (same_id target_key return_key) then
+                          fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
+                            "Hash guard must bind the source key and preserve the checked target result"
+                    | None -> fail entry_span "MIDNIGHT-COMPOSITION-MAP-ENTRY"
+                        "A guarded transfer must return its checked target map read")
+                | map_key_id :: _,
+                  [ Map_input.Cross_cell_transfer_disclosed { key = Map_input.Reference (transfer_key, _); _ };
+                    returned ] ->
+                    (match map_return_key returned with
+                    | Some return_key ->
+                        check_privacy_key_identity map_key_id;
+                        if not (same_id map_key_id transfer_key)
+                           || not (same_id map_key_id return_key) then
+                          fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
+                            "Hash guard must bind the shared key and preserve the checked target-cell result"
+                    | None -> fail entry_span "MIDNIGHT-COMPOSITION-MAP-ENTRY"
+                        "A guarded cross-cell transfer must return its checked target-cell read")
                 | _ -> fail entry_span "MIDNIGHT-COMPOSITION-MAP-ENTRY"
-                    "A guarded entry must pair with exactly one checked adjustment and same-key result read");
+                    "A guarded entry must pair with one checked map adjustment or atomic transfer and its typed result read");
                 protected := Midnight_ir.compact_name_of_identifier map_entry.name :: !protected)
     | _ ->
         fail entry_span "MIDNIGHT-COMPOSITION-PRELUDE"

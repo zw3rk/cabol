@@ -5,8 +5,6 @@ type result =
 
 module M = Midnight_ir
 
-let is_rmw = function M.Map_add | M.Map_subtract -> true | M.Map_insert -> false
-
 let of_ir ~target (ir : M.t) =
   if target <> Map_input.Midnight_zkir_v1 || ir.synthetic_values <> [] then
     Outside_subset
@@ -14,16 +12,25 @@ let of_ir ~target (ir : M.t) =
     let maps = List.filter (fun (d : M.declaration) ->
       d.storage = M.Ledger && d.map_of <> None) ir.declarations in
     match maps with
-    | [ map_decl ] ->
+    | map_decls when map_decls <> [] && List.length map_decls <= 2 ->
         let guarded = List.filter_map (fun (circuit : M.circuit) ->
-          let rec split prefix = function
-            | (M.MapInsert { operation; disclosure = true; _ } as statement) :: rest
-              when is_rmw operation -> Some (List.rev prefix, statement :: rest)
-            | statement :: rest -> split (statement :: prefix) rest
+          (* A transfer can have its own equal-key rejection before the first
+             map access. Find the privacy guard by its witness and stop at the
+             first following IF, leaving the complete map operation intact. *)
+          let rec split saw_witness prefix = function
             | [] -> None
+            | (M.If _ as statement) :: rest when saw_witness ->
+                Some (List.rev (statement :: prefix), rest)
+            | (M.HostCall { target; _ } as statement) :: rest ->
+                let saw_witness = saw_witness ||
+                  String.uppercase_ascii (String.map (function '_' -> '-' | ch -> ch) target)
+                    = "GET-LOCAL-WITNESS" in
+                split saw_witness (statement :: prefix) rest
+            | statement :: rest -> split saw_witness (statement :: prefix) rest
           in
-          match split [] circuit.body with
-          | Some (prefix, suffix) when prefix <> [] -> Some (circuit, prefix, suffix)
+          match split false [] circuit.body with
+          | Some (prefix, suffix) when List.exists (function M.HostCall _ -> true | _ -> false) prefix
+              && suffix <> [] -> Some (circuit, prefix, suffix)
           | _ -> None) ir.circuits in
         (match guarded with
         | [ (guarded_circuit, privacy_body, map_body) ] ->
@@ -33,12 +40,12 @@ let of_ir ~target (ir : M.t) =
             (match key_arg with
             | None -> Outside_subset
             | Some key ->
-                let map_names = map_decl.compact_name ::
+                let map_names = List.map (fun (map_decl : M.declaration) -> map_decl.compact_name) map_decls @
                   (ir.circuits |> List.concat_map (fun (c : M.circuit) ->
                     List.map (fun (d : M.declaration) -> d.compact_name) c.public_args))
                   |> List.sort_uniq String.compare in
                 let map_declarations = List.filter (fun (d : M.declaration) ->
-                  d.compact_name = map_decl.compact_name
+                  List.exists (fun (map_decl : M.declaration) -> d.compact_name = map_decl.compact_name) map_decls
                   || (d.storage = M.Linkage && List.mem d.compact_name map_names)) ir.declarations in
                 let map_circuits = List.map (fun (c : M.circuit) ->
                   if c.compact_name = guarded_circuit.compact_name then
@@ -47,7 +54,8 @@ let of_ir ~target (ir : M.t) =
                 let map_ir = { ir with declarations = map_declarations;
                   circuits = map_circuits } in
                 let privacy_declarations = List.filter (fun (d : M.declaration) ->
-                  d.compact_name <> map_decl.compact_name
+                  not (List.exists (fun (map_decl : M.declaration) ->
+                    d.compact_name = map_decl.compact_name) map_decls)
                   && (d.storage <> M.Linkage || d.compact_name = key.compact_name)) ir.declarations in
                 let privacy_circuit = { guarded_circuit with
                   public_args = [ key ]; return_type = "[]"; body = privacy_body } in

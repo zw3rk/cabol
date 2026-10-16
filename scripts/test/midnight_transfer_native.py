@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile checked C4/C5 sources and run real SDK/native-ledger transfers."""
+"""Compile checked C4/C5/C7/C8 sources and run real SDK/native-ledger transfers."""
 from __future__ import annotations
 
 import argparse
@@ -30,6 +30,8 @@ MAPPING_C5 = {
     'keys': dict(zip(('primary', 'absent', 'wide', 'full'),
                      (f'{n:02x}' * 32 for n in range(1, 5)))),
 }
+MAPPING_C7 = MAPPING_C4
+MAPPING_C8 = MAPPING_C5
 CASES = {
     'c4': {'source': 'map_transfer.cabol', 'runtime': 'midnight_transfer_runtime.mjs',
            'capability': 'c4-map-transfer-bytes32-uint64-v1', 'header': {'cell': 0},
@@ -37,6 +39,13 @@ CASES = {
     'c5': {'source': 'map_cross_cell_transfer.cabol', 'runtime': 'midnight_cross_cell_runtime.mjs',
            'capability': 'c5-map-cross-cell-transfer-bytes32-uint64-v1', 'header': {'cells': [0, 1]},
            'format': 'cabol-midnight-c5-cross-cell', 'mapping': MAPPING_C5},
+    'c7': {'source': 'map_private_transfer.cabol', 'runtime': 'midnight_transfer_runtime.mjs',
+           'capability': 'c7-map-guarded-transfer-bytes32-uint64-v1', 'header': {'cell': 0},
+           'format': 'cabol-midnight-c7-guarded-transfer', 'mapping': MAPPING_C7, 'guarded': True},
+    'c8': {'source': 'map_private_cross_cell_transfer.cabol', 'runtime': 'midnight_cross_cell_runtime.mjs',
+           'capability': 'c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1', 'header': {'cells': [0, 1]},
+           'format': 'cabol-midnight-c8-guarded-cross-cell-transfer', 'mapping': MAPPING_C8,
+           'guarded': True},
 }
 
 
@@ -80,7 +89,7 @@ def main() -> int:
                        for key in mapping_doc['keys'].values())
             or len({key.lower() for key in mapping_doc['keys'].values()}) != len(expected_mapping['keys'])):
         raise RuntimeError('mapping must be a plain entry/cell/key object for the selected transfer case')
-    if args.case == 'c4':
+    if args.case in ('c4', 'c7'):
         if not isinstance(mapping_doc['cell'], str) or not mapping_doc['cell']:
             raise RuntimeError('C4 mapping needs one nonempty source cell name')
     elif (not isinstance(mapping_doc['cells'], dict)
@@ -136,9 +145,15 @@ def main() -> int:
         raise RuntimeError('compiled package lacks the exact transfer capability header')
     abi = json.loads((bundle / 'contract.midnight-abi.json').read_text())
     provenance = abi.get('frontendProvenance', {})
-    if (provenance.get('format') != 'cabol-midnight-map-input-v1'
-            or provenance.get('frontend') != args.frontend
-            or provenance.get('target') != 'MIDNIGHT-ZKIR-V1'):
+    if case.get('guarded'):
+        provenance_ok = (provenance.get('format') == 'cabol-midnight-map-privacy-input-v1'
+                         and provenance.get('privacyFrontend') == args.frontend
+                         and provenance.get('map', {}).get('frontend') == args.frontend)
+    else:
+        provenance_ok = (provenance.get('format') == 'cabol-midnight-map-input-v1'
+                         and provenance.get('frontend') == args.frontend
+                         and provenance.get('target') == 'MIDNIGHT-ZKIR-V1')
+    if not provenance_ok:
         raise RuntimeError('compiled package lacks checked frontend map provenance')
     descriptor = run([args.descriptor_checker, bundle], ROOT, args.timeout,
                      private / 'descriptor.log', env)
@@ -191,6 +206,16 @@ def main() -> int:
             or result.get('overflowPreflightInsertQueries') != 0
             or result.get('allRefusalsBeforeProofAndStateUnchanged') is not True):
         raise RuntimeError('SDK/native scenario did not establish the required transfer outcomes')
+    if case.get('guarded'):
+        required_refusals = ({'same-key-empty', 'same-key-present', 'same-key-zero',
+                              'missing-source-empty', 'missing-source', 'missing-target',
+                              'underflow', 'overflow', 'wrong-witness-zero'} if args.case == 'c7'
+                             else {'missing-both', 'missing-source', 'missing-target',
+                                   'underflow', 'overflow', 'wrong-witness-zero'})
+        refusals = result.get('refusals')
+        if not isinstance(refusals, dict) or not all(refusals.get(name) is True
+                                                     for name in required_refusals):
+            raise RuntimeError('guarded transfer did not establish every rejection control')
     proof_count = result.get('totalProofCount')
     if (type(proof_count) is not int or proof_count < 1
             or result.get('nativeVerifiedTransactions') != proof_count

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Real SDK and official native-ledger proof scenarios for the C5 two-cell transfer.
+// Real SDK and official native-ledger proof scenarios for C5/C8 two-cell transfers.
 // Inputs are a production-validated bundle and source-name mapping. Raw proof
 // and ledger bytes stay in the caller's mode-0700 private directory.
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
@@ -60,14 +60,16 @@ try {
     fail('native-verifier-profile-identity');
   const loaded = await loadCheckedContract({ validatedBundle });
   const capability = loaded.mapCapability;
+  const guarded = capability?.id === 'c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1';
   const shapes = { initializeSource: 'cell0-insert-present-read',
     initializeTarget: 'cell1-insert-present-read', transfer: 'cross-cell-transfer-present-read',
     readSource: 'cell0-present-read', readTarget: 'cell1-present-read' };
-  if (capability?.id !== 'c5-map-cross-cell-transfer-bytes32-uint64-v1' ||
+  if ((!guarded && capability?.id !== 'c5-map-cross-cell-transfer-bytes32-uint64-v1') ||
       JSON.stringify(capability.cells) !== '[0,1]' ||
       capability.keyWidth !== 32 || capability.valueWidth !== 8 ||
       !isDeepStrictEqual(capability, validatedBundle.manifest?.mapCapability) ||
       capability.circuits?.length !== 5) fail('C5-derived-capability');
+  if (guarded) shapes.transfer = 'guarded-cross-cell-transfer-present-read';
   const cellRows = [selectedRow(loaded.abi.storage, cells.source),
     selectedRow(loaded.abi.storage, cells.target)];
   const mappedCells = loaded.abi.storage.filter((row) => row.storage === 'ledger' &&
@@ -93,7 +95,41 @@ try {
     fs.symlinkSync(path.join(runtimeRoot, 'node_modules'), path.join(privateDir, 'node_modules'), 'dir');
   const importer = writePrivate('sdk-importer.mjs', 'export const sdkImport = (specifier) => import(specifier);\n');
   const { sdkImport } = await import(pathToFileURL(importer).href);
-  const witnessSetup = await prepareWitnesses({ abi: loaded.abi, initialPrivateState: {} });
+  const guardedSecret = Uint8Array.from(Buffer.alloc(32, 0x5a));
+  const wrongSecret = Uint8Array.from(Buffer.alloc(32, 0xa5));
+  const ownerSecrets = new Map();
+  let witnessConfigPath;
+  if (guarded) {
+    const callback = loaded.abi.witnessCallbacks?.[0];
+    if (!callback || callback.arguments?.length !== 0) fail('guarded-witness-callback');
+    const modulePath = path.join(privateDir, 'guarded-witness.mjs');
+    writePrivate('guarded-witness.mjs', Buffer.from(
+      'export const version=1; export function getSecret({privateState}) { return [privateState, privateState.secret]; }\n'));
+    witnessConfigPath = path.join(privateDir, 'guarded-witness-config.json');
+    writePrivate('guarded-witness-config.json', Buffer.from(JSON.stringify({
+      format: 'cabol-midnight-witness-config', version: 1,
+      callbacks: { [callback.compactName]: { kind: 'module', version: 1,
+        modulePath, exportName: 'getSecret' } },
+    })));
+    const compactForWitness = await sdkImport('@midnight-ntwrk/compact-runtime');
+    const domain = new TextEncoder().encode('bboard:pk:');
+    const byte10 = new compactForWitness.CompactTypeBytes(10);
+    const byte32 = new compactForWitness.CompactTypeBytes(32);
+    const pairType = { alignment: () => [...byte10.alignment(), ...byte32.alignment()],
+      toValue: ([left, right]) => [...byte10.toValue(left), ...byte32.toValue(right)],
+      fromValue: (value) => [byte10.fromValue(value), byte32.fromValue(value)] };
+    const ownerKey = (secret) => Buffer.from(compactForWitness.persistentHash(pairType,
+      [domain, secret])).toString('hex');
+    for (const [role, byte] of [['primary', 0x5a], ['absent', 0x6b], ['wide', 0x7c], ['full', 0x8d]]) {
+      const secret = Uint8Array.from(Buffer.alloc(32, byte));
+      const key = ownerKey(secret);
+      ownerSecrets.set(key, secret);
+      mapping.keys[role] = key;
+    }
+  }
+  const witnessSetup = await prepareWitnesses({ abi: loaded.abi,
+    ...(guarded ? { configPath: witnessConfigPath, initialPrivateState: { secret: guardedSecret } }
+      : { initialPrivateState: {} }) });
   const compiledContract = await compileContract({ loaded, witnesses: witnessSetup.witnesses });
   const [sdk, ledger, compactRuntime] = await Promise.all([
     sdkImport('@midnight-ntwrk/midnight-js-contracts'), sdkImport('@midnight-ntwrk/ledger-v8'),
@@ -108,6 +144,9 @@ try {
     zkConfigProvider: loaded.zkConfigProvider,
     walletContext: { walletProvider: {}, midnightProvider: {} },
     deadlineEpochMs: Date.now() + 1200000 });
+  let proofProviderCalls = 0;
+  const realProveTx = providers.proofProvider.proveTx.bind(providers.proofProvider);
+  providers.proofProvider.proveTx = (...args) => { proofProviderCalls += 1; return realProveTx(...args); };
   const zeroKey = '00'.repeat(32);
   let chain = ledger.LedgerState.blank(networkId), proofCount = 0, nativeCount = 0;
   const strictness = new ledger.WellFormedStrictness();
@@ -148,7 +187,7 @@ try {
   const checked = (role, key0, _unused, amount) => checkedCall({ loaded,
     entrypoint: selected[role].sourceName, arguments: role === 'transfer' ||
       role.startsWith('initialize') ? [hexArg(key0), uintArg(amount)] : [hexArg(key0)] });
-  const prepare = async (role, key0, key1, amount) => {
+  const prepare = async (role, key0, key1, amount, witnessValue = ownerSecrets.get(key0) ?? guardedSecret) => {
     const call = checked(role, key0, key1, amount);
     return sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
       compiledContract, contractAddress: address, coinPublicKey: zeroKey,
@@ -156,14 +195,16 @@ try {
       initialContractState: compactRuntime.ContractState.deserialize(state.serialize()),
       initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
       ledgerParameters: chain.parameters,
-      initialPrivateState: structuredClone(witnessSetup.initialPrivateState),
+      initialPrivateState: guarded ? { secret: witnessValue }
+        : structuredClone(witnessSetup.initialPrivateState),
     }, zeroKey);
   };
   const refused = {};
-  const refuse = async (label, role, key0, key1, amount, context = null) => {
+  const refuse = async (label, role, key0, key1, amount, context = null,
+                       witnessValue = ownerSecrets.get(key0) ?? guardedSecret) => {
     stage = label;
-    const before = bytes(chain), priorProofs = proofCount;
-    try { await prepare(role, key0, key1, amount); fail(`${label}-accepted`); }
+    const before = bytes(chain), priorProofs = proofCount, priorProviderCalls = proofProviderCalls;
+    try { await prepare(role, key0, key1, amount, witnessValue); fail(`${label}-accepted`); }
     catch (error) {
       if (error?.message === `${label}-accepted`) throw error;
       const classified = await localTransactionError(error,
@@ -171,7 +212,8 @@ try {
       if (!(classified instanceof RuntimeError) || classified.code !== 'MIDNIGHT-PRODUCT-REJECT')
         fail(`${label}-wrong-refusal-class`);
     }
-    if (!before.equals(bytes(chain)) || proofCount !== priorProofs) fail(`${label}-changed-state`);
+    if (!before.equals(bytes(chain)) || proofCount !== priorProofs ||
+        proofProviderCalls !== priorProviderCalls) fail(`${label}-changed-state-or-proved`);
     refused[label] = true;
   };
   const accepted = [];
@@ -197,11 +239,21 @@ try {
 
   // Both map cells must contain the public key, even for a zero transfer.
   await refuse('missing-both', 'transfer', keys.primary, null, '0', absence.transfer);
-  await accept('initializeSource', keys.primary, null, '10', '10');
-  await refuse('missing-target', 'transfer', keys.primary, null, '0', absence.transfer);
-  await accept('initializeTarget', keys.primary, null, '4', '4');
-  await accept('initializeTarget', keys.absent, null, '2', '2');
-  await refuse('missing-source', 'transfer', keys.absent, null, '0', absence.transfer);
+  if (guarded) {
+    await accept('initializeTarget', keys.primary, null, '4', '4');
+    await refuse('missing-source', 'transfer', keys.primary, null, '0', absence.transfer);
+    await accept('initializeSource', keys.primary, null, '10', '10');
+    await refuse('wrong-witness-zero', 'transfer', keys.primary, null, '0', null, wrongSecret);
+    await accept('initializeSource', keys.absent, null, '10', '10');
+    await refuse('missing-target', 'transfer', keys.absent, null, '0', absence.transfer);
+    await accept('initializeTarget', keys.absent, null, '2', '2');
+  } else {
+    await accept('initializeSource', keys.primary, null, '10', '10');
+    await refuse('missing-target', 'transfer', keys.primary, null, '0', absence.transfer);
+    await accept('initializeTarget', keys.primary, null, '4', '4');
+  }
+  if (!guarded) await accept('initializeTarget', keys.absent, null, '2', '2');
+  if (!guarded) await refuse('missing-source', 'transfer', keys.absent, null, '0', absence.transfer);
   await refuse('underflow', 'transfer', keys.primary, null, '11');
   const provenTransfer = await accept('transfer', keys.primary, null, '3', '7');
   await accept('readSource', keys.primary, null, null, '7');
@@ -213,9 +265,10 @@ try {
   // Observe the real SDK query programs, not merely the rolled-back caller
   // context. Target overflow must emit two reads and zero insert programs.
   stage = 'direct-query-context-overflow';
-  const directContract = new loaded.module.Contract({});
+  const directContract = new loaded.module.Contract(guarded ? witnessSetup.witnesses : {});
   const directContext = compactRuntime.createCircuitContext(address,
-    new Uint8Array(32), compactRuntime.ContractState.deserialize(state.serialize()).data, {});
+    new Uint8Array(32), compactRuntime.ContractState.deserialize(state.serialize()).data,
+    guarded ? { secret: ownerSecrets.get(keys.wide) } : {});
   const view = () => cellRows.map((row) =>
     [...loaded.module.ledger(directContext.currentQueryContext.state)[row.compactName]]
       .map(([key, value]) => [Buffer.from(key).toString('hex'), value.toString()])
@@ -280,6 +333,7 @@ try {
   // A proved transfer cannot apply again after the state has moved forward.
   stage = 'stale-ledger-control';
   const staleBefore = bytes(chain), now = new Date();
+  await nativeVerify(provenTransfer, 'stale-transfer-native', 'rejected');
   const staleVerified = provenTransfer.wellFormed(chain, strictness, now);
   const seconds = BigInt(Math.floor(now.getTime() / 1000));
   const staleContext = new ledger.TransactionContext(chain, { secondsSinceEpoch: seconds,
@@ -307,13 +361,15 @@ try {
       entriesRead[cells.target][keys.wide] !== '18446744073709551615' ||
       entriesRead[cells.source][keys.full] !== '0' ||
       entriesRead[cells.target][keys.full] !== '18446744073709551615') fail('readback-values');
-  const report = { format: 'cabol-midnight-c5-cross-cell-runtime', version: 1,
+  const report = { format: `cabol-midnight-${guarded ? 'c8-guarded-cross-cell-transfer' : 'c5-cross-cell'}-runtime`, version: 1,
     packageDigest: loaded.packageDigest, derivedCapability: capability,
     selectedEntries: Object.fromEntries(Object.entries(selected).map(([role, row]) =>
       [role, { sourceName: row.sourceName, compactName: row.compactName,
         queryShape: shapes[role] }])), accepted, acceptedProofCount: accepted.length,
     totalProofCount: proofCount, nativeVerifiedTransactions: nativeCount,
-    swappedAmountProofRejected: true, staleStateApplyRejected: true,
+    proofProviderCalls,
+    swappedAmountProofRejected: true, swappedAmountProofNativeRejected: true,
+    staleStateApplyRejected: true, staleStateNativeRejected: true,
     directQueryContextOverflowRefusedUnchanged: true,
     overflowPreflightReadQueries: readQueries, overflowPreflightInsertQueries: insertQueries,
     preflightNoWritesBeforeRefusal: true,

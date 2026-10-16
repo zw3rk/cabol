@@ -30,7 +30,7 @@ function freeze(value) {
 }
 
 /** Load schema 3 metadata only. Package trust remains the OCaml validator's job.
- * Maps require the opt-in; two map cells additionally require derived C5
+ * Maps require the opt-in; two map cells additionally require derived C5/C8
  * admission. Public arguments also admit an explicit two-element Uint64
  * vector. Ledger values, results and witness codecs retain their scalar scope. */
 export async function loadAbi({ abi, path, env = process.env, mapCapability } = {}) {
@@ -60,12 +60,14 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
   }
   const mapRows = storage.filter((row) => isMapStorageRow(row));
   if (mapRows.length > 1) {
-    const c5 = mapCapability?.id === 'c5-map-cross-cell-transfer-bytes32-uint64-v1' &&
+    const c5 = ['c5-map-cross-cell-transfer-bytes32-uint64-v1',
+      'c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1'].includes(mapCapability?.id) &&
       Array.isArray(mapCapability.cells) && mapCapability.cells.length === 2 &&
       mapCapability.cells[0] === 0 && mapCapability.cells[1] === 1 &&
       mapCapability.keyWidth === 32 && mapCapability.valueWidth === 8 &&
       Array.isArray(mapCapability.circuits) && mapCapability.circuits.length > 0 &&
       mapCapability.circuits.every((row) => row?.queryShape === 'cross-cell-transfer-present-read' ||
+        row?.queryShape === 'guarded-cross-cell-transfer-present-read' ||
         row?.queryShape === 'cell0-insert-present-read' || row?.queryShape === 'cell1-insert-present-read' ||
         row?.queryShape === 'cell0-present-read' || row?.queryShape === 'cell1-present-read');
     if (!c5 || mapRows.length !== 2) {

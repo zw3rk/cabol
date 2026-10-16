@@ -4,7 +4,8 @@ import { fail, withDeadline } from './config.mjs';
 import { createPublicDataProvider } from './wallet.mjs';
 import { encodeValue } from './values.mjs';
 import { encodeMapEntries, isMapStorageRow, mapReadsOptIn,
-  MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID } from './map-capability.mjs';
+  MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID,
+  MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID } from './map-capability.mjs';
 
 export function checkAddress(contractAddress) {
   if (typeof contractAddress !== 'string' || !/^[a-fA-F0-9]{64}$/.test(contractAddress)) fail('INPUT');
@@ -41,7 +42,8 @@ export async function read(options) {
   if (rows.some((row) => isMapStorageRow(row))) {
     if (!mapReadsOptIn({ env })) fail('INPUT');
     if (!loaded.mapCapability) fail('PACKAGE');
-    const count = loaded.mapCapability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID ? 2 : 1;
+    const count = [MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID,
+      MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID].includes(loaded.mapCapability.id) ? 2 : 1;
     if (rows.filter((row) => isMapStorageRow(row)).length !== count) fail('PACKAGE');
   }
   const { contractState } = await publicContract({ ...options, loaded });

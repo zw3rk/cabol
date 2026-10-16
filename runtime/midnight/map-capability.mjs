@@ -1,7 +1,7 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
-// Derive the enrolled C1–C5 map capability from checked ABI and execution
-// graphs. C1–C4 bind one Bytes32/Uint64 map cell; C5 binds two ordered cells.
-// Every admitted write and returned value is checked against its graph lineage.
+// Derive the enrolled C1–C5 and guarded C7/C8 map capabilities from checked
+// ABI and execution graphs. C1–C4 and C7 bind one cell; C5 and C8 bind two
+// ordered cells. Every write and result is checked against its graph lineage.
 import { inputError, scalarType, encodeValue } from './values.mjs';
 
 const fail = (message) => { throw inputError(message); };
@@ -11,6 +11,8 @@ export const MAP_RMW_CAPABILITY_ID = 'c2-map-rmw-bytes32-uint64-v1';
 export const MAP_GUARDED_RMW_CAPABILITY_ID = 'c3-map-guarded-rmw-bytes32-uint64-v1';
 export const MAP_TRANSFER_CAPABILITY_ID = 'c4-map-transfer-bytes32-uint64-v1';
 export const MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID = 'c5-map-cross-cell-transfer-bytes32-uint64-v1';
+export const MAP_GUARDED_TRANSFER_CAPABILITY_ID = 'c7-map-guarded-transfer-bytes32-uint64-v1';
+export const MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID = 'c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1';
 export const MAP_CELL = 0;
 export const MAP_KEY_WIDTH = 32;
 export const MAP_VALUE_WIDTH = 8;
@@ -810,9 +812,10 @@ function circuitCrossCellTransferShape({ circuit, mapId, keyId, valueId, args })
   return 'cross-cell-transfer-present-read';
 }
 
-function circuitGuardedRmwShape({ circuit, cell, mapId, keyId, valueId, args, descriptors }) {
+function circuitGuardedShape({ circuit, cell, mapId, keyId, valueId, args, descriptors,
+  crossCell, transfer }) {
   const body = circuit?.body;
-  if (!Array.isArray(body)) fail('Guarded RMW body missing');
+  if (!Array.isArray(body)) fail('Guarded map body missing');
   const firstRead = body.findIndex((step) => step?.step === 'query-map-read');
   if (firstRead < 0) fail('Guarded RMW needs a map read');
   const guardIndex = body.findIndex((step) => step?.step === 'if');
@@ -940,9 +943,15 @@ function circuitGuardedRmwShape({ circuit, cell, mapId, keyId, valueId, args, de
   });
   const projected = { ...circuit, body: suffix,
     wires: circuit.wires.filter((wire) =>
-      [MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT].includes(wire?.type)),
+      [MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT,
+        ...(transfer && !crossCell ? ['Boolean'] : [])].includes(wire?.type)),
     transcriptOrder: projectedTranscript };
-  return `guarded-${circuitRmwShape({ circuit: projected, cell, mapId, keyId, valueId, args })}`;
+  const shape = crossCell
+    ? circuitCrossCellTransferShape({ circuit: projected, mapId, keyId, valueId, args })
+    : transfer
+      ? circuitTransferShape({ circuit: projected, cell, mapId, keyId, valueId, args })
+      : circuitRmwShape({ circuit: projected, cell, mapId, keyId, valueId, args });
+  return `guarded-${shape}`;
 }
 
 /** The emitted transcript order restates the actual body: public inputs in
@@ -1014,7 +1023,7 @@ export function deriveMapCapability({ abi, exec } = {}) {
     fail('Map shape is outside the enrolled subset');
   }
   const crossCell = cells.length === 2;
-  if (crossCell && (hasGuard || !hasTransfer)) fail('Cross-cell transfer bundle mismatch');
+  if (crossCell && !hasTransfer) fail('Cross-cell transfer bundle mismatch');
   const checkedCells = checkCells(cells, { mapId, count: crossCell ? 2 : 1 });
   const ledgerRows = storage.filter((row) => row?.storage === 'ledger');
   if (ledgerRows.length !== checkedCells.length) fail('Map shape is outside the enrolled subset');
@@ -1059,13 +1068,17 @@ export function deriveMapCapability({ abi, exec } = {}) {
     const rmw = circuit?.body?.some((step) =>
       step?.step === 'query-map-insert' && step?.mapWrite?.readModifyWrite === true);
     const transfer = circuit?.body?.filter((step) => step?.step === 'query-map-insert').length === 2;
+    if (hasTransfer && guarded && !transfer) {
+      fail('Every guarded circuit in a transfer bundle must be the checked two-write transfer');
+    }
     const helperCell = crossCell ? checkedCells[circuit?.body?.find((step) =>
       step?.step === 'query-map-read' || step?.step === 'query-map-insert')?.cell] : checkedCells[0];
     if (!helperCell) fail('Map query cell is outside the enrolled subset');
-    const queryShape = crossCell && transfer
+    const queryShape = guarded
+      ? circuitGuardedShape({ circuit, cell: helperCell, mapId, keyId, valueId, args,
+          descriptors, crossCell, transfer })
+      : crossCell && transfer
       ? circuitCrossCellTransferShape({ circuit, mapId, keyId, valueId, args })
-      : guarded
-      ? circuitGuardedRmwShape({ circuit, cell: helperCell, mapId, keyId, valueId, args, descriptors })
       : transfer ? circuitTransferShape({ circuit, cell: helperCell, mapId, keyId, valueId, args })
       : rmw
         ? (hasGuard || hasTransfer ? fail('Mixed RMW bundle is outside the enrolled subset') :
@@ -1078,8 +1091,9 @@ export function deriveMapCapability({ abi, exec } = {}) {
       ? `cell${helperCell.index}-${queryShape}` : queryShape };
   });
   return {
-    id: crossCell ? MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID :
-      hasGuard ? MAP_GUARDED_RMW_CAPABILITY_ID : hasTransfer ? MAP_TRANSFER_CAPABILITY_ID :
+    id: crossCell ? (hasGuard ? MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID : MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID) :
+      hasGuard ? (hasTransfer ? MAP_GUARDED_TRANSFER_CAPABILITY_ID : MAP_GUARDED_RMW_CAPABILITY_ID) :
+      hasTransfer ? MAP_TRANSFER_CAPABILITY_ID :
       hasRmw ? MAP_RMW_CAPABILITY_ID : MAP_CAPABILITY_ID,
     ...(crossCell ? { cells: [0, 1] } : { cell: MAP_CELL }),
     keyWidth: MAP_KEY_WIDTH,
