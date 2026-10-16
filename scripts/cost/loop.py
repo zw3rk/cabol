@@ -102,6 +102,15 @@ REFUSED_PREFIXES = (
 REFUSED_EXACT = frozenset({"Makefile"})
 REFUSED_SUFFIXES = (".compact",)
 
+# Protected directory roots. A bare root (for example a gitlink at
+# ``bench``) refuses exactly like a descendant (``bench/...``).
+REFUSED_DIR_ROOTS = (
+    "test",
+    "scripts/cost",
+    "scripts/test",
+    "bench",
+)
+
 DEFAULT_TOTAL_SECONDS = 8 * 3600
 DEFAULT_MAX_EXPERIMENTS = 40
 DEFAULT_MAX_STREAK = 8
@@ -266,17 +275,36 @@ def load_baseline(directory: Path) -> dict:
 # Diff refusal.
 
 
+def normalize_diff_path(raw: str) -> str:
+    """One diff path in canonical form (no trailing slash)."""
+    path = raw.strip()
+    if len(path) > 1:
+        path = path.rstrip("/")
+    return path
+
+
+def is_refused_path(path: str) -> bool:
+    """Whether one normalized diff path is off limits to the worker."""
+    if path in REFUSED_EXACT:
+        return True
+    for root in REFUSED_DIR_ROOTS:
+        if path == root or path.startswith(root + "/"):
+            return True
+    if path.startswith(REFUSED_PREFIXES):
+        return True
+    name = path.rsplit("/", 1)[-1]
+    return name.endswith(REFUSED_SUFFIXES)
+
+
 def refused_paths(paths: list[str]) -> list[str]:
     """Diff paths the worker must never touch, in sorted order."""
     refused = []
     for raw in paths:
-        path = raw.strip()
+        path = normalize_diff_path(raw)
         if not path:
             continue
-        if path in REFUSED_EXACT or path.startswith(REFUSED_PREFIXES):
-            refused.append(raw)
-        elif path.endswith(REFUSED_SUFFIXES) or Path(path).name.endswith(REFUSED_SUFFIXES):
-            refused.append(raw)
+        if is_refused_path(path):
+            refused.append(path)
     return sorted(set(refused))
 
 
@@ -399,14 +427,68 @@ def slot_head(slot: Path) -> str:
     return git_ok(slot, "rev-parse", "HEAD")
 
 
+def _git_nul_lines(repo: Path, *args: str, timeout: int = 300) -> list[str]:
+    """Git output lines split on NUL (names may contain newlines)."""
+    proc = git(repo, *args, timeout=timeout)
+    if proc.returncode != 0:
+        detail = ((proc.stderr or "") + (proc.stdout or "")).strip()[-500:]
+        raise LoopError(3, f"git {' '.join(args)} failed: {detail}")
+    return [entry for entry in (proc.stdout or "").split("\0") if entry != ""]
+
+
 def diff_paths(slot: Path, baseline: str) -> list[str]:
-    """Tracked changes against the baseline plus untracked files."""
-    tracked = git_ok(slot, "diff", "--name-only", baseline, timeout=300)
-    untracked = git_ok(slot, "ls-files", "--others", "--exclude-standard")
-    names = (tracked.splitlines() if tracked else []) + (
-        untracked.splitlines() if untracked else []
+    """Tracked changes against the baseline plus untracked files.
+
+    All Git output is NUL-delimited so newline-containing names stay
+    intact. Rename detection is off, so both sides of a rename are
+    listed. Staged and unstaged changes are unioned: a staged-only
+    addition or deletion (including a gitlink) is otherwise invisible.
+    Protected untracked files are listed even when ignore rules hide
+    them; other ignored files stay out of the log.
+    """
+    tracked = _git_nul_lines(
+        slot, "diff", "--name-only", "-z", "--no-renames", baseline
+    ) + _git_nul_lines(
+        slot, "diff", "--cached", "--name-only", "-z", "--no-renames", baseline
     )
-    return sorted({name for name in names if name.strip()})
+    untracked = _git_nul_lines(slot, "ls-files", "--others", "--exclude-standard", "-z")
+    ignored = _git_nul_lines(
+        slot, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"
+    )
+    names = [normalize_diff_path(name) for name in tracked + untracked]
+    names += [
+        name
+        for name in (normalize_diff_path(name) for name in ignored)
+        if name and is_refused_path(name)
+    ]
+    return sorted({name for name in names if name})
+
+
+def gitlink_paths(slot: Path, baseline: str) -> list[str]:
+    """Submodule/gitlink changes and untracked nested checkouts."""
+    links = set()
+    pending_gitlink = False
+    raw = _git_nul_lines(
+        slot, "diff", "--raw", "-z", "--no-renames", baseline
+    ) + _git_nul_lines(
+        slot, "diff", "--cached", "--raw", "-z", "--no-renames", baseline
+    )
+    for entry in raw:
+        if entry.startswith(":"):
+            fields = entry[1:].split(" ")
+            pending_gitlink = len(fields) >= 2 and "160000" in fields[:2]
+        elif pending_gitlink:
+            name = normalize_diff_path(entry)
+            if name:
+                links.add(name)
+            pending_gitlink = False
+    for name in _git_nul_lines(slot, "ls-files", "--others", "--exclude-standard", "-z"):
+        candidate = slot / name
+        if (candidate / ".git").exists():
+            normalized = normalize_diff_path(name)
+            if normalized:
+                links.add(normalized)
+    return sorted(links)
 
 
 def commit_experiment(slot: Path, key: str, title: str) -> str:
@@ -1009,7 +1091,7 @@ def cmd_judge(args: argparse.Namespace) -> int:
     commit = slot_head(slot)
     baseline_commit = str(baseline["meta"]["baseline_commit"])
     diff = diff_paths(slot, baseline_commit)
-    refused = refused_paths(diff)
+    refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
     work = work_for(args.log, args.work)
     if refused:
         parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
@@ -1084,7 +1166,7 @@ def run_one(
     worker = run_worker(args.worker_template, slot, order_path, args.worker_timeout)
     baseline_commit = str(baseline["meta"]["baseline_commit"])
     diff = diff_paths(slot, baseline_commit)
-    refused = refused_paths(diff)
+    refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
     if not diff:
         commit = slot_head(slot)
         parts = {"build": None, "guard": None, "verdict": _discard("empty diff"), "binary": {}}

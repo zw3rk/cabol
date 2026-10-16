@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,8 +22,10 @@ from cost.loop import (
     build_log_row,
     build_slot,
     decide_keep,
+    diff_paths,
     experiment_branch,
     format_status,
+    gitlink_paths,
     guard_check,
     load_hypotheses,
     logged_keys,
@@ -539,6 +542,126 @@ class BuildSlotTest(unittest.TestCase):
         self.assertTrue(result["timeout"])
         self.assertEqual(result["attempts"], 1)
         self.assertEqual(sum("dune" in argv for argv in calls), 1)
+
+
+class GitDiffTest(unittest.TestCase):
+    """diff_paths and refusal against real temporary Git fixtures."""
+
+    BASE_FILES = {
+        "test/check.ml": "test fixture\n",
+        "Makefile": "fixture driver\n",
+        "src/compiler.ml": "base compiler\n",
+    }
+
+    def git(self, repo: Path, *args: str) -> str:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        return (proc.stdout or "").strip()
+
+    def make_repo(self, root: Path) -> tuple[Path, str]:
+        repo = root / "repo"
+        repo.mkdir()
+        self.git(repo, "init", "-q", "--initial-branch=master")
+        self.git(repo, "config", "user.email", "loop-test@example.invalid")
+        self.git(repo, "config", "user.name", "loop-test")
+        self.git(repo, "config", "commit.gpgsign", "false")
+        for name, content in self.BASE_FILES.items():
+            path = repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-qm", "fixture baseline")
+        return repo, self.git(repo, "rev-parse", "HEAD")
+
+    def test_rename_out_of_a_protected_path_lists_both_sides(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            self.git(repo, "mv", "Makefile", "src/old-driver")
+            paths = diff_paths(repo, oid)
+            self.assertIn("Makefile", paths)
+            self.assertIn("src/old-driver", paths)
+            self.assertIn("Makefile", refused_paths(paths))
+
+    def test_deletion_of_a_protected_file_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / "test/check.ml").unlink()
+            paths = diff_paths(repo, oid)
+            self.assertEqual(refused_paths(paths), ["test/check.ml"])
+
+    def test_newline_names_are_not_split_or_missed(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / "test/new\ncheck.ml").write_text("new test\n", encoding="utf-8")
+            (repo / "examples").mkdir()
+            (repo / "examples/new\nprogram.compact").write_text(
+                "midnight fixture\n", encoding="utf-8"
+            )
+            paths = diff_paths(repo, oid)
+            refused = refused_paths(paths)
+            self.assertIn("test/new\ncheck.ml", refused)
+            self.assertIn("examples/new\nprogram.compact", refused)
+
+    def test_ignored_protected_files_are_still_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / ".gitignore").write_text(
+                "test/hidden.ml\nnotes.txt\n", encoding="utf-8"
+            )
+            (repo / "test/hidden.ml").write_text("hidden\n", encoding="utf-8")
+            (repo / "notes.txt").write_text("notes\n", encoding="utf-8")
+            paths = diff_paths(repo, oid)
+            refused = refused_paths(paths)
+            self.assertIn("test/hidden.ml", refused)
+            self.assertIn(".gitignore", paths)
+            self.assertNotIn("notes.txt", paths)
+
+    def test_protected_root_gitlink_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            self.git(repo, "update-index", "--add", "--cacheinfo", f"160000,{oid},bench")
+            paths = diff_paths(repo, oid)
+            self.assertIn("bench", paths)
+            self.assertIn("bench", refused_paths(paths))
+            self.assertIn("bench", gitlink_paths(repo, oid))
+
+    def test_gitlink_outside_protected_roots_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            self.git(
+                repo, "update-index", "--add", "--cacheinfo",
+                f"160000,{oid},src/vendor",
+            )
+            self.assertIn("src/vendor", gitlink_paths(repo, oid))
+
+    def test_untracked_nested_checkout_is_a_gitlink(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            nested = repo / "nested"
+            nested.mkdir()
+            self.git(nested, "init", "-q")
+            (nested / "x.txt").write_text("x\n", encoding="utf-8")
+            self.assertIn("nested", gitlink_paths(repo, oid))
+
+    def test_worker_intermediate_commits_still_compare_to_baseline(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / "test/check.ml").write_text("changed test\n", encoding="utf-8")
+            self.git(repo, "add", "-A")
+            self.git(repo, "commit", "-qm", "worker intermediate snapshot")
+            (repo / "src/compiler.ml").write_text("changed compiler\n", encoding="utf-8")
+            paths = diff_paths(repo, oid)
+            self.assertEqual(refused_paths(paths), ["test/check.ml"])
+            self.assertIn("src/compiler.ml", paths)
+
+    def test_protected_roots_refuse_bare(self) -> None:
+        self.assertEqual(refused_paths(["bench", "test", "bench/"]), ["bench", "test"])
 
 
 class PlucPinTest(unittest.TestCase):
