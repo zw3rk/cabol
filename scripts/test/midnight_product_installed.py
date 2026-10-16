@@ -52,15 +52,7 @@ def mapping(case: str, language: str) -> dict:
             if language == 'adabasic':
                 names = tuple(name[0].upper() + name[1:] for name in names)
         return {'entries': dict(zip(roles, names))}
-    if case == 'c6':
-        pair = lambda a, b: {'kind': 'vector', 'items': [u(a), u(b)]}
-        call('read', [], 0, True)
-        for role, values, result in [('first', (7, 99), 7), ('second', (13, 99), 99),
-                                     ('direct', (23, 41), 23), ('ledger', (31, 47), 31),
-                                     ('first', (MAX, 0), MAX), ('second', (MAX, 0), 0)]:
-            call(role, [pair(*values)], result)
-            call('read', [], result, True)
-    elif case == 'c2':
+    if case == 'c2':
         name = 'map_accounting_cases_v1.json' if language == 'cabol' else f'map_accounting_{language}_v1.json'
         return json.loads((base / name).read_text())['mapping']
     if language != 'cabol':
@@ -80,7 +72,15 @@ def scenario(case: str, names: dict, key: str, owner: str) -> tuple[dict, dict]:
         expected.append({'entrypoint': names['entries'][role], 'result': str(result), 'readback': readback})
 
     target = 'ef' * 32
-    if case == 'c2':
+    if case == 'c6':
+        pair = lambda a, b: {'kind': 'vector', 'items': [u(a), u(b)]}
+        call('read', [], 0, True)
+        for role, values, result in [('first', (7, 99), 7), ('second', (13, 99), 99),
+                                     ('direct', (23, 41), 23), ('ledger', (31, 47), 31),
+                                     ('first', (MAX, 0), MAX), ('second', (MAX, 0), 0)]:
+            call(role, [pair(*values)], result)
+            call('read', [], result, True)
+    elif case == 'c2':
         call('initialize', [b(key), u(MAX - 7)], MAX - 7)
         call('credit', [b(key), u(7)], MAX)
         call('read', [b(key)], MAX, True)
@@ -96,12 +96,14 @@ def scenario(case: str, names: dict, key: str, owner: str) -> tuple[dict, dict]:
         call('transfer', [b(key), b(target), u(5)], 5)
         call('read', [b(key)], MAX - 10, True)
         call('read', [b(target)], 5, True)
-    else:
+    elif case in ('c5', 'c8'):
         call('initializeSource', [b(key), u(MAX - 5)], MAX - 5)
         call('initializeTarget', [b(key), u(0)], 0)
         call('transfer', [b(key), u(5)], 5)
         call('readSource', [b(key)], MAX - 10, True)
         call('readTarget', [b(key)], 5, True)
+    else:
+        raise RuntimeError('unsupported installed scenario case')
     private_state = {'secret': b(owner)} if case in ('c3', 'c7', 'c8') else {}
     return ({'format': 'cabol-midnight-proof-scenarios', 'version': 1,
              'scenarios': [{'privateState': private_state, 'calls': calls}]},

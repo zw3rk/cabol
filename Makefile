@@ -29,7 +29,7 @@ MIDNIGHT_MAP_FAMILY_REPORT ?= build/midnight-map-family-native/results.json
 MIDNIGHT_COMPOSITION_CASES ?= test/midnight_family/composition_driver/map_accounting_cases_v1.json
 MIDNIGHT_COMPOSITION_REPORT ?= build/midnight-composition-native/results.json
 MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS = $(filter-out $(wildcard test/midnight_product/runtime/sdk-*.test.mjs),$(wildcard test/midnight_product/runtime/*.test.mjs))
-MIDNIGHT_PRODUCT_MAP_UNIT_TESTS = $(wildcard scripts/test/runtime/c1-map-*.test.mjs)
+MIDNIGHT_PRODUCT_MAP_UNIT_TESTS = $(wildcard scripts/test/runtime/c*-map-*.test.mjs)
 
 # Expand user paths from the environment in the shell, never as command text.
 export MIDNIGHT_C1_PROFILE MIDNIGHT_C1_PRIVATE_DIR MIDNIGHT_C1_REPORT

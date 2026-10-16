@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay C3 privacy and C4/C5 transfer scenarios across the language family.
+"""Replay C3 privacy and C4/C5/C7/C8 transfers across the language family.
 
 Compilation uses the real public CLIs. Each existing scenario driver validates
 its production descriptor and actual SDK/native proof results. Proof requests
@@ -25,14 +25,17 @@ FRONTENDS = {
     'cardalog': ('cardalog/cardalog_main.exe', 'clog'),
 }
 SOURCES = {'c3': 'map_private_accounting', 'c4': 'map_transfer',
-           'c5': 'map_cross_cell_transfer'}
-EXPECTED_PROOFS = {'c3': 3, 'c4': 11, 'c5': 15}
+           'c5': 'map_cross_cell_transfer', 'c7': 'map_private_transfer',
+           'c8': 'map_private_cross_cell_transfer'}
+EXPECTED_PROOFS = {'c3': 3, 'c4': 11, 'c5': 15, 'c7': 11, 'c8': 16}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', choices=tuple(SOURCES), action='append')
     parser.add_argument('--language', choices=tuple(FRONTENDS), action='append')
+    parser.add_argument('--install-root', type=Path,
+                        help='use immutable installed public CLIs instead of checkout executables')
     for name in ('profile', 'runtime-root', 'native-verifier', 'private-dir'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--command-timeout', type=int, default=360)
@@ -40,15 +43,19 @@ def main() -> int:
     args = parser.parse_args()
     if not 1 <= args.command_timeout <= 600 or not 1 <= args.total_timeout <= 3600:
         raise RuntimeError('command/total deadlines must be within 600/3600 seconds')
-    cases = list(dict.fromkeys(args.case or SOURCES))
+    cases = list(dict.fromkeys(args.case or ('c3', 'c4', 'c5')))
     languages = list(dict.fromkeys(args.language or FRONTENDS))
     # Validate the entire selected matrix before starting any proof work.
     selected = []
     descriptor = (ROOT / '_build/default/test/midnight_product/map_promotion/descriptor.exe').resolve(strict=True)
+    install = args.install_root.expanduser().resolve(strict=True) if args.install_root else None
+    if install is not None and not install.is_relative_to('/nix/store'):
+        raise RuntimeError('installed replay requires an immutable Nix compiler output')
     for case in cases:
         for language in languages:
             cli_name, extension = FRONTENDS[language]
-            cli = (ROOT / '_build/default/src' / cli_name).resolve(strict=True)
+            cli = ((install / 'bin' / language) if install else
+                   (ROOT / '_build/default/src' / cli_name)).resolve(strict=True)
             source = (ROOT / 'test/midnight_family/fixtures' / f'{SOURCES[case]}.{extension}').resolve(strict=True)
             mapping = None if language == 'cabol' else (
                 ROOT / 'test/midnight_family/composition_driver' /
