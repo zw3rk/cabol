@@ -115,12 +115,22 @@ let test_snapshot _ =
     | `List rows -> List.fold_left(fun n row->n+reads row)0 rows
     | _ -> 0 in
   assert_equal 2 (reads exec);
-  let after_write={input with entries=[{entry with effects=[write;require;C.Return_unit span]}]} in
-  (match S.prepare_checked (checked after_write) with
-   | Ok _ -> assert_failure "post-write read bypassed the native query-order gate"
-   | Error diagnostics -> assert_bool "post-write read retains precise native refusal"
-       (List.exists(fun(d:C.diagnostic)->d.code="MIDNIGHT-SOURCE-UNSUPPORTED"
-         && (try ignore(Str.search_forward(Str.regexp_string "query-order-interleaved")d.message 0);true with Not_found->false))diagnostics))
+  let assert_query_order_refused label candidate =
+    match S.prepare_checked (checked candidate) with
+    | Ok _ -> assert_failure (label ^ " bypassed the native query-order gate")
+    | Error diagnostics ->
+        assert_bool (label ^ " retains precise native refusal")
+          (List.exists (fun (d:C.diagnostic) ->
+             d.code="MIDNIGHT-SOURCE-UNSUPPORTED"
+             && (try ignore(Str.search_forward
+                  (Str.regexp_string "query-order-interleaved") d.message 0); true
+                with Not_found -> false)) diagnostics)
+  in
+  let post_write_guard = C.Require{condition=current;code="LIVE";message="live state";span} in
+  let after_write={input with entries=[{entry with effects=[write;post_write_guard;C.Return_unit span]}]} in
+  assert_query_order_refused "post-write Boolean guard" after_write;
+  let repeated_after_write={input with entries=[{entry with effects=[write;require;C.Return_unit span]}]} in
+  assert_query_order_refused "post-write repeated Boolean guard" repeated_after_write
 
 let ()=run_test_tt_main("checked Midnight boundary" >::: [
   "native service and general Boolean policies" >:: test_boundary;

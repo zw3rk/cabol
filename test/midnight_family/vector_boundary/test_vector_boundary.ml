@@ -26,6 +26,14 @@ let prepare_source source =
     | Ok program -> program
     | Error error -> fail (Cabol_parser.Parse.format_error error) in
   Cabol_midnight.Product_service.prepare_legacy (Cabol_midnight.Midnight_ir.lower_program program)
+let native_ir_candidate source compact_name =
+  let program = match Cabol_parser.Parse.parse_string ~filename:source_path source with
+    | Ok program -> program
+    | Error error -> fail (Cabol_parser.Parse.format_error error) in
+  let native = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_minor:0
+      (Cabol_midnight.Midnight_ir.lower_program program) in
+  let circuits = member "circuits" native |> Option.fold ~none:[] ~some:list in
+  List.find (fun row -> member "compactName" row = Some (`String compact_name)) circuits
 let exec_source source =
   let program = match Cabol_parser.Parse.parse_string ~filename:source_path source with
     | Ok program -> program
@@ -141,6 +149,49 @@ let test_fixed_vector_input_to_scalar_ledger () =
   check (List.mem "set_first_direct_return" ready) "direct fixed vector element return was rejected by native source checks";
   check (List.mem "set_first_return_ledger" ready) "same-cell scalar read-after-write was rejected by native source checks";
   check (List.mem "read_counter" ready) "scalar ledger readback entry was rejected by native source checks";
+  let read_after_write_source =
+    "MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING COUNTER." in
+  let assert_native_read_after_write_refused label replacement =
+    let candidate = replace_once source read_after_write_source replacement in
+    let row = native_ir_candidate candidate "set_first_return_ledger" in
+    check (member "officialIrSourceJsonCandidateReady" row = Some (`Bool false)
+      && (member "officialIrSourceJsonCandidateBlockers" row
+          |> Option.fold ~none:[] ~some:list
+          |> List.mem (`String "official-irsource-query-order-interleaved")))
+      (label ^ " read-after-write was incorrectly admitted by native IR checks")
+  in
+  assert_native_read_after_write_refused "working-local capture"
+    ("MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    MOVE COUNTER TO SELECTED.\n"
+     ^ "    GOBACK RETURNING SELECTED.");
+  assert_native_read_after_write_refused "computed result"
+    ("MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    COMPUTE SELECTED = COUNTER + 1.\n"
+     ^ "    GOBACK RETURNING SELECTED.");
+  assert_native_read_after_write_refused "branch-selected write"
+    ("IF VALUES(1) = 0\n      MOVE VALUES(1) TO COUNTER WITH DISCLOSURE\n"
+     ^ "    ELSE\n      MOVE VALUES(2) TO COUNTER WITH DISCLOSURE\n"
+     ^ "    END-IF.\n    GOBACK RETURNING COUNTER.");
+  let boolean_return_source = {|IDENTIFICATION DIVISION.
+CONTRACT-ID. BOOLEAN-RETURN-PROBE.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+    COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 FLAG PIC BOOLEAN VALUE FALSE.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NEXT-FLAG PIC BOOLEAN.
+PROCEDURE DIVISION.
+ENTRY-POINT SET-FLAG USING NEXT-FLAG.
+    MOVE NEXT-FLAG TO FLAG WITH DISCLOSURE.
+    GOBACK RETURNING FLAG.
+END CONTRACT BOOLEAN-RETURN-PROBE.|} in
+  let boolean_candidate = native_ir_candidate boolean_return_source "set_flag" in
+  check (member "officialIrSourceJsonCandidateReady" boolean_candidate = Some (`Bool false)
+    && (member "officialIrSourceJsonCandidateBlockers" boolean_candidate
+        |> Option.fold ~none:[] ~some:list
+        |> List.mem (`String "official-irsource-query-order-interleaved")))
+    "Boolean read-after-write return bypassed the native query-order gate";
   let first_index = "MOVE VALUES(1) TO SELECTED." in
   let out_of_range = replace_once source first_index "MOVE VALUES(3) TO SELECTED." in
   (match prepare_source out_of_range with

@@ -12247,7 +12247,9 @@ let collect_transcript_queries circuit ledger_cells =
      a map read may follow only an insert to that same cell. Every other
      read-after-write, including a cross-cell or interleaved read, still
      refuses with query-order-interleaved. *)
-  let last_write : [ `None | `Scalar of int | `Map of int ] ref = ref `None in
+  let last_write :
+      [ `None | `Scalar of int * bool | `Map of int ] ref = ref `None
+    in
   let branch_blockers = ref [] in
   let synth_targets = Hashtbl.create 8 in
   let plain_targets = Hashtbl.create 8 in
@@ -12261,8 +12263,20 @@ let collect_transcript_queries circuit ledger_cells =
           | Some query ->
               let read_after_write_ok =
                 match query, !last_write with
-                | Q_read { cell; _ }, `Scalar written_cell ->
-                    cell = written_cell
+                | Q_read { cell; output_wire_id; typ; _ },
+                  `Scalar (written_cell, eligible_write) ->
+                    let direct_u64_return =
+                      match instruction.opcode, instruction.encoder_payload with
+                      | Wire_return, Some payload ->
+                          let return_type = json_string_value "returnType" payload in
+                          let return_wire = json_string_value "returnExpressionInputWireId" payload in
+                          return_type = Some "Uint<64>"
+                          && return_wire = Some output_wire_id
+                          && circuit.return_wire_ids = [ output_wire_id ]
+                      | _ -> false
+                    in
+                    cell = written_cell && eligible_write
+                    && typ = Some "Uint<64>" && direct_u64_return
                 | _ -> false
               in
               if !seen_write && not read_after_write_ok then
@@ -12307,7 +12321,10 @@ let collect_transcript_queries circuit ledger_cells =
         | Wire_assign -> (
             match assign_pull instruction with
             | None -> ()
-            | Some (Q_write { ledger_wire_id = target; cell; _ } as query) ->
+            | Some
+                (Q_write
+                  { ledger_wire_id = target; cell; typ; selected_branch; _ }
+                as query) ->
                 (* Lane S: a plain write sharing a target with a
                    branch-selected write reads stale-or-final memory in
                    one of the two declares — fail closed. *)
@@ -12319,7 +12336,10 @@ let collect_transcript_queries circuit ledger_cells =
                 else (
                   Hashtbl.replace plain_targets target ();
                   seen_write := true;
-                  last_write := `Scalar cell;
+                  last_write :=
+                    `Scalar
+                      ( cell,
+                        selected_branch = None && typ = Some "Uint<64>" );
                   pull query)
             | Some query -> pull query)
         | Wire_host_call -> (
@@ -12353,7 +12373,7 @@ let collect_transcript_queries circuit ledger_cells =
                       | Some cell ->
                           Hashtbl.replace synth_targets target ();
                           seen_write := true;
-                          last_write := `Scalar cell;
+                          last_write := `Scalar (cell, false);
                           pull
                             (Q_write
                                {
