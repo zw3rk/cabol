@@ -1,6 +1,7 @@
 open OUnit2
 
 module V2 = Cabol_pascard.Canonical_v2
+module Opt = Cabol_common.Optimization_level
 module S = Cabol_pascard.Surface_ast
 module P = Cabol_pascard.Pascore
 module Eval = Cabol_backend.Eval_reference
@@ -407,6 +408,21 @@ let test_v2_fc05_retained_artifact_evidence _ =
   | `List [ `String input ] ->
       assert_equal ~msg:"v2 FC05 source-map input filename" filename input
   | _ -> assert_failure "v2 FC05 source-map sources are not exactly one filename");
+  (* Ruling 25: pinned-site fidelity pins the O1 lowering; the retained
+     artifact above stays on the O3 default. *)
+  let o1_artifact =
+    compiled_artifact "v2 FC05 O1 pinned sites"
+      (V2.compile_source_with ~requested_optimization:Opt.O1
+         ~filename ~output_file source)
+  in
+  let o1_decoded =
+    match o1_artifact.source_map_v3 with
+    | None -> assert_failure "v2 FC05 O1 source map is missing"
+    | Some map ->
+        (match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+         | Ok decoded -> decoded
+         | Error error -> assert_failure (Source_map.error_to_string error))
+  in
   let pinned_sites =
     (* Signer sites use the exact PKH reference/use span (beneficiary /
        custodian tokens), not the enclosing require predicate start.
@@ -433,7 +449,7 @@ let test_v2_fc05_retained_artifact_evidence _ =
              && mapping.Source_map.source = filename
              && mapping.Source_map.original_line = original_line
              && mapping.Source_map.original_column = original_column)
-           decoded_map.named_mappings))
+           o1_decoded.named_mappings))
     pinned_sites;
   let pretty_chars =
     retained "pretty_chars serialization" (fun () -> String.length artifact.uplc_text)
@@ -493,11 +509,12 @@ let test_v2_fc05_retained_artifact_evidence _ =
      Set dedup + fail-closed tag checks re-measured 1851 bytes, hash
      re-measured below.
      Strict Bool closure: flat candidate 2,107 -> 2,176.
-     Limit removal, 2026-10-14: flat candidate 2,176 -> 1,920. *)
-  assert_equal ~printer:string_of_int 1920
+     Limit removal, 2026-10-14: flat candidate 2,176 -> 1,920.
+     Default O3, 2026-10-17: flat candidate 1,920 -> 1,241. *)
+  assert_equal ~printer:string_of_int 1241
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "d117f84b5127c283a7ead8335d2d79392e6898c56a1b202ac45b92e647a18825"
+    "716a1f8eb1410391677e73e8a337472feac74d1ef998383e47ba67cb12d371b1"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -562,15 +579,19 @@ let test_v2_fc05_retained_artifact_evidence _ =
      Limit removal, 2026-10-14: Claim CPU 36,191,685 -> 33,324,937,
      memory 144,947 -> 132,209. Cancel has no paid walk; its signer walk
      lost the remaining-counter, so Cancel CPU 14,173,669 -> 11,992,015,
-     memory 55,386 -> 45,552. *)
+     memory 55,386 -> 45,552.
+     Default O3, 2026-10-17 (masked by the pinned-site failure until the
+     O1 split): Claim CPU 33,324,937 -> 26,364,937, memory 132,209 ->
+     88,709; Cancel CPU 11,992,015 -> 9,624,015, memory 45,552 ->
+     30,752. *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    33324937 claim_cpu;
+    26364937 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    132209 claim_memory;
+    88709 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    11992015 cancel_cpu;
+    9624015 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
-    45552 cancel_memory;
+    30752 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
      use strict (<). No rounding or allowance for unmeasured growth is added;
      the unchanged limits retain their existing headroom. *)
@@ -634,12 +655,15 @@ let expect_failure label = function
   | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
 
 let test_backend_artifact_map_and_public_parity _ =
+  (* Ruling 25: map-site fidelity pins the O1 lowering on both routes. *)
   let value = parsed source in
   let from_source =
-    V2.compile_source ~filename:"recovery-v2.pascard" source
+    V2.compile_source_with ~requested_optimization:Opt.O1
+      ~filename:"recovery-v2.pascard" source
   in
   let from_typed =
-    V2.compile_typed ~filename:"recovery-v2.pascard"
+    V2.compile_typed_with ~requested_optimization:Opt.O1
+      ~filename:"recovery-v2.pascard"
       ~source value.typed
   in
   let first = compiled_artifact "compile_source" from_source in

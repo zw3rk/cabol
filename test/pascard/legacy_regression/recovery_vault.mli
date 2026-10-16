@@ -57,9 +57,12 @@ type measurement_evidence = private {
 val canonical_source : specialization -> (string, string) result
 val build : ?path:string -> specialization -> (plan, string) result
 val format : plan -> (string, string) result
-val compile : ?output_file:string -> plan -> (compiled, string) result
-val compile_source : ?path:string -> specialization -> (compiled, string) result
-val compile_checked_source : ?path:string -> string -> (compiled, string) result
+val compile : ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?output_file:string -> plan -> (compiled, string) result
+val compile_source : ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?path:string -> specialization -> (compiled, string) result
+val compile_checked_source : ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?path:string -> string -> (compiled, string) result
 val evaluate_artifact : artifact -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Eval_reference.t
 val evaluate : compiled -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Eval_reference.t
 val source_map_evidence : artifact -> (source_site list, string) result

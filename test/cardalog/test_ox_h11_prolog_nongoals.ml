@@ -1903,13 +1903,14 @@ let two_rule_signer_count_source =
    present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\n\
    threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
 
+(* Ruling 25: map-coherence fidelity pins the O1 lowering. *)
 let compile_with_map ~prefix source f =
   with_temp_source ~prefix source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
       let map = uplc ^ ".map" in
       List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
       let result =
-        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map"; "-O"; "1" ]
       in
       assert_equal ~msg:(prefix ^ " compile exit") 0 result.status;
       assert_bool (prefix ^ " wrote UPLC") (Sys.file_exists uplc);
@@ -2307,7 +2308,7 @@ let assert_salvage_residual_map_route (route : salvage_residual_map_route) =
       let compile_once () =
         List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
         let result =
-          run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+          run_cli [ "compile"; path; "-o"; uplc; "--source-map"; "-O"; "1" ]
         in
         assert_equal ~msg:(route.label ^ " compile exit") 0 result.status;
         assert_bool (route.label ^ " wrote UPLC") (Sys.file_exists uplc);
@@ -2341,7 +2342,7 @@ let test_hostile_filename_custodian_map_coherent_with_uplc _ =
       let map = uplc ^ ".map" in
       List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
       let result =
-        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
+        run_cli [ "compile"; path; "-o"; uplc; "--source-map"; "-O"; "1" ]
       in
       assert_equal ~msg:"hostile custodian compile exit" 0 result.status;
       assert_bool "hostile custodian wrote UPLC" (Sys.file_exists uplc);
