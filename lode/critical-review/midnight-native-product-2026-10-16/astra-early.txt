@@ -38,3 +38,25 @@ For F6, permit reuse only after proving the receiver is an immutable public two-
 Scalar read-after-write bindings appear coherent by inspection; native verification remains required. Brief review of committed `frontend_bundle.ml` found no consequential defect: it uses existing package checking, configuration, and bounded runtime bridge.
 
 Read-only review; no builds, tests, proofs, edits, or services run. Authors retain fix responsibility.
+
+--- Pre-package review ---
+
+Astra pre-package review: **revisions required before integrated qualification**.
+
+New findings, sent directly to owners:
+
+- **F7 — PasCard type admission:** vector constructor name and scalar type arguments are discarded. Unsupported types can lower as approved types. **Vector author fixing.**
+- **F8 — Ignored trailing source:** AdaBasic accepts tokens after `END CONTRACT`; PasCard accepts tokens after `EndProgram.`. **Vector author fixing.**
+- **F9 — PasCard entry scope:** a parameterless circuit can reuse an earlier circuit’s vector binding; a read-only circuit can silently lose its declared parameter. **Vector author fixing.**
+- **F10 — Empty entry names:** rendering converts `""` to `unnamed`, defeating the shared empty-name check. AdaBasic can supply this through a nonidentifier validator name. **Vector author fixing.**
+- **F11 — Fixture-specific vector admission:** Karda/CardaLog require five particular entry names and roles instead of deriving supported operations. Karda also compares sorted roles against an unsorted expected list. **Karda/CardaLog author fixing.**
+- **F12 — Karda binding identity:** the vector checker ignores the actual lambda parameter name and permits local/action shadowing and incomplete namespace checks. **Karda/CardaLog author fixing.**
+- **F13 — CardaLog relation identity:** duplicate facts can replace a missing predicate while lowering still synthesizes that predicate; several comparisons discard arity. **Karda/CardaLog author fixing.**
+- **F14 — Karda guarded entry identity:** ownership composition looks up literal export name `transfer` instead of resolving the guarded lambda’s entry. **Karda/CardaLog author fixing.**
+- **F15 — Installed C6 driver:** scenario construction is unreachable inside `mapping()`; `scenario('c6', …)` raises **`KeyError: 'initializeSource'`**, reproduced with a lightweight Python import. C6 fixture destinations and `undefined` versus `null` capability checking also need alignment. **Root notified.**
+
+Earlier F1–F6 fixes are visible in the integrated source. The index-purity exception now requires immutable public linkage `Vector<Uint64>` length two, literal index `0`/`1`, and matching wire identities. Recorded CABOL source-native reports show C7 **11**, C8 **16**, and C6 **13** verifications. Those reports support the shared source vertical, not the pending immutable installed family matrix.
+
+No new consequential defect found in the AdaBasic/PasCard guarded prefix changes or shared frontend bundle bridge during this inspection.
+
+Read-only review plus the C6 Python reproducer; no builds, proofs, services, or edits. Author fixes, frontend native evidence, and final integrated acceptance remain pending.
