@@ -15,7 +15,7 @@ SDK routes and native proofs. CABOL's installed map completes the shared
 local-devnet deployment/readback vertical; the latest public-Preprod map cycle
 remains open. The existing Cardano CPS-to-UPLC route remains the Cardano route.
 
-## Active native product milestone (2026-10-16)
+## Native product handoff (2026-10-16)
 
 The new integration checkout is
 `/Users/angerman/Projects/zw3rk/cabol-midnight-native-product-20261016`, branch
@@ -29,6 +29,9 @@ has not executed. The completed scope is immutable installed C2–C8 public
 `compile` → `--prove` across all five languages, privately guarded C7/C8
 transfers, bounded vector-element and scalar read-after-write returns, and the
 two loop-wire repairs. Kalxas integration remains a required outcome.
+Implementation and reviews are committed through `000845d38`; the last commit
+adds this handoff. Session mode remains BUILD/ITERATE_FAST. Preserve the previous
+checkpoint and these local commits; do not merge into master or push implicitly.
 
 Luna authors own isolated guarded-transfer, vector and loop-wire worktrees.
 Sol provides coordination/integration inspection; Astra reviews consequential
@@ -81,10 +84,12 @@ qualifies guarded numeric transfers, not token custody or production readiness.
 General records, dynamic collections and vector ledger/witness/results remain
 outside this milestone.
 
-Kalxas was rechecked at `366bafdc` on
-`midnight/full-indexer-exec-20261015`. Its current handoff now records successful
-node/toolkit build 153 and SDK restoration 154; pinned prover build 155 is
-running. No owned-stack A0–A5/N0–N7 lifecycle is qualified yet. Recheck its current
+Kalxas was rechecked at **09:39 UTC**, `7f7fa7ea` on
+`midnight/full-indexer-exec-20261015`, with a clean checkout. Its current handoff
+records successful node/toolkit build 153, prover build 155 and SDK refresh 156.
+SDK installed-byte verification and the separate reference build remain owner
+work; no selected service or funded disposable lifecycle has run. No owned-stack
+A0–A5/N0–N7 lifecycle is qualified yet. Recheck its current
 branch and execution evidence before integration; do not take over the owner
 workstream. Its toolkit-generated disposable genesis uses ledger 8.1.3, its
 worker uses 8.1.0, and the selected SDK/prover compatibility still needs actual
@@ -97,15 +102,104 @@ The executable local probe is
 fresh wallet preparation and interrupted child-process cleanup pass. The public
 funding request includes distinct NIGHT and DUST receiver identities. The owner
 genesis tool currently accepts root seeds, not external public recipients, so
-it cannot fund this request. A bounded fresh-client DUST registration bootstrap
-is being connected before the public CLI deployment. Once that client seam is
-complete, the remaining owner capability is a qualified live local stack and
-indexed NIGHT funding to the fresh wallet, with exact endpoints/genesis receipts.
+its current flow cannot fund this request. The bounded fresh-client DUST
+registration bootstrap is now connected before the public CLI deployment.
+It validates bound genesis parameters before reading the fresh seed; derives
+the prepared identities with the official SDK; selects exact owned, unspent
+native NIGHT funding; signs registration through the SDK; and waits for indexed
+inclusion, exact spent inputs, conserved registered replacement outputs and
+spendable DUST. SDK submission returns an identifier, so the helper queries by
+that identifier and records the actual indexed transaction hash. A fsynced public
+attempt record precedes submission. A rerun resumes that identifier and never
+blindly resubmits; a never-submitted attempt remains pending for an explicit
+recovery decision. Cancellation unsubscribes observations and stops late wallet
+initialization. No contract transaction is built by this helper: deployment and
+calls remain separate unmodified installed public CLI processes.
+
+Actual `gpt-6-astra` accepted this local construction at `b2025316b`; K1–K3 and
+B1–B3 are closed. The verbatim acceptance is
+[`astra-final-probe.txt`](critical-review/midnight-native-product-2026-10-16/astra-final-probe.txt).
+`make test-midnight-kalxas-probe` passes **10 Node checks, zero skips, and two
+Python checks**, including owned child-process-group termination. The log is
+`build/midnight-product-kalxas-probe-final-20261016.log`. These fixture controls
+do not establish live wallet sync, registration, inclusion or chain acceptance.
+
+The exact remaining owner capability is a qualified live disposable stack and
+indexed native NIGHT funding to the fresh CABOL public wallet, with a live hold,
+loopback GraphQL/WebSocket/prover URLs and bound node/genesis receipts. The owner
+must add or exercise a public-recipient funding path; its counter-fixture
+receipt and erased genesis roots cannot stand in for CABOL funding or execution.
 Do not access the owner's erased roots or existing wallet secrets.
 
 The owned proof server was gracefully stopped at **09:16:24 UTC**; session exit
-was zero and port 16304 was verified closed. Docker and the retained Preprod
+was zero and port 16304 was verified closed again at **09:39 UTC**. The final
+probe tests left no owned service running. Docker and the retained Preprod
 services were not started. The independent Kalxas owner's build was left alone.
+
+### Pickup and replay
+
+Use this integration checkout, not the original checkout or master. First read
+the current Kalxas handoff at
+`/Users/angerman/Projects/bitgongjakso/kalxas/lode/handoff/2026-10-15-midnight-mainchain-adapter.md`
+and its current branch/evidence. Do not restart historical cleanup or completed
+proof campaigns. The required next result is the actual local CABOL C7 cycle:
+deploy → seed → authorized transfer → inclusion → indexed ledger readback, plus
+wrong-witness/unchanged-state and separate-process status/resume/reconnect
+controls. It has **not** executed.
+
+The immutable compiler is
+`/nix/store/zsqzmn8n410hv6x1b2x7if1vq236qi33-ocaml5.3.0-cabol-0.1.0-midnight-product`.
+The immutable runtime is
+`/nix/store/fvb2w1ihl57jvb7x5n4qx2x1xfsw4mh5-cabol-midnight-runtime-1.0.0`, with
+runtime root `share/cabol/midnight` and runner `bin/cabol-midnight-runtime`.
+Node is v24.1.0; compact-runtime 0.16.0, compact-js 2.5.0,
+midnight-js-contracts 4.0.4, wallet-sdk-facade 3.0.0 and ledger-v8 8.1.2 are
+installed. ZKIR is 2.1.0 and compactc is not invoked. The official native verifier
+uses source `615be91b079ed8df4026c1fd75352ea6d49de1a4`, ledger 8.0.3 and
+`proof-verifying`; retain the prover checkout because the private profile pins
+its binary. Exact hashes are in `build-identity.json` beside the reviews.
+
+Private goal files remain under
+`/Users/angerman/.local/share/cabol-midnight-native-product-20261016`.
+The already prepared fresh wallet is `kalxas-wallet-01`; give the owner only its
+**public `funding-request.json`**. Do not regenerate it after funding and do not
+send wallet/witness/password files. No chain profile or funds have been claimed
+for this wallet. Once the owner can supply a qualified live hold and funding,
+create an explicit devnet profile using this wallet's prepared file paths,
+the exact `wallet.genesisState`, loopback endpoints and pinned verifier. The
+existing offline `profile.json` has no funded wallet and is not that profile.
+
+Compile `test/midnight_family/fixtures/map_private_transfer.cabol` using the
+immutable CABOL CLI and `CABOL_MIDNIGHT_MAP_READS=1`. Run the probe's read-only
+`check-bundle --help`, then its `run --help` for the explicit paths. The live
+command requires `--live`, `--private-dir`, new `--state-directory`,
+`--command-directory` and `--report` paths outside Git, installed `--cli` and
+`--runtime-runner`, `--bundle`, `--profile`, `--hold-receipt`, `--indexer-http`,
+`--indexer-ws`, `--proof-url` and the actual indexed `--funding-tx-hash`.
+Use bounded command/total timeouts. The report starts incomplete and records
+actual compiler/prover/SDK/node/indexer identities. Preserve it on failure;
+construction acceptance is not permission to report a successful chain cycle.
+
+For offline replay only, start the retained proof server in the prover checkout
+with a bound, one worker and port 16304:
+
+```sh
+timeout --kill-after=15s 3600 build/midnight-proof-server/target/debug/midnight-proof-server \
+  --port 16304 --num-workers 1 --job-capacity 1 --job-timeout 240 --no-fetch-params
+```
+
+The official service binds `0.0.0.0`; clients use loopback. Set
+`MIDNIGHT_COMPILER_OUTPUT` to the compiler above, `MIDNIGHT_RUNTIME_ROOT` to the
+runtime's `share/cabol/midnight`, `MIDNIGHT_INSTALLED_PROFILE` to the private
+offline `profile.json`, and `MIDNIGHT_INSTALLED_PRIVATE_DIR` to a new directory
+outside Git. `make test-midnight-product-installed-proofs` replays all 35 public
+cells. For the separate adversarial run, choose another new private directory,
+set `MIDNIGHT_NATIVE_VERIFIER` to
+`/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier`,
+and run `make test-midnight-product-guarded-proofs`. Preserve real HOME for public
+ZKIR parameters; do not use it as a scratch directory. Stop only the newly owned
+proof process after replay. The recorded passing evidence can be reused while
+the relevant immutable sources and dependencies remain unchanged.
 
 ## Previous completed checkpoint handoff (2026-10-15)
 
