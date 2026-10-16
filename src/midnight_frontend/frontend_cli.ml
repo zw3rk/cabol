@@ -40,6 +40,8 @@ let help = {|Midnight source commands:
   frontend check SOURCE [--target MIDNIGHT-ZKIR-V1] [--json]
   frontend compile SOURCE -o BUNDLE --profile PATH
       [--network NAME] [--timeout SECONDS] [--target MIDNIGHT-ZKIR-V1] [--json]
+  frontend check BUNDLE [--prove SCENARIOS.json] [--profile PATH]
+      [--state-dir PATH] [--witness-config PATH] [--timeout SECONDS] [--json]
 
 Only the MIDNIGHT-ZKIR-V1 target is accepted by this frontend.
 |}
@@ -140,7 +142,8 @@ let read_source path =
   Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
     really_input_string channel (in_channel_length channel))
 
-let selected ~claims_source = function
+let selected ~claims_source args =
+  if Frontend_bundle.selected args then true else match args with
   | ("check" | "compile") :: rest ->
       let rec scan source = function
         | "--target" :: _ -> true
@@ -239,7 +242,9 @@ let report_cli_error ~json message =
 let run ?(composition_source : composition_source option)
     ?(map_source : map_source option) ?(privacy_source : privacy_source option)
     ~check_source args =
-  match parse args with
+  match Frontend_bundle.run args with
+  | Some status -> status
+  | None -> match parse args with
   | Help text -> print_string text; flush stdout; 0
   | Error error -> report_cli_error ~json:error.json error.message
   | Parsed options ->

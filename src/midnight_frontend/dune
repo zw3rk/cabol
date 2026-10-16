@@ -11,7 +11,7 @@
  (name cabol_midnight_frontend)
  (public_name cabol.midnight.frontend)
  (modules
-  frontend_cli
+  frontend_cli frontend_bundle
   midnight_product_cli midnight_product_config
   midnight_product_bridge midnight_product_json)
  (libraries cabol.midnight yojson unix digestif))

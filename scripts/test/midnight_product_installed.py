@@ -134,12 +134,19 @@ def main() -> int:
         signal.signal(sig, processes.handle_signal)
     env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'CABOL_MIDNIGHT_MAP_READS': '1',
            'TMPDIR': str(private / 'tmp')}
+    # Keep the real home for upstream's public proving-parameter cache. Product
+    # state is always explicit; never repurpose HOME or load an ambient profile.
+    if 'HOME' in os.environ:
+        env['HOME'] = os.environ['HOME']
     (private / 'tmp').mkdir(mode=0o700)
     deadline = time.monotonic() + args.total_timeout
     rows = []
     report = {'format': 'cabol-midnight-product-installed', 'version': 1,
               'compilerOutput': str(install), 'runtimeRoot': str(runtime),
-              'nativeVerifier': verifier, 'publicRouteUnmodified': True, 'rows': rows, 'complete': False}
+              'nativeVerifier': verifier, 'publicRouteUnmodified': True,
+              'selection': [{'case': case, 'frontend': language}
+                            for case, language, *_ in selected],
+              'rows': rows, 'complete': False}
     args.report.parent.mkdir(parents=True, exist_ok=True)
 
     def write_report():
@@ -156,7 +163,8 @@ def main() -> int:
                 remaining = int(deadline - time.monotonic())
                 if remaining < 1:
                     raise RuntimeError('installed matrix total deadline expired')
-                processes.run_command(name, command, cwd=ROOT, env=env,
+                processes.run_command(name, command, cwd=ROOT,
+                                      env={**env, 'CABOL_MIDNIGHT_STATE_DIR': str(cell / 'state')},
                                       timeout=min(args.command_timeout, remaining), private_dir=cell)
                 return json.loads((cell / f'{name}.stdout.log').read_text())
 
@@ -176,8 +184,13 @@ def main() -> int:
                 raise RuntimeError(f'{label}: compile did not yield an unproved native package')
             abi = json.loads((cell / 'bundle/contract.midnight-abi.json').read_text())
             manifest = json.loads((cell / 'bundle/manifest.json').read_text())
+            if manifest.get('sourceDigestSha256') != sha256(source):
+                raise RuntimeError(f'{label}: original source/package binding mismatch')
             if manifest.get('mapCapability', {}).get('id') != CAPABILITIES[case]:
                 raise RuntimeError(f'{label}: compiled capability mismatch')
+            provenance = abi.get('frontendProvenance', {})
+            if provenance.get('frontend', provenance.get('privacyFrontend')) != language:
+                raise RuntimeError(f'{label}: compiled frontend provenance mismatch')
             callbacks = abi['declarationAbi']['witnessCallbacks']
             witness_args = []
             if case == 'c3':

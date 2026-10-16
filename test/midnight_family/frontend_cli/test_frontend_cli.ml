@@ -55,6 +55,24 @@ let test_selection () =
         filename = path && source = "source target") ["check"; path; "--json"])
       "source target did not select native path")
 
+let test_bundle_does_not_use_source_admission () =
+  let module F = Cabol_midnight_frontend.Frontend_cli in
+  let path = Filename.temp_file "midnight-bundle-cli" ".dir" in
+  Sys.remove path;
+  Unix.mkdir path 0o700;
+  Fun.protect ~finally:(fun () -> Unix.rmdir path) (fun () ->
+    let called = ref false in
+    let check_source ~filename:_ ~source:_ = called := true; Error [] in
+    check (F.selected ~claims_source:(fun ~filename:_ ~source:_ -> false)
+      ["check"; path; "--json"]) "bundle path fell through to Cardano/source routing";
+    let status = F.run ~check_source ["check"; path; "--prove"; "missing-scenarios.json";
+      "--profile"; "missing-profile.json"; "--state-dir"; path; "--json"] in
+    check (status = 3) "unchecked bundle did not fail before profile/prover access";
+    check (not !called) "bundle check called the language source parser";
+    let status = F.run ~check_source ["check"; path; "--prove"; "a.json";
+      "--prove"; "b.json"; "--json"] in
+    check (status = 2 && not !called) "duplicate prove flag bypassed common CLI rejection")
+
 let test_source_callback_receives_file () =
   let path = Filename.temp_file "cabol-midnight-cli" ".cbl" in
   Fun.protect ~finally:(fun () -> try Sys.remove path with _ -> ()) (fun () ->
@@ -213,6 +231,7 @@ let () =
   test_parse ();
   test_target_rejected_before_callback ();
   test_selection ();
+  test_bundle_does_not_use_source_admission ();
   test_source_callback_receives_file ();
   test_missing_source_path ();
   test_profile_failure_after_typed_admission ();
