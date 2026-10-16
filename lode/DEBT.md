@@ -413,8 +413,8 @@ successive FOLD-SPARSE levels with `CONTINUE`):
 | variant | transform | cps-optimize | total | CPS bytes |
 |---|---|---|---|---|
 | D3 (fold-16/8/4 stubbed) | 1.28 s | 13.7 s | 15.2 s | 4.7 MB |
-| D2 (+fold-8 live) | 15.4 s | 108 s | 124.5 s | 36.9 MB |
-| D1 (+fold-4 live) | 75.8 s | >524 s (cap) | >600 s | — |
+| D2 (+fold-16 live) | 15.4 s | 108 s | 124.5 s | 36.9 MB |
+| D1 (+fold-8 live) | 75.8 s | >524 s (cap) | >600 s | — |
 | full CU-229 | >600 s (cap) | — | >600 s | — |
 
 Each restored level multiplies time/size ~5–12x. Parse is 0.16 s;
