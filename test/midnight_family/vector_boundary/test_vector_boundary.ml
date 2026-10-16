@@ -26,6 +26,12 @@ let prepare_source source =
     | Ok program -> program
     | Error error -> fail (Cabol_parser.Parse.format_error error) in
   Cabol_midnight.Product_service.prepare_legacy (Cabol_midnight.Midnight_ir.lower_program program)
+let exec_source source =
+  let program = match Cabol_parser.Parse.parse_string ~filename:source_path source with
+    | Ok program -> program
+    | Error error -> fail (Cabol_parser.Parse.format_error error) in
+  Cabol_midnight.Exec_ir_emit.to_yojson
+    (Cabol_midnight.Midnight_ir.lower_program program)
 let test_fixed_vector_input_to_scalar_ledger () =
   let source = read_file source_path in
   let prepared = match prepare_source source with
@@ -35,9 +41,17 @@ let test_fixed_vector_input_to_scalar_ledger () =
   let abi = Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text prepared) in
   let declaration = member "declarationAbi" abi |> required "ABI declaration block is missing" in
   let entry = member "entries" declaration |> Option.fold ~none:[] ~some:list |> List.hd in
+  let abi_entries = member "entries" declaration |> Option.fold ~none:[] ~some:list in
   let public_arg = member "publicArgs" entry |> Option.fold ~none:[] ~some:list |> List.hd in
   check (member "occursCount" public_arg = Some (`Int 2))
     "ABI public input omitted the fixed vector length";
+  List.iter (fun name ->
+    let row = List.find (fun row -> member "sourceName" row = Some (`String name)) abi_entries in
+    let argument = member "publicArgs" row |> Option.fold ~none:[] ~some:list |> List.hd in
+    check (member "compactType" argument = Some (`String "Vector<Uint<64>>") &&
+      member "occursCount" argument = Some (`Int 2))
+      ("ABI vector boundary changed for " ^ name))
+    ["SET-SECOND"; "SET-FIRST-DIRECT-RETURN"; "SET-FIRST-RETURN-LEDGER"];
   let linkage = member "storage" declaration |> Option.fold ~none:[] ~some:list
     |> List.find (fun row -> member "storage" row = Some (`String "linkage")) in
   check (member "occursCount" linkage = Some (`Int 2))
@@ -51,6 +65,8 @@ let test_fixed_vector_input_to_scalar_ledger () =
   let circuits = member "circuits" exec |> Option.fold ~none:[] ~some:list in
   let circuit = List.find (fun row -> member "compactName" row = Some (`String "set_first")) circuits in
   let second = List.find (fun row -> member "compactName" row = Some (`String "set_second")) circuits in
+  let direct_return = List.find (fun row -> member "compactName" row = Some (`String "set_first_direct_return")) circuits in
+  let read_after_write = List.find (fun row -> member "compactName" row = Some (`String "set_first_return_ledger")) circuits in
   let public_input = member "publicInputs" circuit |> Option.fold ~none:[] ~some:list |> List.hd in
   check (member "descriptor" public_input = member "id" vector) "public input did not bind the fixed vector descriptor";
   let body = member "body" circuit |> Option.fold ~none:[] ~some:list in
@@ -83,6 +99,25 @@ let test_fixed_vector_input_to_scalar_ledger () =
   let return = List.find_opt (fun row -> member "step" row = Some (`String "return")) body
     |> required "working-local return was not emitted" in
   check (member "wire" return = Some write_wire) "return is not bound to the value written to the ledger";
+  let direct_return_body = member "body" direct_return |> Option.fold ~none:[] ~some:list in
+  let direct_return_row = List.find_opt (fun row -> member "step" row = Some (`String "return")) direct_return_body
+    |> required "direct vector element return was not emitted" in
+  let direct_return_wire = member "wire" direct_return_row |> required "direct vector return wire is missing" in
+  check (List.exists (fun row -> member "into" row = Some direct_return_wire &&
+    let expr = member "expr" row |> Option.value ~default:`Null in
+    member "kind" expr = Some (`String "index-access")) direct_return_body)
+    "direct vector element return is not bound to its static index access";
+  let read_after_write_body = member "body" read_after_write |> Option.fold ~none:[] ~some:list in
+  let read_after_write_write = List.find_opt (fun row -> member "step" row = Some (`String "query-write")) read_after_write_body
+    |> required "scalar write before ledger read is missing" in
+  let read_after_write_write_wire = member "valueWire" read_after_write_write
+    |> required "scalar write input wire is missing" in
+  check (List.exists (fun row -> member "step" row = Some (`String "query-read")) read_after_write_body)
+    "same-cell scalar ledger read-after-write transcript query was omitted";
+  let read_after_write = List.find_opt (fun row -> member "step" row = Some (`String "return")) read_after_write_body
+    |> required "scalar ledger read-after-write return was not emitted" in
+  check (member "wire" read_after_write <> Some read_after_write_write_wire)
+    "read-after-write result was collapsed into the assigned value instead of a ledger read";
   let second_body = member "body" second |> Option.fold ~none:[] ~some:list in
   let second_index = List.find_opt (fun row ->
     let expression = member "expr" row |> Option.value ~default:`Null in
@@ -103,6 +138,8 @@ let test_fixed_vector_input_to_scalar_ledger () =
     |> List.map (fun (name, _, _) -> name) in
   check (List.mem "set_first" ready) "fixed vector input candidate was rejected by native source checks";
   check (List.mem "set_second" ready) "second fixed vector input candidate was rejected by native source checks";
+  check (List.mem "set_first_direct_return" ready) "direct fixed vector element return was rejected by native source checks";
+  check (List.mem "set_first_return_ledger" ready) "same-cell scalar read-after-write was rejected by native source checks";
   check (List.mem "read_counter" ready) "scalar ledger readback entry was rejected by native source checks";
   let first_index = "MOVE VALUES(1) TO SELECTED." in
   let out_of_range = replace_once source first_index "MOVE VALUES(3) TO SELECTED." in
@@ -112,6 +149,106 @@ let test_fixed_vector_input_to_scalar_ledger () =
   let dynamic_index = replace_once source first_index "MOVE VALUES(SELECTED) TO SELECTED." in
   (match prepare_source dynamic_index with
    | Error _ -> ()
-   | Ok _ -> fail "dynamic vector index was admitted")
+   | Ok _ -> fail "dynamic vector index was admitted");
+  let direct_entry =
+    "ENTRY-POINT SET-FIRST-DIRECT-RETURN USING VALUES.\n    MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING VALUES(1)." in
+  let assert_impure_index_refused label replacement =
+    let candidate = replace_once source direct_entry replacement in
+    let exec = exec_source candidate in
+    let notes = member "notes" exec |> Option.fold ~none:[] ~some:list in
+    check (member "status" exec = Some (`String "partial") &&
+      List.exists (fun note ->
+        member "code" note = Some (`String "exec-ir-shared-impure-row") &&
+        (match member "detail" note with
+         | Some (`String detail) -> String.starts_with ~prefix:"set_first_direct_return:" detail
+         | _ -> false)) notes)
+      (label ^ " index expression was incorrectly treated as pure: " ^
+       Yojson.Safe.to_string (`Assoc ["status", Option.value (member "status" exec) ~default:`Null;
+         "notes", `List notes]))
+  in
+  assert_impure_index_refused "dynamic"
+    "ENTRY-POINT SET-FIRST-DIRECT-RETURN USING VALUES.\n    MOVE VALUES(SELECTED) TO COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING VALUES(SELECTED).";
+  assert_impure_index_refused "out-of-range"
+    "ENTRY-POINT SET-FIRST-DIRECT-RETURN USING VALUES.\n    MOVE VALUES(3) TO COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING VALUES(3).";
+  assert_impure_index_refused "non-public"
+    "ENTRY-POINT SET-FIRST-DIRECT-RETURN.\n    MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING VALUES(1).";
+  let with_second_cell = replace_once source "01 COUNTER PIC 9 VALUE 0."
+      "01 COUNTER PIC 9 VALUE 0.\n01 OTHER-COUNTER PIC 9 VALUE 0." in
+  let cross_cell = replace_once with_second_cell
+      "MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING COUNTER."
+      "MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING OTHER-COUNTER." in
+  (match prepare_source cross_cell with
+   | Error _ -> ()
+   | Ok _ -> fail "cross-cell scalar read-after-write was admitted");
+  let interleaved = replace_once with_second_cell
+      "MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING COUNTER."
+      "MOVE VALUES(1) TO COUNTER WITH DISCLOSURE.\n    MOVE VALUES(2) TO OTHER-COUNTER WITH DISCLOSURE.\n    GOBACK RETURNING COUNTER." in
+  (match prepare_source interleaved with
+   | Error _ -> ()
+   | Ok _ -> fail "interleaved scalar read-after-write was admitted")
 
-let () = test_fixed_vector_input_to_scalar_ledger ()
+let test_shared_frontend_vector_lowering () =
+  let module B = Cabol_midnight.Bounded_vector_input in
+  let span : Cabol_midnight.Bounded_vector_input.span = { filename = "bounded-vector.test"; line_start = 1; col_start = 0;
+    line_end = 1; col_end = 1 } in
+  let source : B.contract = { frontend = "test"; name = "BoundedVector";
+    target = B.Midnight_zkir_v1; ledger_name = "Counter"; ledger_span = span;
+    vector_name = "Values"; vector_span = span;
+    entries = [
+      { name = "Set-First"; operation = B.Set_from_vector { index = B.First; result = B.Selected_local }; span };
+      { name = "Set-Second"; operation = B.Set_from_vector { index = B.Second; result = B.Selected_local }; span };
+      { name = "Direct-First"; operation = B.Set_from_vector { index = B.First; result = B.Selected_element }; span };
+      { name = "Read-After-Write"; operation = B.Set_from_vector { index = B.First; result = B.Ledger_read }; span };
+      { name = "Read-Counter"; operation = B.Read_ledger; span };
+    ]; span } in
+  let rendered_collision = { source with entries = [
+    { name = "set-first"; operation = B.Read_ledger; span };
+    { name = "set_first"; operation = B.Read_ledger; span };
+  ] } in
+  (match B.check rendered_collision with
+   | Error _ -> ()
+   | Ok _ -> fail "shared seam admitted names that collide after Compact rendering");
+  let rendered_declaration_collision = { source with
+    ledger_name = "counter-name"; vector_name = "counter_name" } in
+  (match B.check rendered_declaration_collision with
+   | Error _ -> ()
+   | Ok _ -> fail "shared seam admitted declaration names that collide after Compact rendering");
+  let checked = match B.check source with
+    | Ok checked -> checked
+    | Error diagnostics -> fail (String.concat "; " (List.map (fun (d : B.diagnostic) -> d.message) diagnostics)) in
+  let entries = member "entries" (B.provenance checked) |> Option.fold ~none:[] ~some:list in
+  let position name =
+    let entry = List.find (fun row -> member "name" row = Some (`String name)) entries in
+    member "selectedVectorPosition" entry in
+  check (position "Set-First" = Some (`Int 0) &&
+    position "Set-Second" = Some (`Int 1) &&
+    position "Read-Counter" = Some `Null)
+    "shared provenance lost zero-based selected vector positions";
+  let prepared = match Cabol_midnight.Product_service.prepare_bounded_vector checked with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail (String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.message) diagnostics)) in
+  let abi = Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text prepared) in
+  let declaration = member "declarationAbi" abi |> required "shared vector ABI is missing" in
+  let descriptors = member "descriptors" (Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared))
+    |> Option.fold ~none:[] ~some:list in
+  let vector = List.find (fun d -> member "compactType" d = Some (`String "Vector<Uint<64>>")) descriptors in
+  check (member "length" vector = Some (`Int 2)) "shared adapter changed the vector length";
+  let circuits = member "circuits" (Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared))
+    |> Option.fold ~none:[] ~some:list in
+  let native = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_minor:0 (Cabol_midnight.Product_service.ir prepared) in
+  let native_circuits = member "circuits" native |> Option.fold ~none:[] ~some:list in
+  let ready = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_file_rows native_circuits
+    |> List.map (fun (name, _, _) -> name) in
+  List.iter (fun name ->
+    check (List.exists (fun row -> member "compactName" row = Some (`String name)) circuits)
+      ("shared adapter omitted circuit " ^ name);
+    check (List.mem name ready) ("shared adapter candidate was blocked: " ^ name))
+    ["set_first"; "set_second"; "direct_first"; "read_after_write"; "read_counter"];
+  let storage = member "storage" declaration |> Option.fold ~none:[] ~some:list in
+  check (List.exists (fun row -> member "compactName" row = Some (`String "values") &&
+    member "occursCount" row = Some (`Int 2)) storage)
+    "shared frontend ABI omitted the exact two-element vector"
+
+let () =
+  test_fixed_vector_input_to_scalar_ledger ();
+  test_shared_frontend_vector_lowering ()

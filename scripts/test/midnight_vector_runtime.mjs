@@ -28,9 +28,11 @@ try {
     return rows[0];
   };
   const first = entry('SET-FIRST'), second = entry('SET-SECOND'), read = entry('READ-COUNTER');
+  const directReturn = entry('SET-FIRST-DIRECT-RETURN');
+  const ledgerReturn = entry('SET-FIRST-RETURN-LEDGER');
   if (loaded.mapCapability !== null || loaded.abi.witnessCallbacks.length !== 0 ||
-      loaded.abi.entries.length !== 3 || read.publicArgs.length !== 0 ||
-      [first, second].some((row) => row.publicArgs.length !== 1 ||
+      loaded.abi.entries.length !== 5 || read.publicArgs.length !== 0 ||
+      [first, second, directReturn, ledgerReturn].some((row) => row.publicArgs.length !== 1 ||
         row.publicArgs[0].compactType !== 'Vector<Uint<64>>' || row.publicArgs[0].occursCount !== 2))
     throw new Error('vector package boundary');
   const uint = (value) => ({ kind: 'uint', decimal: value });
@@ -81,6 +83,10 @@ try {
   await accept(read, null, '7');
   await accept(second, ['13', '99'], '99');
   await accept(read, null, '99');
+  await accept(directReturn, ['23', '91'], '23');
+  await accept(read, null, '23');
+  await accept(ledgerReturn, ['31', '91'], '31');
+  await accept(read, null, '31');
   await accept(first, ['18446744073709551615', '0'], '18446744073709551615');
   await accept(read, null, '18446744073709551615');
   await accept(second, ['18446744073709551615', '0'], '0');

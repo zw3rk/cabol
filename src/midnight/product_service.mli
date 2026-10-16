@@ -19,6 +19,11 @@ val prepare_map_privacy : Map_privacy_input.checked ->
 (** Additive exact C3 composition: an enrolled private hash/key guard precedes
     one checked map adjustment while both remain in one proof circuit. *)
 
+val prepare_bounded_vector : Bounded_vector_input.checked ->
+  (prepared, diagnostic list) result
+(** Fixed two-element public Uint64 vector route. Only statically selected
+    element writes/returns and scalar ledger reads are represented. *)
+
 val prepare_legacy : Midnight_ir.t -> (prepared, diagnostic list) result
 (** Trusted compatibility route for existing checked CABOL capabilities outside
     the migrated Boolean input. Family adapters must use [prepare_checked]. *)

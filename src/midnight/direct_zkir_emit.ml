@@ -4197,6 +4197,10 @@ type ir_source_emit_context = {
      at assign-lowering time so write-program declares pin each write's own
      values regardless of lowering order. *)
   write_value_indices : (string, int list) Hashtbl.t;
+  (* Deferred scalar read id -> its transcript-provided result values. These
+     bind the reference output directly after the preceding same-cell write,
+     even when the ledger's write output has its own SSA wire. *)
+  deferred_ledger_read_indices : (string, int list) Hashtbl.t;
   map_lookup_membership_proof_indices : (string, int list) Hashtbl.t;
   map_lookup_selected_value_membership_binding_indices :
     (string, int list) Hashtbl.t;
@@ -4242,6 +4246,7 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     map_lookup_selected_value_membership_binding_indices = Hashtbl.create 8;
     transcript_binding_model = false;
     write_value_indices = Hashtbl.create 8;
+    deferred_ledger_read_indices = Hashtbl.create 8;
     search_index_compacts;
     working_branch_selection_lowered = false;
     working_branch_search_selection_lowered = false;
@@ -5257,6 +5262,9 @@ let initialize_constants ctx circuit =
 let lower_reference_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some _ when vector_reference_static_length_only circuit instruction -> ()
+  | Some _
+    when Hashtbl.mem ctx.deferred_ledger_read_indices
+           instruction.instruction_id -> ()
   | Some payload -> (
       let source_wire_id =
         match json_string_value "sourceValueWireId" payload with
@@ -12234,15 +12242,12 @@ let collect_transcript_queries circuit ledger_cells =
   (* M4 C1 precise (astra FINAL): most-recent write wins. A cumulative
      inserted set also admits insertA;insertB;readA and
      insertA;scalarwrite;readA, whose gather op order the epilogue cannot
-     reproduce (it emits deferred reads in query order, right after the
-     insert they follow). Only a map present-read whose cell was written
-     by the MOST RECENT write — a disclosed insert of that same cell —
-     is a read-your-write (see deferred_map_read_ids, which applies the
-     same rule over query order). Every other read-after-write —
-     scalar reads, cross-cell map reads, and map reads interleaved
-     through another map cell or a scalar write — still refuses with
-     query-order-interleaved. *)
-  let last_write : [ `None | `Scalar | `Map of int ] ref = ref `None in
+     reproduce (it emits deferred reads in query order, after their write).
+     A scalar ledger read may follow only a scalar write to that same cell;
+     a map read may follow only an insert to that same cell. Every other
+     read-after-write, including a cross-cell or interleaved read, still
+     refuses with query-order-interleaved. *)
+  let last_write : [ `None | `Scalar of int | `Map of int ] ref = ref `None in
   let branch_blockers = ref [] in
   let synth_targets = Hashtbl.create 8 in
   let plain_targets = Hashtbl.create 8 in
@@ -12254,7 +12259,14 @@ let collect_transcript_queries circuit ledger_cells =
         let pull_reference ref_instruction =
           match reference_pull ref_instruction with
           | Some query ->
-              if !seen_write then order_ok := false;
+              let read_after_write_ok =
+                match query, !last_write with
+                | Q_read { cell; _ }, `Scalar written_cell ->
+                    cell = written_cell
+                | _ -> false
+              in
+              if !seen_write && not read_after_write_ok then
+                order_ok := false;
               if Hashtbl.mem pulled_in_closure ref_instruction.instruction_id
               then shared_ok := false
               else (
@@ -12267,14 +12279,9 @@ let collect_transcript_queries circuit ledger_cells =
                  write programs in the epilogue, so map reads obey the
                  same reads-before-writes discipline (a read pulled after
                  any write would emit misordered vs gather op order).
-                 M4 C1 narrows this for one shape only: a present-read
-                 whose cell was written by the MOST RECENT write — a
-                 disclosed map insert of that same cell — is a
-                 read-your-write (emitted after the insert, see
-                 deferred_map_read_ids). Every other read-after-write —
-                 scalar reads, cross-cell map reads, and map reads
-                 interleaved through another map cell or a scalar write —
-                 still refuses. *)
+                 Same-cell map read-your-write remains limited to a
+                 disclosed insert of that same map cell. Scalar
+                 read-your-write is handled above and is cell-specific. *)
               match map_lookup_pull ref_instruction with
               | None -> ()
               | Some query ->
@@ -12300,7 +12307,7 @@ let collect_transcript_queries circuit ledger_cells =
         | Wire_assign -> (
             match assign_pull instruction with
             | None -> ()
-            | Some (Q_write { ledger_wire_id = target; _ } as query) ->
+            | Some (Q_write { ledger_wire_id = target; cell; _ } as query) ->
                 (* Lane S: a plain write sharing a target with a
                    branch-selected write reads stale-or-final memory in
                    one of the two declares — fail closed. *)
@@ -12312,7 +12319,7 @@ let collect_transcript_queries circuit ledger_cells =
                 else (
                   Hashtbl.replace plain_targets target ();
                   seen_write := true;
-                  last_write := `Scalar;
+                  last_write := `Scalar cell;
                   pull query)
             | Some query -> pull query)
         | Wire_host_call -> (
@@ -12346,7 +12353,7 @@ let collect_transcript_queries circuit ledger_cells =
                       | Some cell ->
                           Hashtbl.replace synth_targets target ();
                           seen_write := true;
-                          last_write := `Scalar;
+                          last_write := `Scalar cell;
                           pull
                             (Q_write
                                {
@@ -12705,9 +12712,9 @@ let transcript_bound_memory ctx circuit wire_id =
       | Some indices -> Ok indices
       | None -> Error "official-irsource-map-transcript-value-unbound")
 
-(* M4 C1 precise (astra FINAL): read-your-write map reads, keyed by the
-   map-lookup instruction id. A Q_map_read whose cell was written by the
-   MOST RECENT write in query order — a Q_map_insert of that same cell
+(* Read-your-write transcript reads, keyed by their reference instruction
+   id. A scalar or map read whose cell was written by the MOST RECENT
+   write in query order — a write of that same cell
    with no later Q_write or other-cell Q_map_insert between — must emit
    its read program AFTER the insert program to match gather op order:
    the prologue binds it (public-input result vars, constraints, wire
@@ -12718,13 +12725,18 @@ let transcript_bound_memory ctx circuit wire_id =
    derive from query order over write kind/cell, so they always agree.
    A cumulative inserted set would wrongly defer insertA;insertB;readA
    and insertA;scalarwrite;readA — both stay refused, never deferred. *)
-let deferred_map_read_ids queries =
-  let last_write : [ `None | `Scalar | `Map of int ] ref = ref `None in
+let deferred_transcript_read_ids queries =
+  let last_write : [ `None | `Scalar of int | `Map of int ] ref = ref `None in
   let deferred = Hashtbl.create 8 in
   List.iter
     (function
       | Q_map_insert { cell; _ } -> last_write := `Map cell
-      | Q_write _ -> last_write := `Scalar
+      | Q_write { cell; _ } -> last_write := `Scalar cell
+      | Q_read { ref_instruction; cell; _ } -> (
+          match !last_write with
+          | `Scalar written_cell when written_cell = cell ->
+              Hashtbl.replace deferred ref_instruction.instruction_id ()
+          | _ -> ())
       | Q_map_read { ref_instruction; cell; _ } -> (
           match !last_write with
           | `Map written_cell when written_cell = cell ->
@@ -12734,26 +12746,35 @@ let deferred_map_read_ids queries =
     queries;
   deferred
 
-(* M4 C1 follow-up (astra REVISE): per-occurrence map-read binding is not
-   implemented. The plan interns identical map-lookup expression text to one
-   instruction/output wire unless a name is multiply assigned; a single
-   insert does not multiply-assign, so a read-guard before the insert plus
-   a return after it (same BALANCES(KEY) text) yields two Q_map_read
-   queries sharing one instruction/output wire. deferred_map_read_ids is
-   keyed by instruction id, so the later occurrence marks BOTH deferred;
-   the prologue then rebinds (overwrites) the shared output-wire memory
-   with the second read's public inputs and the epilogue consumes that
-   final binding for both programs. Refuse repeated map-read
-   instruction/output-wire occurrences whenever any deferred read exists,
-   until per-occurrence binding is intentionally implemented. *)
-let repeated_deferred_map_read_blockers queries =
-  let deferred = deferred_map_read_ids queries in
+(* Per-occurrence deferred-read binding is not implemented. The plan can
+   intern identical reads to one instruction/output wire, so a repeated
+   read after the write would make both queries consume the final binding.
+   Refuse repeated deferred instruction/output-wire occurrences until
+   per-occurrence binding is implemented. *)
+let repeated_deferred_read_blockers queries =
+  let deferred = deferred_transcript_read_ids queries in
   if Hashtbl.length deferred = 0 then []
   else
+    let has_deferred_map_read =
+      List.exists (function
+        | Q_map_read { ref_instruction; _ } ->
+            Hashtbl.mem deferred ref_instruction.instruction_id
+        | _ -> false) queries
+    in
     let instruction_counts = Hashtbl.create 8 in
     let output_counts = Hashtbl.create 8 in
     List.iter
       (function
+        | Q_read { ref_instruction; output_wire_id; _ } ->
+            let instruction_id = ref_instruction.instruction_id in
+            Hashtbl.replace instruction_counts instruction_id
+              (1
+              + (Hashtbl.find_opt instruction_counts instruction_id
+                |> Option.value ~default:0));
+            Hashtbl.replace output_counts output_wire_id
+              (1
+              + (Hashtbl.find_opt output_counts output_wire_id
+                |> Option.value ~default:0))
         | Q_map_read { ref_instruction; output_wire_id; _ } ->
             let instruction_id = ref_instruction.instruction_id in
             Hashtbl.replace instruction_counts instruction_id
@@ -12770,7 +12791,11 @@ let repeated_deferred_map_read_blockers queries =
       Hashtbl.fold (fun _ count acc -> acc || count > 1) instruction_counts false
       || Hashtbl.fold (fun _ count acc -> acc || count > 1) output_counts false
     in
-    if repeated then [ "official-irsource-repeated-map-read-unlowered" ] else []
+    if repeated then
+      [if has_deferred_map_read then
+         "official-irsource-repeated-map-read-unlowered"
+       else "official-irsource-repeated-ledger-read-unlowered"]
+    else []
 
 (* Lane S: skeleton prologue — bind ledger reads via PublicInput ops and
    witness returns via PrivateInput ops (in query order), constrain them,
@@ -12778,8 +12803,8 @@ let repeated_deferred_map_read_blockers queries =
    (their value vars bind during lowering). Returns the guard var. *)
 let emit_transcript_skeleton_prologue ctx circuit queries =
   let guard = emit_load_imm ctx "01" in
-  (* M4 C1: read-your-write map reads bind here but emit in the epilogue. *)
-  let deferred_reads = deferred_map_read_ids queries in
+  (* Read-your-write reads bind here but emit in the epilogue. *)
+  let deferred_reads = deferred_transcript_read_ids queries in
   let widths_or_blocker wire_id typ =
     match transcript_query_widths_for_wire circuit wire_id typ with
     | Error reason ->
@@ -12793,7 +12818,7 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
   in
   List.iter
     (function
-      | Q_read { ledger_wire_id; cell; typ; _ } -> (
+      | Q_read { ref_instruction; ledger_wire_id; output_wire_id; cell; typ; _ } -> (
           match widths_or_blocker ledger_wire_id typ with
           | None -> ()
           | Some widths ->
@@ -12803,11 +12828,18 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
                   widths
               in
               constrain_all result_vars widths;
-              set_wire_memory ctx ~binding_kind:"ledger-read-public-input"
-                circuit ledger_wire_id widths result_vars;
-              emit_transcript_read_block ctx ~guard ~cell
-                ~byte_length:(transcript_alignment_length widths)
-                result_vars)
+              let deferred = Hashtbl.mem deferred_reads ref_instruction.instruction_id in
+              if deferred then (
+                set_wire_memory ctx ~binding_kind:"ledger-read-after-write-public-input"
+                  circuit output_wire_id widths result_vars;
+                Hashtbl.replace ctx.deferred_ledger_read_indices
+                  ref_instruction.instruction_id result_vars)
+              else (
+                set_wire_memory ctx ~binding_kind:"ledger-read-public-input"
+                  circuit ledger_wire_id widths result_vars;
+                emit_transcript_read_block ctx ~guard ~cell
+                  ~byte_length:(transcript_alignment_length widths)
+                  result_vars))
       | Q_map_read
           {
             ref_instruction;
@@ -12881,9 +12913,9 @@ let emit_transcript_skeleton_epilogue ctx circuit guard queries =
         None
     | Ok widths -> Some widths
   in
-  (* M4 C1: read-your-write map reads deferred by the prologue emit here,
+  (* Read-your-write reads deferred by the prologue emit here,
      in query order — after the insert program they follow. *)
-  let deferred_reads = deferred_map_read_ids queries in
+  let deferred_reads = deferred_transcript_read_ids queries in
   List.iter
     (function
       | Q_write
@@ -12972,6 +13004,20 @@ let emit_transcript_skeleton_epilogue ctx circuit guard queries =
                         (transcript_alignment_length value_widths)
                       key_vars value_vars)
           | _ -> ())
+      | Q_read { ref_instruction; ledger_wire_id; cell; typ; _ } ->
+          if Hashtbl.mem deferred_reads ref_instruction.instruction_id then
+            (match Hashtbl.find_opt ctx.deferred_ledger_read_indices
+                     ref_instruction.instruction_id,
+                   transcript_query_widths_for_wire circuit ledger_wire_id typ with
+             | Some result_vars, Ok widths
+               when List.length result_vars = transcript_field_count widths ->
+                 emit_transcript_read_block ctx ~guard ~cell
+                   ~byte_length:(transcript_alignment_length widths) result_vars
+             | None, _ -> add_ir_source_blocker ctx
+                 "official-irsource-ledger-read-value-unbound"
+             | _, Error reason -> add_ir_source_blocker ctx reason
+             | _ -> add_ir_source_blocker ctx
+                 "official-irsource-ledger-read-value-width-mismatch")
       | Q_map_read
           {
             ref_instruction;
@@ -13025,7 +13071,7 @@ let emit_transcript_skeleton_epilogue ctx circuit guard queries =
                           (transcript_alignment_length value_widths)
                         key_vars result_vars)
             | _ -> ())
-      | Q_read _ | Q_witness _ -> ())
+      | Q_witness _ -> ())
     queries
 
 (* Lane S: index-access over a transcript-bound value (ledger read or
@@ -13115,7 +13161,7 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
          then [ "official-irsource-conditional-query-unlowered" ]
          else [])
       @ map_read_modify_binding_blockers circuit transcript_queries
-      @ repeated_deferred_map_read_blockers transcript_queries
+      @ repeated_deferred_read_blockers transcript_queries
   in
   let initial_blockers =
     circuit.structural_blockers

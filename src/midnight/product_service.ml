@@ -109,6 +109,17 @@ let prepare_map_privacy checked =
         | _ -> assert false in
       Ok { prepared with abi_text = Yojson.Safe.pretty_to_string abi ^ "\n" }
 
+let prepare_bounded_vector checked =
+  match prepare_legacy (Bounded_vector_input_lower.lower checked) with
+  | Error errors -> Error errors
+  | Ok prepared ->
+      let abi = Yojson.Safe.from_string prepared.abi_text in
+      let abi = match abi with
+        | `Assoc fields ->
+            `Assoc (("frontendProvenance", Bounded_vector_input.provenance checked) :: fields)
+        | _ -> assert false in
+      Ok { prepared with abi_text = Yojson.Safe.pretty_to_string abi ^ "\n" }
+
 let source_check_json p = `Assoc [
   "format",`String "cabol-source-check";"version",`Int 1;"kind",`String "source";
   "target",`String "MIDNIGHT-ZKIR-V1";"sourceChecked",`Bool true;

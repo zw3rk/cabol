@@ -45,6 +45,15 @@ type composition_source = {
 (** Language-owned typed map/privacy composition. A claimed composition source
     never falls back to either standalone map or privacy admission. *)
 
+type bounded_source = {
+  claims_source : filename:string -> source:string -> bool;
+  check_source : filename:string -> source:string ->
+    (Cabol_midnight.Bounded_vector_input.checked,
+     Cabol_midnight.Checked_input.diagnostic list) result;
+}
+(** Language-owned parser and checker for the exact bounded-vector input seam.
+    A claimed source never falls back to another source admission route. *)
+
 val parse : string list -> parse_result
 
 (** Select the source target before a frontend's Cardano elaboration. An explicit
@@ -61,6 +70,7 @@ val admit_source :
   (checked_snapshot, Cabol_midnight.Checked_input.diagnostic list) result
 
 val run :
+  ?bounded_source:bounded_source ->
   ?composition_source:composition_source ->
   ?map_source:map_source ->
   ?privacy_source:privacy_source ->

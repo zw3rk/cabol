@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify a fixed Uint64 pair through public compilation and native proofs."""
+"""Qualify fixed Uint64 pairs, direct returns, and scalar read-after-write."""
 from __future__ import annotations
 import argparse
 import json
@@ -95,8 +95,8 @@ def main() -> int:
     result = json.loads(outcome.stdout)
     if (result.get('format') != 'cabol-midnight-fixed-vector-sdk-cycle'
             or result.get('packageDigest') != compiled.get('packageDigest')
-            or result.get('proofCount') != 9 or result.get('nativeVerifiedCalls') != 9
-            or len(result.get('accepted', [])) != 9 or result.get('chainSubmitted') is not False
+            or result.get('proofCount') != 13 or result.get('nativeVerifiedCalls') != 13
+            or len(result.get('accepted', [])) != 13 or result.get('chainSubmitted') is not False
             or result.get('malformedArgumentsRefusedBeforeProviders') is not True
             or len(result.get('argumentRefusals', [])) != 8):
         raise RuntimeError('SDK/native vector scenario did not establish the required outcomes')

@@ -1269,17 +1269,54 @@ let eval_closure ctx roots =
 
 (* A skipped (already emitted) row must be pure: reusing a ledger read would
    drop a transcript query vs compactc's per-use-site queries. *)
+let bounded_public_static_index_is_pure ctx row =
+  let child id = Hashtbl.find_opt ctx.expr_by_id id in
+  let static_index = function
+    | Some (`Int 0 | `String "0" | `Int 1 | `String "1") -> true
+    | _ -> false
+  in
+  match row.kind, row.input_wires, row.children, row.output_wires,
+      row.expr_type with
+  | Some "index-access", [ receiver_wire; index_wire ],
+    [ receiver_expr_id; index_expr_id ], [ output_wire ], Some "Uint<64>" ->
+      let receiver_is_public_vector =
+        match child receiver_expr_id with
+        | Some { kind = Some "reference"; input_wires = [ source_wire ];
+            output_wires = [ child_output ]; _ }
+          when child_output = receiver_wire ->
+            (match Hashtbl.find_opt ctx.wires source_wire with
+             | Some source ->
+                 source.typ = Some "Vector<Uint<64>>"
+                 && source.vector_element_type = Some "Uint<64>"
+                 && source.occurs_count = Some 2
+                 && source.role = Some "public-input"
+                 && source.storage = Some "linkage"
+                 && not (Hashtbl.mem ctx.assign_points source_wire)
+             | None -> false)
+        | _ -> false
+      in
+      let index_is_static_literal =
+        match child index_expr_id with
+        | Some { kind = Some "uint-literal"; literal; output_wires = [ child_output ]; _ }
+          when child_output = index_wire -> static_index literal
+        | _ -> false
+      in
+      receiver_is_public_vector && index_is_static_literal
+      && wire_type ctx output_wire = Some "Uint<64>"
+  | _ -> false
+
 let skipped_row_is_pure ctx row =
   match row.kind with
   | Some "reference" -> (
       match row.input_wires with
       | [ source ] -> wire_role ctx source <> Some "ledger"
       | _ -> false)
-  | Some
+      | Some
       ( "uint-literal" | "boolean-literal" | "bytes-literal" | "pad-bytes-literal"
       | "bytes-concat" | "slice" | "binary-op" | "unary-op" | "conditional"
       | "persistent-hash" ) ->
       true
+  | Some "index-access" -> bounded_public_static_index_is_pure ctx row
   | _ -> false
 
 let is_ledger_ref_row ctx row =

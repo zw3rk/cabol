@@ -926,6 +926,7 @@ type ir_source_emit_context = {
   map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
   mutable transcript_binding_model : bool;
   write_value_indices : (string, int list) Hashtbl.t;
+  deferred_ledger_read_indices : (string, int list) Hashtbl.t;
   map_lookup_membership_proof_indices : (string, int list) Hashtbl.t;
   map_lookup_selected_value_membership_binding_indices :
     (string, int list) Hashtbl.t;

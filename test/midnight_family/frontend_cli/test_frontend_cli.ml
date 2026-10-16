@@ -227,6 +227,33 @@ let test_privacy_rejection_never_falls_back () =
     check (status = 2 && !privacy_called) "privacy rejection did not reach the CLI";
     check (not !boolean_called) "invalid privacy source fell back to Boolean admission")
 
+let test_bounded_vector_rejection_never_falls_back () =
+  let path = Filename.temp_file "midnight-bounded-vector-no-fallback" ".src" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    let channel = open_out_bin path in
+    output_string channel "invalid bounded vector source";
+    close_out channel;
+    let bounded_called = ref false and boolean_called = ref false in
+    let bounded_source : Cabol_midnight_frontend.Frontend_cli.bounded_source = {
+      claims_source = (fun ~filename ~source ->
+        filename = path && source = "invalid bounded vector source");
+      check_source = (fun ~filename ~source ->
+        bounded_called := true;
+        check (filename = path && source = "invalid bounded vector source")
+          "bounded-vector checker received a different source snapshot";
+        Error [{ Cabol_midnight.Checked_input.code = "TEST-BOUNDED-VECTOR-REJECTION";
+          message = "Invalid vector shape";
+          span = { Cabol_midnight.Checked_input.filename = filename;
+            line_start = 2; col_start = 3; line_end = 2; col_end = 9 } }]);
+    } in
+    let status = Cabol_midnight_frontend.Frontend_cli.run ~bounded_source
+        ~check_source:(fun ~filename:_ ~source:_ ->
+          boolean_called := true; Ok (valid_checked ())) ["check"; path] in
+    check (status = 2 && !bounded_called)
+      "bounded-vector rejection did not reach the CLI";
+    check (not !boolean_called)
+      "invalid bounded-vector source fell back to Boolean admission")
+
 let () =
   test_parse ();
   test_target_rejected_before_callback ();
@@ -237,4 +264,5 @@ let () =
   test_profile_failure_after_typed_admission ();
   test_source_digest_uses_callback_snapshot ();
   test_privacy_rejection_never_falls_back ();
+  test_bounded_vector_rejection_never_falls_back ();
   print_endline "Midnight frontend CLI: parsing, target gating and callback provenance passed"
