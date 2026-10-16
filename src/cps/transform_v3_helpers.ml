@@ -881,27 +881,59 @@ let txinfo_list_caches_for_field_caches field_caches =
        else
          None)
 
-(** First LINKAGE declaration of [name] carrying OCCURS (static or
-    DYNAMIC). Traversal order matches [find_field_index] — records in
-    order, entries depth-first, self before subordinates — which is
-    also the order [Field_resolver.find_field_hierarchical] resolves
-    bare names in, so the found declaration is the one the access
-    term built from that resolution reads. *)
-let find_occurs_declaration linkage_records name =
-  let target_upper = String.uppercase_ascii name in
-  let same n = String.uppercase_ascii n = target_upper in
-  let rec scan_entries entries =
-    List.find_map (fun (entry : data_entry node) ->
-      match entry.node with
-      | DataDescription d when same d.name
-          && (d.occurs <> None || d.occurs_dynamic) ->
-          Some d
-      | DataDescription d ->
-          scan_entries d.subordinates
-      | ConditionName _ -> None)
-      entries
+(** The exact LINKAGE declaration [Field_resolver.find_field_hierarchical]
+    selects for a resolution result: the record whose parameter is
+    [result.param_name], then the first matching name at each step of
+    [result.field_path] — the same first-match order [find_field_path]
+    resolves bare names in, so this is the declaration the access term
+    built from that resolution reads. [None] when the path no longer
+    resolves; callers keep the legacy fallback then. *)
+let find_selected_declaration linkage_records linkage_param_names result =
+  let same a b =
+    String.uppercase_ascii a = String.uppercase_ascii b
   in
-  List.find_map (fun (_, _, entries) -> scan_entries entries) linkage_records
+  let rec find_record records params =
+    match (records, params) with
+    | (_, _, entries) :: rest_records, param_name :: rest_params ->
+        if same param_name result.Field_resolver.param_name then Some entries
+        else find_record rest_records rest_params
+    | _ -> None
+  in
+  let rec walk entries path =
+    match path with
+    | [] -> None
+    | step :: rest -> (
+        let found =
+          List.find_opt
+            (fun (entry : data_entry node) ->
+              match entry.node with
+              | DataDescription d -> same d.name step
+              | ConditionName _ -> false)
+            entries
+        in
+        match found with
+        | None -> None
+        | Some entry -> (
+            match entry.node with
+            | DataDescription d ->
+                if rest = [] then Some d else walk d.subordinates rest
+            | ConditionName _ -> None))
+  in
+  match find_record linkage_records linkage_param_names with
+  | None -> None
+  | Some entries -> walk entries result.Field_resolver.field_path
+
+(** True when the declaration the hierarchical resolution selected for
+    [target] itself carries OCCURS (static or DYNAMIC). A later
+    same-name OCCURS item must not activate navigation of an earlier
+    non-OCCURS item: only the selected declaration's OCCURS property
+    counts, so the earlier item keeps the legacy fallback. *)
+let selected_declaration_has_occurs linkage_records linkage_param_names
+    result =
+  match find_selected_declaration linkage_records linkage_param_names result
+  with
+  | Some d -> d.occurs <> None || d.occurs_dynamic
+  | None -> false
 
 (** Bind a term that evaluates to the actual UPLC list iterated by
     an INSPECT / LENGTH-OF / CONTAINS on [target]. When [target] is a
@@ -911,7 +943,11 @@ let find_occurs_declaration linkage_records name =
     SIGNATORY list declared without FIELD-INDEX — LD-C3 bans
     FIELD-INDEX inside ordered tagged groups), navigate to the
     field's Data through the same hierarchical resolution every
-    other identifier read uses, then UnListData it. For an ordinary
+    other identifier read uses, then UnListData it — but only when
+    the exact declaration that resolution selects (parameter and
+    full path) itself carries OCCURS. A later same-name OCCURS item
+    never activates this branch for an earlier non-OCCURS item;
+    that name keeps the legacy route below. For an ordinary
     identifier already a list in scope, emit its var reference. The
     continuation [k] receives the list-var name. *)
 let with_iter_list ctx target k =
@@ -928,7 +964,8 @@ let with_iter_list ctx target k =
             ctx.linkage_param_names target
         with
         | Some result when result.Field_resolver.field_path <> []
-            && find_occurs_declaration ctx.linkage_records target <> None ->
+            && selected_declaration_has_occurs ctx.linkage_records
+                 ctx.linkage_param_names result ->
             Some (Field_resolver.build_field_access_from_result result)
         | Some _ | None -> None
       in
