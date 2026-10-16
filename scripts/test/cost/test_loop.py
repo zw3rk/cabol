@@ -795,6 +795,143 @@ class SlotOwnershipTest(unittest.TestCase):
                 )
 
 
+class EvaluateFreshOutputsTest(unittest.TestCase):
+    """evaluate() judges only successful runs at fresh paths (F1)."""
+
+    def make_baseline(self, directory: Path) -> tuple[dict, list[dict]]:
+        base_rows = [
+            fee_row("a", "cabol", "ctx", "1000"),
+            fee_row("b", "pascard", "ctx", "2000"),
+        ]
+        improved = [
+            fee_row("a", "cabol", "ctx", "900"),
+            fee_row("b", "pascard", "ctx", "2000"),
+        ]
+        matrix = locked_matrix([("purpose.spending", "accept", None)])
+        parameters = directory / "parameters.json"
+        parameters.write_text("{}\n", encoding="utf-8")
+        baseline = {
+            "meta": {"baseline_commit": "0" * 40},
+            "rows": base_rows,
+            "matrix": matrix,
+            "parameters_path": parameters,
+            "directory": directory,
+        }
+        return baseline, improved
+
+    def run_evaluate(self, baseline, work, key, measure, guard):
+        outs: list[str] = []
+
+        def fake_run(argv, cwd, timeout, env=None):
+            if any(str(part).endswith("measure.py") for part in argv):
+                out = Path(argv[argv.index("--out") + 1])
+                outs.append(str(out))
+                return measure(out)
+            if "matrix" in argv:
+                out = Path(argv[argv.index("--out") + 1])
+                outs.append(str(out))
+                return guard(out)
+            raise AssertionError(f"unexpected command: {argv}")
+
+        real_build, real_run = loop.build_slot, loop.run_command
+        loop.build_slot = lambda slot, timeout: {
+            "ok": True, "returncode": 0, "timeout": False, "attempts": 1, "tail": "",
+        }
+        loop.run_command = fake_run
+        try:
+            parts = loop.evaluate(
+                baseline, Path("/slot"), work, key,
+                build_timeout=10, measure_timeout=10, guard_timeout=10,
+            )
+        finally:
+            loop.build_slot, loop.run_command = real_build, real_run
+        return parts, outs
+
+    def write_json(self, path: Path, value) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value), encoding="utf-8")
+
+    def timeout(self, out: Path) -> dict:
+        return {"returncode": 124, "timeout": True, "tail": "slow"}
+
+    def test_timed_out_commands_discard_stale_files(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            work = Path(raw)
+            baseline, improved = self.make_baseline(work)
+            # Old deterministic paths a previous attempt would have reused.
+            self.write_json(work / "tkey.measure.json", improved)
+            self.write_json(work / "tkey.matrix.json", baseline["matrix"])
+            parts, outs = self.run_evaluate(
+                baseline, work, "tkey", self.timeout, self.timeout
+            )
+            self.assertEqual(parts["verdict"]["decision"], "discard")
+            self.assertIn("measure timed out", parts["verdict"]["reason"])
+            self.assertIsNone(parts["rows"])
+            # The stale files were never read: no verdict came from them.
+            self.assertEqual(
+                json.loads((work / "tkey.measure.json").read_text()), improved
+            )
+
+    def test_failed_measure_that_wrote_output_still_discards(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            work = Path(raw)
+            baseline, improved = self.make_baseline(work)
+
+            def failed_measure(out: Path) -> dict:
+                self.write_json(out, improved)
+                return {"returncode": 1, "timeout": False, "tail": "boom"}
+
+            parts, _outs = self.run_evaluate(
+                baseline, work, "tkey", failed_measure, self.timeout
+            )
+            self.assertEqual(parts["verdict"]["decision"], "discard")
+            self.assertIn("measure failed", parts["verdict"]["reason"])
+            self.assertIsNone(parts["rows"])
+
+    def test_failed_guard_with_output_still_discards(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            work = Path(raw)
+            baseline, improved = self.make_baseline(work)
+
+            def good_measure(out: Path) -> dict:
+                self.write_json(out, improved)
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            def failed_guard(out: Path) -> dict:
+                self.write_json(out, baseline["matrix"])
+                return {"returncode": 1, "timeout": False, "tail": "boom"}
+
+            parts, _outs = self.run_evaluate(
+                baseline, work, "tkey", good_measure, failed_guard
+            )
+            self.assertEqual(parts["verdict"]["decision"], "discard")
+            self.assertIn("guard matrix failed", parts["verdict"]["reason"])
+            self.assertIsNone(parts["guard"])
+
+    def test_each_attempt_writes_fresh_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            work = Path(raw)
+            baseline, improved = self.make_baseline(work)
+
+            def good_measure(out: Path) -> dict:
+                self.write_json(out, improved)
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            def good_guard(out: Path) -> dict:
+                self.write_json(out, baseline["matrix"])
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            all_outs: list[str] = []
+            for _ in range(2):
+                parts, outs = self.run_evaluate(
+                    baseline, work, "tkey", good_measure, good_guard
+                )
+                self.assertEqual(parts["verdict"]["decision"], "keep")
+                all_outs += outs
+            self.assertEqual(len(all_outs), 4)
+            self.assertEqual(len(set(all_outs)), 4)
+
+
 class PlucPinTest(unittest.TestCase):
     def test_the_fixed_evaluator_passes(self) -> None:
         class Proc:

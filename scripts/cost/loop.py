@@ -65,6 +65,7 @@ import re
 import shlex
 import subprocess
 import sys
+import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -1112,7 +1113,13 @@ def evaluate(
     measure_timeout: int,
     guard_timeout: int,
 ) -> dict:
-    """Build, measure, guard, and judge the slot commit. Returns the parts."""
+    """Build, measure, guard, and judge the slot commit. Returns the parts.
+
+    Every attempt writes fresh output paths, so a failed or timed-out
+    command can never inherit a previous attempt's files. Only a
+    successful, non-timeout run is judged: a failed command discards
+    even when an output file exists.
+    """
     build = build_slot(slot, build_timeout)
     if not build["ok"]:
         if build["timeout"]:
@@ -1122,16 +1129,21 @@ def evaluate(
                 "verdict": _discard(f"build failed (rc {build['returncode']})"),
                 "binary": {}}
     bindir = slot_bindir(slot)
-    stem = sanitize_branch_key(key)
+    stem = f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:12]}"
     measure_out = work / f"{stem}.measure.json"
     measure = run_measure(
         slot, bindir, measure_out, work / f"{stem}.measure.work",
         baseline["parameters_path"], measure_timeout,
     )
-    if measure["rows_path"] is None:
-        detail = f"measure failed: {measure['tail']}" if not measure["timeout"] else "measure timed out"
+    if measure["timeout"] or measure["returncode"] != 0:
+        detail = "measure timed out" if measure["timeout"] else (
+            f"measure failed (rc {measure['returncode']}): {measure['tail']}"
+        )
         return {"build": build, "rows": None, "guard": None,
                 "verdict": _discard(detail), "binary": {}}
+    if measure["rows_path"] is None:
+        return {"build": build, "rows": None, "guard": None,
+                "verdict": _discard("measure wrote no output"), "binary": {}}
     rows = read_json(Path(measure["rows_path"]), "measure rows")
     if not isinstance(rows, list):
         raise LoopError(3, f"measure output is not a row list: {measure['rows_path']}")
@@ -1141,10 +1153,16 @@ def evaluate(
         slot, bindir, matrix_out, work / f"{stem}.matrix.work",
         baseline["parameters_path"], guard_timeout,
     )
-    if matrix["matrix_path"] is None:
-        detail = f"guard matrix failed: {matrix['tail']}" if not matrix["timeout"] else "guard matrix timed out"
+    if matrix["timeout"] or matrix["returncode"] != 0:
+        detail = "guard matrix timed out" if matrix["timeout"] else (
+            f"guard matrix failed (rc {matrix['returncode']}): {matrix['tail']}"
+        )
         return {"build": build, "rows": [row for row in rows if isinstance(row, dict)],
                 "guard": None, "verdict": _discard(detail), "binary": binary}
+    if matrix["matrix_path"] is None:
+        return {"build": build, "rows": [row for row in rows if isinstance(row, dict)],
+                "guard": None, "verdict": _discard("guard wrote no output"),
+                "binary": binary}
     changed_matrix = read_json(Path(matrix["matrix_path"]), "guard matrix")
     if not isinstance(changed_matrix, dict):
         raise LoopError(3, f"guard output is not a matrix document: {matrix['matrix_path']}")
