@@ -66,8 +66,8 @@ let rep_of_typ (env : Locked_schema.env) = function
 let string_of_rep = function RInt -> "integer" | RBytes -> "bytes" | RData -> "data"
 
 type scope = {
-  (* Fresh-name counter, shared by reference: terminality copies of this
-     record ({ scope with terminal = ... }) must not fork the supply. *)
+  (* Fresh-name counter, shared by reference: every copy of this record
+     draws from the same supply. *)
   counter : int ref;
   env : Locked_schema.env;
   helpers : ((string * int) * T.clause list) list;
@@ -88,9 +88,25 @@ type scope = {
      reject: no enclosing clause, alternative, negation, or fold stands
      between here and the boundary. Only there may fault-guards drop a
      kind test for its builtin fault; anywhere else false would select
-     another clause or alternative, which a fault cannot do. *)
-  terminal : bool;
+     another clause or alternative, which a fault cannot do. This cell is
+     a reference because a disjunct's continuation is the caller's
+     function: it closes over the caller's record, so an immutable field
+     could not carry the disjunct's terminality into the subsequent
+     goals. Lowering is synchronous, so [with_terminal] sets this cell
+     around one disjunct's head, body, and continuation and restores it
+     afterwards; record copies share the cell. *)
+  terminal : bool ref;
 }
+
+(* Run [f] with the terminal cell set to [value], restoring the previous
+   value afterwards. A nonfinal disjunct (or a helper alternative that
+   can fall through to the next) runs with [false], so the subsequent
+   goals it continues into keep the kind tests a recoverable failure
+   needs; the final disjunct inherits the outer value. *)
+let with_terminal scope value f =
+  let previous = !(scope.terminal) in
+  scope.terminal := value;
+  Fun.protect ~finally:(fun () -> scope.terminal := previous) f
 
 let checks_ledger scope = scope.policy.CP.ledger_context
 let checks_fault scope = scope.policy.CP.fault_guards
@@ -348,7 +364,7 @@ let script_info_scalar_record (env : Locked_schema.env) ~boundary ~type_head fie
    the test stays: a fault there would change the verdict. A call that
    is not a fault guard (the default) keeps the test under every class. *)
 let terminal_bool scope mode =
-  match mode with Bool -> scope.terminal | Fold _ | Count _ -> false
+  match mode with Bool -> !(scope.terminal) | Fold _ | Count _ -> false
 
 let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee want k =
   if fault && terminal_bool scope mode && not (checks_fault scope) then k ()
@@ -626,7 +642,7 @@ let constr_skips scope type_head =
      ledger-context kind drop is that class's own verdict-allowed change
      on ledger-built shapes. *)
   let skip_kind =
-    (scope.terminal && not (checks_fault scope))
+    (!(scope.terminal) && not (checks_fault scope))
     || ((ledger || closure) && not (checks_ledger scope))
   in
   (skip_kind, skip_tag, skip_arity)

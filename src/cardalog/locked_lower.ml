@@ -455,14 +455,18 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts =
                       | [] -> Ok fail
                       | (index, build) :: rest ->
                           let* no = choose rest in
-                          let scope =
-                            if rest = [] then scope
-                            else { scope with terminal = false }
-                          in
-                          with_prim scope span C.PEq [ tag; Builder.int span index ]
-                            (fun ok ->
-                              let* yes = build scope () in
-                              Ok (Builder.if_ span ok yes no))
+                          (* The last alternative's failure reaches the
+                             outer failure, so it inherits terminality;
+                             every earlier one can fall through to the
+                             next, so the alternative's own body and the
+                             shared continuation keep their kind tests
+                             there. *)
+                          let terminal_here = rest = [] && !(scope.terminal) in
+                          with_terminal scope terminal_here (fun () ->
+                              with_prim scope span C.PEq [ tag; Builder.int span index ]
+                                (fun ok ->
+                                  let* yes = build scope () in
+                                  Ok (Builder.if_ span ok yes no)))
                     in
                     let* body = choose alts in
                     Ok (Builder.if_ span is_null body fail)))))
@@ -682,15 +686,19 @@ and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
   | Some lowered -> lowered
   | None ->
   (* The fold below tries the last disjunct first, so the first clause is
-     tried last: only it inherits terminality. Clause order is unchanged. *)
+     tried last: only it inherits terminality. A nonfinal disjunct runs
+     with terminality off, and so does the shared continuation it is
+     lowered with: the subsequent goals' failure can still select
+     another solution of this helper. Clause order is unchanged. *)
   let* disjuncts =
     List.fold_left
       (fun result (idx, clause) ->
         let* collected = result in
-        let scope =
-          if idx = 0 then scope else { scope with terminal = false }
+        let terminal_here = idx = 0 && !(scope.terminal) in
+        let* disjunct =
+          with_terminal scope terminal_here (fun () ->
+              inline_clause scope span loc bound clause actuals k)
         in
-        let* disjunct = inline_clause scope span loc bound clause actuals k in
         Ok (disjunct :: collected))
       (Ok []) (List.mapi (fun idx clause -> (idx, clause)) clauses)
   in
@@ -801,7 +809,7 @@ let compile_program ~policy ~filename (program : T.program) =
           filename;
           decoded = Hashtbl.create 16;
           policy;
-          terminal = false;
+          terminal = ref false;
         }
       in
       (* The assembly below tries the last entry clause first, so the
@@ -811,10 +819,10 @@ let compile_program ~policy ~filename (program : T.program) =
         List.fold_left
           (fun result (idx, clause) ->
             let* collected = result in
-            let scope =
-              if idx = 0 then { scope with terminal = true } else scope
+            let* lowered =
+              with_terminal scope (idx = 0) (fun () ->
+                  lower_entry_clause scope clause)
             in
-            let* lowered = lower_entry_clause scope clause in
             Ok (lowered :: collected))
           (Ok [])
           (List.mapi (fun idx clause -> (idx, clause)) program.T.entry_clauses)
