@@ -12,7 +12,19 @@
     [Compile.compile_from_cps] at one level and evaluates the emitted
     UPLC with the real [pluc] on PATH (fail closed when absent): the
     wanted key among the signatories accepts, a foreign key and an
-    empty signatory list reject with the script error term. *)
+    empty signatory list reject with the script error term.
+
+    Guard selection rule ([with_iter_list]): the positional-list branch
+    is taken only when the exact declaration the hierarchical
+    resolution selects (parameter and full path) itself carries
+    OCCURS. A later same-name OCCURS item must not activate
+    navigation of an earlier non-OCCURS item — that name keeps the
+    legacy [lookup_var] fallback, i.e. the pre-fix behaviour. The
+    collision program below declares an earlier non-OCCURS LINKAGE
+    SIGNATORY and a later OCCURS DYNAMIC one: before the fix,
+    [LENGTH OF SIGNATORY = 1] rejected on a one-signatory context;
+    after the fix the base behaviour returns (accepts). The control
+    program renames only the later item and is unchanged (accepts). *)
 
 open OUnit2
 open Cabol_parser
@@ -124,8 +136,8 @@ let require_pluc () =
       "CONTAINS linkage-OCCURS gate requires pluc on PATH; refusing to \
        silently skip"
 
-let compile_at_level ~label level =
-  match Parse.parse_string ~filename:(label ^ ".cabol") minimal_source with
+let compile_source_at_level ~label ~source level =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
   | Error err ->
       assert_failure
         (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
@@ -137,7 +149,7 @@ let compile_at_level ~label level =
       let input : Backend.Backend_input.t =
         { program = cps;
           source_files =
-            [ { path = label ^ ".cabol"; content = Some minimal_source } ];
+            [ { path = label ^ ".cabol"; content = Some source } ];
           field_strategy = Backend.Backend_input.Cabol_fields field_info;
           language_id = "cabol";
           language_version = "0.0.0";
@@ -180,6 +192,9 @@ let is_unit_accept stdout =
   | first :: _ -> String.trim first = "(program 1.1.0 (con unit ()))"
   | [] -> false
 
+let compile_at_level ~label level =
+  compile_source_at_level ~label ~source:minimal_source level
+
 let test_level level _ =
   require_pluc ();
   let tag = Opt.to_string level in
@@ -200,11 +215,145 @@ let test_level level _ =
   let empty = eval_uplc ~label:(tag ^ " empty") uplc ctx_empty in
   assert_bool (tag ^ ": empty signatories reject") (empty.status <> 0)
 
+(** Collision: an earlier non-OCCURS LINKAGE SIGNATORY shadows a later
+    OCCURS DYNAMIC one for the bare name. [LENGTH OF SIGNATORY] must
+    keep the legacy fallback (the WS one-element array, length 1), so
+    the one-signatory context accepts — the pre-fix base behaviour. *)
+let collision_source = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MIN-CONTAINS.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNT PIC 9(2) VALUE 0.
+       01 SIGNATORY PIC 9(2) OCCURS 1 TIMES VALUE 0.
+       01 WS-PARAMS.
+          05 WS-WANT            PIC X(28) VALUE "WANT-KEY-0123456789-ABCDEF12".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 SIGNATORY      USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+          02 REDEEMER          USAGE DATA.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           COMPUTE WS-COUNT = LENGTH OF SIGNATORY.
+           IF WS-COUNT = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "WRONG LENGTH"
+           END-IF.
+       END CONTRACT MIN-CONTAINS.
+|}
+
+(** Control: only the later OCCURS item is renamed, so no same-name
+    OCCURS declaration exists for SIGNATORY. Behaviour is unchanged by
+    the guard fix: the one-signatory context accepts. *)
+let control_source = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MIN-CONTAINS.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNT PIC 9(2) VALUE 0.
+       01 SIGNATORY PIC 9(2) OCCURS 1 TIMES VALUE 0.
+       01 WS-PARAMS.
+          05 WS-WANT            PIC X(28) VALUE "WANT-KEY-0123456789-ABCDEF12".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 SIGNATORY      USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 LATER-SIGNATORIES
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+          02 REDEEMER          USAGE DATA.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           COMPUTE WS-COUNT = LENGTH OF SIGNATORY.
+           IF WS-COUNT = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "WRONG LENGTH"
+           END-IF.
+       END CONTRACT MIN-CONTAINS.
+|}
+
+let test_guard ~label ~source level _ =
+  require_pluc ();
+  let tag = Opt.to_string level in
+  let uplc =
+    compile_source_at_level ~label:(label ^ "-" ^ tag) ~source level
+  in
+  let verdict =
+    eval_uplc ~label:(label ^ " " ^ tag ^ " one-signatory") uplc ctx_accept
+  in
+  assert_equal ~msg:(label ^ " " ^ tag ^ ": base behaviour returns (accept)")
+    0 verdict.status;
+  assert_bool
+    (label ^ " " ^ tag ^ ": accept yields unit")
+    (is_unit_accept verdict.stdout)
+
+let levels = [ Opt.O0; Opt.O1; Opt.O2; Opt.O3 ]
+
 let suite =
   "contains-linkage-occurs"
   >::: List.map
          (fun level ->
            Opt.to_string level >:: test_level level)
-         [ Opt.O0; Opt.O1; Opt.O2; Opt.O3 ]
+         levels
+       @ List.map
+           (fun level ->
+             "collision-" ^ Opt.to_string level
+             >:: test_guard ~label:"collision" ~source:collision_source level)
+           levels
+       @ List.map
+           (fun level ->
+             "control-" ^ Opt.to_string level
+             >:: test_guard ~label:"control" ~source:control_source level)
+           levels
 
 let () = run_test_tt_main suite
