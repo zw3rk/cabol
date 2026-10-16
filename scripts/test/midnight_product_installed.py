@@ -67,13 +67,13 @@ def scenario(case: str, names: dict, key: str, owner: str) -> tuple[dict, dict]:
     elif case == 'c4':
         call('initialize', [b(key), u(MAX - 5)], MAX - 5)
         call('initialize', [b(target), u(0)], 0)
-        call('transfer', [b(key), b(target), u(5)], MAX - 10)
+        call('transfer', [b(key), b(target), u(5)], 5)
         call('read', [b(key)], MAX - 10, True)
         call('read', [b(target)], 5, True)
     else:
         call('initializeSource', [b(key), u(MAX - 5)], MAX - 5)
         call('initializeTarget', [b(key), u(0)], 0)
-        call('transfer', [b(key), u(5)], MAX - 10)
+        call('transfer', [b(key), u(5)], 5)
         call('readSource', [b(key)], MAX - 10, True)
         call('readTarget', [b(key)], 5, True)
     private_state = {'secret': b(owner)} if case == 'c3' else {}
@@ -215,6 +215,6 @@ def main() -> int:
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (RuntimeError, OSError, ValueError, KeyError) as error:
+    except (RuntimeError, OSError, ValueError, KeyError, processes.DriverError) as error:
         print(f'installed Midnight qualification: {error}', file=sys.stderr)
         raise SystemExit(1)
