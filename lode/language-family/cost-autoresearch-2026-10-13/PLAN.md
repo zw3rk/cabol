@@ -422,6 +422,31 @@ after the evaluator defect was found, rulings 15 to 17 later the same day):
    memory; CU-214 RewardVote 42.1M to 22.5M CPU, CU-031 Withdraw 39.1M to
    58.7M).
 
+## Rulings of 2026-10-17
+
+Asked after the default-O3 lane measured what ruling 6 left open:
+
+25. **Source maps at O3: land O3; map tests request -O1.** At O3 a source
+    map keeps about half its binding names (locked fixtures: CABOL 235 to
+    120, AdaBasic 235 to 108, Karda 221 to 104, PasCard 243 to 108,
+    CardaLog 227 to 119) and about two thirds of its mapping data, because
+    CSE, eta and float passes merge or drop the bindings the names point
+    at. The maps stay valid V3 and consistent with the UPLC. The tests that
+    pin map contents or generated-code shape check the lowering, so they
+    request -O1 and keep their expectations; one test pins the O3 map
+    coverage of each locked fixture. For full source maps, compile with
+    -O1. The O3 statistics note on stderr is silenced (successful compiles
+    stay silent).
+26. **Compile time at O3: land now; a performance lane follows.** On the
+    corpus the compiler is about 8 times slower at O3 (81 s at -O1, 638 s
+    at O3 for all examples without CU-229; CU-132 32 s to 490 s). The
+    latency is recorded in lode/DEBT.md and handled by a measure-first lane
+    after the default lands.
+
+The same lane found and fixed one O3 soundness defect: the CPS `shrink`
+pass let an inlined body capture a variable at its use site, so the
+CardaLog FC03 fixture pair accepted at O3 and rejected at O1 and O2.
+
 Consequences:
 - "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
   From then on the five fixture matrices are one matrix, and an experiment
