@@ -247,6 +247,18 @@ def main() -> int:
                 witness_args = ['--witness-config', cell / 'witness.json']
             elif callbacks:
                 raise RuntimeError('unguarded fixture unexpectedly requires witnesses')
+            vector_gate = None
+            if case == 'c6':
+                vector_gate = run('vector-arguments', [runtime / 'node',
+                    ROOT / 'scripts/test/midnight_vector_direct_sparse.mjs',
+                    cell / 'bundle', runtime, names['entries']['first']])
+                if (vector_gate.get('refusedAtTypeGate') !=
+                        ['first-hole', 'second-hole', 'explicit-undefined'] or
+                        vector_gate.get('boundaryRefusals') !=
+                        ['length-zero', 'length-one', 'length-three', 'negative',
+                         'overflow', 'number', 'wrong-element'] or
+                        vector_gate.get('validPairResult') != '7'):
+                    raise RuntimeError(f'{label}: generated SDK vector argument gate failed')
             proved = run('prove', [cli, 'check', cell / 'bundle', '--prove', cell / 'scenarios.json',
                                    '--profile', profile, '--state-dir', cell / 'state', '--timeout', '180',
                                    '--json', *witness_args])
@@ -258,6 +270,8 @@ def main() -> int:
                          'sourceSha256': sha256(source), 'cliSha256': sha256(cli),
                          'capability': CAPABILITIES[case], 'proofAttestation': proved,
                          'evidence': evidence})
+            if vector_gate is not None:
+                rows[-1]['directSdkArgumentGate'] = vector_gate
             write_report()
             print(f'{label}: PASS ({evidence["nativeVerifiedCalls"]} native verifications, '
                   f'{evidence["ledgerReadbackCalls"]} ledger readbacks)', flush=True)

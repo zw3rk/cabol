@@ -850,7 +850,7 @@ let test_private_cross_cell_transfer () =
     "C8 resolves guarded lambda through the renamed mapEntry export"
 
 let test_bounded_vector_source () =
-  let path="test/midnight_family/fixtures/bounded_vector_working_return.karda" in
+  let path="test/midnight_family/vector_boundary/bounded_vector_working_return.karda" in
   let source=read path in
   assert_true (VC.claims_source ~filename:path ~source) "Karda vector source was not selected";
   let checked=match VC.check_source ~filename:path ~source with

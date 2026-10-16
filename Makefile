@@ -569,6 +569,12 @@ test-midnight-product-installed-proofs: ## Prove native product slices through i
 	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_INSTALLED_PROFILE" -a -n "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" || { echo "Set MIDNIGHT_COMPILER_OUTPUT, MIDNIGHT_RUNTIME_ROOT (share/cabol/midnight), MIDNIGHT_INSTALLED_PROFILE and a fresh MIDNIGHT_INSTALLED_PRIVATE_DIR outside Git." >&2; exit 2; }
 	@timeout --kill-after=15s 3700 python3 -u scripts/test/midnight_product_installed.py --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_INSTALLED_PROFILE" --private-dir "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" --report "$${MIDNIGHT_INSTALLED_REPORT:-build/midnight-product-installed/results.json}"
 
+.PHONY: test-midnight-product-guarded-proofs
+test-midnight-product-guarded-proofs: ## Replay installed C7/C8 native proofs and rejection controls across all five languages
+	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_INSTALLED_PROFILE" -a -n "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set compiler/runtime outputs, MIDNIGHT_INSTALLED_PROFILE, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_INSTALLED_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/midnight_product/map_promotion/descriptor.exe
+	@timeout --kill-after=15s 3700 python3 -u scripts/test/midnight_composition_family_native.py --case c7 --case c8 --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_INSTALLED_PROFILE" --private-dir "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" --total-timeout 3600
+
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe

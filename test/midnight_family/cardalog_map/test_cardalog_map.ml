@@ -926,7 +926,7 @@ let test_private_cross_cell_transfer () =
    | Ok _ -> fail "C8 accepted ownership comparison against the amount" | Error _ -> ())
 
 let test_bounded_vector_source () =
-  let path="test/midnight_family/fixtures/bounded_vector_working_return.clog" in
+  let path="test/midnight_family/vector_boundary/bounded_vector_working_return.clog" in
   let source=read_file path in
   assert_true (VC.claims_source ~filename:path ~source) "CardaLog vector source was not selected";
   let checked=match VC.check_source ~filename:path ~source with Ok x->x | Error ds -> fail ("CardaLog vector check failed: " ^ String.concat "; " (List.map (fun (d:C.diagnostic)->d.C.code) ds)) in
