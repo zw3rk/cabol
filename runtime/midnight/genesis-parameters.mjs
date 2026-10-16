@@ -8,6 +8,7 @@ import { fail } from "./config.mjs";
 const MAX_GENESIS_BYTES = 64 * 1024 * 1024;
 const RPC_TIMEOUT_MS = 5000;
 const MAX_RPC_BYTES = 4096;
+const ignoreSocketError = () => {};
 
 function loopbackRpcUrl(value) {
   let url;
@@ -70,7 +71,20 @@ async function fetchGenesisHash({ url, WebSocket, signal }) {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       if (socket) {
+        // In pinned ws 8.18.1, CONNECTING sockets can have transferred their
+        // transport to `_req.socket` before `_socket` is set for WebSocket use.
+        const handshakeRequest = socket.readyState === 0 ? socket._req : null;
         socket.removeAllListeners();
+        // ws emits an asynchronous error when close/terminate aborts a
+        // connection that has not completed its handshake. Keep a sink until
+        // close so cleanup cannot turn that expected error into a process crash.
+        socket.on("error", ignoreSocketError);
+        if (socket.readyState === 3) socket.removeAllListeners();
+        else socket.once("close", () => socket.removeAllListeners());
+        if (handshakeRequest) {
+          try { handshakeRequest.abort(); } catch {}
+          try { handshakeRequest.socket?.destroy(); } catch {}
+        }
         try { socket.close(); } catch {}
         try { socket.terminate(); } catch {}
       }

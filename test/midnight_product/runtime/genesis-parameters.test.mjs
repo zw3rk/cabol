@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile, symlink } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { validateProfile, RuntimeError } from "../../../runtime/midnight/config.mjs";
 import { createWalletContext } from "../../../runtime/midnight/wallet.mjs";
-import { loadGenesisParameters } from "../../../runtime/midnight/newgenesis-parameters.mjs";
+import { loadGenesisParameters } from "../../../runtime/midnight/genesis-parameters.mjs";
 
 const sdkRoot = process.env.CABOL_TEST_SDK_ROOT;
 const wsSdk = sdkRoot
@@ -49,6 +50,8 @@ test("genesis profile binding accepts only well-formed local devnet bindings", a
     (p) => { p.wallet.genesisState.sha256 = "A".repeat(64); },
     (p) => { p.wallet.genesisState.genesisHash = "0x" + "a".repeat(64); },
     (p) => { p.wallet.genesisState.path = "relative-state"; },
+    (p) => { p.wallet.genesisState.path = 42; },
+    (p) => { p.wallet.genesisState.path = null; },
   ]) {
     const bad = structuredClone(profile); mutate(bad);
     assert.throws(() => validateProfile({ profile: bad }), errorOf("INPUT"));
@@ -57,6 +60,33 @@ test("genesis profile binding accepts only well-formed local devnet bindings", a
   assert.throws(() => validateProfile({ profile: remote }), errorOf("ENVIRONMENT"));
   const preprod = structuredClone(profile); preprod.networkId = "preprod";
   assert.throws(() => validateProfile({ profile: preprod }), errorOf("ENVIRONMENT"));
+});
+
+test("malformed genesis path types fail as sanitized input before reading the seed", async (t) => {
+  const { profile } = await fixture(t);
+  profile.wallet.genesisState.path = 42;
+  let secretReads = 0;
+  await assert.rejects(createWalletContext({
+    profile,
+    deadlineEpochMs: Date.now() + 10000,
+    dependencies: { readSecret: async () => { secretReads++; return "a".repeat(64); } },
+  }), errorOf("INPUT"));
+  assert.equal(secretReads, 0);
+});
+
+test("legacy profile keeps the original expired-deadline pending result", async (t) => {
+  const { profile } = await fixture(t);
+  delete profile.wallet.genesisState;
+  let secretReads = 0;
+  await assert.rejects(createWalletContext({
+    profile,
+    deadlineEpochMs: Date.now() - 1,
+    dependencies: {
+      readSecret: async () => { secretReads++; return "a".repeat(64); },
+      buildWallet: async () => { throw new Error("expired wallet must not start"); },
+    },
+  }), errorOf("PENDING"));
+  assert.equal(secretReads, 1);
 });
 
 test("genesis file rejects a symlink and a digest mismatch before reading the wallet seed", async (t) => {
@@ -161,6 +191,61 @@ test("loopback node genesis RPC binds the profile hash and closes on success and
   assert.ok(Date.now() - start < 6500);
   await new Promise((resolve) => setTimeout(resolve, 25));
   assert.equal(timeoutClosed, true);
+});
+
+test("pending WebSocket handshake timeout and abort keep error handlers through teardown", {
+  skip: !wsSdk,
+}, async (t) => {
+  const server = createServer();
+  const openSockets = new Set();
+  server.on("upgrade", (_request, socket) => {
+    openSockets.add(socket);
+    socket.once("close", () => openSockets.delete(socket));
+    socket.resume();
+  });
+  server.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  const clients = [];
+  class CapturedWebSocket extends wsSdk.WebSocket {
+    constructor(...args) {
+      super(...args);
+      clients.push(this);
+    }
+  }
+  t.after(() => {
+    for (const socket of openSockets) socket.destroy();
+    return new Promise((resolve) => server.close(resolve));
+  });
+  const bytes = Buffer.from("public generated genesis");
+  const { profile } = await fixture(t, { bytes });
+  profile.endpoints.rpc = `http://127.0.0.1:${server.address().port}`;
+  const importModule = async (name) => name === "@midnight-ntwrk/ledger-v8"
+    ? { LedgerState: { deserialize: () => ({ serialize: () => bytes, parameters: { dust: {} } }) } }
+    : { WebSocket: CapturedWebSocket };
+
+  const abortedHandshake = new Promise((resolve) => server.once("upgrade", resolve));
+  const controller = new AbortController();
+  const aborted = loadGenesisParameters({ profile, signal: controller.signal, importModule });
+  await abortedHandshake;
+  const abortedTransport = clients[0]._req.socket;
+  const abortedTransportClosed = new Promise((resolve) => abortedTransport.once("close", resolve));
+  controller.abort();
+  await assert.rejects(aborted, errorOf("ENVIRONMENT"));
+  await abortedTransportClosed;
+  assert.equal(clients[0].readyState, wsSdk.WebSocket.CLOSED);
+  assert.equal(abortedTransport.destroyed, true);
+
+  const timedOutHandshake = new Promise((resolve) => server.once("upgrade", resolve));
+  const start = Date.now();
+  const timedOut = loadGenesisParameters({ profile, importModule });
+  await timedOutHandshake;
+  const timedOutTransport = clients[1]._req.socket;
+  const timedOutTransportClosed = new Promise((resolve) => timedOutTransport.once("close", resolve));
+  await assert.rejects(timedOut, errorOf("ENVIRONMENT"));
+  assert.ok(Date.now() - start < 6000);
+  await timedOutTransportClosed;
+  assert.equal(clients[1].readyState, wsSdk.WebSocket.CLOSED);
+  assert.equal(timedOutTransport.destroyed, true);
 });
 
 test("wallet setup forwards genesis ledger and DUST parameters without loading defaults", async (t) => {

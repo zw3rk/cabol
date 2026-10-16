@@ -179,7 +179,7 @@ export function validateProfile({ profile, network, requireWallet = false }) {
   const genesisState = profile.wallet?.genesisState;
   if (genesisState !== undefined) {
     if (!genesisState || typeof genesisState !== "object" || Array.isArray(genesisState) ||
-        !isAbsolute(genesisState.path ?? "") ||
+        typeof genesisState.path !== "string" || !isAbsolute(genesisState.path) ||
         typeof genesisState.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(genesisState.sha256) ||
         typeof genesisState.genesisHash !== "string" || !/^[0-9a-f]{64}$/.test(genesisState.genesisHash))
       fail("INPUT");

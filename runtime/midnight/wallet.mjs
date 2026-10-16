@@ -9,7 +9,7 @@ import {
   fail,
   RuntimeError,
 } from "./config.mjs";
-import { loadGenesisParameters } from "./newgenesis-parameters.mjs";
+import { loadGenesisParameters } from "./genesis-parameters.mjs";
 
 /** The pinned wallet prover rewrites the URL to /prove and cannot carry
  * credential headers. Reject unsupported transports before reading any secret;
@@ -202,19 +202,21 @@ export async function createWalletContext({
   let ctx;
   try {
     let genesisParameters;
-    try {
-      genesisParameters = await withDeadline({
-        deadlineEpochMs: Math.min(deadlineEpochMs, Date.now() + 5000),
-        action: (signal) => loadGenesisParameters({
-          profile,
-          signal,
-          importModule: dependencies.importModule,
-          connectGenesisHash: dependencies.connectGenesisHash,
-        }),
-      });
-    } catch (error) {
-      if (error?.code === "MIDNIGHT-PRODUCT-PENDING") fail("ENVIRONMENT");
-      throw error;
+    if (profile.wallet.genesisState !== undefined) {
+      try {
+        genesisParameters = await withDeadline({
+          deadlineEpochMs: Math.min(deadlineEpochMs, Date.now() + 5000),
+          action: (signal) => loadGenesisParameters({
+            profile,
+            signal,
+            importModule: dependencies.importModule,
+            connectGenesisHash: dependencies.connectGenesisHash,
+          }),
+        });
+      } catch (error) {
+        if (error?.code === "MIDNIGHT-PRODUCT-PENDING") fail("ENVIRONMENT");
+        throw error;
+      }
     }
     const seed = await (dependencies.readSecret ?? readSecret)({
       path: profile.wallet.seedFile,
