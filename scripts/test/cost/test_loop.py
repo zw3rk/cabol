@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -535,7 +536,9 @@ class BuildSlotTest(unittest.TestCase):
         loop.run_command = fake_run
         try:
             with tempfile.TemporaryDirectory() as raw:
-                result = build_slot(Path(raw), 60)
+                slot = Path(raw)
+                (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+                result = build_slot(slot, 60)
         finally:
             loop.run_command = real
         self.assertFalse(result["ok"])
@@ -554,6 +557,7 @@ class BuildSlotTest(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as raw:
                 slot = Path(raw)
+                (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
                 missing = build_slot(slot, 60)
                 bindir = slot / "_build" / "install" / "default" / "bin"
                 bindir.mkdir(parents=True)
@@ -585,6 +589,7 @@ class BuildSlotTest(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as raw:
                 slot = Path(raw)
+                (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
                 (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
                 result = build_slot(slot, 60)
         finally:
@@ -606,7 +611,9 @@ class BuildSlotTest(unittest.TestCase):
         loop.run_command = fake_run
         try:
             with tempfile.TemporaryDirectory() as raw:
-                result = build_slot(Path(raw), 60)
+                slot = Path(raw)
+                (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+                result = build_slot(slot, 60)
         finally:
             loop.run_command = real
         self.assertFalse(result["ok"])
@@ -912,11 +919,14 @@ class EvaluateFreshOutputsTest(unittest.TestCase):
                 return guard(out)
             raise AssertionError(f"unexpected command: {argv}")
 
-        real_build, real_run = loop.build_slot, loop.run_command
+        real_build, real_run, real_pin = (
+            loop.build_slot, loop.run_command, loop.assert_pinned_pluc
+        )
         loop.build_slot = lambda slot, timeout: {
             "ok": True, "returncode": 0, "timeout": False, "attempts": 1, "tail": "",
         }
         loop.run_command = fake_run
+        loop.assert_pinned_pluc = lambda slot, run=None: loop.FIXED_PLUC
         try:
             parts = loop.evaluate(
                 baseline, Path("/slot"), work, key,
@@ -924,6 +934,7 @@ class EvaluateFreshOutputsTest(unittest.TestCase):
             )
         finally:
             loop.build_slot, loop.run_command = real_build, real_run
+            loop.assert_pinned_pluc = real_pin
         return parts, outs
 
     def write_json(self, path: Path, value) -> None:
@@ -1276,6 +1287,7 @@ class RunOneHarness:
         self.git(repo, "config", "commit.gpgsign", "false")
         (repo / "src").mkdir()
         (repo / "src/compiler.ml").write_text("base compiler\n", encoding="utf-8")
+        (repo / ".envrc").write_text("export COST_LOOP_TEST=base\n", encoding="utf-8")
         self.git(repo, "add", "-A")
         self.git(repo, "commit", "-qm", "fixture baseline")
         return repo, self.git(repo, "rev-parse", "HEAD")
@@ -1515,6 +1527,200 @@ class BranchOwnershipTest(unittest.TestCase):
                     entered.stop()
             self.assertEqual(row["decision"], "discard")
             self.assertIn("HEAD changed", row["reason"])
+
+
+class EnvPinTest(unittest.TestCase):
+    """Slot-local .envrc approval and evaluator pin reassertion (F7)."""
+
+    def isolate_direnv(self, root: Path) -> dict:
+        state = root / "direnv-state"
+        return {
+            "XDG_CONFIG_HOME": str(state / "config"),
+            "XDG_CACHE_HOME": str(state / "cache"),
+            "XDG_DATA_HOME": str(state / "data"),
+            "DIRENV_CONFIG": str(state / "direnv"),
+        }
+
+    def test_missing_envrc_refuses_and_inherits_nothing(self) -> None:
+        if shutil.which("direnv") is None:
+            self.skipTest("direnv is not installed")
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            parent = root / "parent"
+            slot = parent / "slot"
+            slot.mkdir(parents=True)
+            (parent / ".envrc").write_text(
+                "export COST_LOOP_TEST_PARENT=approved-parent\n", encoding="utf-8"
+            )
+            with patch.dict(os.environ, self.isolate_direnv(root)):
+                approval = loop.allow_direnv(slot)
+                self.assertNotEqual(approval["returncode"], 0)
+                proc = subprocess.run(
+                    ["direnv", "exec", str(slot), "printenv", "COST_LOOP_TEST_PARENT"],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    check=False,
+                )
+                self.assertNotEqual((proc.stdout or "").strip(), "approved-parent")
+
+    def test_external_symlink_envrc_refuses_without_running_direnv(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            slot = root / "slot"
+            slot.mkdir()
+            outside = root / "outside.envrc"
+            outside.write_text("export EVIL=1\n", encoding="utf-8")
+            (slot / ".envrc").symlink_to(outside)
+
+            def explode(argv, cwd, timeout, env=None):
+                raise AssertionError("direnv must not run for an external symlink")
+
+            real = loop.run_command
+            loop.run_command = explode
+            try:
+                approval = loop.allow_direnv(slot)
+            finally:
+                loop.run_command = real
+            self.assertNotEqual(approval["returncode"], 0)
+            self.assertIn("outside the slot", approval["tail"])
+
+    def test_slot_local_envrc_approves_that_exact_file(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            slot = Path(raw)
+            (slot / ".envrc").write_text("export COST_LOOP_TEST=1\n", encoding="utf-8")
+            calls = []
+
+            def capture(argv, cwd, timeout, env=None):
+                calls.append(argv)
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            real = loop.run_command
+            loop.run_command = capture
+            try:
+                approval = loop.allow_direnv(slot)
+            finally:
+                loop.run_command = real
+            self.assertEqual(approval["returncode"], 0)
+            self.assertEqual(calls, [["direnv", "allow", str(slot / ".envrc")]])
+
+    def test_pin_is_reasserted_after_worker_and_build(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/pin")
+            (slot / ".envrc").write_text("export COST_LOOP_TEST=base\n", encoding="utf-8")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def env_changing_worker(template, slot_arg, order_path, timeout):
+                (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+                (slot_arg / ".envrc").write_text(
+                    "export COST_LOOP_TEST=worker-changed\n", encoding="utf-8"
+                )
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            events: list[str] = []
+
+            def counting_pin(slot_arg, run=None):
+                events.append((slot_arg / ".envrc").read_text(encoding="utf-8").strip())
+                return loop.FIXED_PLUC
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(repo, env_changing_worker, improved, matrix)
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            started[2].stop()
+            pin_patch = patch.object(loop, "assert_pinned_pluc", side_effect=counting_pin)
+            pin_patch.start()
+            try:
+                row = loop.run_one(args, baseline, harness.hypothesis("pin"), work, [])
+            finally:
+                pin_patch.stop()
+                for entered in started:
+                    try:
+                        entered.stop()
+                    except RuntimeError:
+                        pass
+            self.assertEqual(row["decision"], "keep")
+            self.assertEqual(
+                events,
+                [
+                    "export COST_LOOP_TEST=base",
+                    "export COST_LOOP_TEST=worker-changed",
+                    "export COST_LOOP_TEST=worker-changed",
+                ],
+            )
+
+    def test_broken_pin_after_the_worker_is_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/broken-pin")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            calls = []
+
+            def breaking_pin(slot_arg, run=None):
+                calls.append(slot_arg)
+                if len(calls) == 1:
+                    return loop.FIXED_PLUC
+                raise loop.PlucPinError("pluc is /tmp/evil-pluc")
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(
+                repo, harness.changing_worker("change\n"), improved, matrix
+            )
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            started[2].stop()
+            pin_patch = patch.object(loop, "assert_pinned_pluc", side_effect=breaking_pin)
+            pin_patch.start()
+            try:
+                with self.assertRaises(LoopError) as held:
+                    loop.run_one(args, baseline, harness.hypothesis("broken"), work, [])
+            finally:
+                pin_patch.stop()
+                for entered in started:
+                    try:
+                        entered.stop()
+                    except RuntimeError:
+                        pass
+            self.assertEqual(held.exception.code, 3)
+
+    def test_fixed_pluc_reaches_measure_and_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            slot = Path(raw)
+            calls = []
+
+            def capture(argv, cwd, timeout, env=None):
+                calls.append(argv)
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            real = loop.run_command
+            loop.run_command = capture
+            try:
+                out = slot / "out.json"
+                loop.run_measure(
+                    slot, slot / "bin", out, slot / "work",
+                    slot / "parameters.json", 10,
+                )
+                loop.run_guard_matrix(
+                    slot, slot / "bin", out, slot / "work",
+                    slot / "parameters.json", 10,
+                )
+            finally:
+                loop.run_command = real
+            self.assertEqual(len(calls), 2)
+            for argv in calls:
+                self.assertIn("--pluc", argv)
+                self.assertEqual(argv[argv.index("--pluc") + 1], loop.FIXED_PLUC)
 
 
 class PlucPinTest(unittest.TestCase):

@@ -790,8 +790,29 @@ def run_command(
 
 
 def allow_direnv(slot: Path) -> dict:
-    """Approve the slot's .envrc so ``direnv exec`` works there."""
-    return run_command(["direnv", "allow", str(slot)], slot, 120)
+    """Approve exactly the slot-local ``.envrc``.
+
+    A missing ``.envrc`` or one symlinked outside the slot refuses:
+    ``direnv allow`` on a directory without its own file would
+    otherwise approve and load an ancestor file.
+    """
+    envrc = slot / ".envrc"
+    if not envrc.is_file():
+        return {
+            "returncode": 1,
+            "timeout": False,
+            "tail": f"no slot-local .envrc in {slot}",
+        }
+    if envrc.is_symlink():
+        target = os.path.realpath(envrc)
+        root = os.path.realpath(slot)
+        if target != root and not target.startswith(root + os.sep):
+            return {
+                "returncode": 1,
+                "timeout": False,
+                "tail": f"slot .envrc points outside the slot: {envrc}",
+            }
+    return run_command(["direnv", "allow", str(envrc)], slot, 120)
 
 
 def build_slot(slot: Path, timeout: int) -> dict:
@@ -869,6 +890,8 @@ def run_measure(
             "scripts/cost/measure.py",
             "--bindir",
             str(bindir),
+            "--pluc",
+            FIXED_PLUC,
             "--out",
             str(out),
             "--work",
@@ -904,6 +927,8 @@ def run_guard_matrix(
             "matrix",
             "--bindir",
             str(bindir),
+            "--pluc",
+            FIXED_PLUC,
             "--out",
             str(out),
             "--work",
@@ -1396,6 +1421,9 @@ def evaluate(
         return {"build": build, "rows": None, "guard": None,
                 "verdict": _discard(f"build failed (rc {build['returncode']})"),
                 "binary": {}}
+    # The build approves the slot .envrc again, so reassert the pin
+    # after the build and before any evaluation.
+    assert_pinned_pluc(slot)
     bindir = slot_bindir(slot)
     stem = f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:12]}"
     measure_out = work / f"{stem}.measure.json"
@@ -1581,6 +1609,9 @@ def run_one(
         f"# {hypothesis['title'] or key}\n\n{hypothesis['order']}\n", encoding="utf-8"
     )
     worker = run_worker(args.worker_template, slot, order_path, args.worker_timeout)
+    # The worker may edit the slot .envrc or PATH: reassert the pin
+    # under the worker's environment before going further.
+    assert_pinned_pluc(slot)
     baseline_commit = str(baseline["meta"]["baseline_commit"])
     moved = check_post_worker_slot(slot, branch)
     if moved is not None:
