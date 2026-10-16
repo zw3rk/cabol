@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Qualify immutable installed family CLIs through public compile → check --prove.
+
+The helper only derives an owner key and inspects encrypted evidence after the
+unmodified CLI has proved and natively verified every call. It never constructs,
+proves or applies transactions. Existing SDK/native adversarial drivers remain
+the detailed rejection and swapped-proof qualification for these capabilities.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import secrets
+import signal
+import sys
+import time
+
+import midnight_map_family_native as processes
+from midnight_map_private_native import sha256
+from midnight_transfer_native import CASES as TRANSFERS
+
+ROOT = Path(__file__).resolve().parents[2]
+LANGUAGES = {'cabol': 'cabol', 'adabasic': 'abas', 'pascard': 'pas',
+             'karda': 'karda', 'cardalog': 'clog'}
+SOURCES = {'c2': 'map_accounting', 'c3': 'map_private_accounting',
+           'c4': 'map_transfer', 'c5': 'map_cross_cell_transfer'}
+CAPABILITIES = {'c2': 'c2-map-rmw-bytes32-uint64-v1',
+                'c3': 'c3-map-guarded-rmw-bytes32-uint64-v1',
+                **{case: spec['capability'] for case, spec in TRANSFERS.items()}}
+MAX = 2**64 - 1
+
+
+def mapping(case: str, language: str) -> dict:
+    base = ROOT / 'test/midnight_family/composition_driver'
+    if case == 'c2':
+        name = 'map_accounting_cases_v1.json' if language == 'cabol' else f'map_accounting_{language}_v1.json'
+        return json.loads((base / name).read_text())['mapping']
+    if language != 'cabol':
+        return json.loads((base / f'{SOURCES[case]}_{language}_v1.json').read_text())
+    if case == 'c3':
+        return {'entries': {'initialize': 'INITIALIZE', 'debit': 'DEBIT', 'read': 'READ-BALANCE'}}
+    return TRANSFERS[case]['mapping']
+
+
+def scenario(case: str, names: dict, key: str, owner: str) -> tuple[dict, dict]:
+    calls, expected = [], []
+    b = lambda value: {'kind': 'bytes', 'hex': value}
+    u = lambda value: {'kind': 'uint', 'decimal': str(value)}
+
+    def call(role, args, result, readback=False):
+        calls.append({'entrypoint': names['entries'][role], 'arguments': args})
+        expected.append({'entrypoint': names['entries'][role], 'result': str(result), 'readback': readback})
+
+    target = 'ef' * 32
+    if case == 'c2':
+        call('initialize', [b(key), u(MAX - 7)], MAX - 7)
+        call('credit', [b(key), u(7)], MAX)
+        call('read', [b(key)], MAX, True)
+        call('debit', [b(key), u(MAX)], 0)
+        call('read', [b(key)], 0, True)
+    elif case == 'c3':
+        call('initialize', [b(key), u(MAX)], MAX)
+        call('debit', [b(key), u(5)], MAX - 5)
+        call('read', [b(key)], MAX - 5, True)
+    elif case == 'c4':
+        call('initialize', [b(key), u(MAX - 5)], MAX - 5)
+        call('initialize', [b(target), u(0)], 0)
+        call('transfer', [b(key), b(target), u(5)], MAX - 10)
+        call('read', [b(key)], MAX - 10, True)
+        call('read', [b(target)], 5, True)
+    else:
+        call('initializeSource', [b(key), u(MAX - 5)], MAX - 5)
+        call('initializeTarget', [b(key), u(0)], 0)
+        call('transfer', [b(key), u(5)], MAX - 10)
+        call('readSource', [b(key)], MAX - 10, True)
+        call('readTarget', [b(key)], 5, True)
+    private_state = {'secret': b(owner)} if case == 'c3' else {}
+    return ({'format': 'cabol-midnight-proof-scenarios', 'version': 1,
+             'scenarios': [{'privateState': private_state, 'calls': calls}]},
+            {'capability': CAPABILITIES[case], 'calls': expected})
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--install-root', type=Path, required=True)
+    parser.add_argument('--runtime-root', type=Path, required=True,
+                        help='immutable share/cabol/midnight directory embedded in the installed CLI')
+    parser.add_argument('--profile', type=Path, required=True)
+    parser.add_argument('--private-dir', type=Path, required=True)
+    parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--case', choices=tuple(SOURCES), action='append')
+    parser.add_argument('--language', choices=tuple(LANGUAGES), action='append')
+    parser.add_argument('--command-timeout', type=int, default=240)
+    parser.add_argument('--total-timeout', type=int, default=3600)
+    args = parser.parse_args()
+    if not 1 <= args.command_timeout <= 600 or not 1 <= args.total_timeout <= 7200:
+        raise RuntimeError('invalid bounded command/total timeout')
+    install = args.install_root.expanduser().resolve(strict=True)
+    runtime = args.runtime_root.expanduser().resolve(strict=True)
+    if not all(path.is_relative_to('/nix/store') for path in (install, runtime)):
+        raise RuntimeError('installed qualification requires immutable Nix compiler and runtime outputs')
+    profile = args.profile.expanduser().resolve(strict=True)
+    profile_doc = json.loads(profile.read_text())
+    verifier = profile_doc.get('nativeVerifier', {})
+    if verifier.get('sourceRevision') != '615be91b079ed8df4026c1fd75352ea6d49de1a4':
+        raise RuntimeError('profile must pin the official proof-verifying native verifier')
+    if sha256(Path(verifier['path']).resolve(strict=True)) != verifier.get('sha256'):
+        raise RuntimeError('native verifier digest does not match')
+    selected = []
+    for case in dict.fromkeys(args.case or SOURCES):
+        for language in dict.fromkeys(args.language or LANGUAGES):
+            cli = install / 'bin' / language
+            if not cli.is_file() or not os.access(cli, os.X_OK):
+                raise RuntimeError(f'installed CLI missing: {language}')
+            # A caller cannot qualify one runtime while the public CLI uses another.
+            wrapper = cli.read_text()
+            runtime_package = runtime.parents[2]
+            if str(runtime_package / 'bin/cabol-midnight-runtime') not in wrapper:
+                raise RuntimeError(f'{language} does not embed the supplied runtime')
+            source = ROOT / 'test/midnight_family/fixtures' / f'{SOURCES[case]}.{LANGUAGES[language]}'
+            source.resolve(strict=True)
+            selected.append((case, language, cli, source, mapping(case, language)))
+    private = args.private_dir.expanduser().resolve()
+    if private.exists() and (not private.is_dir() or any(private.iterdir())):
+        raise RuntimeError('private directory must be new or empty')
+    if any((p / '.git').exists() for p in (private, *private.parents)):
+        raise RuntimeError('private evidence must stay outside Git checkouts')
+    os.umask(0o077)
+    private.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private.chmod(0o700)
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, processes.handle_signal)
+    env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'CABOL_MIDNIGHT_MAP_READS': '1',
+           'TMPDIR': str(private / 'tmp')}
+    (private / 'tmp').mkdir(mode=0o700)
+    deadline = time.monotonic() + args.total_timeout
+    rows = []
+    report = {'format': 'cabol-midnight-product-installed', 'version': 1,
+              'compilerOutput': str(install), 'runtimeRoot': str(runtime),
+              'nativeVerifier': verifier, 'publicRouteUnmodified': True, 'rows': rows, 'complete': False}
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+
+    def write_report():
+        args.report.write_text(json.dumps(report, indent=2) + '\n')
+
+    try:
+        for case, language, cli, source, names in selected:
+            label = f'{case}-{language}'
+            print(f'{label}: installed public compile → --prove', flush=True)
+            cell = private / label
+            cell.mkdir(mode=0o700)
+
+            def run(name, command):
+                remaining = int(deadline - time.monotonic())
+                if remaining < 1:
+                    raise RuntimeError('installed matrix total deadline expired')
+                processes.run_command(name, command, cwd=ROOT, env=env,
+                                      timeout=min(args.command_timeout, remaining), private_dir=cell)
+                return json.loads((cell / f'{name}.stdout.log').read_text())
+
+            owner = secrets.token_hex(32)
+            (cell / 'secrets.json').write_text(json.dumps({'owner': owner}) + '\n')
+            prepared = run('prepare', [runtime / 'node', ROOT / 'scripts/test/midnight_installed_evidence.mjs',
+                                      'prepare', runtime, cell, profile])
+            scenarios, expected = scenario(case, names, prepared['key'], owner)
+            (cell / 'scenarios.json').write_text(json.dumps(scenarios) + '\n')
+            (cell / 'expected.json').write_text(json.dumps(expected) + '\n')
+            checked = run('check', [cli, 'check', source, '--json'])
+            if checked.get('sourceChecked') is not True:
+                raise RuntimeError(f'{label}: source was not checked')
+            compiled = run('compile', [cli, 'compile', source, '-o', cell / 'bundle', '--profile', profile,
+                                       '--timeout', '180', '--json'])
+            if compiled.get('artifactReady') is not True or compiled.get('proofVerified') != 'not-requested':
+                raise RuntimeError(f'{label}: compile did not yield an unproved native package')
+            abi = json.loads((cell / 'bundle/contract.midnight-abi.json').read_text())
+            manifest = json.loads((cell / 'bundle/manifest.json').read_text())
+            if manifest.get('mapCapability', {}).get('id') != CAPABILITIES[case]:
+                raise RuntimeError(f'{label}: compiled capability mismatch')
+            callbacks = abi['declarationAbi']['witnessCallbacks']
+            witness_args = []
+            if case == 'c3':
+                if len(callbacks) != 1:
+                    raise RuntimeError('private fixture must expose exactly one actual ABI callback')
+                config = {'format': 'cabol-midnight-witness-config', 'version': 1,
+                          'callbacks': {callbacks[0]['compactName']: {'kind': 'state-field', 'path': ['secret'],
+                                       'type': {'kind': 'bytes', 'length': 32}}}}
+                (cell / 'witness.json').write_text(json.dumps(config) + '\n')
+                witness_args = ['--witness-config', cell / 'witness.json']
+            elif callbacks:
+                raise RuntimeError('unguarded fixture unexpectedly requires witnesses')
+            proved = run('prove', [cli, 'check', cell / 'bundle', '--prove', cell / 'scenarios.json',
+                                   '--profile', profile, '--state-dir', cell / 'state', '--timeout', '180',
+                                   '--json', *witness_args])
+            evidence = run('inspect', [runtime / 'node', ROOT / 'scripts/test/midnight_installed_evidence.mjs',
+                                      'inspect', runtime, cell, profile])
+            if evidence['packageDigest'] != compiled.get('packageDigest'):
+                raise RuntimeError(f'{label}: compiled/proved package binding mismatch')
+            rows.append({'case': case, 'frontend': language, 'source': str(source.relative_to(ROOT)),
+                         'sourceSha256': sha256(source), 'cliSha256': sha256(cli),
+                         'capability': CAPABILITIES[case], 'proofAttestation': proved,
+                         'evidence': evidence})
+            write_report()
+            print(f'{label}: PASS ({evidence["nativeVerifiedCalls"]} native verifications, '
+                  f'{evidence["ledgerReadbackCalls"]} ledger readbacks)', flush=True)
+        report['complete'] = True
+        report['nativeVerifiedCalls'] = sum(r['evidence']['nativeVerifiedCalls'] for r in rows)
+        write_report()
+        return 0
+    finally:
+        write_report()
+
+
+if __name__ == '__main__':
+    try:
+        raise SystemExit(main())
+    except (RuntimeError, OSError, ValueError, KeyError) as error:
+        print(f'installed Midnight qualification: {error}', file=sys.stderr)
+        raise SystemExit(1)

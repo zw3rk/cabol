@@ -1771,6 +1771,20 @@ integrity offline. Neither offline check unlocks a wallet or runs a prover.
 `check BUNDLE --prove` uses explicit private scenarios and a prover. A valid
 proof attestation is separate from package integrity and from chain acceptance.
 
+`make test-midnight-product-installed` qualifies C2 accounting, C3 private debit,
+C4 two-key transfer and C5 two-map transfer across all five immutable installed
+CLIs. Set `MIDNIGHT_COMPILER_OUTPUT` to the Nix compiler output,
+`MIDNIGHT_RUNTIME_ROOT` to its embedded `share/cabol/midnight` runtime,
+`MIDNIGHT_INSTALLED_PROFILE` to a local proof profile with the pinned official
+native verifier and a fresh evidence password file, and
+`MIDNIGHT_INSTALLED_PRIVATE_DIR` to a new directory outside Git. This route needs
+an owned proof service, no wallet seed or chain/indexer. It runs the public
+`compile` → `check BUNDLE --prove` commands and checks exact full-width results
+from encrypted evidence, including ledger read circuits after writes. The
+helper never constructs or proves transactions. The driver supports repeated
+`--case` and `--language` selectors for focused replay; partial reports remain
+incomplete after a failed or interrupted run.
+
 `deploy` prints only the confirmed contract address to stdout by default.
 Progress and the recovery operation ID go to stderr. `--json` requests a
 structured receipt. The local deployment registry binds network, address,

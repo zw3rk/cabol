@@ -564,6 +564,11 @@ test-midnight-family-installed: ## Check all five installed CLI identities and r
 	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" || { echo "Set MIDNIGHT_COMPILER_OUTPUT and MIDNIGHT_RUNTIME_ROOT (package output root)." >&2; exit 2; }
 	@timeout --kill-after=10s 900 python3 scripts/test/midnight_family_installed.py --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --report build/midnight-family-installed/results.json
 
+.PHONY: test-midnight-product-installed
+test-midnight-product-installed: ## Prove C2-C5 through immutable installed public CLIs and check encrypted ledger readbacks
+	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_INSTALLED_PROFILE" -a -n "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" || { echo "Set MIDNIGHT_COMPILER_OUTPUT, MIDNIGHT_RUNTIME_ROOT (share/cabol/midnight), MIDNIGHT_INSTALLED_PROFILE and a fresh MIDNIGHT_INSTALLED_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@timeout --kill-after=15s 3700 python3 -u scripts/test/midnight_product_installed.py --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_INSTALLED_PROFILE" --private-dir "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" --report "$${MIDNIGHT_INSTALLED_REPORT:-build/midnight-product-installed/results.json}"
+
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe

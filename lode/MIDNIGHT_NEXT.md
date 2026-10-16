@@ -1,6 +1,6 @@
 # Midnight native backend and language family plan
 
-**Updated:** 2026-10-15. CABOL’s native direct-ZKIR backend is the default.
+**Updated:** 2026-10-16. CABOL’s native direct-ZKIR backend is the default.
 The route is CABOL source → Midnight contract IR → execution IR plus native
 ZKIR → official serialization and key generation → CABOL executor → Midnight
 proving and transaction SDKs. Execution IR and native ZKIR are generated from
@@ -15,7 +15,43 @@ SDK routes and native proofs. CABOL's installed map completes the shared
 local-devnet deployment/readback vertical; the latest public-Preprod map cycle
 remains open. The existing Cardano CPS-to-UPLC route remains the Cardano route.
 
-## Next-session handoff (2026-10-15)
+## Active native product milestone (2026-10-16)
+
+The new integration checkout is
+`/Users/angerman/Projects/zw3rk/cabol-midnight-native-product-20261016`, branch
+`midnight/native-product-20261016`, based on the preserved `811ad3dab` checkpoint.
+The previous composition checkout keeps its handoff as its last commit. Nothing
+is pushed or deployed remotely; Docker and the retained Preprod stack stay off.
+
+The required batch is immutable installed C2–C5 public `compile` → `--prove`
+qualification across all five languages; additive privately guarded C7/C8
+transfers; bounded public-vector element and scalar read-after-write returns
+across the family; repair of the two loop-wire failures; and a disposable local
+Kalxas lifecycle once its owner qualifies the stack. This last dependency stays
+required: compiler-only results cannot close the overall goal.
+
+Luna authors own isolated guarded-transfer, vector and loop-wire worktrees.
+Sol provides coordination/integration inspection; Astra reviews consequential
+compiler/privacy changes and the final candidate. Heavy builds and proof jobs
+are serialized, while independent edits and lightweight checks run concurrently.
+The first shared CABOL vertical precedes frontend multiplication. Existing C1–C6
+evidence and capability meanings remain valid within their recorded scope.
+
+`scripts/test/midnight_product_installed.py` drives only immutable installed
+public CLIs. Its helper derives a fresh public owner key with the official
+Compact runtime and checks the existing encrypted proof evidence after the CLI
+finishes. It does not construct/prove/apply transactions. Public attestations
+remain opaque. Native proof verification and exact scalar outputs from actual
+ledger read circuits are checked separately from package/key-generation success.
+Results are pending; this active section is not a completion claim.
+
+Kalxas was inspected at `29f43a5f` on
+`midnight/full-indexer-exec-20261015`. Its latest handoff records accepted source
+fixes for the native node/toolkit build, but no accepted full build/startup or
+owned-stack A0–A5/N0–N7 lifecycle qualification. Recheck its current branch and
+execution evidence before integration; do not take over the owner workstream.
+
+## Previous completed checkpoint handoff (2026-10-15)
 
 The bounded offline native composition batch is complete on
 `midnight/native-composition-20261015` in
