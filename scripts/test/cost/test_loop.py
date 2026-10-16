@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -662,6 +663,136 @@ class GitDiffTest(unittest.TestCase):
 
     def test_protected_roots_refuse_bare(self) -> None:
         self.assertEqual(refused_paths(["bench", "test", "bench/"]), ["bench", "test"])
+
+
+class SlotOwnershipTest(unittest.TestCase):
+    """ensure_slot only touches its own registered worktree root."""
+
+    def git(self, repo: Path, *args: str) -> str:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        return (proc.stdout or "").strip()
+
+    def make_repo(self, root: Path) -> tuple[Path, str]:
+        repo = root / "controller"
+        repo.mkdir()
+        self.git(repo, "init", "-q", "--initial-branch=master")
+        self.git(repo, "config", "user.email", "loop-test@example.invalid")
+        self.git(repo, "config", "user.name", "loop-test")
+        self.git(repo, "config", "commit.gpgsign", "false")
+        (repo / "src").mkdir()
+        (repo / "src/compiler.ml").write_text("base compiler\n", encoding="utf-8")
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-qm", "fixture baseline")
+        return repo, self.git(repo, "rev-parse", "HEAD")
+
+    def test_nested_subdirectory_is_rejected_without_touching_the_parent(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            subdir = repo / "nested-slot"
+            subdir.mkdir()
+            (repo / "src/compiler.ml").write_text("uncommitted work\n", encoding="utf-8")
+            (repo / "staged.ml").write_text("staged work\n", encoding="utf-8")
+            self.git(repo, "add", "staged.ml")
+            before_diff = self.git(repo, "diff")
+            before_staged = self.git(repo, "diff", "--cached")
+            with self.assertRaises(LoopError):
+                loop.ensure_slot(repo, subdir, "family/cost-exp/nested", oid)
+            self.assertEqual(
+                (repo / "src/compiler.ml").read_text(encoding="utf-8"),
+                "uncommitted work\n",
+            )
+            self.assertEqual(
+                (repo / "staged.ml").read_text(encoding="utf-8"), "staged work\n"
+            )
+            self.assertEqual(self.git(repo, "diff"), before_diff)
+            self.assertEqual(self.git(repo, "diff", "--cached"), before_staged)
+
+    def test_controller_root_and_foreign_checkouts_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo, oid = self.make_repo(root)
+            with self.assertRaises(LoopError):
+                loop.ensure_slot(repo, repo, "family/cost-exp/self", oid)
+            foreign = root / "foreign"
+            foreign.mkdir()
+            self.git(foreign, "init", "-q")
+            with self.assertRaises(LoopError):
+                loop.ensure_slot(repo, foreign, "family/cost-exp/foreign", oid)
+            self.assertEqual(
+                os.path.realpath(self.git(foreign, "rev-parse", "--show-toplevel")),
+                os.path.realpath(foreign),
+            )
+
+    def test_missing_slot_is_created_outside_the_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo, oid = self.make_repo(root)
+            slot = root / "slot"
+            loop.ensure_slot(repo, slot, "family/cost-exp/first", oid)
+            self.assertEqual(self.git(slot, "rev-parse", "HEAD"), oid)
+            self.assertEqual(
+                self.git(slot, "rev-parse", "--abbrev-ref", "HEAD"),
+                "family/cost-exp/first",
+            )
+            with self.assertRaises(LoopError):
+                loop.ensure_slot(repo, repo / "inside", "family/cost-exp/inside", oid)
+
+    def test_slot_moves_between_loop_branches_without_moving_kept_tips(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo, oid = self.make_repo(root)
+            slot = root / "slot"
+            loop.ensure_slot(repo, slot, "family/cost-exp/one", oid)
+            (slot / "src/compiler.ml").write_text("first kept fixture\n", encoding="utf-8")
+            self.git(slot, "add", "-A")
+            self.git(slot, "commit", "-qm", "first kept fixture snapshot")
+            kept = self.git(slot, "rev-parse", "HEAD")
+            loop.ensure_slot(repo, slot, "family/cost-exp/two", oid)
+            self.assertEqual(self.git(slot, "rev-parse", "HEAD"), oid)
+            self.assertEqual(self.git(repo, "rev-parse", "family/cost-exp/one"), kept)
+
+    def test_existing_branch_names_are_never_reset(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo, oid = self.make_repo(root)
+            self.git(repo, "branch", "family/cost-exp/taken", oid)
+            with self.assertRaises(LoopError):
+                loop.ensure_slot(repo, root / "slot", "family/cost-exp/taken", oid)
+            self.assertFalse((root / "slot").exists())
+            self.assertEqual(self.git(repo, "rev-parse", "family/cost-exp/taken"), oid)
+
+    def test_worktree_on_an_unrelated_branch_is_left_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo, oid = self.make_repo(root)
+            slot = root / "other-wt"
+            self.git(repo, "worktree", "add", "-q", "-b", "other", str(slot), oid)
+            (slot / "src/compiler.ml").write_text("foreign work\n", encoding="utf-8")
+            with self.assertRaises(LoopError):
+                loop.ensure_slot(repo, slot, "family/cost-exp/hijack", oid)
+            self.assertEqual(
+                (slot / "src/compiler.ml").read_text(encoding="utf-8"), "foreign work\n"
+            )
+            self.assertEqual(
+                self.git(slot, "rev-parse", "--abbrev-ref", "HEAD"), "other"
+            )
+
+    def test_short_or_missing_baseline_ids_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, _oid = self.make_repo(Path(raw))
+            with self.assertRaises(LoopError):
+                loop.ensure_slot(repo, Path(raw) / "slot", "family/cost-exp/x", "master")
+            with self.assertRaises(LoopError):
+                loop.ensure_slot(
+                    repo, Path(raw) / "slot", "family/cost-exp/x", "0" * 39 + "g"
+                )
 
 
 class PlucPinTest(unittest.TestCase):

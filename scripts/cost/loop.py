@@ -61,6 +61,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -383,36 +384,125 @@ def commit_exists(repo: Path, commit: str) -> bool:
     return proc.returncode == 0
 
 
-def is_worktree(path: Path) -> bool:
-    proc = git(path, "rev-parse", "--is-inside-work-tree")
-    return proc.returncode == 0 and proc.stdout.strip() == "true"
+def looks_like_commit_id(value: str) -> bool:
+    """A full immutable commit id, not a branch name or prefix."""
+    return bool(re.fullmatch(r"[0-9a-f]{40}", value or ""))
 
 
-def ensure_slot(repo: Path, slot: Path, branch: str, baseline: str) -> None:
+def registered_worktrees(repo: Path) -> dict[str, str | None]:
+    """Registered worktree roots of ``repo``: real path to branch or None."""
+    out = git_ok(repo, "worktree", "list", "--porcelain")
+    entries: dict[str, str | None] = {}
+    path: str | None = None
+    branch: str | None = None
+    for line in out.splitlines() + [""]:
+        if not line.strip():
+            if path is not None:
+                entries[os.path.realpath(path)] = branch
+            path, branch = None, None
+        elif line.startswith("worktree "):
+            path = line[len("worktree "):]
+        elif line.startswith("branch "):
+            branch = line[len("branch "):]
+        elif line == "detached":
+            branch = None
+    return entries
+
+
+def slot_toplevel(slot: Path) -> str:
+    proc = git(slot, "rev-parse", "--show-toplevel")
+    if proc.returncode != 0:
+        raise LoopError(2, f"the slot is not a git checkout: {slot}")
+    return os.path.realpath((proc.stdout or "").strip())
+
+
+def verify_registered_slot(repo: Path, slot: Path) -> tuple[str, str | None]:
+    """The slot must be a registered worktree root of the controller repo.
+
+    Returns the resolved slot and its branch (None when detached).
+    Rejects the controller root, controller descendants, unrelated
+    repositories, and paths that are not worktree roots. Read-only:
+    nothing is reset, cleaned, or checked out.
+    """
+    repo_root = os.path.realpath(repo)
+    resolved = os.path.realpath(slot)
+    if resolved == repo_root:
+        raise LoopError(2, f"the slot must not be the controller repository itself: {slot}")
+    if not slot.is_dir():
+        raise LoopError(2, f"the slot is not a directory: {slot}")
+    registered = registered_worktrees(repo)
+    if resolved not in registered:
+        raise LoopError(2, f"the slot is not a registered worktree of {repo}: {slot}")
+    if slot_toplevel(slot) != resolved:
+        raise LoopError(2, f"the slot is not a worktree root: {slot}")
+    return resolved, registered[resolved]
+
+
+def branch_ref_exists(repo: Path, branch: str) -> bool:
+    proc = git(repo, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}")
+    return proc.returncode == 0
+
+
+def ensure_slot(
+    repo: Path,
+    slot: Path,
+    branch: str,
+    baseline: str,
+    branch_prefix: str = BRANCH_PREFIX,
+) -> None:
     """Create or reuse the warm slot worktree on ``branch`` at ``baseline``.
 
     Reuse keeps the build cache warm: tracked changes are reset and
     untracked worker droppings are removed, while ignored build output
-    stays. Only this slot path and this branch are touched.
+    stays. Ownership is checked before any reset, clean, or checkout:
+    the slot must be absent (created outside the controller checkout
+    with a fresh branch) or a registered worktree root already on
+    this or another loop branch. Another experiment's branch is never
+    reset: creating or switching to an existing branch refuses.
     """
-    resolved = slot.resolve()
-    if resolved == repo.resolve():
-        raise LoopError(2, f"the slot must not be the repository itself: {slot}")
+    if not looks_like_commit_id(baseline):
+        raise LoopError(2, f"baseline {baseline} is not an immutable commit id")
     if not commit_exists(repo, baseline):
         raise LoopError(2, f"baseline commit {baseline} is not in {repo}")
-    if slot.exists() and not is_worktree(slot):
-        raise LoopError(2, f"the slot path is not a git worktree: {slot}")
+    repo_root = os.path.realpath(repo)
+    resolved = os.path.realpath(slot)
+    if resolved == repo_root:
+        raise LoopError(2, f"the slot must not be the controller repository itself: {slot}")
     if not slot.exists():
+        if resolved.startswith(repo_root + os.sep):
+            raise LoopError(2, f"the slot must live outside the controller checkout: {slot}")
+        if branch_ref_exists(repo, branch):
+            raise LoopError(
+                2, f"branch {branch} already exists; "
+                "will not reset another experiment's branch"
+            )
         slot.parent.mkdir(parents=True, exist_ok=True)
-        git_ok(repo, "worktree", "add", "-B", branch, str(slot), baseline, timeout=600)
+        git_ok(repo, "worktree", "add", "-b", branch, str(slot), baseline, timeout=600)
     else:
-        git_ok(slot, "reset", "--hard", "-q", "HEAD")
-        git_ok(slot, "clean", "-fdq")
-        git_ok(slot, "checkout", "-q", "-B", branch, baseline)
+        _, current = verify_registered_slot(repo, slot)
+        want_ref = f"refs/heads/{branch}"
+        if current == want_ref:
+            git_ok(slot, "reset", "--hard", "-q", baseline)
+            git_ok(slot, "clean", "-fdq")
+        else:
+            if current is None or not current.startswith(f"refs/heads/{branch_prefix}/"):
+                describe = current or "a detached HEAD"
+                raise LoopError(
+                    2, f"slot {slot} is on {describe}, not a {branch_prefix}/ branch; "
+                    "will not touch another worktree"
+                )
+            if branch_ref_exists(repo, branch):
+                raise LoopError(
+                    2, f"branch {branch} already exists; "
+                    "will not reset another experiment's branch"
+                )
+            git_ok(slot, "reset", "--hard", "-q", "HEAD")
+            git_ok(slot, "clean", "-fdq")
+            git_ok(slot, "checkout", "-q", "-b", branch, baseline)
     head = git_ok(slot, "rev-parse", "HEAD")
     want = git_ok(repo, "rev-parse", f"{baseline}^{{commit}}")
-    if head != want:
-        raise LoopError(3, f"slot {slot} is at {head}, want {want}")
+    if head != want or want != baseline:
+        raise LoopError(3, f"slot {slot} is at {head}, want {baseline}")
 
 
 def slot_status(slot: Path) -> str:
@@ -1078,8 +1168,7 @@ def work_for(log: Path, explicit: Path | None) -> Path:
 def cmd_judge(args: argparse.Namespace) -> int:
     baseline = load_baseline(args.baseline)
     slot = args.slot
-    if not is_worktree(slot):
-        raise LoopError(2, f"the slot is not a git worktree: {slot}")
+    verify_registered_slot(controller_root(), slot)
     if slot_status(slot):
         raise LoopError(2, f"the slot tree is dirty; judge a commit, not work in progress: {slot}")
     allow = allow_direnv(slot)
