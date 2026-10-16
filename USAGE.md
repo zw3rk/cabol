@@ -1821,6 +1821,17 @@ Its `run --live` command takes explicit `--cli`, `--runtime-runner`, `--bundle`,
 `--command-directory` and `--report` paths; see `run --help` for the bounded
 arguments. It drives deploy, seed, guarded transfer, rejection and reconnect
 through separate public CLI processes and checks inclusion and indexed state.
+Before deployment it registers only this wallet's indexed native NIGHT funding
+for DUST through the pinned official wallet SDK, then waits for registration
+inclusion, the registered replacement outputs and spendable DUST. A durable
+public transaction identifier is saved before submission. An interrupted
+bootstrap resumes that identifier; it never signs or submits a second
+registration automatically. If the recorded transaction was never submitted,
+the run stays pending and needs an explicit recovery decision.
+
+`make test-midnight-kalxas-probe MIDNIGHT_RUNTIME_OUTPUT=PATH` runs the bounded
+offline admission, bootstrap and owned-process cleanup checks. These checks use
+marked fixtures; they do not qualify a live indexer or establish inclusion.
 An incomplete report or successful wallet preparation is not chain evidence.
 
 `deploy` prints only the confirmed contract address to stdout by default.

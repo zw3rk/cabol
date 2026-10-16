@@ -138,6 +138,12 @@ test-midnight-product-node: ## Run runtime unit checks with the pinned installed
 	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
 	env -i PATH="$$PATH" CABOL_MIDNIGHT_SDK_ROOT="$$runtime_output/share/cabol/midnight" CABOL_TEST_SDK_ROOT="$$runtime_output/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$$runtime_output/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$$runtime_output/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs $(MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS) $(MIDNIGHT_PRODUCT_MAP_UNIT_TESTS) test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
 
+.PHONY: test-midnight-kalxas-probe
+test-midnight-kalxas-probe: ## Check local Kalxas probe admission, wallet bootstrap and owned-process cleanup offline
+	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 2; }
+	@timeout --kill-after=10s 60 "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" --test --test-concurrency=1 test/midnight_product/runtime/kalxas-dust-bootstrap.test.mjs
+	@timeout --kill-after=10s 60 python3 -B scripts/test/midnight_kalxas_product_lifecycle_test.py
+
 test-midnight-product-schema: ## Validate frozen positive/negative schemas through production seams offline
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
 	@env -i PATH="$$PATH" CABOL_TEST_COMPILER="$(abspath _build/default/src/cabol.exe)" CABOL_TEST_LOCK_MODULE="$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/schema/*.test.mjs
