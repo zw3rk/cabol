@@ -232,8 +232,16 @@ def main() -> int:
             if (manifest.get('mapCapability') or {}).get('id') != CAPABILITIES[case]:
                 raise RuntimeError(f'{label}: compiled capability mismatch')
             provenance = abi.get('frontendProvenance', {})
-            if (not (case == 'c6' and language == 'cabol') and
-                    provenance.get('frontend', provenance.get('privacyFrontend')) != language):
+            vector_frontends = {'adabasic': 'AdaBasic', 'pascard': 'PasCard',
+                                'karda': 'Karda', 'cardalog': 'CardaLog'}
+            if case == 'c6' and language != 'cabol':
+                provenance_ok = (provenance.get('format') == 'cabol-midnight-bounded-vector-provenance'
+                                 and provenance.get('version') == 1
+                                 and provenance.get('frontend') == vector_frontends[language])
+            else:
+                provenance_ok = (case == 'c6' or
+                    provenance.get('frontend', provenance.get('privacyFrontend')) == language)
+            if not provenance_ok:
                 raise RuntimeError(f'{label}: compiled frontend provenance mismatch')
             callbacks = abi['declarationAbi']['witnessCallbacks']
             witness_args = []
