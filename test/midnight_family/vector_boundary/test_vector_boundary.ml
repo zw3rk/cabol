@@ -249,6 +249,67 @@ let test_shared_frontend_vector_lowering () =
     member "occursCount" row = Some (`Int 2)) storage)
     "shared frontend ABI omitted the exact two-element vector"
 
+let test_adabasic_bounded_vector_source () =
+  let path = "test/midnight_family/vector_boundary/bounded_vector_working_return.abas" in
+  let source = read_file path in
+  let checked = match Cabol_adabasic.Midnight_bounded_vector.check_source ~filename:path ~source with
+    | Ok checked -> checked
+    | Error diagnostics -> fail (String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.message) diagnostics)) in
+  check (Cabol_adabasic.Midnight_bounded_vector.claims_source ~filename:path ~source)
+    "AdaBasic bounded vector source was not selected";
+  let cases = [
+    ("VECTOR<UINT64, 2>", "VECTOR<UINT64, 3>", "wrong vector length");
+    ("Values(1)", "Values(0)", "out-of-range static index");
+    ("Values(1)", "Values(Index)", "dynamic index");
+    ("AS UINT64 INITIAL", "AS BYTES32 INITIAL", "wrong scalar ledger type");
+    ("RETURN Values(1)", "RETURN Values(3)", "out-of-range direct return");
+    ("RETURN Values(1)", "RETURN Values(2)", "mismatched direct return index");
+    ("RETURN Counter", "RETURN Values", "vector-valued result");
+    ("LEDGER Counter AS UINT64 INITIAL 0",
+     "LEDGER Counter AS VECTOR<UINT64, 2> INITIAL 0", "vector ledger storage");
+    ("LEDGER Counter AS UINT64 INITIAL 0",
+     "LEDGER Counter AS UINT64 INITIAL 0\nWITNESS Secret AS VECTOR<UINT64, 2>", "vector witness");
+    ("ARGUMENT Values AS VECTOR<UINT64, 2>",
+     "ARGUMENT Other AS VECTOR<UINT64, 2>", "inconsistent vector declaration name");
+  ] in
+  ignore checked;
+  List.iter (fun (before, after, label) ->
+    let malformed = replace_once source before after in
+    match Cabol_adabasic.Midnight_bounded_vector.check_source ~filename:path ~source:malformed with
+    | Error _ -> ()
+    | Ok _ -> fail ("AdaBasic admitted " ^ label)) cases
+
+let test_pascard_bounded_vector_source () =
+  let path = "test/midnight_family/vector_boundary/bounded_vector_working_return.pas" in
+  let source = read_file path in
+  let checked = match Cabol_pascard.Midnight_bounded_vector.check_source ~filename:path ~source with
+    | Ok checked -> checked
+    | Error diagnostics -> fail (String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.message) diagnostics)) in
+  check (Cabol_pascard.Midnight_bounded_vector.claims_source ~filename:path ~source)
+    "PasCard bounded vector source was not selected";
+  ignore checked;
+  let cases = [
+    ("Vector<Uint64, 2>", "Vector<Uint64, 3>", "wrong vector length");
+    ("values[1]", "values[0]", "out-of-range static index");
+    ("values[1]", "values[position]", "dynamic index");
+    ("Vector<Uint64, 2>", "Vector<Bytes32, 2>", "wrong vector element type");
+    ("return values[1]", "return values[3]", "out-of-range direct return");
+    ("return values[1]", "return values[2]", "mismatched direct return index");
+    ("return counter", "return values", "vector-valued result");
+    ("ledger counter: Uint64 := 0;", "ledger counter: Vector<Uint64, 2> := 0;", "vector ledger storage");
+    ("ledger counter: Uint64 := 0;",
+     "ledger counter: Uint64 := 0;\nwitness secret: Vector<Uint64, 2>;", "vector witness");
+    ("params values: Vector<Uint64, 2>;", "params other: Vector<Uint64, 2>;",
+     "inconsistent vector declaration name");
+  ] in
+  List.iter (fun (before, after, label) ->
+    let malformed = replace_once source before after in
+    match Cabol_pascard.Midnight_bounded_vector.check_source ~filename:path ~source:malformed with
+    | Error _ -> ()
+    | Ok _ -> fail ("PasCard admitted " ^ label)) cases
+
 let () =
   test_fixed_vector_input_to_scalar_ledger ();
-  test_shared_frontend_vector_lowering ()
+  test_shared_frontend_vector_lowering ();
+  test_adabasic_bounded_vector_source ();
+  test_pascard_bounded_vector_source ()

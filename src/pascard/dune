@@ -65,7 +65,8 @@
   midnight_privacy_syntax
   midnight_privacy_check
   midnight_map_syntax
-  midnight_map_check)
+  midnight_map_check
+  midnight_bounded_vector)
  (private_modules
   flagship_process
   measurement_tools

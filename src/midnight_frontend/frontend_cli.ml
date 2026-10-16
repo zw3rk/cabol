@@ -264,6 +264,10 @@ let run ?(bounded_source : bounded_source option)
         let prepared : (Cabol_midnight.Product_service.prepared,
                         Cabol_midnight.Checked_input.diagnostic list) result =
           match composition_source, map_source, privacy_source, bounded_source with
+          | _, _, _, Some bounded when bounded.claims_source ~filename ~source ->
+              (match bounded.check_source ~filename ~source with
+               | Error diagnostics -> Error diagnostics
+               | Ok checked -> Cabol_midnight.Product_service.prepare_bounded_vector checked)
           | Some composition, _, _, _ when composition.claims_source ~filename ~source ->
               (match composition.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
@@ -276,10 +280,6 @@ let run ?(bounded_source : bounded_source option)
               (match privacy.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
                | Ok checked -> Cabol_midnight.Product_service.prepare_privacy checked)
-          | _, _, _, Some bounded when bounded.claims_source ~filename ~source ->
-              (match bounded.check_source ~filename ~source with
-               | Error diagnostics -> Error diagnostics
-               | Ok checked -> Cabol_midnight.Product_service.prepare_bounded_vector checked)
           | _ ->
               (match admit_source ~check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
