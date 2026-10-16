@@ -294,7 +294,9 @@ class LifecycleSignalTest(unittest.TestCase):
             pid_file = directory / 'cli.pid'
             fake_cli = ("import os,pathlib,subprocess,sys,time;"
                         "child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']);"
-                        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid())+' '+str(child.pid));"
+                        "target=pathlib.Path(sys.argv[1]);temporary=target.with_suffix('.tmp');"
+                        "temporary.write_text(str(os.getpid())+' '+str(child.pid));"
+                        "os.replace(temporary,target);"
                         "time.sleep(30)")
             probe = (
                 "import sys,time;sys.path.insert(0,sys.argv[1]);"
