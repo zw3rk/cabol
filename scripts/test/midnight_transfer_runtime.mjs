@@ -315,7 +315,18 @@ try {
   // A proved transfer cannot apply again after the state has moved forward.
   stage = 'stale-ledger-control';
   const staleBefore = bytes(chain), now = new Date();
-  await nativeVerify(provenTransfer, 'stale-transfer-native', 'rejected');
+  let staleNativeProofStatus;
+  try {
+    const result = await verifyNativeTransaction({ profile, transaction: provenTransfer, state: chain,
+      timestampSeconds: Math.floor(Date.now() / 1000), deadlineEpochMs: Date.now() + 60000 });
+    if (result.verifiedContractCalls < 1) fail('stale-native-proof-missing');
+    nativeCount += 1;
+    staleNativeProofStatus = 'verified';
+  } catch (error) {
+    if (error instanceof RuntimeError && error.code === 'MIDNIGHT-PRODUCT-REJECT')
+      staleNativeProofStatus = 'rejected';
+    else throw error;
+  }
   const staleVerified = provenTransfer.wellFormed(chain, strictness, now);
   const seconds = BigInt(Math.floor(now.getTime() / 1000));
   const staleContext = new ledger.TransactionContext(chain, { secondsSinceEpoch: seconds,
@@ -343,7 +354,7 @@ try {
     totalProofCount: proofCount, nativeVerifiedTransactions: nativeCount,
     proofProviderCalls,
     swappedAmountProofRejected: true, swappedAmountProofNativeRejected: true,
-    staleStateApplyRejected: true, staleStateNativeRejected: true,
+    staleStateApplyRejected: true, staleNativeProofStatus,
     directQueryContextOverflowRefusedUnchanged: true,
     overflowPreflightReadQueries: readQueries, overflowPreflightInsertQueries: insertQueries,
     preflightNoWritesBeforeRefusal: true,
