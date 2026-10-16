@@ -308,6 +308,74 @@ class KeepRuleTest(unittest.TestCase):
         self.assertEqual(verdict["decision"], "keep")
         self.assertEqual(len(verdict["programs"]), 1)
 
+    def test_missing_scoreless_row_discards(self) -> None:
+        base = [
+            fee_row("a", "cabol", "ctx", "1000"),
+            fee_row("a", "cabol", "bad", None, verdict="reject"),
+        ]
+        changed = [fee_row("a", "cabol", "ctx", "900")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("missing row", verdict["reason"])
+
+    def test_error_in_a_scoreless_row_discards(self) -> None:
+        base = [
+            fee_row("a", "cabol", "ctx", "1000"),
+            fee_row("a", "cabol", "bad", None, verdict="reject"),
+        ]
+        bad = fee_row("a", "cabol", "bad", None, status="error", verdict="error")
+        bad["diagnostic"] = "timeout"
+        changed = [fee_row("a", "cabol", "ctx", "900"), bad]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("experiment error", verdict["reason"])
+
+    def test_fee_without_raw_metrics_discards(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        changed = [fee_row("a", "cabol", "ctx", "900", cpu=None)]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("raw metric", verdict["reason"])
+
+    def test_duplicate_row_discards_even_when_the_last_copy_improves(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        worse = fee_row("a", "cabol", "ctx", "2000")
+        better = fee_row("a", "cabol", "ctx", "900")
+        verdict = decide_keep(base, [worse, better])
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("duplicate row", verdict["reason"])
+
+    def test_extra_row_discards(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        changed = [
+            fee_row("a", "cabol", "ctx", "900"),
+            fee_row("b", "cabol", "ctx", "900"),
+        ]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("extra row", verdict["reason"])
+
+    def test_scoreless_row_gaining_a_fee_discards(self) -> None:
+        base = [
+            fee_row("a", "cabol", "ctx", "1000"),
+            fee_row("a", "cabol", "bad", None, verdict="reject"),
+        ]
+        changed = [
+            fee_row("a", "cabol", "ctx", "900"),
+            fee_row("a", "cabol", "bad", "10"),
+        ]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("unexpected fee", verdict["reason"])
+
+    def test_invalid_status_discards(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        changed = [fee_row("a", "cabol", "ctx", "900")]
+        changed[0]["status"] = "measured-ish"
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("invalid status", verdict["reason"])
+
 
 class GuardCheckTest(unittest.TestCase):
     def test_identical_matrices_pass(self) -> None:

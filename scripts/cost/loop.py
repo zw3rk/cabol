@@ -67,7 +67,7 @@ import subprocess
 import sys
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -807,51 +807,111 @@ def _is_error(row: dict) -> bool:
     return row.get("status") == "error" or row.get("verdict") == "error"
 
 
+def _index_rows(rows: list) -> tuple[dict, str | None]:
+    """Rows by (case_id, context_id); rejects malformed and duplicate rows."""
+    index = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            return {}, "malformed row in measure output"
+        key = _row_key(row)
+        if key in index:
+            return {}, f"duplicate row {key[0]}/{key[1]}"
+        index[key] = row
+    return index, None
+
+
+def _row_problem(row: dict) -> str | None:
+    """Errors, malformed identities, and invalid statuses or verdicts."""
+    key = _row_key(row)
+    case_id, context_id = key
+    label = f"{case_id}/{context_id}"
+    if not isinstance(case_id, str) or not case_id:
+        return f"invalid case id for {label}"
+    if context_id is not None and not isinstance(context_id, str):
+        return f"invalid context id for {label}"
+    if _is_error(row):
+        detail = row.get("diagnostic") or row.get("error")
+        return f"experiment error in {case_id}: {detail}"
+    status = row.get("status")
+    verdict = row.get("verdict")
+    if status not in ("measured", "excluded"):
+        return f"invalid status for {label}: {status}"
+    if status == "excluded":
+        if verdict is not None or row.get("fee_lovelace") is not None:
+            return f"invalid excluded row {label}"
+        return None
+    if verdict not in ("accept", "reject"):
+        return f"invalid verdict for {label}: {verdict}"
+    return None
+
+
+def _fee_problem(base: dict, changed: dict, label: str) -> str | None:
+    """Fee coverage and raw-metric completeness for one scored program."""
+    base_fee = base.get("fee_lovelace")
+    changed_fee = changed.get("fee_lovelace")
+    if base_fee is not None and changed_fee is None:
+        return f"fee missing for {label} (baseline {base_fee})"
+    if base_fee is None and changed_fee is not None:
+        return f"unexpected fee for {label}: {changed_fee}"
+    if base_fee is None:
+        return None
+    try:
+        if Decimal(str(base_fee)) < 0 or Decimal(str(changed_fee)) < 0:
+            return f"invalid fee for {label}"
+    except InvalidOperation:
+        return f"invalid fee for {label}"
+    for name in RAW_METRICS:
+        for side in (base, changed):
+            value = side.get(name)
+            if not isinstance(value, int) or isinstance(value, bool):
+                return f"missing raw metric {name} for {label}"
+    return None
+
+
 def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
     """Judge changed measure rows against the baseline rows.
 
-    Per program, the fee score must not rise; at least one language's
-    total fee score must fall by at least 0.5 %. A kept change that
-    raises any raw metric is flagged ``trade-off``. Anything missing
-    or erroneous discards: the rule fails closed.
+    Both row sets are validated whole before any total is calculated:
+    unique identities, matching coverage, no experiment errors, valid
+    statuses and verdicts, and complete numeric raw metrics for every
+    scored row. Recorded rejections and exclusions may stay scoreless,
+    but cannot disappear or turn into errors unnoticed. Per program,
+    the fee score must not rise; at least one language's total fee
+    score must fall by at least 0.5 %. A kept change that raises any
+    raw metric is flagged ``trade-off``. Anything missing, extra,
+    malformed, or erroneous discards: the rule fails closed.
     """
-    changed_by_key = {_row_key(row): row for row in changed_rows}
+    base_by_key, problem = _index_rows(baseline_rows)
+    if problem is not None:
+        return _discard(problem)
+    changed_by_key, problem = _index_rows(changed_rows)
+    if problem is not None:
+        return _discard(problem)
+    for row in list(base_by_key.values()) + list(changed_by_key.values()):
+        problem = _row_problem(row)
+        if problem is not None:
+            return _discard(problem)
+    for key in base_by_key:
+        if key not in changed_by_key:
+            return _discard(f"missing row {key[0]}/{key[1]}")
+    for key in changed_by_key:
+        if key not in base_by_key:
+            return _discard(f"extra row {key[0]}/{key[1]}")
+    for key, base in base_by_key.items():
+        changed = changed_by_key[key]
+        problem = _fee_problem(base, changed, f"{key[0]}/{key[1]}")
+        if problem is not None:
+            return _discard(problem)
     programs = []
     totals: dict[str, dict[str, Decimal]] = {}
-    for base in baseline_rows:
-        key = _row_key(base)
+    for key, base in base_by_key.items():
         case_id, context_id = key
         label = f"{case_id}/{context_id}"
         base_fee = base.get("fee_lovelace")
         if base_fee is None:
             continue
-        changed = changed_by_key.get(key)
-        if changed is None:
-            return {
-                "decision": "discard",
-                "reason": f"missing row {label}",
-                "tradeoff": False,
-                "programs": programs,
-                "totals": _totals_text(totals),
-            }
-        if _is_error(changed):
-            detail = changed.get("diagnostic") or changed.get("error")
-            return {
-                "decision": "discard",
-                "reason": f"experiment error in {case_id}: {detail}",
-                "tradeoff": False,
-                "programs": programs,
-                "totals": _totals_text(totals),
-            }
+        changed = changed_by_key[key]
         changed_fee = changed.get("fee_lovelace")
-        if changed_fee is None:
-            return {
-                "decision": "discard",
-                "reason": f"fee missing for {label} (baseline {base_fee})",
-                "tradeoff": False,
-                "programs": programs,
-                "totals": _totals_text(totals),
-            }
         base_decimal = Decimal(str(base_fee))
         changed_decimal = Decimal(str(changed_fee))
         if changed_decimal > base_decimal:
