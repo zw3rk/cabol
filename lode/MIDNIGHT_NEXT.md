@@ -29,7 +29,7 @@ has not executed. The completed scope is immutable installed C2–C8 public
 `compile` → `--prove` across all five languages, privately guarded C7/C8
 transfers, bounded vector-element and scalar read-after-write returns, and the
 two loop-wire repairs. Kalxas integration remains a required outcome.
-Implementation and reviews are committed through `000845d38`; the last commit
+Implementation, bounded polish and reviews are committed through `2ce1f6afa`; the last commit
 adds this handoff. Session mode remains BUILD/ITERATE_FAST. Preserve the previous
 checkpoint and these local commits; do not merge into master or push implicitly.
 
@@ -77,6 +77,29 @@ All 31 selected backend rows execute successfully across the main selection
 and the two focused reruns after supplying the immutable SDK fixture path;
 the whole 775-case backend suite was not run.
 
+A subsequent bounded polish pass corrected stale Boolean/C1-only frontend
+guidance in USAGE and DEPLOYMENT, linked the C6–C8 examples for every frontend,
+and preserved source indexing idioms: CABOL/AdaBasic/PasCard use 1/2;
+Karda/CardaLog use 0/1. `make test-midnight-product-installed-sources` now checks
+all **35 installed C2–C8 source routes without a profile, wallet, compilation,
+key generation or prover**. Its separate report is
+`build/midnight-product-installed-sources/results.json`; proof and chain outcomes
+remain `not-requested`. All 35 pass, and two focused driver controls pass,
+including refusal of a result falsely claiming compilation or proof execution.
+These source checks are not added to the native proof totals above.
+
+The polish also fixed admission of a Kalxas `/ready` response with an unready
+status, added exact owner-run schema binding and redacted setup diagnostics,
+and expanded the probe's Python controls from two to **12 passing tests**.
+They exercise stale/mismatched receipts, missing processes, transport failures
+and refusal before secret contents or contract CLI work. Astra reproduced a
+PID-file publication race in the SIGTERM test; atomic publication fixes the
+fixture while preserving process-group cleanup assertions. Actual
+`gpt-6-astra` accepted this bounded polish; its verbatim review is
+[`astra-polish.txt`](critical-review/midnight-native-product-2026-10-16/astra-polish.txt).
+Compiler/runtime source and immutable packages are unchanged, so existing proof
+qualification is reused. No proof campaign or live service was restarted.
+
 Only direct same-cell Uint64 read-after-write returns are newly admitted.
 Post-write guards, captures, computed results, Boolean returns and unsafe query
 ordering still refuse. C7/C8 retain public seed helpers for example setup; this
@@ -84,12 +107,14 @@ qualifies guarded numeric transfers, not token custody or production readiness.
 General records, dynamic collections and vector ledger/witness/results remain
 outside this milestone.
 
-Kalxas was rechecked at **09:39 UTC**, `7f7fa7ea` on
-`midnight/full-indexer-exec-20261015`, with a clean checkout. Its current handoff
-records successful node/toolkit build 153, prover build 155 and SDK refresh 156.
-SDK installed-byte verification and the separate reference build remain owner
-work; no selected service or funded disposable lifecycle has run. No owned-stack
-A0–A5/N0–N7 lifecycle is qualified yet. Recheck its current
+Kalxas was rechecked at **10:57 UTC**, `de80999f` on
+`midnight/full-indexer-exec-20261015`. Its current handoff records successful
+node/toolkit build 153, prover build 155, SDK refresh 156 plus installed-byte
+verification, and reference build 161. Fresh stack 162 failed during sandboxed
+toolkit genesis startup before its services started. The owner is repairing
+the sandbox; a qualified live hold and indexed CABOL funding have not been
+delivered. No owned-stack A0–A5/N0–N7 lifecycle is qualified in the current
+handoff. Recheck its current
 branch and execution evidence before integration; do not take over the owner
 workstream. Its toolkit-generated disposable genesis uses ledger 8.1.3, its
 worker uses 8.1.0, and the selected SDK/prover compatibility still needs actual
@@ -119,9 +144,11 @@ calls remain separate unmodified installed public CLI processes.
 Actual `gpt-6-astra` accepted this local construction at `b2025316b`; K1–K3 and
 B1–B3 are closed. The verbatim acceptance is
 [`astra-final-probe.txt`](critical-review/midnight-native-product-2026-10-16/astra-final-probe.txt).
-`make test-midnight-kalxas-probe` passes **10 Node checks, zero skips, and two
+`make test-midnight-kalxas-probe` passes **10 Node checks, zero skips, and 12
 Python checks**, including owned child-process-group termination. The log is
-`build/midnight-product-kalxas-probe-final-20261016.log`. These fixture controls
+`build/midnight-product-kalxas-probe-final-20261016.log` for the earlier two-test
+Python scope; the expanded target and final 12-test Python run also pass after
+the polish commits above. These fixture controls
 do not establish live wallet sync, registration, inclusion or chain acceptance.
 
 The exact remaining owner capability is a qualified live disposable stack and
@@ -132,11 +159,20 @@ receipt and erased genesis roots cannot stand in for CABOL funding or execution.
 Do not access the owner's erased roots or existing wallet secrets.
 
 The owned proof server was gracefully stopped at **09:16:24 UTC**; session exit
-was zero and port 16304 was verified closed again at **09:39 UTC**. The final
+was zero and port 16304 was verified closed again at **10:57 UTC**. The final
 probe tests left no owned service running. Docker and the retained Preprod
 services were not started. The independent Kalxas owner's build was left alone.
 
 ### Pickup and replay
+
+For a quick offline installed smoke check, set `MIDNIGHT_COMPILER_OUTPUT` and
+`MIDNIGHT_RUNTIME_ROOT` to the immutable paths below, select a new
+`MIDNIGHT_INSTALLED_PRIVATE_DIR` outside Git for logs, then run
+`make test-midnight-product-installed-sources`. No profile or running service
+is needed. Its source-only mode can also use the driver's repeated `--case`
+and `--language` selectors. `make test-midnight-kalxas-probe` with
+`MIDNIGHT_RUNTIME_OUTPUT` set to the immutable runtime package runs the 10 Node
+and 12 Python offline construction checks.
 
 Use this integration checkout, not the original checkout or master. First read
 the current Kalxas handoff at

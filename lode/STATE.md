@@ -215,6 +215,11 @@ Boolean returns retain the native ordering refusal. General collections and
 vector storage/witness/results remain outside this slice. The canonical reports
 preserve the two incomplete driver runs and the focused runs that complete
 their missing cells; no incomplete report was relabeled complete.
+The installed source-only smoke target now checks all 35 C2–C8 routes without
+a profile or prover. Current usage docs link each frontend's C6–C8 examples
+and preserve its indexing convention. Offline Kalxas admission controls now
+reject an unready indexer and mismatched owner receipts before contract work;
+these controls remain separate from live integration qualification.
 The final handoff, remaining Kalxas lifecycle gate, limits, replay commands and
 owned-service state live at the top of MIDNIGHT_NEXT.md. Docker stays off.
 The local qualification indexer remains a distinct local-devnet service.
