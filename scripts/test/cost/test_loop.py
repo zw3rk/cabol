@@ -2847,6 +2847,12 @@ class TerminalRowTest(unittest.TestCase):
             self.assertEqual(rows[0]["decision"], "error")
             self.assertIn("src/compiler.ml", rows[0]["diff_paths"])
             self.assertEqual(rows[0]["branch"], "family/cost-exp/gitfail")
+            # The commit was never created and no build ran, but the
+            # branch, worker, and diff state available at the failure
+            # survive in the terminal row.
+            self.assertIsNone(rows[0]["commit"])
+            self.assertIsNone(rows[0]["build"])
+            self.assertEqual(rows[0]["worker_exit"], 0)
 
     def test_output_read_failure_logs_once(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -2889,6 +2895,63 @@ class TerminalRowTest(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["decision"], "error")
             self.assertEqual(rows[0]["worker_exit"], 0)
+            # The commit and the successful build were already known when
+            # the unreadable output failed the attempt.
+            slot_head = subprocess.run(
+                ["git", "-C", str(slot), "rev-parse", "HEAD"],
+                capture_output=True, text=True, timeout=60, check=False,
+            ).stdout.strip()
+            self.assertEqual(rows[0]["commit"], slot_head)
+            self.assertIsNotNone(rows[0]["build"])
+            self.assertTrue(rows[0]["build"]["ok"])
+
+    def test_guard_read_failure_keeps_commit_and_build(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/badguard")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def garbage_guard(slot_arg, bindir, out, workdir, parameters, timeout):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text("not json\n", encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "matrix_path": str(out)}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = list(
+                harness.pipeline(
+                    repo, harness.changing_worker("change\n"), improved, matrix
+                )
+            )
+            patches[-1] = patch.object(
+                loop, "run_guard_matrix", side_effect=garbage_guard
+            )
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            try:
+                with self.assertRaises(loop.LoopError) as held:
+                    loop.run_one(
+                        args, baseline, harness.hypothesis("badguard"), work, []
+                    )
+            finally:
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(held.exception.code, 3)
+            rows = loop.read_log_rows(args.log)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["decision"], "error")
+            slot_head = subprocess.run(
+                ["git", "-C", str(slot), "rev-parse", "HEAD"],
+                capture_output=True, text=True, timeout=60, check=False,
+            ).stdout.strip()
+            self.assertEqual(rows[0]["commit"], slot_head)
+            self.assertIsNotNone(rows[0]["build"])
+            self.assertTrue(rows[0]["build"]["ok"])
 
     def test_success_logs_exactly_one_row(self) -> None:
         with tempfile.TemporaryDirectory() as raw:

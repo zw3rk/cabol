@@ -1867,6 +1867,7 @@ def evaluate(
     guard_timeout: int,
     deadline: float | None = None,
     expect: dict | None = None,
+    state: dict | None = None,
 ) -> dict:
     """Build, measure, guard, and judge the slot commit. Returns the parts.
 
@@ -1876,7 +1877,9 @@ def evaluate(
     even when an output file exists. Every phase is capped by the
     remaining total-time budget. When ``expect`` carries the recorded
     branch, commit, and repository identity, the shared continuity
-    check verifies them after the build and after evaluation.
+    check verifies them after the build and after evaluation. When
+    ``state`` is given, build and guard results are recorded as each
+    phase completes, so an exceptional terminal row keeps them.
     """
     build = build_slot(slot, build_timeout, deadline)
     if not build["ok"]:
@@ -1890,6 +1893,8 @@ def evaluate(
         return {"build": build, "rows": None, "guard": None,
                 "verdict": _discard(f"build failed (rc {build['returncode']})"),
                 "binary": {}}
+    if state is not None:
+        state["build"] = build
     if expect is not None:
         drifted = verify_recorded_state(
             slot,
@@ -1959,6 +1964,8 @@ def evaluate(
                 "guard": None, "verdict": _discard(hash_problem), "binary": {}}
     binary = binary_hashes(rows)
     guard = guard_check(baseline["matrix"], changed_matrix)
+    if state is not None:
+        state["guard"] = guard
     if expect is not None:
         drifted = verify_recorded_state(
             slot,
@@ -2053,6 +2060,7 @@ def _cmd_judge_inner(
                 "git_common": git_common,
                 "gitdir": gitdir,
             },
+            state=state,
         )
     state["build"] = parts["build"]
     state["guard"] = parts["guard"]
@@ -2387,6 +2395,7 @@ def _run_one_inner(
         )
         if moved is not None:
             commit = slot_head(slot, deadline=deadline)
+            state["commit"] = commit
             parts = {"build": None, "guard": None, "verdict": _discard(moved), "binary": {}}
             diff: list[str] = []
             refused: list[str] = []
@@ -2400,13 +2409,16 @@ def _run_one_inner(
         state["refused"] = refused
         if timed_out is not None:
             commit = slot_head(slot, deadline=deadline)
+            state["commit"] = commit
             parts = {"build": None, "guard": None,
                      "verdict": _discard(timed_out), "binary": {}}
         elif moved is None and not diff:
             commit = slot_head(slot, deadline=deadline)
+            state["commit"] = commit
             parts = {"build": None, "guard": None, "verdict": _discard("empty diff"), "binary": {}}
         elif moved is None and refused:
             commit = slot_head(slot, deadline=deadline)
+            state["commit"] = commit
             parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
         elif moved is None:
             if out_of_time(deadline):
@@ -2417,6 +2429,7 @@ def _run_one_inner(
             commit = commit_experiment(
                 slot, key, str(hypothesis["title"] or ""), deadline=deadline
             )
+            state["commit"] = commit
             parts = evaluate(
             baseline, slot, work, key,
             build_timeout=args.build_timeout,
@@ -2429,6 +2442,7 @@ def _run_one_inner(
                 "git_common": git_common,
                 "gitdir": gitdir,
             },
+            state=state,
         )
     except LoopError as exc:
         if deadline is not None and (exc.timeout or out_of_time(deadline)):
@@ -2437,7 +2451,6 @@ def _run_one_inner(
                 f"total time budget exhausted during judging: {exc}",
             )
         raise
-    state["commit"] = commit
     state["build"] = parts["build"]
     state["guard"] = parts["guard"]
     state["binary"] = parts["binary"]
