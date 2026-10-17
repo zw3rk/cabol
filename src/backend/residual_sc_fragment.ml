@@ -3393,6 +3393,71 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
              guard_reject = reject; guard_purpose = purpose;
              map_generated_names = false })
 
+(** Bind field [index] of a record redeemer from an already decoded
+    context, without decoding ScriptContext again.
+
+    This is the redeemer analogue of {!with_datum_field_in_decoded}: the
+    redeemer value is [context.raw_redeemer], already projected by
+    {!with_decoded_context}, so only the redeemer constructor itself is
+    decoded here. Every step decodes rather than assumes — a non-Constr
+    redeemer fails closed at UnConstrData — and the element decode is the
+    same [Datum_int]/[Datum_bytes] projection {!with_redeemer_field}
+    performs, so moving a read to this entry point changes cost, not
+    checks. *)
+let with_redeemer_field_in_context ~(context : decoded_context) ~index
+    ~element ~site ~reject ~body =
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if index < 0 then
+    error ~code:"A4G-E-REDEEMER-INDEX"
+      (Printf.sprintf "redeemer field index must not be negative, got %d" index)
+  else
+    let bound = redeemer_field_binder ~scope:context.scope ~site ~index in
+    let* success = body bound in
+    let* b =
+      builder ~expected_owner:(Some context.owner) ~scope:context.scope
+        ~context_var:context.context_var ~success [ site ]
+    in
+    let sp = span site in
+    let n role = fresh b ~role:("redeemer_field_" ^ role) ~index site in
+    let* r_uc_k = n "rd_uc_k" in
+    let* r_pair = n "rd_pair" in
+    let* r_snd_k = n "rd_snd_k" in
+    let* r_fields = n "rd_fields" in
+    let* field_list_k = n "rd_field_list_k" in
+    let* field_list = n "rd_field_list" in
+    let* field_data_k = n "rd_field_data_k" in
+    let* field_data = n "rd_field_data" in
+    let* value_k = n "rd_value_k" in
+    let* value_name =
+      bind_downstream_name b ~role:redeemer_binder_role ~index site
+    in
+    let* () =
+      if String.equal value_name bound then Ok ()
+      else
+        error ~code:"A4G-E-REDEEMER-BINDER"
+          "redeemer binder name disagreed with the reserved name"
+    in
+    let* to_field = tails b site ~from_var:r_fields ~n:index ~k:field_list_k in
+    let decode =
+      match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
+    in
+    let project =
+      Cps_builder.letcont sp r_uc_k [ r_pair ]
+        (Cps_builder.letcont sp r_snd_k [ r_fields ]
+           (Cps_builder.letcont sp field_list_k [ field_list ]
+              (Cps_builder.letcont sp field_data_k [ field_data ]
+                 (Cps_builder.letcont sp value_k [ value_name ] success.body
+                    (Cps_builder.prim sp decode [ v sp field_data ] value_k))
+                 (Cps_builder.prim sp C.PHeadList [ v sp field_list ]
+                    field_data_k))
+              to_field)
+           (Cps_builder.prim sp C.PSndPair [ v sp r_pair ] r_snd_k))
+        (Cps_builder.prim sp C.PUnConstrData
+           [ v sp context.raw_redeemer ] r_uc_k)
+    in
+    Ok (finish ~owner:(Some context.owner) b project)
+
 (** Binder role for {!with_redeemer_tag}. Distinct from
     [redeemer_binder_role] so an arm that reads both the tag and field 0
     reserves two different binder names at the same site instead of

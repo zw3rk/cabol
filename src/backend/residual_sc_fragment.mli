@@ -550,6 +550,20 @@ val with_redeemer_field :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Bind field [index] of a record redeemer from an already decoded context,
+    without decoding ScriptContext again. This is the redeemer analogue of
+    {!with_datum_field_in_decoded}: only the redeemer constructor itself is
+    decoded, and the element decode matches {!with_redeemer_field}, so moving
+    a read here changes cost, not checks. *)
+val with_redeemer_field_in_context :
+  context:decoded_context ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Bind the Constr tag of a record redeemer, as an integer variable.
 
     The same half of the UnConstrData pair {!dispatch_redeemer_constr}

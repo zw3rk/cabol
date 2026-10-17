@@ -205,40 +205,9 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
     | None -> spans.other_signer
   in
   (* Field indices come from Datum names. Claim reads its signer/hashlock
-     plus the redeemer preimage; Refund reads its signer/deadline only. *)
-  let* claim_branch =
-    F.with_datum_field ~scope ~context_var:plan.context_name
-      ~index:plan.claim_buyer_index ~element:F.Datum_bytes
-      ~site:(s "fc06.claim.signer.datum" spans.claim_signer)
-      ~reject:"pascard-family-fc06: claim signer unreadable"
-      ~body:(fun claim_signer ->
-        F.with_datum_field ~scope ~context_var:plan.context_name
-          ~index:plan.claim_hashlock_index ~element:F.Datum_bytes
-          ~site:(s "fc06.claim.hashlock.datum" spans.claim_second)
-          ~reject:"pascard-family-fc06: hashlock unreadable"
-          ~body:(fun hashlock ->
-            F.with_redeemer_field ~purpose:F.Guard_spending ~scope
-              ~context_var:plan.context_name ~index:0 ~element:F.Datum_bytes
-              ~site:(s "fc06.claim.preimage" spans.claim_second)
-              ~reject:"pascard-family-fc06: claim preimage unreadable"
-              ~body:(fun preimage ->
-                let* hash_ok =
-                  F.sha2_256_bound_equals ~scope
-                    ~context_var:plan.context_name ~preimage_var:preimage
-                    ~digest_var:hashlock
-                    ~site:(s "fc06.claim.hash" spans.claim_second)
-                    ~reject:"pascard-family-fc06: hashlock mismatch"
-                    ~success:claim_done
-                in
-                E.signer_present_bound ~bounds:E.bounds ~scope
-                  ~context_var:plan.context_name ~pkh_var:claim_signer
-                  ~overflow_site:
-                    (s "fc06.claim.signer.overflow" spans.claim_signer)
-                  ~overflow_reject:"pascard-family: too many signatories"
-                  ~site:(s "fc06.claim.signer" spans.claim_signer)
-                  ~reject:"pascard-family-fc06: claim signer missing"
-                  ~success:hash_ok)))
-  in
+     plus the redeemer preimage; Refund reads its signer/deadline only.
+     The claim arm projects its datum fields from the single datum scope
+     below instead of re-walking ScriptContext per field. *)
   let* refund_branch =
     F.with_datum_field ~scope ~context_var:plan.context_name
       ~index:plan.refund_seller_index ~element:F.Datum_bytes
@@ -267,14 +236,6 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
               ~reject:"pascard-family-fc06: refund signer missing"
               ~success:refund_valid))
   in
-  let claim_br =
-    {
-      F.constr_tag = plan.claim_tag;
-      constr_arity = 1;
-      constr_site = s "fc06.claim.label" spans.claim_label;
-      constr_branch = claim_branch;
-    }
-  in
   let refund_br =
     {
       F.constr_tag = plan.refund_tag;
@@ -283,25 +244,72 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
       constr_branch = refund_branch;
     }
   in
-  let first, second =
-    if plan.claim_tag < plan.refund_tag then claim_br, refund_br
-    else refund_br, claim_br
-  in
-  let* inner =
-    F.with_decoded_context ~purpose:F.Guard_spending ~scope
-      ~context_var:plan.context_name
-      ~decoder_use_site:(s "fc06.redeemer.projection" spans.projection)
-      ~stable_projection_site:
-        (Some (s "fc06.redeemer.projection" spans.projection))
-      ~reject:"pascard-family-fc06: unknown htlc action"
-      ~body:(fun context ->
-        F.dispatch_redeemer_constr_in_context ~context
-          ~branches:[ first; second ]
-          ~dispatch_site:(s "fc06.case.dispatch" spans.case_span)
-          ~reject:"pascard-family-fc06: unknown htlc action")
-  in
-  F.guard_spending_datum_constr ~scope ~context_var:plan.context_name
-    ~constr_tag:0 ~constr_arity:plan.datum_arity
-    ~site:(s "fc06.datum.constr" spans.projection)
-    ~reject:"pascard-family-fc06: datum constructor shape mismatch"
-    ~success:inner
+  (* One decoded ScriptContext; one exact datum envelope reusing its fields;
+     the claim arm projects both datum fields and the redeemer preimage from
+     those decoded records instead of re-walking ScriptContext per access.
+     The datum scope carries the same site and reject as the envelope guard
+     it replaces, so a malformed datum fails with the identical error;
+     per-field reads stay inside their own arm so the other arm's fields
+     cannot reject a well-formed arm (branch noninterference). *)
+  F.with_decoded_context ~purpose:F.Guard_spending ~scope
+    ~context_var:plan.context_name
+    ~decoder_use_site:(s "fc06.redeemer.projection" spans.projection)
+    ~stable_projection_site:
+      (Some (s "fc06.redeemer.projection" spans.projection))
+    ~reject:"pascard-family-fc06: unknown htlc action"
+    ~body:(fun context ->
+      F.with_spending_datum_in_context ~context
+        ~constr_tag:0 ~constr_arity:plan.datum_arity
+        ~site:(s "fc06.datum.constr" spans.projection)
+        ~reject:"pascard-family-fc06: datum constructor shape mismatch"
+        ~body:(fun datum ->
+          let* claim_branch =
+            F.with_datum_field_in_decoded ~datum
+              ~index:plan.claim_buyer_index ~element:F.Datum_bytes
+              ~site:(s "fc06.claim.signer.datum" spans.claim_signer)
+              ~reject:"pascard-family-fc06: claim signer unreadable"
+              ~body:(fun claim_signer ->
+                F.with_datum_field_in_decoded ~datum
+                  ~index:plan.claim_hashlock_index ~element:F.Datum_bytes
+                  ~site:(s "fc06.claim.hashlock.datum" spans.claim_second)
+                  ~reject:"pascard-family-fc06: hashlock unreadable"
+                  ~body:(fun hashlock ->
+                    F.with_redeemer_field_in_context ~context ~index:0
+                      ~element:F.Datum_bytes
+                      ~site:(s "fc06.claim.preimage" spans.claim_second)
+                      ~reject:"pascard-family-fc06: claim preimage unreadable"
+                      ~body:(fun preimage ->
+                        let* hash_ok =
+                          F.sha2_256_bound_equals ~scope
+                            ~context_var:plan.context_name
+                            ~preimage_var:preimage ~digest_var:hashlock
+                            ~site:(s "fc06.claim.hash" spans.claim_second)
+                            ~reject:"pascard-family-fc06: hashlock mismatch"
+                            ~success:claim_done
+                        in
+                        E.signer_present_bound_in_context ~bounds:E.bounds
+                          ~context ~pkh_var:claim_signer
+                          ~overflow_site:
+                            (s "fc06.claim.signer.overflow" spans.claim_signer)
+                          ~overflow_reject:
+                            "pascard-family: too many signatories"
+                          ~site:(s "fc06.claim.signer" spans.claim_signer)
+                          ~reject:"pascard-family-fc06: claim signer missing"
+                          ~success:hash_ok ())))
+          in
+          let claim_br =
+            {
+              F.constr_tag = plan.claim_tag;
+              constr_arity = 1;
+              constr_site = s "fc06.claim.label" spans.claim_label;
+              constr_branch = claim_branch;
+            }
+          in
+          let first, second =
+            if plan.claim_tag < plan.refund_tag then claim_br, refund_br
+            else refund_br, claim_br
+          in
+          F.dispatch_redeemer_constr_in_context ~context
+            ~branches:[ first; second ]
+            ~dispatch_site:(s "fc06.case.dispatch" spans.case_span)
+            ~reject:"pascard-family-fc06: unknown htlc action"))
