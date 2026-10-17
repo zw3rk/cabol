@@ -437,6 +437,7 @@ def claim_branch(
     key: str,
     prefix: str = BRANCH_PREFIX,
     slot_ref: str | None = None,
+    deadline: float | None = None,
 ) -> str:
     """A collision-free experiment branch for ``key``.
 
@@ -450,14 +451,16 @@ def claim_branch(
     taken = logged_branches(rows)
     candidate = f"{prefix}/{stem}"
     if candidate not in taken and (
-        not branch_ref_exists(repo, candidate)
+        not branch_ref_exists(repo, candidate, deadline=deadline)
         or slot_ref == f"refs/heads/{candidate}"
     ):
         return candidate
     suffix = 2
     while True:
         candidate = f"{prefix}/{stem}-{suffix}"
-        if candidate not in taken and not branch_ref_exists(repo, candidate):
+        if candidate not in taken and not branch_ref_exists(
+            repo, candidate, deadline=deadline
+        ):
             return candidate
         suffix += 1
 
@@ -466,27 +469,62 @@ def claim_branch(
 
 
 class PlucPinError(LoopError):
-    def __init__(self, message: str) -> None:
-        super().__init__(3, message)
+    def __init__(self, message: str, *, timeout: bool = False) -> None:
+        super().__init__(3, message, timeout=timeout)
 
 
-def resolve_pluc(slot: Path, run=subprocess.run) -> str:
-    """The ``pluc`` that ``direnv exec`` in the slot selects."""
-    proc = run(
-        ["direnv", "exec", str(slot), "command", "-v", "pluc"],
-        cwd=str(slot),
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+def resolve_pluc(
+    slot: Path, run=None, deadline: float | None = None
+) -> str:
+    """The ``pluc`` that ``direnv exec`` in the slot selects.
+
+    Bounded by the remaining deadline when one is set, and reaped as a
+    process group, so a slow slot environment cannot outlive the call.
+    """
+    budget = cap_timeout(120, deadline)
+    if budget <= 0:
+        raise PlucPinError(
+            f"total time budget exhausted before pluc resolution in {slot}",
+            timeout=True,
+        )
+    argv = ["direnv", "exec", str(slot), "command", "-v", "pluc"]
+    if run is None:
+        _returncode, out, _err, timed_out = _run_captured(
+            argv, slot, budget, what="pluc resolution"
+        )
+        if timed_out:
+            raise PlucPinError(
+                f"pluc resolution timed out after {budget:g}s in {slot}",
+                timeout=True,
+            )
+        return out.strip()
+    try:
+        proc = run(
+            argv,
+            cwd=str(slot),
+            capture_output=True,
+            text=True,
+            timeout=budget,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise PlucPinError(
+            f"pluc resolution timed out after {budget:g}s in {slot}",
+            timeout=True,
+        ) from exc
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise PlucPinError(f"cannot resolve pluc in {slot}: {exc}")
     return (proc.stdout or "").strip()
 
 
-def assert_pinned_pluc(slot: Path, run=subprocess.run) -> str:
+def assert_pinned_pluc(
+    slot: Path, run=None, deadline: float | None = None
+) -> str:
     """Refuse any evaluator but the fixed one. Returns its path."""
     try:
-        found = resolve_pluc(slot, run)
+        found = resolve_pluc(slot, run, deadline)
+    except PlucPinError:
+        raise
     except (OSError, subprocess.SubprocessError) as exc:
         raise PlucPinError(f"cannot resolve pluc in {slot}: {exc}")
     if found != FIXED_PLUC:
@@ -497,285 +535,18 @@ def assert_pinned_pluc(slot: Path, run=subprocess.run) -> str:
 # Git, slots, workers, builds.
 
 
-def git(repo: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess:
-    try:
-        return subprocess.run(
-            ["git", "-C", str(repo), *args],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise LoopError(3, f"git {' '.join(args)} failed: {exc}")
+def _run_captured(
+    argv: list[str],
+    cwd: Path,
+    timeout: float,
+    env: dict | None = None,
+    what: str = "",
+) -> tuple[int, str, str, bool]:
+    """Run one command in its own process group and reap every descendant.
 
-
-def git_ok(repo: Path, *args: str, timeout: int = 120) -> str:
-    proc = git(repo, *args, timeout=timeout)
-    if proc.returncode != 0:
-        detail = ((proc.stderr or "") + (proc.stdout or "")).strip()[-500:]
-        raise LoopError(3, f"git {' '.join(args)} failed: {detail}")
-    return (proc.stdout or "").strip()
-
-
-def commit_exists(repo: Path, commit: str) -> bool:
-    proc = git(repo, "cat-file", "-e", f"{commit}^{{commit}}")
-    return proc.returncode == 0
-
-
-def looks_like_commit_id(value: str) -> bool:
-    """A full immutable commit id, not a branch name or prefix."""
-    return bool(re.fullmatch(r"[0-9a-f]{40}", value or ""))
-
-
-def registered_worktrees(repo: Path) -> dict[str, str | None]:
-    """Registered worktree roots of ``repo``: real path to branch or None."""
-    out = git_ok(repo, "worktree", "list", "--porcelain")
-    entries: dict[str, str | None] = {}
-    path: str | None = None
-    branch: str | None = None
-    for line in out.splitlines() + [""]:
-        if not line.strip():
-            if path is not None:
-                entries[os.path.realpath(path)] = branch
-            path, branch = None, None
-        elif line.startswith("worktree "):
-            path = line[len("worktree "):]
-        elif line.startswith("branch "):
-            branch = line[len("branch "):]
-        elif line == "detached":
-            branch = None
-    return entries
-
-
-def slot_toplevel(slot: Path) -> str:
-    proc = git(slot, "rev-parse", "--show-toplevel")
-    if proc.returncode != 0:
-        raise LoopError(2, f"the slot is not a git checkout: {slot}")
-    return os.path.realpath((proc.stdout or "").strip())
-
-
-def verify_registered_slot(repo: Path, slot: Path) -> tuple[str, str | None]:
-    """The slot must be a registered worktree root of the controller repo.
-
-    Returns the resolved slot and its branch (None when detached).
-    Rejects the controller root, controller descendants, unrelated
-    repositories, and paths that are not worktree roots. Read-only:
-    nothing is reset, cleaned, or checked out.
-    """
-    repo_root = os.path.realpath(repo)
-    resolved = os.path.realpath(slot)
-    if resolved == repo_root:
-        raise LoopError(2, f"the slot must not be the controller repository itself: {slot}")
-    if not slot.is_dir():
-        raise LoopError(2, f"the slot is not a directory: {slot}")
-    registered = registered_worktrees(repo)
-    if resolved not in registered:
-        raise LoopError(2, f"the slot is not a registered worktree of {repo}: {slot}")
-    if slot_toplevel(slot) != resolved:
-        raise LoopError(2, f"the slot is not a worktree root: {slot}")
-    return resolved, registered[resolved]
-
-
-def branch_ref_exists(repo: Path, branch: str) -> bool:
-    proc = git(repo, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}")
-    return proc.returncode == 0
-
-
-def ensure_slot(
-    repo: Path,
-    slot: Path,
-    branch: str,
-    baseline: str,
-    branch_prefix: str = BRANCH_PREFIX,
-) -> None:
-    """Create or reuse the warm slot worktree on ``branch`` at ``baseline``.
-
-    Reuse keeps the build cache warm: tracked changes are reset and
-    untracked worker droppings are removed, while ignored build output
-    stays. Ownership is checked before any reset, clean, or checkout:
-    the slot must be absent (created outside the controller checkout
-    with a fresh branch) or a registered worktree root already on
-    this or another loop branch. Another experiment's branch is never
-    reset: creating or switching to an existing branch refuses.
-    """
-    if not looks_like_commit_id(baseline):
-        raise LoopError(2, f"baseline {baseline} is not an immutable commit id")
-    if not commit_exists(repo, baseline):
-        raise LoopError(2, f"baseline commit {baseline} is not in {repo}")
-    repo_root = os.path.realpath(repo)
-    resolved = os.path.realpath(slot)
-    if resolved == repo_root:
-        raise LoopError(2, f"the slot must not be the controller repository itself: {slot}")
-    if not slot.exists():
-        if resolved.startswith(repo_root + os.sep):
-            raise LoopError(2, f"the slot must live outside the controller checkout: {slot}")
-        if branch_ref_exists(repo, branch):
-            raise LoopError(
-                2, f"branch {branch} already exists; "
-                "will not reset another experiment's branch"
-            )
-        slot.parent.mkdir(parents=True, exist_ok=True)
-        git_ok(repo, "worktree", "add", "-b", branch, str(slot), baseline, timeout=600)
-    else:
-        _, current = verify_registered_slot(repo, slot)
-        want_ref = f"refs/heads/{branch}"
-        if current == want_ref:
-            git_ok(slot, "reset", "--hard", "-q", baseline)
-            git_ok(slot, "clean", "-fdq")
-        else:
-            if current is None or not current.startswith(f"refs/heads/{branch_prefix}/"):
-                describe = current or "a detached HEAD"
-                raise LoopError(
-                    2, f"slot {slot} is on {describe}, not a {branch_prefix}/ branch; "
-                    "will not touch another worktree"
-                )
-            if branch_ref_exists(repo, branch):
-                raise LoopError(
-                    2, f"branch {branch} already exists; "
-                    "will not reset another experiment's branch"
-                )
-            git_ok(slot, "reset", "--hard", "-q", "HEAD")
-            git_ok(slot, "clean", "-fdq")
-            git_ok(slot, "checkout", "-q", "-b", branch, baseline)
-    head = git_ok(slot, "rev-parse", "HEAD")
-    want = git_ok(repo, "rev-parse", f"{baseline}^{{commit}}")
-    if head != want or want != baseline:
-        raise LoopError(3, f"slot {slot} is at {head}, want {baseline}")
-
-
-def slot_status(slot: Path) -> str:
-    return git_ok(slot, "status", "--porcelain")
-
-
-def slot_branch(slot: Path) -> str:
-    return git_ok(slot, "rev-parse", "--abbrev-ref", "HEAD")
-
-
-def slot_head(slot: Path) -> str:
-    return git_ok(slot, "rev-parse", "HEAD")
-
-
-def _git_nul_lines(repo: Path, *args: str, timeout: int = 300) -> list[str]:
-    """Git output lines split on NUL (names may contain newlines)."""
-    proc = git(repo, *args, timeout=timeout)
-    if proc.returncode != 0:
-        detail = ((proc.stderr or "") + (proc.stdout or "")).strip()[-500:]
-        raise LoopError(3, f"git {' '.join(args)} failed: {detail}")
-    return [entry for entry in (proc.stdout or "").split("\0") if entry != ""]
-
-
-def _is_bytecode_cache(path: str) -> bool:
-    """Whether the path is a Python bytecode cache."""
-    return (
-        "__pycache__/" in path
-        or path.endswith(".pyc")
-        or path.endswith(".pyo")
-    )
-
-
-def _under_protected_root(path: str) -> bool:
-    """Whether the path is a protected root or one of its descendants."""
-    return any(
-        path == root or path.startswith(root + "/") for root in REFUSED_DIR_ROOTS
-    )
-
-
-def diff_paths(slot: Path, baseline: str) -> list[str]:
-    """Tracked changes against the baseline plus untracked files.
-
-    All Git output is NUL-delimited so newline-containing names stay
-    intact. Rename detection is off, so both sides of a rename are
-    listed. Staged and unstaged changes are unioned: a staged-only
-    addition or deletion (including a gitlink) is otherwise invisible.
-    Protected untracked files are listed even when ignore rules hide
-    them, including Python bytecode caches under a protected root: a
-    worker-planted cache next to harness sources is a judged change.
-    Ignored bytecode outside protected roots stays exempt, and other
-    ignored files stay out of the log.
-    """
-    tracked = _git_nul_lines(
-        slot, "diff", "--name-only", "-z", "--no-renames", baseline
-    ) + _git_nul_lines(
-        slot, "diff", "--cached", "--name-only", "-z", "--no-renames", baseline
-    )
-    untracked = _git_nul_lines(slot, "ls-files", "--others", "--exclude-standard", "-z")
-    ignored = _git_nul_lines(
-        slot, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"
-    )
-    names = [normalize_diff_path(name) for name in tracked + untracked]
-    names += [
-        name
-        for name in (normalize_diff_path(name) for name in ignored)
-        if name
-        and is_refused_path(name)
-        and not (_is_bytecode_cache(name) and not _under_protected_root(name))
-    ]
-    return sorted({name for name in names if name})
-
-
-def gitlink_paths(slot: Path, baseline: str) -> list[str]:
-    """Submodule/gitlink changes and untracked nested checkouts."""
-    links = set()
-    pending_gitlink = False
-    raw = _git_nul_lines(
-        slot, "diff", "--raw", "-z", "--no-renames", baseline
-    ) + _git_nul_lines(
-        slot, "diff", "--cached", "--raw", "-z", "--no-renames", baseline
-    )
-    for entry in raw:
-        if entry.startswith(":"):
-            fields = entry[1:].split(" ")
-            pending_gitlink = len(fields) >= 2 and "160000" in fields[:2]
-        elif pending_gitlink:
-            name = normalize_diff_path(entry)
-            if name:
-                links.add(name)
-            pending_gitlink = False
-    for name in _git_nul_lines(slot, "ls-files", "--others", "--exclude-standard", "-z"):
-        candidate = slot / name
-        if (candidate / ".git").exists():
-            normalized = normalize_diff_path(name)
-            if normalized:
-                links.add(normalized)
-    return sorted(links)
-
-
-def commit_experiment(slot: Path, key: str, title: str) -> str:
-    """Commit worker changes on the experiment branch. Returns HEAD."""
-    if slot_status(slot):
-        message = f"experiment {key}: {title}" if title else f"experiment {key}"
-        git_ok(slot, "add", "-A")
-        git_ok(slot, "commit", "-q", "-m", message)
-    return slot_head(slot)
-
-
-def _tail(text: str, limit: int = 2000) -> str:
-    if len(text) > limit:
-        return text[-limit:]
-    return text
-
-
-def _partial_output(exc: subprocess.TimeoutExpired) -> str:
-    partial = ""
-    for stream in (exc.stdout, exc.stderr):
-        if stream:
-            partial += (
-                stream.decode("utf-8", "replace")
-                if isinstance(stream, bytes)
-                else stream
-            )
-    return partial
-
-
-def run_process_group(
-    argv: list[str], cwd: Path, timeout: int, env: dict | None = None, what: str = ""
-) -> dict:
-    """Run one command in its own process group.
-
-    On timeout the whole group is killed and reaped before returning,
-    so no descendant can outlive the call and modify the tree after
-    Git is inspected. Returns returncode, timeout flag, and a log tail.
+    Returns (returncode, stdout, stderr, timed_out). On timeout the whole
+    group is killed and reaped before returning, so no descendant can
+    outlive the call. Raises LoopError(3) when the command cannot start.
     """
     merged = dict(os.environ)
     if env:
@@ -809,11 +580,374 @@ def run_process_group(
                 pass
             out, err = proc.communicate()
         partial += (out or "") + (err or "")
-        return {"returncode": 124, "timeout": True, "tail": _tail(partial)}
+        return 124, (out or ""), (err or ""), True
+    return proc.returncode, (out or ""), (err or ""), False
+
+
+def git(repo: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess:
+    try:
+        returncode, out, err, timed_out = _run_captured(
+            ["git", "-C", str(repo), *args],
+            repo,
+            timeout,
+            what=f"git {' '.join(args)}",
+        )
+    except LoopError:
+        raise
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise LoopError(3, f"git {' '.join(args)} failed: {exc}")
+    if timed_out:
+        raise LoopError(
+            3, f"git {' '.join(args)} timed out after {timeout:g}s", timeout=True
+        )
+    return subprocess.CompletedProcess(list(args), returncode, out, err)
+
+
+def _deadline_budget(
+    configured: float, deadline: float | None, what: str
+) -> float:
+    """Remaining budget for one blocking operation.
+
+    Raises a timeout LoopError when the deadline is already exhausted,
+    so callers stop before starting the operation. A fractional
+    remainder is never rounded up to a full second.
+    """
+    if deadline is None:
+        return float(configured)
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise LoopError(3, f"total time budget exhausted before {what}", timeout=True)
+    return min(float(configured), remaining)
+
+
+def git_ok(
+    repo: Path, *args: str, timeout: int = 120, deadline: float | None = None
+) -> str:
+    proc = git(repo, *args, timeout=_deadline_budget(timeout, deadline, "git"))
+    if proc.returncode != 0:
+        detail = ((proc.stderr or "") + (proc.stdout or "")).strip()[-500:]
+        raise LoopError(3, f"git {' '.join(args)} failed: {detail}")
+    return (proc.stdout or "").strip()
+
+
+def commit_exists(
+    repo: Path, commit: str, deadline: float | None = None
+) -> bool:
+    proc = git(
+        repo,
+        "cat-file",
+        "-e",
+        f"{commit}^{{commit}}",
+        timeout=_deadline_budget(120, deadline, "git"),
+    )
+    return proc.returncode == 0
+
+
+def looks_like_commit_id(value: str) -> bool:
+    """A full immutable commit id, not a branch name or prefix."""
+    return bool(re.fullmatch(r"[0-9a-f]{40}", value or ""))
+
+
+def registered_worktrees(
+    repo: Path, deadline: float | None = None
+) -> dict[str, str | None]:
+    """Registered worktree roots of ``repo``: real path to branch or None."""
+    out = git_ok(repo, "worktree", "list", "--porcelain", deadline=deadline)
+    entries: dict[str, str | None] = {}
+    path: str | None = None
+    branch: str | None = None
+    for line in out.splitlines() + [""]:
+        if not line.strip():
+            if path is not None:
+                entries[os.path.realpath(path)] = branch
+            path, branch = None, None
+        elif line.startswith("worktree "):
+            path = line[len("worktree "):]
+        elif line.startswith("branch "):
+            branch = line[len("branch "):]
+        elif line == "detached":
+            branch = None
+    return entries
+
+
+def slot_toplevel(slot: Path, deadline: float | None = None) -> str:
+    proc = git(
+        slot,
+        "rev-parse",
+        "--show-toplevel",
+        timeout=_deadline_budget(120, deadline, "git"),
+    )
+    if proc.returncode != 0:
+        raise LoopError(2, f"the slot is not a git checkout: {slot}")
+    return os.path.realpath((proc.stdout or "").strip())
+
+
+def verify_registered_slot(
+    repo: Path, slot: Path, deadline: float | None = None
+) -> tuple[str, str | None]:
+    """The slot must be a registered worktree root of the controller repo.
+
+    Returns the resolved slot and its branch (None when detached).
+    Rejects the controller root, controller descendants, unrelated
+    repositories, and paths that are not worktree roots. Read-only:
+    nothing is reset, cleaned, or checked out.
+    """
+    repo_root = os.path.realpath(repo)
+    resolved = os.path.realpath(slot)
+    if resolved == repo_root:
+        raise LoopError(2, f"the slot must not be the controller repository itself: {slot}")
+    if not slot.is_dir():
+        raise LoopError(2, f"the slot is not a directory: {slot}")
+    registered = registered_worktrees(repo, deadline=deadline)
+    if resolved not in registered:
+        raise LoopError(2, f"the slot is not a registered worktree of {repo}: {slot}")
+    if slot_toplevel(slot, deadline=deadline) != resolved:
+        raise LoopError(2, f"the slot is not a worktree root: {slot}")
+    return resolved, registered[resolved]
+
+
+def branch_ref_exists(
+    repo: Path, branch: str, deadline: float | None = None
+) -> bool:
+    proc = git(
+        repo,
+        "show-ref",
+        "--verify",
+        "--quiet",
+        f"refs/heads/{branch}",
+        timeout=_deadline_budget(120, deadline, "git"),
+    )
+    return proc.returncode == 0
+
+
+def ensure_slot(
+    repo: Path,
+    slot: Path,
+    branch: str,
+    baseline: str,
+    branch_prefix: str = BRANCH_PREFIX,
+    deadline: float | None = None,
+) -> None:
+    """Create or reuse the warm slot worktree on ``branch`` at ``baseline``.
+
+    Reuse keeps the build cache warm: tracked changes are reset and
+    untracked worker droppings are removed, while ignored build output
+    stays. Ownership is checked before any reset, clean, or checkout:
+    the slot must be absent (created outside the controller checkout
+    with a fresh branch) or a registered worktree root already on
+    this or another loop branch. Another experiment's branch is never
+    reset: creating or switching to an existing branch refuses. Every
+    Git operation is bounded by the remaining deadline when one is set.
+    """
+    if not looks_like_commit_id(baseline):
+        raise LoopError(2, f"baseline {baseline} is not an immutable commit id")
+    if not commit_exists(repo, baseline, deadline=deadline):
+        raise LoopError(2, f"baseline commit {baseline} is not in {repo}")
+    repo_root = os.path.realpath(repo)
+    resolved = os.path.realpath(slot)
+    if resolved == repo_root:
+        raise LoopError(2, f"the slot must not be the controller repository itself: {slot}")
+    if not slot.exists():
+        if resolved.startswith(repo_root + os.sep):
+            raise LoopError(2, f"the slot must live outside the controller checkout: {slot}")
+        if branch_ref_exists(repo, branch, deadline=deadline):
+            raise LoopError(
+                2, f"branch {branch} already exists; "
+                "will not reset another experiment's branch"
+            )
+        slot.parent.mkdir(parents=True, exist_ok=True)
+        git_ok(
+            repo, "worktree", "add", "-b", branch, str(slot), baseline,
+            timeout=600, deadline=deadline,
+        )
+    else:
+        _, current = verify_registered_slot(repo, slot, deadline=deadline)
+        want_ref = f"refs/heads/{branch}"
+        if current == want_ref:
+            git_ok(slot, "reset", "--hard", "-q", baseline, deadline=deadline)
+            git_ok(slot, "clean", "-fdq", deadline=deadline)
+        else:
+            if current is None or not current.startswith(f"refs/heads/{branch_prefix}/"):
+                describe = current or "a detached HEAD"
+                raise LoopError(
+                    2, f"slot {slot} is on {describe}, not a {branch_prefix}/ branch; "
+                    "will not touch another worktree"
+                )
+            if branch_ref_exists(repo, branch, deadline=deadline):
+                raise LoopError(
+                    2, f"branch {branch} already exists; "
+                    "will not reset another experiment's branch"
+                )
+            git_ok(slot, "reset", "--hard", "-q", "HEAD", deadline=deadline)
+            git_ok(slot, "clean", "-fdq", deadline=deadline)
+            git_ok(slot, "checkout", "-q", "-b", branch, baseline, deadline=deadline)
+    head = git_ok(slot, "rev-parse", "HEAD", deadline=deadline)
+    want = git_ok(repo, "rev-parse", f"{baseline}^{{commit}}", deadline=deadline)
+    if head != want or want != baseline:
+        raise LoopError(3, f"slot {slot} is at {head}, want {baseline}")
+
+
+def slot_status(slot: Path, deadline: float | None = None) -> str:
+    return git_ok(slot, "status", "--porcelain", deadline=deadline)
+
+
+def slot_branch(slot: Path, deadline: float | None = None) -> str:
+    return git_ok(slot, "rev-parse", "--abbrev-ref", "HEAD", deadline=deadline)
+
+
+def slot_head(slot: Path, deadline: float | None = None) -> str:
+    return git_ok(slot, "rev-parse", "HEAD", deadline=deadline)
+
+
+def _git_nul_lines(
+    repo: Path, *args: str, timeout: int = 300, deadline: float | None = None
+) -> list[str]:
+    """Git output lines split on NUL (names may contain newlines)."""
+    proc = git(repo, *args, timeout=_deadline_budget(timeout, deadline, "git"))
+    if proc.returncode != 0:
+        detail = ((proc.stderr or "") + (proc.stdout or "")).strip()[-500:]
+        raise LoopError(3, f"git {' '.join(args)} failed: {detail}")
+    return [entry for entry in (proc.stdout or "").split("\0") if entry != ""]
+
+
+def _is_bytecode_cache(path: str) -> bool:
+    """Whether the path is a Python bytecode cache."""
+    return (
+        "__pycache__/" in path
+        or path.endswith(".pyc")
+        or path.endswith(".pyo")
+    )
+
+
+def _under_protected_root(path: str) -> bool:
+    """Whether the path is a protected root or one of its descendants."""
+    return any(
+        path == root or path.startswith(root + "/") for root in REFUSED_DIR_ROOTS
+    )
+
+
+def diff_paths(
+    slot: Path, baseline: str, deadline: float | None = None
+) -> list[str]:
+    """Tracked changes against the baseline plus untracked files.
+
+    All Git output is NUL-delimited so newline-containing names stay
+    intact. Rename detection is off, so both sides of a rename are
+    listed. Staged and unstaged changes are unioned: a staged-only
+    addition or deletion (including a gitlink) is otherwise invisible.
+    Protected untracked files are listed even when ignore rules hide
+    them, including Python bytecode caches under a protected root: a
+    worker-planted cache next to harness sources is a judged change.
+    Ignored bytecode outside protected roots stays exempt, and other
+    ignored files stay out of the log.
+    """
+    tracked = _git_nul_lines(
+        slot, "diff", "--name-only", "-z", "--no-renames", baseline,
+        deadline=deadline,
+    ) + _git_nul_lines(
+        slot, "diff", "--cached", "--name-only", "-z", "--no-renames", baseline,
+        deadline=deadline,
+    )
+    untracked = _git_nul_lines(
+        slot, "ls-files", "--others", "--exclude-standard", "-z",
+        deadline=deadline,
+    )
+    ignored = _git_nul_lines(
+        slot, "ls-files", "--others", "--ignored", "--exclude-standard", "-z",
+        deadline=deadline,
+    )
+    names = [normalize_diff_path(name) for name in tracked + untracked]
+    names += [
+        name
+        for name in (normalize_diff_path(name) for name in ignored)
+        if name
+        and is_refused_path(name)
+        and not (_is_bytecode_cache(name) and not _under_protected_root(name))
+    ]
+    return sorted({name for name in names if name})
+
+
+def gitlink_paths(
+    slot: Path, baseline: str, deadline: float | None = None
+) -> list[str]:
+    """Submodule/gitlink changes and untracked nested checkouts."""
+    links = set()
+    pending_gitlink = False
+    raw = _git_nul_lines(
+        slot, "diff", "--raw", "-z", "--no-renames", baseline,
+        deadline=deadline,
+    ) + _git_nul_lines(
+        slot, "diff", "--cached", "--raw", "-z", "--no-renames", baseline,
+        deadline=deadline,
+    )
+    for entry in raw:
+        if entry.startswith(":"):
+            fields = entry[1:].split(" ")
+            pending_gitlink = len(fields) >= 2 and "160000" in fields[:2]
+        elif pending_gitlink:
+            name = normalize_diff_path(entry)
+            if name:
+                links.add(name)
+            pending_gitlink = False
+    for name in _git_nul_lines(
+        slot, "ls-files", "--others", "--exclude-standard", "-z",
+        deadline=deadline,
+    ):
+        candidate = slot / name
+        if (candidate / ".git").exists():
+            normalized = normalize_diff_path(name)
+            if normalized:
+                links.add(normalized)
+    return sorted(links)
+
+
+def commit_experiment(
+    slot: Path, key: str, title: str, deadline: float | None = None
+) -> str:
+    """Commit worker changes on the experiment branch. Returns HEAD."""
+    if slot_status(slot, deadline=deadline):
+        message = f"experiment {key}: {title}" if title else f"experiment {key}"
+        git_ok(slot, "add", "-A", deadline=deadline)
+        git_ok(slot, "commit", "-q", "-m", message, deadline=deadline)
+    return slot_head(slot, deadline=deadline)
+
+
+def _tail(text: str, limit: int = 2000) -> str:
+    if len(text) > limit:
+        return text[-limit:]
+    return text
+
+
+def _partial_output(exc: subprocess.TimeoutExpired) -> str:
+    partial = ""
+    for stream in (exc.stdout, exc.stderr):
+        if stream:
+            partial += (
+                stream.decode("utf-8", "replace")
+                if isinstance(stream, bytes)
+                else stream
+            )
+    return partial
+
+
+def run_process_group(
+    argv: list[str], cwd: Path, timeout: int, env: dict | None = None, what: str = ""
+) -> dict:
+    """Run one command in its own process group.
+
+    On timeout the whole group is killed and reaped before returning,
+    so no descendant can outlive the call and modify the tree after
+    Git is inspected. Returns returncode, timeout flag, and a log tail.
+    """
+    returncode, out, err, timed_out = _run_captured(
+        argv, cwd, timeout, env=env, what=what or " ".join(argv)
+    )
+    if timed_out:
+        return {"returncode": 124, "timeout": True, "tail": _tail(out + err)}
     return {
-        "returncode": proc.returncode,
+        "returncode": returncode,
         "timeout": False,
-        "tail": _tail((out or "") + (err or "")),
+        "tail": _tail(out + err),
     }
 
 
@@ -839,12 +973,13 @@ def run_command(
     return run_process_group(argv, cwd, timeout, env=env, what=" ".join(argv))
 
 
-def allow_direnv(slot: Path) -> dict:
+def allow_direnv(slot: Path, deadline: float | None = None) -> dict:
     """Approve exactly the slot-local ``.envrc``.
 
     A missing ``.envrc`` or one symlinked outside the slot refuses:
     ``direnv allow`` on a directory without its own file would
-    otherwise approve and load an ancestor file.
+    otherwise approve and load an ancestor file. Bounded by the
+    remaining deadline when one is set.
     """
     envrc = slot / ".envrc"
     if not envrc.is_file():
@@ -862,17 +997,33 @@ def allow_direnv(slot: Path) -> dict:
                 "timeout": False,
                 "tail": f"slot .envrc points outside the slot: {envrc}",
             }
-    return run_command(["direnv", "allow", str(envrc)], slot, 120)
+    budget = cap_timeout(120, deadline)
+    if budget <= 0:
+        return {
+            "returncode": 1,
+            "timeout": True,
+            "tail": f"total time budget exhausted before direnv approval in {slot}",
+        }
+    return run_command(["direnv", "allow", str(envrc)], slot, budget)
 
 
-def cap_timeout(configured: int, deadline: float | None) -> int:
-    """Remaining budget for one phase; 0 means the deadline is exhausted."""
+def out_of_time(deadline: float | None) -> bool:
+    """Whether a deadline is set and has already passed."""
+    return deadline is not None and time.monotonic() >= deadline
+
+
+def cap_timeout(configured: int, deadline: float | None) -> float:
+    """Remaining budget for one phase; 0 means the deadline is exhausted.
+
+    A fractional remainder is never rounded up to a full second: the
+    phase receives at most the time that is actually left.
+    """
     if deadline is None:
         return configured
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return 0
-    return max(1, min(configured, int(remaining)))
+    return min(configured, remaining)
 
 
 # The specifically justified transient failure: the first build in a
@@ -1721,6 +1872,7 @@ def evaluate(
             commit=expect["commit"],
             git_common=expect["git_common"],
             gitdir=expect["gitdir"],
+            deadline=deadline,
         )
         if drifted is not None:
             return {"build": build, "rows": None, "guard": None,
@@ -1789,6 +1941,7 @@ def evaluate(
             commit=expect["commit"],
             git_common=expect["git_common"],
             gitdir=expect["gitdir"],
+            deadline=deadline,
         )
         if drifted is not None:
             return {"build": build,
@@ -1919,7 +2072,9 @@ def _streak(rows: list[dict]) -> int:
     return streak
 
 
-def slot_repo_identity(slot: Path) -> tuple[str, str]:
+def slot_repo_identity(
+    slot: Path, deadline: float | None = None
+) -> tuple[str, str]:
     """The slot's repository and worktree administrative identity.
 
     The Git common directory binds the repository; the worktree gitdir
@@ -1927,13 +2082,20 @@ def slot_repo_identity(slot: Path) -> tuple[str, str]:
     at the same path has different identity even when it reuses the
     branch name, so the name alone cannot bind the slot.
     """
-    common = git_ok(slot, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    gitdir = git_ok(slot, "rev-parse", "--path-format=absolute", "--git-dir")
+    common = git_ok(
+        slot, "rev-parse", "--path-format=absolute", "--git-common-dir",
+        deadline=deadline,
+    )
+    gitdir = git_ok(
+        slot, "rev-parse", "--path-format=absolute", "--git-dir",
+        deadline=deadline,
+    )
     return common, gitdir
 
 
 def verify_slot_binding(
-    slot: Path, *, branch: str, git_common: str, gitdir: str
+    slot: Path, *, branch: str, git_common: str, gitdir: str,
+    deadline: float | None = None,
 ) -> str | None:
     """The slot is still the registered worktree on ``branch``.
 
@@ -1942,7 +2104,7 @@ def verify_slot_binding(
     refused without staging, committing, or evaluating on it.
     """
     try:
-        common, work_gitdir = slot_repo_identity(slot)
+        common, work_gitdir = slot_repo_identity(slot, deadline=deadline)
     except LoopError as exc:
         return f"slot repository is not readable: {exc}"
     if common != git_common or work_gitdir != gitdir:
@@ -1950,16 +2112,17 @@ def verify_slot_binding(
             "slot repository was replaced "
             f"(want repository {git_common} checkout {gitdir})"
         )
-    if slot_toplevel(slot) != os.path.realpath(slot):
+    if slot_toplevel(slot, deadline=deadline) != os.path.realpath(slot):
         return f"worker replaced the slot checkout (want worktree root {slot})"
-    actual = slot_branch(slot)
+    actual = slot_branch(slot, deadline=deadline)
     if actual != branch:
         return f"worker left the slot on {actual}, want {branch}"
     return None
 
 
 def verify_recorded_state(
-    slot: Path, *, branch: str, commit: str, git_common: str, gitdir: str
+    slot: Path, *, branch: str, commit: str, git_common: str, gitdir: str,
+    deadline: float | None = None,
 ) -> str | None:
     """The recorded commit and tracked tree survived build and evaluation.
 
@@ -1968,13 +2131,17 @@ def verify_recorded_state(
     before results are kept.
     """
     problem = verify_slot_binding(
-        slot, branch=branch, git_common=git_common, gitdir=gitdir
+        slot, branch=branch, git_common=git_common, gitdir=gitdir,
+        deadline=deadline,
     )
     if problem is not None:
         return problem
-    if slot_head(slot) != commit:
+    if slot_head(slot, deadline=deadline) != commit:
         return "slot HEAD changed during build or evaluation"
-    if git_ok(slot, "status", "--porcelain", "--untracked-files=no").strip():
+    if git_ok(
+        slot, "status", "--porcelain", "--untracked-files=no",
+        deadline=deadline,
+    ).strip():
         return "slot tracked tree changed during build or evaluation"
     return None
 
@@ -2117,20 +2284,49 @@ def _run_one_inner(
         )
     claimed = rows if rows is not None else read_log_rows(args.log)
     try:
-        slot_ref = verify_registered_slot(repo, slot)[1]
+        slot_ref = verify_registered_slot(repo, slot, deadline=deadline)[1]
     except LoopError:
         slot_ref = None
-    branch = claim_branch(repo, claimed, key, args.branch_prefix, slot_ref)
-    state["branch"] = branch
-    ensure_slot(
-        repo, slot, branch, str(baseline["meta"]["baseline_commit"]),
-        branch_prefix=args.branch_prefix,
+    branch = claim_branch(
+        repo, claimed, key, args.branch_prefix, slot_ref, deadline=deadline
     )
-    git_common, gitdir = slot_repo_identity(slot)
-    allow = allow_direnv(slot)
-    if allow["returncode"] != 0:
-        raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
-    assert_pinned_pluc(slot)
+    state["branch"] = branch
+    if out_of_time(deadline):
+        return exhausted_row(
+            args, baseline, hypothesis, started,
+            "total time budget exhausted before slot preparation",
+        )
+    try:
+        ensure_slot(
+            repo, slot, branch, str(baseline["meta"]["baseline_commit"]),
+            branch_prefix=args.branch_prefix,
+            deadline=deadline,
+        )
+        if out_of_time(deadline):
+            return exhausted_row(
+                args, baseline, hypothesis, started,
+                "total time budget exhausted before environment approval",
+            )
+        allow = allow_direnv(slot, deadline=deadline)
+        if allow["returncode"] != 0:
+            if deadline is not None and (
+                allow.get("timeout") or out_of_time(deadline)
+            ):
+                return exhausted_row(
+                    args, baseline, hypothesis, started,
+                    "total time budget exhausted during environment approval: "
+                    + allow["tail"],
+                )
+            raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
+        assert_pinned_pluc(slot, deadline=deadline)
+        git_common, gitdir = slot_repo_identity(slot, deadline=deadline)
+    except LoopError as exc:
+        if deadline is not None and (exc.timeout or out_of_time(deadline)):
+            return exhausted_row(
+                args, baseline, hypothesis, started,
+                f"total time budget exhausted during setup: {exc}",
+            )
+        raise
     orders = work / "orders"
     orders.mkdir(parents=True, exist_ok=True)
     order_path = orders / f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:8]}.order.md"
@@ -2146,45 +2342,57 @@ def _run_one_inner(
     worker = run_worker(args.worker_template, slot, order_path, worker_budget)
     state["worker"] = worker
     baseline_commit = str(baseline["meta"]["baseline_commit"])
-    if worker.get("timeout"):
-        # Timed-out work is discarded: run_worker already killed and
-        # reaped the whole process group, so the tree below is stable.
-        timed_out: str | None = "worker timed out"
-    else:
-        timed_out = None
-        # The worker may edit the slot .envrc or PATH: reassert the pin
-        # under the worker's environment before going further.
-        assert_pinned_pluc(slot)
-    moved = (
-        None
-        if timed_out
-        else verify_slot_binding(
-            slot, branch=branch, git_common=git_common, gitdir=gitdir
+    try:
+        if worker.get("timeout"):
+            # Timed-out work is discarded: run_worker already killed and
+            # reaped the whole process group, so the tree below is stable.
+            timed_out: str | None = "worker timed out"
+        else:
+            timed_out = None
+            # The worker may edit the slot .envrc or PATH: reassert the pin
+            # under the worker's environment before going further.
+            assert_pinned_pluc(slot, deadline=deadline)
+        moved = (
+            None
+            if timed_out
+            else verify_slot_binding(
+                slot, branch=branch, git_common=git_common, gitdir=gitdir,
+                deadline=deadline,
+            )
         )
-    )
-    if moved is not None:
-        commit = slot_head(slot)
-        parts = {"build": None, "guard": None, "verdict": _discard(moved), "binary": {}}
-        diff: list[str] = []
-        refused: list[str] = []
-    else:
-        diff = diff_paths(slot, baseline_commit)
-        refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
-    state["diff"] = diff
-    state["refused"] = refused
-    if timed_out is not None:
-        commit = slot_head(slot)
-        parts = {"build": None, "guard": None,
-                 "verdict": _discard(timed_out), "binary": {}}
-    elif moved is None and not diff:
-        commit = slot_head(slot)
-        parts = {"build": None, "guard": None, "verdict": _discard("empty diff"), "binary": {}}
-    elif moved is None and refused:
-        commit = slot_head(slot)
-        parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
-    elif moved is None:
-        commit = commit_experiment(slot, key, str(hypothesis["title"] or ""))
-        parts = evaluate(
+        if moved is not None:
+            commit = slot_head(slot, deadline=deadline)
+            parts = {"build": None, "guard": None, "verdict": _discard(moved), "binary": {}}
+            diff: list[str] = []
+            refused: list[str] = []
+        else:
+            diff = diff_paths(slot, baseline_commit, deadline=deadline)
+            refused = sorted(
+                set(refused_paths(diff))
+                | set(gitlink_paths(slot, baseline_commit, deadline=deadline))
+            )
+        state["diff"] = diff
+        state["refused"] = refused
+        if timed_out is not None:
+            commit = slot_head(slot, deadline=deadline)
+            parts = {"build": None, "guard": None,
+                     "verdict": _discard(timed_out), "binary": {}}
+        elif moved is None and not diff:
+            commit = slot_head(slot, deadline=deadline)
+            parts = {"build": None, "guard": None, "verdict": _discard("empty diff"), "binary": {}}
+        elif moved is None and refused:
+            commit = slot_head(slot, deadline=deadline)
+            parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
+        elif moved is None:
+            if out_of_time(deadline):
+                return exhausted_row(
+                    args, baseline, hypothesis, started,
+                    "total time budget exhausted before commit",
+                )
+            commit = commit_experiment(
+                slot, key, str(hypothesis["title"] or ""), deadline=deadline
+            )
+            parts = evaluate(
             baseline, slot, work, key,
             build_timeout=args.build_timeout,
             measure_timeout=args.measure_timeout,
@@ -2197,6 +2405,13 @@ def _run_one_inner(
                 "gitdir": gitdir,
             },
         )
+    except LoopError as exc:
+        if deadline is not None and (exc.timeout or out_of_time(deadline)):
+            return exhausted_row(
+                args, baseline, hypothesis, started,
+                f"total time budget exhausted during judging: {exc}",
+            )
+        raise
     state["commit"] = commit
     state["build"] = parts["build"]
     state["guard"] = parts["guard"]

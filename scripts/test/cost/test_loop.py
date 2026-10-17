@@ -1125,7 +1125,7 @@ class EvaluateFreshOutputsTest(unittest.TestCase):
             "ok": True, "returncode": 0, "timeout": False, "attempts": 1, "tail": "",
         }
         loop.run_command = fake_run
-        loop.assert_pinned_pluc = lambda slot, run=None: loop.FIXED_PLUC
+        loop.assert_pinned_pluc = lambda slot, run=None, deadline=None: loop.FIXED_PLUC
         try:
             slot = self.make_harness_repo(work)
             parts = loop.evaluate(
@@ -1983,7 +1983,7 @@ class EnvPinTest(unittest.TestCase):
 
             events: list[str] = []
 
-            def counting_pin(slot_arg, run=None):
+            def counting_pin(slot_arg, run=None, deadline=None):
                 events.append((slot_arg / ".envrc").read_text(encoding="utf-8").strip())
                 return loop.FIXED_PLUC
 
@@ -2025,7 +2025,7 @@ class EnvPinTest(unittest.TestCase):
             baseline, improved, matrix = harness.make_baseline(work, oid)
             calls = []
 
-            def breaking_pin(slot_arg, run=None):
+            def breaking_pin(slot_arg, run=None, deadline=None):
                 calls.append(slot_arg)
                 if len(calls) == 1:
                     return loop.FIXED_PLUC
@@ -2319,7 +2319,7 @@ class WorkerTimeoutTest(unittest.TestCase):
                 "ok": False, "returncode": 124, "timeout": True,
                 "attempts": 1, "tail": "",
             }
-            loop.assert_pinned_pluc = lambda slot, run=None: loop.FIXED_PLUC
+            loop.assert_pinned_pluc = lambda slot, run=None, deadline=None: loop.FIXED_PLUC
             try:
                 parts = loop.evaluate(
                     baseline, Path("/slot"), work, "slow-build",
@@ -2367,6 +2367,179 @@ class BudgetDeadlineTest(unittest.TestCase):
         self.assertLessEqual(loop.cap_timeout(3600, now + 30), 30)
         self.assertGreaterEqual(loop.cap_timeout(3600, now + 30), 1)
         self.assertEqual(loop.cap_timeout(3600, now - 1), 0)
+
+    def test_fractional_remainders_are_not_rounded_up(self) -> None:
+        now = time.monotonic()
+        budget = loop.cap_timeout(3600, now + 0.5)
+        self.assertGreater(budget, 0)
+        self.assertLessEqual(budget, 0.5)
+
+    def test_slow_environment_setup_is_bounded_by_the_remaining_deadline(self) -> None:
+        if shutil.which("direnv") is None:
+            self.skipTest("direnv is not installed")
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(os.path.realpath(raw))
+            harness = RunOneHarness(self, root)
+            repo, _oid = harness.make_controller()
+            plucdir = str(Path(loop.FIXED_PLUC).parent)
+            (repo / ".envrc").write_text(
+                f"sleep 5\nexport PATH={plucdir}:$PATH\n", encoding="utf-8"
+            )
+            harness.git(repo, "add", "-A")
+            harness.git(repo, "commit", "-qm", "slow environment")
+            oid = harness.git(repo, "rev-parse", "HEAD")
+            slot = harness.make_slot(repo, oid, "family/cost-exp/slow-env")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            state = root / "direnv-state"
+            isolation = {
+                "XDG_CONFIG_HOME": str(state / "config"),
+                "XDG_CACHE_HOME": str(state / "cache"),
+                "XDG_DATA_HOME": str(state / "data"),
+                "DIRENV_CONFIG": str(state / "direnv"),
+            }
+            worker_started: list[bool] = []
+
+            def recording_worker(template, slot_arg, order_path, timeout):
+                worker_started.append(True)
+                (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            def fake_measure(slot_arg, bindir, out, workdir, parameters, timeout):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(improved), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "rows_path": str(out)}
+
+            def fake_matrix(slot_arg, bindir, out, workdir, parameters, timeout):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(matrix), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "matrix_path": str(out)}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = (
+                patch.object(loop, "controller_root", return_value=repo),
+                patch.object(loop, "run_worker", side_effect=recording_worker),
+                patch.object(
+                    loop, "build_slot",
+                    return_value={"ok": True, "returncode": 0, "timeout": False,
+                                  "attempts": 1, "tail": ""},
+                ),
+                patch.object(loop, "run_measure", side_effect=fake_measure),
+                patch.object(loop, "run_guard_matrix", side_effect=fake_matrix),
+            )
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            try:
+                with patch.dict(os.environ, isolation):
+                    begin = time.monotonic()
+                    row = loop.run_one(
+                        args, baseline, harness.hypothesis("slow-env"),
+                        work, [], begin + 2,
+                    )
+                    elapsed = time.monotonic() - begin
+            finally:
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertIn("exhausted", row["reason"])
+            self.assertEqual(worker_started, [])
+            # The 5-second slot environment was killed on the ~2s budget.
+            self.assertLess(elapsed, 4)
+
+    def test_exhaustion_between_setup_operations_stops_before_approval(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/gap")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            approvals: list[bool] = []
+            workers: list[bool] = []
+            real_ensure = loop.ensure_slot
+
+            def slow_ensure(*args, **kwargs):
+                real_ensure(*args, **kwargs)
+                time.sleep(1.2)
+
+            def recording_allow(slot_arg, deadline=None):
+                approvals.append(True)
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            def recording_worker(template, slot_arg, order_path, timeout):
+                workers.append(True)
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = list(
+                harness.pipeline(repo, recording_worker, improved, matrix)
+            )
+            patches[1] = patch.object(loop, "allow_direnv", side_effect=recording_allow)
+            ensure_patch = patch.object(loop, "ensure_slot", side_effect=slow_ensure)
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            ensure_patch.start()
+            try:
+                row = loop.run_one(
+                    args, baseline, harness.hypothesis("gap"),
+                    work, [], time.monotonic() + 1,
+                )
+            finally:
+                ensure_patch.stop()
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertIn("before environment approval", row["reason"])
+            self.assertEqual(approvals, [])
+            self.assertEqual(workers, [])
+
+    def test_git_operations_use_the_remaining_deadline(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/git-budget")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            timeouts: list[float] = []
+            real_git = loop.git
+
+            def capture_git(repo_arg, *argv, timeout=120):
+                timeouts.append(timeout)
+                return real_git(repo_arg, *argv, timeout=timeout)
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = list(
+                harness.pipeline(
+                    repo, harness.changing_worker("change\n"), improved, matrix
+                )
+            )
+            git_patch = patch.object(loop, "git", side_effect=capture_git)
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            git_patch.start()
+            try:
+                row = loop.run_one(
+                    args, baseline, harness.hypothesis("git-budget"),
+                    work, [], time.monotonic() + 3,
+                )
+            finally:
+                git_patch.stop()
+                for entered in started:
+                    entered.stop()
+            self.assertTrue(timeouts, "no git operations were observed")
+            # Every Git operation received the remaining budget, not the
+            # 120/300/600-second standalone timeouts.
+            self.assertLessEqual(max(timeouts), 3)
+            self.assertEqual(row["decision"], "keep")
 
     def test_build_uses_the_capped_timeout(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
