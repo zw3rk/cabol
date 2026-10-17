@@ -547,6 +547,10 @@ class BuildSlotTest(unittest.TestCase):
         '"Cabol_pascard__Product_compile"'
     )
 
+    # Verbatim fresh-tree build tail of the run-1 re-judge (2026-10-18): Menhir
+    # warnings, the location, OCaml's source excerpt, then the alias error.
+    FRESH_TREE_TAIL = 'File "src/pascard/parser.mly", line 1935, characters 7-11:\nWarning: the token STAR is unused.\nFile "src/pascard/parser.mly", line 1902, characters 16-22:\nWarning: the token V2_INT is unused.\nWarning: 10 states have shift/reduce conflicts.\nWarning: 8 states have reduce/reduce conflicts.\nWarning: 12 shift/reduce conflicts were arbitrarily resolved.\nWarning: 220 reduce/reduce conflicts were arbitrarily resolved.\nFile "src/parser/parser.mly", line 2249, characters 4-16:\nWarning: production blaster_integer_comparison -> IS LESS_THAN is never reduced.\nFile "src/parser/parser.mly", line 2253, characters 4-19:\nWarning: production blaster_integer_comparison -> IS GREATER_THAN is never reduced.\nWarning: in total, 2 productions are never reduced.\nWarning: 16 states have shift/reduce conflicts.\nWarning: 26 shift/reduce conflicts were arbitrarily resolved.\nFile "src/pascard/pascard_main.ml", line 127, characters 12-54:\n127 |       match Cabol_pascard.Product_compile.parse_source ~filename:path src with\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nError: The module "Cabol_pascard.Product_compile" is an alias for module "Cabol_pascard__Product_compile", which is missing'
+
     def test_flake_classifier_accepts_only_whole_known_flakes(self) -> None:
         flake = loop.transient_flake_only
         # Known diagnostics alone, together, with CRLF line ends, or with
@@ -559,6 +563,40 @@ class BuildSlotTest(unittest.TestCase):
             flake(self.INCONSISTENT_TAIL.replace(
                 "Error:", "\x1b[1;31mError\x1b[0m:"))
         )
+        # Real tails carry warning and source-excerpt lines.
+        self.assertTrue(flake(self.FRESH_TREE_TAIL))
+        # A tail cut at the log limit is read as it is: a first-line
+        # fragment (of a warning or of a genuine error) refuses (review r3).
+        for fragment in ("ed.", "rror: Unbound value x",
+                         "Error: Unbound value x",
+                         "rror (warning 26 [unused-var]): unused variable x.",
+                         'atal error: exception Sys_error("x")'):
+            for known in (self.FLAKE_TAIL, self.INCONSISTENT_TAIL):
+                with self.subTest(fragment=fragment):
+                    self.assertFalse(flake(fragment + "\n" + known))
+        # An indented non-fatal warning is a header in the wrong place:
+        # refused beside each flake, in both orders, with spaces, tabs or
+        # ANSI colour (review r3); at column zero it is allowed.
+        for indented in (" Warning: token STAR unused",
+                         "    Warning: token STAR unused",
+                         "\tWarning: token STAR unused",
+                         "  \x1b[35mWarning\x1b[0m: token STAR unused"):
+            for known in (self.FLAKE_TAIL, self.INCONSISTENT_TAIL):
+                with self.subTest(indented=indented, order="after"):
+                    self.assertFalse(flake(known + "\n" + indented))
+                with self.subTest(indented=indented, order="before"):
+                    self.assertFalse(flake(indented + "\n" + known))
+        self.assertTrue(flake("\x1b[35mWarning\x1b[0m: token STAR unused\n"
+                              + self.INCONSISTENT_TAIL))
+        # A source excerpt or a warning beside a genuine error refuses.
+        self.assertFalse(flake(
+            'File "src/x.ml", line 3, characters 2-5:\n3 | let y = z\n'
+            "        ^^^\nError: Unbound value z\n" + self.INCONSISTENT_TAIL))
+        self.assertFalse(flake(
+            "Warning: the token STAR is unused.\n"
+            "Error: Unbound value z\n" + self.INCONSISTENT_TAIL))
+        # Warnings and excerpts alone are no message: not retried.
+        self.assertFalse(flake("Warning: the token STAR is unused.\n3 | x\n  ^\n"))
         # No message, or a marker that is not the complete diagnostic form.
         alone = {
             "empty": "",
@@ -628,6 +666,220 @@ class BuildSlotTest(unittest.TestCase):
                     self.assertFalse(flake(known + "\n" + other))
                 with self.subTest(f"{name} then flake"):
                     self.assertFalse(flake(other + "\n" + known))
+
+    def test_stale_untracked_dep_objects_are_removed_before_the_retry(self) -> None:
+        for first_tail, retried in ((self.INCONSISTENT_TAIL, True),
+                                    ("Error: unbound value genuine", False)):
+            with self.subTest(retried=retried):
+                seen = []
+                builds = iter([
+                    {"returncode": 1, "timeout": False, "tail": first_tail},
+                    {"returncode": 0, "timeout": False, "tail": "green"},
+                ])
+
+                def fake_run(argv, cwd, timeout, env=None):
+                    if "dune" in argv:
+                        seen.append((cwd / loop.UNTRACKED_DEP_OBJECTS).exists())
+                        return next(builds)
+                    return {"returncode": 0, "timeout": False, "tail": ""}
+
+                real = loop.run_command
+                loop.run_command = fake_run
+                try:
+                    with tempfile.TemporaryDirectory() as raw:
+                        slot = self.make_slot(raw)
+                        (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                        stale = slot / loop.UNTRACKED_DEP_OBJECTS / "native"
+                        stale.mkdir(parents=True)
+                        (stale / "dune__exe__Pascard_main.cmx").write_text("stale")
+                        result = build_slot(slot, 60)
+                        still_there = (slot / loop.UNTRACKED_DEP_OBJECTS).exists()
+                finally:
+                    loop.run_command = real
+                if retried:
+                    # Present for the first attempt, removed for the retry.
+                    self.assertEqual(seen, [True, False])
+                    self.assertTrue(result["ok"])
+                    self.assertEqual(result["attempts"], 2)
+                    self.assertFalse(still_there)
+                else:
+                    # No retry, no removal.
+                    self.assertEqual(seen, [True])
+                    self.assertFalse(result["ok"])
+                    self.assertTrue(still_there)
+
+    def test_a_cut_tail_with_a_genuine_error_first_is_not_retried(self) -> None:
+        # Review r3: the kept tail of 2001 characters of output starts
+        # inside a genuine one-line error ("rror: ..."); output of exactly
+        # 2000 characters is not cut and starts with the whole error. Both
+        # are read as they are: one attempt, no removal.
+        def output(total: int) -> str:
+            head = "Error: Unbound value x\nWarning: the token "
+            tail = " is unused.\n" + self.FLAKE_TAIL
+            return head + "X" * (total - len(head) - len(tail)) + tail
+
+        for total, starts in ((2001, "rror: Unbound value x\n"),
+                              (2000, "Error: Unbound value x\n")):
+            kept = loop._tail(output(total))
+            self.assertEqual(len(kept), 2000)
+            self.assertTrue(kept.startswith(starts))
+            calls = []
+
+            def fake_run(argv, cwd, timeout, env=None, kept=kept):
+                if "dune" in argv:
+                    calls.append(argv)
+                    return {"returncode": 1, "timeout": False, "tail": kept}
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            real = loop.run_command
+            loop.run_command = fake_run
+            try:
+                with tempfile.TemporaryDirectory() as raw:
+                    slot = self.make_slot(raw)
+                    stale = slot / loop.UNTRACKED_DEP_OBJECTS
+                    stale.mkdir(parents=True)
+                    result = build_slot(slot, 60)
+                    still_there = stale.exists()
+            finally:
+                loop.run_command = real
+            with self.subTest(total=total):
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["attempts"], 1)
+                self.assertEqual(len(calls), 1)
+                self.assertTrue(still_there)
+
+    def _objects_tree(self, root: Path) -> Path:
+        target = root / loop.UNTRACKED_DEP_OBJECTS
+        (target / "native").mkdir(parents=True)
+        (target / "native" / "dune__exe__Pascard_main.cmx").write_text("x")
+        return target
+
+    def test_untracked_dep_objects_behind_a_symlink_are_left_alone(self) -> None:
+        parts = loop.UNTRACKED_DEP_OBJECTS.parts
+        for depth in range(len(parts)):
+            for where in ("inside", "outside"):
+                with self.subTest(component=parts[depth], target=where), \
+                        tempfile.TemporaryDirectory() as raw, \
+                        tempfile.TemporaryDirectory() as other_raw:
+                    slot = Path(raw) / "slot"
+                    slot.mkdir()
+                    # The real tree the link points at: inside the slot or
+                    # outside it. Only the component at `depth` is a link.
+                    base = slot / "real" if where == "inside" else Path(other_raw)
+                    target = self._objects_tree(base)
+                    link = slot.joinpath(*parts[: depth + 1])
+                    link.parent.mkdir(parents=True, exist_ok=True)
+                    link.symlink_to(base.joinpath(*parts[: depth + 1]),
+                                    target_is_directory=True)
+                    self.assertFalse(loop.remove_untracked_dep_objects(slot))
+                    self.assertTrue(target.is_dir())
+        # The slot itself as a link to a directory holding the objects.
+        with tempfile.TemporaryDirectory() as raw:
+            real = Path(raw) / "real"
+            target = self._objects_tree(real)
+            slot = Path(raw) / "slot"
+            slot.symlink_to(real, target_is_directory=True)
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+            self.assertTrue(target.is_dir())
+        # A regular file at the path, and an absent path: nothing to do.
+        with tempfile.TemporaryDirectory() as raw:
+            slot = Path(raw)
+            path = slot / loop.UNTRACKED_DEP_OBJECTS
+            path.parent.mkdir(parents=True)
+            path.write_text("not a directory")
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+            self.assertTrue(path.is_file())
+            path.unlink()
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+
+    def test_untracked_dep_objects_removal_survives_an_ancestor_swap(self) -> None:
+        # A surviving worker child swaps _build for a link to an outside
+        # tree after the helper opened the components: the removal stays
+        # anchored to the opened directories, so the outside tree survives.
+        with tempfile.TemporaryDirectory() as raw, \
+                tempfile.TemporaryDirectory() as other_raw:
+            slot = Path(raw)
+            self._objects_tree(slot)
+            outside = self._objects_tree(Path(other_raw))
+            real_stat = os.stat
+            swapped = []
+
+            def swapping_stat(path, *args, **kwargs):
+                if not swapped and kwargs.get("dir_fd") is not None:
+                    swapped.append(True)
+                    (slot / "_build").rename(slot / "_build.saved")
+                    (slot / "_build").symlink_to(
+                        Path(other_raw) / "_build", target_is_directory=True)
+                return real_stat(path, *args, **kwargs)
+
+            # The real platform supports anchored removal; the patched
+            # os.stat is not in os.supports_dir_fd, so the check is pinned.
+            self.assertTrue(loop._anchored_removal_supported())
+            with patch.object(os, "stat", swapping_stat), \
+                    patch.object(loop, "_anchored_removal_supported", lambda: True):
+                removed = loop.remove_untracked_dep_objects(slot)
+            self.assertEqual(swapped, [True])
+            self.assertTrue(removed)
+            self.assertTrue(outside.is_dir())
+            self.assertFalse(
+                (slot / "_build.saved").joinpath(
+                    *loop.UNTRACKED_DEP_OBJECTS.parts[1:]).exists())
+            self.assertTrue((slot / "_build").is_symlink())
+
+    def test_untracked_dep_objects_close_failures_stay_best_effort(self) -> None:
+        # The first release of a helper-owned descriptor fails (after
+        # actually closing it): the helper still releases every other
+        # descriptor it opened, raises nothing, and keeps its result, both
+        # after a removal and after a caught removal error.
+        real_open, real_close = os.open, os.close
+        for rmtree_fails in (False, True):
+            with self.subTest(rmtree_fails=rmtree_fails), \
+                    tempfile.TemporaryDirectory() as raw:
+                slot = Path(raw)
+                target = self._objects_tree(slot)
+                opened, released = [], []
+                in_helper = [True]
+
+                def tracking_open(path, flags, *args, **kwargs):
+                    fd = real_open(path, flags, *args, **kwargs)
+                    if in_helper[0]:
+                        opened.append(fd)
+                    return fd
+
+                def failing_close(fd):
+                    real_close(fd)
+                    if fd in opened and fd not in released:
+                        released.append(fd)
+                        if len(released) == 1:
+                            raise InterruptedError(4, "interrupted close")
+
+                def failing_rmtree(*args, **kwargs):
+                    raise PermissionError(13, "denied")
+
+                failing_rmtree.avoids_symlink_attacks = True
+                real_rmtree = shutil.rmtree
+
+                def quiet_rmtree(*args, **kwargs):
+                    # rmtree's own descriptors are not the helper's.
+                    in_helper[0] = False
+                    try:
+                        return real_rmtree(*args, **kwargs)
+                    finally:
+                        in_helper[0] = True
+
+                quiet_rmtree.avoids_symlink_attacks = True
+                with patch.object(os, "open", tracking_open), \
+                        patch.object(os, "close", failing_close), \
+                        patch.object(loop, "_anchored_removal_supported", lambda: True), \
+                        patch.object(shutil, "rmtree",
+                                     failing_rmtree if rmtree_fails else quiet_rmtree):
+                    result = loop.remove_untracked_dep_objects(slot)
+                # The slot plus the four parent components were opened, and
+                # every one of them was released exactly once.
+                self.assertEqual(len(opened), len(loop.UNTRACKED_DEP_OBJECTS.parts))
+                self.assertEqual(sorted(released), sorted(opened))
+                self.assertEqual(result, not rmtree_fails)
+                self.assertEqual(target.exists(), rmtree_fails)
 
     def test_inconsistent_assumptions_flake_is_retried_once(self) -> None:
         builds = iter(

@@ -66,6 +66,7 @@ import re
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -1119,20 +1120,29 @@ def cap_timeout(configured: int, deadline: float | None) -> float:
     return min(configured, remaining)
 
 
-# The specifically justified transient failures: a build in a fresh or
-# reused slot tree can fail on a dune ordering race over the wrapped
-# PasCard library, and a second build of the same tree can go green.
-# Each entry is the complete diagnostic form (an error message joined
-# with its indented continuation lines); only its path and module
-# fields vary. Observed as:
+# The specifically justified retry: src/pascard/dune gives the
+# pascard_main executable a hand-written -I flag onto the private
+# Product_compile CMI of the wrapped PasCard library, a dependency dune
+# does not track. In a fresh tree dune can compile pascard_main before
+# that CMI exists (the alias form below; a second build is green). In a
+# reused tree a change that alters the CMI leaves pascard_main's objects
+# stale (the inconsistent-assumptions form) and a plain rebuild does not
+# recompile them; before the retry build_slot removes those objects
+# (remove_untracked_dep_objects), so the retry recompiles that module
+# against the CMI the first attempt refreshed. Removing them before the
+# first attempt does not help: dune may recompile the module before the
+# CMI it needs (observed in the run-1 re-judge, 2026-10-18). Each entry is the complete diagnostic form
+# (an error message joined with its indented continuation lines); only
+# its path and module fields vary. Observed as:
 #   Error: The module "Cabol_pascard.Product_compile" is an alias for
 #   module "Cabol_pascard__Product_compile", which is missing
 #   Error: Files "src/pascard/.pascard_main.eobjs/native/
 #   dune__exe__Pascard_main.cmx" and "src/pascard/cabol_pascard.cmxa"
 #   make inconsistent assumptions over interface
 #   "Cabol_pascard__Product_compile"
-# (the second discarded the cardalog-decode-reuse experiment of the
-# first loop run, 2026-10-17).
+# (the second discarded the cardalog- and karda-decode-reuse experiments
+# of the first loop run, 2026-10-17, and failed two consecutive staging
+# builds the same day).
 TRANSIENT_BUILD_FLAKES = (
     re.compile(
         r'Error: The module "[\w.]+" is an alias for module "\w+", '
@@ -1148,10 +1158,16 @@ TRANSIENT_BUILD_FLAKES = (
 _DIAGNOSTIC_HEADER = re.compile(
     r"\s*(?:Error\b|Fatal error\b|Warning\b|Hint\b|Alert\b)"
 )
-# A compiler location line, the only other text a flake tail may hold.
+# A compiler location line, a non-fatal warning line at column zero
+# (Menhir conflict reports, OCaml warnings that are not promoted to
+# errors), and the source excerpt the compiler prints under a location
+# (`127 |   code` and its caret line): the only other text a flake tail
+# may hold.
 _BUILD_LOCATION = re.compile(
     r'File "[^"]*", line \d+(?:, characters \d+-\d+)?:'
 )
+_BUILD_WARNING = re.compile(r"Warning\b")
+_SOURCE_EXCERPT = re.compile(r"\s*\d+ \| .*|\s*\^+\s*")
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
@@ -1163,25 +1179,35 @@ def transient_flake_only(tail: str) -> bool:
     message; indented lines continue it, unless they start with any
     diagnostic header (then the retry is refused). Path fields hold no
     whitespace, so a wrapped path cannot absorb another line. Every
-    message must be entirely one known diagnostic form, and every other
-    non-empty line must be a compiler location line. Anything else
+    message must be entirely one known diagnostic form; every other
+    non-empty line must be a compiler location line, a column-zero
+    non-fatal warning line, or a source excerpt line. Anything else
     (another error, a promoted warning, a hint, unindented text) refuses
-    the retry, as does a tail with no message: the rule fails closed.
+    the retry, as does a tail with no message: the rule fails closed. A
+    tail cut at the log limit is read as it is: a fragment on its first
+    line refuses the retry (it could be part of a genuine error).
     """
     text = _ANSI_ESCAPE.sub("", tail).replace("\r", "")
+    lines = text.splitlines()
     messages: list[list[str]] = []
     current: list[str] | None = None
-    for line in text.splitlines():
+    for line in lines:
         if not line.strip():
             current = None
         elif line.startswith("Error: "):
             current = [line.strip()]
             messages.append(current)
+        elif _BUILD_WARNING.match(line):
+            # A non-fatal warning at column zero (an indented one is a
+            # header in the wrong place and refuses below).
+            current = None
         elif _DIAGNOSTIC_HEADER.match(line):
             return False
         elif current is not None and line[:1].isspace():
             current.append(line.strip())
         elif _BUILD_LOCATION.fullmatch(line.strip()) and not line[:1].isspace():
+            current = None
+        elif _SOURCE_EXCERPT.fullmatch(line):
             current = None
         else:
             return False
@@ -1191,6 +1217,66 @@ def transient_flake_only(tail: str) -> bool:
         any(flake.fullmatch(" ".join(parts)) for flake in TRANSIENT_BUILD_FLAKES)
         for parts in messages
     )
+
+
+# The objects dune keeps stale because of the untracked -I dependency
+# above. They are regenerable; removing them makes dune recompile the one
+# module. The path is fixed, never derived from build output.
+UNTRACKED_DEP_OBJECTS = Path("_build/default/src/pascard/.pascard_main.eobjs")
+
+
+def _anchored_removal_supported() -> bool:
+    """Whether this platform can remove the objects anchored to directory fds."""
+    return (
+        bool(getattr(shutil.rmtree, "avoids_symlink_attacks", False))
+        and hasattr(os, "O_NOFOLLOW")
+        and hasattr(os, "O_DIRECTORY")
+        and os.open in os.supports_dir_fd
+        and os.stat in os.supports_dir_fd
+        and os.stat in os.supports_follow_symlinks
+    )
+
+
+def remove_untracked_dep_objects(slot: Path) -> bool:
+    """Remove the stale pascard_main objects from the slot's own _build.
+
+    The removal is anchored to opened directory descriptors: the slot is
+    opened without following a final symbolic link, each fixed component
+    is opened relative to its parent the same way, and the final directory
+    is removed relative to its pinned parent. A symbolic link or a
+    non-directory anywhere on the fixed path refuses the removal, and a
+    component swapped after it was opened cannot redirect it. On a
+    platform without these operations the best-effort cleanup is skipped.
+    Anything refused is left alone and the build proceeds (it may then
+    fail and be judged as before). Returns whether the directory was
+    removed.
+    """
+    if not _anchored_removal_supported():
+        return False
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    *parents, last = UNTRACKED_DEP_OBJECTS.parts
+    fds: list[int] = []
+    try:
+        if stat.S_ISLNK(os.lstat(slot).st_mode):
+            return False
+        fds.append(os.open(slot, flags))
+        for part in parents:
+            fds.append(os.open(part, flags, dir_fd=fds[-1]))
+        info = os.stat(last, dir_fd=fds[-1], follow_symlinks=False)
+        if not stat.S_ISDIR(info.st_mode):
+            return False
+        shutil.rmtree(last, dir_fd=fds[-1])
+    except OSError:
+        return False
+    finally:
+        # Release every owned descriptor; a failed release is not retried
+        # and does not stop the others or change the result.
+        for fd in reversed(fds):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+    return True
 
 
 def snapshot_slot_tree(
@@ -1263,10 +1349,12 @@ def build_slot(
     ``PATH``. Both retry snapshots are capped by the same allowance and
     their cost counts against it: the remaining allowance is recomputed
     after each snapshot, and neither attempt starts with no time left.
-    A failed build is retried once when its tail holds only known dune
-    ordering flake diagnostics (``TRANSIENT_BUILD_FLAKES``) and the
-    tracked tree is unchanged: such a build can go green on retry with
-    no source change. A timeout is not retried.
+    A failed build is retried once when its tail holds only known
+    diagnostics of the untracked pascard_main dependency
+    (``TRANSIENT_BUILD_FLAKES``) and the tracked tree is unchanged; the
+    stale pascard_main objects are removed just before the retry
+    (``remove_untracked_dep_objects``), so it can go green with no source
+    change. A timeout is not retried.
     """
     tenv = _snapshot_env(env)
     start = time.monotonic()
@@ -1326,6 +1414,10 @@ def build_slot(
                 "attempts": attempts,
                 "tail": f"{first['tail']}\nnot retried: source tree changed",
             }
+        # The first attempt refreshed the library CMI; the stale
+        # pascard_main objects it could not relink are now removed so the
+        # retry recompiles that one module against it.
+        remove_untracked_dep_objects(slot)
         retry_budget = build_deadline - time.monotonic()
         if retry_budget <= 0:
             return _build_exhausted_retry(first)
