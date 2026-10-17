@@ -547,6 +547,10 @@ class BuildSlotTest(unittest.TestCase):
         '"Cabol_pascard__Product_compile"'
     )
 
+    # Verbatim fresh-tree build tail of the run-1 re-judge (2026-10-18): Menhir
+    # warnings, the location, OCaml's source excerpt, then the alias error.
+    FRESH_TREE_TAIL = 'File "src/pascard/parser.mly", line 1935, characters 7-11:\nWarning: the token STAR is unused.\nFile "src/pascard/parser.mly", line 1902, characters 16-22:\nWarning: the token V2_INT is unused.\nWarning: 10 states have shift/reduce conflicts.\nWarning: 8 states have reduce/reduce conflicts.\nWarning: 12 shift/reduce conflicts were arbitrarily resolved.\nWarning: 220 reduce/reduce conflicts were arbitrarily resolved.\nFile "src/parser/parser.mly", line 2249, characters 4-16:\nWarning: production blaster_integer_comparison -> IS LESS_THAN is never reduced.\nFile "src/parser/parser.mly", line 2253, characters 4-19:\nWarning: production blaster_integer_comparison -> IS GREATER_THAN is never reduced.\nWarning: in total, 2 productions are never reduced.\nWarning: 16 states have shift/reduce conflicts.\nWarning: 26 shift/reduce conflicts were arbitrarily resolved.\nFile "src/pascard/pascard_main.ml", line 127, characters 12-54:\n127 |       match Cabol_pascard.Product_compile.parse_source ~filename:path src with\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nError: The module "Cabol_pascard.Product_compile" is an alias for module "Cabol_pascard__Product_compile", which is missing'
+
     def test_flake_classifier_accepts_only_whole_known_flakes(self) -> None:
         flake = loop.transient_flake_only
         # Known diagnostics alone, together, with CRLF line ends, or with
@@ -559,6 +563,25 @@ class BuildSlotTest(unittest.TestCase):
             flake(self.INCONSISTENT_TAIL.replace(
                 "Error:", "\x1b[1;31mError\x1b[0m:"))
         )
+        # Real tails carry warning and source-excerpt lines.
+        self.assertTrue(flake(self.FRESH_TREE_TAIL))
+        # A tail cut at the limit may start with a fragment, which is
+        # skipped only when the tail was cut.
+        cut = "ed.\n" + self.INCONSISTENT_TAIL
+        self.assertTrue(flake(cut, truncated=True))
+        self.assertFalse(flake(cut))
+        # An orphaned continuation of a cut message still refuses.
+        self.assertFalse(flake("rror: Unbound value x\n       more text\n"
+                               + self.INCONSISTENT_TAIL, truncated=True))
+        # A source excerpt or a warning beside a genuine error refuses.
+        self.assertFalse(flake(
+            'File "src/x.ml", line 3, characters 2-5:\n3 | let y = z\n'
+            "        ^^^\nError: Unbound value z\n" + self.INCONSISTENT_TAIL))
+        self.assertFalse(flake(
+            "Warning: the token STAR is unused.\n"
+            "Error: Unbound value z\n" + self.INCONSISTENT_TAIL))
+        # Warnings and excerpts alone are no message: not retried.
+        self.assertFalse(flake("Warning: the token STAR is unused.\n3 | x\n  ^\n"))
         # No message, or a marker that is not the complete diagnostic form.
         alone = {
             "empty": "",
@@ -629,31 +652,46 @@ class BuildSlotTest(unittest.TestCase):
                 with self.subTest(f"{name} then flake"):
                     self.assertFalse(flake(other + "\n" + known))
 
-    def test_stale_untracked_dep_objects_are_removed_before_the_build(self) -> None:
-        seen = []
+    def test_stale_untracked_dep_objects_are_removed_before_the_retry(self) -> None:
+        for first_tail, retried in ((self.INCONSISTENT_TAIL, True),
+                                    ("Error: unbound value genuine", False)):
+            with self.subTest(retried=retried):
+                seen = []
+                builds = iter([
+                    {"returncode": 1, "timeout": False, "tail": first_tail},
+                    {"returncode": 0, "timeout": False, "tail": "green"},
+                ])
 
-        def fake_run(argv, cwd, timeout, env=None):
-            if "dune" in argv:
-                seen.append((cwd / loop.UNTRACKED_DEP_OBJECTS).exists())
-                return {"returncode": 0, "timeout": False, "tail": ""}
-            return {"returncode": 0, "timeout": False, "tail": ""}
+                def fake_run(argv, cwd, timeout, env=None):
+                    if "dune" in argv:
+                        seen.append((cwd / loop.UNTRACKED_DEP_OBJECTS).exists())
+                        return next(builds)
+                    return {"returncode": 0, "timeout": False, "tail": ""}
 
-        real = loop.run_command
-        loop.run_command = fake_run
-        try:
-            with tempfile.TemporaryDirectory() as raw:
-                slot = self.make_slot(raw)
-                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
-                stale = slot / loop.UNTRACKED_DEP_OBJECTS / "native"
-                stale.mkdir(parents=True)
-                (stale / "dune__exe__Pascard_main.cmx").write_text("stale")
-                result = build_slot(slot, 60)
-                still_there = (slot / loop.UNTRACKED_DEP_OBJECTS).exists()
-        finally:
-            loop.run_command = real
-        self.assertTrue(result["ok"])
-        self.assertEqual(seen, [False])
-        self.assertFalse(still_there)
+                real = loop.run_command
+                loop.run_command = fake_run
+                try:
+                    with tempfile.TemporaryDirectory() as raw:
+                        slot = self.make_slot(raw)
+                        (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                        stale = slot / loop.UNTRACKED_DEP_OBJECTS / "native"
+                        stale.mkdir(parents=True)
+                        (stale / "dune__exe__Pascard_main.cmx").write_text("stale")
+                        result = build_slot(slot, 60)
+                        still_there = (slot / loop.UNTRACKED_DEP_OBJECTS).exists()
+                finally:
+                    loop.run_command = real
+                if retried:
+                    # Present for the first attempt, removed for the retry.
+                    self.assertEqual(seen, [True, False])
+                    self.assertTrue(result["ok"])
+                    self.assertEqual(result["attempts"], 2)
+                    self.assertFalse(still_there)
+                else:
+                    # No retry, no removal.
+                    self.assertEqual(seen, [True])
+                    self.assertFalse(result["ok"])
+                    self.assertTrue(still_there)
 
     def _objects_tree(self, root: Path) -> Path:
         target = root / loop.UNTRACKED_DEP_OBJECTS

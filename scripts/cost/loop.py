@@ -1006,7 +1006,11 @@ def commit_experiment(
     return slot_head(slot, deadline=deadline)
 
 
-def _tail(text: str, limit: int = 2000) -> str:
+# The log tail kept per command; a tail of exactly this length was cut.
+TAIL_LIMIT = 2000
+
+
+def _tail(text: str, limit: int = TAIL_LIMIT) -> str:
     if len(text) > limit:
         return text[-limit:]
     return text
@@ -1126,9 +1130,12 @@ def cap_timeout(configured: int, deadline: float | None) -> float:
 # does not track. In a fresh tree dune can compile pascard_main before
 # that CMI exists (the alias form below; a second build is green). In a
 # reused tree a change that alters the CMI leaves pascard_main's objects
-# stale (the inconsistent-assumptions form); build_slot removes those
-# objects before every build (remove_untracked_dep_objects), and the
-# retry covers what remains. Each entry is the complete diagnostic form
+# stale (the inconsistent-assumptions form) and a plain rebuild does not
+# recompile them; before the retry build_slot removes those objects
+# (remove_untracked_dep_objects), so the retry recompiles that module
+# against the CMI the first attempt refreshed. Removing them before the
+# first attempt does not help: dune may recompile the module before the
+# CMI it needs (observed in the run-1 re-judge, 2026-10-18). Each entry is the complete diagnostic form
 # (an error message joined with its indented continuation lines); only
 # its path and module fields vary. Observed as:
 #   Error: The module "Cabol_pascard.Product_compile" is an alias for
@@ -1155,14 +1162,20 @@ TRANSIENT_BUILD_FLAKES = (
 _DIAGNOSTIC_HEADER = re.compile(
     r"\s*(?:Error\b|Fatal error\b|Warning\b|Hint\b|Alert\b)"
 )
-# A compiler location line, the only other text a flake tail may hold.
+# A compiler location line, a non-fatal warning line at column zero
+# (Menhir conflict reports, OCaml warnings that are not promoted to
+# errors), and the source excerpt the compiler prints under a location
+# (`127 |   code` and its caret line): the only other text a flake tail
+# may hold.
 _BUILD_LOCATION = re.compile(
     r'File "[^"]*", line \d+(?:, characters \d+-\d+)?:'
 )
+_BUILD_WARNING = re.compile(r"Warning\b")
+_SOURCE_EXCERPT = re.compile(r"\s*\d+ \| .*|\s*\^+\s*")
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
-def transient_flake_only(tail: str) -> bool:
+def transient_flake_only(tail: str, truncated: bool = False) -> bool:
     """Whether the tail is made only of known transient flake diagnostics.
 
     The tail is normalised (ANSI colour and carriage returns removed) and
@@ -1170,25 +1183,38 @@ def transient_flake_only(tail: str) -> bool:
     message; indented lines continue it, unless they start with any
     diagnostic header (then the retry is refused). Path fields hold no
     whitespace, so a wrapped path cannot absorb another line. Every
-    message must be entirely one known diagnostic form, and every other
-    non-empty line must be a compiler location line. Anything else
+    message must be entirely one known diagnostic form; every other
+    non-empty line must be a compiler location line, a column-zero
+    non-fatal warning line, or a source excerpt line. Anything else
     (another error, a promoted warning, a hint, unindented text) refuses
     the retry, as does a tail with no message: the rule fails closed.
+    When the tail was cut (``truncated``), its first line may be a
+    fragment and is skipped; an orphaned continuation of a cut message
+    still refuses the retry.
     """
     text = _ANSI_ESCAPE.sub("", tail).replace("\r", "")
+    lines = text.splitlines()
+    if truncated and lines:
+        lines = lines[1:]
     messages: list[list[str]] = []
     current: list[str] | None = None
-    for line in text.splitlines():
+    for line in lines:
         if not line.strip():
             current = None
         elif line.startswith("Error: "):
             current = [line.strip()]
             messages.append(current)
+        elif _BUILD_WARNING.match(line):
+            # A non-fatal warning at column zero (an indented one is a
+            # header in the wrong place and refuses below).
+            current = None
         elif _DIAGNOSTIC_HEADER.match(line):
             return False
         elif current is not None and line[:1].isspace():
             current.append(line.strip())
         elif _BUILD_LOCATION.fullmatch(line.strip()) and not line[:1].isspace():
+            current = None
+        elif _SOURCE_EXCERPT.fullmatch(line):
             current = None
         else:
             return False
@@ -1330,12 +1356,12 @@ def build_slot(
     ``PATH``. Both retry snapshots are capped by the same allowance and
     their cost counts against it: the remaining allowance is recomputed
     after each snapshot, and neither attempt starts with no time left.
-    Before the first attempt the stale pascard_main objects are removed
-    (``remove_untracked_dep_objects``). A failed build is retried once
-    when its tail holds only known diagnostics of that untracked
-    dependency (``TRANSIENT_BUILD_FLAKES``) and the tracked tree is
-    unchanged: such a build can go green on retry with no source change.
-    A timeout is not retried.
+    A failed build is retried once when its tail holds only known
+    diagnostics of the untracked pascard_main dependency
+    (``TRANSIENT_BUILD_FLAKES``) and the tracked tree is unchanged; the
+    stale pascard_main objects are removed just before the retry
+    (``remove_untracked_dep_objects``), so it can go green with no source
+    change. A timeout is not retried.
     """
     tenv = _snapshot_env(env)
     start = time.monotonic()
@@ -1361,7 +1387,6 @@ def build_slot(
             "tail": f"direnv allow failed: {allow['tail']}",
         }
     argv = ["dune", "build", "-j", "1", "@install"]
-    remove_untracked_dep_objects(slot)
     before = _snapshot_or_exhausted(slot, build_deadline)
     if isinstance(before, dict):
         return before
@@ -1375,7 +1400,9 @@ def build_slot(
         retry_budget = build_deadline - time.monotonic()
         if retry_budget <= 0:
             return _build_exhausted_retry(first)
-        if not transient_flake_only(first["tail"]):
+        if not transient_flake_only(
+            first["tail"], truncated=len(first["tail"]) >= TAIL_LIMIT
+        ):
             return {
                 "ok": False,
                 "returncode": first["returncode"],
@@ -1396,6 +1423,10 @@ def build_slot(
                 "attempts": attempts,
                 "tail": f"{first['tail']}\nnot retried: source tree changed",
             }
+        # The first attempt refreshed the library CMI; the stale
+        # pascard_main objects it could not relink are now removed so the
+        # retry recompiles that one module against it.
+        remove_untracked_dep_objects(slot)
         retry_budget = build_deadline - time.monotonic()
         if retry_budget <= 0:
             return _build_exhausted_retry(first)
