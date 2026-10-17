@@ -1,0 +1,5 @@
+(executable
+ (name cost_trace_main)
+ (public_name cabol-cost-trace)
+ (libraries cabol.backend cabol.uplc zarith yojson)
+ (modules cost_trace_main uplc_text))

@@ -25,9 +25,35 @@ val empty_env : env
 (** CEK step budget (recursive residual bound, DEF-010). *)
 val max_steps : int
 
+(** CEK step kinds for the cost-attribution instrument. *)
+type step_kind =
+  | KVar
+  | KLam
+  | KApply
+  | KForce
+  | KDelay
+  | KConst
+  | KBuiltin
+  | KError
+
+(** Default-off observer. [None] in [eval] preserves legacy behavior. *)
+type observer = {
+  on_step : step_kind -> unit;
+  on_push : string option -> unit;
+  on_pop : unit -> unit;
+  on_saturate : Uplc_ast.default_fun -> value list -> unit;
+}
+
+val step_name : step_kind -> string
+
 val run : Uplc_ast.program -> t
 
+val run_observed : observer -> ?budget:int -> Uplc_ast.program -> t
+
 val run_applied : Uplc_ast.program -> Uplc_ast.constant list -> t
+
+val run_applied_observed :
+  observer -> ?budget:int -> Uplc_ast.program -> Uplc_ast.constant list -> t
 
 val evaluate_artifacts : Backend_artifacts.t -> t
 
