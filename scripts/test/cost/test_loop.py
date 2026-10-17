@@ -536,6 +536,103 @@ class BuildSlotTest(unittest.TestCase):
         'Error: The module "Cabol_pascard.Product_compile" is an alias '
         'for module "Cabol_pascard__Product_compile", which is missing'
     )
+    # Verbatim from the cardalog-decode-reuse build of the first loop run
+    # (2026-10-17); a second build of the same tree is green.
+    INCONSISTENT_TAIL = (
+        'File "_none_", line 1:\n'
+        'Error: Files "src/pascard/.pascard_main.eobjs/native/'
+        'dune__exe__Pascard_main.cmx"\n'
+        '       and "src/pascard/cabol_pascard.cmxa"\n'
+        '       make inconsistent assumptions over interface '
+        '"Cabol_pascard__Product_compile"'
+    )
+
+    def test_flake_classifier_accepts_only_whole_known_flakes(self) -> None:
+        self.assertTrue(loop.transient_flake_only(self.FLAKE_TAIL))
+        self.assertTrue(loop.transient_flake_only(self.INCONSISTENT_TAIL))
+        self.assertTrue(
+            loop.transient_flake_only(
+                self.FLAKE_TAIL + "\n" + self.INCONSISTENT_TAIL
+            )
+        )
+        # No error message at all, a marker outside an error message, a
+        # partial marker set, or any other error alongside: not retried.
+        self.assertFalse(loop.transient_flake_only(""))
+        self.assertFalse(
+            loop.transient_flake_only(
+                "note: make inconsistent assumptions over interface X"
+            )
+        )
+        self.assertFalse(
+            loop.transient_flake_only(
+                'Error: The module "A" is an alias for module "A__B"'
+            )
+        )
+        self.assertFalse(
+            loop.transient_flake_only(
+                self.INCONSISTENT_TAIL + "\nError: unbound value other"
+            )
+        )
+        self.assertFalse(
+            loop.transient_flake_only(
+                self.INCONSISTENT_TAIL
+                + '\nFile "src/x.ml", line 3:\nError: This expression has type int'
+            )
+        )
+
+    def test_inconsistent_assumptions_flake_is_retried_once(self) -> None:
+        builds = iter(
+            [
+                {"returncode": 1, "timeout": False, "tail": self.INCONSISTENT_TAIL},
+                {"returncode": 0, "timeout": False, "tail": "green"},
+            ]
+        )
+
+        def fake_run(argv, cwd, timeout, env=None):
+            if "dune" in argv:
+                return next(builds)
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["attempts"], 2)
+        self.assertIn("retry green", result["tail"])
+        self.assertIn("inconsistent assumptions", result["tail"])
+
+    def test_inconsistent_assumptions_with_a_real_error_is_not_retried(self) -> None:
+        calls = []
+
+        def fake_run(argv, cwd, timeout, env=None):
+            calls.append(argv)
+            if "dune" in argv:
+                return {
+                    "returncode": 1,
+                    "timeout": False,
+                    "tail": self.INCONSISTENT_TAIL + "\nError: unbound value other",
+                }
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["attempts"], 1)
+        self.assertIn("not retried", result["tail"])
+        self.assertEqual(sum("dune" in argv for argv in calls), 1)
 
     def git(self, repo: Path, *args: str) -> None:
         proc = subprocess.run(

@@ -1119,25 +1119,53 @@ def cap_timeout(configured: int, deadline: float | None) -> float:
     return min(configured, remaining)
 
 
-# The specifically justified transient failure: the first build in a
-# fresh tree can fail when dune resolves a private-module alias before
-# its artifact exists, and go green on retry with no source change.
-# Observed as: Error: The module "Cabol_pascard.Product_compile" is an
-# alias for module "Cabol_pascard__Product_compile", which is missing
-TRANSIENT_BUILD_FLAKE = ("is an alias for module", "which is missing")
+# The specifically justified transient failures: a build in a fresh or
+# reused slot tree can fail on a dune ordering race over the wrapped
+# PasCard library and go green on retry with no source change. Each
+# entry lists the markers that must all appear in one error message.
+# Observed as:
+#   Error: The module "Cabol_pascard.Product_compile" is an alias for
+#   module "Cabol_pascard__Product_compile", which is missing
+#   Error: Files "src/pascard/.pascard_main.eobjs/native/
+#   dune__exe__Pascard_main.cmx" and "src/pascard/cabol_pascard.cmxa"
+#   make inconsistent assumptions over interface
+#   "Cabol_pascard__Product_compile"
+# (the second discarded the cardalog-decode-reuse experiment of the
+# first loop run, 2026-10-17; a second build of the same tree is green).
+TRANSIENT_BUILD_FLAKES = (
+    ("is an alias for module", "which is missing"),
+    ("make inconsistent assumptions over interface",),
+)
+
+
+def _error_messages(tail: str) -> list[str]:
+    """Each compiler error message joined with its indented continuation."""
+    messages: list[list[str]] = []
+    current: list[str] | None = None
+    for line in tail.splitlines():
+        if re.match(r"(Error|Fatal error):", line):
+            current = [line.strip()]
+            messages.append(current)
+        elif current is not None and line[:1].isspace() and line.strip():
+            current.append(line.strip())
+        else:
+            current = None
+    return [" ".join(parts) for parts in messages]
 
 
 def transient_flake_only(tail: str) -> bool:
-    """Whether the tail shows only the transient ordering flake."""
-    if not all(marker in tail for marker in TRANSIENT_BUILD_FLAKE):
+    """Whether every error in the tail is a known transient ordering flake.
+
+    A tail with no error message, or with any error that is not entirely
+    one known flake, is not retried.
+    """
+    messages = _error_messages(tail)
+    if not messages:
         return False
-    remaining = [
-        line
-        for line in tail.splitlines()
-        if "is an alias for module" not in line
-    ]
-    return not any(
-        re.match(r"(Error|Fatal error):", line) for line in remaining
+    return all(
+        any(all(marker in message for marker in flake)
+            for flake in TRANSIENT_BUILD_FLAKES)
+        for message in messages
     )
 
 
@@ -1211,9 +1239,10 @@ def build_slot(
     ``PATH``. Both retry snapshots are capped by the same allowance and
     their cost counts against it: the remaining allowance is recomputed
     after each snapshot, and neither attempt starts with no time left.
-    A failed build is retried once: the first build in a fresh tree can
-    fail on a dune private-module ordering flake and go green on retry
-    with no source change. A timeout is not retried.
+    A failed build is retried once when every error is a known dune
+    ordering flake (``TRANSIENT_BUILD_FLAKES``) and the tracked tree is
+    unchanged: such a build goes green on retry with no source change.
+    A timeout is not retried.
     """
     tenv = _snapshot_env(env)
     start = time.monotonic()
@@ -1258,7 +1287,7 @@ def build_slot(
                 "returncode": first["returncode"],
                 "timeout": False,
                 "attempts": attempts,
-                "tail": f"{first['tail']}\nnot retried: no transient ordering flake",
+                "tail": f"{first['tail']}\nnot retried: not only a known transient ordering flake",
             }
         after = _snapshot_or_exhausted(slot, build_deadline)
         if isinstance(after, dict):
