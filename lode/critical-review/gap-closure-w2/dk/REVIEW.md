@@ -154,7 +154,7 @@ full-suite log), not concealment, and not a fundamental flaw.
   `test_value_views.ml` untouched and green.
 - Report honesty: the D-S dependency, exactly-one-carrier design choice,
   index bound, single-require route law, and no-golden-corpus scope are all
-  admitted (`DK-REPORT.md` §6); the REGISTER PROPOSAL (KRD-20 + KRD-15(5)
+  admitted (`DK-REPORT.md` §6); the REGISTER PROPOSAL (KRD-40 + KRD-15(5)
   amendment) is present and well-formed. The one undisclosed item is F1 —
   judged a blind spot rather than concealment given the cache/skip mechanics
   and the author's otherwise-full disclosure.

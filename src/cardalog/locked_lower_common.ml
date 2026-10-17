@@ -29,6 +29,11 @@ type binding =
   | Bound of {
       term : C.term;
       rep : rep;
+      (* Data the program did not choose: a datum, a redeemer, or a
+         value projected from one of those. A wrong kind or a short
+         field list is the mode's ordinary failure. Ledger-built
+         context data keeps the explicit check. *)
+      user_data : bool;
     }
   | Alias of string
 
@@ -42,15 +47,27 @@ let rec resolve_binding bound name =
   match StringMap.find_opt name bound with
   | None -> None
   | Some (Alias target) -> resolve_binding bound target
-  | Some (Bound { term; rep }) -> Some (rep, term)
+  | Some (Bound { term; rep; _ }) -> Some (rep, term)
 
 let rec root_of bound name =
   match StringMap.find_opt name bound with
   | Some (Alias target) -> root_of bound target
   | _ -> name
 
-let bind_name bound name term rep =
-  StringMap.add (root_of bound name) (Bound { term; rep }) bound
+let rec user_data_of bound name =
+  match StringMap.find_opt name bound with
+  | None -> false
+  | Some (Alias target) -> user_data_of bound target
+  | Some (Bound { user_data; _ }) -> user_data
+
+let bind_name ?(user_data = false) bound name term rep =
+  StringMap.add (root_of bound name) (Bound { term; rep; user_data }) bound
+
+(* An argument variable bound from datum or redeemer Data. A literal
+   is not that Data. *)
+let argument_user_data bound = function
+  | T.A_var name -> user_data_of bound name
+  | T.A_int _ | T.A_string _ | T.A_atom _ | T.A_pkh _ -> false
 
 let rep_of_typ (env : Locked_schema.env) = function
   | Locked_core.LInteger -> RInt
@@ -153,29 +170,47 @@ let if_eq scope (span : Builder.span) rep left right ~then_ ~else_ =
 let false_term (span : Builder.span) = Builder.bool span false
 let true_term (span : Builder.span) = Builder.bool span true
 
-(* The lowering mode: boolean goals fail to false, sum-fold rows fail
-   to the running seen-list, count-fold rows to the running count.
-   Scalar flows default to boolean; the fold spine passes its mode
-   explicitly. *)
-type mode = Bool | Fold of { acc : C.term; value : string } | Count of { acc : C.term }
+(* The lowering mode: boolean goals fail to false. Sum and count folds
+   fail to [fail], which starts equal to the accumulator. [with_acc]
+   keeps that equality, so an ordinary later miss still returns every
+   row already counted. [with_fail] is the only override: the validity
+   endpoint fold points a well-formed miss at the next clause. A
+   malformed closure is an error term and does not take that miss. *)
+type mode =
+  | Bool
+  | Fold of {
+      acc : C.term;
+      value : string;
+      fail : C.term;
+    }
+  | Count of {
+      acc : C.term;
+      fail : C.term;
+    }
 
 let fail_term mode (span : Builder.span) =
   match mode with
   | Bool -> false_term span
-  | Fold { acc; _ } -> acc
-  | Count { acc } -> acc
+  | Fold { fail; _ } -> fail
+  | Count { fail; _ } -> fail
 
 (* Read or replace the running accumulator of a fold mode. *)
 let acc_of_mode loc mode =
   match mode with
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
-  | Fold { acc; _ } | Count { acc } -> Ok acc
+  | Fold { acc; _ } | Count { acc; _ } -> Ok acc
 
 let with_acc loc mode acc =
   match mode with
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
-  | Fold { value; _ } -> Ok (Fold { acc; value })
-  | Count _ -> Ok (Count { acc })
+  | Fold { value; _ } -> Ok (Fold { acc; value; fail = acc })
+  | Count _ -> Ok (Count { acc; fail = acc })
+
+let with_fail mode fail =
+  match mode with
+  | Bool -> mode
+  | Fold fold -> Fold { fold with fail }
+  | Count count -> Count { count with fail }
 
 (* EP-F1 M3: context projection moved into library clauses over the
    `current_context` primitive; the M2 field projector is deleted. *)
@@ -184,11 +219,12 @@ let with_acc loc mode acc =
 
 (* Bind-or-test a pattern variable against a decoded value: a first
    occurrence binds, a repeated one tests equality. *)
-let unify_var scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound name rep value k =
+let unify_var scope ?(mode = Bool) ?(user_data = false) (span : Builder.span)
+    (loc : Syntax.span) bound name rep value k =
   match resolve_binding bound name with
   | None ->
       let x = fresh scope ("v_" ^ name) in
-      let* body = k (bind_name bound name (Builder.var span x) rep) in
+      let* body = k (bind_name ~user_data bound name (Builder.var span x) rep) in
       Ok (Builder.let_ span x value body)
   | Some (previous_rep, previous_term) ->
       if previous_rep <> rep then
@@ -204,6 +240,7 @@ let unify_var scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bou
 let hex_to_bytes = Locked_core.hex_to_bytes
 
 (* Plutus Data tags in [PChooseData] branch order. *)
+let data_tag_map = 1
 let data_tag_constr = 0
 let data_tag_list = 2
 let data_tag_int = 3
@@ -385,6 +422,27 @@ let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee 
           let* yes = k () in
           Ok (Builder.if_ span ok yes fail)))
 
+(* A constructor read of Data whose kind the program did not choose
+   (a redeemer, an inline datum). A non-constructor is the mode's
+   plain failure: false on a boolean goal, the fold accumulator on a
+   fold or a count. It is not a builtin fault and not the script
+   error. The one [unConstrData] runs only on a constructor. *)
+let expect_constructor scope (span : Builder.span) mode scrutinee k =
+  let fail = fail_term mode span in
+  with_prim scope span C.PChooseData
+    [
+      scrutinee;
+      Builder.bool span true;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+    ]
+    (fun is_constr ->
+      let* yes = k () in
+      Ok (Builder.if_ span is_constr yes fail))
+
 (* [Constr tag] with one field per [kinds], each field the named Data
    kind. Short and long field lists reject before a head projection.
    The byte length and the integer's sign are not checked. *)
@@ -565,24 +623,28 @@ let scalar_from_type (env : Locked_schema.env) (typ : Locked_core.ltyp) =
   | Locked_core.LInteger | Locked_core.LString | Locked_core.LList _ | Locked_core.LMap _ ->
       Ok (rep_of_typ env typ, None)
 
-(* Historic unwrap: the builtin faults on the wrong Data kind. Fold and
-   count rows keep this. Their failure term is the running accumulator,
-   so a kind test there would skip the bad row and can turn an evaluator
-   reject into a success. *)
+(* Historic unwrap of ledger-built Data. A fold or a count of a
+   ledger record keeps this: the failure term is the running
+   accumulator, and a kind test there can turn a malformed ledger
+   record into a success. User datum and redeemer Data do not. *)
 let decode_unchecked scope (span : Builder.span) rep scrutinee f =
   match rep with
   | RData -> f scrutinee
   | RInt -> with_prim scope span C.PUnIData [ scrutinee ] f
   | RBytes -> with_prim scope span C.PUnBData [ scrutinee ] f
 
-(* Decode a Data scrutinee to [rep]. On the boolean boundary the Data
-   kind is tested before the unwrap, so a different kind is the script
-   reject and not a builtin fault. A byte [width] is the declared length
-   of that scalar. *)
-let decode_to scope ?(mode = Bool) ?width (span : Builder.span) rep scrutinee f =
+(* Decode a Data scrutinee to [rep]. On a boolean goal, and on user
+   datum or redeemer Data in a fold, the kind is tested before the
+   unwrap. A different kind is the mode's failure: false on a boolean
+   goal, the fold accumulator on a fold or a count. Ledger-built Data
+   in a fold keeps the historic unwrap. A byte [width] is the declared
+   length of that scalar. *)
+let decode_to scope ?(mode = Bool) ?(user_data = false) ?width (span : Builder.span)
+    rep scrutinee f =
   match mode with
-  | Fold _ | Count _ -> decode_unchecked scope span rep scrutinee f
-  | Bool ->
+  | (Fold _ | Count _) when not user_data ->
+      decode_unchecked scope span rep scrutinee f
+  | Bool | Fold _ | Count _ ->
       let fail = fail_term mode span in
       let with_width bytes k =
         match width with
@@ -603,10 +665,11 @@ let decode_to scope ?(mode = Bool) ?width (span : Builder.span) rep scrutinee f 
               with_prim scope span C.PUnBData [ scrutinee ] (fun bytes ->
                   with_width bytes f))
 
-(* [Constr index] with exactly [arity] fields. On the boolean boundary
-   the Data kind is tested before [unConstrData], and the field list is
-   tested for its end before every head or tail. A mismatch is the
-   script reject. *)
+(* [Constr index] with exactly [arity] fields. On a boolean goal, and
+   on user datum or redeemer Data in a fold, the kind is tested before
+   [unConstrData], and the field list is tested for its end before
+   every head or tail. A mismatch is the mode's failure. Ledger-built
+   Data in a fold keeps the historic unwrap. *)
 let rec term_var = function
   | C.TVar name -> Some name
   | C.TLocated (_, term) -> term_var term
@@ -647,8 +710,8 @@ let constr_skips scope type_head =
   in
   (skip_kind, skip_tag, skip_arity)
 
-let decode_constr scope ?(mode = Bool) ?type_head (span : Builder.span) ~scrutinee ~index
-    ~arity k =
+let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
+    (span : Builder.span) ~scrutinee ~index ~arity k =
   let fail = fail_term mode span in
   let cache_key =
     match (mode, term_var scrutinee) with
@@ -676,7 +739,7 @@ let decode_constr scope ?(mode = Bool) ?type_head (span : Builder.span) ~scrutin
   | Some fields -> k fields
   | None ->
   match mode with
-  | Fold _ | Count _ ->
+  | (Fold _ | Count _) when not user_data ->
       with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
           with_prim scope span C.PFstPair [ pair ] (fun tag ->
               with_prim scope span C.PEq [ tag; Builder.int span index ] (fun tag_ok ->
@@ -695,7 +758,7 @@ let decode_constr scope ?(mode = Bool) ?type_head (span : Builder.span) ~scrutin
                         walk arity fields [])
                   in
                   Ok (Builder.if_ span tag_ok yes fail))))
-  | Bool ->
+  | Bool | Fold _ | Count _ ->
       let rec take n current acc =
         with_prim scope span C.PNullList [ current ] (fun is_null ->
             if n = 0 then
@@ -768,7 +831,88 @@ let literal_boundary (span : Syntax.span) ~got ~length resolution =
                  declared)
         | None, _ | Some _, Some _ -> Ok (rep, width)
 
-let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~scrutinee bound k =
+(* A Plutus closure Bool is Constr 0 [] (open) or Constr 1 [] (closed).
+   The kind test is a boolean [chooseData] and it runs before the one
+   unwrap. The other of those two tags is an ordinary miss. Any other
+   tag, a field, or a non-constructor is the script error. This is the
+   validity-reader law; other semidet patterns keep [decode_constr]. *)
+let closure_not_bool = "validity closure is not a Bool"
+
+(* The closure Bool owned by schema [cardano_plutus_v3]: [opened] is
+   index 0 and [closed] is index 1, both with no fields. The pattern's
+   type name and its indices are not this test. A user sum named
+   [closure], and [neg_inf] (index 0 of [extended] in the same schema),
+   are ordinary constructors. *)
+let library_validity_closure scope (pattern : T.pattern) =
+  match pattern with
+  | T.P_constr { ctor; index; fields = []; _ } when index = 0 || index = 1 ->
+      List.exists
+        (fun (file : Locked_schema.schema_file) ->
+          String.equal file.module_name "cardano_plutus_v3"
+          &&
+          match Locked_schema.find_constructor_in file ctor 0 with
+          | None -> false
+          | Some decl ->
+              decl.index = index && String.equal decl.type_head "closure")
+        scope.env.modules
+  | _ -> false
+
+(* [lower_endpoint] and [upper_endpoint] are the only library readers
+   whose closure miss is fatal. The flag is set by the inliner and the
+   endpoint fold, from the relation name, and only for clauses taken
+   from the imported library. *)
+let owned_endpoint_reader name =
+  String.equal name "lower_endpoint" || String.equal name "upper_endpoint"
+
+let decode_closure_endpoint scope mode (span : Builder.span) ~scrutinee ~index k =
+  let miss = fail_term mode span in
+  let malformed = Builder.error span closure_not_bool in
+  let other = if index = 0 then 1 else 0 in
+  with_prim scope span C.PChooseData
+    [
+      scrutinee;
+      Builder.bool span true;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+    ]
+    (fun is_constr ->
+      let* yes =
+        with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+            with_prim scope span C.PFstPair [ pair ] (fun tag ->
+                with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                    with_prim scope span C.PNullList [ fields ] (fun is_null ->
+                        let* classified =
+                          with_prim scope span C.PEq [ tag; Builder.int span index ]
+                            (fun this_ok ->
+                              let* matched = k () in
+                              with_prim scope span C.PEq
+                                [ tag; Builder.int span other ] (fun other_ok ->
+                                  Ok
+                                    (Builder.if_ span this_ok matched
+                                       (Builder.if_ span other_ok miss malformed))))
+                        in
+                        Ok (Builder.if_ span is_null classified malformed)))))
+      in
+      Ok (Builder.if_ span is_constr yes malformed))
+
+(* A pattern whose value is datum or redeemer Data. A field projected
+   from that value is user-chosen too, which the caller carries as
+   [user_data] on the scrutinee. *)
+let pattern_marks_user (pattern : T.pattern) =
+  match pattern with
+  | T.P_var { typ = Some (Locked_core.LNamed name); _ } ->
+      String.equal name "datum" || String.equal name "redeemer"
+  | T.P_constr { type_head; _ } ->
+      String.equal type_head "datum" || String.equal type_head "redeemer"
+  | T.P_var _ | T.P_ignore | T.P_int _ | T.P_string _ | T.P_atom _ | T.P_pkh _
+  | T.P_unresolved _ ->
+      false
+
+let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
+    ?(user_data = false) ?resolution (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
   | T.P_var { name = "_"; _ } -> k bound
@@ -790,8 +934,23 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
             | Ok pair -> Ok pair
             | Error message -> lower_error span message)
       in
-      decode_to scope ~mode ?width loc rep scrutinee (fun value ->
-          unify_var scope ~mode loc span bound name rep value k)
+      let binding_user =
+        user_data
+        ||
+        match typ with
+        | Locked_core.LNamed name ->
+            String.equal name "datum" || String.equal name "redeemer"
+        | Locked_core.LInteger | Locked_core.LString | Locked_core.LList _
+        | Locked_core.LMap _ ->
+            false
+      in
+      decode_to scope ~mode ~user_data ?width loc rep scrutinee (fun value ->
+          unify_var scope ~mode ~user_data:binding_user loc span bound name rep
+            value k)
+  | T.P_constr { index; span; _ } as pattern
+    when owned_reader && library_validity_closure scope pattern ->
+      let loc = loc_of_span span in
+      decode_closure_endpoint scope mode loc ~scrutinee ~index (fun () -> k bound)
   | T.P_constr { ctor; index; type_head; fields; span } ->
       let loc = loc_of_span span in
       (* The matched library boundary is the schema that supplied this
@@ -808,7 +967,7 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
         | Some (file, types) -> (Some file, types)
         | None -> (None, [])
       in
-      decode_constr scope ~mode ~type_head loc ~scrutinee ~index
+      decode_constr scope ~mode ~user_data ~type_head loc ~scrutinee ~index
         ~arity:(List.length fields)
         (fun field_terms ->
           let rec nest bound pairs types =
@@ -828,8 +987,9 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
                   | _ -> Ok None
                 in
                 let lower () =
-                  lower_pattern scope ~mode ?resolution field
-                    ~scrutinee:field_term bound continue
+                  lower_pattern scope ~mode ~owned_reader
+                    ~user_data:(user_data || pattern_marks_user field)
+                    ?resolution field ~scrutinee:field_term bound continue
                 in
                 match
                   match (field_ty, boundary) with
@@ -857,7 +1017,7 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
       let* rep, width =
         literal_boundary span ~got:RInt ~length:None resolution
       in
-      decode_to scope ~mode ?width loc rep scrutinee (fun decoded ->
+      decode_to scope ~mode ~user_data ?width loc rep scrutinee (fun decoded ->
           let* then_ = k bound in
           if_eq scope loc rep decoded (Builder.integer loc value) ~then_
             ~else_:(fail_term mode loc))
@@ -866,7 +1026,7 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
       let* rep, width =
         literal_boundary span ~got:RBytes ~length:(Some (String.length value)) resolution
       in
-      decode_to scope ~mode ?width loc rep scrutinee (fun decoded ->
+      decode_to scope ~mode ~user_data ?width loc rep scrutinee (fun decoded ->
           let* then_ = k bound in
           if_eq scope loc rep decoded
             (Builder.value loc (C.VByteString (Bytes.of_string value)))
@@ -884,7 +1044,7 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
           let* rep, width =
             literal_boundary span ~got:RBytes ~length:(Some (Bytes.length bytes)) resolution
           in
-          decode_to scope ~mode ?width loc rep scrutinee (fun decoded ->
+          decode_to scope ~mode ~user_data ?width loc rep scrutinee (fun decoded ->
               let* then_ = k bound in
               if_eq scope loc rep decoded
                 (Builder.value loc (C.VByteString bytes))
@@ -923,13 +1083,14 @@ let arg_term _scope (span : Builder.span) (loc : Syntax.span) bound
       | Some bytes -> Ok (RBytes, Builder.value span (C.VByteString bytes)))
 
 (* Bind-or-test an Out argument against a decoded value. *)
-let out_unify scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
-    (argument : T.call_arg) rep value k =
+let out_unify scope ?(mode = Bool) ?(user_data = false) (span : Builder.span)
+    (loc : Syntax.span) bound (argument : T.call_arg) rep value k =
   match argument with
   | T.A_var "_" ->
       let wild = fresh_src scope "wild" in
-      unify_var scope ~mode span loc bound wild rep value k
-  | T.A_var name -> unify_var scope ~mode span loc bound name rep value k
+      unify_var scope ~mode ~user_data span loc bound wild rep value k
+  | T.A_var name ->
+      unify_var scope ~mode ~user_data span loc bound name rep value k
   | T.A_int literal ->
       if rep <> RInt then
         lower_error loc "cannot lower: integer literal unified with non-integer"
@@ -978,13 +1139,13 @@ let fix_app (span : Builder.span) body =
 (* A bounded walk over a Data-encoded list. The list Data converts
    to a real list first ([unListData]); [row] sees each element decoded
    to [elem_rep] and the recurse term; the walk is false past the end. *)
-let bind_or_test_member scope (span : Builder.span) (loc : Syntax.span) bound
-    argument rep term ~fail k =
+let bind_or_test_member scope ?(user_data = false) (span : Builder.span)
+    (loc : Syntax.span) bound argument rep term ~fail k =
   match argument with
   | T.A_var "_" -> k bound
   | T.A_var name when resolve_binding bound name = None ->
       let x = fresh scope "m" in
-      let bound' = bind_name bound name (Builder.var span x) rep in
+      let bound' = bind_name ~user_data bound name (Builder.var span x) rep in
       let* rest = k bound' in
       Ok (Builder.let_ span x term rest)
   | _ ->
@@ -1059,8 +1220,9 @@ let lower_current_context scope ?(mode = Bool) (span : Builder.span) (loc : Synt
         (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
 
 (* EP-F1 M3: the `data_constr_tag` builtin reads a Constr tag. The data
-   argument is Data; the tag unifies as an integer. (The tag comes out
-   of `unConstrData` an integer already; no second decode.) *)
+   argument is Data whose kind the program did not choose; a
+   non-constructor fails the goal. The tag comes out of `unConstrData`
+   an integer already; no second decode. *)
 let lower_data_constr_tag scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span)
     bound name args (signature : Locked_core.signature) k =
   let tag_is_integer =
@@ -1076,9 +1238,10 @@ let lower_data_constr_tag scope ?(mode = Bool) (span : Builder.span) (loc : Synt
         lower_error loc
           (Printf.sprintf "cannot lower: `%s` reads a Data value" name)
       else
-        with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
-            with_prim scope span C.PFstPair [ pair ] (fun tag_term ->
-                out_unify scope ~mode span loc bound tag_arg RInt tag_term k))
+        expect_constructor scope span mode data_term (fun () ->
+            with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
+                with_prim scope span C.PFstPair [ pair ] (fun tag_term ->
+                    out_unify scope ~mode span loc bound tag_arg RInt tag_term k)))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -1137,8 +1300,12 @@ let map_lookup_args scope (span : Builder.span) (loc : Syntax.span) bound name
 
 (* EP-F1 M3: the `data_constr_field` builtin reads the field at a
    bound index off a Constr Data value, decoding it to the declared
-   value type. A non-Constr scrutinee, a negative index, or an index
-   past the last field fails closed. *)
+   value type. A non-constructor is a plain failure of the goal. A
+   negative index or an index past the last field fails the same way.
+   The selected field is user-chosen Data. A fold, a count, a sum, or
+   a negation (which counts) tests that field's kind before the unwrap.
+   The wrong kind is the mode's ordinary failure, not a builtin fault.
+   A boolean goal already tests the kind in [decode_to]. *)
 let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
     (loc : Syntax.span) bound name args
     (signature : Locked_core.signature) k =
@@ -1181,9 +1348,26 @@ let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
                       let* at_field =
                         with_prim scope span C.PHeadList [ Builder.var span rest ]
                           (fun field ->
-                            decode_to scope ~mode span val_rep field (fun value ->
-                                out_unify scope ~mode span loc bound val_arg
-                                  val_rep value k))
+                            let use value =
+                              out_unify scope ~mode span loc bound val_arg
+                                val_rep value k
+                            in
+                            match mode with
+                            | Bool -> decode_to scope ~mode span val_rep field use
+                            | Fold _ | Count _ -> (
+                                match val_rep with
+                                | RInt ->
+                                    expect_data_tag scope span mode field
+                                      data_tag_int (fun () ->
+                                        decode_unchecked scope span val_rep field
+                                          use)
+                                | RBytes ->
+                                    expect_data_tag scope span mode field
+                                      data_tag_bytes (fun () ->
+                                        decode_unchecked scope span val_rep field
+                                          use)
+                                | RData ->
+                                    decode_unchecked scope span val_rep field use))
                       in
                       let* past_field =
                         with_prim scope span C.PLt
@@ -1206,14 +1390,15 @@ let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
                 in
                 Ok (Builder.if_ span is_null fail nonempty))
           in
-          with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
-              with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                  Ok
-                    (Builder.let_ span loop
-                       (fix_app span
-                          (lambda self (lambda rest (lambda count body))))
-                       (Builder.app span (Builder.var span loop)
-                          [ fields; index_term ])))))
+          expect_constructor scope span mode data_term (fun () ->
+              with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
+                  with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                      Ok
+                        (Builder.let_ span loop
+                           (fix_app span
+                              (lambda self (lambda rest (lambda count body))))
+                           (Builder.app span (Builder.var span loop)
+                              [ fields; index_term ]))))))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -1409,7 +1594,7 @@ type inline_prefix = {
   rename : T.call_arg StringMap.t;
   renamed : T.goal list;
   suffix : (string * T.call_arg) list;
-  patterns : (T.pattern * C.term) list;
+  patterns : (T.pattern * C.term * bool) list;
   prefix : (rep * C.term * C.term) list;
   bound : bound;
 }
@@ -1480,7 +1665,7 @@ let inline_prefix scope (span : Builder.span) (loc : Syntax.span) bound
             lower_error formal_span
               (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
         | T.P_constr { ctor; span = formal_span; _ } as formal -> (
-            let* scrutinee =
+            let* scrutinee, user_data =
               match actual_entity with
               | EVar name -> (
                   match resolve_binding bound name with
@@ -1489,12 +1674,14 @@ let inline_prefix scope (span : Builder.span) (loc : Syntax.span) bound
                         (Printf.sprintf
                            "cannot lower: the `%s` pattern matches `%s`, which the caller has not bound"
                            ctor name)
-                  | Some (_rep, term) -> Ok term)
+                  | Some (_rep, term) -> Ok (term, user_data_of bound name))
               | ELit literal ->
                   let* _rep, term = term_of_literal scope span loc literal in
-                  Ok term
+                  Ok (term, false)
             in
-            Ok (subst, bound, prefix, suffix, (formal, scrutinee) :: patterns))
+            Ok
+              ( subst, bound, prefix, suffix,
+                (formal, scrutinee, user_data) :: patterns ))
         | T.P_unresolved { ctor; span = formal_span; _ } ->
             lower_error formal_span
               (Printf.sprintf

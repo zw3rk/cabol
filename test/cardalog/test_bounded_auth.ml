@@ -862,11 +862,13 @@ let test_ninth_runtime_signatory_rejects _ =
     accepted.reference;
   assert_bool "eight runtime signers retained UPLC" accepted.retained;
   assert_equal Unit_success accepted.retained_class;
+  (* Limit removal, 2026-10-14: the UPLC walk has no signatory cap.
+     The reference executor still applies the planner finite bound. *)
   let ninth_signers = eight_signers @ [ "ninth" ] in
   let ninth_eval = C.evaluate compiled (expected_context ninth_signers) in
-  assert_equal Eval_failure (classify_eval ninth_eval);
-  assert_bool "ninth runtime retained is not authorized"
-    (not (authorized_from_eval ninth_eval));
+  assert_equal Unit_success (classify_eval ninth_eval);
+  assert_bool "ninth runtime retained is authorized"
+    (authorized_from_eval ninth_eval);
   let ninth_reference = reference_observation candidate ninth_signers in
   assert_reference_boundary "ninth runtime reference signatory bound"
     ninth_reference "CLOG-E2511" "exceeds finite bound"

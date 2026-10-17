@@ -54,7 +54,9 @@ let rec expression ?(parent_precedence = 0) (value : expr) =
         ^ String.concat ", " (List.map (fun argument -> expression argument) arguments)
         ^ ")"
     | Transaction_outputs (bound, _) ->
-        "TRANSACTION OUTPUTS UP TO " ^ Z.to_string bound
+        (match bound with
+         | Some value -> "TRANSACTION OUTPUTS UP TO " ^ Z.to_string value
+         | None -> "TRANSACTION OUTPUTS")
     | Field_projection (receiver, field) ->
         expression receiver ^ "." ^ field.spelling
     | Parenthesized inner -> "(" ^ expression inner ^ ")"

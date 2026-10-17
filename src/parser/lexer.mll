@@ -216,7 +216,7 @@ rule raw_token = parse
      used by every corpus artifact). COBOL's standard indicator: `*>`
      comments out the rest of the line. Matched BEFORE the bare ['*']
      rule so only the two-character digraph is a comment — a bare
-     ['*'] after tokens stays MULTIPLY (DEF-C-10, M-C's CBL-31 row),
+     ['*'] after tokens stays MULTIPLY (DEF-C-10, M-C's CBL-53 row),
      and existing programs never lexed `*>` as anything (a ['*']
      followed immediately by ['>'] was MULTIPLY then an invalid ['>']
      token, i.e. a rejection — so this only adds accepted surface). *)

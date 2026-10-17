@@ -77,7 +77,7 @@ every `to`-fence FALSE, explicitly including the degenerate NegInf case:
 - `src/karda/value_view.ml:37-41` (header): "…is FALSE when the interval's
   upper bound is infinite … The same holds for the degenerate NegInf upper
   bound";
-- the KRD-20 REGISTER PROPOSAL (§7): "when the interval's upper bound is
+- the KRD-41 REGISTER PROPOSAL (§7): "when the interval's upper bound is
   infinite (PosInf) or degenerate (NegInf) EVERY fence … is FALSE".
 
 The code does not do this. `value_view.ml:533-545` (`ext_tag_test`) dispatches
@@ -111,7 +111,7 @@ wrong on a WO-named corner.
 Fix, either side (one is enough, but report/table/register/docs and code must
 agree): route the `neg_inf_tag` branch to the `infinite` arm when `upper`
 (one-branch change in `ext_tag_test`, making the docs true), or amend the
-report/table/mli-doc/KRD-20 text to state the NegInf-upper corner errors
+report/table/mli-doc/KRD-41 text to state the NegInf-upper corner errors
 (fail-closed) — and in both cases extend the disjunction-reachability proof
 (`test_infinite_upper_is_false_not_error` pattern) to pin whichever behavior
 is chosen.
@@ -197,7 +197,7 @@ admitted and evidenced (§6.1, with the KARD-E2001 diagnostic pinned), the
 infinite-reading design choice is argued (§6.2), the probe/repair episode is
 disclosed (§6.5) and checks out. But §3's "No new failing signature. All
 karda executables are green" is false in the merge-gate configuration
-(finding 1), and §1/§2 + the KRD-20 proposal misstate the implemented
+(finding 1), and §1/§2 + the KRD-41 proposal misstate the implemented
 NegInf-upper behavior (finding 2). Under COMMON-LAWS' honesty law these are
 inaccurate mandatory deliverables rather than a concealed capability gap —
 not REJECT-grade — but both must be fixed (code-or-text) and the report

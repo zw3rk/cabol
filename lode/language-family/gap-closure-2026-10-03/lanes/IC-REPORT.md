@@ -248,26 +248,26 @@ identity gap):** In the CBL-25 list, the bullet
 > FC06:48 … There is no user-defined FUNCTION/PROCEDURE definition …
 
 now reads "`CALL` invokes only the documented builtin spellings
-(LD-C4) **as amended by CBL-31**", and the final bullet
+(LD-C4) **as amended by CBL-51**", and the final bullet
 
 > Whole-record structural equality and arbitrary Data introspection
 > beyond the shipped intrinsic catalogue and documented `CALL`
 > spellings — treat as a gap, not a place to improvise.
 
-gains the exception "**except own-script identity, which CBL-31
+gains the exception "**except own-script identity, which CBL-51
 sanctions** (an artifact must still never invent its own script hash
 as a literal — FAM-2)."
 
 **CBL-26 (amendment):** After "… citing the CBL-25 bullet." insert:
 "*Exception:* an own-identity leg (the contract's own script
 credential/hash, role-token equality, outputs-at-own-script probes) is
-no longer a CBL-26 gap — CBL-31 expresses it on the surface. Record a
+no longer a CBL-26 gap — CBL-51 expresses it on the surface. Record a
 CBL-26 gap for identity legs only where the running purpose carries no
 own credential (CERTIFYING/VOTING/PROPOSING, where the I-C forms are
 compile-time rejects) or where *another* party's script identity is
 needed."
 
-**CBL-31 — Own-script identity comes from the context, never a
+**CBL-51 — Own-script identity comes from the context, never a
 literal.** State the running validator's own credential/hash with the
 five I-C CALL forms; never `SELECT`-deploy or hardcode the contract's
 own script hash to approximate it (FAM-2: the compiler never hashes a
@@ -297,7 +297,7 @@ label to invent an identity).
 
 - DON'T: `SELECT OWN-SCRIPT ASSIGN TO SCRIPT-HASH "ab…"` used as
   "my hash" (a deployment literal, not context identity — the exact
-  approximation CBL-31 retires); comparing hashes with
+  approximation CBL-51 retires); comparing hashes with
   `FUNCTION` string equality before validating the credential tag;
   or any of the five forms under CERTIFYING/VOTING/PROPOSING (compile
   reject: ScriptInfo carries no own credential for those purposes).

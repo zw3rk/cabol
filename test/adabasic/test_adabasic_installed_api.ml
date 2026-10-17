@@ -149,7 +149,9 @@ let baseline_interfaces =
     (* EP-ADABASIC M3: Redeemer_constr_tag joins expr_node (bindless
        SELECT CASE dispatch over the synthesized tag). Additive only;
        digest re-pinned on purpose. *)
-    ("basic_core.mli", "4b71957abb67c49dbc67c538bb66e775");
+    (* Ruling 23, 2026-10-14: Transaction_outputs.max_outputs is a
+       Z.t option. Omitted UP TO is None. Digest re-pinned. *)
+    ("basic_core.mli", "e2f28aa6fc327e3960a5ce6a5b15576f");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "89aba6cc0336bfb61dded6159311a394");
     (* DEF-I-04 regression: configured_parameters and the policy type are
@@ -177,11 +179,12 @@ let baseline_interfaces =
     (* EP-ADABASIC M5: declaration and statement gain leading/trailing
        comments; validator gains locked_header (format keeps comments
        and the locked spelling). Additive only; digest re-pinned on
-       purpose.
-       Guard-flags 2026-10-13 lane: program gains the checks field
-       (PRAGMA SUPPRESS source_directive list). Additive only; digest
-       re-pinned. *)
-    ("syntax_ast.mli", "69f337d26407f2fa82de5d4a5a3190fb");
+       purpose. *)
+    (* Guard-flags 2026-10-13 lane: program gains the checks field
+       (PRAGMA SUPPRESS source_directive list). Ruling 23, 2026-10-14:
+       Transaction_outputs carries Z.t option. Additive only; digest
+       re-pinned for the merged interface. *)
+    ("syntax_ast.mli", "0fe6b0139e43a83c69f9a0e09103b39a");
     ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
     ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
     ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");

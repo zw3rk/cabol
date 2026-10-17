@@ -13,7 +13,7 @@ this wave — the lane sanctions it for real:
 1. `MINTING CONTEXT Ctx` as the purpose-constrained context line
    (mirroring `SPENDING CONTEXT`): the context exposes the mint-view
    fields (asset name, quantity; presence/count probes where the value
-   views extend naturally per the ABA-25 arithmetic/COMPUTE forms).
+   views extend naturally per the ABA-47 arithmetic/COMPUTE forms).
 2. The minting policy leg: a policy over the minted value; identity
    from context only (FAM-2); wrong ScriptInfo shape rejects located
    (a SPENDING program under a MINTING context line, and vice versa).

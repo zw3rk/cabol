@@ -600,8 +600,8 @@ Numbering continues after ABA-24.
 
 ---
 
-**ABA-25 — Continuation output-datum reads (typed predicates in REQUIRE
-position).** An advancing arm may verify its own next state through two
+**ABA-45 — Continuation output-datum reads (typed predicates in REQUIRE
+position).** (renumbered from ABA-25 on 2026-10-14, ruling 12) An advancing arm may verify its own next state through two
 sanctioned typed predicates over the transaction outputs' inline datums:
 `CONTINUATION_DATUM_INT_AT_LEAST(Party, Tag, Arity, Field, Bound)` and
 `CONTINUATION_DATUM_BYTES_EQUAL(Party, Tag, Arity, Field, Expected)`.
@@ -638,7 +638,7 @@ index at or beyond the declared arity, or reading outputs by inventing an
 own-script identity (lane I-* surface not landed).
 
 **ABA-20 register row amendment** (row "no output/other-datum reads" in
-the ABA-20 gap table): the continuation half is retired by ABA-25 —
+the ABA-20 gap table): the continuation half is retired by ABA-45 —
 remaining honestly in the row: non-continuation arbitrary output-datum
 reads (no per-output positional addressing, no value-projection binding of
 a continuation datum to a local), other-datum reads outside the
@@ -653,7 +653,7 @@ Applied verbatim from lane T-A's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TA-REPORT.md`).
 
 Verbatim, ready to paste. Amendment to the ABA-20 table row, then a new
-rule continuing the numbering (ABA-25).
+rule continuing the numbering (ABA-46).
 
 ---
 
@@ -662,10 +662,10 @@ LD-A3 names it but fixes no spelling | Gap until spelled"):
 
 | Construct | Status | Required action |
 |---|---|---|
-| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-25); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-25 |
+| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-46); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-46 |
 
-**ABA-25 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
-pins the strictness.** The pre-lock surface exposes the validity interval's
+**ABA-46 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
+pins the strictness.** (renumbered from ABA-25 on 2026-10-14, ruling 12) The pre-lock surface exposes the validity interval's
 UPPER bound as the readable projection `Ctx.ValidityEnd` (type PosixTime),
 decidable only inside a `REQUIRE` fence against a PosixTime bound:
 `REQUIRE Ctx.ValidityEnd < t` (strict) and `REQUIRE Ctx.ValidityEnd <= t`
@@ -714,8 +714,8 @@ number after ABA-24):
 
 ---
 
-**ABA-25 — Integer arithmetic is a typed `COMPUTE` statement, never
-inline policy math; `MOD` pairs with floor `/`.** Fee/price/bond
+**ABA-47 — Integer arithmetic is a typed `COMPUTE` statement, never
+inline policy math; `MOD` pairs with floor `/`.** (renumbered from ABA-25 on 2026-10-14, ruling 12) Fee/price/bond
 arithmetic is spelled as linear typed statements whose operands are
 parameters, integer literals, previously COMPUTEd locals, or `+ - * /
 MOD` over them (gap-closure 2026-10-03 lane M-A). `/` is **floor**
@@ -756,7 +756,7 @@ arithmetic" posture):
 
 | Construct | Status | Required action |
 |---|---|---|
-| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-25; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
+| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-47; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
 
 Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries four entries numbered ABA-25: Typed value predicates in
@@ -1682,3 +1682,61 @@ spending and datum `Ctx.ValidityEnd <= Close` lane) still accepts
 `Constr 0 [I 5]` and `Constr 1 [I 5]`; an integer closure there ends in an
 evaluator fault; tags 3 and 7 reject by the error term. Ruling 16 is not
 complete for AdaBasic until that lane is strict; a follow-up lane does it.
+
+---
+
+residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10-14), lane family/closure-rest, author grok-4.7, reviewed by gpt-6.1-sol in three rounds (`lode/critical-review/cost-autoresearch/closure-rest/REVIEW.md`: REVISE, CardaLog recoverable misses and a cheaper kind check; `REVIEW-R2.md`: REVISE, scope the fatal check to the owned readers; `REVIEW-R3.md`: REVISE, remaining user-data faults), round 4 checked by the controller against the reviewer's round-3 probes, merged; applied from the lane's proposal. Worked rows run with the fixed evaluator (pluc-private `d35af1cc`).
+
+**ABA-43 — The enrolled ValidityEnd lane requires a Bool closure (extends ABA-42).** `basic_ctx_decode.with_bound_parts` stays as ABA-41 left it. This entry makes the remaining AdaBasic decoder strict: `basic_validity_end_residual.validity_end_leg`, the enrolled spending and datum lane `REQUIRE Ctx.ValidityEnd <= Close`. The closure of a finite upper bound must be constructor kind, tag 0 (open) or tag 1 (closed), and zero fields. Another tag, a field, or a value that is not a constructor is the script error term. Open stays `t - 1`. Closed stays `t`.
+
+**DO** — datum `Close` is 4999. Both accept:
+
+- Finite 4999, `Constr 1 []` (closed). Effective end 4999.
+- Finite 5000, `Constr 0 []` (open). Effective end 4999.
+
+**DON'T** — the same program rejects with the error term:
+
+- Finite 5000, `Constr 1 []` (closed). Effective end 5000, past `Close`.
+- Finite 4999 with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, `Constr 127 []`, `Constr 0 [I 5]`, `Constr 1 [I 5]`, or an integer closure. These are not a Bool. Reading a fielded constructor as open or as closed is rejected.
+
+---
+
+residual-closure follow-up, list limits (rulings 14, 21, 22 and 23 of 2026-10-14), lane family/limits, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/limits/REVIEW.md`: REVISE, five changes; `REVIEW-R2.md`: code accepted, two register-text corrections applied by the controller), merged. Renumbered at application: the lane proposed ABA-43, KRD-38 and CLG-37, which lane 10k had taken; they are ABA-44, KRD-39 and CLG-38. Worked examples: compiled with the lane's compilers and run with the fixed evaluator (pluc-private `d35af1cc`); rows in the lane's `probe-rows.tsv` (rulings 14, 21, 22), `probe-r23-rows.tsv` (ruling 23) and `probe-review-rows.tsv` / `probe-review-run.log` (the large author caps and the withdrawal walk added after review). Planning records (`karda plan`) are not evaluator verdicts.
+
+**ABA-44 — The older AdaBasic walks have no profile list cap (extends ABA-42 and ABA-43; does not withdraw ABA-41).**
+
+ABA-41.b.5 already says the general lowering has no signer limit, and that a user-declared `LIST OF ... MAX n` keeps its declared bound. That law stands. ABA-41.d recorded that the older routes, including the family contracts, still had a count limit of eight signers where they had one. This entry updates those older walks.
+
+A signatory, output, input, or minting-policy walk compiled through the shared enrolled fragment reads the whole list. Length alone never rejects. These author and type caps stay, and a longer list on those sources still rejects:
+
+- A written `TRANSACTION OUTPUTS UP TO n`. Ruling 23 (2026-10-14) makes that `UP TO` optional on a transaction-list loop. Omitted, the loop reads the whole list. Written, `n` is the author's cap and more than `n` elements rejects.
+- `LIST OF PaymentKeyHash MAX n` on the FC01 checked-signer list. That type capacity is unchanged.
+- The live interpreter's overflow when an index passes a written `UP TO` bound.
+
+Grammar of a transaction-output loop:
+
+```
+FOR EACH Name IN TRANSACTION OUTPUTS [ UP TO n ]
+```
+
+`n` is any positive integer literal. The magnitude is not narrowed to a host integer, and `ABAS-A4G-BOUND-TOO-LARGE` is not raised for a positive integer. A malformed `UP TO` keeps its located error: `ABAS-A4G-MISSING-TO` (`UP` without `TO`), `ABAS-A4G-MISSING-BOUND` (`UP TO` without an integer), `ABAS-A4G-BOUND-ZERO`, `ABAS-A4G-BOUND-NEGATIVE`, `ABAS-A4G-BOUND-INTEGER`, and `ABAS-A4G-EXTRA-ITERABLE`. A token other than `UP` after `OUTPUTS` is still `ABAS-A4G-MISSING-UP`. The counting loop `FOR i = lo TO hi UP TO n` is a different construct and is unchanged.
+
+`examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas` and `examples/adabasic/identity/recovery_vault_fc05.abas` drop the forced `UP TO 8`.
+
+The rewarding residual no longer inserts a withdrawal bound of 8. The withdrawal walk has no compiler cap. `REWARD_WITHDRAWN_PRESENT` succeeds on the first matching entry and rejects if the map is exhausted without a match. `REWARD_WITHDRAWN_AT_LEAST(n)` folds to the end; no match counts as quantity 0, so a positive threshold rejects and threshold zero accepts. Credential, purpose, payload, and quantity checks stay. A pointer key skips. A base credential that is not the reward credential still fails the credential check. This withdrawal change is separate from the four profile caps. Membership (`TRANSACTION_SIGNED_BY`) still returns when the key is found. The whole list is still well-formedness-checked when the walk is a count.
+
+**DO** — `examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas`, membership of the three authorized keys, no signatory cap. Two authorized signers accept (CPU 21918113, memory 85990). Nine signers, pair first, accept at the same cost (CPU 21918113, memory 85990): membership returns when both keys have been found. Nine, pair last, accept (CPU 42869687, memory 180224). Forty, pair first, accept (CPU 21918113, memory 85990). Forty, pair last, accept (CPU 135655229, memory 597546).
+
+**DO** — `examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas`, `VALUE_PAID_TO_AT_LEAST`, no `UP TO`. Nine outputs, the payment in output 9, accept (CPU 265993262, memory 719594).
+
+**DO** — `examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas`, `FOR EACH` with no `UP TO`, parameters baked by `adabasic contract compile --validator Claim`. Three outputs, the payment in output 2, accept (CPU 58013737, memory 203801). Nine outputs, the payment in output 9, accept (CPU 82372714, memory 260986).
+
+**DO** — the same claim source with `UP TO 12` written back. Twelve outputs, the payment in output 12, accept (CPU 104080249, memory 323926). A fresh run with twelve distinct outputs, the payment last, accepts (CPU 359467154, memory 837721). Thirteen distinct outputs, the payment in output 2, reject by check.
+
+**DO** — the same claim source with `UP TO 4611686018427387904`. It compiles. Three outputs, the payment in output 2, accept (CPU 65327606, memory 232498). `UP TO 0` is `ABAS-A4G-BOUND-ZERO`. `UP TO -1` is `ABAS-A4G-BOUND-NEGATIVE`. `UP TO Nope` is `ABAS-A4G-BOUND-INTEGER`.
+
+**DO** — rewarding withdrawals. Pointer keys precede the match, so the walk visits it. `REWARD_WITHDRAWN_PRESENT`: the match as the 8th entry accepts (CPU 34029074, memory 131616); the match as the 9th accepts (CPU 36397511, memory 141113); nine pointer keys and no match reject by check. `REWARD_WITHDRAWN_AT_LEAST(5)`: the match as the 8th accepts (CPU 35248650, memory 136953); the match as the 9th accepts (CPU 37617087, memory 146450); nine pointer keys and no match reject by check.
+
+**DO** — `examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas`. Sixty-five inputs, the authority input last, accept (CPU 177453262, memory 717176). Sixty-five minting policies, the current policy last, accept (CPU 124873102, memory 521336).
+
+**DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output payment program without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. Nine outputs on `claim.abas` with no payment to the beneficiary reject by check. Thirteen outputs on that source with `UP TO 12` written back, the payment in output 2, reject by check.

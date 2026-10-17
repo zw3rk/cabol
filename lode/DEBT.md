@@ -918,18 +918,17 @@ Decide which meaning is intended and make the two agree.
 
 ### DEBT-RC-REGISTER-COLLISIONS: five register numbers are each used by several rules
 
-**Ruled 2026-10-14: renumber by script** (fresh numbers for the colliding
-entries; the 382 citations rewritten with the tool used for PAS-23 and
-CLG-20; undecidable citations reported, not guessed). Open until that lane
-lands; it runs when the strictness batch is in, because it touches
-citations in compiler comments and tests.
+**CLOSED 2026-10-14 by user ruling 12, commit a658a4308.** The earliest
+heading of each number kept it. Thirteen later headings took the next free
+number of their prefix, each with one provenance line. The applying run
+counted 401 citations: 129 rewritten, 230 left undecidable, 42 kept.
+Undecidable citations were not guessed.
 
 `PAS-23` and `CLG-20` were renumbered on 2026-10-13 (goal item 0.6). Five
-more numbers collide in the same way and are only recorded by a controller
+more numbers collided in the same way and were recorded by a controller
 note in their register file: `CBL-31` (six entries), `ABA-25` (four),
-`KRD-20` (three), `PAS-22` (three), `KRD-21` (two); 382 citations in all,
-some in compiler source comments and tests. Also: the AdaBasic register's
-ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
+`KRD-20` (three), `PAS-22` (three), `KRD-21` (two). Also: the AdaBasic
+register's ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
 `adabasic check` (`ABAS-E2204`); the working spelling is
 `SELECT CASE Ctx.Redeemer`.
 
@@ -1030,3 +1029,15 @@ The compiler prints nothing. Fix direction: a compiler warning at the
 dropped handler, located at the clause, or an enforced PIC range when the
 handler is present (that would be a language change; ask first). Related:
 GAP-M5 in `lode/GAPS.md`.
+
+### DEBT-ADABASIC-INSTALLED-API-COLOR: installed-API tests fail when the OCaml compiler colors its messages
+
+Seen 2026-10-14 in two implementer environments (not in the controller's
+gates): 20 cases of `adabasic-installed-api` (`:2` to `:7`, `:10`, `:11`,
+`:22` to `:33`) fail. They compile a client against a private module and
+look for the compiler's exact message text (`Error: Internal path "..." is
+dangling.`); when the OCaml compiler colors its output, the name is printed
+in ANSI bold without the quotes and the text does not match. With
+`OCAML_COLOR=never` the same cases pass. Fix direction: set
+`OCAML_COLOR=never` in the test's child environment, or strip ANSI
+sequences before matching. The assertion itself stays.

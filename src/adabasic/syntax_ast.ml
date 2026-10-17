@@ -46,7 +46,8 @@ and expr_node =
   | String of string
   | Identifier of identifier
   | Call of identifier * expr list
-  | Transaction_outputs of Z.t * Syntax.span
+  | Transaction_outputs of Z.t option * Syntax.span
+      (** [None] reads every output. [Some n] is the author's cap. *)
   | Field_projection of expr * identifier
   | Parenthesized of expr
   | Unary of unary_operator * expr

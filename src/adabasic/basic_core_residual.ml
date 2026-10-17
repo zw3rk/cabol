@@ -523,44 +523,6 @@ let rec lower_boolean supply ~contains_var ~signers_var
             (lower_boolean supply ~contains_var ~signers_var right continue))
   | _ -> invalid_arg "unsupported checked Boolean residual node"
 
-let bounded_signatories supply span ~signers_var body =
-  let sp = Runtime.builder_span span in
-  let self = fresh supply "bound_self" span in
-  let xs = fresh supply "bound_xs" span in
-  let remaining = fresh supply "bound_remaining" span in
-  let null_k = fresh supply "bound_null_k" span in
-  let is_null = fresh supply "bound_is_null" span in
-  let exhausted_k = fresh supply "bound_exhausted_k" span in
-  let exhausted = fresh supply "bound_exhausted" span in
-  let tail_k = fresh supply "bound_tail_k" span in
-  let tail = fresh supply "bound_tail" span in
-  let decrement_k = fresh supply "bound_decrement_k" span in
-  let decremented = fresh supply "bound_decremented" span in
-  let walk =
-    Builder.letcont sp null_k [ is_null ]
-      (Builder.if_ sp (Builder.var sp is_null) body
-         (Builder.letcont sp exhausted_k [ exhausted ]
-            (Builder.if_ sp (Builder.var sp exhausted)
-               (Builder.error sp
-                  "AdaBasic signatory list exceeds approved MAX 8")
-               (Builder.letcont sp tail_k [ tail ]
-                  (Builder.letcont sp decrement_k [ decremented ]
-                     (Builder.app sp (Builder.var sp self)
-                        [ Builder.var sp tail; Builder.var sp decremented ])
-                     (Builder.prim sp Cabol_cps.Cps_ast.PSub
-                        [ Builder.var sp remaining; Builder.int sp 1 ]
-                        decrement_k))
-                  (Builder.prim sp Cabol_cps.Cps_ast.PTailList
-                     [ Builder.var sp xs ] tail_k)))
-            (Builder.prim sp Cabol_cps.Cps_ast.PLte
-               [ Builder.var sp remaining; Builder.int sp 0 ] exhausted_k)))
-      (Builder.prim sp Cabol_cps.Cps_ast.PNullList [ Builder.var sp xs ] null_k)
-  in
-  let loop = fresh supply "bound_loop" span in
-  Builder.let_ sp loop (fix (lambda self (lambda xs (lambda remaining walk))))
-    (Builder.app sp (Builder.var sp loop)
-       [ Builder.var sp signers_var; Builder.int sp Enrolled.bounds.max_signatories ])
-
 let exact_list supply span ~label ~from_var ~expected body =
   let sp = Runtime.builder_span span in
   let rec tails index current =
@@ -692,7 +654,7 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
   let checked =
     Builder.let_ (Runtime.builder_span require_span) contains_var
       (contains_function supply require_span)
-      (bounded_signatories supply require_span ~signers_var condition_body)
+      condition_body
   in
   let decoded =
     decode_signatories supply require_span ~context_var ~signers_var checked

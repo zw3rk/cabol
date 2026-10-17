@@ -450,12 +450,12 @@ Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (controller applies; numbering continues at the controller's discretion —
 the W1 lanes' proposals landed as KRD-20 on the integration branch, so
-this is written as KRD-21 there; renumber freely, the ID is cited
+this is written as KRD-42 there; renumber freely, the ID is cited
 nowhere else):
 
 ---
 
-**KRD-21 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
+**KRD-42 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
 fee/price/bond math as integer-width arithmetic in `require` comparisons
 over checked views (KRD-20), with the bound a literal, a name bound to
 one, an integer view, or arithmetic over those:
@@ -492,7 +492,7 @@ integer domain — a 10^32 literal or a folded 2.5e25 product refuses
 `KARD-E2704`, it does not widen the comparison's range.
 
 **Amendment to the KRD-15 preamble** (attested-operator set): the locked
-surface's sanctioned expression set now additionally includes the KRD-21
+surface's sanctioned expression set now additionally includes the KRD-42
 arithmetic operators `` * `` / `` / `` / `` mod `` over integer widths in
 require comparisons; the expressibility-gap rows KRD-15(5)/(6) as amended
 by KRD-20 are unchanged, and subtraction/addition remain unsanctioned on

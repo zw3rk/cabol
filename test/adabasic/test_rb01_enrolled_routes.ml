@@ -114,16 +114,20 @@ let check_retained ~label ~path ~expected context =
     assert_bool (label ^ " must fail in CEK, not parsing/tool setup: " ^ Bytes.to_string result.stderr)
       (contains (Bytes.to_string result.stderr) "Evaluation error: Encountered error term"))
 
-let boundaries ~check ~label ~maximum ~required ~filler ~replace base =
+let boundaries ~check ~label ~maximum ~required ~filler ~replace
+    ?(length_rejects = false) base =
   assert_bool "boundary needs at least one matching item" (required <> []);
   let fill n = List.init n filler in
   let late n = fill (n - List.length required) @ required
   and early n = required @ fill (n - List.length required) in
+  (* Limit removal, 2026-10-14: a walk with no author cap reads the whole
+     list. [length_rejects] stays for an author cap such as UP TO 8. *)
+  let past = not length_rejects in
   List.iter (fun (name, items, expected) ->
     check ~label:(label ^ "/" ^ name) ~expected (replace items base))
     ["at-bound-last", late maximum, true;
-     "over-bound-last", late (maximum + 1), false;
-     "early-success-over-bound-tail", early (maximum + 1), false;
+     "over-bound-last", late (maximum + 1), past;
+     "early-success-over-bound-tail", early (maximum + 1), past;
      "at-bound-no-match", fill maximum, false]
 
 (* Independent canonical V3 tags and payload arities, including nested data. *)
@@ -194,8 +198,10 @@ let test_retained_route_matrix _ =
       assert_bool (route ^ " incompatible source purpose is rejected")
         (changed.artifacts = None && Cabol_backend.Diagnostic.has_error changed.diagnostics);
       incr source_mutations;
-      let bound ~label ~maximum ~required ~filler ~replace base =
-        boundaries ~check ~label ~maximum ~required ~filler ~replace base;
+      let bound ~label ~maximum ~required ~filler ~replace
+          ?(length_rejects = false) base =
+        boundaries ~check ~label ~maximum ~required ~filler ~replace
+          ~length_rejects base;
         dynamic := !dynamic + 4 in
       if selected_tag = 0 then (
         let required = tx_field P.TxInfo.inputs base |> list_data in
@@ -219,6 +225,9 @@ let test_retained_route_matrix _ =
             ~filler:(fun i -> bytes (String.make 27 'x' ^ String.make 1 (Char.chr i)))
             ~replace:(fun items -> with_tx_field P.TxInfo.signatories (U.DataList items)) context) ids;
       if String.starts_with ~prefix:"FC05/" route then (
+        (* The census action-dispatch is port.abas. Its payment check is
+           VALUE_PAID_TO_AT_LEAST, which has no author output cap.
+           claim.abas also omits UP TO (ruling 23, 2026-10-14). *)
         bound ~label:"claim-outputs" ~maximum:8
           ~required:(tx_field P.TxInfo.outputs base |> list_data)
           ~filler:(fun _ -> F.data_teaching_txout ~address:(String.make 28 'x') ~lovelace:0 ())

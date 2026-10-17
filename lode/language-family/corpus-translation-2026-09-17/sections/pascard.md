@@ -688,7 +688,9 @@ full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/RP-REPORT.md
 
 ---
 
-### PAS-22 — Typed redeemer payload reads: `Context.Redeemer.Tag`, `IntField(n)`, `BytesField(n)`
+### PAS-33 — Typed redeemer payload reads: `Context.Redeemer.Tag`, `IntField(n)`, `BytesField(n)`
+
+*Renumbered from PAS-22 on 2026-10-14 (ruling 12).*
 
 **DO** — read a Constr redeemer's typed payload as **operands of existing
 predicates** through the dotted accessor family (amends PAS-13's
@@ -747,7 +749,7 @@ thresholds and comparisons between two reads remain inexpressible
 Replace the DON'T sentence "constructor payload binding
 (`Claim: begin … Redeemer.preimage … end`): the redeemer carries operands
 only through these predicate checks" with: "…the redeemer carries operands
-through these predicate checks and, since PAS-22, through typed
+through these predicate checks and, since PAS-33, through typed
 `Context.Redeemer.Tag` / `IntField(n)` / `BytesField(n)` operand reads;
 free `Redeemer.<field>` bindings remain unattested." The hash-family
 DON'T is unchanged.
@@ -965,13 +967,13 @@ Verbatim-ready amendment for
 >     in` (dossier §9.1) — only comparison `>=` is evidenced (FC03:6)~~ —
 >     **narrowed by gap-closure M-P (2026-10-03):** infix `*`, `div`,
 >     `mod` are now sanctioned at the Integer operand slots of the
->     `>=`-comparison family (PAS-22). Still closed and still recorded as
+>     `>=`-comparison family (PAS-34). Still closed and still recorded as
 >     a capability gap when hit: `+`, `-`, `and`, `or`, `xor`, `not`,
 >     `in`, any comparison other than `>=`, parenthesized grouping, and
 >     arithmetic in bytes slots, `CountUnique` thresholds,
 >     `AuthoritySpent` indices, or `const`/set-member initializers.
 
-**Add PAS-22 — Integer arithmetic in `>=` operand slots** (new sanctioned
+**Add PAS-34 — Integer arithmetic in `>=` operand slots** (renumbered from PAS-22 on 2026-10-14, ruling 12) (new sanctioned
 rule):
 
 **DO** — write fee/price/bond math inline in an Integer operand slot of
@@ -1017,9 +1019,7 @@ record the gap).
 
 Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries three entries numbered PAS-22: Value/token predicates
-(lane VP, line 558); Typed redeemer payload reads (lane RP, line
-691); Integer arithmetic in `>=` operand slots (lane M-P, line
-974). Cite them by title or lane, not by number alone.
+(lane VP, line 558); Typed redeemer payload reads (lane RP, line 691); Integer arithmetic in `>=` operand slots (lane M-P, line 976). Cite them by title or lane, not by number alone.
 
 ---
 
@@ -1589,3 +1589,55 @@ closure taken from a CBOR-decoded ledger context, where the alternative
 is unsigned. It is not a claim about every Data value.
 
 The shared walks are also used by AdaBasic, CardaLog and Karda; their registers record that result (ABA-42, CLG-36, KRD-37).
+
+---
+
+residual-closure follow-up, list limits (rulings 14, 21, 22 and 23 of 2026-10-14), lane family/limits, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/limits/REVIEW.md`: REVISE, five changes; `REVIEW-R2.md`: code accepted, two register-text corrections applied by the controller), merged. Renumbered at application: the lane proposed ABA-43, KRD-38 and CLG-37, which lane 10k had taken; they are ABA-44, KRD-39 and CLG-38. Worked examples: compiled with the lane's compilers and run with the fixed evaluator (pluc-private `d35af1cc`); rows in the lane's `probe-rows.tsv` (rulings 14, 21, 22), `probe-r23-rows.tsv` (ruling 23) and `probe-review-rows.tsv` / `probe-review-run.log` (the large author caps and the withdrawal walk added after review). Planning records (`karda plan`) are not evaluator verdicts.
+
+**PAS-32 — `bounded N` is an optional author cap on `CountUnique` (extends PAS-09 and PAS-31).**
+
+Grammar, in `src/pascard/surface_bridge.ml`:
+
+```
+CountUnique ( Context . Tx . Signatories [ bounded N ] in SetName ) >= T
+```
+
+`N` and `T` are integer literals. `SetName` is a configured `set of PaymentKeyHash max M`. The `max M` on that set type is the authorized-set capacity. It is not a cap on the signatory list.
+
+- Without `bounded`, the signatory list is read in full. A long list is not a rejection.
+- `bounded N` is the author's cap. `N` may be any positive integer. The magnitude is not narrowed to a host integer. More than `N` signers rejects by the script check.
+- `PASC-P5-E010` is raised only when `N` is less than 1, when `N` is not an integer, or when the clause is malformed. The old requirement that `N` equal 8 is withdrawn. A positive integer is not `PASC-P5-E010` because of its magnitude.
+- The family FC03 port drops the forced `bounded 8`:
+
+```
+require CountUnique(Context.Tx.Signatories in Authorizers) >= 2;
+```
+
+A program that still writes `bounded 8` (the flagship envelope, and the inline `fc03_source` in `test/pascard/test_threshold_v2.ml`) keeps that cap. A ninth signer on those sources still rejects.
+
+Ruling 23 (2026-10-14) drops the forced `bounded 8` from the two examples that still wrote it:
+
+- `examples/pascard/canonical_threshold_v2.pascard`
+- `examples/pascard/shared_signer_count.pascard`
+
+Both read the whole signatory list. Nine signers with two authorized keys last accept on each (CPU 66757597, memory 287457). Nine signers with one authorized key last reject by check on `canonical_threshold_v2.pascard`.
+
+The same law covers the other three lists on the older PasCard routes. A paid-to walk, an authority-input walk, and a minting-policy walk with no author cap read the whole list. The overflow strings that callers still pass are not emitted as a length counter.
+
+**DO** — `examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard`, no `bounded`. Two authorized signers accept (CPU 27550324, memory 115789). Nine signers with the two authorized keys first accept (CPU 47157898, memory 201623). Nine with those two keys last accept (CPU 66765472, memory 287457). Forty signers, pair first, accept (CPU 133991440, memory 581745). Forty, pair last, accept (CPU 240432556, memory 1047701).
+
+**DO** — `examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard`, `ValuePaidToAtLeast(ben, 40)`, no output cap. Nine outputs, the payment in output 9, accept (CPU 215161393, memory 535239).
+
+**DO** — `examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard`. Sixty-five inputs, the authority input last, accept (CPU 177453262, memory 717176). Sixty-five minting policies, the current policy last, accept (CPU 124873102, memory 521336).
+
+**DO** — author cap, scratch `bounded12.pascard`:
+
+```
+require CountUnique(Context.Tx.Signatories bounded 12 in Authorizers) >= 2;
+```
+
+Nine signers accept (CPU 72547318, memory 311193). Twelve signers accept (CPU 91265092, memory 392577). Thirteen signers reject by check.
+
+**DO** — the same source with `bounded 4611686018427387904`. It compiles. Two authorized signers accept (CPU 28872512, memory 121297). `bounded 0`, `bounded -1`, and `bounded wat` are `PASC-P5-E010`.
+
+**DON'T** — one authorized signer on the unbounded FC03 port rejects by check. The same one-signer context rejects by check under `bounded 12`. Thirteen signers under `bounded 12` reject by check. The nine-output claim without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. Nine signers with one authorized key last on `examples/pascard/canonical_threshold_v2.pascard` reject by check.

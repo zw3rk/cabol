@@ -336,10 +336,11 @@ type v2_predicate =
   | V2_unique_count_at_least of {
       context : binding;
       set_value : set_value;
-      runtime_bound : Z.t;
+      (* [None] reads the whole signatory list. [Some n] is the author's cap. *)
+      runtime_bound : Z.t option;
       threshold : Z.t;
       span : Surface_ast.span;
-      runtime_bound_span : Surface_ast.span;
+      runtime_bound_span : Surface_ast.span option;
       threshold_span : Surface_ast.span;
     }
   (* VP lane (gap-closure 2026-10-03): value/token predicate family. *)
@@ -627,7 +628,7 @@ let rec equal_v2_semantic a b =
                  a.context.id = b.context.id
                  && equal_set_member_values a.set_value.elements
                       b.set_value.elements
-                 && Z.equal a.runtime_bound b.runtime_bound
+                 && Option.equal Z.equal a.runtime_bound b.runtime_bound
                  && Z.equal a.threshold b.threshold
              | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->
                  a.context.id = b.context.id
@@ -735,7 +736,7 @@ and equal_v2_statement a b =
       | V2_unique_count_at_least a, V2_unique_count_at_least b ->
           a.context.id = b.context.id
           && equal_set_member_values a.set_value.elements b.set_value.elements
-          && Z.equal a.runtime_bound b.runtime_bound
+          && Option.equal Z.equal a.runtime_bound b.runtime_bound
           && Z.equal a.threshold b.threshold
       | V2_validity_datum_deadline a, V2_validity_datum_deadline b ->
           a.context.id = b.context.id

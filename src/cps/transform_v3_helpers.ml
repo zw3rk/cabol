@@ -2789,33 +2789,61 @@ let bounded_sum_input_value_at_script_lookup ctx
     decay, …).
 
     Both helpers assume the relevant bound is [Finite n]; on a
-    NegInf / PosInf chain-supplied range the underlying
-    [PUnConstrData] navigation will error at runtime ("expected
-    constructor with 1 field"). Production validators should
-    refuse anything other than Finite at the wallet/tx layer. *)
+    NegInf / PosInf chain-supplied range the extended-point navigation
+    still follows the finite shape. The closure itself is checked here:
+    only Constr 0 [] and Constr 1 [] pass. *)
+
+(* Closure of one finite bound. [closure_data] is field 1 of the Bound.
+   Constr 1 [] is closed and keeps [value_var]. Constr 0 [] is open:
+   [dir >= 0] adds one (lower bound) and [dir < 0] subtracts one (upper
+   bound). Another tag, a field, or a non-constructor is [reject]. The
+   Bool is never an arithmetic operand. *)
+let bound_closure_bool ~closure_data ~prefix ~value_var ~dir ~reject inner =
+  let pair = prefix ^ "_cl_pair" in
+  let tag = prefix ^ "_cl_tag" in
+  let fields = prefix ^ "_cl_fields" in
+  let empty = prefix ^ "_cl_empty" in
+  let is_closed = prefix ^ "_cl_closed" in
+  let is_open = prefix ^ "_cl_open" in
+  let eff = prefix ^ "_eff" in
+  let shift = if dir >= 0 then PAdd else PSub in
+  let shifted =
+    bind_primop shift [ TVar value_var; int_term 1 ] eff (inner eff)
+  in
+  let on_tag =
+    bind_primop PEq [ TVar tag; int_term 1 ] is_closed
+      (TIf
+         ( TVar is_closed,
+           inner value_var,
+           bind_primop PEq [ TVar tag; int_term 0 ] is_open
+             (TIf (TVar is_open, shifted, TError reject)) ))
+  in
+  (* Bool-producing [chooseData]: the constr branch is true and the
+     other five kinds are false. The boolean is the condition. *)
+  let kind_ok = prefix ^ "_cl_kind_ok" in
+  let branch i = Utils.mk_value (VBool (i = 0)) in
+  bind_primop PChooseData (TVar closure_data :: List.init 6 branch) kind_ok
+    (TIf
+       ( TVar kind_ok,
+         bind_primop PUnConstrData [ TVar closure_data ] pair
+           (bind_primop PFstPair [ TVar pair ] tag
+              (bind_primop PSndPair [ TVar pair ] fields
+                 (bind_primop PNullList [ TVar fields ] empty
+                    (TIf (TVar empty, on_tag, TError reject))))),
+         TError reject ))
 
 (* Effective inclusive endpoint of a Bound (Plutus inclusiveLowerBound /
    inclusiveUpperBound arithmetic), in well-typed CPS. Field 1 of the
-   Bound's field list is Data Bool (Constr 1 [] = True / closed,
-   Constr 0 [] = False / strict); [inner] receives the effective-
-   endpoint variable: the raw value when CLOSED, value ± 1 when STRICT
-   ([dir = 1] for a lower bound, [dir = -1] for an upper one). The
-   strict/closed test is a Bool consumed by TIf — never an arithmetic
-   operand (addInteger on a Bool is ill-typed UPLC). *)
+   Bound's field list is the closure Bool. [inner] receives the
+   effective endpoint: the raw value when closed, value ± 1 when open. *)
 let bound_effective_endpoint ~bound_fields ~prefix ~value_var ~dir inner =
-  let strict = prefix ^ "_cl_strict" in
-  let eff = prefix ^ "_eff" in
-  let shift = if dir >= 0 then PAdd else PSub in
-  bind_primop PTailList [TVar bound_fields] (prefix ^ "_cl_tail") (
-    bind_primop PHeadList [TVar (prefix ^ "_cl_tail")] (prefix ^ "_cl_data") (
-      bind_primop PUnConstrData [TVar (prefix ^ "_cl_data")] (prefix ^ "_cl_pair") (
-        bind_primop PFstPair [TVar (prefix ^ "_cl_pair")] (prefix ^ "_cl_tag") (
-          bind_primop PEq [TVar (prefix ^ "_cl_tag"); mk_value (VInt 0)]
-            strict
-            (TIf (TVar strict,
-              bind_primop shift [TVar value_var; mk_value (VInt 1)]
-                eff (inner eff),
-              inner value_var))))))
+  let closure_data = prefix ^ "_cl_data" in
+  bind_primop PTailList [ TVar bound_fields ] (prefix ^ "_cl_tail")
+    (bind_primop PHeadList
+       [ TVar (prefix ^ "_cl_tail") ]
+       closure_data
+       (bound_closure_bool ~closure_data ~prefix ~value_var ~dir
+          ~reject:"validity closure is not a Bool" inner))
 
 let valid_from_lookup ctx =  (* DEF-B-09: freshen the internal vf_* binders. *)
   let vf_ctx_fields = fresh_var "vf_ctx_fields" in

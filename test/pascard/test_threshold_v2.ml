@@ -357,7 +357,7 @@ let test_roundtrip_and_typed_shape _ =
   match value.typed.P.body with
   | [ P.V2_require (P.V2_unique_count_at_least p, _); P.V2_accept _ ] ->
       assert_equal 3 (List.length p.set_value.P.elements);
-      assert_equal (Z.of_int 8) p.runtime_bound;
+      assert_equal (Some (Z.of_int 8)) p.runtime_bound;
       assert_equal (Z.of_int 2) p.threshold
   | _ -> assert_failure "unexpected FC03 typed shape"
 
@@ -469,6 +469,32 @@ let test_fc03_runtime_differentials _ =
   assert_eval "configured duplicates retain two members" "accept" duplicate_arts
     (data ["a1"; "a2"])
 
+let test_fc03_author_bound_twelve _ =
+  (* Limit removal, 2026-10-14: bounded N is the author's cap. N = 12
+     accepts 9 signers and rejects 13. One authorized signer still rejects. *)
+  let source =
+    source_with ~needle:"bounded 8" ~replacement:"bounded 12" fc03_source
+  in
+  let arts = artifact "FC03 bounded 12"
+      (V2.compile_source ~filename:"fc03-bound-12.pascard" source) in
+  let signers n = "a1" :: "a2" :: List.init (n - 2) (fun i -> "x" ^ string_of_int i) in
+  assert_eval "bounded 12 accepts 9 signers" "accept" arts (data (signers 9));
+  assert_eval "bounded 12 rejects 13 signers" "reject" arts (data (signers 13));
+  assert_eval "bounded 12 one authorized rejects" "reject" arts (data ["a1"])
+
+let test_fc03_author_bound_above_host_int _ =
+  (* 2^62 does not fit a host int. It is still an author cap: the source
+     compiles, and a short accepting context accepts. *)
+  let huge = "4611686018427387904" in
+  let source =
+    source_with ~needle:"bounded 8" ~replacement:("bounded " ^ huge) fc03_source
+  in
+  let arts = artifact "FC03 bounded above host int"
+      (V2.compile_source ~filename:"fc03-bound-huge.pascard" source) in
+  assert_eval "huge cap accepts two authorized signers" "accept" arts
+    (data ["a1"; "a2"]);
+  assert_eval "huge cap one authorized rejects" "reject" arts (data ["a1"])
+
 let test_fc03_source_map _ =
   let arts = artifact "FC03 map" (V2.compile_source
       ~filename:"maps/canonical_threshold_v2.pascard"
@@ -488,7 +514,10 @@ let test_fc03_source_map _ =
       let clause_span, threshold_span, runtime_span =
         match value.surface.S.body with
         | [ S.V2_require { requirement = S.V2_unique_count_at_least p; span };
-            S.V2_accept _ ] -> span, p.threshold_span, p.runtime_bound_span
+            S.V2_accept _ ] -> (
+            match p.runtime_bound_span with
+            | Some runtime_span -> span, p.threshold_span, runtime_span
+            | None -> assert_failure "FC03 source map: missing author cap span")
         | _ -> assert_failure "FC03 source map: wrong surface shape"
       in
       let check stable span =
@@ -553,13 +582,14 @@ let test_fc01_runtime_differentials _ =
   let eight_outputs = List.init 8 (fun i -> ("ben", i + 5)) in
   assert_eval "FC01 eight outputs at traversal boundary" "accept" arts
     (data ~outputs:eight_outputs ["ben"]);
-  assert_eval "canonical FC01 ninth output exceeds sealed bound" "reject" arts
+  (* Limit removal, 2026-10-14: the paid walk reads the whole output list. *)
+  assert_eval "canonical FC01 ninth output accepts" "accept" arts
     (data ~outputs:(eight_outputs @ [("ben", 5)]) ["ben"]);
   let early_payment = ("ben", 40) :: List.init 7 (fun i -> ("other", i + 1)) in
   assert_eval "canonical FC01 early payment with eight outputs" "accept" arts
     (data ~outputs:early_payment ["ben"]);
-  assert_eval "canonical FC01 early payment cannot hide an unrelated ninth output"
-    "reject" arts (data ~outputs:(early_payment @ [("other", 8)]) ["ben"]);
+  assert_eval "canonical FC01 early payment with an unrelated ninth output"
+    "accept" arts (data ~outputs:(early_payment @ [("other", 8)]) ["ben"]);
   let malformed_signatories = malformed_fc01_field 8 (U.DataList [U.I Z.zero]) in
   assert_eval "FC01 malformed signatory projection" "reject" arts malformed_signatories;
   let malformed_validity = malformed_fc01_field 7 (U.B (Bytes.of_string "bad-range")) in
@@ -696,7 +726,7 @@ let test_negative_diagnostics _ =
        source_with ~needle:"bounded 8" ~replacement:"bounded 0" fc03_source);
       ("runtime bound negative", ["PASC-P5-E010"],
        source_with ~needle:"bounded 8" ~replacement:"bounded -1" fc03_source);
-      (* Positive authored bounds parse; the canonical compiler requires 8. *)
+      (* Positive authored bounds parse. N >= 1 is an author cap, not a profile. *)
       ("malformed requirement", ["PASC-P5-E010"],
        source_with ~needle:") >= 2" ~replacement:">= 2" fc03_source);
       ("trailing syntax", ["PASC-P5-E010"], fc03_source ^ " trailing");
@@ -720,30 +750,16 @@ let test_negative_diagnostics _ =
   ignore (parsed ~filename:"canonical-runtime-bound-eight.pascard" fc03_source);
   ignore (artifact "canonical-runtime-bound-eight"
     (V2.compile_source ~filename:"canonical-runtime-bound-eight.pascard" fc03_source));
-  let source = source_with ~needle:"bounded 8" ~replacement:"bounded 9" fc03_source in
-  let filename = "runtime-bound-nine-is-language.pascard" in
-  ignore (parsed ~filename source);
-  List.iter
-    (fun (expected_filename, outcome) ->
-      assert_equal ~msg:"canonical bounded9 has no artifact" None
-        outcome.Cabol_backend.Compile.artifacts;
-      let errors = List.filter
-          (fun (d : Cabol_backend.Diagnostic.t) -> d.severity = Error)
-          outcome.diagnostics in
-      match errors with
-      | [ diagnostic ] ->
-          assert_equal "PASC-P5-E010" diagnostic.code;
-          assert_equal "runtime signatory bound must equal the enrolled bound 8"
-            diagnostic.message;
-          (match diagnostic.primary with
-          | None -> assert_failure "canonical bounded9 needs an exact source span"
-          | Some loc ->
-              assert_equal expected_filename loc.filename;
-              assert_equal (6, 54, 6, 55)
-                (loc.line_start, loc.col_start, loc.line_end, loc.col_end))
-      | _ -> assert_failure "canonical bounded9 needs exactly one owned error")
-    [ filename, V2.compile_source ~filename source;
-      "<input>", Cabol_pascard.Pascard.compile_source source ]
+  (* bounded 9 is an author cap. It compiles. List length is not a profile. *)
+  author_bound_ok ~label:"runtime-bound-nine-is-author-cap" ~needle:"bounded 8"
+    ~replacement:"bounded 9";
+  let unbound =
+    source_with ~needle:" bounded 8" ~replacement:"" fc03_source
+  in
+  ignore (parsed ~filename:"runtime-bound-omitted.pascard" unbound);
+  ignore
+    (artifact "runtime-bound-omitted"
+       (V2.compile_source ~filename:"runtime-bound-omitted.pascard" unbound))
 
 let test_huge_integer_diagnostics _ =
   let huge = "999999999999999999999999999999999999999999999999999999999999" in
@@ -955,10 +971,15 @@ let test_v2_size_and_cost_envelopes _ =
      strict (<) limit is measured + 1, with no rounding or unmeasured growth
      allowance. Existing CPU/memory limits still fit and remain unchanged.
      T1 name-sensitive FC05 datum fields grew the printed map to 42024; bump
-     only the map cap just above that measurement. *)
+     only the map cap just above that measurement.
+     Limit removal, 2026-10-14: the paid walk reads the whole output list.
+     Measured pretty 226,981, compact 103,323, map 39,372, flat 1,782,
+     double-CBOR 1,788, accept CPU 32,839,661, memory 130,075. Strict
+     size bounds are the measured value plus one. CPU and memory caps
+     still fit and stay. *)
   check Envelope.Fc01 fc01_source "FC01-v2"
-    { pretty = 243_782; compact = 112_506; map = 42_040; flat = 1_889;
-      double_cbor = 1_895; cpu = 34_000_000; memory = 135_000 }
+    { pretty = 226_982; compact = 103_324; map = 39_373; flat = 1_783;
+      double_cbor = 1_789; cpu = 34_000_000; memory = 135_000 }
     ~accept_data:(data ~outputs:[("ben", 40)] ["ben"])
     ~reject_data:(Fixture.to_script_context_data ~signatories:["ben"]
       ~validity_lower:999 ~output_addrs:[("ben", 40)]
@@ -1121,6 +1142,34 @@ let test_defect_r1_compile_source_flag_position _ =
       assert_equal ~msg:"public profile --source still routed" 0
         (result_exit_code public))
 
+let test_example_sources_read_nine_signers _ =
+  (* Ruling 23, 2026-10-14: the two product examples omit bounded.
+     Nine signers accept when the two authorized keys are last.
+     One authorized key still rejects. The inline fc03_source keeps
+     bounded 8 and still rejects a ninth signer. *)
+  let root = v2_project_root () in
+  let nine_two =
+    List.init 7 (fun index -> "x" ^ string_of_int index) @ [ "a1"; "a2" ]
+  in
+  let nine_one =
+    List.init 8 (fun index -> "x" ^ string_of_int index) @ [ "a1" ]
+  in
+  List.iter
+    (fun relative ->
+       let path = Filename.concat root relative in
+       let source = read_text path in
+       assert_bool (relative ^ " drops bounded")
+         (not (contains_substring source "bounded"));
+       let arts =
+         artifact relative (V2.compile_source ~filename:relative source)
+       in
+       assert_eval (relative ^ " nine signers, two authorized last") "accept"
+         arts (data nine_two);
+       assert_eval (relative ^ " nine signers, one authorized") "reject" arts
+         (data nine_one))
+    [ "examples/pascard/canonical_threshold_v2.pascard";
+      "examples/pascard/shared_signer_count.pascard" ]
+
 let () =
   run_test_tt_main
     ("threshold-v2" >:::
@@ -1129,6 +1178,9 @@ let () =
        "structural located v2 parser" >:: test_v2_parser_is_structural_and_located;
        "configured and runtime duplicates" >:: test_configured_and_runtime_duplicates;
        "FC03 bound and unauthorized" >:: test_fc03_bound_and_unauthorized;
+       "FC03 author bound 12" >:: test_fc03_author_bound_twelve;
+       "FC03 author bound above host int" >:: test_fc03_author_bound_above_host_int;
+       "example sources read nine signers" >:: test_example_sources_read_nine_signers;
        "FC03 runtime differentials" >:: test_fc03_runtime_differentials;
        "FC03 source map" >:: test_fc03_source_map;
        "FC01 public/direct parity" >:: test_fc01_and_public_direct_parity;

@@ -161,8 +161,16 @@ let test_claim_parameter_truth _ =
 let test_claim_uplc_identity _ =
   let filename = claim_path in
   let artifacts = compile_public ~filename (read_file filename) in
-  assert_uplc_identity "claim" artifacts "80aebd2e3f9caed1cbe19e8dab6e09b2"
-    "69cb7ab775909f23d90a6821f1a6bbc8"
+  (* Limit removal, 2026-10-14: pretty identity
+     80aebd2e3f9caed1cbe19e8dab6e09b2 -> bc9441bf827b148e1742c4274333b030.
+     Compact 69cb7ab775909f23d90a6821f1a6bbc8 ->
+     d9b5695b4ef110531b9e2ca2aa755cc2.
+     Ruling 23, 2026-10-14: omitted UP TO. Pretty
+     bc9441bf827b148e1742c4274333b030 -> 9425726e6234b94686dc334c20ec5bc3.
+     Compact d9b5695b4ef110531b9e2ca2aa755cc2 ->
+     d8f0179638cb60579d6686e23cc6323e. *)
+  assert_uplc_identity "claim" artifacts "9425726e6234b94686dc334c20ec5bc3"
+    "d8f0179638cb60579d6686e23cc6323e"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -183,7 +191,7 @@ let control_source =
       "PARAMETER Deadline AS PosixTime";
       "PARAMETER MinimumPaid AS Lovelace";
       "DIM Paid AS Lovelace";
-      "FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8";
+      "FOR EACH Output IN TRANSACTION OUTPUTS";
       "  IF OUTPUT_PAID_TO(Output,  Beneficiary) THEN";
       "    SUM Output.Lovelace INTO Paid";
       "  ELSE";
@@ -229,8 +237,12 @@ let test_cancel_parameter_truth _ =
     decoded;
   assert_coordinates "cancel" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
   assert_exact_filename "adabasic_parameter_0" filename decoded;
-  assert_uplc_identity "cancel" artifacts "64a7fd32f979e1042948ba6ddad40826"
-    "0b3b3936abdf635ad0b63aa420a7d844"
+  (* Limit removal, 2026-10-14: pretty identity
+     64a7fd32f979e1042948ba6ddad40826 -> 66d58f1ae00d06d3d7cdbb84aa9b9422.
+     Compact 0b3b3936abdf635ad0b63aa420a7d844 ->
+     250a846abed2a2817d16415b663209f3. *)
+  assert_uplc_identity "cancel" artifacts "66d58f1ae00d06d3d7cdbb84aa9b9422"
+    "250a846abed2a2817d16415b663209f3"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -247,8 +259,12 @@ let test_refund_parameter_truth _ =
     decoded;
   assert_coordinates "refund" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
   assert_exact_filename "adabasic_parameter_1" filename decoded;
-  assert_uplc_identity "refund" artifacts "7f3f2a8b3ab5738b776a6c723f127376"
-    "40eb068efdfacebf630eaaa95b9ed0b8"
+  (* Limit removal, 2026-10-14: pretty identity
+     7f3f2a8b3ab5738b776a6c723f127376 -> ca8ffdddb7ecbac8d74b62582cfa5821.
+     Compact 40eb068efdfacebf630eaaa95b9ed0b8 ->
+     a944d7a146c2af1e0883468f9f7712e5. *)
+  assert_uplc_identity "refund" artifacts "ca8ffdddb7ecbac8d74b62582cfa5821"
+    "a944d7a146c2af1e0883468f9f7712e5"
 
 let suite =
   "b05-source-coordinates"

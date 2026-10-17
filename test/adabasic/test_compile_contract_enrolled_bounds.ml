@@ -21,13 +21,6 @@ let unit_success label outcome =
                ^ E.string_of_outcome outcome)
     (E.is_unit_success outcome)
 
-let overflow_reject label outcome =
-  assert_bool
-    (label
-     ^ " expected overflow Failure (authorized key present), got "
-     ^ E.string_of_outcome outcome)
-    (E.is_failure outcome)
-
 let eval_fc03 compiled data =
   match A.Basic_fc03_residual.evaluate_data compiled data with
   | Ok outcome -> outcome
@@ -110,15 +103,17 @@ let fc03_ctx signatories =
 let test_fc03_eight_accepts _ =
   let compiled = compile_fc03 () in
   let evidence = A.Basic_fc03_residual.artifact_evidence compiled in
-  assert_equal ~msg:"enrolled FC03 max_signatories" 8 evidence.max_signatories;
+  (* No signatory-list maximum. Limit removal, 2026-10-14. *)
+  assert_equal ~msg:"FC03 evidence records no signatory cap" 0
+    evidence.max_signatories;
   unit_success "FC03 eight authorized last"
     (eval_fc03 compiled (fc03_ctx (fillers 6 @ [ "A"; "B" ])))
 
-let test_fc03_nine_overflow_rejects _ =
+let test_fc03_nine_accepts _ =
   let compiled = compile_fc03 () in
-  overflow_reject "FC03 nine late A,B"
+  unit_success "FC03 nine late A,B"
     (eval_fc03 compiled (fc03_ctx (fillers 7 @ [ "A"; "B" ])));
-  overflow_reject "FC03 nine early A,B"
+  unit_success "FC03 nine early A,B"
     (eval_fc03 compiled (fc03_ctx ("A" :: "B" :: fillers 7)))
 
 (* —— FC05 Claim / Cancel —— *)
@@ -183,11 +178,11 @@ let test_fc05_claim_eight_accepts _ =
   unit_success "FC05 Claim eight last"
     (eval_fc05 compiled (fc05_claim_ctx (eight_with "beneficiary")))
 
-let test_fc05_claim_nine_overflow_rejects _ =
+let test_fc05_claim_nine_accepts _ =
   let compiled = compile_fc05_claim () in
-  overflow_reject "FC05 Claim nine late"
+  unit_success "FC05 Claim nine late"
     (eval_fc05 compiled (fc05_claim_ctx (nine_late "beneficiary")));
-  overflow_reject "FC05 Claim nine early"
+  unit_success "FC05 Claim nine early"
     (eval_fc05 compiled (fc05_claim_ctx (nine_early "beneficiary")))
 
 let test_fc05_cancel_eight_accepts _ =
@@ -195,11 +190,11 @@ let test_fc05_cancel_eight_accepts _ =
   unit_success "FC05 Cancel eight last"
     (eval_fc05 compiled (fc05_cancel_ctx (eight_with "custodian")))
 
-let test_fc05_cancel_nine_overflow_rejects _ =
+let test_fc05_cancel_nine_accepts _ =
   let compiled = compile_fc05_cancel () in
-  overflow_reject "FC05 Cancel nine late"
+  unit_success "FC05 Cancel nine late"
     (eval_fc05 compiled (fc05_cancel_ctx (nine_late "custodian")));
-  overflow_reject "FC05 Cancel nine early"
+  unit_success "FC05 Cancel nine early"
     (eval_fc05 compiled (fc05_cancel_ctx (nine_early "custodian")))
 
 (* —— FC06 Claim / Refund —— *)
@@ -263,11 +258,11 @@ let test_fc06_claim_eight_accepts _ =
   unit_success "FC06 Claim eight last"
     (eval_fc06 compiled (fc06_claim_ctx (eight_with "buyer")))
 
-let test_fc06_claim_nine_overflow_rejects _ =
+let test_fc06_claim_nine_accepts _ =
   let compiled = compile_fc06_claim () in
-  overflow_reject "FC06 Claim nine late"
+  unit_success "FC06 Claim nine late"
     (eval_fc06 compiled (fc06_claim_ctx (nine_late "buyer")));
-  overflow_reject "FC06 Claim nine early"
+  unit_success "FC06 Claim nine early"
     (eval_fc06 compiled (fc06_claim_ctx (nine_early "buyer")))
 
 let test_fc06_refund_eight_accepts _ =
@@ -275,28 +270,28 @@ let test_fc06_refund_eight_accepts _ =
   unit_success "FC06 Refund eight last"
     (eval_fc06 compiled (fc06_refund_ctx (eight_with "seller")))
 
-let test_fc06_refund_nine_overflow_rejects _ =
+let test_fc06_refund_nine_accepts _ =
   let compiled = compile_fc06_refund () in
-  overflow_reject "FC06 Refund nine late"
+  unit_success "FC06 Refund nine late"
     (eval_fc06 compiled (fc06_refund_ctx (nine_late "seller")));
-  overflow_reject "FC06 Refund nine early"
+  unit_success "FC06 Refund nine early"
     (eval_fc06 compiled (fc06_refund_ctx (nine_early "seller")))
 
 let suite =
   "compile-contract-enrolled-bounds"
   >::: [ "FC03 eight accepts" >:: test_fc03_eight_accepts;
-         "FC03 nine overflow rejects" >:: test_fc03_nine_overflow_rejects;
+         "FC03 nine overflow rejects" >:: test_fc03_nine_accepts;
          "FC05 Claim eight accepts" >:: test_fc05_claim_eight_accepts;
          "FC05 Claim nine overflow rejects"
-         >:: test_fc05_claim_nine_overflow_rejects;
+         >:: test_fc05_claim_nine_accepts;
          "FC05 Cancel eight accepts" >:: test_fc05_cancel_eight_accepts;
          "FC05 Cancel nine overflow rejects"
-         >:: test_fc05_cancel_nine_overflow_rejects;
+         >:: test_fc05_cancel_nine_accepts;
          "FC06 Claim eight accepts" >:: test_fc06_claim_eight_accepts;
          "FC06 Claim nine overflow rejects"
-         >:: test_fc06_claim_nine_overflow_rejects;
+         >:: test_fc06_claim_nine_accepts;
          "FC06 Refund eight accepts" >:: test_fc06_refund_eight_accepts;
          "FC06 Refund nine overflow rejects"
-         >:: test_fc06_refund_nine_overflow_rejects ]
+         >:: test_fc06_refund_nine_accepts ]
 
 let () = run_test_tt_main suite

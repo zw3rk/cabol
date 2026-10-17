@@ -609,8 +609,8 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DK-REPORT.md`).
 
 ---
 
-**KRD-20 — Continuation datum reads are checked `tx[...]` views, fail-closed
-and exactly-one.** DO: read the unique datum-carrying output at a party
+**KRD-40 — Continuation datum reads are checked `tx[...]` views, fail-closed
+and exactly-one.** (renumbered from KRD-20 on 2026-10-14, ruling 12) DO: read the unique datum-carrying output at a party
 credential as a checked view — ``tx[`outputs;`datum_tag_at("cred56")]`` for
 the datum's Constr tag, ``tx[`outputs;`datum_field_at("cred56"; tag; index;
 `int)]`` for a declared-typed integer field — and consume it in `require` as
@@ -635,7 +635,7 @@ field all fail the read fail-closed.
 
 **KRD-15(5) amendment** — append to row 5: *"Datum reads on outputs are no
 longer in this row: the checked datum views (`datum_tag_at` /
-`datum_field_at`, KRD-20) are sanctioned on the current route
+`datum_field_at`, KRD-40) are sanctioned on the current route
 (2026-10-03 gap-closure, lane D-K). The row keeps the remaining pre-lock
 traversal views (`where` masks, `credential'`, `int'`, `sha256'` beyond the
 checked-view set)."*
@@ -677,11 +677,11 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TK-REPORT.md`).
 Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (amends KRD-06/KRD-09/KRD-15/KRD-16; continues the v1.1 numbering with
-KRD-20 — the controller owns the file and final numbering).
+KRD-41 — the controller owns the file and final numbering).
 
 ```markdown
-**KRD-20 — Validity upper-bound view and fences (post gap-closure
-2026-10-03).** The checked-view idiom covers both validity endpoints:
+**KRD-41 — Validity upper-bound view and fences (post gap-closure
+2026-10-03).** (renumbered from KRD-20 on 2026-10-14, ruling 12) The checked-view idiom covers both validity endpoints:
 ``tx[`validity;`to]`` reads the effective *finite* upper bound in POSIX ms
 — closed ``t`` ("valid through ``t``") reads as ``t``, open ``t`` ("valid
 before ``t``") reads as ``t−1`` — the mirror of ``tx[`validity;`from]``
@@ -725,12 +725,12 @@ Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (controller applies; numbering continues at the controller's discretion —
 the W1 lanes' proposals landed as KRD-20 on the integration branch, so
-this is written as KRD-21 there; renumber freely, the ID is cited
+this is written as KRD-42 there; renumber freely, the ID is cited
 nowhere else):
 
 ---
 
-**KRD-21 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
+**KRD-42 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** (renumbered from KRD-21 on 2026-10-14, ruling 12) DO: state
 fee/price/bond math as integer-width arithmetic in `require` comparisons
 over checked views (KRD-20), with the bound a literal, a name bound to
 one, an integer view, or arithmetic over those:
@@ -767,7 +767,7 @@ integer domain — a 10^32 literal or a folded 2.5e25 product refuses
 `KARD-E2704`, it does not widen the comparison's range.
 
 **Amendment to the KRD-15 preamble** (attested-operator set): the locked
-surface's sanctioned expression set now additionally includes the KRD-21
+surface's sanctioned expression set now additionally includes the KRD-42
 arithmetic operators `` * `` / `` / `` / `` mod `` over integer widths in
 require comparisons; the expressibility-gap rows KRD-15(5)/(6) as amended
 by KRD-20 are unchanged, and subtraction/addition remain unsanctioned on
@@ -824,7 +824,7 @@ locked-form artifacts verify on the route directly):
   encoding — `KARD-E2823` located, round 2);
 - `&` `|`, and `+` on integer widths (the CU-039:88
   `(datum`waitTime)+datum`lockTime` window fence — this is the
-  q-surface's attested addition, distinct from KRD-21's canonical-route
+  q-surface's attested addition, distinct from KRD-42's canonical-route
   arithmetic law, which stays as written);
 - `1b`/`0b` atoms, the `spendingValidator[M.T; policy]` combinator
   (fixes purpose, required-Just datum presence, and the datum's Constr
@@ -1622,3 +1622,48 @@ touch its value view. On `purpose: spending` policies that use
 both fielded closures still accept. An integer closure there is
 reject/evaluator. Ruling 16 is not fully shipped for Karda. A follow-up
 lane makes that decoder strict.
+
+---
+
+residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10-14), lane family/closure-rest, author grok-4.7, reviewed by gpt-6.1-sol in three rounds (`lode/critical-review/cost-autoresearch/closure-rest/REVIEW.md`: REVISE, CardaLog recoverable misses and a cheaper kind check; `REVIEW-R2.md`: REVISE, scope the fatal check to the owned readers; `REVIEW-R3.md`: REVISE, remaining user-data faults), round 4 checked by the controller against the reviewer's round-3 probes, merged; applied from the lane's proposal. Worked rows run with the fixed evaluator (pluc-private `d35af1cc`).
+
+**KRD-38 — The validity value view requires a Bool closure (extends KRD-37).** `value_view.validity_endpoint` (`tx[`validity;`from]` and `tx[`validity;`to]` on `purpose: spending`) now requires the same Bool. A finite bound's closure is constructor kind, tag 0 or tag 1, and zero fields. Anything else is the script error `karda validity view: the tx validity interval is not a readable Plutus V3 Interval`. The infinite extended arm is unchanged: it does not read the closure. Open on `from` stays `t + 1`. Open on `to` stays `t - 1`. Closed stays `t`.
+
+**DO** — `require["too early"] tx[`validity;`from] >= start` with `start: 1000`. Both accept:
+
+- Finite 1000, `Constr 1 []` (closed). Effective start 1000.
+- Finite 999, `Constr 0 []` (open). Effective start 1000.
+
+**DO** — `require["expired"] deadline >= tx[`validity;`to]` with `deadline: 4999`. Both accept:
+
+- Finite 4999, `Constr 1 []` (closed). Effective end 4999.
+- Finite 5000, `Constr 0 []` (open). Effective end 4999.
+
+**DON'T** — both programs reject with the error term:
+
+- `from` at finite 999, `Constr 1 []` (closed). Effective start 999, too early.
+- `to` at finite 5000, `Constr 1 []` (closed). Effective end 5000, past the deadline.
+- `from` at finite 1000, and `to` at finite 4999, with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, `Constr 127 []`, `Constr 0 [I 5]`, `Constr 1 [I 5]`, or an integer closure. These are not a Bool.
+
+---
+
+residual-closure follow-up, list limits (rulings 14, 21, 22 and 23 of 2026-10-14), lane family/limits, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/limits/REVIEW.md`: REVISE, five changes; `REVIEW-R2.md`: code accepted, two register-text corrections applied by the controller), merged. Renumbered at application: the lane proposed ABA-43, KRD-38 and CLG-37, which lane 10k had taken; they are ABA-44, KRD-39 and CLG-38. Worked examples: compiled with the lane's compilers and run with the fixed evaluator (pluc-private `d35af1cc`); rows in the lane's `probe-rows.tsv` (rulings 14, 21, 22), `probe-r23-rows.tsv` (ruling 23) and `probe-review-rows.tsv` / `probe-review-run.log` (the large author caps and the withdrawal walk added after review). Planning records (`karda plan`) are not evaluator verdicts.
+
+**KRD-39 — No signer maximum means no limit (extends KRD-37 and KRD-38).**
+
+KRD-36 recorded that the older eight-signer cap stays on the narrowing boundary and on the array residual. This entry removes that profile cap from those walks. An author maximum stays a cap:
+
+- FC03 `plan.maximum` is the library author cap on `Fc03_live`. The caller passes `?maximum` to `lower_source`. `None` reads the whole signatory list. `Some n` rejects a longer list. A negative maximum is still `KARD-E2420`. `karda compile` has no `--maximum` flag.
+- `karda plan` and `karda audit-normalize` take `--maximum N` as planning configuration for the named flagship. The option records that maximum in the plan. It is not a compile flag and it is not an evaluator verdict.
+- FC01 and FC05 `output_maximum` and `signer_maximum`, when the caller supplies them.
+- The public `compile_auto` FC03 path no longer injects a maximum of 8. The family port has no maximum.
+
+**DO** — `examples/family/contracts/FC03-multisig-threshold/karda/port.karda`, no maximum. Two authorized signers accept (CPU 28482178, memory 119249). Nine, pair first, accept (CPU 48089752, memory 205083). Nine, pair last, accept (CPU 67697326, memory 290917). Forty, pair first, accept (CPU 134923294, memory 585205). Forty, pair last, accept (CPU 241364410, memory 1051161).
+
+**DO** — planning configuration on that same source: `karda plan --flagship fc03 --guard-id limits-review --maximum 8` and `karda audit-normalize` with the same options. Both exit 0 and record maximum 8. `karda compile` of that source with `--maximum 8` is rejected as an unknown flag. These are plan records, not evaluator verdicts.
+
+**DO** — `examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda`, no output maximum. Nine outputs, the payment in output 9, accept (CPU 229336060, memory 586699).
+
+**DO** — `examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda`. Sixty-five inputs, the authority input last, accept (CPU 177453262, memory 717176). Sixty-five minting policies, the current policy last, accept (CPU 124873102, memory 521336).
+
+**DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output claim without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. A caller that still passes a maximum of 8 keeps that cap: a ninth element on that plan still rejects.

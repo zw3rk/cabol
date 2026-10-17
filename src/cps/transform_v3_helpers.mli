@@ -313,6 +313,13 @@ val bounded_sum_input_value_at_script_lookup :
   hash_data_term:Cps_ast.term ->
   policy_data_term:Cps_ast.term ->
   name_data_term:Cps_ast.term -> int -> Cps_ast.term
+val bound_closure_bool :
+  closure_data:Cps_ast.var ->
+  prefix:string ->
+  value_var:Cps_ast.var ->
+  dir:int ->
+  reject:string ->
+  (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
 val bound_effective_endpoint :
   bound_fields:Cps_ast.var ->
   prefix:string ->

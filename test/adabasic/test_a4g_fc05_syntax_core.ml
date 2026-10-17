@@ -60,7 +60,7 @@ let test_parse_and_core _ =
        | _ :: { Core.node = Core.Reduce_transaction_outputs reduction; _ } :: _ ->
            assert_equal Core.Lovelace reduction.accumulator.typ;
            assert_equal Core.TxOutput reduction.output.typ;
-           assert_equal (Z.of_int 8) reduction.max_outputs;
+           assert_equal (Some (Z.of_int 8)) reduction.max_outputs;
            assert_equal 10 reduction.accumulator_use_span.start.line;
            assert_equal 30 reduction.accumulator_use_span.start.column;
            assert_equal 34 reduction.accumulator_use_span.stop.column
@@ -186,7 +186,24 @@ let assert_parse_code iterable code =
 
 let test_exact_live_diagnostics _ =
   assert_parse_code "TRANSACTION" "ABAS-A4G-MISSING-OUTPUTS";
-  assert_parse_code "TRANSACTION OUTPUTS" "ABAS-A4G-MISSING-UP";
+  (match
+     A.Syntax_parser.parse ~filename:"omitted.abas"
+       (live_source "TRANSACTION OUTPUTS" ^ "ACCEPT\n")
+   with
+   | Error error ->
+       assert_failure
+         ("omitted UP TO reads the whole list: "
+          ^ A.Syntax.error_to_string error)
+   | Ok program ->
+       let formatted = A.Syntax_format.format program in
+       assert_bool "omitted loop prints without a cap"
+         (contains formatted "TRANSACTION OUTPUTS"
+          && not (contains formatted "UP TO"));
+       match A.Syntax_parser.parse ~filename:"omitted.abas" formatted with
+       | Error error -> assert_failure (A.Syntax.error_to_string error)
+       | Ok again ->
+           assert_equal formatted (A.Syntax_format.format again));
+  assert_parse_code "TRANSACTION OUTPUTS EXTRA" "ABAS-A4G-MISSING-UP";
   assert_parse_code "TRANSACTION OUTPUTS UP" "ABAS-A4G-MISSING-TO";
   assert_parse_code "TRANSACTION OUTPUTS UP TO" "ABAS-A4G-MISSING-BOUND";
   assert_parse_code "TRANSACTION OUTPUTS UP TO 0" "ABAS-A4G-BOUND-ZERO";
@@ -199,6 +216,16 @@ let test_exact_live_diagnostics _ =
    | Error error ->
        assert_failure
          ("UP TO 9 must not be a teaching cap of 8: "
+          ^ A.Syntax.error_to_string error)
+   | Ok _ -> ());
+  (match
+     A.Syntax_parser.parse ~filename:"huge.abas"
+       ("PROGRAM P\nFOR EACH Output IN TRANSACTION OUTPUTS UP TO \
+         4611686018427387904\nREQUIRE TRUE\nNEXT Output\nACCEPT\n")
+   with
+   | Error error ->
+       assert_failure
+         ("UP TO 4611686018427387904 must parse: "
           ^ A.Syntax.error_to_string error)
    | Ok _ -> ());
   assert_parse_code "TRANSACTION OUTPUTS UP TO Nope" "ABAS-A4G-BOUND-INTEGER";

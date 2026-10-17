@@ -2769,7 +2769,7 @@ validate_statement:
   | VALIDATE TIME_RANGE IS AFTER field = IDENTIFIER
       nonempty_list(of_identifier)
     { mk_node (ValidateStmt (ValidateTimeAfter field)) $startpos $endpos }
-  (* the strict upper fence mirrors the strict lower one (CBL-31:
+  (* the strict upper fence mirrors the strict lower one (CBL-52:
      `IS BEFORE` reads the effective inclusive upper endpoint < bound,
      the vodka valid_before strictness) — same operand/qualifier
      extensions as IS AFTER *)

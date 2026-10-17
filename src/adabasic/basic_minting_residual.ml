@@ -75,12 +75,6 @@ let error_at span code message = Error (mk_error span code message)
 
 let ( let* ) = Result.bind
 
-(* Enrolled profile limit for the walked mint policy map (the lane V-A
-   bound; the inner token walk mirrors the enrolled Value walk). *)
-let max_policies = Basic_value_residual.max_policies
-
-let mint_overflow = "AdaBasic minting mint-value overflow"
-
 (* The named runtime rejects (all fail closed). *)
 let purpose_reject = "AdaBasic minting validator requires a MINTING script purpose"
 let payload_reject = "AdaBasic minting payload is missing or malformed"
@@ -270,8 +264,7 @@ let mint_at_least_leg supply span ~txinfo_fields_var ~policy_bytes_var
   list_field supply span ~label:"mint" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.mint ~field_var:mint_data
     (Basic_value_residual.value_lookup supply span ~policy_term:(v (sp_of span) policy_bytes_var)
-       ~name_term ~value_data:mint_data ~bound:max_policies
-       ~reject:mint_overflow
+       ~name_term ~value_data:mint_data
        ~found:(fun q ->
           threshold supply span ~lhs_term:bound_term ~rhs_var:q ~reject
             ~success))
@@ -289,8 +282,7 @@ let mint_present_leg supply span ~txinfo_fields_var ~policy_bytes_var
   list_field supply span ~label:"mint" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.mint ~field_var:mint_data
     (Basic_value_residual.value_lookup supply span ~policy_term:(v sp policy_bytes_var)
-       ~name_term ~value_data:mint_data ~bound:max_policies
-       ~reject:mint_overflow
+       ~name_term ~value_data:mint_data
        ~found:(fun q ->
           Builder.letcont sp positive_k [ positive ]
             (Builder.if_ sp (v sp positive) success (Builder.error sp reject))
@@ -304,11 +296,10 @@ let mint_present_leg supply span ~txinfo_fields_var ~policy_bytes_var
    either walk runs (the CPS convention: continuations are never passed as
    function arguments — the value_lookup shape):
 
-   Pass A (the policy-entry scan, bounded): walk the mint policy map
+   Pass A (the policy-entry scan): walk the whole mint policy map
    carrying (matched, seen):
      nil → seen → jump found_k[matched] (the own policy's entry was seen;
            its token map rides in matched) | jump not_found_k[]
-     remaining <= 0 → error mint_overflow
      head pair → key = UnBData (fst):
        key = own policy → seen → error count_reject (a second entry for
              one policy is a malformed Value — the GEN-5 precedent) |
@@ -332,11 +323,8 @@ let mint_count_leg supply span ~txinfo_fields_var ~policy_bytes_var
   let xs = fresh supply "mint_count_xs" span in
   let matched = fresh supply "mint_count_matched" span in
   let seen = fresh supply "mint_count_seen" span in
-  let remaining = fresh supply "mint_count_remaining" span in
   let null_k = fresh supply "mint_count_null_k" span in
   let is_nil = fresh supply "mint_count_is_null" span in
-  let overflow_k = fresh supply "mint_count_overflow_k" span in
-  let exhausted = fresh supply "mint_count_exhausted" span in
   let head_k = fresh supply "mint_count_head_k" span in
   let head = fresh supply "mint_count_head" span in
   let tail_k = fresh supply "mint_count_tail_k" span in
@@ -377,12 +365,8 @@ let mint_count_leg supply span ~txinfo_fields_var ~policy_bytes_var
   let count_entries = fresh supply "mint_count_count_entries" span in
   (* One fresh step continuation per call site. *)
   let advance matched_next seen_next =
-    let dec_k = fresh supply "mint_count_dec_k" span in
-    let decremented = fresh supply "mint_count_decremented" span in
-    Builder.letcont sp dec_k [ decremented ]
-      (Builder.app sp (C.TVar self)
-         [ v sp tail; v sp matched_next; v sp seen_next; v sp decremented ])
-      (Builder.prim sp C.PSub [ v sp remaining; i sp 1 ] dec_k)
+    Builder.app sp (C.TVar self)
+      [ v sp tail; v sp matched_next; v sp seen_next ]
   in
   (* Pass B: count the nonzero token quantities of one policy's token
      map. The fix term references only its own parameters and the
@@ -421,45 +405,40 @@ let mint_count_leg supply span ~txinfo_fields_var ~policy_bytes_var
   in
   let entry_map_data_k = fresh supply "mint_count_entry_map_data_k" span in
   let entry_map_data = fresh supply "mint_count_entry_map_data" span in
-  (* Pass A: the bounded policy-entry scan. *)
+  (* Pass A: the policy-entry scan reads the whole map. *)
   let walk_body =
     Builder.letcont sp null_k [ is_nil ]
       (Builder.if_ sp (v sp is_nil)
          (Builder.if_ sp (v sp seen)
             (Builder.cont_app sp found_k [ v sp matched ])
             (Builder.cont_app sp not_found_k []))
-         (Builder.letcont sp overflow_k [ exhausted ]
-            (Builder.if_ sp (v sp exhausted)
-               (Builder.error sp mint_overflow)
-               (Builder.letcont sp head_k [ head ]
-                  (Builder.letcont sp tail_k [ tail ]
-                     (Builder.letcont sp key_data_k [ key_data ]
-                        (Builder.letcont sp key_k [ key ]
-                           (Builder.letcont sp matches_k [ matches ]
-                              (Builder.if_ sp (v sp matches)
-                                 (Builder.if_ sp (v sp seen)
-                                    (Builder.error sp reject)
-                                    (Builder.letcont sp entry_map_data_k
-                                       [ entry_map_data ]
-                                       (Builder.let_ sp seen_true
-                                          (Builder.bool sp true)
-                                          (advance entry_map_data
-                                             seen_true))
-                                       (Builder.prim sp C.PSndPair
-                                          [ v sp head ]
-                                          entry_map_data_k)))
-                                 (advance matched seen))
-                              (Builder.prim sp C.PEqualsByteString
-                                 [ v sp policy_bytes_var; v sp key ]
-                                 matches_k))
-                           (Builder.prim sp C.PUnBData
-                              [ v sp key_data ] key_k))
-                        (Builder.prim sp C.PFstPair [ v sp head ]
-                           key_data_k))
-                     (Builder.prim sp C.PTailList [ v sp xs ] tail_k))
-                  (Builder.prim sp C.PHeadList [ v sp xs ] head_k)))
-            (Builder.prim sp C.PLte [ v sp remaining; i sp 0 ]
-               overflow_k)))
+         (Builder.letcont sp head_k [ head ]
+            (Builder.letcont sp tail_k [ tail ]
+               (Builder.letcont sp key_data_k [ key_data ]
+                  (Builder.letcont sp key_k [ key ]
+                     (Builder.letcont sp matches_k [ matches ]
+                        (Builder.if_ sp (v sp matches)
+                           (Builder.if_ sp (v sp seen)
+                              (Builder.error sp reject)
+                              (Builder.letcont sp entry_map_data_k
+                                 [ entry_map_data ]
+                                 (Builder.let_ sp seen_true
+                                    (Builder.bool sp true)
+                                    (advance entry_map_data
+                                       seen_true))
+                                 (Builder.prim sp C.PSndPair
+                                    [ v sp head ]
+                                    entry_map_data_k)))
+                           (advance matched seen))
+                        (Builder.prim sp C.PEqualsByteString
+                           [ v sp policy_bytes_var; v sp key ]
+                           matches_k))
+                     (Builder.prim sp C.PUnBData
+                        [ v sp key_data ] key_k))
+                  (Builder.prim sp C.PFstPair [ v sp head ]
+                     key_data_k))
+               (Builder.prim sp C.PTailList [ v sp xs ] tail_k))
+            (Builder.prim sp C.PHeadList [ v sp xs ] head_k)))
       (Builder.prim sp C.PNullList [ v sp xs ] null_k)
   in
   let unmap_walk =
@@ -468,11 +447,9 @@ let mint_count_leg supply span ~txinfo_fields_var ~policy_bytes_var
          (fix
             (lambda self
                (lambda xs
-                  (lambda matched
-                     (lambda seen (lambda remaining walk_body))))))
+                  (lambda matched (lambda seen walk_body)))))
          (Builder.app sp (C.TVar loop)
-            [ v sp entries; i sp 0; Builder.bool sp false;
-              i sp max_policies ]))
+            [ v sp entries; i sp 0; Builder.bool sp false ]))
       (Builder.prim sp C.PUnMapData [ v sp mint_data ] list_k)
   in
   let wiring =

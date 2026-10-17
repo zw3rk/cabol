@@ -514,11 +514,12 @@ let assert_fc07_typed_datum_purpose_and_max8 artifacts =
   let cases =
     cases
     @ [ ("MAX8 signatories", true, with_signatories eight fc07);
+        (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
         ( "MAX8 + 1 signatories / beneficiary first",
-          false,
+          true,
           with_signatories (eight @ [ "overflow" ]) fc07 );
         ( "MAX8 + 1 signatories / beneficiary last",
-          false,
+          true,
           with_signatories
             (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
             @ [ beneficiary_string ])
@@ -897,12 +898,17 @@ let test_source_mutation_changes_public_artifact _ =
          Baseline 48667f98b8a2a78e84df8a587b3fa228 ->
          e2241b335902d7b91d7570996646ca8c. Mutant
          92e728fbc258bd70c37f2f9e4d0126d6 ->
-         06ca45892ec2d17f111111b52d43f7ba. *)
+         06ca45892ec2d17f111111b52d43f7ba.
+         Limit removal, 2026-10-14: the paid walk has no output cap.
+         Baseline e2241b335902d7b91d7570996646ca8c ->
+         cbeb170d74077c1af9da14da877cd2d0. Mutant
+         06ca45892ec2d17f111111b52d43f7ba ->
+         279b99595824fcad9b5f5d029086a83e. *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "e2241b335902d7b91d7570996646ca8c"
+        ~printer:(fun s -> s) "cbeb170d74077c1af9da14da877cd2d0"
         (read baseline.fingerprint);
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "06ca45892ec2d17f111111b52d43f7ba"
+        ~printer:(fun s -> s) "279b99595824fcad9b5f5d029086a83e"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =

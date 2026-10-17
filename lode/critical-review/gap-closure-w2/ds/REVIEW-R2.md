@@ -47,7 +47,7 @@ the findings plus the report deliverable.
    (registered at :270,:272), each requiring the diagnostic to name
    `datum-schema-vesting_datum_v1` — and the pre-existing weak fallback test is
    kept unchanged. Hook suite 12/12 in my run. The three previously-false
-   claims (`src/cps/datum_schema.mli:39`, report §2 semantics table, CBL-31
+   claims (`src/cps/datum_schema.mli:39`, report §2 semantics table, CBL-55
    register text) are now true as written — no rewording was needed.
 
 2. **F2 (minor — alternate-record count): FIXED with the correct number, which

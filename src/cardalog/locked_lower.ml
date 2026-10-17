@@ -123,6 +123,7 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
           | Ok width -> Ok width
           | Error message -> lower_error loc message
         in
+        let user = argument_user_data bound list_arg in
         (match width with
         | Some n
           when checks_ledger scope || not (String.equal name "signatories_member")
@@ -142,8 +143,8 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
         | None ->
             let elem_rep = rep_of_typ scope.env elem_typ in
             walk_list scope span elem_rep list_term (fun element recurse ->
-                bind_or_test_member scope span loc bound elem_arg elem_rep element
-                  ~fail:recurse (fun bound' ->
+                bind_or_test_member scope ~user_data:user span loc bound elem_arg
+                  elem_rep element ~fail:recurse (fun bound' ->
                   let* rest = k bound' in
                   Ok (Builder.if_ span rest (true_term span) recurse))))
   | _ ->
@@ -155,7 +156,8 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
 (* A bounded walk over a Data-encoded map. The map Data converts to a
    real list of pairs first ([unMapData]); [row] sees each decoded
    key/value and the recurse term; the walk is false past the end. *)
-let walk_map scope (span : Builder.span) key_rep val_rep map_data row =
+let walk_map scope ?(user_data = false) (span : Builder.span) key_rep val_rep map_data
+    row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let pairs = fresh scope "pairs" in
@@ -173,11 +175,17 @@ let walk_map scope (span : Builder.span) key_rep val_rep map_data row =
         in
         Ok (Builder.if_ span is_null (false_term span) nonempty))
   in
-  with_prim scope span C.PUnMapData [ map_data ] (fun converted ->
-      Ok
-        (Builder.let_ span loop
-           (fix_app span (lambda self (lambda pairs body)))
-           (Builder.app span (Builder.var span loop) [ converted ])))
+  let start converted =
+    Ok
+      (Builder.let_ span loop
+         (fix_app span (lambda self (lambda pairs body)))
+         (Builder.app span (Builder.var span loop) [ converted ]))
+  in
+  let unwrap () = with_prim scope span C.PUnMapData [ map_data ] start in
+  (* A map projected from datum or redeemer Data misses on the wrong
+     kind. A ledger mint or value map keeps the bare unwrap. *)
+  if user_data then expect_data_tag scope span Bool map_data data_tag_map unwrap
+  else unwrap ()
 
 (* EP-F1 M3: the `map_member` builtin enumerates key/value pairs,
    testing the positions the caller bound. *)
@@ -193,11 +201,13 @@ let lower_map_member scope (span : Builder.span) (loc : Syntax.span) bound
       else
         let key_rep = rep_of_typ scope.env key_typ in
         let val_rep = rep_of_typ scope.env val_typ in
-        walk_map scope span key_rep val_rep map_term (fun key_term val_term recurse ->
-            bind_or_test_member scope span loc bound key_arg key_rep key_term
-              ~fail:recurse (fun bound1 ->
-              bind_or_test_member scope span loc bound1 val_arg val_rep val_term
-                ~fail:recurse (fun bound2 ->
+        let user = argument_user_data bound map_arg in
+        walk_map scope ~user_data:user span key_rep val_rep map_term
+          (fun key_term val_term recurse ->
+            bind_or_test_member scope ~user_data:user span loc bound key_arg key_rep
+              key_term ~fail:recurse (fun bound1 ->
+              bind_or_test_member scope ~user_data:user span loc bound1 val_arg
+                val_rep val_term ~fail:recurse (fun bound2 ->
                 let* rest = k bound2 in
                 Ok (Builder.if_ span rest (true_term span) recurse))))
   | _ ->
@@ -212,9 +222,14 @@ let lower_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
   let* map_term, key_rep, key_term, val_rep, val_arg =
     map_lookup_args scope span loc bound name args signature
   in
-  walk_map scope span key_rep val_rep map_term
+  let user =
+    match args with map_arg :: _ -> argument_user_data bound map_arg | [] -> false
+  in
+  walk_map scope ~user_data:user span key_rep val_rep map_term
     (fun key_value val_value recurse ->
-      let* then_ = out_unify scope span loc bound val_arg val_rep val_value k in
+      let* then_ =
+        out_unify scope ~user_data:user span loc bound val_arg val_rep val_value k
+      in
       if_eq scope span key_rep key_value key_term ~then_ ~else_:recurse)
 
 let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
@@ -425,9 +440,9 @@ let distinct_ints indexes =
 let binding_equal left right =
   match (left, right) with
   | Alias left_name, Alias right_name -> String.equal left_name right_name
-  | ( Bound { term = left_term; rep = left_rep },
-      Bound { term = right_term; rep = right_rep } ) ->
-      left_rep = right_rep && left_term = right_term
+  | ( Bound { term = left_term; rep = left_rep; user_data = left_user },
+      Bound { term = right_term; rep = right_rep; user_data = right_user } ) ->
+      left_rep = right_rep && left_term = right_term && left_user = right_user
   | Alias _, Bound _ | Bound _, Alias _ -> false
 
 let bound_equal left right = StringMap.equal binding_equal left right
@@ -443,40 +458,76 @@ let prefix_adds_binding bound (prefix : inline_prefix) =
 (* One constructor unwrap, then a tag test per alternative. A miss is
    the boolean failure, not a second unwrap. The last alternative's
    failure reaches the outer failure, so it inherits terminality; every
-   earlier alternative can fall through to the next and is not terminal. *)
-let branch_zero_ctor scope (span : Builder.span) scrutinee alts =
-  let fail = fail_term Bool span in
-  let enter () =
+   earlier alternative can fall through to the next and is not terminal.
+   [fatal] is set only for the closure Bool owned by the validity
+   readers: the kind test is a boolean [chooseData] before that unwrap,
+   the field list must be empty, and a tag outside the alternatives is
+   the script error. Any other fork, including a user sum named closure,
+   misses to false. With the ledger-context class off the closure Bool
+   is a ledger-built shape (ruling 18): its kind test, its empty-field
+   check and the unknown-tag error are dropped; the tag tests stay (they
+   select the endpoint clause) and an unknown tag misses to false. *)
+let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
+  let miss = fail_term Bool span in
+  let malformed = Builder.error span closure_not_bool in
+  let fatal = fatal && checks_ledger scope in
+  let reject = if fatal then malformed else miss in
+  let after_kind () =
     with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
         with_prim scope span C.PFstPair [ pair ] (fun tag ->
             with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                with_prim scope span C.PNullList [ fields ] (fun is_null ->
-                    let rec choose = function
-                      | [] -> Ok fail
-                      | (index, build) :: rest ->
-                          let* no = choose rest in
-                          (* The last alternative's failure reaches the
-                             outer failure, so it inherits terminality;
-                             every earlier one can fall through to the
-                             next, so the alternative's own body and the
-                             shared continuation keep their kind tests
-                             there. *)
-                          let terminal_here = rest = [] && !(scope.terminal) in
-                          with_terminal scope terminal_here (fun () ->
-                              with_prim scope span C.PEq [ tag; Builder.int span index ]
-                                (fun ok ->
-                                  let* yes = build scope () in
-                                  Ok (Builder.if_ span ok yes no)))
-                    in
-                    let* body = choose alts in
-                    Ok (Builder.if_ span is_null body fail)))))
+                let* body =
+                  let rec choose = function
+                    | [] -> Ok reject
+                    | (index, build) :: rest ->
+                        let* no = choose rest in
+                        (* The last alternative's failure reaches the
+                           outer failure, so it inherits terminality;
+                           every earlier one can fall through to the
+                           next, so the alternative's own body and the
+                           shared continuation keep their kind tests
+                           there. *)
+                        let terminal_here = rest = [] && !(scope.terminal) in
+                        with_terminal scope terminal_here (fun () ->
+                            with_prim scope span C.PEq [ tag; Builder.int span index ]
+                              (fun ok ->
+                                let* yes = build scope () in
+                                Ok (Builder.if_ span ok yes no)))
+                  in
+                  choose alts
+                in
+                (* The empty-field check is not a fault guard: it stays
+                   whenever the closure is fatal. *)
+                if fatal then
+                  with_prim scope span C.PNullList [ fields ] (fun is_null ->
+                      Ok (Builder.if_ span is_null body malformed))
+                else Ok body)))
   in
   (* The tag tests are clause selection and stay. The kind test is a
-     ledger shape check and a fault guard: either class off drops it. *)
-  if checks_ledger scope then
+     ledger shape check and a fault guard: either class off drops it.
+     The fatal kind test drops only at a terminal point, where
+     [unConstrData] follows on every path; the empty-field and
+     unknown-tag checks are not fault guards. *)
+  if fatal then
+    if !(scope.terminal) && not (checks_fault scope) then after_kind ()
+    else
+      with_prim scope span C.PChooseData
+        [
+          scrutinee;
+          Builder.bool span true;
+          Builder.bool span false;
+          Builder.bool span false;
+          Builder.bool span false;
+          Builder.bool span false;
+          Builder.bool span false;
+        ]
+        (fun is_constr ->
+          let* yes = after_kind () in
+          Ok (Builder.if_ span is_constr yes malformed))
+  else if checks_ledger scope then
     expect_data_tag scope ~fault:true span Bool scrutinee data_tag_constr (fun () ->
-        enter ())
-  else enter ()
+        after_kind ())
+  else after_kind ()
 
 let rec lower_goals scope (goals : T.goal list) bound k =
   match goals with
@@ -512,7 +563,10 @@ and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name ar
      relation has them, lowers a declared primitive, and otherwise falls
      back to the per-family arms below while the families move over. *)
   match List.assoc_opt (name, arity) scope.libraries with
-  | Some clauses -> inline_clauses scope span loc bound clauses args k
+  | Some clauses ->
+      inline_clauses scope
+        ~owned_reader:(owned_endpoint_reader name)
+        span loc bound clauses args k
   | None -> (
       match Locked_schema.find_primitive scope.env name with
       | Some builtin -> lower_primitive scope span loc bound builtin name arity args signature k
@@ -543,8 +597,8 @@ and inline_call scope (span : Builder.span) (loc : Syntax.span) bound name arity
    others do not share or a variable the first pattern no longer has,
    returns [None] so the clause-by-clause lowering runs. Disagreement
    is not a compile refusal. *)
-and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bound
-    (clauses : T.clause list) actuals k =
+and share_record_alternatives scope ?(owned_reader = false) (span : Builder.span)
+    (loc : Syntax.span) bound (clauses : T.clause list) actuals k =
   match shared_fork clauses with
   | None -> None
   | Some (_position, _) -> (
@@ -566,21 +620,23 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
             List.filter_map
               (fun (prefix : inline_prefix) ->
                 match prefix.patterns with
-                | [ (formal, scrutinee) ] ->
-                    Some (rewrite_pattern prefix.rename formal, scrutinee, prefix)
+                | [ (formal, scrutinee, user) ] ->
+                    Some
+                      (rewrite_pattern prefix.rename formal, scrutinee, user, prefix)
                 | _ -> None)
               prefixes
           in
           match rewritten with
-          | (first_pattern, scrutinee, _) :: _
+          | (first_pattern, scrutinee, _, _) :: _
             when List.length rewritten = List.length clauses
                  && List.for_all
-                      (fun (_, other, _) ->
+                      (fun (_, other, _, _) ->
                         match (term_var scrutinee, term_var other) with
                         | Some left, Some right -> String.equal left right
                         | _ -> false)
                       rewritten -> (
-              let patterns = List.map (fun (pattern, _, _) -> pattern) rewritten in
+              let patterns = List.map (fun (pattern, _, _, _) -> pattern) rewritten in
+              let user_data = List.exists (fun (_, _, user, _) -> user) rewritten in
               (* The fork and the field checks come from the substituted
                  patterns. The first clause's literals are common only
                  when [agreed_fork] says every clause has them. *)
@@ -611,12 +667,21 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                      clause_vars
               then None
               else
+                let closure_fork =
+                  owned_reader
+                  &&
+                  match pattern_at fork first_pattern with
+                  | Some pattern -> library_validity_closure scope pattern
+                  | None -> false
+                in
                 let closure_name = fresh_src scope "closure" in
                 let shared_pattern =
                   edit_shared ~vars:shared_vars ~fork ~closure:closure_name [] first_pattern
                 in
                 Some
-                  (lower_pattern scope shared_pattern ~scrutinee bound (fun bound' ->
+                  (lower_pattern scope ~owned_reader ~user_data shared_pattern
+                     ~scrutinee bound
+                     (fun bound' ->
                        match resolve_binding bound' closure_name with
                        | None ->
                            lower_error loc
@@ -677,12 +742,14 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                                   (fun names clause_prefix -> (names, clause_prefix))
                                   clause_vars prefixes)
                            in
-                           branch_zero_ctor scope span closure_term alts)))
+                           branch_zero_ctor scope span closure_term alts ~fatal:closure_fork)))
           | _ -> None))
 
-and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
-    (clauses : T.clause list) actuals k =
-  match share_record_alternatives scope span loc bound clauses actuals k with
+and inline_clauses scope ?(owned_reader = false) (span : Builder.span)
+    (loc : Syntax.span) bound (clauses : T.clause list) actuals k =
+  match
+    share_record_alternatives scope ~owned_reader span loc bound clauses actuals k
+  with
   | Some lowered -> lowered
   | None ->
   (* The fold below tries the last disjunct first, so the first clause is
@@ -697,7 +764,7 @@ and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
         let terminal_here = idx = 0 && !(scope.terminal) in
         let* disjunct =
           with_terminal scope terminal_here (fun () ->
-              inline_clause scope span loc bound clause actuals k)
+              inline_clause scope ~owned_reader span loc bound clause actuals k)
         in
         Ok (disjunct :: collected))
       (Ok []) (List.mapi (fun idx clause -> (idx, clause)) clauses)
@@ -708,17 +775,18 @@ and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
          Builder.if_ span disjunct (true_term span) otherwise)
        (false_term span) (List.rev disjuncts))
 
-and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
-    (clause : T.clause) actuals k =
+and inline_clause scope ?(owned_reader = false) (span : Builder.span)
+    (loc : Syntax.span) bound (clause : T.clause) actuals k =
   let* prefix = inline_prefix scope span loc bound clause actuals in
   let k' bound' = apply_suffix scope span loc Bool prefix.suffix k bound' in
   (* Destructure the pattern formals outside-in; the body runs with
      every pattern variable bound. *)
   let rec wrap bound = function
     | [] -> lower_goals scope prefix.renamed bound k'
-    | (formal, scrutinee) :: rest ->
-        lower_pattern scope (rewrite_pattern prefix.rename formal) ~scrutinee
-          bound (fun bound' -> wrap bound' rest)
+    | (formal, scrutinee, user) :: rest ->
+        lower_pattern scope ~owned_reader ~user_data:user
+          (rewrite_pattern prefix.rename formal) ~scrutinee bound
+          (fun bound' -> wrap bound' rest)
   in
   let* body = wrap prefix.bound prefix.patterns in
   wrap_prefix scope span Bool prefix.prefix body
@@ -828,6 +896,11 @@ let compile_program ~policy ~filename (program : T.program) =
           (List.mapi (fun idx clause -> (idx, clause)) program.T.entry_clauses)
       in
       let span = Builder.synthetic_span ~filename () in
+      (* [clauses] is reverse source order (the fold above conses).
+         fold_left nests each new clause around the accumulator, so the
+         last element is the outer test. Folding this reversed list tries
+         the source-order first clause first. A later accepting clause
+         must not hide a script error raised by an earlier clause. *)
       let body =
         List.fold_left
           (fun otherwise clause_term ->
@@ -835,7 +908,7 @@ let compile_program ~policy ~filename (program : T.program) =
               (Builder.halt span (Builder.value span C.VUnit))
               otherwise)
           (Builder.error span "rejected")
-          (List.rev clauses)
+          clauses
       in
       Ok (Builder.program ~name:program.T.module_name ~params:[ context_var ] ~body ()))
 

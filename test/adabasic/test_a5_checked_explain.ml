@@ -409,7 +409,7 @@ let test_manual_core_seam _ =
   let iterable =
     { A.Basic_core.node =
         A.Basic_core.Transaction_outputs
-          { max_outputs = Z.of_int 4; bound_span = span };
+          { max_outputs = Some (Z.of_int 4); bound_span = span };
       typ = A.Basic_core.List
                ({ A.Basic_core.name = "TransactionOutputs"; span },
                 A.Basic_core.TxOutput, Z.of_int 4);

@@ -770,11 +770,13 @@ val bounded_authorized_signer_count_at_least :
   success:fragment ->
   (fragment, error) result
 
+(** [max_signatories], when supplied, is the author cap at full integer
+    precision. Omitted, the walk reads the whole list. *)
 val bounded_authorized_signer_count_at_least_in_context :
   context:decoded_context ->
   authorized:bytes list ->
   threshold:int ->
-  ?max_signatories:int ->
+  ?max_signatories:Z.t ->
   loop_site:site ->
   membership_site:site ->
   sum_site:site ->
@@ -886,11 +888,13 @@ val bounded_value_paid_to_at_least_bound :
   success:fragment ->
   (fragment, error) result
 
+(** [max_outputs], when supplied, is the author cap at full integer
+    precision. Omitted, the walk reads the whole list. *)
 val bounded_value_paid_to_at_least_in_context :
   context:decoded_context ->
   beneficiary_credential:bytes ->
   minimum:int ->
-  ?max_outputs:int ->
+  ?max_outputs:Z.t ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->
@@ -902,11 +906,13 @@ val bounded_value_paid_to_at_least_in_context :
   success:fragment ->
   (fragment, error) result
 
+(** [max_outputs], when supplied, is the author cap at full integer
+    precision. Omitted, the walk reads the whole list. *)
 val bounded_value_paid_to_at_least_bound_in_context :
   context:decoded_context ->
   beneficiary_var:string ->
   minimum_var:string ->
-  ?max_outputs:int ->
+  ?max_outputs:Z.t ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->

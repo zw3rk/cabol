@@ -61,7 +61,7 @@ correct reading of the WO mission given the base state.
    the controller add a mechanical golden for word MOD post-merge.
 3. **minor.** `docs/CABOL - Formal Grammar Specification.md` §6 still
    reads `<term> ::= <factor> { ( * | / ) <factor> }` — no MOD. Docs
-   are outside the ACL, and the REGISTER PROPOSAL (CBL-31) documents
+   are outside the ACL, and the REGISTER PROPOSAL (CBL-53) documents
    the sanctioned surface, but the report's findings section does not
    flag the GRAMMAR-doc drift for the controller.
 4. **nit.** `mc_desugar_mod` (`src/parser/parser.mly:88-113`) evaluates

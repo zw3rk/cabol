@@ -303,12 +303,17 @@ let test_v2_fc05_retained_artifact_evidence _ =
        Strict Bool closure on the shared lower walk: re-pinned fingerprint
        75566389a6e358a0058f174e15780f45 -> 2ccc0763fb3e718361520add26b6d230,
        pretty 256,401 -> 266,970, compact 114,225 -> 115,062, map 45,709 ->
-       46,462. *)
-    { fingerprint = "2ccc0763fb3e718361520add26b6d230";
+       46,462.
+       Limit removal, 2026-10-14: the paid and signer walks have no
+       remaining-counter. Re-pinned fingerprint
+       2ccc0763fb3e718361520add26b6d230 -> ce12836d0928ce060e97797b09fa09ad,
+       pretty 266,970 -> 231,802, compact 115,062 -> 101,772, map 46,462 ->
+       40,965. *)
+    { fingerprint = "ce12836d0928ce060e97797b09fa09ad";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 266970;
-      compact_chars = 115062;
-      map_chars = 46462 }
+      pretty_chars = 231802;
+      compact_chars = 101772;
+      map_chars = 40965 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -483,11 +488,12 @@ let test_v2_fc05_retained_artifact_evidence _ =
      hash re-measured again below. S1 validation fixes (2026-08-22):
      Set dedup + fail-closed tag checks re-measured 1851 bytes, hash
      re-measured below.
-     Strict Bool closure: flat candidate 2,107 -> 2,176. *)
-  assert_equal ~printer:string_of_int 2176
+     Strict Bool closure: flat candidate 2,107 -> 2,176.
+     Limit removal, 2026-10-14: flat candidate 2,176 -> 1,920. *)
+  assert_equal ~printer:string_of_int 1920
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "97c6d4cd322cfec8a1a595c7c985cb1349e467b59e86bf0db11651462c4c38d0"
+    "d117f84b5127c283a7ead8335d2d79392e6898c56a1b202ac45b92e647a18825"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -548,26 +554,33 @@ let test_v2_fc05_retained_artifact_evidence _ =
      2026-10-14): Claim CPU 34,389,865 -> 36,194,435, memory 137,546 ->
      144,947. Cancel is unchanged. Merged with the pluc d35af1cc pin:
      Claim CPU 36,191,685 (34,387,115 + the same growth of 1,804,570),
-     memory 144,947. *)
+     memory 144,947.
+     Limit removal, 2026-10-14: Claim CPU 36,191,685 -> 33,324,937,
+     memory 144,947 -> 132,209. Cancel has no paid walk; its signer walk
+     lost the remaining-counter, so Cancel CPU 14,173,669 -> 11,992,015,
+     memory 55,386 -> 45,552. *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    36191685 claim_cpu;
+    33324937 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    144947 claim_memory;
+    132209 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    14173669 cancel_cpu;
+    11992015 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
-    55386 cancel_memory;
+    45552 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
      use strict (<). No rounding or allowance for unmeasured growth is added;
      the unchanged limits retain their existing headroom. *)
-  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 266971);
+  (* Limit removal, 2026-10-14: tight ceilings are the new measured
+     value plus one. The compact ceiling keeps its previous headroom. *)
+  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 231803);
   assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 140000);
-  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 46463);
+  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 40966);
   (* S1 rebased: Claim measured CPU 30,246,563 memory 120,140.
      Strict Bool closure with pluc d35af1cc: Claim CPU 36,191,685 memory
-     144,947. Ceilings stay the measured value plus one. *)
-  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 36191686);
-  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 144948);
+     144,947. Limit removal, 2026-10-14: Claim CPU 33,324,937 memory
+     132,209. Ceilings stay the measured value plus one. *)
+  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 33324938);
+  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 132210);
   assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 22000000);
   assert_bool "v2 FC05 Cancel memory finite ceiling" (cancel_memory < 87000)
 
@@ -740,7 +753,8 @@ let test_backend_live_evaluation_matrix _ =
   reject "underpayment" (claim [ ("beneficiary", 39) ] [ "beneficiary" ] 1000);
   reject "wrong address" (claim [ ("custodian", 40) ] [ "beneficiary" ] 1000);
   (* S1: byte-identical outputs dedup (Set semantics) — distinct rows. *)
-  reject "ninth output"
+  (* Limit removal, 2026-10-14: the paid walk reads output 9. *)
+  accept "ninth output"
     (claim (List.init 9 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
   accept "eight outputs"
     (claim (List.init 8 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
@@ -748,7 +762,7 @@ let test_backend_live_evaluation_matrix _ =
     "beneficiary" :: List.init 7 (fun i -> "claim-signer-" ^ string_of_int i)
   in
   accept "claim with eight signers" (claim [ ("beneficiary", 40) ] eight_signers 1000);
-  reject "claim with ninth signer after early beneficiary"
+  accept "claim with ninth signer after early beneficiary"
     (claim [ ("beneficiary", 40) ] (eight_signers @ [ "extra" ]) 1000);
   reject "malformed Claim-only schema"
     (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])
@@ -762,7 +776,7 @@ let test_backend_live_evaluation_matrix _ =
   in
   accept "cancel with eight signers"
     (cancel_with eight_cancel_signers [ ("other", 0) ]);
-  reject "cancel with ninth signer after early custodian"
+  accept "cancel with ninth signer after early custodian"
     (cancel_with (eight_cancel_signers @ [ "extra" ]) [ ("other", 0) ]);
   accept "cancel does not inspect nine outputs"
     (cancel_with [ "custodian" ] (List.init 9 (fun i -> ("other", i))));

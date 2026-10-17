@@ -387,6 +387,11 @@ generate-family-contract-coverage: ## Generate the C32 report and bounded docume
 check-family-contract-coverage-generated: ## Check C32 generated report and document blocks
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --check-generated
 
+.PHONY: test-register-numbers
+test-register-numbers: ## Check language-family registers have no duplicate rule numbers
+	@python3 -m unittest -q scripts/test/family/test_register_collision_renumber.py
+	@python3 scripts/test/family/check_register_numbers.py
+
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
 PROPERTY_MIDNIGHT_COUNT ?= 59

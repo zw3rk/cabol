@@ -396,8 +396,10 @@ let test_representative_evidence _ =
        DEF-B-06/B-08/B-09 CPS remediation (2026-09-27): the IN-walker
        reuse and the INSPECT scalar Data lift each add one mapped
        generated name and retire two previously retained-unemitted
-       ones: 111/110 -> 113/108. *)
-    assert_source_map_counts json ~mapped:113 ~retained:108;
+       ones: 111/110 -> 113/108.
+       Limit removal, 2026-10-14: the paid walk no longer emits the
+       output-cap counter sites. Mapped 113 -> 110. Retained 108 -> 106. *)
+    assert_source_map_counts json ~mapped:110 ~retained:106;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -415,8 +417,10 @@ let test_representative_evidence _ =
        pre-campaign base-reproduced drift — the fc03 canonical source map
        gained 3 mapped sites (81 -> 84) and 2 retained-unemitted sites
        (77 -> 79) from the 2026-09-12 compose-era changes. Re-pinned from
-       the live canonical plan output, never silently regenerated. *)
-    assert_source_map_counts json ~mapped:84 ~retained:79;
+       the live canonical plan output, never silently regenerated.
+       Limit removal, 2026-10-14: the signer walk no longer emits the
+       cap counter sites. Mapped 84 -> 81. Retained 79 -> 77. *)
+    assert_source_map_counts json ~mapped:81 ~retained:77;
     assert_unavailable_reason json
   in
   let check_fc05 json =
@@ -442,8 +446,10 @@ let test_representative_evidence _ =
        (txout/addr tag pairs, cred_script), 126/123 -> 131/128.
        T7 --flagship enrolled O=8/S=8 overflow names (paid remaining/bound
        plus claim and cancel signer-bound walks) add 21 mapped + 12
-       retained-unemitted: 131/128 -> 152/140. *)
-    assert_source_map_counts json ~mapped:152 ~retained:140;
+       retained-unemitted: 131/128 -> 152/140.
+       Limit removal, 2026-10-14: those cap counters are not emitted.
+       Mapped 152 -> 131. Retained 140 -> 128. *)
+    assert_source_map_counts json ~mapped:131 ~retained:128;
     assert_unavailable_reason json
   in
   with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));

@@ -117,7 +117,16 @@ let sum_walk sp ~list_var ~threshold ~reject_message =
         ( C.TVar "h12sum_loop",
           [ Cps_builder.var sp list_var; Cps_builder.int sp 0 ] ) )
 
-let after_txinfo_fields sp ~threshold ~max_outputs ~reject_message =
+let after_txinfo_fields sp ~threshold ~(max_outputs : int option) ~reject_message =
+  let summed =
+    sum_walk sp ~list_var:"h12_out_list" ~threshold ~reject_message
+  in
+  let walked =
+    match max_outputs with
+    | None -> summed
+    | Some max_outputs ->
+        preflight sp ~list_var:"h12_out_list" ~max_outputs ~on_ok:summed
+  in
   Canonical_value_cps.exact_list sp ~from_var:"h12ti_fields"
     ~expected:(Layout.TxInfo.treasury_donation + 1) ~reject:shape_reject
     ~prefix:"h12ti"
@@ -125,13 +134,11 @@ let after_txinfo_fields sp ~threshold ~max_outputs ~reject_message =
       if index = Layout.TxInfo.outputs then Some ("h12ti_outs_k", "h12ti_outs")
       else None)
     (Cps_builder.letcont sp "h12ti_unlist_k" [ "h12_out_list" ]
-       (preflight sp ~list_var:"h12_out_list" ~max_outputs
-          ~on_ok:
-            (sum_walk sp ~list_var:"h12_out_list" ~threshold ~reject_message))
+       walked
        (Cps_builder.prim sp C.PUnListData
           [ Cps_builder.var sp "h12ti_outs" ] "h12ti_unlist_k"))
 
-let after_spending_fields sp ~threshold ~max_outputs ~reject_message =
+let after_spending_fields sp ~threshold ~(max_outputs : int option) ~reject_message =
   Cps_builder.letcont sp "h12ti_uc_k" [ "h12ti_pair" ]
     (Cps_builder.letcont sp "h12ti_tag_k" [ "h12ti_tag" ]
        (Cps_builder.letcont sp "h12ti_tag_ok_k" [ "h12ti_tag_ok" ]
@@ -153,7 +160,7 @@ let after_spending_fields sp ~threshold ~max_outputs ~reject_message =
     (Cps_builder.prim sp C.PUnConstrData
        [ Cps_builder.var sp "h12sc_txinfo" ] "h12ti_uc_k")
 
-let after_script_info sp ~threshold ~max_outputs ~reject_message =
+let after_script_info sp ~threshold ~(max_outputs : int option) ~reject_message =
   Cps_builder.letcont sp "h12si_uc_k" [ "h12si_pair" ]
     (Cps_builder.letcont sp "h12si_tag_k" [ "h12si_tag" ]
        (Cps_builder.letcont sp "h12si_tag_ok_k" [ "h12si_tag_ok" ]
@@ -180,7 +187,7 @@ let after_script_info sp ~threshold ~max_outputs ~reject_message =
        [ Cps_builder.var sp "h12sc_si" ] "h12si_uc_k")
 
 let body (sp : Cps_builder.span) ~(reject_message : string) ~(threshold : int)
-    ~(max_outputs : int) : C.term =
+    ~(max_outputs : int option) : C.term =
   Cps_builder.letcont sp "h12sc_uc_k" [ "h12sc_pair" ]
     (Cps_builder.letcont sp "h12sc_tag_k" [ "h12sc_tag" ]
        (Cps_builder.letcont sp "h12sc_tag_ok_k" [ "h12sc_tag_ok" ]

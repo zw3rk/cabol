@@ -177,7 +177,7 @@ spot-parse invariance, ≥10-artifact record, FAIL/FAIL base comparison for
 the failing family, GAP-class "narrowed, not retired" with named
 remaining gaps (comparisons between reads, CountUnique threshold from
 read, Boolean/nested-Constr reads), and a verbatim REGISTER PROPOSAL
-(PAS-22 + PAS-13 amendment) that matches the observed surface. The one
+(PAS-33 + PAS-13 amendment) that matches the observed surface. The one
 false claim is finding 1 (the PC-03 root-run/“did not move any pinned
 CRC” note, and the cwd-sensitivity mechanism sentence it rests on). That
 is a verification-accuracy defect in a mandatory deliverable, not a

@@ -88,7 +88,7 @@ the discriminating disjunction-reachability test. Both delivered:
 - Prose/code agreement restored on every surface round-1 cited:
   module header `value_view.ml:37-45`, function comment `:455-461`,
   `typed.mli:126-137` (from-view doc explicitly names NegInf/PosInf
-  reject-on-access at :129-130), report §1/§2/§6, and the KRD-20 register
+  reject-on-access at :129-130), report §1/§2/§6, and the KRD-41 register
   proposal (§7) — whose text is unchanged and now matches the shipped code,
   so pasting it verbatim is safe.
 

@@ -652,7 +652,13 @@ let test_map_is_exact_and_structural _ =
         raw_validity_locations
   | _ -> assert_failure "source map lacks structural V3 fields"
 
-let context ?(signers = []) ?(validity_lower = 100) ~credential outputs =
+let context ?(signers = []) ?(validity_lower = 100) ?addresses ~credential
+    outputs =
+  let output_addrs =
+    match addresses with
+    | Some pairs -> pairs
+    | None -> List.map (fun amount -> (credential, amount)) outputs
+  in
   let fixture =
     Cabol_kernel.Sc_fixture.Spending
       { tx_id = "a4g-cli"; out_index = 0; redeemer_int = 0;
@@ -661,9 +667,8 @@ let context ?(signers = []) ?(validity_lower = 100) ~credential outputs =
   in
   (* S1 ABI migration: the shared paid walk decodes real Map Values. *)
   Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
-    ~output_lovelaces:outputs
-    ~output_addrs:(List.map (fun amount -> credential, amount) outputs)
-    ~signatories:signers ~validity_lower fixture
+    ~output_lovelaces:outputs ~output_addrs ~signatories:signers
+    ~validity_lower fixture
 
 let replace_nth index replacement values =
   List.mapi (fun current value -> if current = index then replacement else value) values
@@ -701,8 +706,10 @@ let test_direct_runtime_matrix_without_recompile _ =
   let cancel_output = fresh_output () in
   let beneficiary_key = Bytes.to_string beneficiary in
   let custodian_key = Bytes.to_string custodian in
-  let claim_context ?(signers = [beneficiary_key]) ?(validity_lower = 100) outputs =
-    context ~credential:beneficiary_key ~signers ~validity_lower outputs
+  let claim_context ?(signers = [beneficiary_key]) ?(validity_lower = 100)
+      ?addresses outputs =
+    context ~credential:beneficiary_key ~signers ~validity_lower ?addresses
+      outputs
   in
   let cancel_context ?(signers = [custodian_key]) () =
     context ~credential:custodian_key ~signers []
@@ -736,8 +743,23 @@ let test_direct_runtime_matrix_without_recompile _ =
       let malformed = U.Constr (Z.zero, [U.B (Bytes.of_string "malformed")]) in
       assert_bool "Claim malformed row rejects"
         (not (accepted claim (malformed_rows (claim_context []) [malformed])));
-      assert_bool "Claim M+1 rejects"
-        (not (accepted claim (claim_context (List.init 9 (fun _ -> 10)))));
+      (* Ruling 23, 2026-10-14: claim.abas omits UP TO, so output 9 is
+         read. The first eight pay a different key with distinct amounts.
+         A walk that stopped at eight would miss the payment, and identical
+         rows would collapse under the paid-to Set. *)
+      let other = String.make 28 '\001' in
+      let ninth_paid =
+        List.init 9 (fun index ->
+            if index = 8 then (beneficiary_key, 10) else (other, index + 1))
+      in
+      assert_bool "Claim ninth output is read"
+        (accepted claim
+           (claim_context ~addresses:ninth_paid (List.map snd ninth_paid)));
+      let unpaid = List.init 9 (fun index -> (other, index + 1)) in
+      assert_bool "Claim nine unpaid outputs reject"
+        (not
+           (accepted claim
+              (claim_context ~addresses:unpaid (List.map snd unpaid))));
       let signed_cancel_context = cancel_context () in
       assert_bool "Cancel accepts" (accepted cancel signed_cancel_context);
       assert_bool "Cancel ignores wrong validity range tag when Claim is not run"

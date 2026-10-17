@@ -750,6 +750,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Malformed validity closures are the script error in the owned library
+; readers, on a positive call, a fallback clause, and a negated call.
+(test
+ (name test_closure_bool)
+ (modules test_closure_bool)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Guard-flags blueprint CLI regression.
 (test
  (name test_guard_blueprint)
@@ -757,6 +768,40 @@
  (libraries cabol.cardalog cabol.backend cabol.common unix ounit2 yojson)
  (deps ../../test/family/locked_fc01/family_vesting_claim.clog
        ../../src/cardalog/cardalog_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; A user sum named closure stays a semidet miss. The fatal check is the
+; owned validity readers, not the type name.
+(test
+ (name test_closure_scope)
+ (modules test_closure_scope)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; A library constructor read of a redeemer or an inline datum misses
+; when the Data is not a constructor, so a later entry clause can accept.
+(test
+ (name test_order_safe)
+ (modules test_order_safe)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; A fold, a count, a sum, or a negation of user datum or redeemer Data
+; misses on the wrong kind or a short field list. A ledger record still
+; rejects by the explicit check.
+(test
+ (name test_user_data)
+ (modules test_user_data)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

@@ -131,17 +131,21 @@ let test_context_signer_max8 _ =
       assert_bool (label ^ " exact-bound absent signer must reject")
         (is_reject artifacts
            (action_context action ~signatories:(absent_signers 8)));
+      (* Limit removal, 2026-10-14: nine signers are read. A present
+         signer accepts. An absent signer still rejects. *)
       List.iter
         (fun (position_label, signatories) ->
           assert_bool
             (Printf.sprintf
-               "%s bound+1 %s signer must reject before membership" label
+               "%s bound+1 %s signer is read" label
                position_label)
-            (is_reject artifacts (action_context action ~signatories)))
+            (is_accept artifacts (action_context action ~signatories)))
         [ ("first", signers_with ~length:9 ~position:0 signer);
           ("middle", signers_with ~length:9 ~position:4 signer);
-          ("ninth", signers_with ~length:9 ~position:8 signer);
-          ("absent", absent_signers 9) ])
+          ("ninth", signers_with ~length:9 ~position:8 signer) ];
+      assert_bool (label ^ " bound+1 absent signer must reject")
+        (is_reject artifacts
+           (action_context action ~signatories:(absent_signers 9))))
     [ Claim; Cancel ]
 
 let parser_source =

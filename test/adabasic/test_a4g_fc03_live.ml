@@ -166,7 +166,8 @@ let test_live_matrix _ =
       ([], false); (["A"], false); (["B"], false); (["C"], false);
       (["alien"], false); (["A"; "A"], false); (["A"; "A"; "B"], true);
       (List.init 6 (fun i -> string_of_int i) @ ["A"; "B"], true);
-      (List.init 7 (fun i -> string_of_int i) @ ["A"; "B"], false) ]
+      (* Limit removal, 2026-10-14: nine signers are not rejected for length. *)
+      (List.init 7 (fun i -> string_of_int i) @ ["A"; "B"], true) ]
 
 let test_bounded_malformed_context_matrix _ =
   let compiled = compile () in
@@ -176,8 +177,10 @@ let test_bounded_malformed_context_matrix _ =
     (malformed_contexts ());
   assert_bool "eight entries with two distinct authorized identities accepts"
     (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"]);
-  assert_bool "nine well-formed entries overflow-reject even with authorized keys"
-    (not (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"; "6"]));
+  (* Limit removal, 2026-10-14: a well-formed list longer than 8 is read
+     in full. Two authorized keys still accept; a duplicate-only list rejects. *)
+  assert_bool "nine well-formed entries with two authorized keys accept"
+    (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"; "6"]);
   assert_bool "duplicate-only list rejects"
     (not (accepted compiled ["A"; "A"]));
   assert_bool "malformed later element is fully validated"
@@ -203,8 +206,8 @@ let test_configuration_and_determinism _ =
   assert_equal ["ctx"] one.runtime_parameters;
   assert_equal ["SignerA"; "SignerB"; "SignerC"] one.configured_parameters;
   assert_equal 2 one.threshold;
-  (* Enrolled S=8 remaining-counter. *)
-  assert_equal 8 one.max_signatories;
+  (* No signatory-list maximum. Limit removal, 2026-10-14. *)
+  assert_equal 0 one.max_signatories;
   assert_equal "Residual" one.residual_mode;
   assert_bool "pretty UPLC is nonempty" (one.uplc_text <> "");
   assert_bool "compact UPLC is nonempty" (one.compact_uplc_text <> "");
@@ -743,13 +746,16 @@ let test_measurement_same_artifact _ =
            7 x -706, the per-call equalsByteString difference on one-word
            operands; pluc now
            defaults to the van Rossem cost model E, whose equalsByteString
-           is 28755 + 75*n instead of 29498 + 38*n). Memory unchanged. *)
+           is 28755 + 75*n instead of 29498 + 38*n). Memory unchanged.
+           Limit removal, 2026-10-14: the signatory walk no longer carries
+           a remaining-counter. Measured CPU 36,609,055 -> 35,286,867,
+           memory 151,371 -> 145,863. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 36609055"
-          36_609_055 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 35286867"
+          35_286_867 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 151371"
-          151_371 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 145863"
+          145_863 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

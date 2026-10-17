@@ -300,7 +300,7 @@ syntax line 1, column 1-line 1, column 1: unexpected character`), cardalog 1
 
 ---
 
-**KRD-20 — Continuation datum reads are checked `tx[...]` views, fail-closed
+**KRD-40 — Continuation datum reads are checked `tx[...]` views, fail-closed
 and exactly-one.** DO: read the unique datum-carrying output at a party
 credential as a checked view — ``tx[`outputs;`datum_tag_at("cred56")]`` for
 the datum's Constr tag, ``tx[`outputs;`datum_field_at("cred56"; tag; index;
@@ -326,7 +326,7 @@ field all fail the read fail-closed.
 
 **KRD-15(5) amendment** — append to row 5: *"Datum reads on outputs are no
 longer in this row: the checked datum views (`datum_tag_at` /
-`datum_field_at`, KRD-20) are sanctioned on the current route
+`datum_field_at`, KRD-40) are sanctioned on the current route
 (2026-10-03 gap-closure, lane D-K). The row keeps the remaining pre-lock
 traversal views (`where` masks, `credential'`, `int'`, `sha256'` beyond the
 checked-view set)."*
