@@ -37,7 +37,8 @@ Inputs:
 
 Keep rule (ruling 2 and the plan's defences): per program, the fee
 score must not rise; at least one language's total fee score over its
-programs must fall by at least 0.5 %. CPU, memory and size are recorded
+programs must fall by at least 0.5 %, or (ruling 29) at least one
+program's fee score must fall by at least 2 %. CPU, memory and size are recorded
 next to the score; a change that raises any raw metric while the score
 falls is kept but flagged ``trade-off``. Any guard verdict flip, any
 difference across the five locked fixtures, or any experiment error
@@ -74,6 +75,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -134,8 +136,16 @@ DEFAULT_BUILD_TIMEOUT = 1800
 DEFAULT_MEASURE_TIMEOUT = 3600
 DEFAULT_GUARD_TIMEOUT = 7200
 
-# At least one language total must fall by this fraction (ruling: 0.5 %).
-IMPROVEMENT_FRACTION = Decimal("0.005")
+# At least one language total must fall by 1/200 (ruling: 0.5 %), or one
+# scored program (a case in one context) by 1/50 (ruling 29, 2026-10-18: a
+# single-program win such as a locked fixture going from 44.7M to 42.4M CPU
+# moves its language total by only 0.3 %). The decision uses exact
+# rational arithmetic (fees converted exactly to fractions.Fraction, totals
+# and drops summed exactly), so no Decimal context rounding, underflow or
+# precision limit can turn an unchanged or smaller drop into a win; the
+# Decimal totals are kept for reporting only.
+IMPROVEMENT_DIVISOR = 200
+PROGRAM_IMPROVEMENT_DIVISOR = 50
 
 BRANCH_PREFIX = "family/cost-exp"
 
@@ -1795,7 +1805,8 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
     scored row. Recorded rejections and exclusions may stay scoreless,
     but cannot disappear or turn into errors unnoticed. Per program,
     the fee score must not rise; at least one language's total fee
-    score must fall by at least 0.5 %. A kept change that raises any
+    score must fall by at least 0.5 %, or one program's fee score by at
+    least 2 % (ruling 29). A kept change that raises any
     raw metric is flagged ``trade-off``. Anything missing, extra,
     malformed, or erroneous discards: the rule fails closed.
     """
@@ -1822,6 +1833,7 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
             return _discard(problem)
     programs = []
     totals: dict[str, dict[str, Decimal]] = {}
+    exact_totals: dict[str, list[Fraction]] = {}
     for key, base in base_by_key.items():
         case_id, context_id = key
         label = f"{case_id}/{context_id}"
@@ -1844,6 +1856,9 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
         slot = totals.setdefault(language, {"baseline": Decimal(0), "changed": Decimal(0)})
         slot["baseline"] += base_decimal
         slot["changed"] += changed_decimal
+        exact = exact_totals.setdefault(language, [Fraction(0), Fraction(0)])
+        exact[0] += Fraction(base_decimal)
+        exact[1] += Fraction(changed_decimal)
         programs.append(
             {
                 "case_id": case_id,
@@ -1869,9 +1884,16 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
         base_total = totals[language]["baseline"]
         changed_total = totals[language]["changed"]
         drop = base_total - changed_total
-        if base_total > 0 and drop * 200 >= base_total:
+        exact_base, exact_changed = exact_totals[language]
+        if exact_base > 0 and (exact_base - exact_changed) * IMPROVEMENT_DIVISOR >= exact_base:
             improved.append(language)
-    if not improved:
+    improved_programs = []
+    for program in programs:
+        base_fee = Fraction(Decimal(str(program["baseline_fee"])))
+        changed_fee = Fraction(Decimal(str(program["changed_fee"])))
+        if base_fee > 0 and (base_fee - changed_fee) * PROGRAM_IMPROVEMENT_DIVISOR >= base_fee:
+            improved_programs.append(f"{program['case_id']}/{program['context_id']}")
+    if not improved and not improved_programs:
         return {
             "decision": "discard",
             "reason": "no improvement",
@@ -1889,7 +1911,14 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
                     f"{program['case_id']}/{program['context_id']} {name} {before} -> {after}"
                 )
     tradeoff = bool(tradeoff_rows)
-    reason = "fee improved for " + ", ".join(improved)
+    parts = []
+    if improved:
+        parts.append("fee improved for " + ", ".join(improved))
+    if improved_programs:
+        parts.append(
+            "program fee improved by at least 2% for " + ", ".join(improved_programs)
+        )
+    reason = "; ".join(parts)
     if tradeoff:
         reason += "; trade-off: " + "; ".join(sorted(set(tradeoff_rows)))
     return {

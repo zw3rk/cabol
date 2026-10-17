@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+from decimal import Decimal
 import uuid
 from pathlib import Path
 from unittest.mock import patch
@@ -255,6 +256,84 @@ class KeepRuleTest(unittest.TestCase):
         verdict = decide_keep(base, changed)
         self.assertEqual(verdict["decision"], "discard")
         self.assertEqual(verdict["reason"], "no improvement")
+
+    def test_one_program_two_percent_keeps(self) -> None:
+        # Ruling 29: a single-program win keeps although its language
+        # total moves by far less than 0.5 %.
+        base = [fee_row("a", "adabasic", "ctx", "1000"),
+                fee_row("b", "adabasic", "ctx", "100000")]
+        changed = [fee_row("a", "adabasic", "ctx", "980"),
+                   fee_row("b", "adabasic", "ctx", "100000")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "keep")
+        self.assertEqual(verdict["reason"],
+                         "program fee improved by at least 2% for a/ctx")
+
+    def test_one_program_below_two_percent_discards(self) -> None:
+        base = [fee_row("a", "adabasic", "ctx", "1000"),
+                fee_row("b", "adabasic", "ctx", "100000")]
+        changed = [fee_row("a", "adabasic", "ctx", "981"),
+                   fee_row("b", "adabasic", "ctx", "100000")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertEqual(verdict["reason"], "no improvement")
+
+    def test_one_program_win_with_another_program_worse_discards(self) -> None:
+        base = [fee_row("a", "adabasic", "ctx", "1000"),
+                fee_row("b", "adabasic", "ctx", "100000")]
+        changed = [fee_row("a", "adabasic", "ctx", "900"),
+                   fee_row("b", "adabasic", "ctx", "100001")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("fee rose for b/ctx", verdict["reason"])
+
+    def test_language_and_program_wins_are_both_named(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        changed = [fee_row("a", "cabol", "ctx", "900")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "keep")
+        self.assertEqual(
+            verdict["reason"],
+            "fee improved for cabol; program fee improved by at least 2% for a/ctx",
+        )
+
+    def test_tiny_fees_do_not_round_into_a_win(self) -> None:
+        # Review r1: with the default Decimal context a shrunken threshold
+        # can underflow; the scaled comparison keeps these discards.
+        cases = [
+            ([("a", "1E-1000026")], [("a", "1E-1000026")]),
+            ([("a", "2.01E-1000024")], [("a", "2E-1000024")]),
+            ([("a", "6E-1000025"), ("b", "1E-1000019")],
+             [("a", "5.9E-1000025"), ("b", "1E-1000019")]),
+        ]
+        for base_fees, changed_fees in cases:
+            with self.subTest(base=base_fees, changed=changed_fees):
+                base = [fee_row(k, "adabasic", "ctx", v) for k, v in base_fees]
+                changed = [fee_row(k, "adabasic", "ctx", v) for k, v in changed_fees]
+                verdict = decide_keep(base, changed)
+                self.assertEqual(verdict["decision"], "discard")
+                self.assertEqual(verdict["reason"], "no improvement")
+
+    def test_high_precision_fees_do_not_round_into_a_win(self) -> None:
+        # Review r2: drops strictly below 0.5 % (language) and 2 % (one
+        # program) by 1E-30 of the fee, with more digits than the Decimal
+        # context keeps, at ordinary and at very large magnitudes, discard.
+        lang = "0.995000000000000000000000000001"
+        prog = "0.980000000000000000000000000001"
+        cases = [
+            ([("a", "1")], [("a", lang)]),
+            ([("a", "1E+999999")], [("a", lang + "E+999999")]),
+            ([("a", "1"), ("b", "100000")], [("a", prog), ("b", "100000")]),
+            ([("a", "1E+999997"), ("b", "1E+999999")],
+             [("a", prog + "E+999997"), ("b", "1E+999999")]),
+        ]
+        for base_fees, changed_fees in cases:
+            with self.subTest(base=base_fees, changed=changed_fees):
+                base = [fee_row(k, "adabasic", "ctx", v) for k, v in base_fees]
+                changed = [fee_row(k, "adabasic", "ctx", v) for k, v in changed_fees]
+                verdict = decide_keep(base, changed)
+                self.assertEqual(verdict["decision"], "discard")
+                self.assertEqual(verdict["reason"], "no improvement")
 
     def test_unchanged_scores_discard(self) -> None:
         rows = [fee_row("a", "cabol", "ctx", "1000")]
