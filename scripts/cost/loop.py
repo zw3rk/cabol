@@ -1610,7 +1610,34 @@ def work_for(log: Path, explicit: Path | None) -> Path:
 
 
 def cmd_judge(args: argparse.Namespace) -> int:
+    """Judge one slot commit, logging exactly one terminal row for it."""
+    started = utcnow()
+    state = new_attempt_state()
+    hypothesis = {"key": args.key, "title": args.title, "languages": [],
+                  "order": "", "predicted_gain": None}
+    try:
+        return _cmd_judge_inner(args, started, state)
+    except LoopError as exc:
+        if not state["appended"]:
+            append_error_row(
+                args, state.get("baseline") or {"meta": {}}, hypothesis,
+                started, str(exc), state,
+            )
+        raise
+    except Exception as exc:
+        if not state["appended"]:
+            append_error_row(
+                args, state.get("baseline") or {"meta": {}}, hypothesis,
+                started, str(exc), state,
+            )
+        raise LoopError(3, f"internal error in judge: {exc}") from exc
+
+
+def _cmd_judge_inner(
+    args: argparse.Namespace, started: str, state: dict
+) -> int:
     baseline = load_baseline(args.baseline)
+    state["baseline"] = baseline
     slot = args.slot
     verify_registered_slot(controller_root(), slot)
     baseline_commit = str(baseline["meta"]["baseline_commit"])
@@ -1623,11 +1650,14 @@ def cmd_judge(args: argparse.Namespace) -> int:
     if allow["returncode"] != 0:
         raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
     assert_pinned_pluc(slot)
-    started = utcnow()
     branch = slot_branch(slot)
     commit = slot_head(slot)
+    state["branch"] = branch
+    state["commit"] = commit
     diff = diff_paths(slot, baseline_commit)
     refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
+    state["diff"] = diff
+    state["refused"] = refused
     work = work_for(args.log, args.work)
     if refused:
         parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
@@ -1638,6 +1668,9 @@ def cmd_judge(args: argparse.Namespace) -> int:
             measure_timeout=args.measure_timeout,
             guard_timeout=args.guard_timeout,
         )
+    state["build"] = parts["build"]
+    state["guard"] = parts["guard"]
+    state["binary"] = parts["binary"]
     ended = utcnow()
     row = build_log_row(
         key=args.key,
@@ -1659,6 +1692,7 @@ def cmd_judge(args: argparse.Namespace) -> int:
         ended_at=ended,
     )
     append_log_row(args.log, row)
+    state["appended"] = True
     print(f"{args.key}: {row['decision']}: {row['reason']}")
     if row["decision"] == "keep":
         print(f"kept branch for review: {branch}")
@@ -1734,6 +1768,63 @@ def exhausted_row(
     return row
 
 
+def new_attempt_state() -> dict:
+    return {
+        "branch": None,
+        "commit": None,
+        "worker": None,
+        "diff": [],
+        "refused": [],
+        "build": None,
+        "guard": None,
+        "binary": {},
+        "appended": False,
+    }
+
+
+def append_error_row(
+    args: argparse.Namespace,
+    baseline: dict,
+    hypothesis: dict,
+    started: str,
+    detail: str,
+    state: dict,
+) -> dict:
+    """One terminal error row for an attempt that raised. Never raises."""
+    try:
+        meta = baseline.get("meta") if isinstance(baseline, dict) else None
+        meta = meta if isinstance(meta, dict) else {}
+        row = build_log_row(
+            key=hypothesis.get("key"),
+            title=str(hypothesis.get("title") or ""),
+            languages=hypothesis.get("languages", []),
+            predicted_gain=hypothesis.get("predicted_gain"),
+            branch=state.get("branch"),
+            commit=state.get("commit"),
+            worker=state.get("worker"),
+            diff=list(state.get("diff") or []),
+            refused=list(state.get("refused") or []),
+            build=state.get("build"),
+            guard=state.get("guard"),
+            verdict=None,
+            binary=dict(state.get("binary") or {}),
+            baseline_binary=dict(meta.get("compilers") or {}),
+            parameters_sha256=str(meta.get("parameters_sha256")),
+            started_at=started,
+            ended_at=utcnow(),
+        )
+        row["decision"] = "error"
+        row["reason"] = f"error: {detail}"
+    except Exception:
+        row = {
+            "key": hypothesis.get("key") if isinstance(hypothesis, dict) else None,
+            "decision": "error",
+            "reason": f"error: {detail}",
+        }
+    append_log_row(args.log, row)
+    return row
+
+
 def run_one(
     args: argparse.Namespace,
     baseline: dict,
@@ -1742,10 +1833,41 @@ def run_one(
     rows: list[dict] | None = None,
     deadline: float | None = None,
 ) -> dict:
+    """Run one experiment and log exactly one terminal row for it.
+
+    The row is appended for every started attempt, including attempts
+    that raise: a fatal exit still leaves a discard/error row behind,
+    so the hypothesis is never silently retried.
+    """
+    started = utcnow()
+    state = new_attempt_state()
+    try:
+        return _run_one_inner(
+            args, baseline, hypothesis, work, rows, deadline, started, state
+        )
+    except LoopError as exc:
+        if not state["appended"]:
+            append_error_row(args, baseline, hypothesis, started, str(exc), state)
+        raise
+    except Exception as exc:
+        if not state["appended"]:
+            append_error_row(args, baseline, hypothesis, started, str(exc), state)
+        raise LoopError(3, f"internal error in experiment: {exc}") from exc
+
+
+def _run_one_inner(
+    args: argparse.Namespace,
+    baseline: dict,
+    hypothesis: dict,
+    work: Path,
+    rows: list[dict] | None,
+    deadline: float | None,
+    started: str,
+    state: dict,
+) -> dict:
     repo = controller_root()
     slot = args.slot
     key = hypothesis["key"]
-    started = utcnow()
     if deadline is not None and time.monotonic() >= deadline:
         return exhausted_row(
             args, baseline, hypothesis, started,
@@ -1757,6 +1879,7 @@ def run_one(
     except LoopError:
         slot_ref = None
     branch = claim_branch(repo, claimed, key, args.branch_prefix, slot_ref)
+    state["branch"] = branch
     ensure_slot(
         repo, slot, branch, str(baseline["meta"]["baseline_commit"]),
         branch_prefix=args.branch_prefix,
@@ -1778,6 +1901,7 @@ def run_one(
             "total time budget exhausted before the worker started",
         )
     worker = run_worker(args.worker_template, slot, order_path, worker_budget)
+    state["worker"] = worker
     baseline_commit = str(baseline["meta"]["baseline_commit"])
     if worker.get("timeout"):
         # Timed-out work is discarded: run_worker already killed and
@@ -1797,6 +1921,8 @@ def run_one(
     else:
         diff = diff_paths(slot, baseline_commit)
         refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
+    state["diff"] = diff
+    state["refused"] = refused
     if timed_out is not None:
         commit = slot_head(slot)
         parts = {"build": None, "guard": None,
@@ -1820,6 +1946,10 @@ def run_one(
         if drifted is not None:
             parts = {"build": parts["build"], "rows": parts["rows"],
                      "guard": parts["guard"], "verdict": _discard(drifted), "binary": {}}
+    state["commit"] = commit
+    state["build"] = parts["build"]
+    state["guard"] = parts["guard"]
+    state["binary"] = parts["binary"]
     ended = utcnow()
     row = build_log_row(
         key=key,
@@ -1841,6 +1971,7 @@ def run_one(
         ended_at=ended,
     )
     append_log_row(args.log, row)
+    state["appended"] = True
     return row
 
 

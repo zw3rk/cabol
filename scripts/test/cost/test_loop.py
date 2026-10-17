@@ -2120,6 +2120,146 @@ class BudgetDeadlineTest(unittest.TestCase):
             self.assertIsNotNone(seen["build_deadline"])
 
 
+class TerminalRowTest(unittest.TestCase):
+    """Every started attempt logs one terminal row, even on failure (F11)."""
+
+    def start_patches(self, harness, repo, worker, improved, matrix):
+        patches = harness.pipeline(repo, worker, improved, matrix)
+        started = []
+        for entered in patches:
+            entered.start()
+            started.append(entered)
+        return started
+
+    def stop_patches(self, started):
+        for entered in started:
+            entered.stop()
+
+    def test_launch_failure_logs_one_error_row(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/fatal")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def failing_worker(template, slot_arg, order_path, timeout):
+                raise loop.LoopError(3, "worker could not start")
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            started = self.start_patches(harness, repo, failing_worker, improved, matrix)
+            try:
+                with self.assertRaises(loop.LoopError) as held:
+                    loop.run_one(args, baseline, harness.hypothesis("fatal"), work, [])
+            finally:
+                self.stop_patches(started)
+            self.assertEqual(held.exception.code, 3)
+            rows = loop.read_log_rows(args.log)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["decision"], "error")
+            self.assertIn("worker could not start", rows[0]["reason"])
+            self.assertEqual(rows[0]["branch"], "family/cost-exp/fatal")
+            self.assertIn("started_at", rows[0])
+            self.assertIn("ended_at", rows[0])
+            # The hypothesis is consumed, not reselected.
+            self.assertIsNone(
+                loop.next_hypothesis(
+                    [harness.hypothesis("fatal")], loop.logged_keys(rows)
+                )
+            )
+
+    def test_git_failure_after_the_diff_logs_state_once(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/gitfail")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            args = harness.make_args(slot, root / "log.jsonl")
+            started = self.start_patches(
+                harness, repo, harness.changing_worker("change\n"), improved, matrix
+            )
+            commit_patch = patch.object(
+                loop, "commit_experiment",
+                side_effect=loop.LoopError(3, "git commit failed"),
+            )
+            commit_patch.start()
+            try:
+                with self.assertRaises(loop.LoopError):
+                    loop.run_one(args, baseline, harness.hypothesis("gitfail"), work, [])
+            finally:
+                commit_patch.stop()
+                self.stop_patches(started)
+            rows = loop.read_log_rows(args.log)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["decision"], "error")
+            self.assertIn("src/compiler.ml", rows[0]["diff_paths"])
+            self.assertEqual(rows[0]["branch"], "family/cost-exp/gitfail")
+
+    def test_output_read_failure_logs_once(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/badout")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def garbage_measure(slot_arg, bindir, out, workdir, parameters, timeout):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text("not json\n", encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "rows_path": str(out)}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(
+                repo, harness.changing_worker("change\n"), improved, matrix
+            )
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            started[5].stop()
+            measure_patch = patch.object(loop, "run_measure", side_effect=garbage_measure)
+            measure_patch.start()
+            try:
+                with self.assertRaises(loop.LoopError) as held:
+                    loop.run_one(args, baseline, harness.hypothesis("badout"), work, [])
+            finally:
+                measure_patch.stop()
+                for entered in started:
+                    try:
+                        entered.stop()
+                    except RuntimeError:
+                        pass
+            self.assertEqual(held.exception.code, 3)
+            rows = loop.read_log_rows(args.log)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["decision"], "error")
+            self.assertEqual(rows[0]["worker_exit"], 0)
+
+    def test_success_logs_exactly_one_row(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/once")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            args = harness.make_args(slot, root / "log.jsonl")
+            started = self.start_patches(
+                harness, repo, harness.changing_worker("change\n"), improved, matrix
+            )
+            try:
+                row = loop.run_one(args, baseline, harness.hypothesis("once"), work, [])
+            finally:
+                self.stop_patches(started)
+            self.assertEqual(row["decision"], "keep")
+            self.assertEqual(len(loop.read_log_rows(args.log)), 1)
+
+
 class PlucPinTest(unittest.TestCase):
     def test_the_fixed_evaluator_passes(self) -> None:
         class Proc:
