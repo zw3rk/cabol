@@ -48,10 +48,14 @@ Identity rules (round-1 review corrections):
 - A walk is one descent: it continues only on the same spine (test
   then advance/read at one position, including the intended head read
   after an advance) or on the tail of its tip. A rewind to an earlier
-  path spine or a restart from another chain opens a new descent.
-- A walk's depth is its number of tail advances (tail operations in
-  this descent), i.e. the prefix depth reached, not an accumulation
-  across descents.
+  path spine, a restart from another chain, or a repeated tail
+  operation at the same spine position opens a new descent:
+  re-executing ``tailList`` on one spine descends the same prefix
+  again instead of advancing down the chain.
+- A walk's depth is the prefix depth reached, computed from its spine
+  positions (one per position beyond the start), not from the executed
+  tail-call count. A tail operation reaches its result position even
+  when no later call reads there, so that result position counts.
 
 Distinct lists are head spines (spines no other spine points to as its
 tail); the shared empty terminal never merges chains. Each walk counts
@@ -195,6 +199,13 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
                 or sid == tail_of.get(cur["tip"])
             )
         )
+        # A repeated tail operation at the same spine position opens a
+        # new descent even though the spine still equals the tip:
+        # re-executing tailList does not advance down the chain, it
+        # descends the same prefix again.
+        if name == "tailList" and cur is not None and sid in cur["tail_at"]:
+            close_walk()
+            continues = False
         if not continues:
             close_walk()
             cur = {
@@ -208,14 +219,22 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
                 "local_empty_wrap": set(),
                 "calls": [],
                 "tails": 0,
+                "tail_at": set(),
             }
         assert cur is not None
         if sid == tail_of.get(cur["tip"]):
             cur["tip"] = sid
         if name == "tailList":
             cur["tails"] += 1
+            cur["tail_at"].add(sid)
         if sid not in cur["path"]:
             cur["path"].append(sid)
+        if name == "tailList":
+            # The descent reaches the tail result position whether or
+            # not a later call reads there.
+            result = spine.get("tail")
+            if result is not None and result not in cur["path"]:
+                cur["path"].append(result)
         cur["calls"].append(index)
         if terminal:
             if (
@@ -254,9 +273,11 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
 
     for walk in walks:
         walk["positions"] = list(walk["path"])
-        # Depth is the prefix depth reached by this descent: its
-        # number of tail advances, not an accumulation across descents.
-        walk["depth"] = walk["tails"]
+        # Depth is the prefix depth reached by this descent: one per
+        # spine position beyond the start, including tail result
+        # positions, not the executed tail-call count and not an
+        # accumulation across descents.
+        walk["depth"] = len(walk["positions"]) - 1
         walk["repeat"] = sorted(index for index in walk["calls"]
                                 if index in indexed_repeat)
         del walk["path"]

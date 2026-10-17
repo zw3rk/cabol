@@ -363,6 +363,45 @@ class WalkReconstructionTest(unittest.TestCase):
         )
         self.assertEqual(analysis["repeat_walk_cpu"], 2 * 81663)
 
+    def test_repeated_tail_at_same_position_starts_new_descent(self) -> None:
+        # tail(xs) then tail(xs): the second tail re-executes at the
+        # same spine instead of advancing, so it opens a second
+        # depth-one descent rather than deepening the first walk. The
+        # second tail is still the exact repeat.
+        calls = [
+            wcall("tailList", "s", spine=7, tail=5, oid=1),
+            wcall("tailList", "s", spine=7, tail=5, oid=2),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["n_walks"], 2)
+        self.assertEqual(
+            [w["depth"] for w in analysis["walks"]], [1, 1]
+        )
+        self.assertEqual(
+            [w["positions"] for w in analysis["walks"]],
+            [[7, 5], [7, 5]],
+        )
+        self.assertEqual(analysis["repeat_walk_cpu"], 81663)
+        self.assertEqual(
+            [c["index"] for c in analysis["repeat_calls"]], [1]
+        )
+
+    def test_advance_without_tail_counts_position_depth(self) -> None:
+        # Head reads at spine 58 then at its tail 59 advance the
+        # descent one position with no tail call: depth comes from the
+        # reached positions, so this is one walk of depth 1, not
+        # depth 0.
+        calls = [
+            wcall("headList", "s", spine=58, tail=59, oid=1),
+            wcall("headList", "s", spine=59, tail=60, oid=2),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["n_walks"], 1)
+        self.assertEqual(analysis["walks"][0]["positions"], [58, 59])
+        self.assertEqual(analysis["walks"][0]["depth"], 1)
+        self.assertEqual(analysis["walks"][0]["tails"], 0)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+
     def test_ambiguous_terminal_over_explored_ground(self) -> None:
         # A fresh-wrapper terminal reached by descending already
         # explored chain ground: the trace cannot establish provenance,
@@ -433,6 +472,8 @@ PROBE_UNRELATED_FORCE_0 = """(program 1.1.0 (lam ctx [(lam xs [(lam first [(lam 
 PROBE_UNRELATED_FORCE_5 = """(program 1.1.0 (lam ctx [(lam xs [(lam first [(lam answer (con unit ())) [[(builtin addInteger) (force (delay (force (delay (force (delay (force (delay (force (delay (con integer 4)))))))))))] [(lam ignored (con integer 5)) [(force (builtin tailList)) xs]]]]) [(force (builtin tailList)) xs]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
 
 PROBE_TWO_DEPTH_TWO_WALKS = """(program 1.1.0 (lam ctx [(lam xs [(lam a1 [(lam a2 [(lam b1 [(lam b2 (con unit ())) [(force (builtin tailList)) b1]]) [(force (builtin tailList)) xs]]) [(force (builtin tailList)) a1]]) [(force (builtin tailList)) xs]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
+
+PROBE_TWO_DEPTH_ONE_WALKS = """(program 1.1.0 (lam ctx [(lam xs [(lam a [(lam b (con unit ())) [(force (builtin tailList)) xs]]) [(force (builtin tailList)) xs]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
 
 
 @unittest.skipUnless(TRACER.exists(), "cost-trace binary not built")
@@ -511,6 +552,17 @@ class ProbeRegressionTest(unittest.TestCase):
             [w["depth"] for w in analysis["walks"]], [2, 2]
         )
         self.assertEqual(analysis["repeat_walk_cpu"], 2 * 81663)
+
+    def test_two_depth_one_walks(self) -> None:
+        # Round-2 review counterexample: tail(xs) twice re-executes at
+        # the same spine, so it is two depth-one descents, not one
+        # walk of depth two; the second tail is still the exact repeat.
+        analysis = self.analyze_prog(PROBE_TWO_DEPTH_ONE_WALKS)
+        self.assertEqual(analysis["n_walks"], 2)
+        self.assertEqual(
+            [w["depth"] for w in analysis["walks"]], [1, 1]
+        )
+        self.assertEqual(analysis["repeat_walk_cpu"], 81663)
 
 
 if __name__ == "__main__":
