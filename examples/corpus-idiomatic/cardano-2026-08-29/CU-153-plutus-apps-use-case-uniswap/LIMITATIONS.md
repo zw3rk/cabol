@@ -59,7 +59,7 @@ Lane uncertainties for the reviewer: Postures follow the newest same-repo preced
 
 ## karda
 
-- Minting face (validateLiquidityMinting, OnChain.hs:305-318) not rendered: no minting combinator exists on the locked surface (KRD-15(2)); carried as contract comments with no entry exported for it (KRD-17 no-export; CU-084/CU-201/CU-104/CU-132 precedent)
+- Minting face (validateLiquidityMinting, OnChain.hs:305-318) not rendered: a minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); carried as contract comments with no entry exported for it (recorded gap stands, KRD-17 no-export; CU-084/CU-201/CU-104/CU-132 precedent) — re-derivation against the landed boundary is open, not pursued in this lane.
 - UniswapAction redeemer dispatch (Create/Swap/Close/Remove/Add x Factory/Pool datum, :297-303) has no carrier (KRD-15(4)); one redeemer-blind body renders; per-arm obligations stated as contract comments
 - Fail-closed posture (KRD-17(b)): policy states no rule and rejects every spend; spending-face net acceptance relation strictly stronger than the source, which admits valid pool operations
 - Every leg needs unsanctioned views: per-asset-class value amounts, total value spent, tx mint field + symbol enumeration, continuing-output enumeration, own-output datum-hash matching (:59-64), by-hash datum decodes (findPoolDatum :282-288), and mustPayToTheScriptWithDatumInTx output statements — recorded gaps (KRD-15(5),(6)), no surrogates written

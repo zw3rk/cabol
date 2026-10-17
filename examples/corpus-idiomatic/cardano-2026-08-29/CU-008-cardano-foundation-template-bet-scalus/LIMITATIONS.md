@@ -62,7 +62,7 @@ Lane uncertainties for the reviewer: Scalus enum Constr indices (Join=0, Announc
 
 ## karda
 
-- Mint half untranslated: no minting combinator in the frozen locked extension list (KRD-15(2)); no mint entry stated or exported; CREATE/burn obligations recorded header-only as contract-not-code (BettingValidator.scala:261-305).
+- Mint half untranslated: a minting combinator is sanctioned in the locked extension list (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no mint entry stated or exported (recorded gap stands); CREATE/burn obligations recorded header-only as contract-not-code (BettingValidator.scala:261-305) — re-derivation against the landed boundary is open, not pursued in this lane.
 - Redeemer dispatch (Join/AnnounceWinner/Timeout) inexpressible - the locked combinator passes no redeemer (KRD-15(4)); one body serves all three paths.
 - Join path fully unstated: continuing-output datum read (:98-108), sentinel test (:109-112), token presence (:113-121), address match (:122-126), joiner signature (:127-130), invariance and conflict checks (:131-146), exact doubling (:147-150), and the isEntirelyBefore fence (:155-158) which needs a finite upper-bound validity view (unsanctioned, per CU-006).
 - AnnounceWinner core unstated: winner identity is redeemer-carried (:168-171), indexed payout output read (:161-167), payout address/amount (:176-184), and bet-token burn quantity (:193-199) have no sanctioned views.

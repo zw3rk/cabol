@@ -54,7 +54,7 @@ Lane uncertainties for the reviewer: Three convention choices a reviewer may re-
 
 ## karda
 
-- Minting endpoint has no locked statement: no minting combinator in the frozen extension list (KRD-15(2)); no minting entry stated or exported (CU-084/CU-201 disposition); obligations kept as header contract, not code.
+- Minting endpoint has no locked statement: a minting combinator is sanctioned in the locked extension list (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no minting entry stated or exported (recorded gap stands, CU-084/CU-201 disposition); obligations kept as header contract, not code — re-derivation against the landed boundary is open, not pursued in this lane.
 - SpendRedeemer dispatch (Spend/Burn) inexpressible: the combinator passes no redeemer (KRD-15(4)); a redeemer-blind body is unsound, so no spend leg is enforced.
 - Indexed input/output traversal and per-token value quantityOf views unsanctioned (KRD-15(5)/(6)): user-token presence and continuation-output checks kept as contract.
 - tx.mint view unsanctioned (KRD-15(6)): burn legs (mint exactly -1 per token name) kept as contract.

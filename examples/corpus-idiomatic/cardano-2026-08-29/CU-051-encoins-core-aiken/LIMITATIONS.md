@@ -67,7 +67,7 @@ Lane uncertainties for the reviewer: Reviewer token written verbatim from the as
 
 ## karda
 
-- Mint endpoint encoinsPolicyCheck (encoins.ak:65-166) has no locked statement: no minting combinator exists (KRD-15(2)); no entry stated or exported (CU-084/CU-201 disposition); cond0-cond7 and the encoins.ak:164 conjunction are kept as contract-not-code header comments.
+- Mint endpoint encoinsPolicyCheck (encoins.ak:65-166) has no locked statement: a minting combinator is sanctioned since KRD-27 (R3-MK lane, merged 2026-10-08; KRD-15(2) minting half retired); no entry stated or exported (recorded gap stands, CU-084/CU-201 disposition); cond0-cond7 and the encoins.ak:164 conjunction are kept as contract-not-code header comments — open improvement (R3-MK report §5: the mint-quantity leg is now hostable; Value algebra and crypto primitives still block), not pursued in this lane.
 - Spend endpoint ledgerValidatorCheck (encoins.ak:172-184) has no locked statement either: its datum is the source's Void (no attested zero-field constrType spelling; KRD-14/KRD-15(3)) and its sole check needs the TxInfo redeemers view, ScriptPurpose value construction of Mint(policyId), and dict has_key (KRD-15(6)).
 - Net acceptance relation against the source: strictly stronger, vacuously — the artifact registers no entry and admits nothing, so its stated acceptance set is empty, a strict subset of the source's.
 - Validator parameters par (beacon Value, verifierPKH ByteArray) and policyId are recorded gaps (KRD-19(3)): no Value spelling and no frozen byte-array/key-hash literal (KRD-12); not relocated (no datum module exists here) and not left unresolved symbols.

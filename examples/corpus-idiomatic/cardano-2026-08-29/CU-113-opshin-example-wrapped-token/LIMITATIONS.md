@@ -52,7 +52,7 @@ Lane uncertainties for the reviewer: 1) Purpose header value: source is dual-pur
 
 ## karda
 
-- Minting arm (source 74-77) untranslatable: no minting combinator in the locked extension list (KRD-15(2)); dual-purpose deployment kept as stated contract only.
+- Minting arm (source 74-77) untranslated: a minting combinator is sanctioned in the locked extension list (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); dual-purpose deployment kept as stated contract only (recorded gap stands) — open improvement (R3-MK report §5: the mint view under a per-purpose artifact split is now hostable; purpose discrimination, own-address derivation, inline-datum inspection and byte concatenation still block), not pursued in this lane.
 - Own policy/address derivation (own_policy_id 33-39, own_address 42-43) untranslatable: no credential inspection or address-construction views (KRD-15(5)).
 - Input lookup by out_ref (own_spent_utxo 24-30) untranslatable as policy logic: no input traversal view; its product (own_addr) is unreachable even though the combinator nominally owns spent-output resolution.
 - Output/input token counting (11-21, 46-52) untranslatable: no input/output traversal or keyed value-lookup views (KRD-15(5)).

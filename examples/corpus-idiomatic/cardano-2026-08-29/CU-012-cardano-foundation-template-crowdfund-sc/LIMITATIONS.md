@@ -53,7 +53,7 @@ Lane uncertainties for the reviewer: 1. Scalus grounding: the corpus-vendored sc
 
 ## karda
 
-- No minting combinator on the locked surface (KRD-15(2)): the campaign-NFT mint (Crowdfunding.scala:674-766) and the donation-token mint/burn policy (:153-244) are unrendered; obligations kept as contract prose, no minting entry exported (CU-084/CU-201 disposition).
+- A minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired): the campaign-NFT mint (Crowdfunding.scala:674-766) and the donation-token mint/burn policy (:153-244) stay unrendered (recorded gap stands); obligations kept as contract prose, no minting entry exported (CU-084/CU-201 disposition) — re-derivation against the landed boundary is open, not pursued in this lane.
 - No redeemer reaches the locked policy (KRD-15(4)): the Action dispatch Donate/Withdraw/Reclaim/Create is inexpressible; one body serves all three spending paths and only the Withdraw settlement guards are stated (:443-458).
 - isEntirelyBefore(deadline) fences (Donate :376-379, donation mint :195-198, create :703-706) need an upper-bound interval view with no sanctioned spelling; the Donate path is therefore unstated and the before-fences survive only as contract prose.
 - Input/output/value traversals dropped (KRD-15(5)): donation-UTxO lovelace sums (:464-467), recipient/donor payout address and exact-value checks (:470-478, :551-578), campaign/donation datum-update equality (:391-399, :495-503, :595-603), donation-UTxO creation (:402-431), campaign-NFT presence (:612-618).

@@ -49,7 +49,7 @@ Lane uncertainties for the reviewer: Constructor tag numbers (SPEND=0, UPDATE=1,
 
 ## karda
 
-- Mint handler (INIT/MINT) renders as no code: no minting combinator is sanctioned (KRD-15(2)); no minting entry is registered, so every INIT/MINT action rejects — strictly stronger than the source on the minting half.
+- Mint handler (INIT/MINT) renders as no code: a minting combinator is sanctioned since KRD-27 (R3-MK lane, merged 2026-10-08); no minting entry is registered (recorded gap stands), so every INIT/MINT action rejects — strictly stronger than the source on the minting half; re-derivation against the landed boundary is open, not pursued in this lane.
 - SPEND/UPDATE redeemer dispatch is dropped (no redeemer reaches the locked policy, KRD-15(4)); UPDATE's signature leg therefore fires on SPEND calls too, adding a signature requirement the source's SPEND arm does not make.
 - State-token discipline is unexpressible: the token name needs sha3_256 over the seed reference (no hash primitive attested) and every presence/continuity leg needs input/output/value traversal (KRD-15(5)/(6)) — UPDATE's continuation-output, state-token-carry, and owner-rotation opt-in legs are dropped (weakens UPDATE).
 - Delegation leg — withdrawal from the datum's script_pointer — is unexpressible: no withdrawals TxInfo view and no Script-hash credential construction are attested (KRD-15(6)); dropped for both MINT and SPEND.

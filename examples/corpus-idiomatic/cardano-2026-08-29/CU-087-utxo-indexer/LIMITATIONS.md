@@ -163,7 +163,7 @@ count, the inputs[in1] credential expect) and its in-file citation is the
 subject-selection law CBL-29, not CBL-25; cabol #1 carries this unit's
 CBL-25 function-form blocker. The mirror adjudications apply the same rule
 to their texts: CU-084 karda #3 OUT (subject is the minting endpoint's
-purpose wiring, not a function form; named blocker the minting combinator)
+purpose wiring, not a function form; named blocker the minting combinator — retired by KRD-27 (R3-MK lane, merged 2026-10-08); the purpose-wiring ground stands)
 and CU-086 cabol #4 OUT (named blocker output introspection; the (b)
 subject carried by its #6/#8).
 

@@ -49,7 +49,7 @@ Lane uncertainties for the reviewer: Parse route not run: the ask forbids parser
 
 ## karda
 
-- Minting arm (:17-19) has no counterpart: the frozen extension list has no minting combinator (KRD-15(2)); minting txs under this policy reject here where the source can accept (stronger on the minting path).
+- Minting arm (:17-19) has no counterpart: a minting combinator is sanctioned in the locked extension list (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no entry stated (recorded gap stands); minting txs under this policy reject here where the source can accept (stronger on the minting path) — re-derivation against the landed boundary is open, not pursued in this lane.
 - own_addr/pid derivations (:18, :24-25; util.py:9-11 own_address, util.py:4-6 policy_id_from_address) unexpressible: no own-policy-id, payment-credential, or address view (KRD-15(6)).
 - Output loop for utxo in ctx.tx_info.outputs (:28) unexpressible: no sanctioned tx-outputs traversal view (KRD-15(5)).
 - Trusted-token-stays-home leg (:29-33) unexpressible: per-output value lookup keyed by pid and token name plus address equality; no value views (KRD-15(6)).

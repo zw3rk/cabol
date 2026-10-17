@@ -51,7 +51,7 @@ Lane uncertainties for the reviewer: License: BSD-3-Clause is recorded exactly a
 
 ## karda
 
-- Minting endpoint registers no entry: no minting combinator in the frozen locked list (KRD-15(2)); its three conjuncts survive only as kernels/contract records — net relation neither weaker nor stronger (no entry, nothing accepted or rejected).
+- Minting endpoint registers no entry: a minting combinator is sanctioned in the locked list (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); its three conjuncts survive only as kernels/contract records (recorded gap stands) — net relation neither weaker nor stronger (no entry, nothing accepted or rejected); re-derivation against the landed boundary is open, not pursued in this lane.
 - Spending policy fails closed (0b, KRD-17(b)): every acceptance leg needs unsanctioned TxInfo views or constructor dispatch — net relation strictly stronger (rejects every spend, accepts nothing).
 - Redeemer dispatch (SettingsAdminUpdate/TreasuryAdminUpdate, Settings.hs:316-323) has no carrier (KRD-15(4)).
 - MultisigScript tree evaluation (pmultisigSatisfied :80-129, tags 0-6) needs pfix recursion + constructor dispatch — unspellable; only its decision cores are rendered as kernels.

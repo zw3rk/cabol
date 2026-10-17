@@ -63,7 +63,7 @@ Lane uncertainties for the reviewer: Posture ruling: chose CLG-17(b) fail-closed
 
 ## karda
 
-- Minting purpose: no locked minting combinator (KRD-15(2)); no mint entry compiled — InitMultiSig and EndMultiSig reject at the script-info boundary; strictly stronger than the source on the minting half.
+- Minting purpose: a locked minting combinator is sanctioned (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no mint entry compiled (recorded gap stands) — InitMultiSig and EndMultiSig reject at the script-info boundary; strictly stronger than the source on the minting half; re-derivation against the landed boundary is open, not pursued in this lane.
 - Redeemer dispatch unavailable (KRD-15(4)): Sign/Update/Remove arms cannot be dispatched; the policy states only their shared conjunct, so an acceptance does not identify which source arm it corresponds to.
 - Spending half strictly weaker: token-presence legs (validation.ak:91-95,156-160), continuation-datum identity (validation.ak:87-89), spending-limit arithmetic (validation.ak:96-100), update datum/value preservation (validation.ak:149-170), and remove token/burn checks (validation.ak:209-215) are inexpressible (KRD-15(5)/(6)) and dropped.
 - Singular-utxo indexer addressing (input_index/output_index, own_ref match; validation.ak:66-70,197-206) has no representation; only 'the validated input is this script's own UTxO' survives, pinned by the combinator boundary.

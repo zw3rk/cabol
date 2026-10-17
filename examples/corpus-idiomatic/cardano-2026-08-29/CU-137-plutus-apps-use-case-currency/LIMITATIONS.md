@@ -48,7 +48,7 @@ Lane uncertainties for the reviewer: Source hash verified this session (shasum -
 
 ## karda
 
-- No minting combinator on the locked surface (KRD-15(2)): no entry registered, nothing exported; net acceptance relation — this surface states no acceptance relation (no coverage), introducing no acceptance the source lacks (KRD-17).
+- A minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired): no entry registered, nothing exported (recorded gap stands); net acceptance relation — this surface states no acceptance relation (no coverage), introducing no acceptance the source lacks (KRD-17) — open improvement (R3-MK report §5: the mint view + own-policy hash are now hostable; Value construction/equality and input traversal still block), not pursued in this lane.
 - C0 exact-minted-value equality (Currency.hs:92-99) inexpressible (mint view, current-policy hash, Value construction/equality all unsanctioned); kept as contract prose, never silenced.
 - C1 spendsOutput one-shot gate (Currency.hs:101-105) inexpressible (inputs traversal, per-input output-ref access unsanctioned); kept as contract prose.
 - No CU-084-style parameterized surrogate lambda: the source's checks are context-view equality/traversal, so any lambda would invent unsanctioned ops or state a weaker rule than the source (deliberate, per reviewed CU-201 precedent).
