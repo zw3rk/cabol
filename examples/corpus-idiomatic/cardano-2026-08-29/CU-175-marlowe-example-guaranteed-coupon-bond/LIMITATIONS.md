@@ -46,7 +46,7 @@ Lane uncertainties for the reviewer: The Coupon CASE intentionally spans two sou
 ## karda
 
 - Reject-all policy: no Marlowe ladder leg is enforceable redeemer-blind (dispatch, role-token presence, contradicting fences all unsanctioned) — KRD-17(b); artifact accepts nothing the source accepts (strictly stronger)
-- No minting combinator on the locked surface — role-token mint recorded, no artifact for it (KRD-15(2))
+- A minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08) — role-token mint recorded, no artifact for it (recorded gap stands; KRD-15(2) minting half retired); re-derivation against the landed boundary is open, not pursued in this lane.
 - No redeemer carrier — one body serves all five deposit arms and five timeout continuations (KRD-15(4))
 - MarloweParams/State/Contract field types have no attested locked spellings (only PubKeyHash and POSIXTime attested) — product datum library implementation contract, gaps recorded
 - Roles-currency identity literal has no frozen spelling (KRD-12/KRD-15(1)); validator parameter neither relocated nor left unresolved (KRD-19(3) gap). — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's subjects are identity-valued (policy ids / key hashes / credentials / script hashes) and remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged — identity arrives only from the script context). The recorded decision stands as history (goal §0.7); no artifact byte changes.

@@ -47,7 +47,7 @@ Lane uncertainties for the reviewer: Posture and layout follow same-repo same-wa
 
 ## karda
 
-- No minting combinator exists on the locked surface (KRD-15(2)): the source's entire policy is minting-endpoint logic and cannot be stated; no entry is registered and nothing is exported (KRD-17 no-export posture, CU-084/CU-201 disposition).
+- A minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired): the source's minting-endpoint logic stays unstated (recorded gap stands); no entry is registered and nothing is exported (KRD-17 no-export posture, CU-084/CU-201 disposition) — open improvement (R3-MK report §5: the tx mint view and the own-policy hash are now hostable; per-input out_ref access, redeemer access, TxOutRef equality and byte construction still block), not pursued in this lane.
 - Net acceptance relation: the artifact admits NO transaction - strictly stronger than the source, which admits exactly the one-shot mint transaction shape.
 - Purpose preserved as minting; a spendingValidator registration was rejected as a purpose swap (source asserts Minting and assert False on every other purpose, lines 12-15).
 - All five policy decisions kept as contract-not-code comments (PURPOSE, MINT-SHAPE, NAME-DERIVATION, ONE-SHOT, redeemer-as-TxOutRef); no weaker surrogate lambda written (CU-201 precedent).
@@ -58,7 +58,7 @@ Lane uncertainties for the reviewer: Posture and layout follow same-repo same-wa
 - Syntax check NOT run - prohibited by this ask (no parsers/compilers; controller verifies); A6 accepted-pending-route applies at the integration gate.
 - Source assert-message typo 'Minted ore than one NFT name' (line 19) preserved verbatim in the MINT-SHAPE comment.
 
-Lane uncertainties for the reviewer: Disposition rests on the Phase 8 frozen extension list and the CU-084/CU-201 pilot precedents; if a minting combinator is later sanctioned, the four contract comments translate directly into require guards. minted_names[0] is read as 'the single mint-map entry' (len==1 asserted first, so Python dict ordering is not semantic). No syntax route was run: the ask forbids running parsers/compilers (controller verifies), and the style guide's verification note records the base-commit route rejects locked forms regardless (A6 accepted-pending-route at the integration gate).
+Lane uncertainties for the reviewer: Disposition rests on the Phase 8 frozen extension list and the CU-084/CU-201 pilot precedents; a minting combinator is sanctioned since KRD-27 (R3-MK lane, merged 2026-10-08), so translating the four contract comments into require guards is an open improvement (not done in this lane). minted_names[0] is read as 'the single mint-map entry' (len==1 asserted first, so Python dict ordering is not semantic). No syntax route was run: the ask forbids running parsers/compilers (controller verifies), and the style guide's verification note records the base-commit route rejects locked forms regardless (A6 accepted-pending-route at the integration gate).
 
 ## cardalog
 
@@ -76,7 +76,7 @@ Lane uncertainties for the reviewer: Provenance: I ran shasum -a 256 on the loca
 
 ## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
 
-- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused (comment-only KRD-17 gap recording; karda vector: empty at route selection). Blocking form (unchanged): minting purpose with no combinator (KRD-15(2)); the legs need the tx mint view, per-input out_ref access, script-purpose/own-policy-hash discrimination, redeemer access, TxOutRef equality and byte-array construction/concatenation (KRD-12). Unblocks at R3 purposes. R4-P2 parameterization finding: none — the unit's census bullet records that the source takes NO validator parameter to relocate ('no parameter relocation applies'), so there is no parameterization subject for the KRD-29 channel on this row; the refusal is wholly the purpose/view class above.
+- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused (comment-only KRD-17 gap recording; karda vector: empty at route selection). Blocking form (updated): the minting purpose has its combinator (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); of its legs the tx mint view and the own-policy-hash discrimination are now hostable (R3-MK report §5) while per-input out_ref access, redeemer access, TxOutRef equality and byte-array construction/concatenation stay unsanctioned (KRD-12). Unblocks at the traversal/redeemer/byte legs (the R3-purposes half retired with KRD-27). R4-P2 parameterization finding: none — the unit's census bullet records that the source takes NO validator parameter to relocate ('no parameter relocation applies'), so there is no parameterization subject for the KRD-29 channel on this row; the refusal is wholly the purpose/view class above.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 ('karda vector: empty' (comment-only artifact; fail-closed at route selection); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
 
 

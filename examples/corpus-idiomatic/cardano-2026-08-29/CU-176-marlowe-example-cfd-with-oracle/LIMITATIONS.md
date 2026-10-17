@@ -47,7 +47,7 @@ Lane uncertainties for the reviewer: Posture and shape mirror the in-flight same
 - Contradicting time fences (upper-bound choosability vs inclusive lower-bound timeouts) enforceable only as an unsound mix; unspelled.
 - Choice bounds, ChoiceId equality, let/value_of_choice/division settlement, Pay and re-lock machinery are interpreter-internal, outside the locked surface.
 - Role-token authorization reads tx value/mint — unsanctioned traversal (KRD-15(5),(6)); source has no signature leg.
-- Role-token mint driver op has no artifact: no minting combinator (KRD-15(2), CU-084/CU-201 posture).
+- Role-token mint driver op has no artifact: a minting combinator is sanctioned (KRD-27, R3-MK lane merged 2026-10-08) — recorded gap stands (CU-084/CU-201 posture); re-derivation against the landed boundary is open, not pursued in this lane.
 - Driver operations (wallets, balance checks, Prepare/AutoRun, Withdraw via the role-payout validator) are off-chain and untranslated by design.
 - MarloweData field types and the roles-currency validator parameter have no locked spelling — recorded gaps (KRD-12, KRD-19(3)), datum module itself supplied by the installed MarloweDataV1 stand-in. — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's subjects are identity-valued (policy ids / key hashes / credentials / script hashes) and remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged — identity arrives only from the script context). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 

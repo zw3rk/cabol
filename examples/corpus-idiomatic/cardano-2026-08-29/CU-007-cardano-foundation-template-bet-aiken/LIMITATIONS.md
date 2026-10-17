@@ -52,7 +52,7 @@ Lane uncertainties for the reviewer: Aiken constructor tags assumed from declara
 
 ## karda
 
-- Mint purpose (CREATE: one script output, inline datum, player1 signs, player2 empty, oracle≠player1, valid_before(expiration), bet.ak:38-61) has no locked-surface form — no minting combinator is sanctioned (KRD-15(2)); no mint entry registered (CU-084/CU-201 posture).
+- Mint purpose (CREATE: one script output, inline datum, player1 signs, player2 empty, oracle≠player1, valid_before(expiration), bet.ak:38-61) has no locked-surface entry — a minting combinator is sanctioned since KRD-27 (R3-MK lane, merged 2026-10-08), so the purpose wiring is hostable; no mint entry is registered (recorded gap stands, CU-084/CU-201 posture) and the output-side legs still need the unsanctioned output views; re-derivation open, not pursued in this lane.
 - Redeemer dispatch (JOIN vs ANNOUNCE_WINNER) is inexpressible — the locked combinator passes no redeemer (KRD-15(4)); only the ANNOUNCE_WINNER settlement path's expressible legs are rendered (CU-005/CU-041 precedent).
 - JOIN path entirely unrendered: its guards are stated on the output datum/value — single continuing output, inline updated datum, bet-token policy identity, joining-player signature, joining≠player1/oracle, exact-double lovelace, oracle/player1/expiration invariances (bet.ak:79-118).
 - JOIN's valid_before targets the OUTPUT datum's expiration (bet.ak:117); translating it against the input datum would be a surrogate the source does not state, and stating both paths' time legs would contradict into reject-all — so it is dropped, not weakened.

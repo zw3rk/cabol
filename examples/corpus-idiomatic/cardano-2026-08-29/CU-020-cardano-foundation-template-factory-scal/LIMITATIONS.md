@@ -56,7 +56,7 @@ Lane uncertainties for the reviewer: (1) purpose header recorded 'spending/minti
 
 ## karda
 
-- Minting endpoint unexpressible: no minting combinator on the locked surface (KRD-15(2)); FactoryAction dispatch, validateCreate (Factory.scala:88-127), validateDestroy (:145-155), computeTokenName (:62-63) kept as contract-in-comments, no entry registered (CU-084/CU-201 disposition) — artifact covers only the source's spending endpoint.
+- Minting endpoint unexpressed: a minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); FactoryAction dispatch, validateCreate (Factory.scala:88-127), validateDestroy (:145-155), computeTokenName (:62-63) kept as contract-in-comments, no entry registered (recorded gap stands, CU-084/CU-201 disposition) — artifact covers only the source's spending endpoint; re-derivation against the landed boundary is open, not pursued in this lane.
 - computeTokenName's blake2b_256(serialiseData(...)) has no sanctioned builtin/hash view on the locked surface (KRD-15(5) class) — recorded inside the minting-endpoint gap.
 - validateSpend conjunct 2 (spent product UTxO holds exactly one factory token under factoryPolicyId) dropped: no sanctioned TxInfo view exposes inputs/values (KRD-15(5)); kept as contract-in-comment, no weaker surrogate.
 - validateSpend conjunct 3 (that token burned with quantity -1 via tx.mint.quantityOf) dropped: no sanctioned mint view (KRD-15(6)); kept as contract-in-comment.

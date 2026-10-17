@@ -58,7 +58,7 @@ Lane uncertainties for the reviewer: purpose: records 'spending' — the rendere
 
 ## karda
 
-- Minting endpoint mint() (:84-253) wholly unmapped: no minting combinator sanctioned (KRD-15(2)); kept as contract-not-code per the CU-084/CU-201 disposition; artifact purpose stays the source's spending endpoint.
+- Minting endpoint mint() (:84-253) wholly unmapped: a minting combinator is sanctioned since KRD-27 (R3-MK lane, merged 2026-10-08); the endpoint stays unmapped (recorded gap stands), kept as contract-not-code per the CU-084/CU-201 disposition; artifact purpose stays the source's spending endpoint — re-derivation against the landed boundary is open, not pursued in this lane.
 - DataParameterizedValidator seed-TxOutRef parameter (:89-91) unmapped with the mint endpoint (only mint reads it; no KRD-19(3) datum relocation arises). — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's value is non-integer Data (TxOutRef/ByteArray/Value/list), and the landed channel consumes declared parameters as integer bounds (unIData) — a parameter-consuming form for non-integer Data is the named unblocking stage. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - SpendAction dispatch (:45-49, :270) unreachable: locked policy ABI is [tx;datum] only, no redeemer view (KRD-15(4)); TransferOwnership/RevokeDelegate/RevokeAttribute arms cannot be selected.
 - TransferOwnership new-owner countersignature (:285-289) inexpressible: newOwnerPkh is redeemer payload.

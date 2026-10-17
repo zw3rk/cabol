@@ -987,6 +987,65 @@ register's ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
 - CU-008, CU-082, CU-128: accepted Karda artifacts stay byte-frozen although
   part of their byte-length leg is spellable since lane r4bs.
 
+**RESOLVED 2026-10-17 on lane family/stale-corpus-text (commits below;
+working tree verified after each step, no assertion weakened).**
+
+- Minting combinator (`94808373c`): 50 `LIMITATIONS.md` files corrected
+  to the current truth — `PlutusV3.mintingValidator` + scalar own-policy
+  mint view sanctioned by KRD-27 (residual-closure R3 lane MK, merged
+  2026-10-08), census views by KRD-30 (R4MV, merged 2026-10-13);
+  per-row open improvements cite R3-MK report section 5. Recorded-gap
+  postures stand; re-derivation open, not done. Count note: 48 files
+  carried the literal phrase plus CU-129/CU-160 with variant phrasings
+  (R4BS round-2 `f2de06aa0` had already fixed nine units' wording, hence
+  50 not 52). Left deliberately: adabasic `SPENDING CONTEXT` lines and
+  cardalog `minting_script/1` lines (other surfaces), CU-060's
+  certifying-combinator sentence (not minting), and `.karda` artifact
+  header comments (dozens still cite KRD-15(2); candidate follow-up —
+  this lane's order scoped `LIMITATIONS.md`).
+- Diagnostics (`0769451d4`): 565 exit-0 rows refreshed to the current
+  route-sweep per-row result (sweep 775 HOLD, 0 REGRESS; evidence
+  `sweep.jsonl`/`sweep.log`): 117 karda rows to their `CPS
+  optimizations` line, 154 cabol + 154 adabasic + 140 cardalog rows to
+  the current (empty) success output; 152 pascard `name:` markers
+  verified current against live stdout (0 drift); CU-125 cardalog
+  manifest and CU-125 adabasic/cabol success lines left as deliberate
+  lane records. Proof: 565 rows changed, zero non-`diagnostic` field
+  changes; zero exit-0 error-text diagnostics remain.
+- Wave (`3181adc18`): 25 `catalogue-map.jsonl` rows set to W7, matching
+  `dispositions.jsonl` (which carries `t28_resolution` + wave per the
+  sanction `f32df290a`: "dispositions.jsonl carries t28_resolution +
+  wave fields per row"; W7 doc selects exactly these 27 units; H-3
+  `74abda132` corrected CC-0165/CC-0181 the same way). The 29: 25
+  corrected here + 2 already correct (CC-0165, CC-0181) + 2 listed
+  undecided (CU-165 `units.jsonl` wave is a third file outside the named
+  pair; CC-0181's empty catalogue `unit_id` beside existing CU-181 is
+  linkage, not wave). Remaining catalogue/dispositions wave diffs: 0.
+- Header dates: DECIDED — left as authoring dates; no rule asks for a
+  rewrite (entry's own finding stands).
+- Family census: RESOLVED — `check_family_contract_coverage.py --audit`
+  PASS and `--check-generated` PASS on this lane (evidence
+  `census-audit.log`, `census-generated.log` in lane scratch), green
+  since 2026-10-13 per the lane records; the `always_accept.abas` pin
+  row passes with it.
+- CU-149 (`0ff07bd7a`): CABOL bullet corrected — the integer-encoding
+  half HAS a builtin (`FUNCTION INTEGER-TO-BYTES`, alias of
+  `INTEGER-TO-BYTESTRING` for UPLC `integerToByteString`,
+  `src/cps/transform_expr.ml:1579-1582`, sanctioned by CBL-34);
+  re-deriving the sign-prefixed arbitrary-precision seal composition
+  with it is an open improvement; artifact untouched.
+- CU-008/CU-082/CU-128 (`0e474c70f`): all three decided NO with
+  value-level evidence — CU-008's `:173` guard compiles but is vacuous
+  (required-Just decode enforces Shape_bytes28 on player2,
+  `src/karda/locked_ast.ml:390`; old/new bodies evaluate identically on
+  28/27/1/0-byte contexts with the fixed evaluator, ACCEPT only on 28;
+  `:110`/`:226` contradict in one body); CU-082 needs `sha3_256`
+  (KRD-15(5) gap, concat alone would be a surrogate); CU-128's `int`
+  operand must be a declared bytes-shaped field/quoted string/byte-view
+  result (KRD-34) but the token name comes from an unsanctioned
+  per-value map read, plus redeemer-index input gaps. Artifacts stay
+  byte-frozen by decision; no digest refresh needed.
+
 ### DEBT-RC-MIGRATION-LEDGER-GATE: the locked-surface migration ledger gate cannot pass without a decision
 
 **CLOSED 2026-10-14 by user ruling: the gate is retired.** The ledger

@@ -60,7 +60,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the W7 ruling g
 
 ## karda
 
-- Minting purpose has no entry: no minting combinator on the frozen extension list (KRD-15(2)); CU-084/CU-201/CU-095 no-export posture.
+- Minting purpose has no entry: a minting combinator is sanctioned on the locked extension list (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no entry (recorded gap stands, CU-084/CU-201/CU-095 no-export posture) — re-derivation against the landed boundary is open, not pursued in this lane.
 - Mint redeemer dispatch (InitSubscripton [source spelling] / TerminateSubscription, types.ak:56-63) unexpressible — in-policy constructor dispatch is pre-lock only (KRD-15(4)).
 - tx`mint view and ledger-supplied own_policy id unexpressible (KRD-15(6)) — both mint legs' mint checks kept as contract.
 - tx_time_upperbound (validation.ak:24-27) has no documented checked view; only the effective lower bound tx[`validity;`from] is sanctioned (KRD-15(6); CU-149 finding) — the init start >= upper-estimate fence kept as contract.

@@ -64,7 +64,7 @@ Lane uncertainties for the reviewer: Multi-purpose source: the header purpose: t
 
 ## karda
 
-- No minting combinator on the locked surface (KRD-15(2)): the source's mint endpoint (hololocker.ak:203-247) is kept as contract text, no minting entry stated or exported (CU-084/CU-201 disposition); header records the source's dual spending/minting purpose.
+- A minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired): the source's mint endpoint (hololocker.ak:203-247) stays kept as contract text (recorded gap stands), no minting entry stated or exported (CU-084/CU-201 disposition); header records the source's dual spending/minting purpose — re-derivation against the landed boundary is open, not pursued in this lane.
 - The combinator passes no redeemer (KRD-15(4)): the source's Redeem (partial_withdraw, nft_input_owner, new_receipt_owner, hololocker.ak:59-64) never reaches the policy; partial/full withdrawal dispatch (:181-186), the NFT input hint (:121), and the successor receipt name (:145) are inexpressible.
 - Datum fields owner and status are sum-of-constructors variants with no single-tag constrType spelling: HoloLockerStateV1 owns both structures and the policy reads no datum field (CU-040 Status / CU-016 isSealed precedent); gap recorded.
 - In-policy constructor dispatch over the owner variant is inexpressible (KRD-15(4), KRD-07): the PKH signature leg (hololocker.ak:114) is membership in form but its operand sits inside the unreadable owner variant; no unconditional surrogate is written (it would state a rule the source lacks for NFT/Receipt owners).

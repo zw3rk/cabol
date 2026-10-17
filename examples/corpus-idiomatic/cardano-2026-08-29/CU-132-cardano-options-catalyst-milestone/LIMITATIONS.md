@@ -64,7 +64,7 @@ Lane uncertainties for the reviewer: 1-ms open-bound slack inherited from the pi
 
 ## karda
 
-- option_mint (:351-429) is carried as contract, not as code: no minting combinator exists on the locked surface (KRD-15(2)); no entry exported (CU-084/CU-201/CU-055 no-export posture)
+- option_mint (:351-429) is carried as contract, not as code: a minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no entry exported (recorded gap stands, CU-084/CU-201/CU-055 no-export posture) — re-derivation against the landed boundary is open, not pursued in this lane.
 - Redeemer dispatch is unstatable: no redeemer reaches the policy (KRD-15(4),(6)), so Execute/Retrieve/CancelEarly exist only as obligation comments
 - Posture KRD-17(b) fail-closed: policy states no rule (0b) because the three arms have disjoint obligations with no common conjunct beyond datum presence
 - Net acceptance relation: spending face strictly stronger (rejects every spend, accepts nothing the source accepts); minting face states nothing, no relation exists there

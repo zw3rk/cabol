@@ -51,7 +51,7 @@ Lane uncertainties for the reviewer: Arm granularity: the source redeemer is Mar
 - Role authorization = tx value/mint traversal, unsanctioned (KRD-15(5),(6)).
 - Contradicting time fences: choosability upper-bound fences vs timeout-close inclusive lower bounds; only the effective lower bound tx[`validity;`from] is documented; KRD-16 >= reading recorded for the closes.
 - Deposit exact-match, account updates, role-payout payments, re-lock, and state threading across four whens are interpreter machinery - unsanctioned.
-- Role-token mint untranslated: no minting combinator (KRD-15(2); CU-084/CU-201 no-export posture recorded in comments).
+- Role-token mint untranslated: a minting combinator is sanctioned (KRD-27, R3-MK lane merged 2026-10-08); the CU-084/CU-201 no-export posture recorded in comments stands — re-derivation against the landed boundary is open, not pursued in this lane.
 - Withdraw/payout validator and balance assertions are host machinery; no second program on this surface.
 - MarloweData field types (CurrencySymbol, State, Contract AST) have no attested locked spellings - implementation-contract gap recorded.
 - Posture fail-closed (KRD-17(b)): net relation strictly stronger - the artifact rejects every transaction.

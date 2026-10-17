@@ -103,7 +103,7 @@ Lane uncertainties for the reviewer: Entry name linked_list/1 is my choice withi
   does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
   rewritten to force a route pass.
 - Sharpened blocking form: a LIBRARY-ONLY module serving consumer spend scripts and minting policies (the source declares no endpoint of its own; KRD-03/KRD-05 give nothing to register): the helpers additionally need input-list scanners, raw Value decoding, and constructor dispatch (KRD-15(4)/(5)/(6)).
-- Unblocks at: a queued controller decision — a sanctioned library-module form — plus R3 purposes (a minting combinator) on the consumer side.
+- Unblocks at: a queued controller decision — a sanctioned library-module form — on the consumer side (the R3-purposes half retired with KRD-27, R3-MK lane merged 2026-10-08).
 - Net acceptance relation: no entry is registered — the artifact accepts nothing and rejects nothing.
 - Route evidence: `dune exec karda -- check <artifact>` exits 1 with
   `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
