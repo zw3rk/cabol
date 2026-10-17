@@ -1039,173 +1039,6 @@ let dedup_linkage_leaf_candidates candidates =
   in
   go [] [] candidates
 
-(** {2 Procedure-wide decode-once caches}
-
-    A loop body that navigates a ledger record re-decodes it on every
-    iteration: each [UnConstrData]/[SndPair] navigation is emitted inline
-    at the use site. When a loop body reads a spending-datum member or
-    walks [txInfo.signatories], [transform_procedure] binds the decoded
-    record once and every later use projects from the shared binding, so
-    each record is decoded once per script invocation instead of once
-    per iteration. No check is removed or weakened: the navigations
-    carry no explicit tests (builtin faults only), every preamble
-    validation still runs, and a program whose loop never reads these
-    records keeps the historical per-use navigation. *)
-
-(** True when [id] is read anywhere inside a loop body under [stmt].
-    Only per-iteration positions count: loop headers ([varying],
-    [from], [by]) evaluate once, so just [until] and [body]. Descends
-    through nested statements; paragraph calls stay opaque. *)
-let rec stmt_loop_body_mention id stmt =
-  match stmt.node with
-  | PerformStmt (PerformVarying { until; body; _ }) ->
-      condition_mentions id until || stmts_mention id body
-  | PerformStmt (PerformUntil { until; body }) ->
-      condition_mentions id until || stmts_mention id body
-  | PerformStmt (PerformVaryingMap { body; _ }) -> stmts_mention id body
-  | PerformStmt (PerformParagraph _ | PerformThru _) -> false
-  | IfStmt { then_stmts; else_stmts; _ } ->
-      stmts_loop_body_mention id then_stmts
-      || Option.fold ~none:false ~some:(stmts_loop_body_mention id)
-           else_stmts
-  | EvaluateStmt { when_clauses; when_other; _ } ->
-      List.exists
-        (fun (_, stmts) -> stmts_loop_body_mention id stmts)
-        when_clauses
-      || Option.fold ~none:false ~some:(stmts_loop_body_mention id)
-           when_other
-  | EvaluateMatchingStmt { arms; when_other; _ } ->
-      List.exists
-        (fun arm -> stmts_loop_body_mention id arm.arm_stmts)
-        arms
-      || Option.fold ~none:false ~some:(stmts_loop_body_mention id)
-           when_other
-  | AddStmt { on_size_error; not_on_size_error; _ }
-  | SubtractStmt { on_size_error; not_on_size_error; _ }
-  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
-      Option.fold ~none:false ~some:(stmts_loop_body_mention id)
-        on_size_error
-      || Option.fold ~none:false ~some:(stmts_loop_body_mention id)
-           not_on_size_error
-  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
-      stmts_loop_body_mention id at_end
-      || List.exists
-           (fun (_, stmts) -> stmts_loop_body_mention id stmts)
-           when_clauses
-  | SearchStmt (SearchAll { at_end; when_clause; _ }) ->
-      let _, stmts = when_clause in
-      stmts_loop_body_mention id at_end
-      || stmts_loop_body_mention id stmts
-  | MoveStmt _ | MoveDisclosureStmt _ | MoveCorresponding _
-  | InspectStmt _ | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _
-  | GobackStmt _ | DisplayStmt _ | StringStmt _ | UnstringStmt _ | SetStmt _
-  | CallStmt _ | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt
-  | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
-      false
-
-and stmts_loop_body_mention id stmts =
-  List.exists (stmt_loop_body_mention id) stmts
-
-(** Firing spec for the two decode-once caches, computed once per
-    procedure from source: which decoded records a loop body reads. *)
-type decode_once_spec = {
-  datum_fields : bool;
-  signatories_list : bool;
-}
-
-let decode_once_spec ctx paragraphs =
-  let all_stmts =
-    List.concat_map
-      (fun para -> List.concat para.node.sentences)
-      paragraphs
-  in
-  let in_loop (id, _) =
-    List.exists (stmt_loop_body_mention id) all_stmts
-  in
-  let is_datum_member
-      (_, result : string * Field_resolver.resolution_result) =
-    match ctx.linkage_pieces.datum with
-    | None -> false
-    | Some datum_name ->
-        same_ident result.param_name datum_name
-        || List.exists (same_ident datum_name) result.field_path
-  in
-  let is_signatories (id, _) =
-    H.find_field_index ctx.linkage_records id
-    = Some Cabol_common.Plutus_v3.TxInfo.signatories
-  in
-  let candidates = linkage_field_cache_candidates ctx in
-  let datum_loop =
-    List.exists (fun c -> is_datum_member c && in_loop c) candidates
-  in
-  let signatories_loop =
-    List.exists (fun c -> is_signatories c && in_loop c) candidates
-  in
-  let spending =
-    match ctx.script_purpose with
-    | Named Spending -> true
-    | Named _ | No_context | Any_purpose -> false
-  in
-  let tagged =
-    Cabol_common.Linkage_role.si_tagged ctx.linkage_records
-      ctx.linkage_pieces
-  in
-  {
-    datum_fields =
-      spending && not tagged && datum_loop
-      && ctx.datum_fields_cache = None
-      && ctx.linkage_pieces.datum <> None;
-    signatories_list =
-      signatories_loop
-      && ctx.signatories_list_cache = None
-      && not (is_r1 ctx);
-  }
-
-(** Extend [ctx] with the fired decode-once caches and wrap the
-    procedure body with the [TLet] bindings that prove them. The
-    bindings sit inside the V3 preamble (which [transform_procedure]'s
-    caller adds), so the preamble-bound datum value and [v3_txinfo_fields]
-    are in scope; every paragraph body — inlined later by marker
-    substitution — projects from the shared bindings. *)
-let decode_once_context ctx (spec : decode_once_spec) =
-  let ctx, datum_wrap =
-    if spec.datum_fields then
-      match ctx.linkage_pieces.datum with
-      | None -> (ctx, fun body -> body)
-      | Some datum_var ->
-          let fields_var = fresh_var "datum_fields" in
-          let pair_var = fresh_var "datum_fields_pair" in
-          let ctx = { ctx with datum_fields_cache = Some fields_var } in
-          let wrap body =
-            TLet
-              ( fields_var,
-                bind_primop PUnConstrData [TVar datum_var] pair_var
-                  (bind_primop PSndPair [TVar pair_var] fields_var
-                     (TVar fields_var)),
-                body )
-          in
-          (ctx, wrap)
-    else (ctx, fun body -> body)
-  in
-  let ctx, signatories_wrap =
-    if spec.signatories_list then
-      let sig_var = fresh_var "sig_list" in
-      let field_data = fresh_var "sig_field_data" in
-      let ctx = { ctx with signatories_list_cache = Some sig_var } in
-      let wrap body =
-        TLet
-          ( sig_var,
-            H.access_field_at "v3_txinfo_fields"
-              Cabol_common.Plutus_v3.TxInfo.signatories field_data
-              (bind_primop PUnListData [TVar field_data] sig_var
-                 (TVar sig_var)),
-            body )
-      in
-      (ctx, wrap)
-    else (ctx, fun body -> body)
-  in
-  (ctx, fun body -> signatories_wrap (datum_wrap body))
-
 let mint_asset_value_lookup ctx policy_op name_op =
   let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
   let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
@@ -5442,13 +5275,6 @@ let transform_procedure ctx proc_div =
   match paragraphs with
   | [] -> Utils.mk_value VUnit
   | first :: rest ->
-      (* Decode-once: when a loop body reads a spending-datum member or
-         walks txInfo.signatories, extend the context with the shared
-         decoded bindings before transforming anything, so every
-         paragraph body projects from one decode. The bindings wrap the
-         final body below, inside the V3 preamble. *)
-      let spec = decode_once_spec ctx paragraphs in
-      let ctx, wrap_decode_once = decode_once_context ctx spec in
       (* Stage 1: transform every non-entry paragraph body in
          source order. Each body may contain unresolved
          [perform_marker name] sentinels. *)
@@ -5486,7 +5312,7 @@ let transform_procedure ctx proc_div =
       let entry_stmts = List.concat first.node.sentences in
       let entry_body = transform_stmts ctx entry_stmts in
       let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
-      wrap_decode_once final_body
+      final_body
 
 (** {2 Plutus V3 ScriptContext destructuring}
 

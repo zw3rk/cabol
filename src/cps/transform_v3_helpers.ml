@@ -1129,20 +1129,9 @@ let with_iter_list ctx target k =
   match find_field_index ctx.linkage_records target with
   | Some idx ->
       let txinfo = find_txinfo_var ctx in
+      let field_data = fresh_var "fld" in
       let list_var = fresh_var "fld_list" in
-      (* Decode-once: when the procedure-wide signatories list is bound
-         (a loop body walks it), iterate the shared list instead of
-         re-navigating [txInfo] field 8 at every use. [find_txinfo_var]
-         above still runs first so the R1 ledger-read rejection is
-         preserved. *)
-      (match ctx.signatories_list_cache with
-       | Some sig_list
-         when idx = Cabol_common.Plutus_v3.TxInfo.signatories ->
-           TLet (list_var, TVar sig_list, k list_var)
-       | Some _ | None ->
-           let field_data = fresh_var "fld" in
-           with_txinfo_list_field ctx txinfo idx field_data list_var
-             (k list_var))
+      with_txinfo_list_field ctx txinfo idx field_data list_var (k list_var)
   | None -> (
       let hierarchical =
         match

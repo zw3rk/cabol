@@ -72,61 +72,11 @@ let cached_linkage_field_access ctx
                position_chain)
       | Some [] | None -> None)
 
-(** Project a datum member from the procedure-wide decoded datum fields
-    ([ctx.datum_fields_cache]) instead of re-decoding the datum at every
-    use. The suffix chain is the datum-relative positions: the full
-    position chain with the prefix through the datum group dropped (chain
-    element [i] indexes the field list named by [field_path] element [i],
-    so dropping [datum_index + 1] elements leaves the positions within
-    the datum fields). An empty suffix names the datum value itself. *)
-let datum_fields_suffix_chain ctx
-    (result : Field_resolver.resolution_result) =
-  match ctx.datum_fields_cache, ctx.linkage_pieces.datum with
-  | Some fields_var, Some datum_name -> (
-      let rec find_datum i = function
-        | [] -> None
-        | step :: rest ->
-            if same_ident step datum_name then Some i
-            else find_datum (i + 1) rest
-      in
-      (* The datum group is either the resolution root itself (nested
-         records are exposed as extra linkage records, so the path is
-         already datum-relative) or a step inside the path. *)
-      let datum_index =
-        if same_ident result.param_name datum_name then Some (-1)
-        else find_datum 0 result.field_path
-      in
-      match datum_index with
-      | None -> None
-      | Some datum_index -> (
-          match
-            Field_resolver.position_chain_for_result ctx.linkage_records
-              ctx.linkage_param_names result
-          with
-          | Some chain
-            when List.length chain = List.length result.field_path ->
-              let rec drop n l =
-                if n <= 0 then l
-                else match l with [] -> [] | _ :: t -> drop (n - 1) t
-              in
-              Some (fields_var, drop (datum_index + 1) chain)
-          | Some _ | None -> None))
-  | Some _, None | None, _ -> None
-
 let field_access_from_result ctx
     (result : Field_resolver.resolution_result) =
-  match datum_fields_suffix_chain ctx result with
-  | Some (_, []) -> (
-      (* The datum group itself: the preamble-bound datum value. *)
-      match ctx.linkage_pieces.datum with
-      | Some datum_name -> mk_var datum_name
-      | None -> Field_resolver.build_field_access_from_result result)
-  | Some (fields_var, suffix) ->
-      select_from_cached_fields (TVar fields_var) suffix
-  | None -> (
-      match cached_linkage_field_access ctx result with
-      | Some term -> term
-      | None -> Field_resolver.build_field_access_from_result result)
+  match cached_linkage_field_access ctx result with
+  | Some term -> term
+  | None -> Field_resolver.build_field_access_from_result result
 
 (** Classification for an OCCURS group's underlying Plutus representation. *)
 type occurs_shape =
