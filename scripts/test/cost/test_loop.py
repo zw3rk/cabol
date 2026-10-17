@@ -1728,6 +1728,155 @@ class BranchOwnershipTest(unittest.TestCase):
             self.assertEqual(row["decision"], "discard")
             self.assertIn("HEAD changed", row["reason"])
 
+    def test_replaced_repository_is_refused_without_committing(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            branch = "family/cost-exp/replaced"
+            slot = harness.make_slot(repo, oid, branch)
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            foreign_tips: list[str] = []
+
+            def replacing_worker(template, slot_arg, order_path, timeout):
+                (slot_arg / ".git").unlink()
+                harness.git(slot_arg, "init", "-q", "--initial-branch=" + branch)
+                harness.git(slot_arg, "config", "user.email", "foreign@example.invalid")
+                harness.git(slot_arg, "config", "user.name", "foreign")
+                harness.git(slot_arg, "config", "commit.gpgsign", "false")
+                harness.git(slot_arg, "fetch", "-q", "--no-tags", str(repo), oid)
+                harness.git(slot_arg, "reset", "-q", "--mixed", oid)
+                (slot_arg / "src/compiler.ml").write_text(
+                    "foreign repository compiler\n", encoding="utf-8"
+                )
+                harness.git(slot_arg, "add", "-A")
+                harness.git(slot_arg, "commit", "-qm", "foreign root")
+                foreign_tips.append(harness.git(slot_arg, "rev-parse", "HEAD"))
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(repo, replacing_worker, improved, matrix)
+            for entered in patches:
+                entered.start()
+            try:
+                row = loop.run_one(
+                    args, baseline, harness.hypothesis("replaced"), work, []
+                )
+            finally:
+                for entered in patches:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertIn("replaced", row["reason"])
+            # Refused without committing into the replacement: its tip is
+            # still the worker's foreign root, and the controller branch
+            # never moved.
+            self.assertEqual([harness.git(slot, "rev-parse", "HEAD")], foreign_tips)
+            self.assertEqual(harness.git(repo, "rev-parse", branch), oid)
+            slot_common = harness.git(
+                slot, "rev-parse", "--path-format=absolute", "--git-common-dir"
+            )
+            repo_common = harness.git(
+                repo, "rev-parse", "--path-format=absolute", "--git-common-dir"
+            )
+            self.assertNotEqual(slot_common, repo_common)
+
+
+class JudgeContinuityTest(unittest.TestCase):
+    """judge verifies repository, branch, commit, and tree after evaluation."""
+
+    def judge_run(self, drift, key: str) -> tuple[int, dict]:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            branch = "family/cost-exp/judge"
+            slot = harness.make_slot(repo, oid, branch)
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            args = loop.parse_args(
+                [
+                    "judge",
+                    "--baseline", str(work),
+                    "--slot", str(slot),
+                    "--key", key,
+                    "--log", str(root / "judge.jsonl"),
+                ]
+            )
+
+            def mutating_measure(slot_arg, bindir, out, workdir, parameters, timeout):
+                drift(harness, slot_arg, oid)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(improved), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "rows_path": str(out)}
+
+            def fake_matrix(slot_arg, bindir, out, workdir, parameters, timeout):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(matrix), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "matrix_path": str(out)}
+
+            patches = (
+                patch.object(loop, "controller_root", return_value=repo),
+                patch.object(
+                    loop, "allow_direnv",
+                    return_value={"returncode": 0, "timeout": False, "tail": ""},
+                ),
+                patch.object(loop, "assert_pinned_pluc", return_value=loop.FIXED_PLUC),
+                patch.object(loop, "load_baseline", return_value=baseline),
+                patch.object(
+                    loop, "build_slot",
+                    return_value={"ok": True, "returncode": 0, "timeout": False,
+                                  "attempts": 1, "tail": ""},
+                ),
+                patch.object(loop, "run_measure", side_effect=mutating_measure),
+                patch.object(loop, "run_guard_matrix", side_effect=fake_matrix),
+            )
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            try:
+                code = loop.cmd_judge(args)
+            finally:
+                for entered in started:
+                    entered.stop()
+            rows = loop.read_log_rows(args.log)
+            self.assertEqual(len(rows), 1)
+            return code, rows[0]
+
+    def test_judge_rejects_branch_drift(self) -> None:
+        def drift(harness, slot_arg, oid):
+            harness.git(
+                slot_arg, "checkout", "-q", "-b", "family/cost-exp/other", oid
+            )
+
+        code, row = self.judge_run(drift, "judge-branch")
+        self.assertEqual(code, 1)
+        self.assertEqual(row["decision"], "discard")
+        self.assertIn("want family/cost-exp/judge", row["reason"])
+
+    def test_judge_rejects_head_drift(self) -> None:
+        def drift(harness, slot_arg, oid):
+            harness.git(slot_arg, "commit", "-q", "--allow-empty", "-m", "drift")
+
+        code, row = self.judge_run(drift, "judge-head")
+        self.assertEqual(code, 1)
+        self.assertEqual(row["decision"], "discard")
+        self.assertIn("HEAD changed", row["reason"])
+
+    def test_judge_rejects_tracked_tree_drift(self) -> None:
+        def drift(harness, slot_arg, oid):
+            (slot_arg / "src/compiler.ml").write_text(
+                "changed after recorded commit\n", encoding="utf-8"
+            )
+
+        code, row = self.judge_run(drift, "judge-tree")
+        self.assertEqual(code, 1)
+        self.assertEqual(row["decision"], "discard")
+        self.assertIn("tracked tree changed", row["reason"])
+
 
 class EnvPinTest(unittest.TestCase):
     """Slot-local .envrc approval and evaluator pin reassertion (F7)."""

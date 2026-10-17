@@ -1690,6 +1690,7 @@ def evaluate(
     measure_timeout: int,
     guard_timeout: int,
     deadline: float | None = None,
+    expect: dict | None = None,
 ) -> dict:
     """Build, measure, guard, and judge the slot commit. Returns the parts.
 
@@ -1697,7 +1698,9 @@ def evaluate(
     command can never inherit a previous attempt's files. Only a
     successful, non-timeout run is judged: a failed command discards
     even when an output file exists. Every phase is capped by the
-    remaining total-time budget.
+    remaining total-time budget. When ``expect`` carries the recorded
+    branch, commit, and repository identity, the shared continuity
+    check verifies them after the build and after evaluation.
     """
     build = build_slot(slot, build_timeout, deadline)
     if not build["ok"]:
@@ -1711,6 +1714,17 @@ def evaluate(
         return {"build": build, "rows": None, "guard": None,
                 "verdict": _discard(f"build failed (rc {build['returncode']})"),
                 "binary": {}}
+    if expect is not None:
+        drifted = verify_recorded_state(
+            slot,
+            branch=expect["branch"],
+            commit=expect["commit"],
+            git_common=expect["git_common"],
+            gitdir=expect["gitdir"],
+        )
+        if drifted is not None:
+            return {"build": build, "rows": None, "guard": None,
+                    "verdict": _discard(drifted), "binary": {}}
     # The build approves the slot .envrc again, so reassert the pin
     # after the build and before any evaluation.
     assert_pinned_pluc(slot)
@@ -1768,6 +1782,18 @@ def evaluate(
                 "guard": None, "verdict": _discard(hash_problem), "binary": {}}
     binary = binary_hashes(rows)
     guard = guard_check(baseline["matrix"], changed_matrix)
+    if expect is not None:
+        drifted = verify_recorded_state(
+            slot,
+            branch=expect["branch"],
+            commit=expect["commit"],
+            git_common=expect["git_common"],
+            gitdir=expect["gitdir"],
+        )
+        if drifted is not None:
+            return {"build": build,
+                    "rows": [row for row in rows if isinstance(row, dict)],
+                    "guard": guard, "verdict": _discard(drifted), "binary": {}}
     if not guard["ok"]:
         return {"build": build, "rows": rows, "guard": guard,
                 "verdict": _discard(guard["reason"]), "binary": binary}
@@ -1815,6 +1841,7 @@ def _cmd_judge_inner(
     state["baseline"] = baseline
     slot = args.slot
     verify_registered_slot(controller_root(), slot)
+    git_common, gitdir = slot_repo_identity(slot)
     baseline_commit = str(baseline["meta"]["baseline_commit"])
     resolved_commit = git_ok(slot, "rev-parse", f"{baseline_commit}^{{commit}}")
     if resolved_commit != baseline_commit:
@@ -1842,6 +1869,12 @@ def _cmd_judge_inner(
             build_timeout=args.build_timeout,
             measure_timeout=args.measure_timeout,
             guard_timeout=args.guard_timeout,
+            expect={
+                "branch": branch,
+                "commit": commit,
+                "git_common": git_common,
+                "gitdir": gitdir,
+            },
         )
     state["build"] = parts["build"]
     state["guard"] = parts["guard"]
@@ -1886,13 +1919,37 @@ def _streak(rows: list[dict]) -> int:
     return streak
 
 
-def check_post_worker_slot(slot: Path, branch: str) -> str | None:
-    """The worker must leave the slot root on the experiment branch.
+def slot_repo_identity(slot: Path) -> tuple[str, str]:
+    """The slot's repository and worktree administrative identity.
 
-    Returns None when the slot is still ours, otherwise the discard
-    reason. Detached, switched, and replaced HEADs refuse without
-    staging, committing, or evaluating on another branch.
+    The Git common directory binds the repository; the worktree gitdir
+    binds this checkout's administrative entry. A replacement repository
+    at the same path has different identity even when it reuses the
+    branch name, so the name alone cannot bind the slot.
     """
+    common = git_ok(slot, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    gitdir = git_ok(slot, "rev-parse", "--path-format=absolute", "--git-dir")
+    return common, gitdir
+
+
+def verify_slot_binding(
+    slot: Path, *, branch: str, git_common: str, gitdir: str
+) -> str | None:
+    """The slot is still the registered worktree on ``branch``.
+
+    Returns None when repository identity, worktree root, and branch
+    all match, otherwise the discard reason. A replaced repository is
+    refused without staging, committing, or evaluating on it.
+    """
+    try:
+        common, work_gitdir = slot_repo_identity(slot)
+    except LoopError as exc:
+        return f"slot repository is not readable: {exc}"
+    if common != git_common or work_gitdir != gitdir:
+        return (
+            "slot repository was replaced "
+            f"(want repository {git_common} checkout {gitdir})"
+        )
     if slot_toplevel(slot) != os.path.realpath(slot):
         return f"worker replaced the slot checkout (want worktree root {slot})"
     actual = slot_branch(slot)
@@ -1901,10 +1958,20 @@ def check_post_worker_slot(slot: Path, branch: str) -> str | None:
     return None
 
 
-def check_recorded_commit(slot: Path, branch: str, commit: str) -> str | None:
-    """The recorded commit and tracked tree must survive build and evaluation."""
-    if slot_branch(slot) != branch:
-        return f"slot left {branch} during build or evaluation"
+def verify_recorded_state(
+    slot: Path, *, branch: str, commit: str, git_common: str, gitdir: str
+) -> str | None:
+    """The recorded commit and tracked tree survived build and evaluation.
+
+    One shared path for ``run`` and ``judge``: repository, branch,
+    recorded commit, and tracked-tree identity must all still match
+    before results are kept.
+    """
+    problem = verify_slot_binding(
+        slot, branch=branch, git_common=git_common, gitdir=gitdir
+    )
+    if problem is not None:
+        return problem
     if slot_head(slot) != commit:
         return "slot HEAD changed during build or evaluation"
     if git_ok(slot, "status", "--porcelain", "--untracked-files=no").strip():
@@ -2059,6 +2126,7 @@ def _run_one_inner(
         repo, slot, branch, str(baseline["meta"]["baseline_commit"]),
         branch_prefix=args.branch_prefix,
     )
+    git_common, gitdir = slot_repo_identity(slot)
     allow = allow_direnv(slot)
     if allow["returncode"] != 0:
         raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
@@ -2087,7 +2155,13 @@ def _run_one_inner(
         # The worker may edit the slot .envrc or PATH: reassert the pin
         # under the worker's environment before going further.
         assert_pinned_pluc(slot)
-    moved = None if timed_out else check_post_worker_slot(slot, branch)
+    moved = (
+        None
+        if timed_out
+        else verify_slot_binding(
+            slot, branch=branch, git_common=git_common, gitdir=gitdir
+        )
+    )
     if moved is not None:
         commit = slot_head(slot)
         parts = {"build": None, "guard": None, "verdict": _discard(moved), "binary": {}}
@@ -2116,11 +2190,13 @@ def _run_one_inner(
             measure_timeout=args.measure_timeout,
             guard_timeout=args.guard_timeout,
             deadline=deadline,
+            expect={
+                "branch": branch,
+                "commit": commit,
+                "git_common": git_common,
+                "gitdir": gitdir,
+            },
         )
-        drifted = check_recorded_commit(slot, branch, commit)
-        if drifted is not None:
-            parts = {"build": parts["build"], "rows": parts["rows"],
-                     "guard": parts["guard"], "verdict": _discard(drifted), "binary": {}}
     state["commit"] = commit
     state["build"] = parts["build"]
     state["guard"] = parts["guard"]
