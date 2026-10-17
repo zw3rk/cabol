@@ -536,6 +536,152 @@ class BuildSlotTest(unittest.TestCase):
         'Error: The module "Cabol_pascard.Product_compile" is an alias '
         'for module "Cabol_pascard__Product_compile", which is missing'
     )
+    # Verbatim from the cardalog-decode-reuse build of the first loop run
+    # (2026-10-17); a second build of the same tree is green.
+    INCONSISTENT_TAIL = (
+        'File "_none_", line 1:\n'
+        'Error: Files "src/pascard/.pascard_main.eobjs/native/'
+        'dune__exe__Pascard_main.cmx"\n'
+        '       and "src/pascard/cabol_pascard.cmxa"\n'
+        '       make inconsistent assumptions over interface '
+        '"Cabol_pascard__Product_compile"'
+    )
+
+    def test_flake_classifier_accepts_only_whole_known_flakes(self) -> None:
+        flake = loop.transient_flake_only
+        # Known diagnostics alone, together, with CRLF line ends, or with
+        # an ANSI-coloured header: retried.
+        self.assertTrue(flake(self.FLAKE_TAIL))
+        self.assertTrue(flake(self.INCONSISTENT_TAIL))
+        self.assertTrue(flake(self.FLAKE_TAIL + "\n" + self.INCONSISTENT_TAIL))
+        self.assertTrue(flake(self.INCONSISTENT_TAIL.replace("\n", "\r\n")))
+        self.assertTrue(
+            flake(self.INCONSISTENT_TAIL.replace(
+                "Error:", "\x1b[1;31mError\x1b[0m:"))
+        )
+        # No message, or a marker that is not the complete diagnostic form.
+        alone = {
+            "empty": "",
+            "location only (CRLF)": 'File "a.ml", line 1:\r\n',
+            "marker outside a message":
+                "note: make inconsistent assumptions over interface X",
+            "partial alias form":
+                'Error: The module "A" is an alias for module "A__B"',
+            "missing file naming the marker":
+                "Error: I/O error: make inconsistent assumptions over "
+                "interface: No such file or directory",
+            "marker in a hint of a compile error":
+                "Error: Unbound value other\n"
+                "       Hint: make inconsistent assumptions over interface X",
+            "extra indented text in the flake message":
+                self.INCONSISTENT_TAIL + "\n       and something else",
+            "unindented text after the flake":
+                self.INCONSISTENT_TAIL + "\nsome other text",
+        }
+        for name, tail in alone.items():
+            with self.subTest(name):
+                self.assertFalse(flake(tail))
+        # Any other error beside a known flake, in either order.
+        others = {
+            "genuine compile error": "Error: unbound value other",
+            "type error":
+                'File "src/x.ml", line 3:\n'
+                "Error: This expression has type int but an expression "
+                "was expected of type string",
+            "promoted warning":
+                'File "src/x.ml", line 3, characters 6-11:\n'
+                "Error (warning 26 [unused-var]): unused variable other.",
+            "coloured error": "\x1b[1;31mError\x1b[0m: Unbound value other",
+            "indented error": "   Error: Unbound value other",
+            "fatal error":
+                'Fatal error: exception Sys_error("missing.ml: No such '
+                'file or directory")',
+            "indented fatal error":
+                '  Fatal error: exception Sys_error("missing.ml: No such '
+                'file or directory")',
+        }
+        # A diagnostic wrapped inside a quoted path field (review r2).
+        for name, inner in {
+            "compile error": "Error: Unbound value other",
+            "promoted warning":
+                "Error (warning 26 [unused-var]): unused variable other.",
+            "fatal error": 'Fatal error: exception Sys_error("x")',
+            "coloured error": "\x1b[1;31mError\x1b[0m: Unbound value other",
+        }.items():
+            with self.subTest(f"{name} inside the first path"):
+                self.assertFalse(flake(
+                    'Error: Files "a\n'
+                    f"       {inner}\n"
+                    '       .cmx" and "b.cmxa" make inconsistent assumptions '
+                    'over interface "M"'
+                ))
+            with self.subTest(f"{name} inside the second path"):
+                self.assertFalse(flake(
+                    'Error: Files "a.cmx" and "b\n'
+                    f"       {inner}\n"
+                    '       .cmxa" make inconsistent assumptions over '
+                    'interface "M"'
+                ))
+        for known in (self.FLAKE_TAIL, self.INCONSISTENT_TAIL):
+            for name, other in others.items():
+                with self.subTest(f"flake then {name}"):
+                    self.assertFalse(flake(known + "\n" + other))
+                with self.subTest(f"{name} then flake"):
+                    self.assertFalse(flake(other + "\n" + known))
+
+    def test_inconsistent_assumptions_flake_is_retried_once(self) -> None:
+        builds = iter(
+            [
+                {"returncode": 1, "timeout": False, "tail": self.INCONSISTENT_TAIL},
+                {"returncode": 0, "timeout": False, "tail": "green"},
+            ]
+        )
+
+        def fake_run(argv, cwd, timeout, env=None):
+            if "dune" in argv:
+                return next(builds)
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["attempts"], 2)
+        self.assertIn("retry green", result["tail"])
+        self.assertIn("inconsistent assumptions", result["tail"])
+
+    def test_inconsistent_assumptions_with_a_real_error_is_not_retried(self) -> None:
+        calls = []
+
+        def fake_run(argv, cwd, timeout, env=None):
+            calls.append(argv)
+            if "dune" in argv:
+                return {
+                    "returncode": 1,
+                    "timeout": False,
+                    "tail": self.INCONSISTENT_TAIL + "\nError: unbound value other",
+                }
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["attempts"], 1)
+        self.assertIn("not retried", result["tail"])
+        self.assertEqual(sum("dune" in argv for argv in calls), 1)
 
     def git(self, repo: Path, *args: str) -> None:
         proc = subprocess.run(
