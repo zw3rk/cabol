@@ -220,7 +220,7 @@ class RefusalTest(unittest.TestCase):
 
     def test_similar_names_are_not_refused(self) -> None:
         self.assertEqual(
-            refused_paths(["testing/foo", "scripts/costly/x.py", "Makefile.local", "src/bench.h"]),
+            refused_paths(["testing/foo", "Makefile.local", "src/bench.h", "script/x.py"]),
             [],
         )
 
@@ -895,6 +895,22 @@ class GitDiffTest(unittest.TestCase):
 
     def test_protected_roots_refuse_bare(self) -> None:
         self.assertEqual(refused_paths(["bench", "test", "bench/"]), ["bench", "test"])
+
+    def test_scripts_import_root_refuses(self) -> None:
+        # The harness entrypoints expose scripts/ as their Python import
+        # root, so the whole root is refused: a committed worker module
+        # there would shadow the standard library for both processes.
+        self.assertTrue(loop.is_refused_path("scripts"))
+        self.assertTrue(loop.is_refused_path("scripts/shutil.py"))
+        self.assertTrue(loop.is_refused_path("scripts/cost/fee.py"))
+        # Inside the refused root, even a similarly-named subdirectory
+        # refuses: namespace packages would still expose worker modules.
+        self.assertTrue(loop.is_refused_path("scripts/costly/x.py"))
+        self.assertFalse(loop.is_refused_path("src/compiler.ml"))
+        self.assertEqual(
+            refused_paths(["scripts/shutil.py", "src/compiler.ml"]),
+            ["scripts/shutil.py"],
+        )
 
 
 class SlotOwnershipTest(unittest.TestCase):

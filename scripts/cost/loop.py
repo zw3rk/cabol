@@ -97,6 +97,7 @@ LOCKED_REFERENCE = "locked-fc01-pascard"
 # locked fixtures, or any Midnight file.
 REFUSED_PREFIXES = (
     "test/",
+    "scripts/",
     "scripts/cost/",
     "scripts/test/",
     "bench/",
@@ -113,6 +114,7 @@ REFUSED_SUFFIXES = (".compact",)
 # ``bench``) refuses exactly like a descendant (``bench/...``).
 REFUSED_DIR_ROOTS = (
     "test",
+    "scripts",
     "scripts/cost",
     "scripts/test",
     "bench",
