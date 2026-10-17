@@ -476,32 +476,32 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
     with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
         with_prim scope span C.PFstPair [ pair ] (fun tag ->
             with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                let* body =
-                  let rec choose = function
-                    | [] -> Ok reject
-                    | (index, build) :: rest ->
-                        let* no = choose rest in
-                        (* The last alternative's failure reaches the
-                           outer failure, so it inherits terminality;
-                           every earlier one can fall through to the
-                           next, so the alternative's own body and the
-                           shared continuation keep their kind tests
-                           there. *)
-                        let terminal_here = rest = [] && !(scope.terminal) in
-                        with_terminal scope terminal_here (fun () ->
-                            with_prim scope span C.PEq [ tag; Builder.int span index ]
-                              (fun ok ->
-                                let* yes = build scope () in
-                                Ok (Builder.if_ span ok yes no)))
-                  in
-                  choose alts
-                in
-                (* The empty-field check is not a fault guard: it stays
-                   whenever the closure is fatal. *)
-                if fatal then
-                  with_prim scope span C.PNullList [ fields ] (fun is_null ->
-                      Ok (Builder.if_ span is_null body malformed))
-                else Ok body)))
+                (* The field list must be empty before the tag selects:
+                   a tag outside the alternatives, and a field, is the
+                   [reject]. The empty-field check is not a fault guard. *)
+                with_prim scope span C.PNullList [ fields ] (fun is_null ->
+                    let* body =
+                      let rec choose = function
+                        | [] -> Ok reject
+                        | (index, build) :: rest ->
+                            let* no = choose rest in
+                            (* The last alternative's failure reaches the
+                               outer failure, so it inherits terminality;
+                               every earlier one can fall through to the
+                               next, so the alternative's own body and the
+                               shared continuation keep their kind tests
+                               there. *)
+                            let terminal_here = rest = [] && !(scope.terminal) in
+                            with_terminal scope terminal_here (fun () ->
+                                with_prim scope span C.PEq
+                                  [ tag; Builder.int span index ]
+                                  (fun ok ->
+                                    let* yes = build scope () in
+                                    Ok (Builder.if_ span ok yes no)))
+                      in
+                      choose alts
+                    in
+                    Ok (Builder.if_ span is_null body reject)))))
   in
   (* The tag tests are clause selection and stay. The kind test is a
      ledger shape check and a fault guard: either class off drops it.
