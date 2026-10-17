@@ -395,9 +395,22 @@ let lower_match operands ~scope ~purpose ~datum_binders ~(match_path : Core.expr
        ~dispatch_site:(fragment_site "redeemer-dispatch" match_path.span)
        ~reject:reject_message)
 
+(* The datum walk runs once for every declared field: the shared Spending
+   envelope (constructor tag and arity) is decoded and checked a single time
+   by [with_spending_datum_checked], and each field is projected from the
+   shared decoded pair with tails and element unwrap only. The per-field
+   projections nest outermost-first in declaration order, so the observable
+   failure order matches the old per-field walks. *)
 let nest_datum_fields ~scope (record : Core.record_declaration) body =
-  let rec walk index binders = function
-    | [] -> body binders
+  let field_site (field : Core.record_field) =
+    fragment_site ("datum-" ^ field.field_name) field.span
+  in
+  let field_reject (field : Core.record_field) =
+    Printf.sprintf "AdaBasic CONTEXT datum field %s unreadable"
+      field.field_name
+  in
+  let rec collect index binders specs = function
+    | [] -> Ok (List.rev specs, binders)
     | (field : Core.record_field) :: rest -> (
         match datum_element field.typ with
         | Error `Unsupported ->
@@ -405,28 +418,51 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
               (Printf.sprintf "unsupported datum field type for %S"
                  field.field_name)
         | Ok element ->
-            let site =
-              fragment_site ("datum-" ^ field.field_name) field.span
-            in
+            let site = field_site field in
             let binder = Fragment.datum_field_binder ~scope ~site ~index in
             let binding : Core.binding =
               { declared_name = field.field_name; typ = field.typ;
                 kind = Core.Parameter; span = field.span }
             in
-            let binders = (binding, binder) :: binders in
-            (* Evaluate the body first so Syntax errors (e.g. WHEN OTHER ACCEPT)
-               keep their original code/span instead of being re-wrapped as
-               ABAS-CTX-BACKEND at the outer datum-field site. *)
-            let* inner = walk (index + 1) binders rest in
-            fragment_result field.span
-              (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index
-                 ~element ~site
-                 ~reject:
-                   (Printf.sprintf "AdaBasic CONTEXT datum field %s unreadable"
-                      field.field_name)
-                 ~body:(fun _ -> Ok inner)))
+            collect (index + 1) ((binding, binder) :: binders)
+              ((field, index, element, site) :: specs) rest)
   in
-  walk 0 [] record.fields
+  (* Bind one projected field around the inner fragment. The inner fragment
+     is built first so Syntax errors (e.g. WHEN OTHER ACCEPT) keep their
+     original code/span instead of being re-wrapped as ABAS-CTX-BACKEND at
+     a datum-field site. Backend errors here are defensive-impossible (sites
+     are pre-validated, indexes are in range by construction); they surface
+     at the record span through the outer [fragment_result], as with every
+     other decoded-context callback. *)
+  let rec bind_fields datum inner = function
+    | [] -> Ok inner
+    | (field, index, element, site) :: rest ->
+        let* rest_frag = bind_fields datum inner rest in
+        Fragment.with_datum_field_in_decoded ~datum ~index ~element ~site
+          ~reject:(field_reject field) ~body:(fun _ -> Ok rest_frag)
+  in
+  let* specs, binders = collect 0 [] [] record.fields in
+  (* Evaluate the body after the element checks, as the old walk did, so a
+     body Syntax error is reported before any backend datum error. *)
+  let* inner = body binders in
+  let arity = List.length record.fields in
+  let constr_site = fragment_site "datum-constr" record.span in
+  let constr_reject = "AdaBasic CONTEXT datum constructor shape mismatch" in
+  match specs with
+  | [] ->
+      (* No projected field: keep the legacy envelope-only guard, exactly
+         as the old walk left it — the retained [Nothing] predicate in the
+         shared wrapper below belongs to projecting paths only. *)
+      fragment_result record.span
+        (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
+           ~constr_tag:0 ~constr_arity:arity ~site:constr_site
+           ~reject:constr_reject ~success:inner)
+  | _ :: _ ->
+      fragment_result record.span
+        (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
+           ~constr_tag:0 ~constr_arity:arity ~site:constr_site
+           ~reject:constr_reject
+           ~body:(fun datum -> bind_fields datum inner specs))
 
 (* R4-P1 lane A (ABA-35): one decode step per declared script parameter.
    The program's leading binder holds the sidecar's raw Plutus Data
@@ -566,16 +602,10 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
                   error_at validator.span malformed_core
                     "direct datum body must end with ACCEPT" )
     in
-    let* inner = nest_datum_fields ~scope record lower_body in
-    let arity = List.length record.fields in
-    let* fragment =
-      fragment_result record.span
-        (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
-           ~constr_tag:0 ~constr_arity:arity
-           ~site:(fragment_site "datum-constr" record.span)
-           ~reject:"AdaBasic CONTEXT datum constructor shape mismatch"
-           ~success:inner)
-    in
+    (* [nest_datum_fields] already wraps the legs in the single shared
+       Spending datum decode and envelope check, so no second guard walk is
+       needed here. *)
+    let* fragment = nest_datum_fields ~scope record lower_body in
     Ok (fragment, parameter_decodes)
 
 let backend_input ~filename ~source ~(parameterized : bool) program locs =
