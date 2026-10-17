@@ -1052,8 +1052,10 @@ follow-up performance lane; do not optimize here). Per-example timing over
 253 corpus files at {-O1, -O3} with a 600 s per-file cap, CU-229 excluded
 (it times out at both levels): compiler latency total 81 s at -O1 vs
 638 s at -O3. Slowest cases: CU-132 32.3 s -> 490.4 s, CU-181 3.6 s ->
-47.5 s. Verdicts are identical at both levels (0 O3-only and 0 O1-only
-failures; 23 fail identically at both). Compiler latency is a separate
+47.5 s. Compiler exit statuses match at both levels (0 O3-only and 0
+O1-only failures; 23 files fail identically at both, including CU-229,
+which times out at both levels and is excluded from the timing totals
+above). Compiler latency is a separate
 metric from on-chain execution cost, where O3 wins on every locked
 fixture. Fix direction: profile the O3 CPS/UPLC pass pipeline (shrink
 fixpoint, repeated fixpoint runs) and bound the worst cases; set a

@@ -79,8 +79,9 @@ no level. The flagship evidence routes take the same `-O LEVEL` /
 O3 compiles are slower than O1 (about 8x total compiler time on the example
 corpus, excluding CU-229; worst cases CU-132 32.3 s -> 490.4 s and CU-181
 3.6 s -> 47.5 s) while the emitted code is cheaper on-chain; the latency is
-tracked as a follow-up item in lode/DEBT.md. Successful compiles are silent:
-nothing is printed to stderr unless there is a diagnostic.
+tracked as a follow-up item in lode/DEBT.md. Successful default/O3 compiles
+omit optimizer statistics: no statistics note is printed (diagnostics still
+go to stderr as before).
 
 ## Subcommands
 
