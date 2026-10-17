@@ -89,8 +89,8 @@ Line granularity collapses whole programs: PasCard's single line 1
 carries 46,144,686 CPU (99.8% of the fixture) and AdaBasic's line
 5 carries 43,263,244 CPU (96.7%), so hot lines do not isolate
 decode from logic there. Karda's map still mixes coordinate spaces
-under the fixture path: span lines 100/102/109 (23.5M + 9.3M +
-1.5M) exceed the 15-line fixture and coincide with the context
+under the fixture path: span lines 100 (1,527,367 CPU), 102
+(9,301,894) and 109 (23,537,579) exceed the 15-line fixture and coincide with the context
 library's `spendingValidatorApply`
 (`src/karda/lib/PlutusV3.karda:96-116`), i.e. context/datum decode
 mislabeled, not program code; line 4 (11.0M) is
@@ -178,11 +178,13 @@ cases, cardalog 318.7M / 14, karda 311.9M / 14, pascard 283.0M /
 `fc06-adabasic-port` refund 46.1M vs claim 35.8M. Cross-language
 isomorphs cost identically to the unit (karda/pascard FC01 claim
 24535051; all four FC00 ports 7745846), confirmed by direct pluc.
-Signer probes at O3 (1/2/3 signers, all keys the accepted
-beneficiary): adabasic signatory CPU 15,245,637 / 18,166,521 /
-21,087,405 with the beneficiary last (slope 2,920,884, intercept
-12,324,753) vs 15,245,637 / 17,037,980 / 18,830,323 with the
-beneficiary first (slope 1,792,343) — the intercept moves with
+Signer probes at O3 (B = the accepted beneficiary, 28 bytes of
+`b`; X = `VESTING_OTHER`, 28 bytes of `x`): adabasic signatory CPU
+for 1 / 2 / 3 signers is 15,245,637 / 17,037,980 / 18,830,323 for
+`[B]` / `[B,B]` / `[B,B,B]` and for `[B]` / `[B,X]` / `[B,X,X]`
+(slope 1,792,343), and 15,245,637 / 18,166,521 / 21,087,405 for
+`[B]` / `[X,B]` / `[X,X,B]`, the beneficiary last (slope 2,920,884,
+fitted intercept 12,324,753) — the intercept moves with
 signer position and includes the post-walk continuation, so it is
 a fitted number, not measured removable fixed walk work. The
 active lowering is `basic_ctx_decode.ml`, not
@@ -214,8 +216,13 @@ clauses): the FC05 dispatch premium (+28.2M cardalog) is an
 observed difference between non-equivalent paths (four-field
 datum + Constr redeemer vs literal beneficiary/minimum/deadline),
 not isolated dispatch overhead. Row 3 (hoist a forced builtin):
-dropped — remeasured over all 61 traces, the largest
-`(sndPair, innermost scope)` group has one call; identical-arg
+dropped — on each of the five locked vesting fixtures the largest
+`(sndPair, innermost scope)` group has one call; across all 61
+family traces the maximum is eleven (`fc03-cabol-ref` at
+`WS_PRESENT_9885`, listed above), and eleven executions in one scope
+do not prove identical arguments or removable projections (pair/list
+argument identity stays unresolved; the withdrawn PasCard
+six-identical-call premise and its 0.9M bound stay withdrawn); identical-arg
 integer repeats on locked paths are ~0 (one 52,333-CPU group on
 karda). Row 6 (fold a repeated TxInfo tag test) is unmeasurable
 here: no isolated repeat found in traces. Row 8 (Z combinator)
