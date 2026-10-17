@@ -761,6 +761,114 @@ let body_vars_safe_at_use_site k params cont_body body =
     | None -> false (* cannot locate the single use: decline *)
     | Some binders -> not (List.exists (fun b -> SSet.mem b free) binders)
 
+(** Free continuation names of a CPS term, in both [TContApp] and
+    [TPrimApp] result positions. Term and continuation namespaces are
+    apart: term binders never bind continuations. Production lowering is
+    nonrecursive ([codegen_textual.ml]): a [TLetCont]'s name binds only
+    in its rest — its definition still sees the outer binding. *)
+let rec free_conts_cps term =
+  match term with
+  | TLocated (_, term) -> free_conts_cps term
+  | TValue _ | TVar _ | TError _ -> SSet.empty
+  | TLet (_, t1, t2) -> SSet.union (free_conts_cps t1) (free_conts_cps t2)
+  | TLetCont (k, _, t1, t2) ->
+      SSet.union (free_conts_cps t1) (SSet.remove k (free_conts_cps t2))
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some (_, _, body) -> free_conts_cps body
+      | None ->
+          List.fold_left
+            (fun acc a -> SSet.union acc (free_conts_cps a))
+            (free_conts_cps f) args)
+  | TContApp (k, args) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_conts_cps a))
+        (SSet.singleton k) args
+  | TPrimApp (_, args, k) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_conts_cps a))
+        (SSet.singleton k) args
+  | TIf (c, t, e) ->
+      SSet.union (free_conts_cps c)
+        (SSet.union (free_conts_cps t) (free_conts_cps e))
+  | TSelect (record, _) -> free_conts_cps record
+  | THalt t -> free_conts_cps t
+
+(** Continuation binders enclosing the single visible [TContApp k] use in
+    [body], or [None] when the use cannot be located. The continuation
+    counterpart of [use_site_binders]: term binders ([TLet], [TLetCont]
+    params, [lambda]) never bind continuations and contribute nothing. A
+    [TLetCont] name binds only in its rest (nonrecursive scope), so the
+    definition is visited without it and the rest with it; a same-named
+    inner [TLetCont]'s definition still sits under the outer binding, so
+    its name counts there too, while its rest belongs to the inner one
+    and ends the search. *)
+let rec use_site_cont_binders k term path =
+  match term with
+  | TLocated (_, t) -> use_site_cont_binders k t path
+  | TContApp (k', _) when k' = k -> Some path
+  | TContApp _ | TValue _ | TVar _ | TError _ -> None
+  | TLet (_, t1, t2) -> (
+      match use_site_cont_binders k t1 path with
+      | Some _ as found -> found
+      | None -> use_site_cont_binders k t2 path)
+  | TLetCont (k', _, t1, _) when k' = k -> (
+      match use_site_cont_binders k t1 (k' :: path) with
+      | Some _ as found -> found
+      | None -> None)
+  | TLetCont (k', _, t1, t2) -> (
+      match use_site_cont_binders k t1 path with
+      | Some _ as found -> found
+      | None -> use_site_cont_binders k t2 (k' :: path))
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some (_, _, body) -> (
+          match use_site_cont_binders k f path with
+          | Some _ as found -> found
+          | None -> use_site_cont_binders k body path)
+      | None ->
+          List.fold_left
+            (fun acc t ->
+              match acc with
+              | Some _ -> acc
+              | None -> use_site_cont_binders k t path)
+            (use_site_cont_binders k f path)
+            args)
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc t ->
+          match acc with
+          | Some _ -> acc
+          | None -> use_site_cont_binders k t path)
+        None args
+  | TIf (c, t, e) -> (
+      match use_site_cont_binders k c path with
+      | Some _ as found -> found
+      | None -> (
+          match use_site_cont_binders k t path with
+          | Some _ as found -> found
+          | None -> use_site_cont_binders k e path))
+  | TSelect (record, _) -> use_site_cont_binders k record path
+  | THalt t -> use_site_cont_binders k t path
+
+(** No free continuation name of the inlined [cont_body] may be captured
+    by a continuation binder enclosing the use site when the body moves
+    there. This is the namespace dual of [body_vars_safe_at_use_site]:
+    a [TPrimApp ... h] or [TContApp h] in the moved body must still
+    invoke the same [h] after the move — moving [k]'s body beneath a
+    different [TLetCont h] silently retargets it. [k] itself is included:
+    the binding is dropped, so a self-reference in the moved body would
+    dangle. *)
+let cont_names_safe_at_use_site k cont_body body =
+  let free = free_conts_cps cont_body in
+  if SSet.is_empty free then true
+  else
+    match use_site_cont_binders k body [] with
+    | None -> false (* cannot locate the single use: decline *)
+    | Some binders ->
+        (not (SSet.mem k free))
+        && not (List.exists (fun b -> SSet.mem b free) binders)
+
 (** Capture-safe iff inlining the continuation [k]'s body (binding
     [params]) at its call site cannot capture a free variable of any
     call-site argument under a binder in [cont_body]. *)
@@ -771,6 +879,7 @@ let cont_inline_is_safe k params cont_body body =
         (fun param arg -> substitution_is_safe param arg cont_body)
         params args
       && body_vars_safe_at_use_site k params cont_body body
+      && cont_names_safe_at_use_site k cont_body body
   | Some _ -> false  (* arity mismatch — leave the binding intact *)
   | None -> true
 

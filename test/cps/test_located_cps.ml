@@ -364,6 +364,34 @@ let test_shrink_inline_declines_body_capture_at_use_site _ =
     ~printer:Cps_pp.term_to_string (THalt (TValue (VInt 1)))
     (Optimize.shrink_fixpoint input)
 
+(* Review probe F1 (default-O3 lane round 1): the moved continuation body
+   calls free continuation [h], and the use site sits under a different
+   same-named [h]. Inlining [k] must be declined: the script rejects at
+   every level. *)
+let continuation_capture_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "h", [ "z" ], TError "outer rejects",
+      TLetCont
+        ( "k", [ "p" ], TPrimApp (PChooseUnit, [ unit; unit ], "h"),
+          TLetCont ("h", [ "q" ], THalt unit, TContApp ("k", [ unit ])) ) )
+
+let eval_applied level arg body =
+  let arts = compile level false body in
+  Cabol_backend.Eval_reference.run_applied arts.uplc_program [ arg ]
+
+let test_shrink_2b_declines_continuation_capture _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit continuation_capture_input
+      in
+      assert_bool
+        (Printf.sprintf "%s continuation-capture probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
 let suite =
   "located CPS"
   >::: [
@@ -399,6 +427,8 @@ let suite =
          >:: test_shrink_dead_let_keeps_unreachable_rest_after_prim_jump;
          "shrink 2B declines body capture at use site"
          >:: test_shrink_inline_declines_body_capture_at_use_site;
+         "shrink 2B declines continuation capture at use site"
+         >:: test_shrink_2b_declines_continuation_capture;
        ]
 
 let () = run_test_tt_main suite
