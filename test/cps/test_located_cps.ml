@@ -392,6 +392,30 @@ let test_shrink_2b_declines_continuation_capture _ =
         (Cabol_backend.Eval_reference.is_failure outcome))
     [ Optimization_level.O1; O2; O3 ]
 
+(* Review probe F2 (default-O3 lane round 1): sequential parameter
+   substitution rewrites one argument with another parameter
+   ([x := ctx] then [ctx := false] flips the caller's true condition to
+   false). The call must be declined: the script rejects at every level
+   when applied to true. *)
+let cross_parameter_input =
+  TLetCont
+    ( "k",
+      [ "x"; "ctx" ],
+      TIf (TVar "x", TError "true rejects", THalt (TValue VUnit)),
+      TContApp ("k", [ TVar "ctx"; TValue (VBool false) ]) )
+
+let test_shrink_2b_declines_cross_parameter_substitution _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level (Cabol_uplc.Uplc_ast.Bool true) cross_parameter_input
+      in
+      assert_bool
+        (Printf.sprintf "%s cross-parameter probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
 let suite =
   "located CPS"
   >::: [
@@ -429,6 +453,8 @@ let suite =
          >:: test_shrink_inline_declines_body_capture_at_use_site;
          "shrink 2B declines continuation capture at use site"
          >:: test_shrink_2b_declines_continuation_capture;
+         "shrink 2B declines cross-parameter substitution"
+         >:: test_shrink_2b_declines_cross_parameter_substitution;
        ]
 
 let () = run_test_tt_main suite

@@ -869,15 +869,34 @@ let cont_names_safe_at_use_site k cont_body body =
         (not (SSet.mem k free))
         && not (List.exists (fun b -> SSet.mem b free) binders)
 
+(** The inliner substitutes parameters sequentially
+    ([inline_cont] folds [substitute] left to right), while the
+    per-argument check above inspects each substitution against the
+    original body. A later parameter substitution can therefore rewrite
+    a free variable introduced by an earlier one ([x := ctx] then
+    [ctx := false] flips the caller's condition). Decline the call when
+    any argument's free variables intersect the continuation's
+    parameter names. Conservative: shadowing inside [cont_body] could
+    make some of these calls safe, but declining never changes
+    semantics. *)
+let args_avoid_params params args =
+  let bound =
+    List.fold_left (fun acc param -> SSet.add param acc) SSet.empty params
+  in
+  List.for_all
+    (fun arg -> SSet.is_empty (SSet.inter (free_vars_cps arg) bound))
+    args
+
 (** Capture-safe iff inlining the continuation [k]'s body (binding
     [params]) at its call site cannot capture a free variable of any
     call-site argument under a binder in [cont_body]. *)
 let cont_inline_is_safe k params cont_body body =
   match find_contapp_args k body with
   | Some args when List.length args = List.length params ->
-      List.for_all2
-        (fun param arg -> substitution_is_safe param arg cont_body)
-        params args
+      args_avoid_params params args
+      && List.for_all2
+           (fun param arg -> substitution_is_safe param arg cont_body)
+           params args
       && body_vars_safe_at_use_site k params cont_body body
       && cont_names_safe_at_use_site k cont_body body
   | Some _ -> false  (* arity mismatch — leave the binding intact *)
