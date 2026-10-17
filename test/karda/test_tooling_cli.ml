@@ -535,7 +535,7 @@ let test_canonical_reports _ctx =
       (fun (name, source, arguments, keys) ->
         List.iter (fun command ->
           let input_path = current_input_path () in
-          let status, stdout, stderr =
+          let status, _stdout, stderr =
             run ~source command (("fixture-" ^ name) :: arguments) in
           assert_equal ~printer:string_of_int ~msg:(command ^ " " ^ name ^ " exit") 0 status;
           assert_equal ~printer:(fun value -> value)
@@ -545,8 +545,26 @@ let test_canonical_reports _ctx =
              | _ -> "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\n")
               stderr;
           match command with
-          | "plan" -> assert_json_report name stdout name keys
+          | "plan" ->
+              (* Ruling 25: report-site fidelity pins O1; the exit and
+                 stderr pins above stay on the O3 default. *)
+              let status_o1, stdout_o1, _stderr_o1 =
+                run ~source command
+                  (("fixture-" ^ name) :: arguments @ [ "-O"; "1" ])
+              in
+              assert_equal ~printer:string_of_int
+                ~msg:(command ^ " " ^ name ^ " O1 exit") 0 status_o1;
+              assert_json_report name stdout_o1 name keys
           | "audit-normalize" ->
+                  (* Ruling 25: site-text fidelity pins O1; the exit and
+                     stderr pins above stay on the O3 default. *)
+                  let status_o1, stdout_o1, _stderr_o1 =
+                    run ~source command
+                      (("fixture-" ^ name) :: arguments @ [ "-O"; "1" ])
+                  in
+                  assert_equal ~printer:string_of_int
+                    ~msg:(command ^ " " ^ name ^ " O1 exit") 0 status_o1;
+                  let stdout = stdout_o1 in
                   List.iter (fun evidence -> assert_contains (name ^ " text") evidence stdout)
                     [ "flagship="; "configuration="; "pre_fusion"; "post_fusion";
                       "source_map="; "artifact=fingerprint";
