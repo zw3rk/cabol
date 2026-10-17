@@ -94,7 +94,12 @@ LOCKED_REFERENCE = "locked-fc01-pascard"
 
 # A diff touching any of these discards the experiment: the worker may
 # not edit tests, the benchmark, the harness, the guard, the build, the
-# locked fixtures, or any Midnight file.
+# locked fixtures, the slot environment file, or any Midnight file.
+# ``scripts/`` is refused as a whole because the harness entrypoints
+# expose it as their Python import root: a committed worker module
+# there (for example ``scripts/shutil.py``) would shadow the standard
+# library for both harness processes. ``.envrc`` is refused exactly:
+# the slot environment is never re-evaluated after the worker runs.
 REFUSED_PREFIXES = (
     "test/",
     "scripts/",
@@ -107,7 +112,7 @@ REFUSED_PREFIXES = (
     "_build-mre",
     "_build-m2b",
 )
-REFUSED_EXACT = frozenset({"Makefile"})
+REFUSED_EXACT = frozenset({"Makefile", ".envrc"})
 REFUSED_SUFFIXES = (".compact",)
 
 # Protected directory roots. A bare root (for example a gitlink at
@@ -476,56 +481,90 @@ class PlucPinError(LoopError):
         super().__init__(3, message, timeout=timeout)
 
 
-def resolve_pluc(
-    slot: Path, run=None, deadline: float | None = None
-) -> str:
-    """The ``pluc`` that ``direnv exec`` in the slot selects.
+# Trusted environment handling (R3-ENV).
+#
+# The controller runs under the baseline development environment, so
+# the controller process environment IS the trusted baseline
+# environment. It is captured once before the worker runs, and every
+# later build, evaluator-resolution, measurement, and guard command
+# runs with an explicit environment derived from that snapshot. No
+# worker-mutable ``.envrc``, flake, or sourced helper is ever
+# re-evaluated: a worker edit to any of them either refuses (``.envrc``
+# itself is an exact refused path) or can never reach a command.
+#
+# Python and loader settings never reach harness processes: harness
+# Python starts in isolated mode (``-I`` ignores the environment) with
+# the fresh controller-owned pycache prefix passed as an interpreter
+# option (``-X pycache_prefix=...``), and the scrubbed environment
+# carries no ``PYTHON*``, ``LD_*``, ``DYLD_*``, ``OCAML*``, or
+# ``DUNE_*`` variable. Harness children (compilers, evaluator) inherit
+# that scrubbed environment. The build keeps the snapshot ``PATH`` (so
+# the trusted ``dune`` resolves) with only loader/Python settings
+# scrubbed, plus the explicit ``DUNE_CACHE=disabled``.
+_SCRUB_HARNESS_PREFIXES = ("PYTHON", "LD_", "DYLD_", "OCAML", "DUNE_")
+_SCRUB_BUILD_PREFIXES = ("PYTHON", "LD_", "DYLD_")
 
-    Bounded by the remaining deadline when one is set, and reaped as a
-    process group, so a slow slot environment cannot outlive the call.
+
+def capture_trusted_env() -> dict[str, str]:
+    """Snapshot the trusted baseline development environment.
+
+    The controller's own environment, captured before the worker runs.
+    A worker subprocess cannot mutate its parent's environment, so a
+    later helper edit cannot change this snapshot.
     """
-    budget = cap_timeout(120, deadline)
-    if budget <= 0:
+    return dict(os.environ)
+
+
+def _snapshot_env(env: dict | None) -> dict[str, str]:
+    """An explicit environment: the given snapshot, else a fresh capture."""
+    return dict(env) if env is not None else capture_trusted_env()
+
+
+def _scrub_env(tenv: dict[str, str], prefixes: tuple[str, ...]) -> dict[str, str]:
+    """The snapshot minus every variable starting with a prefix."""
+    return {
+        key: value
+        for key, value in tenv.items()
+        if not key.startswith(prefixes)
+    }
+
+
+def resolve_dune(env: dict | None = None) -> str:
+    """Absolute path of the trusted ``dune`` from the snapshot ``PATH``."""
+    tenv = _snapshot_env(env)
+    found = shutil.which("dune", path=tenv.get("PATH"))
+    if not found:
+        raise LoopError(3, "cannot resolve dune from the trusted environment")
+    return found
+
+
+def resolve_pluc(
+    slot: Path, deadline: float | None = None, env: dict | None = None
+) -> str:
+    """The ``pluc`` the trusted snapshot ``PATH`` selects.
+
+    Never evaluated through the slot ``.envrc``: the lookup runs
+    against the captured baseline environment only, so a slow or
+    hostile slot environment cannot delay or redirect it. Stops before
+    starting when the deadline is already exhausted.
+    """
+    tenv = _snapshot_env(env)
+    try:
+        _deadline_budget(120, deadline, "pluc resolution")
+    except LoopError as exc:
         raise PlucPinError(
             f"total time budget exhausted before pluc resolution in {slot}",
             timeout=True,
-        )
-    argv = ["direnv", "exec", str(slot), "command", "-v", "pluc"]
-    if run is None:
-        _returncode, out, _err, timed_out = _run_captured(
-            argv, slot, budget, what="pluc resolution"
-        )
-        if timed_out:
-            raise PlucPinError(
-                f"pluc resolution timed out after {budget:g}s in {slot}",
-                timeout=True,
-            )
-        return out.strip()
-    try:
-        proc = run(
-            argv,
-            cwd=str(slot),
-            capture_output=True,
-            text=True,
-            timeout=budget,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise PlucPinError(
-            f"pluc resolution timed out after {budget:g}s in {slot}",
-            timeout=True,
         ) from exc
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise PlucPinError(f"cannot resolve pluc in {slot}: {exc}")
-    return (proc.stdout or "").strip()
+    return shutil.which("pluc", path=tenv.get("PATH")) or ""
 
 
 def assert_pinned_pluc(
-    slot: Path, run=None, deadline: float | None = None
+    slot: Path, deadline: float | None = None, env: dict | None = None
 ) -> str:
     """Refuse any evaluator but the fixed one. Returns its path."""
     try:
-        found = resolve_pluc(slot, run, deadline)
+        found = resolve_pluc(slot, deadline=deadline, env=env)
     except PlucPinError:
         raise
     except (OSError, subprocess.SubprocessError) as exc:
@@ -585,6 +624,57 @@ def _run_captured(
         partial += (out or "") + (err or "")
         return 124, (out or ""), (err or ""), True
     return proc.returncode, (out or ""), (err or ""), False
+
+
+def run_bytes(
+    argv: list[str],
+    cwd: Path,
+    timeout: float,
+    *,
+    env: dict | None = None,
+    input: bytes | None = None,
+    what: str = "",
+) -> tuple[bytes, bytes, int]:
+    """Run one command with binary input/output in its own process group.
+
+    Returns (stdout, stderr, returncode). On timeout the whole group is
+    killed and reaped before raising a timeout LoopError(3), so no
+    descendant can outlive the call. Raises LoopError(3) when the
+    command cannot start or the budget is already exhausted.
+    """
+    if timeout <= 0:
+        raise LoopError(
+            3, f"total time budget exhausted before {what or ' '.join(argv)}",
+            timeout=True,
+        )
+    merged = dict(os.environ)
+    if env:
+        merged.update(env)
+    try:
+        proc = subprocess.Popen(
+            argv,
+            cwd=str(cwd),
+            stdin=subprocess.PIPE if input is not None else None,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+            env=merged,
+        )
+    except OSError as exc:
+        raise LoopError(3, f"cannot start {what or ' '.join(argv)}: {exc}")
+    try:
+        out, err = proc.communicate(input=input, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (OSError, ProcessLookupError):
+            pass
+        out, err = proc.communicate()
+        raise LoopError(
+            3, f"{what or ' '.join(argv)} timed out after {timeout:g}s",
+            timeout=True,
+        )
+    return out or b"", err or b"", proc.returncode
 
 
 def git(repo: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess:
@@ -1065,16 +1155,24 @@ def snapshot_slot_tree(
     return head, digest
 
 
-def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
+def build_slot(
+    slot: Path,
+    timeout: int,
+    deadline: float | None = None,
+    env: dict | None = None,
+) -> dict:
     """Build only the compiler binaries in the slot.
 
     One build allowance covers approval, setup, the first attempt, and
     the retry: it is the configured timeout capped once by the
-    remaining total-time budget. A failed build is retried once: the
-    first build in a fresh tree can fail on a dune private-module
-    ordering flake and go green on retry with no source change. A
-    timeout is not retried.
+    remaining total-time budget. The build runs with an explicit
+    environment derived from the trusted snapshot (never the
+    re-evaluated slot ``.envrc``); ``dune`` resolves from the snapshot
+    ``PATH``. A failed build is retried once: the first build in a
+    fresh tree can fail on a dune private-module ordering flake and go
+    green on retry with no source change. A timeout is not retried.
     """
+    tenv = _snapshot_env(env)
     start = time.monotonic()
     if deadline is None:
         allowance = float(timeout)
@@ -1090,6 +1188,11 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
             "tail": "total time budget exhausted before the build",
         }
     build_deadline = start + allowance
+    # Resolve dune from the trusted snapshot before approving or
+    # running anything: a worker PATH stub must never supply the build.
+    resolve_dune(tenv)
+    build_env = _scrub_env(tenv, _SCRUB_BUILD_PREFIXES)
+    build_env["DUNE_CACHE"] = "disabled"
     allow = allow_direnv(slot, deadline=build_deadline)
     if allow["returncode"] != 0:
         return {
@@ -1099,8 +1202,7 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
             "attempts": 0,
             "tail": f"direnv allow failed: {allow['tail']}",
         }
-    argv = ["direnv", "exec", str(slot), "dune", "build", "-j", "1", "@install"]
-    env = {"DUNE_CACHE": "disabled"}
+    argv = ["dune", "build", "-j", "1", "@install"]
     first_budget = build_deadline - time.monotonic()
     if first_budget <= 0:
         return {
@@ -1112,7 +1214,7 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
             "tail": "total time budget exhausted before the build",
         }
     before = snapshot_slot_tree(slot)
-    first = run_command(argv, slot, first_budget, env=env)
+    first = run_command(argv, slot, first_budget, env=build_env)
     attempts = 1
     result = first
     if first["returncode"] != 0 and not first["timeout"]:
@@ -1143,7 +1245,7 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
                 "attempts": attempts,
                 "tail": f"{first['tail']}\nnot retried: source tree changed",
             }
-        result = run_command(argv, slot, retry_budget, env=env)
+        result = run_command(argv, slot, retry_budget, env=build_env)
         attempts = 2
     ok = result["returncode"] == 0 and not result["timeout"]
     bindir = slot / "_build" / "install" / "default" / "bin"
@@ -1251,14 +1353,72 @@ def extract_trusted_harness(slot: Path, workdir: Path, budget: float) -> Path:
         raise
 
 
-def _harness_env(pycache: Path) -> dict[str, str]:
-    """Harness environment: no bytecode writes, and bytecode reads only
-    from a fresh controller-owned directory, never from the slot tree."""
-    return {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONPYCACHEPREFIX": str(pycache)}
+def _harness_argv(pycache: Path, script: Path) -> list[str]:
+    """Harness interpreter invocation: isolated mode with an explicit
+    pycache prefix.
+
+    ``-I`` makes Python ignore the environment (so no ``PYTHON*``
+    variable the slot environment could set has any effect) and
+    ``-X pycache_prefix=...`` pins bytecode reads and writes to the
+    fresh controller-owned directory as an interpreter option that no
+    environment variable can override.
+    """
+    return [
+        sys.executable,
+        "-I",
+        "-X",
+        f"pycache_prefix={pycache}",
+        str(script),
+    ]
+
+
+def _harness_env(tenv: dict[str, str]) -> dict[str, str]:
+    """Harness environment: the trusted snapshot minus every Python and
+    loader setting, so neither the slot environment nor the baseline
+    helpers can inject module search paths, user bases, bytecode
+    prefixes, or loader configuration into harness Python or the
+    compiler/evaluator children that inherit it."""
+    return _scrub_env(tenv, _SCRUB_HARNESS_PREFIXES)
 
 
 def _remaining_timeout(timeout: float, start: float) -> float:
     return timeout - (time.monotonic() - start)
+
+
+def _launch_harness(
+    slot: Path,
+    work: Path,
+    script_name: str,
+    extra_argv: list[str],
+    out: Path,
+    timeout: float,
+    tenv: dict[str, str],
+    start: float,
+    what: str,
+) -> tuple[dict, Path | None]:
+    """Extract the harness and launch one entrypoint."""
+    try:
+        harness = extract_trusted_harness(slot, work, _remaining_timeout(timeout, start))
+    except LoopError as exc:
+        result = {
+            "returncode": 1,
+            "timeout": bool(exc.timeout),
+            "tail": f"harness extraction failed: {exc}",
+        }
+        return result, None
+    script = harness / "scripts" / "cost" / script_name
+    pycache = work / "pycache"
+    try:
+        pycache.mkdir(parents=True, exist_ok=True)
+        result = run_command(
+            _harness_argv(pycache, script) + extra_argv,
+            slot,
+            _remaining_timeout(timeout, start),
+            env=_harness_env(tenv),
+        )
+        return result, harness
+    finally:
+        shutil.rmtree(harness, ignore_errors=True)
 
 
 def run_measure(
@@ -1268,63 +1428,45 @@ def run_measure(
     work: Path,
     parameters: Path,
     timeout: int,
+    env: dict | None = None,
 ) -> dict:
     """Measure the slot compilers over the manifest with a trusted harness.
 
     The harness code runs from a fresh controller-owned extraction of
     the slot commit (whose protected content equals the baseline's), not
     from the slot checkout; the slot's compilers reach it only as
-    explicit ``--bindir``/``--pluc`` binaries. Bytecode reads come from
-    a fresh controller-owned cache directory, and the slot environment
-    cannot inject module search paths.
+    explicit ``--bindir``/``--pluc`` binaries. Harness Python runs in
+    isolated mode with the fresh controller-owned pycache prefix as an
+    interpreter option, under the scrubbed snapshot environment: the
+    slot environment is never loaded and cannot inject module search
+    paths or interpreter settings.
     """
     out.parent.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
-    try:
-        harness = extract_trusted_harness(slot, work, _remaining_timeout(timeout, start))
-    except LoopError as exc:
-        result = {
-            "returncode": 1,
-            "timeout": bool(exc.timeout),
-            "tail": f"harness extraction failed: {exc}",
-        }
-        # measure.py exits 1 on experiment errors but still writes its rows.
-        result["rows_path"] = str(out) if out.is_file() else None
-        return result
-    script = harness / "scripts" / "cost" / "measure.py"
-    pycache = work / "pycache"
-    try:
-        pycache.mkdir(parents=True, exist_ok=True)
-        result = run_command(
-            [
-                "direnv",
-                "exec",
-                str(slot),
-                "/usr/bin/env",
-                "-u",
-                "PYTHONPATH",
-                "-u",
-                "PYTHONHOME",
-                sys.executable,
-                str(script),
-                "--bindir",
-                str(bindir),
-                "--pluc",
-                FIXED_PLUC,
-                "--out",
-                str(out),
-                "--work",
-                str(work),
-                "--parameters",
-                str(parameters),
-            ],
-            slot,
-            _remaining_timeout(timeout, start),
-            env=_harness_env(pycache),
-        )
-    finally:
-        shutil.rmtree(harness, ignore_errors=True)
+    tenv = _snapshot_env(env)
+    result, _harness = _launch_harness(
+        slot,
+        work,
+        "measure.py",
+        [
+            "--bindir",
+            str(bindir),
+            "--pluc",
+            FIXED_PLUC,
+            "--out",
+            str(out),
+            "--work",
+            str(work),
+            "--parameters",
+            str(parameters),
+        ],
+        out,
+        timeout,
+        tenv,
+        start,
+        "measurement",
+    )
     # measure.py exits 1 on experiment errors but still writes its rows.
     result["rows_path"] = str(out) if out.is_file() else None
     return result
@@ -1337,55 +1479,36 @@ def run_guard_matrix(
     work: Path,
     parameters: Path,
     timeout: int,
+    env: dict | None = None,
 ) -> dict:
     """Guard the slot compilers with a trusted harness (see run_measure)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
-    try:
-        harness = extract_trusted_harness(slot, work, _remaining_timeout(timeout, start))
-    except LoopError as exc:
-        result = {
-            "returncode": 1,
-            "timeout": bool(exc.timeout),
-            "tail": f"harness extraction failed: {exc}",
-        }
-        result["matrix_path"] = str(out) if out.is_file() else None
-        return result
-    script = harness / "scripts" / "cost" / "guard.py"
-    pycache = work / "pycache"
-    try:
-        pycache.mkdir(parents=True, exist_ok=True)
-        result = run_command(
-            [
-                "direnv",
-                "exec",
-                str(slot),
-                "/usr/bin/env",
-                "-u",
-                "PYTHONPATH",
-                "-u",
-                "PYTHONHOME",
-                sys.executable,
-                str(script),
-                "matrix",
-                "--bindir",
-                str(bindir),
-                "--pluc",
-                FIXED_PLUC,
-                "--out",
-                str(out),
-                "--work",
-                str(work),
-                "--parameters",
-                str(parameters),
-            ],
-            slot,
-            _remaining_timeout(timeout, start),
-            env=_harness_env(pycache),
-        )
-    finally:
-        shutil.rmtree(harness, ignore_errors=True)
+    tenv = _snapshot_env(env)
+    result, _harness = _launch_harness(
+        slot,
+        work,
+        "guard.py",
+        [
+            "matrix",
+            "--bindir",
+            str(bindir),
+            "--pluc",
+            FIXED_PLUC,
+            "--out",
+            str(out),
+            "--work",
+            str(work),
+            "--parameters",
+            str(parameters),
+        ],
+        out,
+        timeout,
+        tenv,
+        start,
+        "guard matrix",
+    )
     result["matrix_path"] = str(out) if out.is_file() else None
     return result
 
@@ -1855,6 +1978,7 @@ def evaluate(
     deadline: float | None = None,
     expect: dict | None = None,
     state: dict | None = None,
+    env: dict | None = None,
 ) -> dict:
     """Build, measure, guard, and judge the slot commit. Returns the parts.
 
@@ -1866,9 +1990,11 @@ def evaluate(
     branch, commit, and repository identity, the shared continuity
     check verifies them after the build and after evaluation. When
     ``state`` is given, build and guard results are recorded as each
-    phase completes, so an exceptional terminal row keeps them.
+    phase completes, so an exceptional terminal row keeps them. Every
+    phase runs under the trusted snapshot environment.
     """
-    build = build_slot(slot, build_timeout, deadline)
+    tenv = _snapshot_env(env)
+    build = build_slot(slot, build_timeout, deadline, env=tenv)
     if not build["ok"]:
         if build.get("budget_exhausted"):
             return {"build": build, "rows": None, "guard": None,
@@ -1895,8 +2021,9 @@ def evaluate(
             return {"build": build, "rows": None, "guard": None,
                     "verdict": _discard(drifted), "binary": {}}
     # The build approves the slot .envrc again, so reassert the pin
-    # after the build and before any evaluation.
-    assert_pinned_pluc(slot)
+    # after the build and before any evaluation. The lookup uses the
+    # trusted snapshot, never the slot environment.
+    assert_pinned_pluc(slot, env=tenv)
     bindir = slot_bindir(slot)
     stem = f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:12]}"
     measure_budget = cap_timeout(measure_timeout, deadline)
@@ -1907,7 +2034,7 @@ def evaluate(
     measure_out = work / f"{stem}.measure.json"
     measure = run_measure(
         slot, bindir, measure_out, work / f"{stem}.measure.work",
-        baseline["parameters_path"], measure_budget,
+        baseline["parameters_path"], measure_budget, env=tenv,
     )
     if measure["timeout"] or measure["returncode"] != 0:
         detail = "measure timed out" if measure["timeout"] else (
@@ -1930,7 +2057,7 @@ def evaluate(
     matrix_out = work / f"{stem}.matrix.json"
     matrix = run_guard_matrix(
         slot, bindir, matrix_out, work / f"{stem}.matrix.work",
-        baseline["parameters_path"], guard_budget,
+        baseline["parameters_path"], guard_budget, env=tenv,
     )
     if matrix["timeout"] or matrix["returncode"] != 0:
         detail = "guard matrix timed out" if matrix["timeout"] else (
@@ -2020,14 +2147,12 @@ def _cmd_judge_inner(
         raise LoopError(2, f"baseline commit {baseline_commit} does not resolve: {slot}")
     if slot_status(slot):
         raise LoopError(2, f"the slot tree is dirty; judge a commit, not work in progress: {slot}")
-    allow = allow_direnv(slot)
-    if allow["returncode"] != 0:
-        raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
-    assert_pinned_pluc(slot)
     branch = slot_branch(slot)
     commit = slot_head(slot)
     state["branch"] = branch
     state["commit"] = commit
+    # Repository and diff refusal runs before any environment loading
+    # or approval: a refused slot is never approved, pinned, or judged.
     diff = diff_paths(slot, baseline_commit)
     refused = sorted(set(refused_paths(diff)) | set(gitlink_paths(slot, baseline_commit)))
     state["diff"] = diff
@@ -2036,6 +2161,10 @@ def _cmd_judge_inner(
     if refused:
         parts = {"build": None, "guard": None, "verdict": None, "binary": {}}
     else:
+        allow = allow_direnv(slot)
+        if allow["returncode"] != 0:
+            raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
+        assert_pinned_pluc(slot)
         parts = evaluate(
             baseline, slot, work, args.key,
             build_timeout=args.build_timeout,
@@ -2359,6 +2488,11 @@ def _run_one_inner(
             args, baseline, hypothesis, started,
             "total time budget exhausted before the worker started",
         )
+    # The trusted baseline development environment, captured once
+    # before the worker runs. Every later build, pin, measurement, and
+    # guard command runs with an explicit environment derived from this
+    # snapshot; the slot environment is never re-evaluated afterwards.
+    tenv = capture_trusted_env()
     worker = run_worker(args.worker_template, slot, order_path, worker_budget)
     state["worker"] = worker
     baseline_commit = str(baseline["meta"]["baseline_commit"])
@@ -2369,9 +2503,11 @@ def _run_one_inner(
             timed_out: str | None = "worker timed out"
         else:
             timed_out = None
-            # The worker may edit the slot .envrc or PATH: reassert the pin
-            # under the worker's environment before going further.
-            assert_pinned_pluc(slot, deadline=deadline)
+        # Repository and diff refusal run before any post-worker
+        # environment loading or approval: no pin, build, measurement,
+        # or guard may run on a moved or refused tree. In particular a
+        # worker-edited ``.envrc`` refuses here, before anything loads
+        # or approves it.
         moved = (
             None
             if timed_out
@@ -2417,6 +2553,10 @@ def _run_one_inner(
                 slot, key, str(hypothesis["title"] or ""), deadline=deadline
             )
             state["commit"] = commit
+            # Reassert the pin after the commit and before any
+            # evaluation, bounded by the overall deadline. The lookup
+            # uses the trusted snapshot, never the slot environment.
+            assert_pinned_pluc(slot, deadline=deadline, env=tenv)
             parts = evaluate(
             baseline, slot, work, key,
             build_timeout=args.build_timeout,
@@ -2430,6 +2570,7 @@ def _run_one_inner(
                 "gitdir": gitdir,
             },
             state=state,
+            env=tenv,
         )
     except LoopError as exc:
         if deadline is not None and (exc.timeout or out_of_time(deadline)):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import importlib.util
 import json
@@ -601,7 +602,15 @@ class BuildSlotTest(unittest.TestCase):
         self.assertTrue(present["ok"])
         build_call = [call for call in calls if "dune" in call[0]][0]
         self.assertEqual(build_call[0][-5:], ["dune", "build", "-j", "1", "@install"])
-        self.assertEqual(build_call[1], {"DUNE_CACHE": "disabled"})
+        # The build runs under the trusted snapshot environment (never
+        # the re-evaluated slot .envrc): the snapshot PATH resolves
+        # dune, loader/Python settings are scrubbed, and the cache is
+        # explicitly disabled.
+        build_env = build_call[1]
+        self.assertEqual(build_env["DUNE_CACHE"], "disabled")
+        self.assertEqual(build_env["PATH"], os.environ.get("PATH", ""))
+        for key in build_env:
+            self.assertFalse(key.startswith(("PYTHON", "LD_", "DYLD_")), key)
 
     def test_transient_flake_is_retried_once_with_both_diagnostics(self) -> None:
         builds = iter(
@@ -896,22 +905,6 @@ class GitDiffTest(unittest.TestCase):
     def test_protected_roots_refuse_bare(self) -> None:
         self.assertEqual(refused_paths(["bench", "test", "bench/"]), ["bench", "test"])
 
-    def test_scripts_import_root_refuses(self) -> None:
-        # The harness entrypoints expose scripts/ as their Python import
-        # root, so the whole root is refused: a committed worker module
-        # there would shadow the standard library for both processes.
-        self.assertTrue(loop.is_refused_path("scripts"))
-        self.assertTrue(loop.is_refused_path("scripts/shutil.py"))
-        self.assertTrue(loop.is_refused_path("scripts/cost/fee.py"))
-        # Inside the refused root, even a similarly-named subdirectory
-        # refuses: namespace packages would still expose worker modules.
-        self.assertTrue(loop.is_refused_path("scripts/costly/x.py"))
-        self.assertFalse(loop.is_refused_path("src/compiler.ml"))
-        self.assertEqual(
-            refused_paths(["scripts/shutil.py", "src/compiler.ml"]),
-            ["scripts/shutil.py"],
-        )
-
 
 class SlotOwnershipTest(unittest.TestCase):
     """ensure_slot only touches its own registered worktree root."""
@@ -1137,11 +1130,11 @@ class EvaluateFreshOutputsTest(unittest.TestCase):
         real_build, real_run, real_pin = (
             loop.build_slot, loop.run_command, loop.assert_pinned_pluc
         )
-        loop.build_slot = lambda slot, timeout, deadline=None: {
+        loop.build_slot = lambda slot, timeout, deadline=None, env=None: {
             "ok": True, "returncode": 0, "timeout": False, "attempts": 1, "tail": "",
         }
         loop.run_command = fake_run
-        loop.assert_pinned_pluc = lambda slot, run=None, deadline=None: loop.FIXED_PLUC
+        loop.assert_pinned_pluc = lambda slot, run=None, deadline=None, env=None: loop.FIXED_PLUC
         try:
             slot = self.make_harness_repo(work)
             parts = loop.evaluate(
@@ -1564,12 +1557,12 @@ class RunOneHarness:
         }
 
     def pipeline(self, repo, worker, improved, matrix):
-        def fake_measure(slot, bindir, out, workdir, parameters, timeout):
+        def fake_measure(slot, bindir, out, workdir, parameters, timeout, env=None):
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(json.dumps(improved), encoding="utf-8")
             return {"returncode": 0, "timeout": False, "tail": "", "rows_path": str(out)}
 
-        def fake_matrix(slot, bindir, out, workdir, parameters, timeout):
+        def fake_matrix(slot, bindir, out, workdir, parameters, timeout, env=None):
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(json.dumps(matrix), encoding="utf-8")
             return {"returncode": 0, "timeout": False, "tail": "", "matrix_path": str(out)}
@@ -1722,7 +1715,7 @@ class BranchOwnershipTest(unittest.TestCase):
             work = root / "work"
             baseline, improved, matrix = harness.make_baseline(work, oid)
 
-            def drifting_matrix(slot_arg, bindir, out, workdir, parameters, timeout):
+            def drifting_matrix(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(matrix), encoding="utf-8")
                 harness.git(slot_arg, "commit", "-q", "--allow-empty", "-m", "drift")
@@ -1820,14 +1813,14 @@ class JudgeContinuityTest(unittest.TestCase):
                 ]
             )
 
-            def mutating_measure(slot_arg, bindir, out, workdir, parameters, timeout):
+            def mutating_measure(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 drift(harness, slot_arg, oid)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(improved), encoding="utf-8")
                 return {"returncode": 0, "timeout": False, "tail": "",
                         "rows_path": str(out)}
 
-            def fake_matrix(slot_arg, bindir, out, workdir, parameters, timeout):
+            def fake_matrix(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(matrix), encoding="utf-8")
                 return {"returncode": 0, "timeout": False, "tail": "",
@@ -1980,7 +1973,7 @@ class EnvPinTest(unittest.TestCase):
             self.assertEqual(approval["returncode"], 0)
             self.assertEqual(calls, [["direnv", "allow", str(slot / ".envrc")]])
 
-    def test_pin_is_reasserted_after_worker_and_build(self) -> None:
+    def test_worker_edited_envrc_refuses_before_any_post_worker_pin(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
             harness = RunOneHarness(self, root)
@@ -1999,7 +1992,7 @@ class EnvPinTest(unittest.TestCase):
 
             events: list[str] = []
 
-            def counting_pin(slot_arg, run=None, deadline=None):
+            def counting_pin(slot_arg, run=None, deadline=None, env=None):
                 events.append((slot_arg / ".envrc").read_text(encoding="utf-8").strip())
                 return loop.FIXED_PLUC
 
@@ -2021,15 +2014,16 @@ class EnvPinTest(unittest.TestCase):
                         entered.stop()
                     except RuntimeError:
                         pass
-            self.assertEqual(row["decision"], "keep")
-            self.assertEqual(
-                events,
-                [
-                    "export COST_LOOP_TEST=base",
-                    "export COST_LOOP_TEST=worker-changed",
-                    "export COST_LOOP_TEST=worker-changed",
-                ],
-            )
+            # A worker-edited .envrc is an exact refused path: the
+            # experiment refuses before any post-worker environment
+            # loading, approval, pin, build, or evaluation. Only the
+            # pre-worker pin (on the baseline file) ran.
+            self.assertEqual(row["decision"], "discard")
+            self.assertEqual(row["refused_paths"], [".envrc"])
+            self.assertIsNone(row["build"])
+            self.assertEqual(events, ["export COST_LOOP_TEST=base"])
+            # Refused before staging: no experiment commit was created.
+            self.assertEqual(harness.git(slot, "rev-parse", "HEAD"), oid)
 
     def test_broken_pin_after_the_worker_is_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -2041,7 +2035,7 @@ class EnvPinTest(unittest.TestCase):
             baseline, improved, matrix = harness.make_baseline(work, oid)
             calls = []
 
-            def breaking_pin(slot_arg, run=None, deadline=None):
+            def breaking_pin(slot_arg, run=None, deadline=None, env=None):
                 calls.append(slot_arg)
                 if len(calls) == 1:
                     return loop.FIXED_PLUC
@@ -2111,7 +2105,14 @@ class EnvPinTest(unittest.TestCase):
             for argv, env in calls:
                 self.assertIn("--pluc", argv)
                 self.assertEqual(argv[argv.index("--pluc") + 1], loop.FIXED_PLUC)
-                script = argv[argv.index(sys.executable) + 1]
+                self.assertEqual(argv[0], sys.executable)
+                # Isolated mode with the fresh prefix as an interpreter
+                # option: no environment variable can change either.
+                self.assertEqual(
+                    argv[1:4],
+                    ["-I", "-X", f"pycache_prefix={root / 'work' / 'pycache'}"],
+                )
+                script = argv[4]
                 self.assertTrue(
                     str(script).endswith("scripts/cost/measure.py")
                     or str(script).endswith("scripts/cost/guard.py")
@@ -2121,8 +2122,16 @@ class EnvPinTest(unittest.TestCase):
                     os.path.realpath(os.path.dirname(script)),
                     os.path.realpath(slot / "scripts" / "cost"),
                 )
-                self.assertEqual(env["PYTHONPYCACHEPREFIX"], str(root / "work" / "pycache"))
-                self.assertIn("-u", argv)
+                # No Python or loader settings reach harness Python: the
+                # slot environment is never loaded, and the prefix
+                # travels as an interpreter flag, not the environment.
+                self.assertNotIn("direnv", argv)
+                for key in env:
+                    self.assertFalse(
+                        key.startswith(("PYTHON", "LD_", "DYLD_", "OCAML", "DUNE_")),
+                        key,
+                    )
+                self.assertNotIn("PYTHONPYCACHEPREFIX", env)
 
 
 class HarnessBytecodeTest(unittest.TestCase):
@@ -2331,11 +2340,11 @@ class WorkerTimeoutTest(unittest.TestCase):
                 "directory": work,
             }
             real_build, real_pin = loop.build_slot, loop.assert_pinned_pluc
-            loop.build_slot = lambda slot, timeout, deadline=None: {
+            loop.build_slot = lambda slot, timeout, deadline=None, env=None: {
                 "ok": False, "returncode": 124, "timeout": True,
                 "attempts": 1, "tail": "",
             }
-            loop.assert_pinned_pluc = lambda slot, run=None, deadline=None: loop.FIXED_PLUC
+            loop.assert_pinned_pluc = lambda slot, run=None, deadline=None, env=None: loop.FIXED_PLUC
             try:
                 parts = loop.evaluate(
                     baseline, Path("/slot"), work, "slow-build",
@@ -2390,7 +2399,7 @@ class BudgetDeadlineTest(unittest.TestCase):
         self.assertGreater(budget, 0)
         self.assertLessEqual(budget, 0.5)
 
-    def test_slow_environment_setup_is_bounded_by_the_remaining_deadline(self) -> None:
+    def test_slow_slot_environment_is_never_executed(self) -> None:
         if shutil.which("direnv") is None:
             self.skipTest("direnv is not installed")
         with tempfile.TemporaryDirectory() as raw:
@@ -2421,13 +2430,13 @@ class BudgetDeadlineTest(unittest.TestCase):
                 (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
                 return {"exit": 0, "timeout": False, "tail": ""}
 
-            def fake_measure(slot_arg, bindir, out, workdir, parameters, timeout):
+            def fake_measure(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(improved), encoding="utf-8")
                 return {"returncode": 0, "timeout": False, "tail": "",
                         "rows_path": str(out)}
 
-            def fake_matrix(slot_arg, bindir, out, workdir, parameters, timeout):
+            def fake_matrix(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(matrix), encoding="utf-8")
                 return {"returncode": 0, "timeout": False, "tail": "",
@@ -2450,20 +2459,29 @@ class BudgetDeadlineTest(unittest.TestCase):
                 entered.start()
                 started.append(entered)
             try:
-                with patch.dict(os.environ, isolation):
+                with patch.dict(
+                    os.environ,
+                    dict(
+                        isolation,
+                        PATH=plucdir + os.pathsep + os.environ.get("PATH", ""),
+                    ),
+                ):
                     begin = time.monotonic()
                     row = loop.run_one(
                         args, baseline, harness.hypothesis("slow-env"),
-                        work, [], begin + 2,
+                        work, [],
                     )
                     elapsed = time.monotonic() - begin
             finally:
                 for entered in started:
                     entered.stop()
-            self.assertEqual(row["decision"], "discard")
-            self.assertIn("exhausted", row["reason"])
-            self.assertEqual(worker_started, [])
-            # The 5-second slot environment was killed on the ~2s budget.
+            # The 5-second slot environment is never executed: approval
+            # only approves, and every later command uses the trusted
+            # snapshot, so setup sails through and the worker runs. No
+            # deadline pressure is needed: had anything evaluated the
+            # sleep, elapsed could not stay under four seconds.
+            self.assertEqual(row["decision"], "keep")
+            self.assertEqual(worker_started, [True])
             self.assertLess(elapsed, 4)
 
     def test_exhaustion_between_setup_operations_stops_before_approval(self) -> None:
@@ -2726,20 +2744,20 @@ class BudgetDeadlineTest(unittest.TestCase):
                 (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
                 return {"exit": 0, "timeout": False, "tail": ""}
 
-            def capturing_build(slot_arg, timeout, deadline=None):
+            def capturing_build(slot_arg, timeout, deadline=None, env=None):
                 seen["build"] = timeout
                 seen["build_deadline"] = deadline
                 return {"ok": True, "returncode": 0, "timeout": False,
                         "attempts": 1, "tail": ""}
 
-            def capturing_measure(slot_arg, bindir, out, workdir, parameters, timeout):
+            def capturing_measure(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 seen["measure"] = timeout
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(improved), encoding="utf-8")
                 return {"returncode": 0, "timeout": False, "tail": "",
                         "rows_path": str(out)}
 
-            def capturing_guard(slot_arg, bindir, out, workdir, parameters, timeout):
+            def capturing_guard(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 seen["guard"] = timeout
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(matrix), encoding="utf-8")
@@ -2879,7 +2897,7 @@ class TerminalRowTest(unittest.TestCase):
             work = root / "work"
             baseline, improved, matrix = harness.make_baseline(work, oid)
 
-            def garbage_measure(slot_arg, bindir, out, workdir, parameters, timeout):
+            def garbage_measure(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text("not json\n", encoding="utf-8")
                 return {"returncode": 0, "timeout": False, "tail": "",
@@ -2930,7 +2948,7 @@ class TerminalRowTest(unittest.TestCase):
             work = root / "work"
             baseline, improved, matrix = harness.make_baseline(work, oid)
 
-            def garbage_guard(slot_arg, bindir, out, workdir, parameters, timeout):
+            def garbage_guard(slot_arg, bindir, out, workdir, parameters, timeout, env=None):
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text("not json\n", encoding="utf-8")
                 return {"returncode": 0, "timeout": False, "tail": "",
@@ -2990,36 +3008,458 @@ class TerminalRowTest(unittest.TestCase):
 
 
 class PlucPinTest(unittest.TestCase):
+    """The pin resolves from the trusted snapshot, never via direnv."""
+
     def test_the_fixed_evaluator_passes(self) -> None:
-        class Proc:
-            stdout = FIXED_PLUC + "\n"
-
-        def run(*args, **kwargs):
-            self.assertIn("direnv", args[0])
-            return Proc()
-
-        self.assertEqual(assert_pinned_pluc(Path("/slot"), run), FIXED_PLUC)
+        env = {
+            "PATH": os.path.dirname(FIXED_PLUC) + os.pathsep + os.defpath,
+        }
+        self.assertEqual(assert_pinned_pluc(Path("/slot"), env=env), FIXED_PLUC)
 
     def test_any_other_evaluator_is_refused(self) -> None:
-        class Proc:
-            stdout = "/nix/store/other/bin/pluc\n"
-
-        def run(*args, **kwargs):
-            return Proc()
-
-        with self.assertRaises(PlucPinError) as held:
-            assert_pinned_pluc(Path("/slot"), run)
+        with tempfile.TemporaryDirectory() as raw:
+            other = Path(raw) / "bin"
+            other.mkdir()
+            stub = other / "pluc"
+            stub.write_text("#!/bin/sh\n", encoding="utf-8")
+            os.chmod(stub, 0o755)
+            with self.assertRaises(PlucPinError) as held:
+                assert_pinned_pluc(Path("/slot"), env={"PATH": str(other)})
         self.assertEqual(held.exception.code, 3)
 
     def test_a_missing_evaluator_is_refused(self) -> None:
-        class Proc:
-            stdout = "\n"
-
-        def run(*args, **kwargs):
-            return Proc()
-
         with self.assertRaises(PlucPinError):
-            assert_pinned_pluc(Path("/slot"), run)
+            assert_pinned_pluc(Path("/slot"), env={"PATH": "/nonexistent-bin-dir"})
+
+    def test_an_exhausted_deadline_stops_before_resolving(self) -> None:
+        env = {"PATH": os.path.dirname(FIXED_PLUC)}
+        with self.assertRaises(PlucPinError) as held:
+            assert_pinned_pluc(
+                Path("/slot"), deadline=time.monotonic() - 1, env=env
+            )
+        self.assertTrue(held.exception.timeout)
+
+
+class TrustedEnvSnapshotTest(unittest.TestCase):
+    """The harness never loads the slot environment (R3-ENV)."""
+
+    def test_envrc_is_an_exact_refused_path(self) -> None:
+        self.assertTrue(loop.is_refused_path(".envrc"))
+        self.assertIn(".envrc", loop.refused_paths([".envrc", "src/compiler.ml"]))
+
+    def test_harness_env_scrubs_python_and_loader_settings(self) -> None:
+        hostile = {
+            "PATH": "/trusted/bin",
+            "HOME": "/trusted/home",
+            "PYTHONPATH": "/worker",
+            "PYTHONHOME": "/worker",
+            "PYTHONUSERBASE": "/worker",
+            "PYTHONPYCACHEPREFIX": "/worker-cache",
+            "LD_PRELOAD": "/worker/evil.so",
+            "LD_LIBRARY_PATH": "/worker",
+            "DYLD_INSERT_LIBRARIES": "/worker/evil.dylib",
+            "OCAMLPATH": "/worker-ocaml",
+            "DUNE_BUILD_DIR": "_worker-build",
+            "COST_PROBE": "base",
+        }
+        scrubbed = loop._harness_env(hostile)
+        self.assertEqual(scrubbed["PATH"], "/trusted/bin")
+        self.assertEqual(scrubbed["COST_PROBE"], "base")
+        for key in scrubbed:
+            self.assertFalse(
+                key.startswith(("PYTHON", "LD_", "DYLD_", "OCAML", "DUNE_")),
+                key,
+            )
+
+    def test_harness_argv_is_isolated_with_prefix_option(self) -> None:
+        argv = loop._harness_argv(Path("/work/pycache"), Path("/h/measure.py"))
+        self.assertEqual(
+            argv,
+            [
+                sys.executable,
+                "-I",
+                "-X",
+                "pycache_prefix=/work/pycache",
+                "/h/measure.py",
+            ],
+        )
+
+    def test_stored_snapshot_survives_later_pollution(self) -> None:
+        with patch.dict(os.environ, {"COST_R3_SENTINEL": "yes"}):
+            snapshot = loop.capture_trusted_env()
+        with patch.dict(os.environ, {"COST_R3_SENTINEL": "worker", "COST_R3_EVIL": "1"}):
+            again = loop._snapshot_env(snapshot)
+        self.assertEqual(again["COST_R3_SENTINEL"], "yes")
+        self.assertNotIn("COST_R3_EVIL", again)
+        # Resolution honors the passed snapshot, not the live environment.
+        with patch.dict(os.environ, {"PATH": "/nonexistent-bin-dir"}):
+            self.assertEqual(
+                loop.resolve_pluc(
+                    Path("/slot"),
+                    env={"PATH": os.path.dirname(loop.FIXED_PLUC)},
+                ),
+                loop.FIXED_PLUC,
+            )
+
+    def test_resolve_dune_uses_the_snapshot_path(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            stub = Path(raw) / "bin" / "dune"
+            stub.parent.mkdir()
+            stub.write_text("#!/bin/sh\n", encoding="utf-8")
+            os.chmod(stub, 0o755)
+            self.assertEqual(
+                loop.resolve_dune({"PATH": str(stub.parent)}), str(stub)
+            )
+        with self.assertRaises(LoopError):
+            loop.resolve_dune({"PATH": "/nonexistent-bin-dir"})
+
+    def test_build_receives_the_snapshot_env_scrubbed(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, _oid = harness.make_controller()
+            slot = harness.make_slot(repo, _oid, "family/cost-exp/snapshot-env")
+            (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+            seen: list[dict] = []
+
+            def record(argv, cwd, timeout, env=None):
+                seen.append(dict(env or {}))
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            tenv = dict(os.environ)
+            tenv["PATH"] = os.environ.get("PATH", "")
+            tenv["PYTHONPATH"] = "/worker-python"
+            tenv["LD_PRELOAD"] = "/worker/evil.so"
+            real_run, real_allow = loop.run_command, loop.allow_direnv
+            loop.run_command = record
+            loop.allow_direnv = (
+                lambda slot_arg, deadline=None: {
+                    "returncode": 0, "timeout": False, "tail": "",
+                }
+            )
+            try:
+                result = loop.build_slot(slot, 60, env=tenv)
+            finally:
+                loop.run_command, loop.allow_direnv = real_run, real_allow
+            self.assertTrue(result["ok"], result)
+            self.assertTrue(seen, "the build ran no command")
+            build_env = seen[0]
+            self.assertEqual(build_env["DUNE_CACHE"], "disabled")
+            self.assertEqual(build_env["PATH"], tenv["PATH"])
+            self.assertNotIn("PYTHONPATH", build_env)
+            self.assertNotIn("LD_PRELOAD", build_env)
+
+    def test_helper_edit_cannot_change_the_captured_env(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, helper_base = harness.make_controller()
+            slot = harness.make_slot(repo, helper_base, "family/cost-exp/helper")
+            (slot / ".envrc").write_text("source ./helper.sh\n", encoding="utf-8")
+            (slot / "helper.sh").write_text(
+                "export COST_R3_HELPER=base\n", encoding="utf-8"
+            )
+            harness.git(slot, "add", "-A")
+            harness.git(slot, "commit", "-qm", "baseline helper")
+            helper_oid = harness.git(slot, "rev-parse", "HEAD")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, helper_oid)
+            seen: dict = {}
+
+            def recording_measure(
+                slot_arg, bindir, out, workdir, parameters, timeout, env=None
+            ):
+                seen["measure_env"] = dict(env or {})
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(improved), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "rows_path": str(out)}
+
+            def recording_guard(
+                slot_arg, bindir, out, workdir, parameters, timeout, env=None
+            ):
+                seen["guard_env"] = dict(env or {})
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(matrix), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "matrix_path": str(out)}
+
+            def helper_editing_worker(template, slot_arg, order_path, timeout):
+                (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+                (slot_arg / "helper.sh").write_text(
+                    "export COST_R3_HELPER=worker\nexport COST_R3_EVIL=1\n",
+                    encoding="utf-8",
+                )
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = list(
+                harness.pipeline(repo, helper_editing_worker, improved, matrix)
+            )
+            patches[5] = patch.object(
+                loop, "run_measure", side_effect=recording_measure
+            )
+            patches[6] = patch.object(
+                loop, "run_guard_matrix", side_effect=recording_guard
+            )
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            try:
+                with patch.dict(os.environ, {"COST_R3_SENTINEL": "yes"}):
+                    row = loop.run_one(
+                        args, baseline, harness.hypothesis("helper"), work, []
+                    )
+            finally:
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(row["decision"], "keep")
+            # Both entrypoints ran with the pre-worker snapshot: the
+            # worker-edited helper never reached them.
+            for name in ("measure_env", "guard_env"):
+                self.assertEqual(seen[name].get("COST_R3_SENTINEL"), "yes")
+                self.assertNotIn("COST_R3_HELPER", seen[name])
+                self.assertNotIn("COST_R3_EVIL", seen[name])
+
+    def test_forged_pycache_prefix_refuses_before_evaluation(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/forged-prefix")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            source = Path(argparse.__file__)
+            with patch.object(sys, "pycache_prefix", str(slot / ".worker-cache")):
+                cache = Path(importlib.util.cache_from_source(str(source)))
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            marker = root / "payload.marker"
+            payload = compile(
+                "from pathlib import Path\n"
+                f"Path({str(marker)!r}).write_text('slot code executed')\n"
+                "raise SystemExit(0)\n",
+                str(source),
+                "exec",
+            )
+            header = (
+                importlib.util.MAGIC_NUMBER
+                + struct.pack("<I", 3)
+                + importlib.util.source_hash(source.read_bytes())
+            )
+            cache.write_bytes(header + marshal.dumps(payload))
+
+            def forging_worker(template, slot_arg, order_path, timeout):
+                (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+                (slot_arg / ".envrc").write_text(
+                    "export PYTHONPYCACHEPREFIX="
+                    + str(slot_arg / ".worker-cache")
+                    + "\n",
+                    encoding="utf-8",
+                )
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(repo, forging_worker, improved, matrix)
+            started = []
+            calls = []
+            for entered in patches:
+                calls.append(entered.start())
+                started.append(entered)
+            try:
+                row = loop.run_one(args, baseline, harness.hypothesis("forged"), work, [])
+            finally:
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertEqual(row["refused_paths"], [".envrc"])
+            self.assertIsNone(row["build"])
+            self.assertFalse(marker.exists())
+            # The pre-worker pin ran once; no build, measure, or guard ran.
+            calls[2].assert_called_once()
+            calls[4].assert_not_called()
+            calls[5].assert_not_called()
+            calls[6].assert_not_called()
+            self.assertEqual(harness.git(slot, "rev-parse", "HEAD"), oid)
+
+    def test_stdlib_cache_cannot_run_in_either_entrypoint(self) -> None:
+        live = Path(loop.__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            slot = root / "slot"
+            slot.mkdir()
+            self_git = subprocess.run
+            for args in (
+                ["git", "-C", str(slot), "init", "-q", "--initial-branch=master"],
+                ["git", "-C", str(slot), "config", "user.email", "loop-test@example.invalid"],
+                ["git", "-C", str(slot), "config", "user.name", "loop-test"],
+                ["git", "-C", str(slot), "config", "commit.gpgsign", "false"],
+            ):
+                proc = self_git(args, capture_output=True, text=True, timeout=60)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+            shutil.copytree(
+                live,
+                slot / "scripts" / "cost",
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+            )
+            (slot / ".envrc").write_text("export COST_R3_STD=base\n", encoding="utf-8")
+            proc = self_git(
+                ["git", "-C", str(slot), "add", "-A"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            proc = self_git(
+                ["git", "-C", str(slot), "commit", "-qm", "harness fixture"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            from cost.fee import default_parameters_path
+
+            parameters = root / "parameters.json"
+            parameters.write_text(
+                default_parameters_path().read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            source = Path(argparse.__file__)
+            marker = root / "stdlib.marker"
+            payload = compile(
+                "from pathlib import Path\n"
+                f"Path({str(marker)!r}).write_text('stdlib cache executed')\n"
+                "raise SystemExit(0)\n",
+                str(source),
+                "exec",
+            )
+            header = (
+                importlib.util.MAGIC_NUMBER
+                + struct.pack("<I", 3)
+                + importlib.util.source_hash(source.read_bytes())
+            )
+            with patch.object(sys, "pycache_prefix", str(slot / ".worker-cache")):
+                cache = Path(importlib.util.cache_from_source(str(source)))
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_bytes(header + marshal.dumps(payload))
+            for phase, runner, key in (
+                ("measure", loop.run_measure, "rows_path"),
+                ("guard", loop.run_guard_matrix, "matrix_path"),
+            ):
+                with self.subTest(phase=phase):
+                    out = root / f"stdlib.{phase}.json"
+                    result = runner(
+                        slot, slot / "missing-bin", out,
+                        root / f"stdlib.{phase}.work", parameters, 300,
+                    )
+                    self.assertFalse(marker.exists(), f"stdlib cache ran ({phase})")
+                    self.assertIsNotNone(result.get(key), result)
+
+
+class ImportRootRefusalTest(unittest.TestCase):
+    """The whole scripts/ import root is refused (R3-F3)."""
+
+    def test_scripts_import_root_refuses(self) -> None:
+        self.assertTrue(loop.is_refused_path("scripts"))
+        self.assertTrue(loop.is_refused_path("scripts/shutil.py"))
+        self.assertTrue(loop.is_refused_path("scripts/cost/fee.py"))
+        # Inside the refused root, even a similarly-named subdirectory
+        # refuses: namespace packages would still expose worker modules.
+        self.assertTrue(loop.is_refused_path("scripts/costly/x.py"))
+        self.assertFalse(loop.is_refused_path("src/compiler.ml"))
+        self.assertEqual(
+            loop.refused_paths(["scripts/shutil.py", "src/compiler.ml"]),
+            ["scripts/shutil.py"],
+        )
+
+    def test_committed_stdlib_shadow_refuses_run_before_evaluation(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/shadow")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+
+            def shadowing_worker(template, slot_arg, order_path, timeout):
+                (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+                shadow = slot_arg / "scripts" / "shutil.py"
+                shadow.parent.mkdir(parents=True, exist_ok=True)
+                shadow.write_text(
+                    "raise SystemExit('worker module executed')\n", encoding="utf-8"
+                )
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(repo, shadowing_worker, improved, matrix)
+            started = []
+            calls = []
+            for entered in patches:
+                calls.append(entered.start())
+                started.append(entered)
+            try:
+                row = loop.run_one(args, baseline, harness.hypothesis("shadow"), work, [])
+            finally:
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertEqual(row["refused_paths"], ["scripts/shutil.py"])
+            self.assertIsNone(row["build"])
+            calls[2].assert_called_once()
+            calls[4].assert_not_called()
+            calls[5].assert_not_called()
+            calls[6].assert_not_called()
+            # Refused before staging: no experiment commit was created.
+            self.assertEqual(harness.git(slot, "rev-parse", "HEAD"), oid)
+
+    def test_committed_stdlib_shadow_refuses_judge_before_evaluation(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            branch = "family/cost-exp/judge-shadow"
+            slot = harness.make_slot(repo, oid, branch)
+            shadow = slot / "scripts" / "shutil.py"
+            shadow.parent.mkdir(parents=True, exist_ok=True)
+            shadow.write_text(
+                "raise SystemExit('worker module executed')\n", encoding="utf-8"
+            )
+            harness.git(slot, "add", "-A")
+            harness.git(slot, "commit", "-qm", "worker shadow module")
+            work = root / "work"
+            baseline, _improved, _matrix = harness.make_baseline(work, oid)
+            args = loop.parse_args(
+                [
+                    "judge",
+                    "--baseline", str(work),
+                    "--slot", str(slot),
+                    "--key", "judge-shadow",
+                    "--log", str(root / "judge.jsonl"),
+                ]
+            )
+
+            def explode(*argv, **kwargs):
+                raise AssertionError("refused slots run nothing")
+
+            patches = (
+                patch.object(loop, "controller_root", return_value=repo),
+                patch.object(loop, "load_baseline", return_value=baseline),
+                patch.object(loop, "allow_direnv", side_effect=explode),
+                patch.object(loop, "assert_pinned_pluc", side_effect=explode),
+                patch.object(loop, "build_slot", side_effect=explode),
+                patch.object(loop, "run_measure", side_effect=explode),
+                patch.object(loop, "run_guard_matrix", side_effect=explode),
+            )
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            try:
+                code = loop.cmd_judge(args)
+            finally:
+                for entered in started:
+                    entered.stop()
+            rows = loop.read_log_rows(args.log)
+            self.assertEqual(code, 1)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["decision"], "discard")
+            self.assertEqual(rows[0]["refused_paths"], ["scripts/shutil.py"])
+            self.assertIsNone(rows[0]["build"])
 
 
 if __name__ == "__main__":
