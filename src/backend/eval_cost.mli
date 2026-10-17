@@ -12,10 +12,17 @@ type measure =
   | MSize of int
   | MNull
 
+type arg_ident = {
+  oid : int option;
+  hash : string option;
+  spine : (int * int option) option;
+}
+
 type builtin_call = {
   name : string;
   sizes : measure list;
   scope : string list;
+  ident : arg_ident list;
 }
 
 type trace = {
