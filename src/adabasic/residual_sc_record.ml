@@ -899,27 +899,49 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
        legs look it up in. The continuations return fragments — the [Ok] the
        binding API wants is added at the innermost callback, as in the datum
        round's [with_bytes] / [with_time]. *)
-    let rec with_fields fields k =
+    let field_site field =
+      site
+        (Printf.sprintf "record-datum-%d-bind" field.rfield_index)
+        rp.record_datum_line
+    in
+    let field_reject field =
+      Printf.sprintf "adabasic: datum field %S is unreadable"
+        field.rfield_name
+    in
+    (* Every datum field is projected from one shared Spending datum walk:
+       [with_spending_datum_unchecked] decodes ScriptContext to the datum a
+       single time and each [with_datum_field_in_decoded] call walks tails
+       and unwraps its element only. The envelope stays unchecked, exactly as
+       the old per-field walks left it; the binder names are the same pure
+       function of scope, site, and index the legs already resolve. *)
+    let with_fields fields k =
       match fields with
       | [] -> k []
-      | field :: rest ->
+      | first :: _ ->
+          let binder field =
+            Fragment.datum_field_binder ~scope ~site:(field_site field)
+              ~index:field.rfield_index
+          in
+          let inner =
+            k (List.map (fun field -> (field.rfield_name, binder field)) fields)
+          in
+          let rec bind_fields datum inner = function
+            | [] -> inner
+            | field :: rest ->
+                let rest_frag = bind_fields datum inner rest in
+                get
+                  (Fragment.with_datum_field_in_decoded ~datum
+                     ~index:field.rfield_index
+                     ~element:(element_of field.rfield_kind)
+                     ~site:(field_site field) ~reject:(field_reject field)
+                     ~body:(fun _ -> Ok rest_frag))
+          in
           get
-            (Fragment.with_datum_field ~scope ~context_var:"ctx"
-               ~index:field.rfield_index
-               ~element:(element_of field.rfield_kind)
-               ~site:
-                 (site
-                    (Printf.sprintf "record-datum-%d-bind" field.rfield_index)
-                    rp.record_datum_line)
-               ~reject:
-                 (Printf.sprintf
-                    "adabasic: datum field %S is unreadable"
-                    field.rfield_name)
-               ~body:(fun binder ->
-                 Ok
-                   (with_fields rest (fun rest_binders ->
-                        k
-                          ((field.rfield_name, binder) :: rest_binders)))))
+            (Fragment.with_spending_datum_unchecked ~scope ~context_var:"ctx"
+               ~arity:(List.length fields)
+               ~site:(site "record-datum" rp.record_datum_line)
+               ~reject:(field_reject first)
+               ~body:(fun datum -> Ok (bind_fields datum inner fields)))
     in
     let with_redeemer k =
       match rp.record_redeemer with
