@@ -40,6 +40,63 @@ let empty_env : env = { named = []; stack = [] }
 let max_steps = 50_000
 
 (* -------------------------------------------------------------------------- *)
+(* Cost-attribution observer (default-off instrumentation)                    *)
+(* -------------------------------------------------------------------------- *)
+
+(** CEK step kinds charged by the fixed evaluator (pluc). One charge per
+    entered term; [KError] records entering an error term (pluc prints no
+    total for a failing run, so the charge is a convention for partial
+    attribution, not a cross-checked number). *)
+type step_kind =
+  | KVar
+  | KLam
+  | KApply
+  | KForce
+  | KDelay
+  | KConst
+  | KBuiltin
+  | KError
+
+(** Default-off observer for the cost-attribution instrument. [None]
+    (the only mode existing callers use) preserves the legacy strict
+    evaluation exactly. [Some o] additionally:
+    - reports every entered term via [on_step];
+    - tracks the innermost enclosing binding via [on_push]/[on_pop];
+    - reports every saturated builtin via [on_saturate];
+    - skips evaluation of [ifThenElse] branch arguments (the fixed
+      evaluator never visits them; they arrive wrapped as delays and
+      the chosen one is forced by the surrounding code). *)
+type observer = {
+  on_step : step_kind -> unit;
+  on_push : string option -> unit;
+  on_pop : unit -> unit;
+  on_saturate : Uplc_ast.default_fun -> value list -> unit;
+}
+
+let step_name = function
+  | KVar -> "var"
+  | KLam -> "lam"
+  | KApply -> "apply"
+  | KForce -> "force"
+  | KDelay -> "delay"
+  | KConst -> "const"
+  | KBuiltin -> "builtin"
+  | KError -> "error"
+
+let scope_name = function
+  | Uplc_ast.Name (s, _) -> Some s
+  | Uplc_ast.DeBruijn _ -> None
+
+let with_scope (obs : observer option) name f =
+  (match obs with None -> () | Some o -> o.on_push name);
+  let result = f () in
+  (match obs with None -> () | Some o -> o.on_pop ());
+  result
+
+let note_step (obs : observer option) kind =
+  match obs with None -> () | Some o -> o.on_step kind
+
+(* -------------------------------------------------------------------------- *)
 (* Environment                                                                *)
 (* -------------------------------------------------------------------------- *)
 
@@ -871,35 +928,61 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
 (* Eval                                                                       *)
 (* -------------------------------------------------------------------------- *)
 
-let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
-    (value, step_err) result =
+let rec eval (obs : observer option) (steps : int) (env : env)
+    (term : Uplc_ast.term) : (value, step_err) result =
   if steps <= 0 then Error (Step_fail "step budget exhausted")
   else
     let steps = steps - 1 in
     match term with
-    | Uplc_ast.TLocated (_, term) -> eval steps env term
-    | Uplc_ast.Constant c -> Ok (VConst c)
-    | Uplc_ast.Lambda (n, body) -> Ok (VClosure (env, n, body))
+    | Uplc_ast.TLocated (_, term) -> eval obs steps env term
+    | Uplc_ast.Constant c ->
+        note_step obs KConst;
+        Ok (VConst c)
+    | Uplc_ast.Lambda (n, body) ->
+        note_step obs KLam;
+        Ok (VClosure (env, n, body))
     | Uplc_ast.Var n -> (
+        note_step obs KVar;
         match lookup env n with
         | Ok v -> Ok v
         | Error msg -> Error (Step_fail msg))
-    | Uplc_ast.Builtin b -> Ok (VBuiltin (b, []))
+    | Uplc_ast.Builtin b ->
+        note_step obs KBuiltin;
+        Ok (VBuiltin (b, []))
     | Uplc_ast.Apply (f, x) -> (
-        match eval steps env f with
+        note_step obs KApply;
+        match eval obs steps env f with
         | Error e -> Error e
         | Ok (VClosure (env', n, body)) -> (
-            match eval steps env x with
+            match eval obs steps env x with
             | Error e -> Error e
-            | Ok xv -> eval steps (extend env' n xv) body)
+            | Ok xv ->
+                with_scope obs (scope_name n) (fun () ->
+                    eval obs steps (extend env' n xv) body))
         | Ok (VBuiltin (b, acc)) -> (
-            match eval steps env x with
+            (* Instrumented mode only: the fixed evaluator never visits
+               [ifThenElse] branch arguments, so carry them as delays
+               instead of evaluating them. Legacy mode ([None]) keeps the
+               historical strict walk. *)
+            let is_lazy_branch =
+              match obs with
+              | None -> false
+              | Some _ ->
+                  b = Uplc_ast.IfThenElse && List.length acc >= 1
+            in
+            match
+              ( if is_lazy_branch then Ok (VDelay (env, x))
+                else eval obs steps env x )
+            with
             | Error e -> Error e
             | Ok xv ->
                 let acc' = acc @ [ xv ] in
                 let ar = builtin_arity b in
                 if List.length acc' < ar then Ok (VBuiltin (b, acc'))
                 else if List.length acc' = ar then (
+                  (match obs with
+                  | None -> ()
+                  | Some o -> o.on_saturate b acc');
                   (* Arity is total; unsupported builtins (crypto / BLS /
                      serialiseData) are named with their reason at
                      saturation — a saturated application can never be
@@ -908,6 +991,34 @@ let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
                   | Some reason -> Error (Step_unsup reason)
                   | None -> (
                       match b with
+                      | Uplc_ast.IfThenElse -> (
+                          match obs with
+                          | None -> reduce_builtin b acc'
+                          | Some o -> (
+                              (* Instrumented mode only: the fixed evaluator
+                                 skips both branch arguments, charges one
+                                 force for applying the chosen branch thunk
+                                 to unit, and enters the chosen branch term
+                                 once here; the surrounding force then
+                                 enters its body. Totals match pluc
+                                 exactly (every step costs the same). *)
+                              let force_branch = function
+                                | VDelay (e, t) ->
+                                    o.on_step KForce;
+                                    eval (Some o) steps e t
+                                | v -> Ok v
+                              in
+                              match acc' with
+                              | [ cond; th; el ] -> (
+                                  match as_bool cond with
+                                  | Some true -> force_branch th
+                                  | Some false -> force_branch el
+                                  | None ->
+                                      Error
+                                        (Step_fail
+                                           "ifThenElse: non-bool condition"))
+                              | _ ->
+                                  Error (Step_fail "ifThenElse: bad arity")))
                       | Uplc_ast.ChooseData -> (
                           (* Plutus chooseData applies the selected
                              branch thunk to unit itself; the reducer
@@ -916,9 +1027,10 @@ let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
                           match reduce_builtin b acc' with
                           | Error e -> Error e
                           | Ok (VClosure (env', n, body)) ->
-                              eval steps
-                                (extend env' n (VConst Uplc_ast.Unit))
-                                body
+                              with_scope obs (scope_name n) (fun () ->
+                                  eval obs steps
+                                    (extend env' n (VConst Uplc_ast.Unit))
+                                    body)
                           | Ok v -> Ok v)
                       | _ -> reduce_builtin b acc'))
                 else Error (Step_fail "builtin: over-applied"))
@@ -926,12 +1038,17 @@ let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
             Error (Step_fail "applied non-function (constant)")
         | Ok (VDelay _) ->
             Error (Step_fail "applied non-function (delay)"))
-    | Uplc_ast.Error -> Error (Step_fail "error term")
-    | Uplc_ast.Delay body -> Ok (VDelay (env, body))
+    | Uplc_ast.Error ->
+        note_step obs KError;
+        Error (Step_fail "error term")
+    | Uplc_ast.Delay body ->
+        note_step obs KDelay;
+        Ok (VDelay (env, body))
     | Uplc_ast.Force t -> (
-        match eval steps env t with
+        note_step obs KForce;
+        match eval obs steps env t with
         | Error e -> Error e
-        | Ok (VDelay (env', body)) -> eval steps env' body
+        | Ok (VDelay (env', body)) -> eval obs steps env' body
         | Ok (VBuiltin _ as v) ->
             (* Monomorphic residual fragment: Force around a builtin value is
                identity (polymorphic instantiation no-op). *)
@@ -945,7 +1062,11 @@ let of_step = function
   | Error (Step_unsup msg) -> Unsupported msg
 
 let run (program : Uplc_ast.program) : t =
-  of_step (eval max_steps empty_env program.term)
+  of_step (eval None max_steps empty_env program.term)
+
+let run_observed (obs : observer) ?(budget : int = max_steps)
+    (program : Uplc_ast.program) : t =
+  of_step (eval (Some obs) budget empty_env program.term)
 
 let run_applied (program : Uplc_ast.program) (args : Uplc_ast.constant list) :
     t =
@@ -954,7 +1075,16 @@ let run_applied (program : Uplc_ast.program) (args : Uplc_ast.constant list) :
       (fun t c -> Uplc_ast.Apply (t, Uplc_ast.Constant c))
       program.term args
   in
-  of_step (eval max_steps empty_env term)
+  of_step (eval None max_steps empty_env term)
+
+let run_applied_observed (obs : observer) ?(budget : int = max_steps)
+    (program : Uplc_ast.program) (args : Uplc_ast.constant list) : t =
+  let term =
+    List.fold_left
+      (fun t c -> Uplc_ast.Apply (t, Uplc_ast.Constant c))
+      program.term args
+  in
+  of_step (eval (Some obs) budget empty_env term)
 
 let evaluate_artifacts (arts : Backend_artifacts.t) : t =
   run arts.uplc_program

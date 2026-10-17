@@ -237,6 +237,31 @@ class CostModel:
         return (cpu if cpu <= INT64_MAX else INT64_MAX, mem)
 
 
+#: Trace step kind -> CEK table step. The instrument's error kind has
+#: no pluc counterpart (a failing run prints no total); it costs zero
+#: and must be zero on every accepting run the gate checks.
+TRACE_STEP_TO_CEK = {
+    "var": "cekVar",
+    "lam": "cekLam",
+    "apply": "cekApply",
+    "force": "cekForce",
+    "delay": "cekDelay",
+    "const": "cekConst",
+    "builtin": "cekBuiltin",
+    "error": None,
+}
+
+
+def step_cost(model: "CostModel", kind: str) -> tuple[int, int]:
+    try:
+        table = TRACE_STEP_TO_CEK[kind]
+    except KeyError:
+        raise CostModelError(f"no CEK cost for step: {kind}")
+    if table is None:
+        return (0, 0)
+    return model.cek_cost(table)
+
+
 # Static per-builtin (cpu, mem) formula types from pluc_cost_model.h via
 # the libpluc.a dump. The numbers always come from the pinned file.
 SPEC_TYPES: dict[str, tuple[str, str]] = {
@@ -363,6 +388,131 @@ def bytestring_words(length: int) -> int:
 def string_units(text: bytes) -> int:
     """Machine size of a string: utf-8 bytes // 4."""
     return len(text) // 4
+
+
+#: Constant-cost builtins: the formulas ignore sizes, so any argument
+#: shape is fine (closures, delays, constants).
+CONSTANT_BUILTINS = frozenset({
+    "ifThenElse", "chooseUnit", "chooseList", "chooseData", "trace",
+    "fstPair", "sndPair", "mkCons", "headList", "tailList", "nullList",
+    "constrData", "mapData", "listData", "iData", "bData",
+    "unConstrData", "unMapData", "unListData", "unIData", "unBData",
+    "mkPairData", "mkNilData", "mkNilPairData",
+    "lengthOfByteString", "indexByteString", "readBit",
+})
+
+#: In-tree printer spellings that differ from the cost-model names.
+BUILTIN_ALIASES = {
+    "testBitByteString": "readBit",
+    "writeBitByteString": "writeBits",
+}
+
+#: Builtins with no verified size roles yet (no family use so far).
+UNMAPPED_BUILTINS = frozenset({
+    "writeBits", "writeBitByteString",
+    "verifyEd25519Signature",
+    "verifyEcdsaSecp256k1Signature",
+    "verifySchnorrSecp256k1Signature",
+})
+
+
+def _need_int(measures: list, arg: int, name: str) -> int:
+    try:
+        measure = measures[arg]
+    except IndexError:
+        measure = None
+    if not isinstance(measure, dict) or "int" not in measure:
+        raise CostModelError(
+            f"builtin {name} needs an integer argument {arg}")
+    return int(measure["int"])
+
+
+def _need_len(measures: list, arg: int, name: str) -> int:
+    try:
+        measure = measures[arg]
+    except IndexError:
+        measure = None
+    if not isinstance(measure, dict) or "len" not in measure:
+        raise CostModelError(
+            f"builtin {name} needs a byte-like argument {arg}")
+    return int(measure["len"])
+
+
+def _need_size(measures: list, arg: int, name: str) -> int:
+    try:
+        measure = measures[arg]
+    except IndexError:
+        measure = None
+    if not isinstance(measure, dict) or "size" not in measure:
+        raise CostModelError(
+            f"builtin {name} needs a Data argument {arg}")
+    return int(measure["size"])
+
+
+def builtin_sizes(name: str, measures: list) -> tuple[int, int, int]:
+    """Map a saturated call's argument measures to model (x, y, z).
+
+    ``measures`` parallels the builtin's arguments, one
+    ``{"int": dec}`` / ``{"len": bytes}`` / ``{"size": data}`` / null
+    per argument. Role assignments were verified by direct pluc probes
+    with asymmetric sizes (see the module docstring); anything absent
+    raises CostModelError naming the builtin, never a silent zero.
+    """
+    name = BUILTIN_ALIASES.get(name, name)
+    if name in UNMAPPED_BUILTINS:
+        raise CostModelError(f"no verified size roles for builtin: {name}")
+    if name in CONSTANT_BUILTINS:
+        return (0, 0, 0)
+    if name in ("addInteger", "subtractInteger", "multiplyInteger",
+                "divideInteger", "modInteger", "quotientInteger",
+                "remainderInteger", "equalsInteger", "lessThanInteger",
+                "lessThanEqualsInteger"):
+        return (int_words(_need_int(measures, 0, name)),
+                int_words(_need_int(measures, 1, name)), 0)
+    if name in ("appendByteString", "equalsByteString",
+                "lessThanByteString", "lessThanEqualsByteString"):
+        return (bytestring_words(_need_len(measures, 0, name)),
+                bytestring_words(_need_len(measures, 1, name)), 0)
+    if name == "consByteString":
+        return (int_words(_need_int(measures, 0, name)),
+                bytestring_words(_need_len(measures, 1, name)), 0)
+    if name == "sliceByteString":
+        return (0, 0, bytestring_words(_need_len(measures, 2, name)))
+    if name in ("sha2_256", "sha3_256", "blake2b_256", "blake2b_224",
+                "keccak_256", "complementByteString", "rotateByteString",
+                "shiftByteString", "decodeUtf8"):
+        return (bytestring_words(_need_len(measures, 0, name)), 0, 0)
+    if name in ("andByteString", "orByteString", "xorByteString"):
+        return (0, bytestring_words(_need_len(measures, 1, name)),
+                bytestring_words(_need_len(measures, 2, name)))
+    if name == "replicateByte":
+        return (bytestring_words(_need_int(measures, 0, name)), 0, 0)
+    if name in ("appendString", "equalsString"):
+        return (len_to_units(measures, 0, name),
+                len_to_units(measures, 1, name), 0)
+    if name == "encodeUtf8":
+        return (len_to_units(measures, 0, name), 0, 0)
+    if name == "integerToByteString":
+        width = _need_int(measures, 1, name)
+        return (0, (width + 7) // 8 if width > 0 else 0,
+                int_words(_need_int(measures, 2, name)))
+    if name == "byteStringToInteger":
+        return (0, bytestring_words(_need_len(measures, 1, name)), 0)
+    if name == "serialiseData":
+        return (_need_size(measures, 0, name), 0, 0)
+    if name == "equalsData":
+        return (_need_size(measures, 0, name),
+                _need_size(measures, 1, name), 0)
+    raise CostModelError(f"no cost model for builtin: {name}")
+
+
+def len_to_units(measures: list, arg: int, name: str) -> int:
+    """String machine size from a byte-length measure."""
+    return string_units_bytes(_need_len(measures, arg, name))
+
+
+def string_units_bytes(length: int) -> int:
+    return length // 4
 
 
 def data_size(datum) -> int:
