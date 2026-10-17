@@ -352,9 +352,110 @@ let test_f2_nested_continuation _ =
             policies)
         levels_f2_nested)
 
+(* M1: reviewer entry-data-first probe, byte for byte. *)
+let src_data_first =
+  ":- module(family_vesting_claim, [claim/1]).
+"
+  ^ ":- use_module(cardano_plutus_v3).
+"
+  ^ ":- use_module(vesting_datum_v1).
+"
+  ^ "
+"
+  ^ ":- plutus(v3).
+"
+  ^ ":- export_validator(claim/1).
+"
+  ^ ":- traversal_bound(tx_signer/2, signatories_of(1)).
+"
+  ^ "
+"
+  ^ "% The head exposes the complete outer V3 path used by this validator.
+"
+  ^ "
+"
+  ^ "claim(
+"
+  ^ "    script_context(
+"
+  ^ "        TxInfo,
+"
+  ^ "        _Redeemer,
+"
+  ^ "        spending_script(_TxOutRef,
+"
+  ^ "                        just(vesting_datum(Beneficiary, Deadline)))
+"
+  ^ "    )
+"
+  ^ ") :-
+"
+  ^ "    tx_signer(TxInfo, Beneficiary),
+"
+  ^ "    tx_validity_start(TxInfo, From),
+"
+  ^ "    From >= Deadline.
+"
+  ^ "claim(script_context(TxInfo, _Redeemer, _ScriptInfo)) :- tx_validity_start(TxInfo, From), From >= 1500.
+"
+
+let arg_all_miss =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], "
+  ^ "List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], "
+  ^ "Constr 0 [Constr 2 [], Constr 1 []]], List [B "
+  ^ "#62626262626262626262626262626262626262626262626262626262], Map [], Map "
+  ^ "[], B #7474747474747474747474747474747474747474747474747474747474747474, "
+  ^ "Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B "
+  ^ "#6330317478, I 0], Constr 0 [I 9]]]))"
+
+let contexts_data_first =
+  [ ("valid", arg_valid); ("deadline-bytes", arg_deadline_bytes);
+    ("datum-integer", arg_datum_integer); ("maybe-integer", arg_maybe_integer) ]
+
+let test_entry_data_first _ =
+  let path = Filename.temp_file "guard-m1-src" ".clog" in
+  write_file path src_data_first;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let policies =
+        [ ("checked", CP.all_on);
+          ("ledger", policy_off "ledger-context");
+          ("fault", policy_off "fault-guards");
+          ("purpose", policy_off "purpose"); ("all", policy_all) ]
+      in
+      List.iter
+        (fun (level_name, level) ->
+          List.iter
+            (fun (profile, policy) ->
+              let label = "m1-data-first/" ^ level_name ^ "/" ^ profile in
+              let uplc =
+                compile_uplc_opt label path src_data_first policy level
+              in
+              let uplc_path = Filename.temp_file "guard-m1-uplc" ".uplc" in
+              write_file uplc_path uplc;
+              Fun.protect
+                ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+                (fun () ->
+                  List.iter
+                    (fun (name, arg) ->
+                      assert_accept (label ^ "/" ^ name)
+                        (check_case_opt label uplc_path arg))
+                    contexts_data_first;
+                  (match check_case_opt label uplc_path arg_all_miss with
+                  | Accept ->
+                      assert_failure (label ^ "/all-miss: accepted, expected reject/check")
+                  | Reject "check" -> ()
+                  | Reject kind ->
+                      assert_failure
+                        (label ^ "/all-miss: reject/" ^ kind ^ ", expected reject/check"))))
+            policies)
+        levels_f2_nested)
+
 let suite =
   "guard flags evaluator"
   >::: [ "f2 two clause" >:: test_f2_two_clause;
-         "f2 nested continuation" >:: test_f2_nested_continuation ]
+         "f2 nested continuation" >:: test_f2_nested_continuation;
+         "m1 entry data first" >:: test_entry_data_first ]
 
 let () = run_test_tt_main suite

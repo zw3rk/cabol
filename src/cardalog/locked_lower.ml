@@ -880,15 +880,20 @@ let compile_program ~policy ~filename (program : T.program) =
           terminal = ref false;
         }
       in
-      (* The assembly below tries the last entry clause first, so the
-         first clause is tried last: only its failure is the script
-         reject, and only it lowers terminally. Clause order is unchanged. *)
+      (* The assembly below tries the entries in source order: the fold
+         above conses, so [clauses] is reverse source order, and folding
+         that list nests the source-first clause outermost. The last entry
+         clause is tried last: only its failure is the script reject, and
+         only it lowers terminally. Earlier entries and their
+         continuations stay recoverable, so a miss can still select a
+         later entry. *)
+      let entry_count = List.length program.T.entry_clauses in
       let* clauses =
         List.fold_left
           (fun result (idx, clause) ->
             let* collected = result in
             let* lowered =
-              with_terminal scope (idx = 0) (fun () ->
+              with_terminal scope (idx = entry_count - 1) (fun () ->
                   lower_entry_clause scope clause)
             in
             Ok (lowered :: collected))
