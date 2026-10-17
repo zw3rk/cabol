@@ -145,6 +145,7 @@ type program = {
   vars : var_decl list;
   routines : routine_decl list;
   body : stmt list;
+  checks : Cabol_common.Check_policy.source_directive list;
   at : span;
 }
 

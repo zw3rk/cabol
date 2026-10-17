@@ -51,6 +51,20 @@ val check_program : filename:string -> string -> (summary, locked_error) result
 val check_program_typed :
   filename:string -> string -> (Locked_typed.program, locked_error) result
 
+(** In-source [:- unchecked(class).] directives of a checked program, in
+    source order. The column is the 1-based column of [:-]. *)
+val unchecked_directives :
+  filename:string ->
+  Locked_typed.program ->
+  Cabol_common.Check_policy.source_directive list
+
+(** [:- unchecked] directives of a file that is not a locked module. A
+    broken form is a located parse error. Any other line is ignored. *)
+val scan_unchecked :
+  filename:string ->
+  string ->
+  (Cabol_common.Check_policy.source_directive list, locked_error) result
+
 (** Deterministic check manifest for the accepted module (schema
     [cardalog.locked.manifest.v1]). *)
 val manifest_json : input_file:string -> source:string -> summary -> string

@@ -8,8 +8,11 @@ open Locked_emit
     context) followed by the Boolean-to-Unit conversion. R1 never reads
     its argument; the library [require] rejects a false result before the
     conversion sees it. *)
-let build_policy_with ?requested_optimization ~(path : string) ~(source : string) (checked : checked_program)
+let build_policy_with ?requested_optimization ~(path : string) ~(source : string)
+    ?(check_policy = Cabol_common.Check_policy.all_on)
+    (checked : checked_program)
     : Compile.compile_outcome =
+  with_policy check_policy (fun () ->
   let program_name =
     match checked.cp_kind with
     | KSpending -> "karda-locked-surface"
@@ -64,7 +67,7 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
       residual_mode = Some Arts.Residual;
       emit_source_map = true }
   in
-  Compile.compile_from_cps ?requested_optimization config input
+  Compile.compile_from_cps ?requested_optimization config input)
 let build_policy ~path ~source __p1 =
   build_policy_with ~path ~source __p1
 

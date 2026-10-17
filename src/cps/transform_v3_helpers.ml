@@ -11,6 +11,7 @@ open Cps_ast
 open Transform_context
 
 module Utils = Transform_utils
+module Policy = Cabol_common.Check_policy
 
 let fresh_var = Utils.fresh_var
 let fresh_cont = Utils.fresh_cont
@@ -42,8 +43,14 @@ let validate_exact_list ~from_var ~expected ~reject body =
     [reject] term: every position is tested with [NullList] before it is
     stepped over, so a constructor with fewer fields than declared never
     reaches a [TailList] fault. Costs [expected] more [NullList] tests than
-    [validate_exact_list]. The surplus test at the end is the same. *)
-let validate_exact_list_explicit ~from_var ~expected ~reject body =
+    [validate_exact_list]. The surplus test at the end is the same.
+    [force_explicit] keeps the explicit short-list failure with
+    fault-guards off; user Data always passes it. *)
+let validate_exact_list_explicit ?(policy = Policy.all_on)
+    ?(force_explicit = false) ~from_var ~expected ~reject body =
+  if (not force_explicit) && not (Policy.class_on policy Policy.Fault_guards)
+  then validate_exact_list ~from_var ~expected ~reject body
+  else
   let rec walk current remaining =
     let is_null = fresh_var "v3_shape_is_null" in
     if remaining = 0 then
@@ -61,12 +68,32 @@ let validate_exact_list_explicit ~from_var ~expected ~reject body =
 (** As [validate_exact_list_explicit], while projecting selected fields
     from the same walk: a null test before every step, so a short or long
     list ends in the explicit [reject] and the heads projected afterwards
-    cannot fault. *)
-let validate_exact_list_with_fields_explicit ~from_var ~expected ~fields
-    ~reject body =
+    cannot fault. [force_explicit] keeps the explicit short-list failure
+    with fault-guards off; user Data always passes it. *)
+let validate_exact_list_with_fields_explicit ?(policy = Policy.all_on)
+    ?(force_explicit = false) ~from_var ~expected ~fields ~reject body =
   let field_at index =
     List.find_opt (fun (field_index, _) -> field_index = index) fields
   in
+  let rec walk_faulting current index =
+    if index = expected then
+      let is_null = fresh_var "v3_shape_is_null" in
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, body, TError reject))
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      let rest = walk_faulting tail (index + 1) in
+      let rest =
+        match field_at index with
+        | None -> rest
+        | Some (_, field_var) ->
+            bind_primop PHeadList [TVar current] field_var rest
+      in
+      bind_primop PTailList [TVar current] tail rest
+  in
+  if (not force_explicit) && not (Policy.class_on policy Policy.Fault_guards)
+  then walk_faulting from_var 0
+  else
   let rec walk current index =
     let is_null = fresh_var "v3_shape_is_null" in
     if index = expected then
@@ -104,18 +131,43 @@ let int_term n = Utils.mk_value (VInt n)
 
 let is_filler_name name = String.uppercase_ascii name = "FILLER"
 
-(** Run [body] when [data_var] is Data of [kind]; otherwise reject. *)
-let require_kind ~kind ~reject data_var body =
-  let code = fresh_var "v3_kind" in
-  let ok = fresh_var "v3_kind_ok" in
-  bind_primop PChooseData (TVar data_var :: List.init 6 int_term) code
-    (bind_primop PEq [ TVar code; int_term (kind_code kind) ] ok
-       (TIf (TVar ok, body, TError reject)))
+(** Run [body] when [data_var] is Data of [kind]; otherwise reject.
+    [unwraps] marks a kind test that sits immediately in front of the
+    matching unwrap. With fault-guards off that test is omitted and the
+    unwrap faults instead. A kind test that is not an immediate unwrap
+    stays. *)
+let require_kind ?(policy = Policy.all_on) ?(unwraps = false) ?(skip = false)
+    ~kind ~reject data_var body =
+  if skip || (unwraps && not (Policy.class_on policy Policy.Fault_guards))
+  then body
+  else
+    let code = fresh_var "v3_kind" in
+    let ok = fresh_var "v3_kind_ok" in
+    bind_primop PChooseData (TVar data_var :: List.init 6 int_term) code
+      (bind_primop PEq [ TVar code; int_term (kind_code kind) ] ok
+         (TIf (TVar ok, body, TError reject)))
 
 (** [Constr tag] with exactly [arity] fields; the fields at the listed
     positions are bound to the listed variables. Any other Data kind, tag
     or field count rejects. *)
-let expect_constr_exact ?fields_var ~tag ~arity ~fields ~reject data_var body =
+let expect_constr_exact ?(policy = Policy.all_on) ?fields_var ~tag ~arity ~fields
+    ~reject data_var body =
+  if not (Policy.class_on policy Policy.Fault_guards) then
+    let pair = fresh_var "v3_x_pair" in
+    let tag_v = fresh_var "v3_x_tag" in
+    let ok = fresh_var "v3_x_tag_ok" in
+    let fields_v =
+      match fields_var with Some v -> v | None -> fresh_var "v3_x_fields"
+    in
+    bind_primop PUnConstrData [ TVar data_var ] pair
+      (bind_primop PFstPair [ TVar pair ] tag_v
+         (bind_primop PEq [ TVar tag_v; int_term tag ] ok
+            (TIf (TVar ok,
+                  bind_primop PSndPair [ TVar pair ] fields_v
+                    (validate_exact_list_with_fields_explicit ~policy
+                       ~from_var:fields_v ~expected:arity ~fields ~reject body),
+                  TError reject))))
+  else
   let pair = fresh_var "v3_x_pair" in
   let tag_v = fresh_var "v3_x_tag" in
   let ok = fresh_var "v3_x_tag_ok" in
@@ -134,7 +186,16 @@ let expect_constr_exact ?fields_var ~tag ~arity ~fields ~reject data_var body =
                    TError reject)))))
 
 (** A bytes value of exactly 28 bytes (a key hash). *)
-let expect_bytes28 ~reject data_var body =
+let expect_bytes28 ?(policy = Policy.all_on) ~reject data_var body =
+  if not (Policy.class_on policy Policy.Fault_guards) then
+    let bs = fresh_var "v3_x_bytes" in
+    let len = fresh_var "v3_x_len" in
+    let ok = fresh_var "v3_x_len_ok" in
+    bind_primop PUnBData [ TVar data_var ] bs
+      (bind_primop PLengthOfByteString [ TVar bs ] len
+         (bind_primop PEq [ TVar len; int_term 28 ] ok
+            (TIf (TVar ok, body, TError reject))))
+  else
   let bs = fresh_var "v3_x_bytes" in
   let len = fresh_var "v3_x_len" in
   let ok = fresh_var "v3_x_len_ok" in
@@ -146,7 +207,7 @@ let expect_bytes28 ~reject data_var body =
 
 (** A list of key hashes: every element is bytes of length 28, the whole
     list is walked (an element after a match is checked too). *)
-let expect_key_hash_list ?list_var ~reject data_var body =
+let expect_key_hash_list ?(policy = Policy.all_on) ?list_var ~reject data_var body =
   let lst =
     match list_var with Some v -> v | None -> fresh_var "v3_kh_list"
   in
@@ -157,22 +218,29 @@ let expect_key_hash_list ?list_var ~reject data_var body =
   let hd = fresh_var "v3_kh_head" in
   let tl = fresh_var "v3_kh_tail" in
   let chk = fresh_var "v3_kh_ok" in
+  (* The null test is the end of a successful walk. It stays under every
+     class: dropping it turns an empty list from accept into a head fault. *)
   let step =
     bind_primop PNullList [ TVar xs ] is_null
       (TIf (TVar is_null, Utils.mk_value (VBool true),
             bind_primop PHeadList [ TVar xs ] hd
-              (expect_bytes28 ~reject hd
+              (expect_bytes28 ~policy ~reject hd
                  (bind_primop PTailList [ TVar xs ] tl
                     (TApp (TVar self, [ TVar tl ]))))))
   in
   let lam v b = TApp (Utils.mk_value (VBuiltin "lambda"), [ TVar v; b ]) in
-  require_kind ~kind:KList ~reject data_var
-    (bind_primop PUnListData [ TVar data_var ] lst
-       (TLet (loop,
-              TApp (Utils.mk_value (VBuiltin "fix"),
-                    [ lam self (lam xs step) ]),
-              TLet (chk, TApp (TVar loop, [ TVar lst ]),
-                    TIf (TVar chk, body, TError reject)))))
+  let walked =
+    bind_primop PUnListData [ TVar data_var ] lst
+      (TLet (loop,
+             TApp (Utils.mk_value (VBuiltin "fix"),
+                   [ lam self (lam xs step) ]),
+             TLet (chk, TApp (TVar loop, [ TVar lst ]),
+                   TIf (TVar chk, body, TError reject))))
+  in
+  if Policy.class_on policy Policy.Fault_guards then
+    require_kind ~kind:KList ~reject data_var walked
+  else
+    walked
 
 (** Variables the interval check binds for the statements that read the
     same interval later (they reuse the decomposition instead of walking
@@ -198,6 +266,41 @@ let boundary_interval_vars = {
   iv_clos_tag = "v3_bnd_clos_tag";
 }
 
+(** Bind the interval pieces a later VALIDATE reads, without the tag,
+    kind, or arity tests. A closure whose tag is not 0 or 1 is left
+    for the time comparison. *)
+let project_interval_unchecked ?vars data_var body =
+  let vars =
+    match vars with Some v -> v | None -> fresh_interval_vars ()
+  in
+  let pair = fresh_var "v3_iv_pair" in
+  let fields = fresh_var "v3_iv_fields" in
+  let lower = fresh_var "v3_iv_lower" in
+  let lpair = fresh_var "v3_iv_lpair" in
+  let ext = fresh_var "v3_iv_ext" in
+  let clos = fresh_var "v3_iv_clos" in
+  let ext_pair = fresh_var "v3_iv_epair" in
+  let clos_pair = fresh_var "v3_iv_cpair" in
+  let tail = fresh_var "v3_iv_ltail" in
+  bind_primop PUnConstrData [ TVar data_var ] pair
+    (bind_primop PSndPair [ TVar pair ] fields
+       (bind_primop PHeadList [ TVar fields ] lower
+          (bind_primop PUnConstrData [ TVar lower ] lpair
+             (bind_primop PSndPair [ TVar lpair ] vars.iv_lb_fields
+                (bind_primop PHeadList [ TVar vars.iv_lb_fields ] ext
+                   (bind_primop PTailList [ TVar vars.iv_lb_fields ] tail
+                      (bind_primop PHeadList [ TVar tail ] clos
+                         (bind_primop PUnConstrData [ TVar ext ] ext_pair
+                            (bind_primop PFstPair [ TVar ext_pair ]
+                               vars.iv_ext_tag
+                               (bind_primop PSndPair [ TVar ext_pair ]
+                                  vars.iv_ext_fields
+                                  (bind_primop PUnConstrData [ TVar clos ]
+                                     clos_pair
+                                     (bind_primop PFstPair
+                                        [ TVar clos_pair ] vars.iv_clos_tag
+                                        body))))))))))))
+
 (** The lower bound of a validity interval, as the locked surface reads
     it: [Interval = Constr 0 [Lower; Upper]], [Lower = Constr 0
     [Extended; Closure]], [Extended] is [NegInf] (tag 0) / [PosInf] (tag
@@ -207,7 +310,11 @@ let boundary_interval_vars = {
     is not inspected here. A non-finite lower bound is well formed: the
     reading statement fails it closed. The decomposition is bound to
     [vars] for the program to reuse; [body] runs once, last. *)
-let expect_interval_lower ?vars ~reject data_var body =
+let expect_interval_lower ?(policy = Policy.all_on) ?(ledger_shape = false)
+    ?vars ~reject data_var body =
+  if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
+    project_interval_unchecked ?vars data_var body
+  else
   let vars =
     match vars with Some v -> v | None -> fresh_interval_vars ()
   in
@@ -238,31 +345,32 @@ let expect_interval_lower ?vars ~reject data_var body =
   let ext_check =
     bind_primop PEq [ TVar vars.iv_ext_tag; int_term 1 ] is_fin
       (TIf (TVar is_fin,
-            validate_exact_list_with_fields_explicit
+            validate_exact_list_with_fields_explicit ~policy
               ~from_var:vars.iv_ext_fields ~expected:1 ~fields:[ (0, t) ]
               ~reject (require_kind ~kind:KInt ~reject t yes),
             tag_in [ 0; 2 ] vars.iv_ext_tag
-              (validate_exact_list_with_fields_explicit
+              (validate_exact_list_with_fields_explicit ~policy
                  ~from_var:vars.iv_ext_fields ~expected:0 ~fields:[] ~reject
                  yes)))
   in
-  (* the closure: a Bool *)
+  (* the closure: a Bool. The tag test stays: it is not a fault guard. *)
   let clos_check =
     tag_in [ 0; 1 ] vars.iv_clos_tag
-      (validate_exact_list_with_fields_explicit ~from_var:clos_fields
+      (validate_exact_list_with_fields_explicit ~policy ~from_var:clos_fields
          ~expected:0 ~fields:[] ~reject yes)
   in
-  expect_constr_exact ~tag:0 ~arity:2 ~fields:[ (0, lower) ] ~reject
+  expect_constr_exact ~policy ~tag:0 ~arity:2 ~fields:[ (0, lower) ] ~reject
     data_var
-    (expect_constr_exact ~fields_var:vars.iv_lb_fields ~tag:0 ~arity:2
+    (expect_constr_exact ~policy ~fields_var:vars.iv_lb_fields ~tag:0 ~arity:2
        ~fields:[ (0, ext); (1, clos) ] ~reject lower
-       (require_kind ~kind:KConstr ~reject ext
+       (require_kind ~policy ~unwraps:true ~kind:KConstr ~reject ext
           (bind_primop PUnConstrData [ TVar ext ] ext_pair
              (bind_primop PFstPair [ TVar ext_pair ] vars.iv_ext_tag
                 (bind_primop PSndPair [ TVar ext_pair ] vars.iv_ext_fields
                    (TLet (ext_ok, ext_check,
                      TIf (TVar ext_ok,
-                       require_kind ~kind:KConstr ~reject clos
+                       require_kind ~policy ~unwraps:true ~kind:KConstr ~reject
+                         clos
                          (bind_primop PUnConstrData [ TVar clos ] clos_pair
                             (bind_primop PFstPair [ TVar clos_pair ]
                                vars.iv_clos_tag
@@ -283,18 +391,44 @@ let expect_interval_lower ?vars ~reject data_var body =
     - USAGE POSIX-TIME-RANGE: the interval and its lower bound
       ([expect_interval_lower]).
     - Any other OCCURS DYNAMIC: a list (its elements are not checked). *)
-let check_declared ?list_var ?interval_vars (d : data_description) ~reject
-    data_var body =
+let check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
+    ?interval_vars (d : data_description) ~reject data_var body =
+  let ledger_on = Policy.class_on policy Policy.Ledger_context in
+  let fault_on = Policy.class_on policy Policy.Fault_guards in
+  let skip_ledger = ledger_shape && not ledger_on in
+  (* A scalar kind test is replaced by the unwrap it was guarding, even
+     when the program reads the value later. The unwrap is not total, so
+     a dead binding is kept and a bad value still rejects. *)
+  let unwrap_instead op =
+    let discarded = fresh_var "v3_fault_unwrap" in
+    bind_primop op [ TVar data_var ] discarded body
+  in
   match d.declared_type, d.occurs_dynamic with
   | Some DtPaymentKeyHash, true ->
-      expect_key_hash_list ?list_var ~reject data_var body
-  | Some _, true -> require_kind ~kind:KList ~reject data_var body
+      if skip_ledger then
+        let lst =
+          match list_var with Some v -> v | None -> fresh_var "v3_kh_list"
+        in
+        bind_primop PUnListData [ TVar data_var ] lst body
+      else
+        expect_key_hash_list ~policy ?list_var ~reject data_var body
+  | Some _, true ->
+      if skip_ledger then body
+      else require_kind ~kind:KList ~reject data_var body
   | Some (DtInteger | DtPosixTime), false ->
-      require_kind ~kind:KInt ~reject data_var body
-  | Some DtByteString, false -> require_kind ~kind:KBytes ~reject data_var body
-  | Some DtPaymentKeyHash, false -> expect_bytes28 ~reject data_var body
+      if skip_ledger then body
+      else if fault_on then require_kind ~kind:KInt ~reject data_var body
+      else unwrap_instead PUnIData
+  | Some DtByteString, false ->
+      if skip_ledger then body
+      else if fault_on then require_kind ~kind:KBytes ~reject data_var body
+      else unwrap_instead PUnBData
+  | Some DtPaymentKeyHash, false ->
+      if skip_ledger then body
+      else expect_bytes28 ~policy ~reject data_var body
   | Some DtPosixTimeRange, false ->
-      expect_interval_lower ?vars:interval_vars ~reject data_var body
+      expect_interval_lower ~policy ~ledger_shape ?vars:interval_vars ~reject
+        data_var body
   | None, _ -> body
 
 (** As [validate_exact_list], while projecting selected fields from the same
@@ -332,13 +466,48 @@ let rec access_field_at list_var idx result_var body =
     bind_primop PTailList [TVar list_var] tail_var
       (access_field_at tail_var (idx - 1) result_var body)
 
+(** Project [fields] and step [expected] places, with no null test.
+    A short list faults at head or tail. Used when a ledger shape check
+    is off. *)
+let project_fields_unchecked ~from_var ~expected ~fields body =
+  let field_at index =
+    List.find_opt (fun (field_index, _) -> field_index = index) fields
+  in
+  let rec walk current index =
+    if index = expected then body
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      let rest = walk tail (index + 1) in
+      let rest =
+        match field_at index with
+        | None -> rest
+        | Some (_, field_var) ->
+            bind_primop PHeadList [ TVar current ] field_var rest
+      in
+      bind_primop PTailList [ TVar current ] tail rest
+  in
+  walk from_var 0
+
+let bind_declared_fields ?(policy = Policy.all_on) ?(ledger = false) ~from_var
+    ~expected ~fields ~reject body =
+  let ledger_on = Policy.class_on policy Policy.Ledger_context in
+  let fault_on = Policy.class_on policy Policy.Fault_guards in
+  if ledger && not ledger_on then
+    project_fields_unchecked ~from_var ~expected ~fields body
+  else if (not ledger) || fault_on then
+    validate_exact_list_with_fields_explicit ~force_explicit:(not ledger)
+      ~from_var ~expected ~fields ~reject body
+  else
+    validate_exact_list_with_fields ~from_var ~expected ~fields ~reject body
+
 (** The count proof of a record and the projections of its typed
     children in ONE walk. [positioned] pairs each child with its field
     position (FILLER occupies a position and counts for [expected], but
     carries no check). A child whose USAGE is typed is checked as its
     declared type after the count is proven; [var_for pos child] names the
     field variable. *)
-let validate_exact_typed ?(var_for = fun _ _ -> fresh_var "v3_dt_field")
+let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
+    ?(var_for = fun _ _ -> fresh_var "v3_dt_field")
     ?(list_var_for = fun _ -> None) ?interval_vars_for ~from_var ~expected
     ~positioned ~reject ~reject_for body =
   let typed =
@@ -353,16 +522,22 @@ let validate_exact_typed ?(var_for = fun _ _ -> fresh_var "v3_dt_field")
         if List.mem_assoc pos acc then acc else acc @ [ (pos, var_for pos d) ])
       [] typed
   in
-  validate_exact_list_with_fields_explicit ~from_var ~expected ~fields:vars
-    ~reject
-    (List.fold_right
-       (fun (pos, (d : data_description)) acc ->
-         let interval_vars =
-           match interval_vars_for with Some f -> f pos d | None -> None
-         in
-         check_declared ?list_var:(list_var_for pos) ?interval_vars d
-           ~reject:(reject_for d) (List.assoc pos vars) acc)
-       typed body)
+  let checks =
+    List.fold_right
+      (fun (pos, (d : data_description)) acc ->
+        let interval_vars =
+          match interval_vars_for with Some f -> f pos d | None -> None
+        in
+        check_declared ~policy ~ledger_shape ?list_var:(list_var_for pos)
+          ?interval_vars d ~reject:(reject_for d) (List.assoc pos vars) acc)
+      typed body
+  in
+  if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
+    project_fields_unchecked ~from_var ~expected ~fields:vars checks
+  else
+    validate_exact_list_with_fields_explicit ~policy
+      ~force_explicit:(not ledger_shape) ~from_var ~expected ~fields:vars
+      ~reject checks
 
 (** Find the LINKAGE name bound to txInfo Data by the V3 preamble.
     That is the first 05 of the ScriptContext 01. *)

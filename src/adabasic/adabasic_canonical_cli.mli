@@ -45,12 +45,14 @@ val explain_source :
 
 val compile_source :
   ?script_params_path:string ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   filename:string -> string -> Compile.compile_outcome
 
 (** [compile_source] with an explicit optimization request for this call. *)
 val compile_source_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?script_params_path:string ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   filename:string -> string -> Compile.compile_outcome
 
 (** Like [compile_source], but stamps Source Map v3 top-level [file] with the
@@ -68,15 +70,20 @@ val compile_source_with :
     silent ignore. *)
 val compile_source_for_output :
   ?script_params_path:string ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   output_file:string ->
   filename:string ->
   string ->
   Compile.compile_outcome
 
-(** [compile_source_for_output] with an explicit optimization request for this call. *)
+(** [compile_source_for_output] with an explicit optimization request for this call.
+    [check_policy], when passed, is already merged: this function does not
+    report it again. Omitted, the source directives are merged with every
+    class on and reported once. *)
 val compile_source_for_output_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?script_params_path:string ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   output_file:string ->
   filename:string ->
   string ->

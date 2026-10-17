@@ -783,6 +783,17 @@ val compile_program_with_source_located_with :
   Ast.program ->
   Cabol_backend.Compile.compile_outcome
 
+(** Scan [{$LEDGERCHECKS OFF}], [{$FAULTGUARDS OFF}] and
+    [{$PURPOSECHECKS OFF}]. The string is a refusal when a route other
+    than the locked surface still has a class off. *)
+val resolve_check_policy :
+  filename:string ->
+  string ->
+  Cabol_common.Check_policy.cli ->
+  ( Cabol_common.Check_policy.t * string option,
+    Cabol_backend.Diagnostic.t )
+  result
+
 (** Parse source then compile through the singular Menhir v2 product route.
 
     [params_sidecar] (PAS-26 / SUB-PARAM-1) is the deployment sidecar as
@@ -798,6 +809,7 @@ val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?params_sidecar:string * string ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   string ->
   Cabol_backend.Compile.compile_outcome
 
@@ -807,6 +819,7 @@ val compile_source_with :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?params_sidecar:string * string ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   string ->
   Cabol_backend.Compile.compile_outcome
 
@@ -827,6 +840,7 @@ val compile_file :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?output_file:string ->
   ?params_sidecar:string * string ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   string ->
   Cabol_backend.Compile.compile_outcome
 
@@ -837,6 +851,7 @@ val compile_file_with :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?output_file:string ->
   ?params_sidecar:string * string ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   string ->
   Cabol_backend.Compile.compile_outcome
 

@@ -102,8 +102,11 @@ let baseline_interfaces =
     (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
        compile/eval entries gain the optional deployment-sidecar path
        (?script_params_path — the PARAMETER section's SUB-PARAM-1 values).
-       Additive only; digest re-pinned. *)
-    ("adabasic_canonical_cli.mli", "6940e0464d6cf61566064fba6cbb3143");
+       Additive only; digest re-pinned.
+       Guard-flags 2026-10-13 lane: compile_source_with and
+       compile_source_for_output_with gain the optional check-policy
+       argument (?check_policy). Additive only; digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "0f12b1fea781119e6284100a269a0058");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
@@ -177,9 +180,11 @@ let baseline_interfaces =
        comments; validator gains locked_header (format keeps comments
        and the locked spelling). Additive only; digest re-pinned on
        purpose. *)
-    (* Ruling 23, 2026-10-14: Transaction_outputs carries Z.t option.
-       Digest re-pinned. *)
-    ("syntax_ast.mli", "8d89a6b4f66e31d05abdde106f806818");
+    (* Guard-flags 2026-10-13 lane: program gains the checks field
+       (PRAGMA SUPPRESS source_directive list). Ruling 23, 2026-10-14:
+       Transaction_outputs carries Z.t option. Additive only; digest
+       re-pinned for the merged interface. *)
+    ("syntax_ast.mli", "0fe6b0139e43a83c69f9a0e09103b39a");
     ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
     ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
     ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");

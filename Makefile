@@ -240,6 +240,7 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	@dune build @install
 	@$(MAKE) --no-print-directory test-cost-fixture-matrix
 	@$(MAKE) --no-print-directory test-cost-rewarding-accept
+	@$(MAKE) --no-print-directory test-cost-unchecked-user-matrix
 
 generate-locked-fc01-sources: ## Extract the five locked FC01 source fixtures from the Phase 8 authority
 	@python3 scripts/test/family/check_locked_fc01_sources.py --write
@@ -1494,3 +1495,68 @@ test-cost-rewarding-accept: ## Check one REWARDING accept and its controls per l
 		--case rewarding-adabasic \
 		--case rewarding-karda \
 		--case rewarding-cardalog
+
+.PHONY: test-cost-unchecked-user-matrix
+# Guard-flags F10: the user-Data rows of the five locked vesting fixtures
+# are identical (verdict and reject kind) with all classes off and with
+# fault-guards alone. Ledger and purpose rows are not compared: those
+# classes may change verdicts and kinds on their own subjects, and
+# fault-guards may change a reject kind from check to evaluator fault.
+# The all-off `equal` gates; the fault-only `equal` is shown for the
+# record (lawful ledger kind differences) and the user-rows script gates.
+# Part of `make test`. The EXIT trap deletes the temporary directory on
+# success and on failure, then exits with the status of the failing command.
+test-cost-unchecked-user-matrix: ## Check unchecked user-Data rows match across the five fixtures
+	work=$$(mktemp -d) && \
+	trap 'status=$$?; rm -rf "$$work"; exit $$status' EXIT && \
+	python3 scripts/cost/guard.py matrix \
+		--bindir _build/install/default/bin \
+		--out "$$work/all.json" \
+		--work "$$work/all-build" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--compile-arg=--unchecked=ledger-context,fault-guards,purpose && \
+	python3 scripts/cost/guard.py equal "$$work/all.json" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--reference locked-fc01-pascard \
+		--profile unchecked && \
+	python3 scripts/test/cost/check_unchecked_user_rows.py "$$work/all.json" \
+		--reference locked-fc01-pascard \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog && \
+	python3 scripts/cost/guard.py matrix \
+		--bindir _build/install/default/bin \
+		--out "$$work/fault.json" \
+		--work "$$work/fault-build" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--compile-arg=--unchecked=fault-guards && \
+	python3 scripts/cost/guard.py equal "$$work/fault.json" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--reference locked-fc01-pascard \
+		--profile unchecked; \
+	test $$? -le 1 && \
+	python3 scripts/test/cost/check_unchecked_user_rows.py "$$work/fault.json" \
+		--reference locked-fc01-pascard \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog

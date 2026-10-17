@@ -181,6 +181,9 @@ type context = {
       wins), so EXIT PERFORM only escapes the closest enclosing
       loop — matching COBOL semantics. *)
   in_scriptinfo_match : bool;
+  check_policy : Cabol_common.Check_policy.t;
+  (** Run-time check classes. Default [all_on]. The preamble drops a
+      class only when it is off. *)
 }
 
 (** Empty context for initialization *)
@@ -216,6 +219,7 @@ let empty_context =
     proven_output_script_count_ones = [];
     current_loop_exit_flag = None;
     in_scriptinfo_match = false;
+    check_policy = Cabol_common.Check_policy.all_on;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

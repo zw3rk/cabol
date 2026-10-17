@@ -585,3 +585,28 @@
   (chdir %{workspace_root}
    (run %{test}))))
 
+(test
+ (name test_check_policy)
+ (libraries cabol_common ounit2 yojson)
+ (modules test_check_policy))
+
+(test
+ (name test_cabol_check_directive)
+ (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (modules test_cabol_check_directive)
+ (deps family/locked_fc01/family_vesting_claim.cabol)
+ (action
+  (chdir %{workspace_root}
+   (run %{test}))))
+
+; Guard-flags CLI regression (F9): located Midnight route refusals.
+(test
+ (name test_guard_refusal)
+ (libraries ounit2 unix)
+ (modules test_guard_refusal)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+

@@ -74,6 +74,55 @@ If pascard, adabasic or karda finish at a level other than the one requested,
 they say so on stderr ("was not applied"). `check`, `eval`, `cost` and `plan`
 take no level.
 
+## Run-time check classes
+
+Every check is on unless the source or the command line turns a class off.
+`-O` leaves the checks as they are. `cabol`, `pascard`, `adabasic`, `karda`,
+and `cardalog` take the same flags on `compile`:
+
+```bash
+compiler compile FILE --unchecked=CLASS[,CLASS...]
+compiler compile FILE --checked=CLASS
+compiler compile FILE --checked=all
+```
+
+The classes are `ledger-context`, `fault-guards`, and `purpose`. A class is
+off when the source or `--unchecked` names it. `--checked` turns classes back
+on and beats the source and `--unchecked`. An unknown class is an error that
+lists `ledger-context, fault-guards, purpose`. `all` belongs only to
+`--checked`. `IS ON` and `ON` of a known class parse and leave the class on;
+an unknown name is an error for `ON` as well as `OFF`.
+
+```
+CHECKING LEDGER-CONTEXT IS OFF.
+{$LEDGERCHECKS OFF}
+PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK
+unchecked:`ledgerContext;
+:- unchecked(ledger_context).
+```
+
+CABOL writes `CHECKING` in the CONFIGURATION SECTION, after
+`COMPILER-TARGET.`, for `LEDGER-CONTEXT`, `FAULT-GUARDS`, and `PURPOSE`.
+PasCard writes `{$FAULTGUARDS OFF}` and `{$PURPOSECHECKS OFF}` where a
+comment would start. AdaBasic writes `PRAGMA SUPPRESS FAULT_GUARD_CHECK` and
+`PRAGMA SUPPRESS PURPOSE_CHECK` on header lines after `TARGET`. Karda writes
+a header ``unchecked:`ledgerContext`faultGuards`purpose;`` (spaces and line
+breaks inside the header act like the unspaced form). CardaLog writes
+`:- unchecked(fault_guards).` and `:- unchecked(purpose).` in the directive
+list; on a locked program the `:- module` line stays first.
+
+One warning names each class that is off, with the directive location or
+`command line`. The uplc.map and the blueprint record the same list. The
+UPLC term has no marker. On the CardaLog locked route, `compile
+--blueprint FILE` writes the blueprint with the effective policy recorded;
+the other CardaLog lowerers keep refusing `--blueprint`.
+
+The locked vesting route applies the classes. Any other route rejects a
+source or a command line that leaves a class off, as a located
+`file:line:col` diagnostic that names that route and the classes left off.
+`--checked=all` leaves every class on, so those routes compile.
+`compare --profile unchecked` is under Cost measurement and guard.
+
 ## Subcommands
 
 ### Midnight product commands
@@ -741,4 +790,4 @@ python3 scripts/cost/guard.py equal matrix.json --case ID --case ID [--reference
 python3 scripts/cost/guard.py expect matrix.json --case ID [--case ID]
 ```
 
-`--bindir` defaults to the compilers on `PATH`. Without `--bindir`, the recorded digest is the executable `PATH` selects, and that path is the one invoked. A same-named file in the working directory is not used unless `PATH` selects it. A name that does not resolve fails the run. `measure.py` prints one table per language: CPU, memory, witness bytes, the fee, and the reference-script fee. Accept is only the unit result `(con unit ())` with one complete cost line; a cost or the word unit inside the returned value does not count. A run that does not produce that result (parse failure, timeout, crash, missing tool, compile failure, missing or extra cost line) is an experiment error and the command exits nonzero. A reused `--work` directory is cleared before each compile, including the CardaLog profile sidecars. A compiler that exits 0 without writing those files is an experiment error; the previous script is not measured. The three AdaBasic factory programs are excluded coverage: after one argument they return a function. `compare` exits 1 when a verdict flips or a rejection kind changes. An error term is kind `check`; a runtime builtin fault is kind `evaluator`. Replacing a check with a builtin fault fails the gate. `compare` also refuses two matrices that do not cover the same cases, source bytes, context names, context bytes, mutation depth, evaluator, and protocol parameters. Compiler and UPLC digests may differ. Case ids that differ need an explicit `--pair LEFT=RIGHT`; one case on each side is not paired on its own. A context that is present on only one side is a coverage error. An unknown `--case` is rejected. `equal` checks the named cases of one matrix: the same row names, and the same verdict and rejection kind on every row. It exits 1 when a verdict or a kind differs and 2 when the row names differ or a named case is missing or failed; `make test-cost-fixture-matrix` runs that check for the five locked vesting fixtures against PasCard (one matrix: 48 accept / 70 reject under the pinned evaluator). `expect` checks the declared contexts of the named cases: each `accept.<name>` row must accept and each `reject.<name>` row must reject. It exits 1 when a declared verdict differs and 2 when a case or a declared row is missing or the case failed. `make test-cost-rewarding-accept` runs that check for one REWARDING program per language (the four non-CABOL programs live in `scripts/cost/programs/`). `make test-cost-unit` (`python3 -m unittest discover -s scripts/test/cost`) runs the harness tests. `make test` runs all three after `dune build @install`; the two value checks use the installed compilers and the `pluc` on `PATH`.
+`--bindir` defaults to the compilers on `PATH`. Without `--bindir`, the recorded digest is the executable `PATH` selects, and that path is the one invoked. A same-named file in the working directory is not used unless `PATH` selects it. A name that does not resolve fails the run. `measure.py` prints one table per language: CPU, memory, witness bytes, the fee, and the reference-script fee. Accept is only the unit result `(con unit ())` with one complete cost line; a cost or the word unit inside the returned value does not count. A run that does not produce that result (parse failure, timeout, crash, missing tool, compile failure, missing or extra cost line) is an experiment error and the command exits nonzero. A reused `--work` directory is cleared before each compile, including the CardaLog profile sidecars. A compiler that exits 0 without writing those files is an experiment error; the previous script is not measured. The three AdaBasic factory programs are excluded coverage: after one argument they return a function. `compare` exits 1 when a verdict flips or a rejection kind changes. An error term is kind `check`; a runtime builtin fault is kind `evaluator`. Replacing a check with a builtin fault fails the gate. `compare --profile unchecked` and `equal --profile unchecked` are for a matrix built with `--compile-arg=--unchecked=CLASS` (repeat the option, or pass a comma list). A row that changes ledger-built data is printed and not compared when `ledger-context` is off, and a purpose row is printed and not compared when `purpose` is off. Rows that change the redeemer, the datum, or other user data stay compared. With `fault-guards` off, `compare` still requires the verdict and allows only a kind change from `check` to `evaluator`; `equal` still requires those rows, kind included, to match across cases. `--checked` in the recorded compile command turns a class back on. `compare` also refuses two matrices that do not cover the same cases, source bytes, context names, context bytes, mutation depth, evaluator, and protocol parameters. Compiler and UPLC digests may differ. Case ids that differ need an explicit `--pair LEFT=RIGHT`; one case on each side is not paired on its own. A context that is present on only one side is a coverage error. An unknown `--case` is rejected. `equal` checks the named cases of one matrix: the same row names, and the same verdict and rejection kind on every row. It exits 1 when a verdict or a kind differs and 2 when the row names differ or a named case is missing or failed; `make test-cost-fixture-matrix` runs that check for the five locked vesting fixtures against PasCard (one matrix: 48 accept / 70 reject under the pinned evaluator). `expect` checks the declared contexts of the named cases: each `accept.<name>` row must accept and each `reject.<name>` row must reject. It exits 1 when a declared verdict differs and 2 when a case or a declared row is missing or the case failed. `make test-cost-rewarding-accept` runs that check for one REWARDING program per language (the four non-CABOL programs live in `scripts/cost/programs/`). `make test-cost-unit` (`python3 -m unittest discover -s scripts/test/cost`) runs the harness tests. `make test` runs all three after `dune build @install`; the two value checks use the installed compilers and the `pluc` on `PATH`.

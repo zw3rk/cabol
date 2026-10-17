@@ -728,12 +728,46 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Check-class directives on the locked route.
+(test
+ (name test_check_policy)
+ (modules test_check_policy)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.clog)
+ (package cabol)
+ (action
+  (setenv CARDALOG_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; Guard-flags evaluator regressions: every verdict is pluc on compiled bytes.
+(test
+ (name test_guard_flags_eval)
+ (modules test_guard_flags_eval)
+ (libraries cabol.cardalog cabol.backend cabol.common unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Malformed validity closures are the script error in the owned library
 ; readers, on a positive call, a fallback clause, and a negated call.
 (test
  (name test_closure_bool)
  (modules test_closure_bool)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Guard-flags blueprint CLI regression.
+(test
+ (name test_guard_blueprint)
+ (modules test_guard_blueprint)
+ (libraries cabol.cardalog cabol.backend cabol.common unix ounit2 yojson)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.clog
+       ../../src/cardalog/cardalog_main.exe)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

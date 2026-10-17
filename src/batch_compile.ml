@@ -355,6 +355,7 @@ let run_batch opts =
     blaster_dir = None;
     blaster_prep_fuel = 10000;
     blaster_solver_timeout = 10;
+    check_cli = Cabol_common.Check_policy.empty_cli;
   } in
   
   (* Compile each file *)

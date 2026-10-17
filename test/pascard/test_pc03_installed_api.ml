@@ -80,9 +80,19 @@ let client_source =
    argument: [Pascard] gained the additive [compile_file_with] /
    [compile_source_with] values and imports the new Backend_config
    interface; every old Pascard value keeps its exact type. Lower and
-   Surface_bridge did not move. *)
+   Surface_bridge did not move.
+
+   Re-pinned again (Pascard only) for the guard-flags 2026-10-13 lane:
+   [compile_source], [compile_file], and their [_with] twins gain the
+   optional [?check_policy] argument and [resolve_check_policy] joins
+   the interface; every old Pascard value keeps its exact type. Lower
+   and Surface_bridge did not move. Re-pinned once more (Pascard only)
+   when guard flags met the compile-examples lane in staging
+   (2026-10-17): that lane adds Phase_timings to the wrapped common
+   library; src/pascard is unchanged and the interface text is the
+   same, only the digest moves. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "a6d34455cfbd744e336fe53ec8b31166"
+let pascard_cmi_digest = "76417264d41ef775b4141da50db931f8"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

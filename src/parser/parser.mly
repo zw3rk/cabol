@@ -68,6 +68,9 @@ let mk_loc startpos endpos =
       number outside the locked-surface supported set {02..06}; the
       [level_number] ADT has no faithful carrier for deeper integer
       spellings, so they stay rejected, now with a located code
+    - PARSE-043  CONFIGURATION SECTION CHECKING clause: unknown class,
+      or a state other than ON or OFF. The message lists
+      LEDGER-CONTEXT, FAULT-GUARDS, PURPOSE
     Diagnostics that already carried an established CABOL-* code keep it:
     CABOL-TARGET-MISSING, CABOL-TARGET-UNSUPPORTED, CABOL-TARGET-UNKNOWN,
     CABOL-DISCLOSURE-DIRECTION.
@@ -750,20 +753,62 @@ environment_division:
   | ENVIRONMENT DIVISION DOT
     config_sec = configuration_section
     onchain_io = option(on_chain_io_section)
-    { let (compiler_target, decimal_comma) = config_sec in
+    { let (compiler_target, check_directives, decimal_comma) = config_sec in
       let (scripts, inputs) = match onchain_io with
         | Some (s, i) -> (s, i)
         | None -> ([], []) in
       mk_node { compiler_target;
+                check_directives;
                 decimal_point_is_comma = decimal_comma;
                 reference_scripts = scripts;
                 reference_inputs = inputs } $startpos $endpos }
 
+checking_state:
+  | IDENTIFIER { $1 }
+  | ON { "ON" }
+
+(* CHECKING <class> IS OFF. records a source directive. IS ON parses and
+   records nothing, so a source line cannot beat --unchecked. An unknown
+   class is PARSE-043 and names the three classes. *)
+checking_clause:
+  | word = IDENTIFIER klass = IDENTIFIER IS state = checking_state DOT
+    { expect_keyword ~startpos:$startpos(word) ~endpos:$endpos(word)
+        "CHECKING" word;
+      let known = "LEDGER-CONTEXT, FAULT-GUARDS, PURPOSE" in
+      let parsed =
+        match String.uppercase_ascii klass with
+        | "LEDGER-CONTEXT" -> Some Cabol_common.Check_policy.Ledger_context
+        | "FAULT-GUARDS" -> Some Cabol_common.Check_policy.Fault_guards
+        | "PURPOSE" -> Some Cabol_common.Check_policy.Purpose
+        | _ -> None
+      in
+      match parsed with
+      | None ->
+          raise_semantic "PARSE-043" $startpos(klass) $endpos(klass)
+            (Printf.sprintf "unknown check class %S (known: %s)" klass known)
+      | Some k ->
+          (match String.uppercase_ascii state with
+           | "OFF" ->
+               let loc = mk_loc $startpos(word) $endpos(word) in
+               Some { Cabol_common.Check_policy.klass = k;
+                      file = loc.filename;
+                      line = loc.line_start;
+                      column = loc.col_start }
+           | "ON" -> None
+           | other ->
+               raise_semantic "PARSE-043" $startpos(state) $endpos(state)
+                 (Printf.sprintf "CHECKING state must be ON or OFF, got %s"
+                    other))
+    }
+
 configuration_section:
   | CONFIGURATION SECTION DOT
     target = compiler_target_paragraph
+    checks = list(checking_clause)
     special = option(special_names_paragraph)
-    { (target, match special with Some b -> b | None -> false) }
+    { (target,
+       List.filter_map (fun clause -> clause) checks,
+       match special with Some b -> b | None -> false) }
   | CONFIGURATION SECTION DOT
     _special = option(special_names_paragraph)
     { raise_semantic "CABOL-TARGET-MISSING" $startpos $endpos

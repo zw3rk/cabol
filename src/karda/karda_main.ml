@@ -34,6 +34,8 @@ let usage () =
     \    [--params SIDECAR]\n\
     \    [--mode residual|fixture-residual]\n\
     \    [--flagship fc05]  (optional catalog overlay; not required for compile)\n\
+    \    [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
+    \    (classes: ledger-context, fault-guards, purpose; --checked wins)\n\
     \  karda check FILE\n\
     \  (--map-output requires -o and a distinct output path)\n\
     \  (--mode selects the vector-route artifact honesty stamp; it must agree\n\
@@ -591,9 +593,26 @@ let parse_public_compile_args (args : string list) :
   in
   loop None None None None None None false args
 
+(** Warn once from the merged policy, then run [f]. A scan error or a route
+    refusal is status 1 and does not compile. *)
+let finish_with_check_policy ~filename src check_cli f =
+  match Surface.resolve_check_policy ~filename src check_cli with
+  | Error text ->
+      prerr_endline text;
+      1
+  | Ok (check_policy, Some message) ->
+      Cabol_common.Check_policy.report check_policy;
+      prerr_endline (Surface.refusal_text ~filename check_policy message);
+      1
+  | Ok (check_policy, None) ->
+      Cabol_common.Check_policy.report check_policy;
+      Surface.with_check_policy check_policy (fun () -> f check_policy)
+
 (** Exact installed family profile: compile, validate five artifacts, then
     publish them as one transaction. Failures exit 2 with empty stdout. *)
-let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
+let cmd_compile_public_profile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
+    (profile : public_compile_profile) =
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
@@ -611,6 +630,8 @@ let cmd_compile_public_profile ?requested_optimization (profile : public_compile
            unapplied audit form is not deployable (SUB-PARAM-1)";
         2)
       else
+      finish_with_check_policy ~filename:profile.source source check_cli
+        (fun check_policy ->
       let outcome =
         without_compiler_chatter (fun () ->
             Surface.compile_located_for_output_with ?requested_optimization ~path:profile.source
@@ -672,15 +693,19 @@ let cmd_compile_public_profile ?requested_optimization (profile : public_compile
                       publish_public_artifacts
                         [ (profile.pretty, artifacts.uplc_text);
                           (profile.compact, compact);
-                          (profile.source_map, source_map);
+                          (profile.source_map,
+                           Cabol_common.Check_policy.annotate_json source_map
+                             check_policy);
                           (profile.fingerprint, artifacts.build_fingerprint);
-                          (profile.blueprint, blueprint)
+                          (profile.blueprint,
+                           Cabol_common.Check_policy.annotate_json blueprint
+                             check_policy)
                         ]
                     with
                     | Ok () -> 0
                     | Error message ->
                         prerr_endline message;
-                        2)))))
+                        2))))))
 
 let cmd_version () =
   print_endline version_string;
@@ -709,6 +734,7 @@ let parse_and_compile ~(path : string)
     located message and exits non-zero. *)
 let cmd_compile ?requested_optimization ?(requested_flagship : string option)
     ?(params_sidecar : (string * string) option)
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (path : string) (out_opt : string option)
     (map_output : string option)
     (fc01_specialization : Fc01_live.specialization option)
@@ -730,6 +756,7 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
       prerr_endline (Migration.located ~path hit);
       1
   | None ->
+  finish_with_check_policy ~filename:path src check_cli (fun check_policy ->
   (* GEN-8: --flagship always dispatches compile_auto. Factory PKH/int
      flags remain an optional overlay (fc05_specialization). They take
      effect only when the source itself classifies as the FC05 vault;
@@ -795,7 +822,10 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
                 | Some uplc_path ->
                     (match
                        write_compile_outputs ~uplc_path ~map_path
-                         ~uplc_text:a.uplc_text ~source_map
+                         ~uplc_text:a.uplc_text
+                         ~source_map:
+                           (Cabol_common.Check_policy.annotate_json source_map
+                              check_policy)
                      with
                      | Error message ->
                          prerr_endline message;
@@ -812,7 +842,7 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
                  (Cabol_backend.Backend_artifacts.cli_stamp_of_option
                     a.residual_mode);
                print_diagnostics out.diagnostics;
-               0))
+               0)))
 
 (** [karda check FILE] — parse + compile; diagnostics only (no UPLC emit). *)
 let cmd_check (path : string) ~family_diagnostic : int =
@@ -1346,6 +1376,15 @@ let main () =
       cmd_version ()
   | _ :: "compile" :: rest -> (
       match
+        Cabol_common.Check_policy.consume_compile ~tool:"karda compile"
+          ~legacy_values:
+            [ "-o"; "--map-output"; "--mode"; "--params"; "--beneficiary";
+              "--custodian"; "--minimum"; "--deadline"; "--flagship" ]
+          rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) ->
+      match
         Backend_config.parse_optimization_flags ~tool:"karda compile"
           ~legacy_values:
             [ "-o"; "--map-output"; "--mode"; "--params"; "--beneficiary";
@@ -1360,7 +1399,8 @@ let main () =
             prerr_endline message;
             2
         | Ok profile ->
-            cmd_compile_public_profile ?requested_optimization profile)
+            cmd_compile_public_profile ?requested_optimization ~check_cli
+              profile)
       else (
         let family_diagnostic = List.mem "--family-diagnostic" rest in
         let rest =
@@ -1388,8 +1428,8 @@ let main () =
             in
             (match params_sidecar with
              | None ->
-                 cmd_compile ?requested_optimization ?requested_flagship path
-                   out_opt map_output fc01_specialization fc05_specialization
+                 cmd_compile ?requested_optimization ?requested_flagship ~check_cli
+                   path out_opt map_output fc01_specialization fc05_specialization
                    residual_mode ~family_diagnostic
              | Some sidecar_path ->
                  (match read_file sidecar_path with
@@ -1399,7 +1439,7 @@ let main () =
                            sidecar_path message);
                       1
                   | Ok sidecar_text ->
-                      cmd_compile ?requested_optimization ?requested_flagship
+                      cmd_compile ?requested_optimization ?requested_flagship ~check_cli
                         path out_opt map_output fc01_specialization
                         fc05_specialization residual_mode
                         ~params_sidecar:(sidecar_path, sidecar_text)

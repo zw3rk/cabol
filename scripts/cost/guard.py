@@ -25,6 +25,15 @@ that refusal stays in ``compare``.
 reject. Purpose rows and mutations have no declared verdict. It exits 1
 when a declared verdict differs, and 2 when a case or a declared row is
 missing, a case failed or is excluded, or a cell is not a valid outcome.
+
+``--profile unchecked`` is for a matrix built with ``--unchecked``. A
+ledger-context row is reported and not compared when that class is off,
+and a purpose row is reported and not compared when purpose is off. A
+row that changes the redeemer, the datum, or another user value is
+compared. With fault-guards off, ``compare`` still requires every
+compared verdict to match, and allows only a rejection kind change from
+``check`` to ``evaluator``. ``equal`` still requires the compared rows,
+kinds included, to match across the named cases.
 """
 
 from __future__ import annotations
@@ -148,6 +157,116 @@ def compile_one(
 
 MUTATION_GENERATOR = "bounded-preorder"
 REJECT_KINDS = frozenset({"check", "evaluator", "non_unit"})
+CHECK_CLASSES = ("ledger-context", "fault-guards", "purpose")
+
+
+def classes_off(argv: list[str]) -> frozenset[str]:
+    """Classes turned off by ``--unchecked`` / ``--checked`` in a compile argv.
+
+    ``--checked`` wins, including ``--checked=all``. An unknown token is
+    ignored: the compiler already rejected it, so this matrix has no rows.
+    """
+    unchecked: set[str] = set()
+    checked: set[str] = set()
+    checked_all = False
+    index = 0
+    while index < len(argv):
+        token = argv[index]
+        if token == "--":
+            break
+        flag = None
+        value = None
+        for name in ("--unchecked", "--checked"):
+            if token == name:
+                flag = name
+                index += 1
+                if index < len(argv):
+                    value = argv[index]
+                break
+            prefix = name + "="
+            if token.startswith(prefix):
+                flag = name
+                value = token[len(prefix) :]
+                break
+        if flag is None or value is None:
+            index += 1
+            continue
+        names = [part.strip() for part in value.split(",") if part.strip()]
+        known = [name for name in names if name in CHECK_CLASSES]
+        if flag == "--unchecked":
+            unchecked.update(known)
+        else:
+            if "all" in names:
+                checked_all = True
+            checked.update(known)
+        index += 1
+    if checked_all:
+        return frozenset()
+    return frozenset(
+        name for name in CHECK_CLASSES if name in unchecked and name not in checked
+    )
+
+
+def row_subject(name: str) -> str:
+    """``purpose``, ``ledger``, or ``user`` for one matrix row.
+
+    The spending datum, including its Maybe wrapper, and the redeemer are
+    user data. The ScriptInfo tag is the purpose. TxInfo, the context
+    shape, the spent output reference, and the rest of the ScriptInfo
+    shape are ledger-built.
+    """
+    if name.startswith("purpose."):
+        return "purpose"
+    if name.startswith("malformed.reference_"):
+        return "ledger"
+    if not name.startswith("mutate."):
+        return "user"
+    head, separator, kind = name.rpartition(":")
+    if not separator:
+        return "user"
+    root_at = head.find(".root")
+    if root_at < 0:
+        return "user"
+    path = head[root_at + 1 :]
+    if path == "root.2" and kind == "wrong_tag":
+        return "purpose"
+    if (
+        path == "root"
+        or path.startswith("root.0")
+        or path.startswith("root.2.0")
+        or path == "root.2"
+    ):
+        return "ledger"
+    return "user"
+
+
+def _waived(subject: str, off: frozenset[str]) -> bool:
+    if subject == "ledger" and "ledger-context" in off:
+        return True
+    if subject == "purpose" and "purpose" in off:
+        return True
+    return False
+
+
+def _fault_kind_only(
+    before_verdict: object,
+    before_kind: object,
+    after_verdict: object,
+    after_kind: object,
+) -> bool:
+    """A check that became the builtin fault, with the verdict unchanged."""
+    return (
+        before_verdict == after_verdict == "reject"
+        and before_kind == "check"
+        and after_kind == "evaluator"
+    )
+
+
+def _classes_of_case(case: dict) -> frozenset[str] | str:
+    argv = case.get("compile_argv")
+    if not isinstance(argv, list) or not argv or not all(isinstance(item, str) for item in argv):
+        return "missing compile_argv"
+    return classes_off(argv)
 
 
 def _source_sha256(case: Case, source_root: Path | None) -> str | None:
@@ -477,6 +596,72 @@ def compare_matrices(
     return flips
 
 
+def _difference(
+    before: dict,
+    after: dict,
+    name: str,
+    bver: object,
+    aver: object,
+    bkind: object,
+    akind: object,
+) -> dict:
+    return {
+        "case_id": before["case_id"],
+        "changed_case_id": after["case_id"],
+        "name": name,
+        "change": "verdict" if bver != aver else "reject_kind",
+        "baseline": bver,
+        "changed": aver,
+        "baseline_reject_kind": bkind,
+        "changed_reject_kind": akind,
+        "subject": row_subject(name),
+    }
+
+
+def unchecked_compare(
+    baseline: dict,
+    changed: dict,
+    *,
+    pairs: list[tuple[str, str]] | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """Compare a checked matrix with one built under ``--unchecked``.
+
+    Returns ``(flips, reported)``. A ledger row is reported, not a flip,
+    when ledger-context is off on the changed compile. A purpose row is
+    reported when purpose is off. Compared rows must keep the verdict.
+    With fault-guards off, the only allowed kind change is ``check`` to
+    ``evaluator``.
+    """
+    left = _validate_document(baseline, "baseline")
+    right = _validate_document(changed, "changed")
+    flips: list[dict] = []
+    reported: list[dict] = []
+    for before, after in _pair_cases(left, right, pairs):
+        _same_coverage(before, after)
+        if before.get("status") == "excluded":
+            continue
+        off = _classes_of_case(after)
+        if isinstance(off, str):
+            raise SystemExit(f"changed: {after['case_id']}: {off}")
+        brow = {row["name"]: row for row in before["rows"]}
+        arow = {row["name"]: row for row in after["rows"]}
+        for name in [row["name"] for row in before["rows"]]:
+            bver = brow[name]["verdict"]
+            aver = arow[name]["verdict"]
+            bkind = brow[name].get("reject_kind")
+            akind = arow[name].get("reject_kind")
+            if bver == aver and bkind == akind:
+                continue
+            item = _difference(before, after, name, bver, aver, bkind, akind)
+            if _waived(item["subject"], off):
+                reported.append(item)
+                continue
+            if "fault-guards" in off and _fault_kind_only(bver, bkind, aver, akind):
+                continue
+            flips.append(item)
+    return flips, reported
+
+
 def write_document(path: Path, cases: list[dict], version: str, parameters_sha: str) -> None:
     document = {
         "cases": cases,
@@ -485,6 +670,23 @@ def write_document(path: Path, cases: list[dict], version: str, parameters_sha: 
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(dumps(document), encoding="utf-8")
+
+
+def _case_with_args(case: Case, extra: tuple[str, ...]) -> Case:
+    return Case(
+        id=case.id,
+        language=case.language,
+        source=case.source,
+        compiler=case.compiler,
+        accepting=case.accepting,
+        rejecting=case.rejecting,
+        vesting_fixture=case.vesting_fixture,
+        compile_args=case.compile_args + extra,
+        binary=case.binary,
+        note=case.note,
+        params_json=case.params_json,
+        profile=case.profile,
+    )
 
 
 def cmd_matrix(args: argparse.Namespace) -> int:
@@ -507,10 +709,14 @@ def cmd_matrix(args: argparse.Namespace) -> int:
                 accepting=tuple(args.accepting or ()),
                 rejecting=tuple(args.rejecting or ()),
                 vesting_fixture=args.vesting_fixture,
+                compile_args=tuple(args.compile_arg or ()),
                 binary=str(Path(args.binary).resolve()) if args.binary else None,
                 note=None,
             )
         ]
+    extra_args = tuple(args.compile_arg or ())
+    if extra_args and not args.source:
+        selected = [_case_with_args(case, extra_args) for case in selected]
     matrices = []
     for case in selected:
         source_root = root
@@ -532,8 +738,11 @@ def cmd_matrix(args: argparse.Namespace) -> int:
                     accepting=case.accepting,
                     rejecting=case.rejecting,
                     vesting_fixture=case.vesting_fixture,
+                    compile_args=case.compile_args,
                     binary=case.binary,
                     note=case.note,
+                    params_json=case.params_json,
+                    profile=case.profile,
                 )
             else:
                 run_case = Case(
@@ -544,8 +753,11 @@ def cmd_matrix(args: argparse.Namespace) -> int:
                     accepting=case.accepting,
                     rejecting=case.rejecting,
                     vesting_fixture=case.vesting_fixture,
+                    compile_args=case.compile_args,
                     binary=case.binary,
                     note=case.note,
+                    params_json=case.params_json,
+                    profile=case.profile,
                 )
         if declared_gap(run_case):
             uplc, err, argv, compiler, code = None, "", [], Path(run_case.compiler), None
@@ -603,17 +815,36 @@ def _parse_pairs(raw: list[str] | None) -> list[tuple[str, str]] | None:
     return pairs
 
 
-def cmd_compare(args: argparse.Namespace) -> int:
-    flips = compare_matrices(
-        load_document(args.baseline),
-        load_document(args.changed),
-        pairs=_parse_pairs(args.pair),
+def _report_line(item: dict) -> str:
+    return (
+        f"reported {item['changed_case_id']} {item['name']} "
+        f"{_verdict_cell(item['baseline'], item['baseline_reject_kind'])} -> "
+        f"{_verdict_cell(item['changed'], item['changed_reject_kind'])}"
     )
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    baseline = load_document(args.baseline)
+    changed = load_document(args.changed)
+    pairs = _parse_pairs(args.pair)
+    reported: list[dict] = []
+    if args.profile == "unchecked":
+        flips, reported = unchecked_compare(baseline, changed, pairs=pairs)
+    elif args.profile is not None:
+        print(f"compare: unknown profile {args.profile}", file=sys.stderr)
+        return 2
+    else:
+        flips = compare_matrices(baseline, changed, pairs=pairs)
     text = dumps(flips)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(text, encoding="utf-8")
     sys.stdout.write(text)
+    for item in reported:
+        print(_report_line(item), file=sys.stderr)
+    if reported:
+        noun = "row" if len(reported) == 1 else "rows"
+        print(f"{len(reported)} {noun} reported, not compared", file=sys.stderr)
     if flips:
         print(f"{len(flips)} flip(s)", file=sys.stderr)
         return 1
@@ -706,6 +937,7 @@ def equal_cases(
     document: object,
     case_ids: list[str],
     reference: str,
+    profile: str | None = None,
 ) -> tuple[int, str, dict | None]:
     """Compare named cases in one matrix to ``reference``.
 
@@ -774,11 +1006,27 @@ def equal_cases(
     if coverage:
         return 2, "\n".join(coverage), None
 
+    off: frozenset[str] | None = None
+    if profile == "unchecked":
+        found: list[frozenset[str]] = []
+        for case_id in case_ids:
+            parsed = _classes_of_case(indexed[case_id])
+            if isinstance(parsed, str):
+                return 2, f"equal: {case_id}: {parsed}", None
+            found.append(parsed)
+        if any(item != found[0] for item in found):
+            return 2, "equal: unchecked profile: check classes differ", None
+        off = found[0]
+    elif profile is not None:
+        return 2, f"equal: unknown profile {profile}", None
+
     results = []
     lines = []
     differing_cases = 0
+    reported_count = 0
     for case_id in others:
         diffs = []
+        reported = []
         for name in sorted(reference_names):
             before = tables[reference][name]
             after = tables[case_id][name]
@@ -788,27 +1036,44 @@ def equal_cases(
             after_kind = after.get("reject_kind")
             if before_verdict == after_verdict and before_kind == after_kind:
                 continue
-            diffs.append(
-                {
-                    "name": name,
-                    "reference_verdict": before_verdict,
-                    "reference_reject_kind": before_kind,
-                    "verdict": after_verdict,
-                    "reject_kind": after_kind,
-                }
-            )
+            item = {
+                "name": name,
+                "reference_verdict": before_verdict,
+                "reference_reject_kind": before_kind,
+                "verdict": after_verdict,
+                "reject_kind": after_kind,
+            }
+            if off is not None and _waived(row_subject(name), off):
+                reported.append({**item, "subject": row_subject(name)})
+                continue
+            diffs.append(item)
         if diffs:
             differing_cases += 1
+        reported_count += len(reported)
         noun = "row" if len(diffs) == 1 else "rows"
         lines.append(f"{case_id}: {len(diffs)} differing {noun}")
+        for item in reported:
+            lines.append(
+                f"reported {case_id} {item['name']} "
+                f"{_verdict_cell(item['reference_verdict'], item['reference_reject_kind'])} -> "
+                f"{_verdict_cell(item['verdict'], item['reject_kind'])}"
+            )
         for diff in diffs:
             lines.append(
                 f"{case_id} {diff['name']} "
                 f"{_verdict_cell(diff['reference_verdict'], diff['reference_reject_kind'])} -> "
                 f"{_verdict_cell(diff['verdict'], diff['reject_kind'])}"
             )
-        results.append({"case": case_id, "count": len(diffs), "rows": diffs})
-    if differing_cases == 0:
+        result = {"case": case_id, "count": len(diffs), "rows": diffs}
+        if off is not None:
+            result["reported"] = reported
+        results.append(result)
+    if reported_count:
+        noun = "row" if reported_count == 1 else "rows"
+        lines.append(f"{reported_count} {noun} reported, not compared")
+    if differing_cases == 0 and reported_count:
+        lines.append(f"all compared rows equal to {reference}")
+    elif differing_cases == 0:
         lines.append(f"all equal to {reference}")
     elif differing_cases == 1:
         lines.append(f"1 case differs from {reference}")
@@ -925,7 +1190,7 @@ def cmd_equal(args: argparse.Namespace) -> int:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         detail = " ".join(str(exc).split())
         return _equal_error(f"equal: cannot read {args.matrix}: {detail}")
-    status, text, payload = equal_cases(document, case_ids, reference)
+    status, text, payload = equal_cases(document, case_ids, reference, args.profile)
     if status == 2:
         if text:
             print(text, file=sys.stderr)
@@ -957,6 +1222,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     matrix.add_argument("--accepting", action="append", default=None)
     matrix.add_argument("--rejecting", action="append", default=None)
     matrix.add_argument("--vesting-fixture", action="store_true")
+    matrix.add_argument(
+        "--compile-arg",
+        action="append",
+        default=None,
+        help="Extra compiler argument, repeated. "
+        "Example: --compile-arg=--unchecked=ledger-context",
+    )
     matrix.set_defaults(func=cmd_matrix)
 
     compare = sub.add_parser("compare", help="Fail when any verdict flips.")
@@ -970,6 +1242,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         metavar="LEFT=RIGHT",
         help="Pair case ids explicitly. Required when the ids differ. "
         "Does not waive source, context, evaluator, or parameter identity.",
+    )
+    compare.add_argument(
+        "--profile",
+        choices=("unchecked",),
+        default=None,
+        help="unchecked: report ledger and purpose rows when those classes "
+        "are off, and allow check to become evaluator when fault-guards is off.",
     )
     compare.set_defaults(func=cmd_compare)
 
@@ -990,6 +1269,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=None,
         dest="json_out",
         help="Write the per-case differences as JSON.",
+    )
+    equal.add_argument(
+        "--profile",
+        choices=("unchecked",),
+        default=None,
+        help="unchecked: user-data rows must match, including the rejection "
+        "kind. Ledger and purpose rows are reported and not compared when "
+        "those classes are off.",
     )
     equal.set_defaults(func=cmd_equal)
 

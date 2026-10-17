@@ -8,6 +8,7 @@
 module Backend = Cabol_backend
 module C = Cabol_cps.Cps_ast
 module Builder = Backend.Cps_builder
+module CP = Cabol_common.Check_policy
 module T = Locked_typed
 type error = {
   code : string;
@@ -82,7 +83,9 @@ let rep_of_typ (env : Locked_schema.env) = function
 let string_of_rep = function RInt -> "integer" | RBytes -> "bytes" | RData -> "data"
 
 type scope = {
-  mutable counter : int;
+  (* Fresh-name counter, shared by reference: every copy of this record
+     draws from the same supply. *)
+  counter : int ref;
   env : Locked_schema.env;
   helpers : ((string * int) * T.clause list) list;
   (* EP-F1 M3: checked library clauses. Imported goals inline from here;
@@ -94,7 +97,37 @@ type scope = {
      while that success continuation is generated, so a later match of
      the same value reuses the fields and a sibling alternative does not. *)
   decoded : (string * int * int, C.term list) Hashtbl.t;
+  (* Run-time check classes. [true] means the check is emitted. The
+     default policy is every class on, and that path builds the same
+     terms as before this field existed. *)
+  policy : CP.t;
+  (* A Bool-false failure at this point propagates to the top-level script
+     reject: no enclosing clause, alternative, negation, or fold stands
+     between here and the boundary. Only there may fault-guards drop a
+     kind test for its builtin fault; anywhere else false would select
+     another clause or alternative, which a fault cannot do. This cell is
+     a reference because a disjunct's continuation is the caller's
+     function: it closes over the caller's record, so an immutable field
+     could not carry the disjunct's terminality into the subsequent
+     goals. Lowering is synchronous, so [with_terminal] sets this cell
+     around one disjunct's head, body, and continuation and restores it
+     afterwards; record copies share the cell. *)
+  terminal : bool ref;
 }
+
+(* Run [f] with the terminal cell set to [value], restoring the previous
+   value afterwards. A nonfinal disjunct (or a helper alternative that
+   can fall through to the next) runs with [false], so the subsequent
+   goals it continues into keep the kind tests a recoverable failure
+   needs; the final disjunct inherits the outer value. *)
+let with_terminal scope value f =
+  let previous = !(scope.terminal) in
+  scope.terminal := value;
+  Fun.protect ~finally:(fun () -> scope.terminal := previous) f
+
+let checks_ledger scope = scope.policy.CP.ledger_context
+let checks_fault scope = scope.policy.CP.fault_guards
+let checks_purpose scope = scope.policy.CP.purpose
 
 let loc_of_span (span : Syntax.span) : Builder.span =
   { filename = span.Syntax.start_pos.Syntax.filename;
@@ -113,12 +146,12 @@ let sanitize stem =
     stem
 
 let fresh scope stem =
-  scope.counter <- scope.counter + 1;
-  Printf.sprintf "ll_%s_%d" (sanitize stem) scope.counter
+  incr scope.counter;
+  Printf.sprintf "ll_%s_%d" (sanitize stem) !(scope.counter)
 
 let fresh_src scope stem =
-  scope.counter <- scope.counter + 1;
-  Printf.sprintf "_ll%s_%d" (sanitize stem) scope.counter
+  incr scope.counter;
+  Printf.sprintf "_ll%s_%d" (sanitize stem) !(scope.counter)
 
 (* Run a primop and hand its result variable to [f]. *)
 let with_prim scope (span : Builder.span) op args f =
@@ -359,8 +392,20 @@ let script_info_scalar_record (env : Locked_schema.env) ~boundary ~type_head fie
     | _ -> Skip_record
 
 (* Require Data tag [want] by [PChooseData]. A different kind runs the
-   mode's reject; [unConstrData] is not asked to fault. *)
-let expect_data_tag scope (span : Builder.span) mode scrutinee want k =
+   mode's reject; [unConstrData] is not asked to fault.
+   [~fault:true] marks a test whose only job is to stop the builtin
+   that follows it. With the fault-guards class off, that test is
+   dropped and the builtin faults instead — but only in Bool mode at a
+   terminal point, where false already means the script reject. Where
+   false can select another clause or alternative, or skip a fold row,
+   the test stays: a fault there would change the verdict. A call that
+   is not a fault guard (the default) keeps the test under every class. *)
+let terminal_bool scope mode =
+  match mode with Bool -> !(scope.terminal) | Fold _ | Count _ -> false
+
+let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee want k =
+  if fault && terminal_bool scope mode && not (checks_fault scope) then k ()
+  else
   let fail = fail_term mode span in
   with_prim scope span C.PChooseData
     [
@@ -425,7 +470,7 @@ let expect_scalar_record scope (span : Builder.span) mode ~scrutinee ~tag ~kinds
           in
           Ok (Builder.if_ span is_null fail longer))
   in
-  expect_data_tag scope span mode scrutinee data_tag_constr (fun () ->
+  expect_data_tag scope ~fault:true span mode scrutinee data_tag_constr (fun () ->
       with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
           with_prim scope span C.PFstPair [ pair ] (fun found ->
               with_prim scope span C.PEq [ found; Builder.int span tag ] (fun tag_ok ->
@@ -613,10 +658,10 @@ let decode_to scope ?(mode = Bool) ?(user_data = false) ?width (span : Builder.s
       match rep with
       | RData -> f scrutinee
       | RInt ->
-          expect_data_tag scope span mode scrutinee data_tag_int (fun () ->
+          expect_data_tag scope ~fault:true span mode scrutinee data_tag_int (fun () ->
               with_prim scope span C.PUnIData [ scrutinee ] f)
       | RBytes ->
-          expect_data_tag scope span mode scrutinee data_tag_bytes (fun () ->
+          expect_data_tag scope ~fault:true span mode scrutinee data_tag_bytes (fun () ->
               with_prim scope span C.PUnBData [ scrutinee ] (fun bytes ->
                   with_width bytes f))
 
@@ -630,8 +675,48 @@ let rec term_var = function
   | C.TLocated (_, term) -> term_var term
   | _ -> None
 
-let decode_constr scope ?(mode = Bool) ?(user_data = false) (span : Builder.span)
-    ~scrutinee ~index ~arity k =
+(* Which constructor tests a class may drop. [closure] stays a tag test:
+   the two endpoint clauses select on it, and dropping the tag would
+   read an open bound as closed. [extended] keeps its arity so a finite
+   bound still yields its integer. [script_info]'s tag is the purpose
+   check and stays while that class is on; its arity stays unless the
+   ledger-context class is also off. *)
+let ledger_shape_name = function
+  | "script_context" | "tx_info" | "validity_range" | "interval_bound"
+  | "extended" | "tx_out_ref" | "script_info" ->
+      true
+  | _ -> false
+
+(* The suppression below is Bool-only. A safe user-data Fold or Count
+   keeps the mode's ordinary miss for a wrong kind and a short record
+   under every class, so it takes no skip. *)
+let constr_skips scope mode type_head =
+  match mode with
+  | Fold _ | Count _ -> (false, false, false)
+  | Bool ->
+  let name = Option.value type_head ~default:"" in
+  let ledger = ledger_shape_name name in
+  let closure = String.equal name "closure" in
+  let script_info = String.equal name "script_info" in
+  let extended = String.equal name "extended" in
+  let purpose_keeps = script_info && checks_purpose scope in
+  let ledger_off = ledger && not (checks_ledger scope) in
+  let skip_tag =
+    (not closure)
+    && ((ledger_off && not purpose_keeps) || (script_info && not (checks_purpose scope)))
+  in
+  let skip_arity = ledger_off && (not purpose_keeps) && (not closure) && not extended in
+  (* The fault-guards kind drop needs a terminal point, as in
+     [expect_data_tag]. The ledger-context kind drop is that class's own
+     verdict-allowed change on ledger-built shapes. *)
+  let skip_kind =
+    (!(scope.terminal) && not (checks_fault scope))
+    || ((ledger || closure) && not (checks_ledger scope))
+  in
+  (skip_kind, skip_tag, skip_arity)
+
+let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
+    (span : Builder.span) ~scrutinee ~index ~arity k =
   let fail = fail_term mode span in
   let cache_key =
     match (mode, term_var scrutinee) with
@@ -692,16 +777,35 @@ let decode_constr scope ?(mode = Bool) ?(user_data = false) (span : Builder.span
               in
               Ok (Builder.if_ span is_null fail longer))
       in
-      expect_data_tag scope span mode scrutinee data_tag_constr (fun () ->
-          with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+      let skip_kind, skip_tag, skip_arity = constr_skips scope mode type_head in
+      let rec project n current acc =
+        if n = 0 then call_success (List.rev acc)
+        else
+          with_prim scope span C.PHeadList [ current ] (fun head ->
+              with_prim scope span C.PTailList [ current ] (fun tail ->
+                  project (n - 1) tail (head :: acc)))
+      in
+      let fields_of current =
+        if skip_arity then project arity current [] else take arity current []
+      in
+      let unwrap () =
+        with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+            if skip_tag then
+              with_prim scope span C.PSndPair [ pair ] (fun fields -> fields_of fields)
+            else
               with_prim scope span C.PFstPair [ pair ] (fun tag ->
                   with_prim scope span C.PEq [ tag; Builder.int span index ]
                     (fun tag_ok ->
                       let* yes =
                         with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                            take arity fields [])
+                            fields_of fields)
                       in
-                      Ok (Builder.if_ span tag_ok yes fail)))))
+                      Ok (Builder.if_ span tag_ok yes fail))))
+      in
+      if skip_kind then unwrap ()
+      else
+        expect_data_tag scope ~fault:true span mode scrutinee data_tag_constr
+          (fun () -> unwrap ())
 
 (* A literal uses the field's resolved scalar. A kind or a byte width
    that the literal cannot have is a located refusal. A matching literal
@@ -868,7 +972,7 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
         | Some (file, types) -> (Some file, types)
         | None -> (None, [])
       in
-      decode_constr scope ~mode ~user_data loc ~scrutinee ~index
+      decode_constr scope ~mode ~user_data ~type_head loc ~scrutinee ~index
         ~arity:(List.length fields)
         (fun field_terms ->
           let rec nest bound pairs types =
@@ -905,9 +1009,12 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                        record even when the pattern ignores the field.
                        The pattern then binds the Data; it does not unwrap
                        the record a second time unless it matches the
-                       constructor itself. *)
-                    expect_scalar_record scope loc mode ~scrutinee:field_term
-                      ~tag:record_tag ~kinds:record_kinds lower
+                       constructor itself. Ledger-context off skips the
+                       record shape and binds the Data. *)
+                    if checks_ledger scope then
+                      expect_scalar_record scope loc mode ~scrutinee:field_term
+                        ~tag:record_tag ~kinds:record_kinds lower
+                    else lower ()
           in
           nest bound (List.combine fields field_terms) declared)
   | T.P_int { value; span } ->

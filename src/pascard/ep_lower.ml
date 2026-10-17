@@ -41,8 +41,9 @@ let compare_vars b ~op ~left ~right ~reject next =
   compare_terms b ~op ~left_term:(D.v b left) ~right_term:(D.v b right)
     ~reject next
 
-let lower ~filename (c : Chk.checked) : C.program =
-  let b = D.make_builder ~filename in
+let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
+    (c : Chk.checked) : C.program =
+  let b = D.make_builder_with ~policy ~filename in
   let located (at : Ep_syntax.span) term =
     C.TLocated (Ep_syntax.to_ast_loc at, term)
   in
@@ -292,6 +293,11 @@ let lower ~filename (c : Chk.checked) : C.program =
                              body ())))))
           in
           let rec check_rest = function
+            | _
+              when not
+                     (D.class_on b Cabol_common.Check_policy.Ledger_context)
+              ->
+                with_envelope_and_record ()
             | [] -> with_envelope_and_record ()
             | (index, check) :: rest -> (
                 let reject_check =
@@ -336,6 +342,11 @@ let lower ~filename (c : Chk.checked) : C.program =
           (cast_failed ~at (U.purpose_type_name purpose))
         (fun si_fields ->
           let rec check_payload = function
+            | _
+              when not
+                     (D.class_on b Cabol_common.Check_policy.Ledger_context)
+              ->
+                body ()
             | [] -> body ()
             | (index, kind) :: rest -> (
                 let reject_malformed =
