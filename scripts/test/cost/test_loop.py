@@ -526,6 +526,34 @@ class LogRowTest(unittest.TestCase):
 
 
 class BuildSlotTest(unittest.TestCase):
+    FLAKE_TAIL = (
+        'File "src/pascard/pascard_main.ml", line 124, characters 12-54:\n'
+        'Error: The module "Cabol_pascard.Product_compile" is an alias '
+        'for module "Cabol_pascard__Product_compile", which is missing'
+    )
+
+    def git(self, repo: Path, *args: str) -> None:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+
+    def make_slot(self, raw: str) -> Path:
+        slot = Path(raw)
+        self.git(slot, "init", "-q", "--initial-branch=master")
+        self.git(slot, "config", "user.email", "loop-test@example.invalid")
+        self.git(slot, "config", "user.name", "loop-test")
+        self.git(slot, "config", "commit.gpgsign", "false")
+        (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+        (slot / "source.ml").write_text("let x = 1\n", encoding="utf-8")
+        self.git(slot, "add", "-A")
+        self.git(slot, "commit", "-qm", "fixture")
+        return slot
+
     def test_direnv_allow_failure_fails_the_build(self) -> None:
         calls = []
 
@@ -557,8 +585,7 @@ class BuildSlotTest(unittest.TestCase):
         loop.run_command = fake_run
         try:
             with tempfile.TemporaryDirectory() as raw:
-                slot = Path(raw)
-                (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+                slot = self.make_slot(raw)
                 missing = build_slot(slot, 60)
                 bindir = slot / "_build" / "install" / "default" / "bin"
                 bindir.mkdir(parents=True)
@@ -572,10 +599,10 @@ class BuildSlotTest(unittest.TestCase):
         self.assertEqual(build_call[0][-5:], ["dune", "build", "-j", "1", "@install"])
         self.assertEqual(build_call[1], {"DUNE_CACHE": "disabled"})
 
-    def test_a_failed_build_is_retried_once(self) -> None:
+    def test_transient_flake_is_retried_once_with_both_diagnostics(self) -> None:
         builds = iter(
             [
-                {"returncode": 1, "timeout": False, "tail": "flake"},
+                {"returncode": 1, "timeout": False, "tail": self.FLAKE_TAIL},
                 {"returncode": 0, "timeout": False, "tail": "green"},
             ]
         )
@@ -589,8 +616,7 @@ class BuildSlotTest(unittest.TestCase):
         loop.run_command = fake_run
         try:
             with tempfile.TemporaryDirectory() as raw:
-                slot = Path(raw)
-                (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+                slot = self.make_slot(raw)
                 (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
                 result = build_slot(slot, 60)
         finally:
@@ -598,6 +624,103 @@ class BuildSlotTest(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["attempts"], 2)
         self.assertIn("retry green", result["tail"])
+        self.assertIn("alias for module", result["tail"])
+        self.assertIn("green", result["tail"])
+
+    def test_persistent_transient_failure_keeps_both_diagnostics(self) -> None:
+        builds = iter(
+            [
+                {"returncode": 1, "timeout": False, "tail": self.FLAKE_TAIL},
+                {"returncode": 1, "timeout": False, "tail": self.FLAKE_TAIL},
+            ]
+        )
+
+        def fake_run(argv, cwd, timeout, env=None):
+            if "dune" in argv:
+                return next(builds)
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["attempts"], 2)
+        self.assertEqual(result["tail"].count("which is missing"), 2)
+
+    def test_genuine_compile_error_is_not_retried(self) -> None:
+        calls = []
+
+        def fake_run(argv, cwd, timeout, env=None):
+            calls.append(argv)
+            if "dune" in argv:
+                return {
+                    "returncode": 1,
+                    "timeout": False,
+                    "tail": "Error: unbound value genuine_compile_error",
+                }
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["attempts"], 1)
+        self.assertIn("genuine_compile_error", result["tail"])
+        self.assertEqual(sum("dune" in argv for argv in calls), 1)
+
+    def test_flake_with_a_real_error_is_not_retried(self) -> None:
+        def fake_run(argv, cwd, timeout, env=None):
+            if "dune" in argv:
+                return {
+                    "returncode": 1,
+                    "timeout": False,
+                    "tail": self.FLAKE_TAIL + "\nError: unbound value other",
+                }
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["attempts"], 1)
+
+    def test_source_mutation_is_not_retried(self) -> None:
+        def fake_run(argv, cwd, timeout, env=None):
+            if "dune" in argv:
+                (cwd / "source.ml").write_text("source changed by failed build\n")
+                return {"returncode": 1, "timeout": False, "tail": self.FLAKE_TAIL}
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["attempts"], 1)
+        self.assertIn("source tree changed", result["tail"])
 
     def test_a_timeout_is_not_retried(self) -> None:
         calls = []
@@ -612,8 +735,7 @@ class BuildSlotTest(unittest.TestCase):
         loop.run_command = fake_run
         try:
             with tempfile.TemporaryDirectory() as raw:
-                slot = Path(raw)
-                (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+                slot = self.make_slot(raw)
                 result = build_slot(slot, 60)
         finally:
             loop.run_command = real
@@ -1812,6 +1934,32 @@ class WorkerTimeoutTest(unittest.TestCase):
 class BudgetDeadlineTest(unittest.TestCase):
     """One monotonic deadline caps every phase (F9)."""
 
+    def make_git_slot(self, raw: str) -> Path:
+        slot = Path(raw)
+        for args in (
+            ("init", "-q", "--initial-branch=master"),
+            ("config", "user.email", "loop-test@example.invalid"),
+            ("config", "user.name", "loop-test"),
+            ("config", "commit.gpgsign", "false"),
+        ):
+            proc = subprocess.run(
+                ["git", "-C", str(slot), *args],
+                capture_output=True, text=True, timeout=60, check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+        proc = subprocess.run(
+            ["git", "-C", str(slot), "add", "-A"],
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+        self.assertEqual(proc.returncode, 0)
+        proc = subprocess.run(
+            ["git", "-C", str(slot), "commit", "-qm", "fixture"],
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+        self.assertEqual(proc.returncode, 0)
+        return slot
+
     def test_cap_timeout(self) -> None:
         self.assertEqual(loop.cap_timeout(3600, None), 3600)
         now = time.monotonic()
@@ -1821,8 +1969,7 @@ class BudgetDeadlineTest(unittest.TestCase):
 
     def test_build_uses_the_capped_timeout(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
-            slot = Path(raw)
-            (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+            slot = self.make_git_slot(raw)
             (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
             seen: list[int] = []
 
@@ -1876,8 +2023,7 @@ class BudgetDeadlineTest(unittest.TestCase):
 
     def test_exhaustion_during_retry_keeps_the_first_diagnostic(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
-            slot = Path(raw)
-            (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+            slot = self.make_git_slot(raw)
             (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
 
             def fake_run(argv, cwd, timeout, env=None):

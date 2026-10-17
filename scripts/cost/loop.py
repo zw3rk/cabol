@@ -851,6 +851,35 @@ def cap_timeout(configured: int, deadline: float | None) -> int:
     return max(1, min(configured, int(remaining)))
 
 
+# The specifically justified transient failure: the first build in a
+# fresh tree can fail when dune resolves a private-module alias before
+# its artifact exists, and go green on retry with no source change.
+# Observed as: Error: The module "Cabol_pascard.Product_compile" is an
+# alias for module "Cabol_pascard__Product_compile", which is missing
+TRANSIENT_BUILD_FLAKE = ("is an alias for module", "which is missing")
+
+
+def transient_flake_only(tail: str) -> bool:
+    """Whether the tail shows only the transient ordering flake."""
+    if not all(marker in tail for marker in TRANSIENT_BUILD_FLAKE):
+        return False
+    remaining = [
+        line
+        for line in tail.splitlines()
+        if "is an alias for module" not in line
+    ]
+    return not any(
+        re.match(r"(Error|Fatal error):", line) for line in remaining
+    )
+
+
+def snapshot_slot_tree(slot: Path) -> tuple[str, str]:
+    """HEAD plus the tracked-tree status, for retry comparison."""
+    head = slot_head(slot)
+    status = git_ok(slot, "status", "--porcelain", "--untracked-files=no").strip()
+    return head, status
+
+
 def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
     """Build only the compiler binaries in the slot.
 
@@ -880,6 +909,7 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
             "budget_exhausted": True,
             "tail": "total time budget exhausted before the build",
         }
+    before = snapshot_slot_tree(slot)
     first = run_command(argv, slot, first_budget, env=env)
     attempts = 1
     result = first
@@ -895,6 +925,22 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
                 "tail": f"total time budget exhausted during build retry; "
                 f"first attempt (rc {first['returncode']}): {first['tail']}",
             }
+        if not transient_flake_only(first["tail"]):
+            return {
+                "ok": False,
+                "returncode": first["returncode"],
+                "timeout": False,
+                "attempts": attempts,
+                "tail": f"{first['tail']}\nnot retried: no transient ordering flake",
+            }
+        if snapshot_slot_tree(slot) != before:
+            return {
+                "ok": False,
+                "returncode": first["returncode"],
+                "timeout": False,
+                "attempts": attempts,
+                "tail": f"{first['tail']}\nnot retried: source tree changed",
+            }
         result = run_command(argv, slot, retry_budget, env=env)
         attempts = 2
     ok = result["returncode"] == 0 and not result["timeout"]
@@ -908,8 +954,13 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
             "tail": f"build exited 0 without {bindir}",
         }
     tail = result["tail"]
-    if attempts == 2 and ok:
-        tail = f"first attempt failed (rc {first['returncode']}), retry green\n" + tail
+    if attempts == 2:
+        tail = (
+            f"first attempt (rc {first['returncode']}): {first['tail']}\n"
+            f"second attempt (rc {result['returncode']}): {result['tail']}"
+        )
+        if ok:
+            tail += "\nretry green"
     return {
         "ok": ok,
         "returncode": result["returncode"],
