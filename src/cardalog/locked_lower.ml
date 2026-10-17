@@ -470,38 +470,59 @@ let prefix_adds_binding bound (prefix : inline_prefix) =
 let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
   let miss = fail_term Bool span in
   let malformed = Builder.error span closure_not_bool in
-  let fatal = fatal && checks_ledger scope in
+  (* [owned] is the caller's indicator: the closure Bool owned by the
+     validity readers. [fatal] adds the policy: with the ledger-context
+     class off the owned closure is a ledger-built shape and its failure
+     is an ordinary miss. Only the owned closure drops its empty-field
+     check, and only with that class off. *)
+  let owned = fatal in
+  let fatal = owned && checks_ledger scope in
   let reject = if fatal then malformed else miss in
+  let owned_open = owned && not (checks_ledger scope) in
   let after_kind () =
     with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
         with_prim scope span C.PFstPair [ pair ] (fun tag ->
             with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                (* Take the field-check continuation names before the tag
+                   selection lowers, in [with_prim]'s own order: whether or
+                   not the check below is emitted, later fresh names - and
+                   checked UPLC bytes - are unchanged. *)
+                let check_k = fresh scope "k" in
+                let check_r = fresh scope "r" in
+                let* body =
+                  let rec choose = function
+                    | [] -> Ok reject
+                    | (index, build) :: rest ->
+                        let* no = choose rest in
+                        (* The last alternative's failure reaches the
+                           outer failure, so it inherits terminality;
+                           every earlier one can fall through to the
+                           next, so the alternative's own body and the
+                           shared continuation keep their kind tests
+                           there. *)
+                        let terminal_here = rest = [] && !(scope.terminal) in
+                        with_terminal scope terminal_here (fun () ->
+                            with_prim scope span C.PEq
+                              [ tag; Builder.int span index ]
+                              (fun ok ->
+                                let* yes = build scope () in
+                                Ok (Builder.if_ span ok yes no)))
+                  in
+                  choose alts
+                in
                 (* The field list must be empty before the tag selects:
                    a tag outside the alternatives, and a field, is the
-                   [reject]. The empty-field check is not a fault guard. *)
-                with_prim scope span C.PNullList [ fields ] (fun is_null ->
-                    let* body =
-                      let rec choose = function
-                        | [] -> Ok reject
-                        | (index, build) :: rest ->
-                            let* no = choose rest in
-                            (* The last alternative's failure reaches the
-                               outer failure, so it inherits terminality;
-                               every earlier one can fall through to the
-                               next, so the alternative's own body and the
-                               shared continuation keep their kind tests
-                               there. *)
-                            let terminal_here = rest = [] && !(scope.terminal) in
-                            with_terminal scope terminal_here (fun () ->
-                                with_prim scope span C.PEq
-                                  [ tag; Builder.int span index ]
-                                  (fun ok ->
-                                    let* yes = build scope () in
-                                    Ok (Builder.if_ span ok yes no)))
-                      in
-                      choose alts
-                    in
-                    Ok (Builder.if_ span is_null body reject)))))
+                   [reject]. The empty-field check is not a fault guard:
+                   it stays for ordinary user forks and with the
+                   ledger-context class on. Only the owned closure drops
+                   it with that class off; its tag tests stay, and an
+                   unknown tag still misses. *)
+                if owned_open then Ok body
+                else
+                  Ok
+                    (Builder.letcont span check_k [ check_r ]
+                       (Builder.if_ span (Builder.var span check_r) body reject)
+                       (Builder.prim span C.PNullList [ fields ] check_k)))))
   in
   (* The tag tests are clause selection and stay. The kind test is a
      ledger shape check and a fault guard: either class off drops it.
