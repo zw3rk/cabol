@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 /* Deterministic OS observations in this test binary only. Include the actual
@@ -17,6 +18,8 @@ static int scenario;
 static int waits;
 static int kills;
 static int reaps;
+static int sleeps;
+static int sleep_eintrs;
 static const pid_t child = 424242;
 
 static int
@@ -36,7 +39,9 @@ test_session(pid_t pid)
   (void)pid;
   if (scenario == 0 || scenario == 6) { return child; }
   if (scenario == 4) { return child + 1; }
-  errno = scenario == 7 ? EPERM : ESRCH;
+  /* Scenarios 9 and 10 are the mixed-error orders: a definitive EPERM on one
+     query paired with ESRCH on the other must fail fast with EPERM. */
+  errno = (scenario == 7 || scenario == 9) ? EPERM : ESRCH;
   return -1;
 }
 
@@ -46,7 +51,7 @@ test_group(pid_t pid)
   (void)pid;
   if (scenario == 0 || scenario == 7) { return child; }
   if (scenario == 4) { return child + 1; }
-  errno = ESRCH;
+  errno = scenario == 10 ? EPERM : ESRCH;
   return -1;
 }
 
@@ -57,13 +62,39 @@ test_waitid(idtype_t type, id_t pid, siginfo_t *info, int options)
   if (type != P_PID || pid != (id_t)child
       || options != (WEXITED | WNOHANG | WNOWAIT)) { _exit(90); }
   if (scenario == 5) { errno = EINTR; return -1; }
+  /* Scenario 11 is a permanent wait failure: ECHILD must fail fast with that
+     error instead of consuming the observation budget. */
+  if (scenario == 11) { errno = ECHILD; return -1; }
   (void)memset(info, 0, sizeof(*info));
   /* Scenario 8 is the quick-exit race: session/group queries answer ESRCH
      while the exit is not yet reported (si_pid 0), then the exit becomes
-     observable.  The bounded retry must confirm the child without reaping. */
+     observable.  The bounded retry must confirm the child without reaping.
+     Scenario 12 is the same shape with interrupted spacing sleeps. */
   if (scenario == 8 && waits < 4) { return 0; }
-  if (scenario == 3 || scenario == 8) {
+  if (scenario == 12 && waits < 3) { return 0; }
+  if (scenario == 3 || scenario == 8 || scenario == 12) {
     info->si_pid = child; info->si_code = CLD_EXITED;
+  }
+  return 0;
+}
+
+/* Deterministic spacing-sleep observations: inject scripted EINTRs reporting
+   the full remainder, so the production remainder handling is exercised
+   without signals. Scenario 13 leaves the budget huge to prove the
+   per-round resumption cap bounds a sleep EINTR storm. */
+static int
+test_nanosleep(const struct timespec *requested, struct timespec *remaining)
+{
+  struct timespec wanted;
+  if (requested == NULL
+      || requested->tv_sec != 0 || requested->tv_nsec != 1000000L) { _exit(93); }
+  ++sleeps;
+  wanted = *requested;
+  if (sleep_eintrs > 0) {
+    --sleep_eintrs;
+    errno = EINTR;
+    if (remaining != NULL) { *remaining = wanted; }
+    return -1;
   }
   return 0;
 }
@@ -90,6 +121,7 @@ test_waitpid(pid_t pid, int *status, int options)
 #define waitid test_waitid
 #define kill test_kill
 #define waitpid test_waitpid
+#define nanosleep test_nanosleep
 #include "secure_os_stubs.c"
 
 CAMLprim value
@@ -97,7 +129,22 @@ cabol_test_spawn_scenario(value number)
 {
   scenario = Int_val(number);
   waits = 0; kills = 0; reaps = 0;
+  sleeps = 0; sleep_eintrs = 0;
   return Val_unit;
+}
+
+CAMLprim value
+cabol_test_spawn_sleep_eintrs(value budget)
+{
+  sleep_eintrs = Int_val(budget);
+  return Val_unit;
+}
+
+CAMLprim value
+cabol_test_spawn_sleep_count(value unit)
+{
+  (void)unit;
+  return Val_int(sleeps);
 }
 
 CAMLprim value

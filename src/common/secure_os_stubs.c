@@ -78,11 +78,45 @@ struct spawned_session_observation {
   int attempts;
 };
 
-/* Bounded retry for the quick-exit race below: at most this many observation
-   rounds, spaced by CABOL_SPAWN_CONFIRM_DELAY_NS each, so the worst case adds
-   about 100 ms and never blocks without a bound. */
+/* Bounded retry for the quick-exit race below: at most
+   CABOL_SPAWN_CONFIRM_ATTEMPTS observation rounds, requesting
+   CABOL_SPAWN_CONFIRM_DELAY_NS of spacing between rounds (at most 99
+   requested 1 ms spacings). This bounds the attempt count and the requested
+   sleep budget; it is not a wall-clock guarantee, since scheduling delay can
+   stretch the elapsed time. Definitive answers fail fast without consuming
+   the budget: a non-ESRCH session/group error, or a permanent waitid error,
+   returns immediately. */
 #define CABOL_SPAWN_CONFIRM_ATTEMPTS 100
 #define CABOL_SPAWN_CONFIRM_DELAY_NS 1000000L
+/* At most this many EINTR resumptions complete one round's spacing sleep
+   from its remainder: signals can delay a round but never trap it in an
+   unbounded sleep loop. */
+#define CABOL_SPAWN_CONFIRM_SLEEP_RESUMPTIONS 8
+
+static void
+spawn_confirm_delay(void)
+{
+  struct timespec remaining;
+  int resumptions;
+  remaining.tv_sec = 0;
+  remaining.tv_nsec = CABOL_SPAWN_CONFIRM_DELAY_NS;
+  for (resumptions = 0;; ++resumptions) {
+    struct timespec leftover;
+    if (nanosleep(&remaining, &leftover) == 0) {
+      return;
+    }
+    if (errno != EINTR) {
+      /* Unreachable with the fixed 1 ms argument (EINVAL/EFAULT cannot
+         occur); end this round's spacing explicitly rather than retrying a
+         sleep that cannot proceed. */
+      return;
+    }
+    if (resumptions >= CABOL_SPAWN_CONFIRM_SLEEP_RESUMPTIONS) {
+      return;
+    }
+    remaining = leftover;
+  }
+}
 
 static int
 confirm_spawned_session(pid_t pid, struct spawned_session_observation *observed)
@@ -122,6 +156,15 @@ confirm_spawned_session(pid_t pid, struct spawned_session_observation *observed)
        session/group and the exit observation each round: the child may still
        be alive in our session (never accept that), or its exit may simply
        not be reported yet. */
+    /* A definitive query answer fails fast even when the other query reports
+       ESRCH: only ESRCH (possibly already exited) justifies another
+       observation round. */
+    if (session < 0 && session_error != 0 && session_error != ESRCH) {
+      return session_error;
+    }
+    if (group < 0 && group_error != 0 && group_error != ESRCH) {
+      return group_error;
+    }
     gone = (session < 0 && session_error == ESRCH)
         || (group < 0 && group_error == ESRCH);
     if (gone == 0) {
@@ -137,11 +180,15 @@ confirm_spawned_session(pid_t pid, struct spawned_session_observation *observed)
     if (observed->wait_result == 0 && information.si_pid == pid) {
       return 0;
     }
+    if (observed->wait_result != 0 && observed->wait_error != EINTR) {
+      /* A permanent waitid failure (for example ECHILD: no longer our child)
+         can never become an exit proof; return it at once with the
+         observation fields kept. EINTR is transient: take the next
+         observation round, bounded by the attempt budget above. */
+      return observed->wait_error;
+    }
     if (attempt < CABOL_SPAWN_CONFIRM_ATTEMPTS) {
-      struct timespec pause;
-      pause.tv_sec = 0;
-      pause.tv_nsec = CABOL_SPAWN_CONFIRM_DELAY_NS;
-      (void)nanosleep(&pause, NULL);
+      spawn_confirm_delay();
     }
   }
   if (session < 0 && session_error != 0) {
