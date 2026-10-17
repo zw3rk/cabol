@@ -350,6 +350,28 @@ val with_datum_field_in_decoded :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Build the checked Spending datum envelope together with the decoded
+    context nested inside it, and hand [body] the envelope's own datum
+    handle already adopted for that context, for
+    {!with_datum_field_in_decoded} projections and
+    {!dispatch_redeemer_constr_in_context} arms. The unrestricted
+    re-stamping is private to the backend: a datum handle captured from any
+    other envelope still fails inside this context with [A4G-E-OWNERSHIP].
+    Emitted order is purpose gate -> one Maybe/datum envelope ->
+    context/TxInfo decode -> dispatch. *)
+val with_spending_datum_checked_in_context :
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  envelope_site:site ->
+  envelope_reject:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  context_reject:string ->
+  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Decode the inline Spending datum once and project every field from the
     shared decoded pair: the {!guard_spending_datum_constr} checks run once
     and [body] receives a {!decoded_datum} for {!with_datum_field_in_decoded}
@@ -594,6 +616,20 @@ val with_redeemer_field :
   purpose:guard_purpose ->
   scope:scope ->
   context_var:string ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** Bind field [index] of a record redeemer from an already decoded context,
+    without decoding ScriptContext again. This is the redeemer analogue of
+    {!with_datum_field_in_decoded}: only the redeemer constructor itself is
+    decoded, and the element decode matches {!with_redeemer_field}, so moving
+    a read here changes cost, not checks. *)
+val with_redeemer_field_in_context :
+  context:decoded_context ->
   index:int ->
   element:datum_element ->
   site:site ->

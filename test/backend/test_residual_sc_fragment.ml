@@ -5851,6 +5851,93 @@ let test_shared_checked_binding_and_evidence _ =
        (data_constr P.Maybe.just_tag
           [ data_constr 7 [ data_b "ben"; data_i 100 ] ]))
 
+(** A datum handle captured from an independent envelope — same scope,
+    context variable and envelope site — is rejected inside the combined
+    checked/context nest with [A4G-E-OWNERSHIP]. The helper adopts only the
+    envelope it built itself around the context; the unrestricted
+    re-stamping is private to the backend, so a foreign projection cannot
+    be laundered into the inner context. *)
+let test_shared_checked_in_context_rejects_foreign_datum _ =
+  let sc = scope () in
+  let envelope_site = site "checked-ctx-envelope" 740 in
+  let done_f =
+    get (F.unit_success ~scope:sc ~site:(site "checked-ctx-foreign-done" 741))
+  in
+  (* Independent envelope A over the same scope/context/site; capture its
+     opaque datum handle, then discard the completed fragment. *)
+  let stale = ref None in
+  let _completed_a =
+    get
+      (F.with_spending_datum_checked ~scope:sc ~context_var:"ctx"
+         ~constr_tag:99 ~constr_arity:1 ~site:envelope_site
+         ~reject:"A: tag 99/arity 1 required"
+         ~body:(fun datum ->
+           stale := Some datum;
+           F.with_datum_field_in_decoded ~datum ~index:0
+             ~element:F.Datum_bytes
+             ~site:(site "checked-ctx-a-field" 742) ~reject:"bad field"
+             ~body:(fun _ -> Ok done_f)))
+  in
+  let foreign =
+    match !stale with
+    | Some datum -> datum
+    | None -> assert_failure "independent envelope never ran its callback"
+  in
+  (* Envelope B over the same scope/context/site, built together with its
+     context by the combined helper. Projecting through A's handle must
+     fail with A4G-E-OWNERSHIP. *)
+  (match
+     F.with_spending_datum_checked_in_context ~scope:sc ~context_var:"ctx"
+       ~constr_tag:0 ~constr_arity:4 ~envelope_site
+       ~envelope_reject:"B: tag 0/arity 4 required"
+       ~decoder_use_site:(site "checked-ctx-decoder" 743)
+       ~stable_projection_site:None ~context_reject:"bad context"
+       ~body:(fun _datum _context ->
+         F.with_datum_field_in_decoded ~datum:foreign ~index:0
+           ~element:F.Datum_bytes
+           ~site:(site "checked-ctx-foreign-field" 744)
+           ~reject:"bad field" ~body:(fun _ -> Ok done_f))
+   with
+   | Error error -> assert_equal "A4G-E-OWNERSHIP" (F.error_code error)
+   | Ok _ -> assert_failure "foreign datum handle was accepted in context")
+
+(** The combined helper's own datum handle projects inside its context:
+    the nest finalizes and compiles, accepts a well-formed datum, and
+    rejects a wrong-tag datum, a wrong-kind field, and a long field list. *)
+let test_shared_checked_in_context_projects _ =
+  let sc = scope () in
+  let fragment =
+    get
+      (F.with_spending_datum_checked_in_context ~scope:sc ~context_var:"ctx"
+         ~constr_tag:0 ~constr_arity:1
+         ~envelope_site:(site "checked-ctx-valid-envelope" 750)
+         ~envelope_reject:"datum has the wrong shape"
+         ~decoder_use_site:(site "checked-ctx-valid-decoder" 751)
+         ~stable_projection_site:None ~context_reject:"context is unreadable"
+         ~body:(fun datum _context ->
+           let done_f =
+             get
+               (F.unit_success ~scope:sc
+                  ~site:(site "checked-ctx-valid-done" 752))
+           in
+           F.with_datum_field_in_decoded ~datum ~index:0
+             ~element:F.Datum_bytes
+             ~site:(site "checked-ctx-valid-field" 753)
+             ~reject:"field is unreadable" ~body:(fun _field -> Ok done_f)))
+  in
+  let _ = F.term fragment in
+  let arts, _ = assert_artifacts fragment "checked-ctx-projects.uplc" in
+  let ctx ~datum =
+    fc0506_context
+      ~redeemer:(data_constr 0 [ data_b "unused" ])
+      ~datum ~outputs:[] ~signatories:[] ~lower:0
+  in
+  assert_success_eval arts (ctx ~datum:(data_constr 0 [ data_b "witness" ]));
+  assert_failure_eval arts (ctx ~datum:(data_constr 7 [ data_b "witness" ]));
+  assert_failure_eval arts (ctx ~datum:(data_constr 0 [ data_i 0 ]));
+  assert_failure_eval arts
+    (ctx ~datum:(data_constr 0 [ data_b "witness"; data_b "extra" ]))
+
 let test_shared_unchecked_free_leaf_collision _ =
   let sc = scope () in
   let outer = site "shared-unchecked-free" 720 in
@@ -6067,6 +6154,10 @@ let suite =
          >:: test_shared_checked_shadowed_leaf_collision;
          "shared checked wrapper keeps bindings and evidence"
          >:: test_shared_checked_binding_and_evidence;
+         "shared checked/context nest rejects a foreign datum handle"
+         >:: test_shared_checked_in_context_rejects_foreign_datum;
+         "shared checked/context nest projects its own datum"
+         >:: test_shared_checked_in_context_projects;
          "shared unchecked wrapper rejects a free callback name"
          >:: test_shared_unchecked_free_leaf_collision;
          "shared unchecked wrapper rejects a shadowed callback name"
