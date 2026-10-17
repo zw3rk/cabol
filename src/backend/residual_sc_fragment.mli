@@ -350,17 +350,15 @@ val with_datum_field_in_decoded :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
-(** Reject a missing ([Nothing]) Spending datum on one selected arm of a
-    dispatch over an exact {!decoded_datum}. The owning datum scope already
-    requires the [Just] tag on the same wrapper; this retains one explicit
-    [Nothing] predicate on that shared wrapper, in the selected arm before
-    its first projection, shared across every field [success] projects. *)
-val reject_maybe_nothing_in_decoded :
+(** Adopt the bindings of a dominating {!with_spending_datum_checked}
+    envelope for arms nested in a decoded context under that envelope, so
+    every projecting arm can read the single shared envelope through
+    {!with_datum_field_in_decoded} and still dispatch. Scope and context
+    variable must match; anything else is a compile error. Emits no code. *)
+val adopt_spending_datum_for_context :
   datum:decoded_datum ->
-  site:site ->
-  reject:string ->
-  success:fragment ->
-  (fragment, error) result
+  context:decoded_context ->
+  (decoded_datum, error) result
 
 (** Decode the inline Spending datum once and project every field from the
     shared decoded pair: the {!guard_spending_datum_constr} checks run once

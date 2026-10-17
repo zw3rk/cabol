@@ -2870,45 +2870,33 @@ let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
     in
     Ok (finish ~owner:(Some datum.owner) b project)
 
-(** Reject a missing ([Nothing]) Spending datum on one selected arm of a
-    dispatch over an exact {!decoded_datum}.
+(** Adopt the bindings of a dominating {!with_spending_datum_checked}
+    envelope for arms nested in a decoded context under that envelope.
 
-    The owning datum scope already requires the [Just] tag on the same
-    wrapper, so on every path that reaches this check the comparison is
-    false; the predicate is retained so that every baseline tag test still
-    occurs on the same value on the projecting path. The old per-field
-    walks each compared the Maybe wrapper tag against [Nothing]; sharing
-    the decoded fields removed every copy, and this keeps exactly one,
-    shared across every field [success] projects. It belongs in the
-    selected arm before its first projection — not in the shared envelope
-    prefix, which runs before dispatch on every arm — and it binds no new
-    value, so [success] is the arm's remaining fragment. *)
-let reject_maybe_nothing_in_decoded ~(datum : decoded_datum) ~site ~reject
-    ~success =
-  let* () = validate_site site in
-  let* () = validate_message "reject" reject in
-  let* b =
-    builder ~expected_owner:(Some datum.owner) ~scope:datum.scope
-      ~context_var:datum.context_var ~success [ site ]
-  in
-  let sp = span site in
-  let n role = fresh b ~role:("datum_nothing_" ^ role) ~index:0 site in
-  let* is_nothing_k = n "is_nothing_k" in
-  let* is_nothing = n "is_nothing" in
-  (* A Spending output carrying no inline datum is a legitimate ledger shape,
-     not a malformed blob: there is no field to read, so the honest decision
-     is the arm's reject, never a crash. This is the one shared copy of the
-     predicate each old per-field walk carried (see [with_datum_field]). *)
-  let check =
-    Cps_builder.letcont sp is_nothing_k [ is_nothing ]
-      (Cps_builder.if_ sp (v sp is_nothing)
-         (Cps_builder.error sp reject)
-         success.body)
-      (Cps_builder.prim sp C.PEq
-         [ v sp datum.maybe_tag; i sp P.Maybe.nothing_tag ]
-         is_nothing_k)
-  in
-  Ok (finish ~owner:(Some datum.owner) b check)
+    The checked envelope runs before any TxInfo decode, so a context decoded
+    inside its body cannot lend its owner back out: the envelope's
+    [decoded_datum] carries the envelope's own owner, while
+    {!dispatch_redeemer_constr_in_context} only accepts branches owned by
+    the context (or ownerless). Re-stamping the validated bindings with the
+    inner context's owner lets every projecting arm read them through
+    {!with_datum_field_in_decoded} and still dispatch — with no second
+    envelope walk on any path.
+
+    This is sound only when the envelope dominates the context in the same
+    scope over the same context variable, so both are checked here and any
+    mixing across scopes or variables is a compile error, never a silent
+    capture. The bindings themselves ([raw_fields], [maybe_tag],
+    [constr_arity]) are carried over unchanged; no code is emitted. *)
+let adopt_spending_datum_for_context ~(datum : decoded_datum)
+    ~(context : decoded_context) =
+  if datum.scope.stable_name <> context.scope.stable_name then
+    scope_mismatch context.scope datum.scope
+  else if not (String.equal datum.context_var context.context_var) then
+    error ~code:"A4G-E-DATUM-CONTEXT"
+      (Printf.sprintf
+         "a Spending datum scope over context variable %S cannot be adopted           by a decoded context over %S"
+         datum.context_var context.context_var)
+  else Ok { datum with owner = context.owner }
 
 (** Decode the inline Spending datum once and project every field from the
     shared decoded pair.
