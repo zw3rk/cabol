@@ -629,6 +629,54 @@ class BuildSlotTest(unittest.TestCase):
                 with self.subTest(f"{name} then flake"):
                     self.assertFalse(flake(other + "\n" + known))
 
+    def test_stale_untracked_dep_objects_are_removed_before_the_build(self) -> None:
+        seen = []
+
+        def fake_run(argv, cwd, timeout, env=None):
+            if "dune" in argv:
+                seen.append((cwd / loop.UNTRACKED_DEP_OBJECTS).exists())
+                return {"returncode": 0, "timeout": False, "tail": ""}
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = self.make_slot(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                stale = slot / loop.UNTRACKED_DEP_OBJECTS / "native"
+                stale.mkdir(parents=True)
+                (stale / "dune__exe__Pascard_main.cmx").write_text("stale")
+                result = build_slot(slot, 60)
+                still_there = (slot / loop.UNTRACKED_DEP_OBJECTS).exists()
+        finally:
+            loop.run_command = real
+        self.assertTrue(result["ok"])
+        self.assertEqual(seen, [False])
+        self.assertFalse(still_there)
+
+    def test_untracked_dep_objects_behind_a_symlink_are_left_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as raw, \
+                tempfile.TemporaryDirectory() as outside_raw:
+            slot = self.make_slot(raw)
+            outside = Path(outside_raw)
+            target = outside / "default" / "src" / "pascard" / ".pascard_main.eobjs"
+            target.mkdir(parents=True)
+            (slot / "_build").symlink_to(outside, target_is_directory=True)
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+            self.assertTrue(target.is_dir())
+            # The final component as a symlink is refused too.
+            (slot / "_build").unlink()
+            real_parent = slot / "_build" / "default" / "src" / "pascard"
+            real_parent.mkdir(parents=True)
+            (real_parent / ".pascard_main.eobjs").symlink_to(
+                target, target_is_directory=True)
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+            self.assertTrue(target.is_dir())
+            # Absent: nothing to do, no error.
+            (real_parent / ".pascard_main.eobjs").unlink()
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+
     def test_inconsistent_assumptions_flake_is_retried_once(self) -> None:
         builds = iter(
             [

@@ -66,6 +66,7 @@ import re
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -1119,20 +1120,26 @@ def cap_timeout(configured: int, deadline: float | None) -> float:
     return min(configured, remaining)
 
 
-# The specifically justified transient failures: a build in a fresh or
-# reused slot tree can fail on a dune ordering race over the wrapped
-# PasCard library, and a second build of the same tree can go green.
-# Each entry is the complete diagnostic form (an error message joined
-# with its indented continuation lines); only its path and module
-# fields vary. Observed as:
+# The specifically justified retry: src/pascard/dune gives the
+# pascard_main executable a hand-written -I flag onto the private
+# Product_compile CMI of the wrapped PasCard library, a dependency dune
+# does not track. In a fresh tree dune can compile pascard_main before
+# that CMI exists (the alias form below; a second build is green). In a
+# reused tree a change that alters the CMI leaves pascard_main's objects
+# stale (the inconsistent-assumptions form); build_slot removes those
+# objects before every build (remove_untracked_dep_objects), and the
+# retry covers what remains. Each entry is the complete diagnostic form
+# (an error message joined with its indented continuation lines); only
+# its path and module fields vary. Observed as:
 #   Error: The module "Cabol_pascard.Product_compile" is an alias for
 #   module "Cabol_pascard__Product_compile", which is missing
 #   Error: Files "src/pascard/.pascard_main.eobjs/native/
 #   dune__exe__Pascard_main.cmx" and "src/pascard/cabol_pascard.cmxa"
 #   make inconsistent assumptions over interface
 #   "Cabol_pascard__Product_compile"
-# (the second discarded the cardalog-decode-reuse experiment of the
-# first loop run, 2026-10-17).
+# (the second discarded the cardalog- and karda-decode-reuse experiments
+# of the first loop run, 2026-10-17, and failed two consecutive staging
+# builds the same day).
 TRANSIENT_BUILD_FLAKES = (
     re.compile(
         r'Error: The module "[\w.]+" is an alias for module "\w+", '
@@ -1191,6 +1198,41 @@ def transient_flake_only(tail: str) -> bool:
         any(flake.fullmatch(" ".join(parts)) for flake in TRANSIENT_BUILD_FLAKES)
         for parts in messages
     )
+
+
+# The objects dune keeps stale because of the untracked -I dependency
+# above. They are regenerable; removing them makes dune recompile the one
+# module. The path is fixed, never derived from build output.
+UNTRACKED_DEP_OBJECTS = Path("_build/default/src/pascard/.pascard_main.eobjs")
+
+
+def remove_untracked_dep_objects(slot: Path) -> bool:
+    """Remove the stale pascard_main objects from the slot's own _build.
+
+    Removes only a real directory at the fixed path, reached from the slot
+    through real directories (no symbolic link on any component) and
+    resolving inside the slot. Anything else is left alone and the build
+    proceeds (it may then fail and be judged as before). Returns whether
+    the directory was removed.
+    """
+    current = slot
+    for part in UNTRACKED_DEP_OBJECTS.parts:
+        current = current / part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return False
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            return False
+    try:
+        if not current.resolve().is_relative_to(slot.resolve()):
+            return False
+        shutil.rmtree(current)
+    except OSError:
+        return False
+    return True
 
 
 def snapshot_slot_tree(
@@ -1263,10 +1305,12 @@ def build_slot(
     ``PATH``. Both retry snapshots are capped by the same allowance and
     their cost counts against it: the remaining allowance is recomputed
     after each snapshot, and neither attempt starts with no time left.
-    A failed build is retried once when its tail holds only known dune
-    ordering flake diagnostics (``TRANSIENT_BUILD_FLAKES``) and the
-    tracked tree is unchanged: such a build can go green on retry with
-    no source change. A timeout is not retried.
+    Before the first attempt the stale pascard_main objects are removed
+    (``remove_untracked_dep_objects``). A failed build is retried once
+    when its tail holds only known diagnostics of that untracked
+    dependency (``TRANSIENT_BUILD_FLAKES``) and the tracked tree is
+    unchanged: such a build can go green on retry with no source change.
+    A timeout is not retried.
     """
     tenv = _snapshot_env(env)
     start = time.monotonic()
@@ -1292,6 +1336,7 @@ def build_slot(
             "tail": f"direnv allow failed: {allow['tail']}",
         }
     argv = ["dune", "build", "-j", "1", "@install"]
+    remove_untracked_dep_objects(slot)
     before = _snapshot_or_exhausted(slot, build_deadline)
     if isinstance(before, dict):
         return before
