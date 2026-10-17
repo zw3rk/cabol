@@ -1206,32 +1206,52 @@ def transient_flake_only(tail: str) -> bool:
 UNTRACKED_DEP_OBJECTS = Path("_build/default/src/pascard/.pascard_main.eobjs")
 
 
+def _anchored_removal_supported() -> bool:
+    """Whether this platform can remove the objects anchored to directory fds."""
+    return (
+        bool(getattr(shutil.rmtree, "avoids_symlink_attacks", False))
+        and hasattr(os, "O_NOFOLLOW")
+        and hasattr(os, "O_DIRECTORY")
+        and os.open in os.supports_dir_fd
+        and os.stat in os.supports_dir_fd
+        and os.stat in os.supports_follow_symlinks
+    )
+
+
 def remove_untracked_dep_objects(slot: Path) -> bool:
     """Remove the stale pascard_main objects from the slot's own _build.
 
-    Removes only a real directory at the fixed path, reached from the slot
-    through real directories (no symbolic link on any component) and
-    resolving inside the slot. Anything else is left alone and the build
-    proceeds (it may then fail and be judged as before). Returns whether
-    the directory was removed.
+    The removal is anchored to opened directory descriptors: the slot is
+    opened without following a final symbolic link, each fixed component
+    is opened relative to its parent the same way, and the final directory
+    is removed relative to its pinned parent. A symbolic link or a
+    non-directory anywhere on the fixed path refuses the removal, and a
+    component swapped after it was opened cannot redirect it. On a
+    platform without these operations the best-effort cleanup is skipped.
+    Anything refused is left alone and the build proceeds (it may then
+    fail and be judged as before). Returns whether the directory was
+    removed.
     """
-    current = slot
-    for part in UNTRACKED_DEP_OBJECTS.parts:
-        current = current / part
-        try:
-            info = current.lstat()
-        except FileNotFoundError:
-            return False
-        except OSError:
-            return False
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-            return False
+    if not _anchored_removal_supported():
+        return False
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    *parents, last = UNTRACKED_DEP_OBJECTS.parts
+    fds: list[int] = []
     try:
-        if not current.resolve().is_relative_to(slot.resolve()):
+        if stat.S_ISLNK(os.lstat(slot).st_mode):
             return False
-        shutil.rmtree(current)
+        fds.append(os.open(slot, flags))
+        for part in parents:
+            fds.append(os.open(part, flags, dir_fd=fds[-1]))
+        info = os.stat(last, dir_fd=fds[-1], follow_symlinks=False)
+        if not stat.S_ISDIR(info.st_mode):
+            return False
+        shutil.rmtree(last, dir_fd=fds[-1])
     except OSError:
         return False
+    finally:
+        for fd in reversed(fds):
+            os.close(fd)
     return True
 
 

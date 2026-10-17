@@ -655,27 +655,83 @@ class BuildSlotTest(unittest.TestCase):
         self.assertEqual(seen, [False])
         self.assertFalse(still_there)
 
+    def _objects_tree(self, root: Path) -> Path:
+        target = root / loop.UNTRACKED_DEP_OBJECTS
+        (target / "native").mkdir(parents=True)
+        (target / "native" / "dune__exe__Pascard_main.cmx").write_text("x")
+        return target
+
     def test_untracked_dep_objects_behind_a_symlink_are_left_alone(self) -> None:
+        parts = loop.UNTRACKED_DEP_OBJECTS.parts
+        for depth in range(len(parts)):
+            for where in ("inside", "outside"):
+                with self.subTest(component=parts[depth], target=where), \
+                        tempfile.TemporaryDirectory() as raw, \
+                        tempfile.TemporaryDirectory() as other_raw:
+                    slot = Path(raw) / "slot"
+                    slot.mkdir()
+                    # The real tree the link points at: inside the slot or
+                    # outside it. Only the component at `depth` is a link.
+                    base = slot / "real" if where == "inside" else Path(other_raw)
+                    target = self._objects_tree(base)
+                    link = slot.joinpath(*parts[: depth + 1])
+                    link.parent.mkdir(parents=True, exist_ok=True)
+                    link.symlink_to(base.joinpath(*parts[: depth + 1]),
+                                    target_is_directory=True)
+                    self.assertFalse(loop.remove_untracked_dep_objects(slot))
+                    self.assertTrue(target.is_dir())
+        # The slot itself as a link to a directory holding the objects.
+        with tempfile.TemporaryDirectory() as raw:
+            real = Path(raw) / "real"
+            target = self._objects_tree(real)
+            slot = Path(raw) / "slot"
+            slot.symlink_to(real, target_is_directory=True)
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+            self.assertTrue(target.is_dir())
+        # A regular file at the path, and an absent path: nothing to do.
+        with tempfile.TemporaryDirectory() as raw:
+            slot = Path(raw)
+            path = slot / loop.UNTRACKED_DEP_OBJECTS
+            path.parent.mkdir(parents=True)
+            path.write_text("not a directory")
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+            self.assertTrue(path.is_file())
+            path.unlink()
+            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+
+    def test_untracked_dep_objects_removal_survives_an_ancestor_swap(self) -> None:
+        # A surviving worker child swaps _build for a link to an outside
+        # tree after the helper opened the components: the removal stays
+        # anchored to the opened directories, so the outside tree survives.
         with tempfile.TemporaryDirectory() as raw, \
-                tempfile.TemporaryDirectory() as outside_raw:
-            slot = self.make_slot(raw)
-            outside = Path(outside_raw)
-            target = outside / "default" / "src" / "pascard" / ".pascard_main.eobjs"
-            target.mkdir(parents=True)
-            (slot / "_build").symlink_to(outside, target_is_directory=True)
-            self.assertFalse(loop.remove_untracked_dep_objects(slot))
-            self.assertTrue(target.is_dir())
-            # The final component as a symlink is refused too.
-            (slot / "_build").unlink()
-            real_parent = slot / "_build" / "default" / "src" / "pascard"
-            real_parent.mkdir(parents=True)
-            (real_parent / ".pascard_main.eobjs").symlink_to(
-                target, target_is_directory=True)
-            self.assertFalse(loop.remove_untracked_dep_objects(slot))
-            self.assertTrue(target.is_dir())
-            # Absent: nothing to do, no error.
-            (real_parent / ".pascard_main.eobjs").unlink()
-            self.assertFalse(loop.remove_untracked_dep_objects(slot))
+                tempfile.TemporaryDirectory() as other_raw:
+            slot = Path(raw)
+            self._objects_tree(slot)
+            outside = self._objects_tree(Path(other_raw))
+            real_stat = os.stat
+            swapped = []
+
+            def swapping_stat(path, *args, **kwargs):
+                if not swapped and kwargs.get("dir_fd") is not None:
+                    swapped.append(True)
+                    (slot / "_build").rename(slot / "_build.saved")
+                    (slot / "_build").symlink_to(
+                        Path(other_raw) / "_build", target_is_directory=True)
+                return real_stat(path, *args, **kwargs)
+
+            # The real platform supports anchored removal; the patched
+            # os.stat is not in os.supports_dir_fd, so the check is pinned.
+            self.assertTrue(loop._anchored_removal_supported())
+            with patch.object(os, "stat", swapping_stat), \
+                    patch.object(loop, "_anchored_removal_supported", lambda: True):
+                removed = loop.remove_untracked_dep_objects(slot)
+            self.assertEqual(swapped, [True])
+            self.assertTrue(removed)
+            self.assertTrue(outside.is_dir())
+            self.assertFalse(
+                (slot / "_build.saved").joinpath(
+                    *loop.UNTRACKED_DEP_OBJECTS.parts[1:]).exists())
+            self.assertTrue((slot / "_build").is_symlink())
 
     def test_inconsistent_assumptions_flake_is_retried_once(self) -> None:
         builds = iter(
