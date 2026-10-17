@@ -1174,19 +1174,12 @@ def slot_bindir(slot: Path) -> Path:
     return slot / "_build" / "install" / "default" / "bin"
 
 
-# Tracked tree paths the harness reads: its own code, the measured
-# manifest sources, and the locked fixtures. The archive holds tracked
-# files only, so worker-planted bytecode caches are never extracted.
-HARNESS_TREE_PATHS = ("scripts/cost", "examples", "test/family/locked_fc01")
-
-
-def _tree_exists(slot: Path, commit: str, path: str, timeout: float) -> bool:
-    proc = git(slot, "cat-file", "-e", f"{commit}:{path}", timeout=timeout)
-    return proc.returncode == 0
-
-
+# The harness runs from a full extraction of the slot commit: its own
+# code, the measured manifest sources, and the locked fixtures. The
+# archive holds tracked files only, so worker-planted bytecode caches
+# are never extracted.
 def extract_trusted_harness(slot: Path, workdir: Path, budget: float) -> Path:
-    """Unpack the slot commit's harness tree into a fresh controller-owned directory.
+    """Unpack the slot commit's tree into a fresh controller-owned directory.
 
     The harness (measure.py, guard.py, and everything they import) runs
     from the returned directory, never from the slot checkout, so no
@@ -1213,21 +1206,13 @@ def extract_trusted_harness(slot: Path, workdir: Path, budget: float) -> Path:
         raise LoopError(3, f"cannot create a harness directory in {workdir}: {exc}")
     try:
         remaining = budget - (time.monotonic() - start)
-        present = [
-            path
-            for path in HARNESS_TREE_PATHS
-            if _tree_exists(slot, commit, path, max(remaining, 0.001))
-        ]
-        if "scripts/cost" not in present:
-            raise LoopError(3, f"slot commit {commit} has no scripts/cost tree")
-        remaining = budget - (time.monotonic() - start)
         if remaining <= 0:
             raise LoopError(
                 3, "total time budget exhausted before harness extraction", timeout=True
             )
         try:
             archive = subprocess.run(
-                ["git", "-C", str(slot), "archive", commit, "--", *present],
+                ["git", "-C", str(slot), "archive", commit],
                 capture_output=True,
                 timeout=remaining,
                 check=False,
