@@ -161,6 +161,7 @@ def main(argv=None) -> int:
     if spans is not None:
         output["spans"] = spans
         output["scope_spans"] = attribution["scope_spans"]
+        output["span_via"] = attribution["span_via"]
     print(render_table(attribution, spans))
     print("pluc cross-check: verdict=%s cpu=%s mem=%s d_cpu=%s d_mem=%s "
           "outcome_match=%s"

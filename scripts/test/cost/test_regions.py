@@ -224,6 +224,34 @@ class UplcMapTest(unittest.TestCase):
         self.assertEqual(out["scope_spans"]["v3_ctx_pair"],
                          [("a.cabol", 3, 5)])
 
+    def test_attach_spans_o3_stem_fallback(self):
+        # O3 renames TX_INFO to TX_INFO_29480; the map keeps the stem.
+        attr = {"scope_deciders": {"TX_INFO_29480": "TX_INFO_29480",
+                                   "<top>": "<top>"}}
+        uplc_map = {"sources": ["f.cabol"],
+                    "names": {"TX_INFO": [("f.cabol", 9, 2)]}}
+        out = regions.attach_spans(attr, uplc_map)
+        self.assertEqual((out["spans_resolved"], out["spans_total"]), (1, 2))
+        self.assertEqual(out["scope_spans"]["TX_INFO_29480"],
+                         [("f.cabol", 9, 2)])
+        self.assertEqual(out["span_via"]["TX_INFO_29480"], "stem")
+        self.assertEqual(out["span_via"]["<top>"], "none")
+
+    def test_attach_spans_exact_beats_stem(self):
+        # A genuinely numbered original (foo_123) keeps its own spans;
+        # a renamed binder (foo_456) falls back to the stem.
+        attr = {"scope_deciders": {"foo_123": "foo_123",
+                                   "foo_456": "foo_456"}}
+        uplc_map = {"sources": ["f.cabol"],
+                    "names": {"foo_123": [("f.cabol", 1, 1)],
+                              "foo": [("f.cabol", 2, 2)]}}
+        out = regions.attach_spans(attr, uplc_map)
+        self.assertEqual((out["spans_resolved"], out["spans_total"]), (2, 2))
+        self.assertEqual(out["scope_spans"]["foo_123"], [("f.cabol", 1, 1)])
+        self.assertEqual(out["scope_spans"]["foo_456"], [("f.cabol", 2, 2)])
+        self.assertEqual(out["span_via"]["foo_123"], "exact")
+        self.assertEqual(out["span_via"]["foo_456"], "stem")
+
 
 if __name__ == "__main__":
     unittest.main()

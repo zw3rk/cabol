@@ -152,6 +152,10 @@ LOGIC_BUILTINS = frozenset(
 
 HEX_RUN = re.compile(r"(?:x[0-9a-fA-F]{2})+")
 
+# Trailing optimizer rename suffix: TX_INFO_29480 -> TX_INFO. Only
+# stripped on an exact map miss, and only when the stem differs.
+_OPT_SUFFIX = re.compile(r"_\d+$")
+
 
 def decode_name(name: str) -> str:
     """Lowercase a scope name with ``xNN`` hex runs decoded."""
@@ -265,16 +269,34 @@ def load_uplc_map(path: str) -> dict:
 
 
 def attach_spans(attribution: dict, uplc_map: dict) -> dict:
-    """Attach source spans to each scope; counts resolved/total."""
+    """Attach source spans to each scope; counts resolved/total.
+
+    At O3 the optimizer alpha-renames binders (``TX_INFO`` becomes
+    ``TX_INFO_29480``) while the map keeps the unrenamed stem, so an
+    exact miss falls back to the stem (trailing ``_<digits>``
+    stripped). An exact hit always wins over a stem hit. ``span_via``
+    records ``exact``, ``stem`` or ``none`` per scope.
+    """
     names = uplc_map.get("names", {})
     spans = {}
+    via = {}
     resolved = 0
     for scope in attribution["scope_deciders"]:
         hits = names.get(scope, [])
+        method = "exact"
+        if not hits:
+            stem = _OPT_SUFFIX.sub("", scope)
+            if stem != scope:
+                hits = names.get(stem, [])
+                method = "stem" if hits else "none"
+            else:
+                method = "none"
         spans[scope] = hits
+        via[scope] = method
         if hits:
             resolved += 1
     attribution["scope_spans"] = spans
+    attribution["span_via"] = via
     attribution["spans_resolved"] = resolved
     attribution["spans_total"] = len(attribution["scope_deciders"])
     return attribution
