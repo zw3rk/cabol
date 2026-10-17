@@ -277,6 +277,144 @@ not read; the five fixture matrices must stay one." Signatory
 orders additionally keep no-limit/no-early-exit; kind-test
 fusion keeps the explicit Data-kind guard.
 
+## Repeated walks and decodes
+
+Measured on branch `family/list-reuse` (steps 1-3: `f60cdc1e1`,
+`d50ce3f9c`, plus the campaign commit). The campaign retraces the 61
+ATTRIBUTION family programs (first accepting context each) and the
+five locked fixtures (accept `vesting_claim` plus rejecting
+`vesting_unsigned` each) with the identity-carrying tracer over the
+same prior-lane `.uplc` artifacts (hashes re-verified), costing every
+repeat with the pinned model through the same `builtin_cost` /
+`step_cost` calls as `regions.py`. 71/71 exact: accepting rows keep
+pluc residual 0/0; rejecting rows end `check:error term` on both
+sides (pluc prints no total for a failing run). Full per-program
+table: `campaign.json` (71 rows) and per-trace `reuse-*.json` in the
+lane scratch (`list-reuse/`); the committed analyzer is
+`scripts/cost/reuse.py`.
+
+Identity notion (this supersedes the "argument identity unresolved"
+open point below): each list/pair/Data builtin argument carries the
+physical object number of its constant in the reference evaluator
+(tails share spine cells through `tailList`, heads and pair
+components share subvalues; `mkCons`/`unConstrData` allocate fresh
+wrappers), a structural value hash, and spine/tail numbers for lists.
+Two walks of one list share numbers; equal-valued but separately
+built lists (or two decodes of one Data value) carry distinct numbers
+with equal hashes. Unit tests on hand-built programs pin all three
+behaviors (`scripts/test/cost/test_reuse.py`).
+
+Walks are chains of `tailList`/`headList`/`nullList`/`chooseList`
+calls linked by spine identity (a head read after an advance rejoins
+its walk). A call is a repeat only if its walk reached it over ground
+an earlier walk already covered AND the same (spine, op-class: empty /
+head / tail) was already computed; a fresh chain's terminal emptiness
+test is first-visit work even though the shared empty spine was seen
+before. Repeat cost is exact per call: re-walked walk builtins, the
+`ifThenElse` immediately following a repeated emptiness test in the
+same scope, force/apply steps of scopes whose walk visits are all
+repeats (scope granularity; mixed-scope steps stay out of the bound),
+2nd..nth `unConstrData` calls per Data object, and `fstPair`/`sndPair`
+calls beyond the first per (builtin, pair-hash). Distinct lists are
+head spines (no incoming tail link); a re-descent into an explored
+chain counts toward that chain's head.
+
+Locked fixtures (CPU; repeat = walk builtins + repeat-scope
+force/apply + repeated decodes + re-projections):
+
+| fixture | total | walk | scope steps | decode | reproject | repeat | % |
+|---|---|---|---|---|---|---|---|
+| cabol accept | 49,323,223 | 715,227 | 1,040,000 | 24,588 | 141,992 | 1,921,807 | 3.9 |
+| cabol reject | 48,473,267 | 864,222 | 1,024,000 | 24,588 | 141,992 | 2,054,802 | 4.2 |
+| pascard accept | 46,240,786 | 1,865,405 | 144,000 | 0 | 0 | 2,009,405 | 4.3 |
+| pascard reject | 32,773,583 | 979,956 | 0 | 0 | 0 | 979,956 | 3.0 |
+| adabasic accept | 44,746,157 | 2,099,037 | 592,000 | 0 | 0 | 2,691,037 | 6.0 |
+| adabasic reject | 45,082,416 | 2,331,182 | 736,000 | 0 | 0 | 3,067,182 | 6.8 |
+| karda accept | 45,480,036 | 150,482 | 144,000 | 0 | 0 | 294,482 | 0.6 |
+| karda reject | 34,282,196 | 0 | 0 | 0 | 0 | 0 | 0.0 |
+| cardalog accept | 46,805,950 | 300,964 | 144,000 | 0 | 0 | 444,964 | 1.0 |
+| cardalog reject | 35,049,890 | 0 | 0 | 0 | 0 | 0 | 0.0 |
+
+Named repeats on locked paths: AdaBasic re-descends its 16-deep
+TxInfo shape chain twice (8 tails with no tests at
+`ep_pure_int_61_33222`, 7 tails plus a head at
+`ep_pure_sig_done_93_33262` — the two review-confirmed deep-walk
+sites, now proven same-chain re-descents); PasCard re-descends its
+24-deep context chain 7 tails at `sgfd_173_33433`; CABOL re-reads
+heads and re-advances tails on explored chains (its 16-deep TxInfo
+walk runs once); CardaLog/Karda show one re-check walk each. The
+Karda/CardaLog rejecting contexts reject by explicit check before
+any walk (0 repeat cost).
+
+Family campaign (first accepting context each; repeat split into
+walk+scope vs decode+reproject CPU):
+
+| language | programs | total CPU | repeat CPU | walk-side | decode-side |
+|---|---|---|---|---|---|
+| cabol | 9 | 313,281,368 | 8,498,201 | 4,691,449 | 3,806,752 |
+| cardalog | 14 | 286,152,508 | 18,126,079 | 3,753,805 | 14,372,274 |
+| karda | 14 | 279,339,197 | 19,375,534 | 6,329,976 | 13,045,558 |
+| pascard | 13 | 248,108,997 | 16,862,900 | 5,619,210 | 11,243,690 |
+| adabasic | 11 | 266,061,679 | 25,767,075 | 6,562,119 | 19,204,956 |
+
+Dearest repeat programs (total CPU / repeat CPU):
+`fc05-adabasic-port` vault_family_cancel 34.6M / 5.0M,
+`fc06-adabasic-port` htlc_family_claim 35.8M / 4.8M (one Data object
+decoded 10x, pairs re-projected),
+`fc03-cabol-ref` cabol_multisig 85.8M / 4.2M (authorized-list tails
+re-walked to depth 4-5 at `acc_9908`, two records decoded 6x each at
+`WS_PRESENT_9885`),
+`fc01-cardalog-claim` and `-port` (byte-identical programs)
+vesting_at_deadline 33.6M / 3.7M (one Data decoded 7x),
+`fc06-cardalog-dispatch`, `fc06-karda-port`, `fc06-pascard-port`
+htlc_family_claim ~25.3M / 2.8M each (one Data decoded 7x, no walk
+repeats),
+`fc03-karda-port` multisig_two 21.0M / 2.5M (signatory list re-walked
+3x to depth 2).
+Decode-side repeats carry most repeat cost in four languages
+(67-79%; 45% in CABOL, where re-walked tails dominate instead). The
+shared emitter is `Fragment.with_datum_field`
+(`src/backend/residual_sc_fragment.ml:2506`), called once per
+accessed field from the per-language residual lowerings, which
+re-decodes ctx to si to maybe to datum from `"ctx"` for every index;
+the reuse shape (`guard_spending_datum_constr` +
+`with_datum_field_in_decoded`, same file) already exists and is used
+at a few sites (e.g. `src/karda/fc05_live_core.ml:542,547`).
+
+Ranked hypotheses (`hypotheses.jsonl` in the lane scratch, loop.py
+format, every order carrying the full restriction text), merged with
+the still-valid attribution-fix1 records (their corrected bounds
+kept; withdrawn ceilings stay withdrawn):
+
+1. `adabasic-decode-reuse` — bound at most 4.8M CPU on
+   fc06-adabasic-port (221,292 repeated decodes + 4,543,065
+   re-projections).
+2. `fc03-cabol-walk-reuse` (updated: direct identity measurement
+   supersedes the 2.9M integer-proxy bound) — at most 4.3M on
+   fc03-cabol-ref (2,553,595 walk + 245,880 decode + 1,419,920
+   reproject).
+3. `cardalog-decode-reuse` — at most 3.8M on fc01-cardalog-claim.
+4. `karda-decode-reuse` — at most 2.9M on fc06-karda-port.
+5. `pascard-decode-reuse` — at most 2.9M on fc06-pascard-port.
+6. `adabasic-vesting-redescent` — at most 2.7M on locked-fc01-adabasic.
+7. `pascard-vesting-redescent` — at most 2.1M on locked-fc01-pascard.
+8. `cabol-vesting-reread` — at most 2.0M on locked-fc01-cabol.
+9. `kind-test-unwrap-pairs` (kept) — 1.9M/fixture component ceiling;
+   covers chooseData plus first decodes only, no overlap with the
+   2nd..nth decode bounds above.
+10. `cardalog-vesting-recheck` — at most 0.5M on locked-fc01-cardalog.
+11. `karda-vesting-recheck` — at most 0.3M on locked-fc01-karda.
+12. `adabasic-signatory-fixed` (kept, speculative, no ceiling).
+13. `projection-row5-unmeasurable` (kept disposition, no bound).
+
+What remains unmeasured: force/apply (and var/lam/delay/const) steps
+in mixed scopes cannot be split across visits at call granularity
+(reported per scope in every `reuse-*.json` as context, excluded from
+all bounds); pair re-projection groups are an upper bound (they
+include independently built equal-valued pairs); per-visit step costs
+inside loop scopes are not isolated; the `in_decoded` reuse shape is
+cited as existing but its saving is not measured here.
+
 ## Open points
 
 - Karda map line numbers past the fixture length coincide with
