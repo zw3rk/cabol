@@ -88,12 +88,15 @@ def render_table(attribution: dict, spans: dict) -> str:
             % (region, data["cpu"], data["cpu_pct"], data["mem"],
                data["mem_pct"], first)
         )
-    lines.append("top builtins by cpu:")
+    lines.append("top builtins by total cpu (all calls aggregated):")
+    for cpu, name, count in attribution["top_builtin_totals_cpu"][:6]:
+        lines.append("  %10d %-22s x%d" % (cpu, name, count))
+    lines.append("top builtins by total mem (all calls aggregated):")
+    for mem, name, count in attribution["top_builtin_totals_mem"][:6]:
+        lines.append("  %10d %-22s x%d" % (mem, name, count))
+    lines.append("top individual builtin calls by cpu:")
     for cpu, name, scope in attribution["top_builtins_cpu"][:6]:
         lines.append("  %10d %-22s %s" % (cpu, name, short(scope)))
-    lines.append("top builtins by mem:")
-    for mem, name, scope in attribution["top_builtins_mem"][:6]:
-        lines.append("  %10d %-22s %s" % (mem, name, short(scope)))
     if spans:
         lines.append(
             "spans: %d/%d scopes resolved via map"
@@ -154,6 +157,9 @@ def main(argv=None) -> int:
         "regions": attribution["regions"],
         "top_scopes": attribution["top_scopes"],
         "scope_deciders": attribution["scope_deciders"],
+        "builtin_totals": attribution["builtin_totals"],
+        "top_builtin_totals_cpu": attribution["top_builtin_totals_cpu"],
+        "top_builtin_totals_mem": attribution["top_builtin_totals_mem"],
         "top_builtins_cpu": attribution["top_builtins_cpu"],
         "top_builtins_mem": attribution["top_builtins_mem"],
         "cross_check": cross,

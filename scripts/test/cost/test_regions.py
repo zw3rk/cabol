@@ -180,6 +180,30 @@ class AttributeTraceTest(unittest.TestCase):
         self.assertEqual(attr["regions"]["program_logic"]["cpu"], 361004)
         self.assertEqual(attr["regions"]["program_logic"]["mem"], 4)
 
+    def test_builtin_totals_aggregate_every_call_before_ranking(self):
+        # Five cheap tailList calls (5*81663=408315 cpu) outrank one
+        # costly sha2_256 over 32 bytes (361004 cpu) in the aggregate
+        # ranking, while the individual-call ranking still leads with
+        # the single sha2_256 call. A truncated individual-call list
+        # would report the ranking backwards.
+        cheap = {"name": "tailList", "sizes": [None],
+                 "scope": ["datum_bind_0_1"]}
+        costly = {"name": "sha2_256", "sizes": [{"len": 32}],
+                  "scope": ["datum_bind_0_1"]}
+        t = trace(
+            {},
+            [dict(cheap) for _ in range(5)] + [costly],
+            {"datum_bind_0_1": ["datum_bind_0_1"]},
+        )
+        attr = regions.attribute_trace(t, MODEL)
+        totals = attr["builtin_totals"]
+        self.assertEqual(totals["tailList"]["count"], 5)
+        self.assertEqual(totals["sha2_256"]["count"], 1)
+        self.assertEqual(totals["tailList"]["cpu"], 5 * 81663)
+        self.assertEqual(totals["sha2_256"]["cpu"], 361004)
+        self.assertEqual(attr["top_builtin_totals_cpu"][0][1], "tailList")
+        self.assertEqual(attr["top_builtins_cpu"][0][1], "sha2_256")
+
     def test_startup_lands_in_other(self):
         attr = regions.attribute_trace(
             trace({}, [], {}), MODEL)

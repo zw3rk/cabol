@@ -311,9 +311,12 @@ def attribute_trace(trace: dict, costmodel) -> dict:
 
     ``costmodel`` is a ``cost.costmodel.CostModel``. Returns region
     cpu/mem totals and shares, the deciding frame per scope, top
-    scopes per region, and top builtins overall. The region totals
-    plus the instrument total must agree; any gap is reported as
-    ``residual`` (zero when accounting is complete).
+    scopes per region, full per-builtin aggregates over every executed
+    call (``builtin_totals`` with cpu/mem/count, ranked in
+    ``top_builtin_totals_cpu/mem``), and — under a separate label —
+    the top individual calls (``top_builtins_cpu/mem``). The region
+    totals plus the instrument total must agree; any gap is reported
+    as ``residual`` (zero when accounting is complete).
     """
     from cost.costmodel import builtin_sizes, step_cost
 
@@ -339,6 +342,7 @@ def attribute_trace(trace: dict, costmodel) -> dict:
             scope_mem[scope] = scope_mem.get(scope, 0) + mem * count
     top_cpu = []
     top_mem = []
+    builtin_totals: dict = {}
     for call in trace.get("builtins", []):
         stack = call.get("scope") or ["<top>"]
         name = call["name"]
@@ -356,6 +360,10 @@ def attribute_trace(trace: dict, costmodel) -> dict:
         region_mem[region] += mem
         scope_cpu[key] = scope_cpu.get(key, 0) + cpu
         scope_mem[key] = scope_mem.get(key, 0) + mem
+        entry = builtin_totals.setdefault(name, [0, 0, 0])
+        entry[0] += cpu
+        entry[1] += mem
+        entry[2] += 1
         top_cpu.append((cpu, name, key))
         top_mem.append((mem, name, key))
     startup_cpu, startup_mem = model.cek_cost("cekStartup")
@@ -373,6 +381,14 @@ def attribute_trace(trace: dict, costmodel) -> dict:
         top_scopes[region] = members[:5]
     top_cpu.sort(reverse=True)
     top_mem.sort(reverse=True)
+    ranked_cpu = sorted(
+        ((v[0], name, v[2]) for name, v in builtin_totals.items()),
+        reverse=True,
+    )
+    ranked_mem = sorted(
+        ((v[1], name, v[2]) for name, v in builtin_totals.items()),
+        reverse=True,
+    )
     return {
         "outcome": trace.get("outcome"),
         "total": (total_cpu, total_mem),
@@ -390,6 +406,16 @@ def attribute_trace(trace: dict, costmodel) -> dict:
         "top_scopes": top_scopes,
         "scope_deciders": dict(
             sorted(scope_decider.items(), key=lambda kv: kv[0])),
+        # Full per-builtin aggregates over every executed call
+        # (cpu, mem, call count), ranked by total cpu/mem. The
+        # top_builtins_cpu/mem lists below rank individual calls
+        # only and must not be read as totals.
+        "builtin_totals": {
+            name: {"cpu": v[0], "mem": v[1], "count": v[2]}
+            for name, v in builtin_totals.items()
+        },
+        "top_builtin_totals_cpu": ranked_cpu,
+        "top_builtin_totals_mem": ranked_mem,
         "top_builtins_cpu": top_cpu[:10],
         "top_builtins_mem": top_mem[:10],
         "residual": (0, 0),
