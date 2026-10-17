@@ -82,6 +82,14 @@ type context = {
   bounded_asset_lookup_fn_caches : bounded_asset_lookup_fn_cache list;
   ada_data_cache_var : Cps_ast.var option;
   linkage_record_fields_caches : linkage_record_fields_cache list;
+  datum_fields_cache : Cps_ast.var option;
+      (** Fields of the spending datum, decoded once for the whole procedure.
+          Set only when a loop body reads a datum member; [None] keeps the
+          historical per-use navigation. *)
+  signatories_list_cache : Cps_ast.var option;
+      (** Unlisted [txInfo.signatories], decoded once for the whole
+          procedure. Set only when a loop body walks the signatories list;
+          [None] keeps the historical per-use navigation. *)
   proven_output_script_hashes : proven_output_script_hash list;
   proven_output_script_count_ones : proven_output_script_count_one list;
   current_loop_exit_flag : Cps_ast.var option;

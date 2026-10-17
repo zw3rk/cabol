@@ -159,6 +159,20 @@ type context = {
       the same reachable sequence. These are first-use caches: they share
       sibling field access without moving the partial [UnConstrData] decode
       before the first source statement that reads that record. *)
+  datum_fields_cache : var option;
+  (** Fields of the spending datum, decoded once for the whole procedure.
+      Set (with the [TLet] binding that proves it) only when a loop body
+      in the procedure reads a datum member, so the per-iteration
+      [UnConstrData]/[SndPair] navigations project from one shared list
+      instead of re-decoding the datum on every iteration. [None] keeps
+      the historical per-use navigation. *)
+  signatories_list_cache : var option;
+  (** Unlisted [txInfo.signatories], decoded once for the whole procedure.
+      Set (with the [TLet] binding that proves it) only when a loop body
+      in the procedure walks the signatories list, so the per-iteration
+      field projection walks the list once instead of re-navigating
+      [txInfo] field 8 on every iteration. [None] keeps the historical
+      per-use navigation. *)
   proven_output_script_hashes : proven_output_script_hash list;
   (** Flow facts established by earlier bounded exact-count guards.
       [count-tx-outputs-at-script X == 1] with [OUTPUTS OCCURS 1] proves
@@ -215,6 +229,8 @@ let empty_context =
     bounded_asset_lookup_fn_caches = [];
     ada_data_cache_var = None;
     linkage_record_fields_caches = [];
+    datum_fields_cache = None;
+    signatories_list_cache = None;
     proven_output_script_hashes = [];
     proven_output_script_count_ones = [];
     current_loop_exit_flag = None;
