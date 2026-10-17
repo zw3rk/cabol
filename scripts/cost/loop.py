@@ -59,6 +59,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -1048,22 +1049,46 @@ def transient_flake_only(tail: str) -> bool:
     )
 
 
-def snapshot_slot_tree(slot: Path) -> tuple[str, str]:
-    """HEAD plus the tracked-tree status, for retry comparison."""
-    head = slot_head(slot)
-    status = git_ok(slot, "status", "--porcelain", "--untracked-files=no").strip()
-    return head, status
+def snapshot_slot_tree(
+    slot: Path, deadline: float | None = None
+) -> tuple[str, str]:
+    """HEAD plus the tracked-content identity, for retry comparison.
+
+    Porcelain status strings cannot tell two dirty trees apart; the
+    content hash of the tracked diff can.
+    """
+    head = slot_head(slot, deadline=deadline)
+    diff = git_ok(slot, "diff", "HEAD", "--no-renames", deadline=deadline)
+    digest = hashlib.sha256(diff.encode("utf-8")).hexdigest()
+    return head, digest
 
 
 def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
     """Build only the compiler binaries in the slot.
 
-    A failed build is retried once: the first build in a fresh tree
-    can fail on a dune private-module ordering flake and go green on
-    retry with no source change. A timeout is not retried. Both
-    attempts share the remaining total-time budget.
+    One build allowance covers approval, setup, the first attempt, and
+    the retry: it is the configured timeout capped once by the
+    remaining total-time budget. A failed build is retried once: the
+    first build in a fresh tree can fail on a dune private-module
+    ordering flake and go green on retry with no source change. A
+    timeout is not retried.
     """
-    allow = allow_direnv(slot)
+    start = time.monotonic()
+    if deadline is None:
+        allowance = float(timeout)
+    else:
+        allowance = min(float(timeout), deadline - start)
+    if allowance <= 0:
+        return {
+            "ok": False,
+            "returncode": 1,
+            "timeout": False,
+            "attempts": 0,
+            "budget_exhausted": True,
+            "tail": "total time budget exhausted before the build",
+        }
+    build_deadline = start + allowance
+    allow = allow_direnv(slot, deadline=build_deadline)
     if allow["returncode"] != 0:
         return {
             "ok": False,
@@ -1074,7 +1099,7 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
         }
     argv = ["direnv", "exec", str(slot), "dune", "build", "-j", "1", "@install"]
     env = {"DUNE_CACHE": "disabled"}
-    first_budget = cap_timeout(timeout, deadline)
+    first_budget = build_deadline - time.monotonic()
     if first_budget <= 0:
         return {
             "ok": False,
@@ -1089,7 +1114,7 @@ def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
     attempts = 1
     result = first
     if first["returncode"] != 0 and not first["timeout"]:
-        retry_budget = cap_timeout(timeout, deadline)
+        retry_budget = build_deadline - time.monotonic()
         if retry_budget <= 0:
             return {
                 "ok": False,

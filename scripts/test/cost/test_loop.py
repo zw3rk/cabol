@@ -2602,14 +2602,16 @@ class BudgetDeadlineTest(unittest.TestCase):
 
             def fake_run(argv, cwd, timeout, env=None):
                 if "dune" in argv:
+                    clock[0] += 200
                     return {"returncode": 1, "timeout": False, "tail": "flake"}
                 return {"returncode": 0, "timeout": False, "tail": ""}
 
             now = time.monotonic()
+            clock = [now]
             real = loop.run_command
             loop.run_command = fake_run
             try:
-                with patch("time.monotonic", side_effect=[now, now + 200]):
+                with patch("time.monotonic", side_effect=lambda: clock[0]):
                     result = loop.build_slot(slot, 60, now + 100)
             finally:
                 loop.run_command = real
@@ -2618,6 +2620,80 @@ class BudgetDeadlineTest(unittest.TestCase):
             self.assertTrue(result.get("budget_exhausted"))
             self.assertIn("total time budget exhausted during build retry", result["tail"])
             self.assertIn("flake", result["tail"])
+
+    def test_retry_shares_the_remaining_build_allowance(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            slot = self.make_git_slot(raw)
+            (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+            clock = [0.0]
+            budgets: list[float] = []
+            flake = (
+                'Error: The module "X" is an alias '
+                'for module "Y", which is missing'
+            )
+
+            def fake_build(argv, cwd, timeout, env=None):
+                if "dune" not in argv:
+                    return {"returncode": 0, "timeout": False, "tail": ""}
+                budgets.append(timeout)
+                if len(budgets) == 1:
+                    clock[0] += 9
+                    return {"returncode": 1, "timeout": False, "tail": flake}
+                return {"returncode": 0, "timeout": False, "tail": "retry complete"}
+
+            real = loop.run_command
+            loop.run_command = fake_build
+            try:
+                with patch("time.monotonic", side_effect=lambda: clock[0]):
+                    result = loop.build_slot(slot, 10, deadline=100)
+            finally:
+                loop.run_command = real
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["attempts"], 2)
+            # The retry gets the one second left in the shared 10s
+            # allowance, not a fresh 10s.
+            self.assertEqual(budgets, [10, 1])
+
+    def test_retry_refuses_same_status_content_mutation(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            slot = self.make_git_slot(raw)
+            (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+            (slot / "src").mkdir(exist_ok=True)
+            (slot / "src/compiler.ml").write_text("committed tree\n")
+            subprocess.run(
+                ["git", "-C", str(slot), "add", "-A"],
+                capture_output=True, timeout=60, check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(slot), "commit", "-qm", "tracked source"],
+                capture_output=True, timeout=60, check=True,
+            )
+            (slot / "src/compiler.ml").write_text("first dirty tree\n")
+            calls: list[float] = []
+            flake = (
+                'Error: The module "X" is an alias '
+                'for module "Y", which is missing'
+            )
+
+            def dirty_build(argv, cwd, timeout, env=None):
+                if "dune" not in argv:
+                    return {"returncode": 0, "timeout": False, "tail": ""}
+                calls.append(timeout)
+                if len(calls) == 1:
+                    (slot / "src/compiler.ml").write_text("second dirty tree\n")
+                    return {"returncode": 1, "timeout": False, "tail": flake}
+                return {"returncode": 0, "timeout": False, "tail": "green"}
+
+            real = loop.run_command
+            loop.run_command = dirty_build
+            try:
+                result = loop.build_slot(slot, 10)
+            finally:
+                loop.run_command = real
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["attempts"], 1)
+            self.assertEqual(len(calls), 1)
+            self.assertIn("source tree changed", result["tail"])
 
     def test_every_phase_is_capped_by_the_remaining_budget(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
