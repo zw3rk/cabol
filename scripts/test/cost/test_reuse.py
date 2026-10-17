@@ -158,5 +158,139 @@ class ArgumentIdentityTest(unittest.TestCase):
             self.assertEqual(len(call["ident"]), len(call["sizes"]))
 
 
+def wcall(name, scope, spine=None, tail=None, oid=None, h=None):
+    """One builtin call in the shape ``src/tools/cost_trace`` emits."""
+    if spine is None:
+        ident = {"id": oid, "hash": h, "spine": None}
+    else:
+        ident = {"id": oid, "hash": h, "spine": {"id": spine, "tail": tail}}
+    return {"name": name, "sizes": [], "scope": [scope], "ident": [ident]}
+
+
+def bcall(name, scope):
+    """A non-walk builtin call (e.g. ``ifThenElse`` with delay args)."""
+    return {
+        "name": name,
+        "sizes": [],
+        "scope": [scope],
+        "ident": [
+            {"id": None, "hash": None, "spine": None},
+            {"id": None, "hash": None, "spine": None},
+            {"id": None, "hash": None, "spine": None},
+        ],
+    }
+
+
+def trace_of(calls, steps_by_scope=None):
+    return {
+        "outcome": "unit",
+        "steps": {},
+        "steps_by_scope": steps_by_scope or {},
+        "scope_stacks": {},
+        "builtins": calls,
+        "budget_used": 0,
+    }
+
+
+class WalkReconstructionTest(unittest.TestCase):
+    """Walk/decode reconstruction on hand-built trace dicts.
+
+    Pinned-model costs used below (see ``scripts/cost/costmodel.py``):
+    nullList (74433, 32), tailList (81663, 32), headList (83150, 32),
+    ifThenElse (76049, 1), unConstrData (24588, 32), fstPair
+    (141895, 32), sndPair (141992, 32); force/apply steps (16000, 100).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from cost.costmodel import CostModel  # noqa: E402
+        from cost import reuse  # noqa: E402
+
+        cls.model = CostModel()
+        cls.analyze = staticmethod(reuse.analyze_trace)
+
+    def test_redescent_with_branch_and_scope_steps(self) -> None:
+        calls = [
+            wcall("nullList", "w", spine=10, tail=11),
+            wcall("tailList", "w", spine=10, tail=11),
+            wcall("nullList", "u", spine=20, tail=21),
+            wcall("nullList", "v", spine=10, tail=11),
+            bcall("ifThenElse", "v"),
+        ]
+        steps = {
+            "w": {"force": 1},
+            "u": {"force": 1},
+            "v": {"force": 2, "apply": 1},
+        }
+        analysis = self.analyze(trace_of(calls, steps), self.model)
+        self.assertEqual(analysis["n_walks"], 3)
+        # The re-descent null plus its paired branch, costed exactly.
+        self.assertEqual(analysis["repeat_walk_cpu"], 74433 + 76049)
+        self.assertEqual(analysis["repeat_walk_mem"], 32 + 1)
+        # Scope v holds only the repeat visit: its force/apply belong.
+        self.assertEqual(analysis["repeat_scope_step_cpu"], 3 * 16000)
+        self.assertEqual(analysis["repeat_scope_step_mem"], 3 * 100)
+        self.assertTrue(analysis["scope_steps"]["v"]["repeat_scope"])
+        self.assertFalse(analysis["scope_steps"]["w"]["repeat_scope"])
+        self.assertFalse(analysis["scope_steps"]["u"]["repeat_scope"])
+        kinds = [c["kind"] for c in analysis["repeat_calls"]]
+        self.assertEqual(kinds, ["walk-repeat", "branch-repeat"])
+
+    def test_fresh_chain_terminal_is_not_repeat(self) -> None:
+        # Two distinct chains sharing only the terminal empty spine 8:
+        # every visit breaks new ground, so nothing is a repeat.
+        calls = [
+            wcall("nullList", "w", spine=10, tail=11),
+            wcall("tailList", "w", spine=10, tail=11),
+            wcall("nullList", "w", spine=11, tail=8),
+            wcall("tailList", "w", spine=11, tail=8),
+            wcall("nullList", "w", spine=8, tail=None),
+            wcall("nullList", "v", spine=20, tail=21),
+            wcall("tailList", "v", spine=20, tail=21),
+            wcall("nullList", "v", spine=21, tail=8),
+            wcall("tailList", "v", spine=21, tail=8),
+            wcall("nullList", "v", spine=8, tail=None),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["n_walks"], 2)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+        self.assertEqual(analysis["repeat_calls"], [])
+        self.assertEqual(
+            sorted(lst["head_spine"] for lst in analysis["lists"]),
+            [10, 20],
+        )
+
+    def test_repeated_decode_and_reprojection(self) -> None:
+        calls = [
+            wcall("unConstrData", "a", oid=5, h="h1"),
+            wcall("fstPair", "a", oid=7, h="p1"),
+            wcall("unConstrData", "b", oid=5, h="h1"),
+            wcall("fstPair", "b", oid=9, h="p1"),
+            wcall("sndPair", "b", oid=11, h="p2"),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        # The second decode of the same Data object, costed exactly.
+        self.assertEqual(analysis["n_repeated_decodes"], 1)
+        self.assertEqual(analysis["decode_repeat_cpu"], 24588)
+        self.assertEqual(analysis["decode_repeat_mem"], 32)
+        # The second first-projection of the same-valued pair.
+        self.assertEqual(analysis["reproject_cpu"], 141895)
+        self.assertEqual(analysis["reproject_mem"], 32)
+        self.assertEqual(len(analysis["reprojections"]), 1)
+        self.assertEqual(analysis["reprojections"][0]["n_oids"], 2)
+
+    def test_head_after_tail_joins_walk(self) -> None:
+        calls = [
+            wcall("nullList", "w", spine=10, tail=11),
+            wcall("tailList", "w", spine=10, tail=11),
+            wcall("headList", "w", spine=10, tail=11),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["n_walks"], 1)
+        self.assertEqual(analysis["walks"][0]["tails"], 1)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
