@@ -895,6 +895,60 @@ let args_avoid_params params args =
     (fun arg -> SSet.is_empty (SSet.inter (free_vars_cps arg) bound))
     args
 
+(** A free continuation name of a call-site argument is captured when
+    the argument is substituted into [cont_body] and a free occurrence
+    of [param] sits under a [TLetCont] binder naming that continuation:
+    the use is retargeted to the inner binding. Term and continuation
+    namespaces are apart — term binders never bind continuations — but
+    term-variable shadowing still decides which [param] occurrences are
+    free, and [TLetCont] scope is nonrecursive (its name binds only in
+    its rest, so the definition is walked without it and the rest with
+    it). [substitute] does not alpha-rename, so any such site is
+    reported. *)
+let arg_cont_captured_in_body param arg cont_body =
+  let fc = free_conts_cps arg in
+  if SSet.is_empty fc then false
+  else
+    let rec walk under shadowed = function
+      | TLocated (_, term) -> walk under shadowed term
+      | TVar y -> y = param && (not shadowed) && under
+      | TValue _ | TError _ -> false
+      | TLet (y, t1, t2) ->
+          walk under shadowed t1
+          || walk under (shadowed || y = param) t2
+      | TLetCont (h, params, defn, rest) ->
+          walk under (shadowed || List.mem param params) defn
+          || walk (under || SSet.mem h fc) shadowed rest
+      | TApp (f, args) -> (
+          match lambda_parts f args with
+          | Some (p, _, body) ->
+              p <> param && walk under shadowed body
+          | None ->
+              walk under shadowed f
+              || List.exists (walk under shadowed) args)
+      | TContApp (_, args) -> List.exists (walk under shadowed) args
+      | TPrimApp (_, args, _) -> List.exists (walk under shadowed) args
+      | TIf (c, tt, e) ->
+          walk under shadowed c || walk under shadowed tt
+          || walk under shadowed e
+      | TSelect (record, _) -> walk under shadowed record
+      | THalt tt -> walk under shadowed tt
+    in
+    walk false false cont_body
+
+(** Capture-safe iff no call-site argument's free continuation names can
+    be captured by a continuation binder in [cont_body] at a free
+    occurrence of the substituted parameter. This is the argumentward
+    dual of [cont_names_safe_at_use_site]: that guard covers the body
+    moving to the use site; this one covers the arguments moving into
+    the body. Sequential substitution needs no extra clause here:
+    [args_avoid_params] already keeps one argument's free variables
+    from naming another parameter. *)
+let args_conts_safe_in_body params args cont_body =
+  List.for_all2
+    (fun param arg -> not (arg_cont_captured_in_body param arg cont_body))
+    params args
+
 (** Capture-safe iff inlining the continuation [k]'s body (binding
     [params]) at its call site cannot capture a free variable of any
     call-site argument under a binder in [cont_body]. *)
@@ -905,6 +959,7 @@ let cont_inline_is_safe k params cont_body body =
       && List.for_all2
            (fun param arg -> substitution_is_safe param arg cont_body)
            params args
+      && args_conts_safe_in_body params args cont_body
       && body_vars_safe_at_use_site k params cont_body body
       && cont_names_safe_at_use_site k cont_body body
   | Some _ -> false  (* arity mismatch — leave the binding intact *)

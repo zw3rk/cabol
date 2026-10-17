@@ -440,6 +440,85 @@ let test_shrink_keeps_live_outer_continuation _ =
         (Cabol_backend.Eval_reference.is_unit_success outcome))
     [ Optimization_level.O1; O2; O3 ]
 
+(* Review probe F1-R2 (default-O3 lane round 2): the *argument*
+   substituted into the continuation body calls free continuation [h],
+   and the body binds a different same-named [h] at the substitution
+   site. Inlining [k] must be declined: the script rejects at every
+   level when applied to unit. *)
+let f1r2_arg_capture_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "h", [ "z" ], TError "outer rejects",
+      TLetCont
+        ( "k", [ "p" ],
+          TLetCont ("h", [ "q" ], THalt unit, TVar "p"),
+          TContApp ("k", [ TPrimApp (PChooseUnit, [ unit; unit ], "h") ]) ) )
+
+let test_shrink_2b_declines_argument_continuation_capture _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit f1r2_arg_capture_input
+      in
+      assert_bool
+        (Printf.sprintf "%s argument-capture probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* F1-R2 three-parameter variation: renamed continuations, same shape. *)
+let f1r2_arg_capture3_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "finish", [ "z" ], TError "outer rejects",
+      TLetCont
+        ( "dispatch", [ "p"; "other"; "third" ],
+          TLetCont ("finish", [ "q" ], THalt unit, TVar "p"),
+          TContApp
+            ( "dispatch",
+              [ TPrimApp (PChooseUnit, [ unit; unit ], "finish"); unit; unit ] ) ) )
+
+let test_shrink_2b_declines_argument_continuation_capture3 _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit f1r2_arg_capture3_input
+      in
+      assert_bool
+        (Printf.sprintf "%s argument-capture3 probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* F1-R2 lambda-argument variation: the argument is a function value
+   whose body invokes the free continuation [h]. *)
+let f1r2_arg_capture_lambda_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "h", [ "z" ], TError "outer rejects",
+      TLetCont
+        ( "k", [ "p" ],
+          TLetCont ("h", [ "q" ], THalt unit, TApp (TVar "p", [ unit ])),
+          TContApp
+            ( "k",
+              [ TApp
+                  ( TValue (VBuiltin "lambda"),
+                    [ TVar "ignored";
+                      TPrimApp (PChooseUnit, [ unit; unit ], "h") ] ) ] ) ) )
+
+let test_shrink_2b_declines_lambda_argument_continuation_capture _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit
+          f1r2_arg_capture_lambda_input
+      in
+      assert_bool
+        (Printf.sprintf "%s lambda-argument-capture probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
 let suite =
   "located CPS"
   >::: [
@@ -481,6 +560,12 @@ let suite =
          >:: test_shrink_2b_declines_cross_parameter_substitution;
          "shrink keeps live outer continuation under shadowing"
          >:: test_shrink_keeps_live_outer_continuation;
+         "shrink 2B declines argument continuation capture"
+         >:: test_shrink_2b_declines_argument_continuation_capture;
+         "shrink 2B declines argument continuation capture3"
+         >:: test_shrink_2b_declines_argument_continuation_capture3;
+         "shrink 2B declines lambda argument continuation capture"
+         >:: test_shrink_2b_declines_lambda_argument_continuation_capture;
        ]
 
 let () = run_test_tt_main suite
