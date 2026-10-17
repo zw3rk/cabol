@@ -19,7 +19,8 @@ let to_string = function
   | O2 -> "O2"
   | O3 -> "O3"
 
-let default = O1
+(* No -O and no --no-optimize. Ruling 6 (2026-10-14): O3 for every compiler. *)
+let default = O3
 
 (** Ordering, so callers can raise a level without ever lowering one. *)
 let rank = function O0 -> 0 | O1 -> 1 | O2 -> 2 | O3 -> 3

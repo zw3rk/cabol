@@ -2016,7 +2016,12 @@ let test_eval_unsupported_crypto _ =
     diagnostic names both levels and the artifact stamps the level
     actually used. Non-residual compiles respect the requested level. *)
 let test_be_opt_force_notice_and_stamp _ =
-  let out = Residual_c01.compile_c01 ~need:5 () in
+  (* The raise needs a sub-O3 config request; the default is now O3, so
+     pin O1. An explicit request would bypass the raise instead. *)
+  let out =
+    Residual_c01.compile_c01_with
+      ~optimization:Cabol_common.Optimization_level.O1 ~need:5 ()
+  in
   (match out.artifacts with
   | None -> assert_failure "BE-OPT-FORCE: residual compile"
   | Some arts ->

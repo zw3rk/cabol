@@ -131,10 +131,17 @@ let input_of ?(purpose = declared_purpose) (program : Cps_ast.program) :
     source_map_locs = None;
   }
 
-let compile_c01_with ?requested_optimization ?(redeemer_need = 0) ?(need = 5)
-    ?(purpose = declared_purpose) () : Compile.compile_outcome =
+let compile_c01_with ?requested_optimization ?optimization
+    ?(redeemer_need = 0) ?(need = 5) ?(purpose = declared_purpose) () :
+    Compile.compile_outcome =
   let program = residual_cps ~redeemer_need ~need ~purpose () in
-  Compile.compile_from_cps ?requested_optimization (config ()) (input_of ~purpose program)
+  let config =
+    match optimization with
+    | None -> config ()
+    | Some level -> { (config ()) with optimization = level }
+  in
+  Compile.compile_from_cps ?requested_optimization config
+    (input_of ~purpose program)
 
 let compile_c01 ?redeemer_need ?need ?purpose __p1 =
   compile_c01_with ?redeemer_need ?need ?purpose __p1

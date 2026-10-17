@@ -288,10 +288,12 @@ let test_full_value_and_order_preservation _ =
    | Error error -> assert_failure (M.string_of_error error))
 
 let test_artifacts_and_bounds _ =
+  (* Unfolded-builtin needles need the O1 output; O3 folds addInteger away. *)
   let checked = checked () in
   let input_fixture = fixture [ output (address (pubkey target)) 5 ] in
   let artifact =
-    match M.compile ~path:"examples/karda/fc01_fixture.karda" ~checked ~target
+    match M.compile_with ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~path:"examples/karda/fc01_fixture.karda" ~checked ~target
             input_fixture with
     | Ok artifact -> artifact
     | Error error -> assert_failure (M.string_of_error error)

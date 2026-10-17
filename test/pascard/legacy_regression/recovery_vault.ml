@@ -404,7 +404,7 @@ let build_fragment (plan : plan) =
                ~reject:"unknown recovery action"))
   | _ -> Error "FC05 fragment builder received a non-canonical typed plan"
 
-let compile ?output_file (plan : plan) =
+let compile ?requested_optimization ?output_file (plan : plan) =
   match Parse.parse_fc05_recovery ~filename:plan.path plan.source with
   | Error error -> Error (error_of_bridge error)
   | Ok typed ->
@@ -439,7 +439,7 @@ let compile ?output_file (plan : plan) =
           language_id = "pascard"; language_version = "0.4.0-fc05";
           residual_mode = Some Arts.Residual }
       in
-      let outcome = Compile.compile_from_cps config input in
+      let outcome = Compile.compile_from_cps ?requested_optimization config input in
       match outcome.artifacts with
       | None -> Error (String.concat "\n" (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
       | Some backend ->
@@ -452,16 +452,16 @@ let compile ?output_file (plan : plan) =
                   source_map_bytes = Option.value ~default:0 (Option.map String.length backend.source_map_v3);
                   fingerprint = backend.build_fingerprint } }
 
-let compile_source ?(path = "<canonical-recovery-vault>") specialization =
+let compile_source ?requested_optimization ?(path = "<canonical-recovery-vault>") specialization =
   let* plan = build ~path specialization in
-  compile plan
+  compile ?requested_optimization plan
 
-let compile_checked_source ?(path = "<canonical-recovery-vault>") source =
+let compile_checked_source ?requested_optimization ?(path = "<canonical-recovery-vault>") source =
   match Parse.parse_fc05_recovery ~filename:path source with
   | Error error -> Error (error_of_bridge error)
   | Ok typed ->
       let* plan = extract_typed path source typed in
-      compile plan
+      compile ?requested_optimization plan
 
 let evaluate_artifact (artifact : artifact) data =
   Cabol_backend.Eval_reference.evaluate_validator_with_data artifact.backend data

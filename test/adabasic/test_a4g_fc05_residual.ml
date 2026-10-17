@@ -5,6 +5,7 @@ module F = A.Basic_fc05_residual
 module U = Cabol_uplc.Uplc_ast
 module E = Cabol_backend.Eval_reference
 module R = Basic_eval
+module Opt = Cabol_common.Optimization_level
 
 let source = {|CONTRACT RecoveryVault
 TARGET Cardano.PlutusV3
@@ -462,15 +463,18 @@ let canonical_source_with suffix =
   let marker = "END CONTRACT" in
   Str.global_replace (Str.regexp_string marker) (suffix ^ "\n" ^ marker) source
 
+(* Ruling 25: evidence and source-map fidelity pins the O1 lowering. *)
 let compile_claim ?(minimum = 10) ?(deadline = 100) () =
-  match F.compile_claim_source ~filename:"recovery_vault_fc05.abas" ~source
+  match F.compile_claim_source_with ~requested_optimization:(Some Opt.O1)
+          ~filename:"recovery_vault_fc05.abas" ~source
           ~beneficiary:(Bytes.of_string "beneficiary")
           ~deadline:(Z.of_int deadline) ~minimum:(Z.of_int minimum) with
   | Ok value -> value
   | Error error -> assert_failure (F.error_to_string error)
 
 let compile_cancel () =
-  match F.compile_cancel_source ~filename:"recovery_vault_fc05.abas" ~source
+  match F.compile_cancel_source_with ~requested_optimization:(Some Opt.O1)
+          ~filename:"recovery_vault_fc05.abas" ~source
           ~custodian:(Bytes.of_string "custodian") with
   | Ok value -> value
   | Error error -> assert_failure (F.error_to_string error)

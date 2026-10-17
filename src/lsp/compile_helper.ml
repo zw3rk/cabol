@@ -7,10 +7,10 @@
     from the LSP request plumbing.
 
     NOT a perfect mirror of [Cabol.compile_command]: there's no
-    optimization level option here (we always run O1 because the
-    common LSP use case is "preview what the compiler would emit",
-    not "produce the smallest possible binary"), and we don't
-    re-run the full validator chain (the LSP already does that in
+    optimization level option here. The preview stays at O1 for
+    readability. It does not follow [Optimization_level.default]
+    (O3), so it is not "what cabol compile emits". The LSP does not
+    re-run the full validator chain (it already does that in
     [Diagnostics.analyze_document] on each change). *)
 
 open Cabol_common

@@ -53,6 +53,7 @@ let usage () =
   List.iter prerr_endline
     [ "Usage:";
       "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual] [--params SIDECAR.json] [-O LEVEL | --no-optimize]";
+      "  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0.";
       "  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all (ledger-context, fault-guards, purpose; --checked wins)";
       "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]";
       "  adabasic contract compile FILE.abas --validator NAME [policy flags] -o OUT.uplc [--emit-flat]";

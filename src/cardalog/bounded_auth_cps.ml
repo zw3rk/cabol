@@ -170,7 +170,7 @@ let compile_with ?requested_optimization plan =
       compile_internal ?requested_optimization ~output_file:context.output_file
         ~optimization:context.optimization ~validate:false plan
   | None ->
-      compile_internal ?requested_optimization ~optimization:Cabol_common.Optimization_level.O1
+      compile_internal ?requested_optimization ~optimization:Cabol_common.Optimization_level.default
         ~validate:true plan
 
 let compile __p1 =

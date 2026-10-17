@@ -4,6 +4,7 @@ module A = Cabol_adabasic
 module F = A.Basic_fc05_residual
 module E = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast
+module Opt = Cabol_common.Optimization_level
 
 let resolve_dependency path =
   let path = String.trim path in
@@ -170,6 +171,15 @@ let compile_claim () =
 
 let compile_cancel () =
   match F.compile_cancel_source ~filename:source_path ~source ~custodian with
+  | Ok compiled -> compiled
+  | Error error -> assert_failure (F.error_to_string error)
+
+(* Ruling 25: structural source-map fidelity pins the O1 lowering.
+   Library/CLI parity tests above stay on the O3 default. *)
+let compile_claim_o1 () =
+  match F.compile_claim_source_with ~requested_optimization:(Some Opt.O1)
+          ~filename:source_path ~source ~beneficiary
+          ~deadline:(Z.of_int 100) ~minimum:(Z.of_int 10) with
   | Ok compiled -> compiled
   | Error error -> assert_failure (F.error_to_string error)
 
@@ -481,8 +491,9 @@ let test_parallel_public_compile_contract ~label ~expected_stderr make_args =
         results)
 
 let test_parallel_canonical_compile_contract _ =
+  (* Ruling 25 (C16): successful compiles are silent. *)
   test_parallel_public_compile_contract ~label:"Claim"
-    ~expected_stderr:"CPS optimizations: 1 substitutions\n"
+    ~expected_stderr:""
     (fun output -> claim_args output ());
   test_parallel_public_compile_contract ~label:"Cancel"
     ~expected_stderr:""
@@ -587,7 +598,7 @@ let json_string_array text key =
       loop first []
 
 let test_map_is_exact_and_structural _ =
-  let compiled = compile_claim () in
+  let compiled = compile_claim_o1 () in
   let artifacts = bundle compiled () in
   let evidence = F.artifact_evidence compiled in
   match evidence.F.source_map, json_string_field artifacts.F.source_map "mappings",

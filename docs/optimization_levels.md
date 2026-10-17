@@ -10,8 +10,9 @@ cabol compile -O <level> input.cabol
 
 Where `<level>` can be:
 - `0` or `O0` - No optimizations
-- `1` or `O1` - Basic optimizations (default)
-- `2` or `O2` - Aggressive optimizations
+- `1` or `O1` - Basic optimizations
+- `2` or `O2` - Standard optimizations
+- `3` or `O3` - Aggressive optimizations (default)
 
 The `--no-optimize` flag is equivalent to `-O 0`.
 
@@ -38,7 +39,7 @@ Disables all optimizations. The output preserves the full structure from the CPS
   (con integer 0)])
 ```
 
-### -O1: Basic Optimizations (Default)
+### -O1: Basic Optimizations
 
 Applies conservative optimizations that are always safe:
 
@@ -110,7 +111,8 @@ Applies all available optimizations for maximum code reduction:
 
 - **-O0**: Largest code size, useful for debugging
 - **-O1**: Moderate reduction, good balance of optimization and debuggability
-- **-O2**: Maximum reduction, best for production deployment
+- **-O2**: Further reduction (beta reduction, constant folding)
+- **-O3**: The default. Smallest of the four levels
 
 ## Future Optimizations
 

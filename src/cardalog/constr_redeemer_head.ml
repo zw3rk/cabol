@@ -884,7 +884,7 @@ let config ~optimization =
   }
 
 let compile_with ?requested_optimization ?output_file
-    ?(optimization = Cabol_common.Optimization_level.O1) ~filename ~source
+    ?(optimization = Cabol_common.Optimization_level.default) ~filename ~source
     (program : Checked.program) : Backend.Compile.compile_outcome =
   let outcome_of ~span built =
     let program_term, source_map_locs = built in

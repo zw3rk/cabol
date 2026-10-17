@@ -333,7 +333,7 @@ let compile_cardano_program_public_with ?requested_optimization ~filename ~sourc
                 language_version = "0.0.0";
                 compiler_version = "cardalog-public-profile";
                 deterministic_seed = "cardalog-public-profile-v1";
-                optimization = Cabol_common.Optimization_level.O0;
+                optimization = Cabol_common.Optimization_level.default;
                 emit_source_map = true;
                 pretty = true;
                 validate_semantics = false;

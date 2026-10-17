@@ -192,7 +192,7 @@ let parse_args ?(raise_errors=false) () =
     ("--source-map-file", Arg.String (fun s -> source_map_file := Some s),
      "FILE Write source map to FILE");
     ("-O", Arg.String (fun s -> optimization_level := Some (Cabol_common.Optimization_level.of_string s)),
-     "LEVEL Set optimization level (0, 1, 2, 3)");
+     "LEVEL Set optimization level (0, 1, 2, 3; default 3)");
     ("--no-optimize", Arg.Set no_optimize,
      " Disable optimizations (same as -O0)");
     ("--compact", Arg.Set compact,

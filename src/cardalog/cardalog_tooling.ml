@@ -2446,7 +2446,7 @@ let public_typed_compile ~requested_optimization ~input_file ~source ~output_fil
       | Error error -> Error (checked_failure error)
       | Ok checked ->
           Cardalog_public_private.with_compile ~checked ~output_file
-            ~optimization:Cabol_common.Optimization_level.O0 (fun () ->
+            ~optimization:Cabol_common.Optimization_level.default (fun () ->
           match
             Bounded_auth_plan.build_structured ~filename:input_file source
           with
@@ -2507,11 +2507,11 @@ let public_narrowing_compile ~requested_optimization ~input_file ~source ~output
                 try
                   Ok
                     (Cardalog_public_private.with_compile ~checked ~output_file
-                       ~optimization:Cabol_common.Optimization_level.O0
+                       ~optimization:Cabol_common.Optimization_level.default
                        (fun () ->
                          Cardalog_public_private.with_output ~syntax
                            ~source_file:input_file ~source ~output_file
-                           ~optimization:Cabol_common.Optimization_level.O0
+                           ~optimization:Cabol_common.Optimization_level.default
                            (fun () -> Residual_sc_narrowing.compile_with ?requested_optimization program)))
                 with Invalid_argument message -> Error message
               in
@@ -2611,14 +2611,22 @@ let compile_public_structured ~input_file ~output_file =
   compile_public_structured_with ~requested_optimization:None ~input_file ~output_file
 
 let run_plan args =
-  match parse_flagship_args args with
-  | Error message -> report_error message
-  | Ok (input_file, flagship) ->
-      (match compile_canonical_file ~input_file flagship with
-       | Error message -> report_error message
-       | Ok (Compiled_fc01 (plan, compiled)) -> run_fc01 ~input_file plan compiled
-       | Ok (Compiled_fc03 (plan, compiled)) -> run_fc03 ~input_file plan compiled
-       | Ok (Compiled_fc05 (plan, compiled)) -> run_fc05 ~input_file plan compiled)
+  (* Ruling 25: plan accepts the shared -O LEVEL / --no-optimize spelling
+     so map-fidelity checks can request O1; the default is unchanged. *)
+  match Cabol_backend.Backend_config.extract_optimization_flags
+          ~value_options:[ "--flagship" ] args with
+  | Error (code, message) ->
+      prerr_endline ("cardalog plan: " ^ message);
+      code
+  | Ok (requested_optimization, rest) -> (
+      match parse_flagship_args rest with
+      | Error message -> report_error message
+      | Ok (input_file, flagship) ->
+          (match compile_canonical_file ?requested_optimization ~input_file flagship with
+           | Error message -> report_error message
+           | Ok (Compiled_fc01 (plan, compiled)) -> run_fc01 ~input_file plan compiled
+           | Ok (Compiled_fc03 (plan, compiled)) -> run_fc03 ~input_file plan compiled
+           | Ok (Compiled_fc05 (plan, compiled)) -> run_fc05 ~input_file plan compiled))
 
 module For_test = struct
   type decoded = Cabol_backend.Source_map_v3.decoded

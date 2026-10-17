@@ -9,6 +9,7 @@
 open OUnit2
 
 module Pascard = Cabol_pascard.Pascard
+module Opt = Cabol_common.Optimization_level
 module Ast = Pascard.Ast
 module Parse = Pascard_legacy_regression.Parse
 module Pretty = Pascard.Pretty
@@ -1165,9 +1166,11 @@ let assert_map_pins ~msg ~path ~uplc_text ~source map_text =
         ~col_end:66 ~token:"deadline" ~source decoded datum_deadline_site
 
 let test_source_map_v3_library_and_cli _ =
+  (* Ruling 25: site-mapping fidelity pins the O1 lowering. *)
   with_temp_source ~prefix:"ox_e10_map_" valid_bounded_vesting (fun path ->
       let uplc = path ^ ".uplc" in
-      let out = Pascard.compile_file ~output_file:uplc path in
+      let out = Pascard.compile_file_with ~requested_optimization:Opt.O1
+          ~output_file:uplc path in
       match out.artifacts with
       | None -> assert_failure "map compile failed"
       | Some arts -> (
@@ -1185,7 +1188,7 @@ let test_source_map_v3_library_and_cli _ =
           let err_p = Filename.temp_file "ox_e10_cmp_err" ".txt" in
           let status =
             Sys.command
-              (Printf.sprintf "%s compile %s -o %s --source-map >%s 2>%s"
+              (Printf.sprintf "%s compile %s -o %s --source-map -O 1 >%s 2>%s"
                  (Filename.quote cli_path) (Filename.quote path)
                  (Filename.quote uplc) (Filename.quote out_p)
                  (Filename.quote err_p))
@@ -1943,7 +1946,8 @@ let test_b2_site_namespace_cross_category _ =
   assert_bool "check clean" (not (Diag.has_error diags));
   with_temp_source ~prefix:"ox_e10_site_" source (fun path ->
       let uplc = path ^ ".uplc" in
-      let out = Pascard.compile_file ~output_file:uplc path in
+      let out = Pascard.compile_file_with ~requested_optimization:Opt.O1
+          ~output_file:uplc path in
       (match out.artifacts with
       | None ->
           let msg =

@@ -291,6 +291,285 @@ let test_unlocated_source_map_skeleton_is_byte_identical _ =
       | _ -> assert_failure "emit_source_map=true must retain the map skeleton")
     [ Optimization_level.O0; O1; O2; O3 ]
 
+(* Shrink rules 2A/2B match continuations by name. A nested same-named
+   [TLetCont] shadows the outer one: uses inside belong to the inner
+   binding and must not be counted, found, or rewritten as the outer's.
+   The FC03 fixture residual nests two same-named list builders; O3
+   inlined across the shadow boundary and flipped a reject to accept. *)
+let shadow_2b_input =
+  TLetCont
+    ( "k",
+      [ "p" ],
+      THalt (TVar "p"),
+      TLetCont ("k", [ "q" ], TError "inner", TContApp ("k", [ TValue (VInt 7) ])) )
+
+let test_shrink_single_use_inline_respects_cont_shadowing _ =
+  let expected = TLetCont ("k", [ "p" ], THalt (TVar "p"), TError "inner") in
+  assert_equal ~msg:"shadowed uses must not inline the outer body"
+    ~printer:Cps_pp.term_to_string expected
+    (Optimize.shrink_fixpoint shadow_2b_input)
+
+let shadow_2a_input =
+  TLetCont
+    ( "k",
+      [ "x" ],
+      TVar "x",
+      TLetCont ("k", [ "q" ], TError "inner", TContApp ("k", [ TValue (VInt 7) ])) )
+
+let test_shrink_identity_elim_respects_cont_shadowing _ =
+  (* The outer identity is dropped (its only apparent use is the shadowed
+     inner one); the inner jump then correctly inlines the inner body,
+     whose wrapper is dropped in turn. *)
+  let expected = TError "inner" in
+  assert_equal ~msg:"shadowed uses must not substitute the outer identity"
+    ~printer:Cps_pp.term_to_string expected
+    (Optimize.shrink_fixpoint shadow_2a_input)
+
+(* A [TContApp]/[TPrimApp] in [TLet] RHS position jumps and never binds
+   the variable; the let body is unreachable. Rule 2D must decline to
+   drop or duplicate it. *)
+let test_shrink_dead_let_keeps_unreachable_rest_after_cont_jump _ =
+  let input =
+    TLet ("x", TContApp ("k", [ TValue (VInt 1) ]), THalt (TValue (VInt 2)))
+  in
+  assert_equal ~msg:"unreachable rest after a jump must be kept"
+    ~printer:Cps_pp.term_to_string input (Optimize.shrink_fixpoint input)
+
+let test_shrink_dead_let_keeps_unreachable_rest_after_prim_jump _ =
+  let input =
+    TLet
+      ( "x",
+        TPrimApp (PAdd, [ TValue (VInt 1); TValue (VInt 2) ], "k"),
+        THalt (TValue (VInt 3)) )
+  in
+  assert_equal ~msg:"unreachable rest after a primop jump must be kept"
+    ~printer:Cps_pp.term_to_string input (Optimize.shrink_fixpoint input)
+
+(* Inlining moves the continuation body to the use site. A free variable
+   of the body must not be captured by a binder enclosing the use site:
+   here [y] is [1] outside but [2] at the use site, so the inline must
+   wait until the shadowing binding is gone. *)
+let test_shrink_inline_declines_body_capture_at_use_site _ =
+  let input =
+    TLet
+      ( "y",
+        TValue (VInt 1),
+        TLetCont
+          ( "k",
+            [ "p" ],
+            THalt (TVar "y"),
+            TLet ("y", TValue (VInt 2), TContApp ("k", [ TValue (VInt 7) ])) ) )
+  in
+  assert_equal ~msg:"inlined body must not capture outer y at use site"
+    ~printer:Cps_pp.term_to_string (THalt (TValue (VInt 1)))
+    (Optimize.shrink_fixpoint input)
+
+(* Review probe F1 (default-O3 lane round 1): the moved continuation body
+   calls free continuation [h], and the use site sits under a different
+   same-named [h]. Inlining [k] must be declined: the script rejects at
+   every level. *)
+let continuation_capture_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "h", [ "z" ], TError "outer rejects",
+      TLetCont
+        ( "k", [ "p" ], TPrimApp (PChooseUnit, [ unit; unit ], "h"),
+          TLetCont ("h", [ "q" ], THalt unit, TContApp ("k", [ unit ])) ) )
+
+let eval_applied level arg body =
+  let arts = compile level false body in
+  Cabol_backend.Eval_reference.run_applied arts.uplc_program [ arg ]
+
+let test_shrink_2b_declines_continuation_capture _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit continuation_capture_input
+      in
+      assert_bool
+        (Printf.sprintf "%s continuation-capture probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Review probe F2 (default-O3 lane round 1): sequential parameter
+   substitution rewrites one argument with another parameter
+   ([x := ctx] then [ctx := false] flips the caller's true condition to
+   false). The call must be declined: the script rejects at every level
+   when applied to true. *)
+let cross_parameter_input =
+  TLetCont
+    ( "k",
+      [ "x"; "ctx" ],
+      TIf (TVar "x", TError "true rejects", THalt (TValue VUnit)),
+      TContApp ("k", [ TVar "ctx"; TValue (VBool false) ]) )
+
+let test_shrink_2b_declines_cross_parameter_substitution _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level (Cabol_uplc.Uplc_ast.Bool true) cross_parameter_input
+      in
+      assert_bool
+        (Printf.sprintf "%s cross-parameter probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Review probe F3 (default-O3 lane round 1): lowering is nonrecursive, so
+   the inner same-named continuation's definition still calls the outer
+   [k]. Dropping the outer identity orphans that call ([BE-CPS-WF]).
+   The script must compile and accept at every level. *)
+let nonrecursive_shadow_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "k", [ "x" ], TVar "x",
+      TLetCont
+        ( "k", [ "q" ], TPrimApp (PChooseUnit, [ unit; unit ], "k"),
+          TContApp ("k", [ unit ]) ) )
+
+let test_shrink_keeps_live_outer_continuation _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit nonrecursive_shadow_input
+      in
+      assert_bool
+        (Printf.sprintf "%s nonrecursive-shadow probe must accept"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_unit_success outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Review probe F1-R2 (default-O3 lane round 2): the *argument*
+   substituted into the continuation body calls free continuation [h],
+   and the body binds a different same-named [h] at the substitution
+   site. Inlining [k] must be declined: the script rejects at every
+   level when applied to unit. *)
+let f1r2_arg_capture_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "h", [ "z" ], TError "outer rejects",
+      TLetCont
+        ( "k", [ "p" ],
+          TLetCont ("h", [ "q" ], THalt unit, TVar "p"),
+          TContApp ("k", [ TPrimApp (PChooseUnit, [ unit; unit ], "h") ]) ) )
+
+let test_shrink_2b_declines_argument_continuation_capture _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit f1r2_arg_capture_input
+      in
+      assert_bool
+        (Printf.sprintf "%s argument-capture probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* F1-R2 three-parameter variation: renamed continuations, same shape. *)
+let f1r2_arg_capture3_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "finish", [ "z" ], TError "outer rejects",
+      TLetCont
+        ( "dispatch", [ "p"; "other"; "third" ],
+          TLetCont ("finish", [ "q" ], THalt unit, TVar "p"),
+          TContApp
+            ( "dispatch",
+              [ TPrimApp (PChooseUnit, [ unit; unit ], "finish"); unit; unit ] ) ) )
+
+let test_shrink_2b_declines_argument_continuation_capture3 _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit f1r2_arg_capture3_input
+      in
+      assert_bool
+        (Printf.sprintf "%s argument-capture3 probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* F1-R2 lambda-argument variation: the argument is a function value
+   whose body invokes the free continuation [h]. *)
+let f1r2_arg_capture_lambda_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "h", [ "z" ], TError "outer rejects",
+      TLetCont
+        ( "k", [ "p" ],
+          TLetCont ("h", [ "q" ], THalt unit, TApp (TVar "p", [ unit ])),
+          TContApp
+            ( "k",
+              [ TApp
+                  ( TValue (VBuiltin "lambda"),
+                    [ TVar "ignored";
+                      TPrimApp (PChooseUnit, [ unit; unit ], "h") ] ) ] ) ) )
+
+let test_shrink_2b_declines_lambda_argument_continuation_capture _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit
+          f1r2_arg_capture_lambda_input
+      in
+      assert_bool
+        (Printf.sprintf "%s lambda-argument-capture probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Review probe F3-R2 (default-O3 lane round 2): a primitive use of
+   the outer [k] sits in a [TApp] function child. The continuation-use
+   counters must visit that child, like the find/path/rewrite helpers,
+   or rule 2A drops the live outer identity ([BE-CODEGEN] unbound [k]).
+   The script must compile and accept at every level when applied to
+   unit. *)
+let f3r2_head_prim_input =
+  let unit = TValue VUnit in
+  let thunk = TApp (TValue (VBuiltin "lambda"), [ TVar "ignored"; unit ]) in
+  TLetCont
+    ( "k", [ "x" ], TVar "x",
+      TApp (TPrimApp (PChooseUnit, [ unit; thunk ], "k"), [ unit ]) )
+
+let test_shrink_counts_continuation_use_in_app_function _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit f3r2_head_prim_input
+      in
+      assert_bool
+        (Printf.sprintf "%s head-prim probe must accept"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_unit_success outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* F3-R2 shadow variation: the [TApp] function child is a same-named
+   inner definition whose primitive use refers to the outer [k]. *)
+let f3r2_head_prim_shadow_input =
+  let unit = TValue VUnit in
+  let thunk = TApp (TValue (VBuiltin "lambda"), [ TVar "ignored"; unit ]) in
+  TLetCont
+    ( "k", [ "x" ], TVar "x",
+      TApp
+        ( TLetCont
+            ( "k", [ "q" ], TPrimApp (PChooseUnit, [ unit; thunk ], "k"),
+              TContApp ("k", [ unit ]) ),
+          [ unit ] ) )
+
+let test_shrink_counts_continuation_use_in_shadowed_app_function _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit
+          f3r2_head_prim_shadow_input
+      in
+      assert_bool
+        (Printf.sprintf "%s head-prim-shadow probe must accept"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_unit_success outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
 let suite =
   "located CPS"
   >::: [
@@ -316,6 +595,32 @@ let suite =
          >:: test_raw_and_located_compile_identically_at_all_levels;
          "empty source-map skeleton remains byte-identical"
          >:: test_unlocated_source_map_skeleton_is_byte_identical;
+         "shrink 2B respects continuation shadowing"
+         >:: test_shrink_single_use_inline_respects_cont_shadowing;
+         "shrink 2A respects continuation shadowing"
+         >:: test_shrink_identity_elim_respects_cont_shadowing;
+         "shrink 2D keeps unreachable rest after cont jump"
+         >:: test_shrink_dead_let_keeps_unreachable_rest_after_cont_jump;
+         "shrink 2D keeps unreachable rest after prim jump"
+         >:: test_shrink_dead_let_keeps_unreachable_rest_after_prim_jump;
+         "shrink 2B declines body capture at use site"
+         >:: test_shrink_inline_declines_body_capture_at_use_site;
+         "shrink 2B declines continuation capture at use site"
+         >:: test_shrink_2b_declines_continuation_capture;
+         "shrink 2B declines cross-parameter substitution"
+         >:: test_shrink_2b_declines_cross_parameter_substitution;
+         "shrink keeps live outer continuation under shadowing"
+         >:: test_shrink_keeps_live_outer_continuation;
+         "shrink 2B declines argument continuation capture"
+         >:: test_shrink_2b_declines_argument_continuation_capture;
+         "shrink 2B declines argument continuation capture3"
+         >:: test_shrink_2b_declines_argument_continuation_capture3;
+         "shrink 2B declines lambda argument continuation capture"
+         >:: test_shrink_2b_declines_lambda_argument_continuation_capture;
+         "shrink counts continuation use in TApp function"
+         >:: test_shrink_counts_continuation_use_in_app_function;
+         "shrink counts continuation use in shadowed TApp function"
+         >:: test_shrink_counts_continuation_use_in_shadowed_app_function;
        ]
 
 let () = run_test_tt_main suite

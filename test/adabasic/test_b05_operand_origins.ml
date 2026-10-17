@@ -106,7 +106,9 @@ let test_context_repeated_source_operand _ =
       "    REQUIRE TRANSACTION_SIGNED_BY(owner)";
       "    REQUIRE TRANSACTION_SIGNED_BY( owner)";
       "    ACCEPT"; "  END WITH"; "END WITH"; "END VALIDATOR"; "END CONTRACT" ] in
-  let result = Cabol_adabasic.Adabasic_canonical_cli.compile_source_for_output
+  (* Ruling 25: repeated-operand fidelity pins the O1 lowering. *)
+  let result = Cabol_adabasic.Adabasic_canonical_cli.compile_source_for_output_with
+      ~requested_optimization:Opt.O1
       ~output_file:"out.uplc" ~filename source in
   let artifact = match result.Compile.artifacts with
     | Some artifact -> artifact

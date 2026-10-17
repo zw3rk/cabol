@@ -2203,10 +2203,13 @@ let test_w13_mint_payout_missing_key _ =
     text-length, not ledger-era units. Shared builder → group/join/matrix
     residuals inherit the same growth shape. *)
 let test_residual_cost_size_grows _ =
+  (* Growth shape needs the non-folding O1 output; O3 folds N=1/N=2 equal. *)
+  let o1 = Cabol_common.Optimization_level.O1 in
   let uplc_len amounts =
     let out =
-      AC.compile_bulk_sum_residual ~name:"Karda-cost-probe" ~amounts
-        ~threshold:1 ~reject_message:"cost probe" ()
+      AC.compile_bulk_sum_residual_with ~requested_optimization:o1
+        ~name:"Karda-cost-probe" ~amounts ~threshold:1
+        ~reject_message:"cost probe" ()
     in
     match out.artifacts with
     | None -> assert_failure "cost probe: expected artifacts"
@@ -2237,8 +2240,9 @@ let test_residual_cost_size_grows _ =
       (delta <= 40)
   in
   let join_out =
-    AC.compile_join_sum_residual ~name:"Karda-cost-join" ~amounts:[ 4; 2 ]
-      ~threshold:1 ~reject_message:"cost join" ()
+    AC.compile_join_sum_residual_with ~requested_optimization:o1
+      ~name:"Karda-cost-join" ~amounts:[ 4; 2 ] ~threshold:1
+      ~reject_message:"cost join" ()
   in
   let join_len =
     match join_out.artifacts with
@@ -2247,8 +2251,9 @@ let test_residual_cost_size_grows _ =
   in
   near_n2 ~label:"join" join_len;
   let group_out =
-    AC.compile_group_sum_residual ~name:"Karda-cost-group" ~key:"A"
-      ~amounts:[ 1; 2 ] ~threshold:1 ~reject_message:"cost group" ()
+    AC.compile_group_sum_residual_with ~requested_optimization:o1
+      ~name:"Karda-cost-group" ~key:"A" ~amounts:[ 1; 2 ] ~threshold:1
+      ~reject_message:"cost group" ()
   in
   let group_len =
     match group_out.artifacts with
@@ -2257,8 +2262,9 @@ let test_residual_cost_size_grows _ =
   in
   near_n2 ~label:"group" group_len;
   let matrix_out =
-    AC.compile_matrix_row_sum_residual ~name:"Karda-cost-matrix"
-      ~amounts:[ 3; 7 ] ~threshold:1 ~reject_message:"cost matrix" ()
+    AC.compile_matrix_row_sum_residual_with ~requested_optimization:o1
+      ~name:"Karda-cost-matrix" ~amounts:[ 3; 7 ] ~threshold:1
+      ~reject_message:"cost matrix" ()
   in
   let matrix_len =
     match matrix_out.artifacts with

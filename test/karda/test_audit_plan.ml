@@ -3,6 +3,7 @@ open Cabol_karda
 
 module A = Audit_plan
 module E = Flagship_envelope
+module Opt = Cabol_common.Optimization_level
 module Arts = Cabol_backend.Backend_artifacts
 module Eval = Cabol_backend.Eval_reference
 module F01 = Fc01_residual
@@ -86,9 +87,11 @@ let build01 () =
     { F01.outputs = [ output target01 5 ]; datum_amount = Z.of_int 5;
       datum_deadline = Z.of_int 10; validity_from = Z.of_int 10 }
   in
+  (* Ruling 25: audit-plan fidelity pins the O1 lowering. *)
   let artifact =
     require_ok "FC01 compile"
-      (F01.compile ~path:"examples/karda/k5-fc01.karda" ~checked
+      (F01.compile_with ~requested_optimization:Opt.O1
+         ~path:"examples/karda/k5-fc01.karda" ~checked
          ~target:target01 fixture)
   in
   let backend =
@@ -107,7 +110,8 @@ let build01 () =
 let build03 () =
   let compiled =
     require_ok "FC03 compile_artifact"
-      (F03.compile_artifact ~path:"examples/karda/k5-fc03.karda"
+      (F03.compile_artifact_with ~requested_optimization:Opt.O1
+         ~path:"examples/karda/k5-fc03.karda"
          ~guard_id:"k5-fc03-signers" ~maximum:(Z.of_int 3)
          ~signers:[ "alice"; "bob" ] source_fc03)
   in
@@ -122,7 +126,8 @@ let build03 () =
 let build03_distinct () =
   let compiled =
     require_ok "distinct FC03 compile_artifact"
-      (F03.compile_artifact ~path:"examples/karda/k5-fc03-distinct.karda"
+      (F03.compile_artifact_with ~requested_optimization:Opt.O1
+         ~path:"examples/karda/k5-fc03-distinct.karda"
          ~guard_id:"k5-fc03-distinct-signers" ~maximum:(Z.of_int 3)
          ~signers:[ "alice" ] source_fc03_distinct)
   in
@@ -155,7 +160,8 @@ let build05 () =
   in
   let artifact =
     require_ok "FC05 compile"
-      (F05.compile ~path:"examples/karda/k5-fc05.karda" ~checked fixture)
+      (F05.compile_with ~requested_optimization:Opt.O1
+         ~path:"examples/karda/k5-fc05.karda" ~checked fixture)
   in
   let backend =
     match (F05.outcome artifact).artifacts with
@@ -394,7 +400,8 @@ let test_fc05_duplicate_signer_multiplicity _ctx =
   in
   let artifact =
     require_ok "FC05 duplicate compile"
-      (F05.compile ~path:"examples/karda/k5-fc05-duplicate.karda" ~checked fixture)
+      (F05.compile_with ~requested_optimization:Opt.O1
+         ~path:"examples/karda/k5-fc05-duplicate.karda" ~checked fixture)
   in
   let backend =
     match (F05.outcome artifact).artifacts with

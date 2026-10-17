@@ -49,6 +49,7 @@ let usage () =
     \  pascard cost FILE.pascard\n\
     \  pascard version\n\
     \  pascard help\n\
+    \  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0.\n\
     \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
     \  check classes (ledger-context, fault-guards, purpose); --checked wins"
 

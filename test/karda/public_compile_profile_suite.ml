@@ -903,12 +903,16 @@ let test_source_mutation_changes_public_artifact _ =
          Baseline e2241b335902d7b91d7570996646ca8c ->
          cbeb170d74077c1af9da14da877cd2d0. Mutant
          06ca45892ec2d17f111111b52d43f7ba ->
-         279b99595824fcad9b5f5d029086a83e. *)
+         279b99595824fcad9b5f5d029086a83e.
+         Default O3, 2026-10-15: baseline cbeb170d74077c1af9da14da877cd2d0 ->
+         eddc7d3f7fbeb1794d06dec2c6a70ab7. Mutant
+         279b99595824fcad9b5f5d029086a83e ->
+         58faeda1d5b82d62f0406fc7c32304ed. *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "cbeb170d74077c1af9da14da877cd2d0"
+        ~printer:(fun s -> s) "eddc7d3f7fbeb1794d06dec2c6a70ab7"
         (read baseline.fingerprint);
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "279b99595824fcad9b5f5d029086a83e"
+        ~printer:(fun s -> s) "58faeda1d5b82d62f0406fc7c32304ed"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =

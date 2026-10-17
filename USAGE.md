@@ -44,11 +44,11 @@ cabol compile --source-map --pretty contract.cabol
 cabol compile --no-optimize contract.cabol
 ```
 
-### Optimization level on the other four languages
-`pascard`, `adabasic`, `karda` and `cardalog` take the same two options on
-`compile` as `cabol`: `-O LEVEL` (0, 1, 2, 3) and `--no-optimize` (same as
-`-O0`). Without them every route keeps its own level (O1 on the locked
-routes), so output is unchanged.
+### Optimization level
+`cabol`, `pascard`, `adabasic`, `karda` and `cardalog` compile at O3 when
+neither `-O` nor `--no-optimize` is given. `-O LEVEL` (0, 1, 2, 3) and
+`--no-optimize` (same as `-O0`) are unchanged. The four languages take those
+two options on `compile`, as `cabol` does.
 ```bash
 pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
 adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]
@@ -63,7 +63,8 @@ It is passed down as an argument of the compile call, never as ambient state.
 An explicit level is honoured exactly: it also replaces the backend's
 `BE-OPT-FORCE` raise of map-less residual artifacts to O3. The source map is
 always regenerated from the optimized term, so it describes the emitted UPLC
-at every level (as in CABOL), with fewer named entries at O2/O3. The options
+at every level (as in CABOL), with fewer named entries at O2/O3. For full
+source maps, compile with `-O1`. The options
 are recognised only where the command's own grammar expects a flag: a file or
 an output named `-O` or `--no-optimize` (`--source -O`, `-o -O`) keeps its
 old meaning, and nothing after `--` is read. Exit statuses are CABOL's, on
@@ -71,8 +72,16 @@ every compile route including the public profile: an invalid level is refused
 (`Invalid optimization level: 9 (valid: 0-3)`, exit 1) and a missing level
 exits 2 (`option '-O' needs an argument.`), both with the tool name in front.
 If pascard, adabasic or karda finish at a level other than the one requested,
-they say so on stderr ("was not applied"). `check`, `eval`, `cost` and `plan`
-take no level.
+they say so on stderr ("was not applied"). `check`, `eval` and `cost` take
+no level. The flagship evidence routes take the same `-O LEVEL` /
+`--no-optimize` spelling: cardalog `plan --flagship ...` and karda `plan` /
+`audit-normalize --flagship ...` (other `plan` forms take no level).
+O3 compiles are slower than O1 (about 8x total compiler time on the example
+corpus, excluding CU-229; worst cases CU-132 32.3 s -> 490.4 s and CU-181
+3.6 s -> 47.5 s) while the emitted code is cheaper on-chain; the latency is
+tracked as a follow-up item in lode/DEBT.md. Successful default/O3 compiles
+omit optimizer statistics: no statistics note is printed (diagnostics still
+go to stderr as before).
 
 ## Run-time check classes
 
@@ -461,7 +470,7 @@ Options:
   --stdout                 Output to stdout
   --source-map             Generate source map file
   --source-map-file FILE   Write source map to FILE
-  -O LEVEL                 Set optimization level (0, 1, 2, 3)
+  -O LEVEL                 Set optimization level (0, 1, 2, 3; default 3)
   --no-optimize            Disable optimizations (same as -O0)
   --compact                Use compact output format (no indentation)
   --pretty                 Multi-line UPLC with indentation (works with --source-map)

@@ -32,9 +32,13 @@ val compile_c01 :
   unit ->
   Compile.compile_outcome
 
-(** [compile_c01] with an explicit optimization request for this call. *)
+(** [compile_c01] with an explicit optimization request for this call.
+    [requested_optimization] selects the level and bypasses the
+    [BE-OPT-FORCE] raise; [optimization] only changes the config request
+    level, so the force rule still applies. *)
 val compile_c01_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?optimization:Cabol_common.Optimization_level.t ->
   ?redeemer_need:int ->
   ?need:int ->
   ?purpose:Cabol_kernel.Script_context.purpose ->

@@ -1813,8 +1813,8 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
         | Some context -> context.optimization
         | None when residual_mode = Arts.Residual ->
             Option.value (Cardalog_public_private.unmapped_optimization ())
-              ~default:Cabol_common.Optimization_level.O1
-        | None -> Cabol_common.Optimization_level.O1);
+              ~default:Cabol_common.Optimization_level.default
+        | None -> Cabol_common.Optimization_level.default);
       pretty = true;
       emit_source_map = Option.is_some source_map_locs;
       residual_mode = Some residual_mode }

@@ -5,6 +5,7 @@ module U = Cabol_uplc.Uplc_ast
 module E = Cabol_backend.Eval_reference
 module F = Cabol_kernel.Sc_fixture
 module Tooling = Cardalog_tooling
+module Opt = Cabol_common.Optimization_level
 
 let project_root =
   let rec loop directory =
@@ -159,7 +160,7 @@ let fc05_context ~redeemer_int ~signatories ~outputs ~lower =
        { tx_id = "tx"; out_index = 0; redeemer_int; deadline_posix_ms = lower;
          lovelace_have = 0; lovelace_need = 0; datum_beneficiary = "ben" })
 
-let direct_artifact flagship =
+let direct_artifact_with ?requested_optimization flagship =
   match flagship with
   | "fc01" ->
       let plan =
@@ -168,7 +169,7 @@ let direct_artifact flagship =
         | Error error -> assert_failure (Fc01_live_plan.format_error error)
       in
       let compiled =
-        match Fc01_live_cps.compile plan with
+        match Fc01_live_cps.compile_with ?requested_optimization plan with
         | Ok compiled -> compiled
         | Error error -> assert_failure (Fc01_live_cps.format_error error)
       in
@@ -184,7 +185,7 @@ let direct_artifact flagship =
         | Error error -> assert_failure (Fc03_live_plan.format_error error)
       in
       let compiled =
-        match Fc03_live_cps.compile plan with
+        match Fc03_live_cps.compile_with ?requested_optimization plan with
         | Ok compiled -> compiled
         | Error error -> assert_failure (Fc03_live_cps.format_error error)
       in
@@ -200,7 +201,7 @@ let direct_artifact flagship =
         | Error error -> assert_failure (Fc05_dispatch_plan.format_error error)
       in
       let compiled =
-        match Fc05_dispatch_cps.compile plan with
+        match Fc05_dispatch_cps.compile_with ?requested_optimization plan with
         | Ok compiled -> compiled
         | Error error -> assert_failure (Fc05_dispatch_cps.format_error error)
       in
@@ -210,6 +211,8 @@ let direct_artifact flagship =
         evaluate = (fun data -> E.is_unit_success (Fc05_dispatch_cps.evaluate compiled data));
         pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
   | _ -> assert_failure "unknown direct flagship"
+
+let direct_artifact flagship = direct_artifact_with flagship
 
 let direct_contexts = function
   | "fc01" ->
@@ -452,9 +455,10 @@ let test_representative_evidence _ =
     assert_source_map_counts json ~mapped:131 ~retained:128;
     assert_unavailable_reason json
   in
-  with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));
-  with_file ".clog" fc03 (fun path -> check_fc03 (json_root (run ["plan"; path; "--flagship"; "fc03"])));
-  with_file ".clog" fc05 (fun path -> check_fc05 (json_root (run ["plan"; path; "--flagship"; "fc05"])))
+  (* Ruling 25: evidence-count fidelity pins the O1 lowering. *)
+  with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"; "-O"; "1"])));
+  with_file ".clog" fc03 (fun path -> check_fc03 (json_root (run ["plan"; path; "--flagship"; "fc03"; "-O"; "1"])));
+  with_file ".clog" fc05 (fun path -> check_fc05 (json_root (run ["plan"; path; "--flagship"; "fc05"; "-O"; "1"])))
 
 let test_canonical_routes context =
   test_canonical_route fc01 "fc01" "fc01_vested" context;
@@ -1057,7 +1061,9 @@ let spawn_parallel_domains jobs =
            let domain =
              Domain.spawn (fun () ->
                try
-                 match Cardalog_tooling.compile_flagship
+                 (* Ruling 25: parallel-determinism fidelity pins O1. *)
+                 match Cardalog_tooling.compile_flagship_with
+                         ~requested_optimization:Opt.O1
                          ~input_file:case.path
                          (match case.flagship with
                           | "fc01" -> Cardalog_tooling.Fc01
@@ -1110,13 +1116,14 @@ let test_public_flagship_parallel_determinism _ =
       | "fc05" -> Cardalog_tooling.Fc05
       | _ -> assert_failure "unknown flagship"
     in
-    match Cardalog_tooling.compile_flagship ~input_file:path selected with
+    match Cardalog_tooling.compile_flagship_with
+            ~requested_optimization:Opt.O1 ~input_file:path selected with
     | Ok artifact -> artifact
     | Error message -> assert_failure (flagship ^ " public compile failed: " ^ message)
   in
   with_parallel_sources (fun fc01_path fc03_path fc05_path ->
     let make_case flagship path =
-      let direct = direct_artifact flagship in
+      let direct = direct_artifact_with ~requested_optimization:Opt.O1 flagship in
       let sequential = compile_public flagship path in
       assert_equal direct.uplc sequential.uplc_text;
       let sequential_map = decode_public_source_map flagship ~input_file:path sequential.source_map in
