@@ -1119,25 +1119,77 @@ def cap_timeout(configured: int, deadline: float | None) -> float:
     return min(configured, remaining)
 
 
-# The specifically justified transient failure: the first build in a
-# fresh tree can fail when dune resolves a private-module alias before
-# its artifact exists, and go green on retry with no source change.
-# Observed as: Error: The module "Cabol_pascard.Product_compile" is an
-# alias for module "Cabol_pascard__Product_compile", which is missing
-TRANSIENT_BUILD_FLAKE = ("is an alias for module", "which is missing")
+# The specifically justified transient failures: a build in a fresh or
+# reused slot tree can fail on a dune ordering race over the wrapped
+# PasCard library, and a second build of the same tree can go green.
+# Each entry is the complete diagnostic form (an error message joined
+# with its indented continuation lines); only its path and module
+# fields vary. Observed as:
+#   Error: The module "Cabol_pascard.Product_compile" is an alias for
+#   module "Cabol_pascard__Product_compile", which is missing
+#   Error: Files "src/pascard/.pascard_main.eobjs/native/
+#   dune__exe__Pascard_main.cmx" and "src/pascard/cabol_pascard.cmxa"
+#   make inconsistent assumptions over interface
+#   "Cabol_pascard__Product_compile"
+# (the second discarded the cardalog-decode-reuse experiment of the
+# first loop run, 2026-10-17).
+TRANSIENT_BUILD_FLAKES = (
+    re.compile(
+        r'Error: The module "[\w.]+" is an alias for module "\w+", '
+        r"which is missing"
+    ),
+    re.compile(
+        r'Error: Files "[^"\s]+\.cm[a-z]{1,2}" and "[^"\s]+\.cm[a-z]{1,2}" '
+        r'make inconsistent assumptions over interface "\w+"'
+    ),
+)
+# Any diagnostic header, at any indentation, after normalisation. An
+# indented header never continues a message: it refuses the retry.
+_DIAGNOSTIC_HEADER = re.compile(
+    r"\s*(?:Error\b|Fatal error\b|Warning\b|Hint\b|Alert\b)"
+)
+# A compiler location line, the only other text a flake tail may hold.
+_BUILD_LOCATION = re.compile(
+    r'File "[^"]*", line \d+(?:, characters \d+-\d+)?:'
+)
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
 def transient_flake_only(tail: str) -> bool:
-    """Whether the tail shows only the transient ordering flake."""
-    if not all(marker in tail for marker in TRANSIENT_BUILD_FLAKE):
+    """Whether the tail is made only of known transient flake diagnostics.
+
+    The tail is normalised (ANSI colour and carriage returns removed) and
+    read line by line. A line starting ``Error: `` at column zero opens a
+    message; indented lines continue it, unless they start with any
+    diagnostic header (then the retry is refused). Path fields hold no
+    whitespace, so a wrapped path cannot absorb another line. Every
+    message must be entirely one known diagnostic form, and every other
+    non-empty line must be a compiler location line. Anything else
+    (another error, a promoted warning, a hint, unindented text) refuses
+    the retry, as does a tail with no message: the rule fails closed.
+    """
+    text = _ANSI_ESCAPE.sub("", tail).replace("\r", "")
+    messages: list[list[str]] = []
+    current: list[str] | None = None
+    for line in text.splitlines():
+        if not line.strip():
+            current = None
+        elif line.startswith("Error: "):
+            current = [line.strip()]
+            messages.append(current)
+        elif _DIAGNOSTIC_HEADER.match(line):
+            return False
+        elif current is not None and line[:1].isspace():
+            current.append(line.strip())
+        elif _BUILD_LOCATION.fullmatch(line.strip()) and not line[:1].isspace():
+            current = None
+        else:
+            return False
+    if not messages:
         return False
-    remaining = [
-        line
-        for line in tail.splitlines()
-        if "is an alias for module" not in line
-    ]
-    return not any(
-        re.match(r"(Error|Fatal error):", line) for line in remaining
+    return all(
+        any(flake.fullmatch(" ".join(parts)) for flake in TRANSIENT_BUILD_FLAKES)
+        for parts in messages
     )
 
 
@@ -1211,9 +1263,10 @@ def build_slot(
     ``PATH``. Both retry snapshots are capped by the same allowance and
     their cost counts against it: the remaining allowance is recomputed
     after each snapshot, and neither attempt starts with no time left.
-    A failed build is retried once: the first build in a fresh tree can
-    fail on a dune private-module ordering flake and go green on retry
-    with no source change. A timeout is not retried.
+    A failed build is retried once when its tail holds only known dune
+    ordering flake diagnostics (``TRANSIENT_BUILD_FLAKES``) and the
+    tracked tree is unchanged: such a build can go green on retry with
+    no source change. A timeout is not retried.
     """
     tenv = _snapshot_env(env)
     start = time.monotonic()
@@ -1258,7 +1311,7 @@ def build_slot(
                 "returncode": first["returncode"],
                 "timeout": False,
                 "attempts": attempts,
-                "tail": f"{first['tail']}\nnot retried: no transient ordering flake",
+                "tail": f"{first['tail']}\nnot retried: not only a known transient ordering flake",
             }
         after = _snapshot_or_exhausted(slot, build_deadline)
         if isinstance(after, dict):

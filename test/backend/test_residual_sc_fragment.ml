@@ -5687,6 +5687,257 @@ let test_decoded_datum_bound_vesting _ =
   assert_equal arts.uplc_text second_arts.uplc_text;
   assert_equal arts.build_fingerprint second_arts.build_fingerprint
 
+(** Shared-datum wrapper regressions (cost review round 1, F2/F3).
+
+    Both new helpers must reserve callback term names before allocating
+    their temporaries ([bind_downstream_name] for the deliberately exposed
+    field-list binder, [fresh] for everything else) and must retain the
+    callback's evidence and generated names through [finish]. Each trio
+    plants a callback leaf whose free name equals an outer temporary, a
+    leaf that shadows an outer temporary (both must fail with the
+    duplicate-name diagnostic), and the intended field binding (which must
+    succeed with its nested field, redeemer and business-leg sites retained
+    in the source map — the old dummy-downstream wiring dropped them). *)
+
+let shared_outer_role = "datum_scope_maybe_pair"
+
+let expect_duplicate label = function
+  | Error error -> assert_equal ~msg:label "A4G-E-DUPLICATE-NAME" (F.error_code error)
+  | Ok _ -> assert_failure (label ^ ": wrapper captured a callback name")
+
+let test_shared_checked_free_leaf_collision _ =
+  let sc = scope () in
+  let outer = site "shared-checked-free" 700 in
+  let trap = generated_name "shared-checked-free" shared_outer_role 0 in
+  let leaf_site = site "shared-checked-free-leaf" 701 in
+  let body _datum =
+    F.leaf_term ~scope:sc ~context_var:"ctx" ~site:leaf_site
+      ~term:(C.TVar trap)
+  in
+  expect_duplicate "checked free leaf"
+    (F.with_spending_datum_checked ~scope:sc ~context_var:"ctx" ~constr_tag:0
+       ~constr_arity:2 ~site:outer ~reject:"shared checked trap" ~body)
+
+let test_shared_checked_shadowed_leaf_collision _ =
+  let sc = scope () in
+  let outer = site "shared-checked-shadowed" 702 in
+  let trap = generated_name "shared-checked-shadowed" shared_outer_role 0 in
+  let leaf_site = site "shared-checked-shadowed-leaf" 703 in
+  let sp = Cps_builder.synthetic_span () in
+  let body _datum =
+    F.leaf_term ~scope:sc ~context_var:"ctx" ~site:leaf_site
+      ~term:
+        (Cps_builder.let_ sp trap (Cps_builder.unit sp)
+           (Cps_builder.var sp trap))
+  in
+  expect_duplicate "checked shadowed leaf"
+    (F.with_spending_datum_checked ~scope:sc ~context_var:"ctx" ~constr_tag:0
+       ~constr_arity:2 ~site:outer ~reject:"shared checked trap" ~body)
+
+let vesting_body sc ~field_beneficiary ~field_deadline ~redeemer_site
+    ~validity_site ~equal_site ~signer_site ~done_site datum =
+  let done_f = get (F.unit_success ~scope:sc ~site:done_site) in
+  F.with_datum_field_in_decoded ~datum ~index:0 ~element:F.Datum_bytes
+    ~site:field_beneficiary ~reject:"beneficiary is unreadable"
+    ~body:(fun beneficiary ->
+      F.with_datum_field_in_decoded ~datum ~index:1 ~element:F.Datum_int
+        ~site:field_deadline ~reject:"deadline is unreadable"
+        ~body:(fun deadline ->
+          F.with_redeemer_field ~purpose:F.Guard_spending ~scope:sc
+            ~context_var:"ctx" ~index:0 ~element:F.Datum_bytes
+            ~site:redeemer_site ~reject:"preimage is unreadable"
+            ~body:(fun preimage ->
+              let compared =
+                get
+                  (F.bound_bytes_equal ~scope:sc ~context_var:"ctx"
+                     ~left_var:beneficiary ~right:(`Bound preimage)
+                     ~site:equal_site
+                     ~reject:"redeemer does not name beneficiary"
+                     ~success:done_f)
+              in
+              let timed =
+                get
+                  (F.validity_starts_at_or_after_bound ~scope:sc
+                     ~context_var:"ctx" ~deadline_var:deadline
+                     ~site:validity_site ~reject:"before datum deadline"
+                     ~success:compared)
+              in
+              F.signer_present_bound ~scope:sc ~context_var:"ctx"
+                ~pkh_var:beneficiary ~site:signer_site
+                ~reject:"beneficiary did not sign" ~success:timed)))
+
+let assert_nested_sites label (locs : Backend_input.source_map_locs) names =
+  List.iter
+    (fun name ->
+      assert_bool (label ^ " nested site survives source map: " ^ name)
+        (List.mem_assoc name locs.loc_map))
+    names
+
+let index_of name names =
+  let rec loop index = function
+    | [] -> assert_failure ("generated name is absent: " ^ name)
+    | candidate :: _ when String.equal candidate name -> index
+    | _ :: rest -> loop (index + 1) rest
+  in
+  loop 0 names
+
+let test_shared_checked_binding_and_evidence _ =
+  let sc = scope () in
+  let outer_name = "shared-checked-evidence" in
+  let outer = site outer_name 710 in
+  let field_beneficiary = site "shared-checked-beneficiary" 711 in
+  let field_deadline = site "shared-checked-deadline" 712 in
+  let redeemer_site = site "shared-checked-redeemer" 713 in
+  let validity_site = site "shared-checked-validity" 714 in
+  let equal_site = site "shared-checked-equal" 715 in
+  let signer_site = site "shared-checked-signer" 716 in
+  let done_site = site "shared-checked-done" 717 in
+  let fragment =
+    get
+      (F.with_spending_datum_checked ~scope:sc ~context_var:"ctx"
+         ~constr_tag:0 ~constr_arity:2 ~site:outer
+         ~reject:"shared datum has the wrong shape"
+         ~body:
+           (vesting_body sc ~field_beneficiary ~field_deadline ~redeemer_site
+              ~validity_site ~equal_site ~signer_site ~done_site))
+  in
+  let locs = assert_evidence_invariant fragment in
+  assert_nested_sites "checked" locs
+    [ outer_name; "shared-checked-beneficiary"; "shared-checked-deadline";
+      "shared-checked-redeemer"; "shared-checked-validity";
+      "shared-checked-equal"; "shared-checked-signer"; "shared-checked-done" ];
+  (* Outer evidence precedes callback evidence: the shared field-list
+     binder is allocated before any callback-introduced use name. *)
+  let raw_fields = generated_name outer_name "datum_scope_datum_fields" 0 in
+  let field_binder =
+    generated_name "shared-checked-beneficiary" "datum_field_value" 0
+  in
+  assert_bool "outer evidence precedes callback evidence"
+    (index_of raw_fields locs.use_site_names
+    < index_of field_binder locs.use_site_names);
+  let arts, _ = assert_artifacts fragment "shared-checked-evidence.uplc" in
+  let ctx ~beneficiary ~deadline ~lower ~signatories ~redeemer =
+    fc0506_context
+      ~redeemer:(data_constr 0 [ data_b redeemer ])
+      ~datum:(data_constr 0 [ data_b beneficiary; data_i deadline ])
+      ~outputs:[] ~signatories ~lower
+  in
+  assert_success_eval arts
+    (ctx ~beneficiary:"ben" ~deadline:100 ~lower:100 ~signatories:[ "ben" ]
+       ~redeemer:"ben");
+  assert_failure_eval arts
+    (ctx ~beneficiary:"ben" ~deadline:100 ~lower:100 ~signatories:[]
+       ~redeemer:"ben");
+  assert_failure_eval arts
+    (ctx ~beneficiary:"ben" ~deadline:100 ~lower:100 ~signatories:[ "ben" ]
+       ~redeemer:"mallory");
+  assert_failure_eval arts
+    (ctx ~beneficiary:"ben" ~deadline:101 ~lower:100 ~signatories:[ "ben" ]
+       ~redeemer:"ben");
+  let good =
+    ctx ~beneficiary:"ben" ~deadline:100 ~lower:100 ~signatories:[ "ben" ]
+      ~redeemer:"ben"
+  in
+  let tx_ref = data_constr 0 [ data_b "tx"; data_i 0 ] in
+  let spending_with maybe_datum =
+    with_script_info
+      (data_constr P.ScriptInfo.spending_tag [ tx_ref; maybe_datum ])
+      good
+  in
+  assert_failure_eval arts
+    (spending_with (data_constr P.Maybe.nothing_tag []));
+  assert_failure_eval arts
+    (spending_with
+       (data_constr P.Maybe.just_tag
+          [ data_constr 7 [ data_b "ben"; data_i 100 ] ]))
+
+let test_shared_unchecked_free_leaf_collision _ =
+  let sc = scope () in
+  let outer = site "shared-unchecked-free" 720 in
+  let trap = generated_name "shared-unchecked-free" shared_outer_role 0 in
+  let leaf_site = site "shared-unchecked-free-leaf" 721 in
+  let body _datum =
+    F.leaf_term ~scope:sc ~context_var:"ctx" ~site:leaf_site
+      ~term:(C.TVar trap)
+  in
+  expect_duplicate "unchecked free leaf"
+    (F.with_spending_datum_unchecked ~scope:sc ~context_var:"ctx" ~arity:2
+       ~site:outer ~reject:"shared unchecked trap" ~body)
+
+let test_shared_unchecked_shadowed_leaf_collision _ =
+  let sc = scope () in
+  let outer = site "shared-unchecked-shadowed" 722 in
+  let trap = generated_name "shared-unchecked-shadowed" shared_outer_role 0 in
+  let leaf_site = site "shared-unchecked-shadowed-leaf" 723 in
+  let sp = Cps_builder.synthetic_span () in
+  let body _datum =
+    F.leaf_term ~scope:sc ~context_var:"ctx" ~site:leaf_site
+      ~term:
+        (Cps_builder.let_ sp trap (Cps_builder.unit sp)
+           (Cps_builder.var sp trap))
+  in
+  expect_duplicate "unchecked shadowed leaf"
+    (F.with_spending_datum_unchecked ~scope:sc ~context_var:"ctx" ~arity:2
+       ~site:outer ~reject:"shared unchecked trap" ~body)
+
+let test_shared_unchecked_binding_and_evidence _ =
+  let sc = scope () in
+  let outer_name = "shared-unchecked-evidence" in
+  let outer = site outer_name 730 in
+  let field_beneficiary = site "shared-unchecked-beneficiary" 731 in
+  let field_deadline = site "shared-unchecked-deadline" 732 in
+  let redeemer_site = site "shared-unchecked-redeemer" 733 in
+  let validity_site = site "shared-unchecked-validity" 734 in
+  let equal_site = site "shared-unchecked-equal" 735 in
+  let signer_site = site "shared-unchecked-signer" 736 in
+  let done_site = site "shared-unchecked-done" 737 in
+  let fragment =
+    get
+      (F.with_spending_datum_unchecked ~scope:sc ~context_var:"ctx" ~arity:2
+         ~site:outer ~reject:"shared datum is unreadable"
+         ~body:
+           (vesting_body sc ~field_beneficiary ~field_deadline ~redeemer_site
+              ~validity_site ~equal_site ~signer_site ~done_site))
+  in
+  let locs = assert_evidence_invariant fragment in
+  assert_nested_sites "unchecked" locs
+    [ outer_name; "shared-unchecked-beneficiary"; "shared-unchecked-deadline";
+      "shared-unchecked-redeemer"; "shared-unchecked-validity";
+      "shared-unchecked-equal"; "shared-unchecked-signer";
+      "shared-unchecked-done" ];
+  let raw_fields = generated_name outer_name "datum_scope_datum_fields" 0 in
+  let field_binder =
+    generated_name "shared-unchecked-beneficiary" "datum_field_value" 0
+  in
+  assert_bool "outer evidence precedes callback evidence"
+    (index_of raw_fields locs.use_site_names
+    < index_of field_binder locs.use_site_names);
+  let arts, _ = assert_artifacts fragment "shared-unchecked-evidence.uplc" in
+  let ctx ~beneficiary ~deadline ~lower ~signatories ~redeemer =
+    fc0506_context
+      ~redeemer:(data_constr 0 [ data_b redeemer ])
+      ~datum:(data_constr 0 [ data_b beneficiary; data_i deadline ])
+      ~outputs:[] ~signatories ~lower
+  in
+  assert_success_eval arts
+    (ctx ~beneficiary:"ben" ~deadline:100 ~lower:100 ~signatories:[ "ben" ]
+       ~redeemer:"ben");
+  assert_failure_eval arts
+    (ctx ~beneficiary:"ben" ~deadline:100 ~lower:100 ~signatories:[ "ben" ]
+       ~redeemer:"mallory");
+  let good =
+    ctx ~beneficiary:"ben" ~deadline:100 ~lower:100 ~signatories:[ "ben" ]
+      ~redeemer:"ben"
+  in
+  let tx_ref = data_constr 0 [ data_b "tx"; data_i 0 ] in
+  let spending_with maybe_datum =
+    with_script_info
+      (data_constr P.ScriptInfo.spending_tag [ tx_ref; maybe_datum ])
+      good
+  in
+  assert_failure_eval arts
+    (spending_with (data_constr P.Maybe.nothing_tag []))
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -5809,6 +6060,18 @@ let suite =
          "decoded datum scope validates its declaration"
          >:: test_decoded_datum_scope_validation;
          "decoded context composes datum-bound policy operands"
-         >:: test_decoded_datum_bound_vesting ]
+         >:: test_decoded_datum_bound_vesting;
+         "shared checked wrapper rejects a free callback name"
+         >:: test_shared_checked_free_leaf_collision;
+         "shared checked wrapper rejects a shadowed callback name"
+         >:: test_shared_checked_shadowed_leaf_collision;
+         "shared checked wrapper keeps bindings and evidence"
+         >:: test_shared_checked_binding_and_evidence;
+         "shared unchecked wrapper rejects a free callback name"
+         >:: test_shared_unchecked_free_leaf_collision;
+         "shared unchecked wrapper rejects a shadowed callback name"
+         >:: test_shared_unchecked_shadowed_leaf_collision;
+         "shared unchecked wrapper keeps bindings and evidence"
+         >:: test_shared_unchecked_binding_and_evidence ]
 
 let () = run_test_tt_main suite
