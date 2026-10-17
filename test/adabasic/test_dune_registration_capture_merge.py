@@ -8,7 +8,9 @@ see test_dune_registration_inventory.py).
 Later registrations (LATER_REGISTRATIONS) were added by lanes after the
 capture without updating this guard, so its exact-union check failed in
 `make test`. They were captured from fdc86a5dd:test/adabasic/dune on
-2026-10-15; a new registration must be added there too.
+2026-10-15 (the guard-flags lane added test_check_policy and
+test_guard_flags_eval on 2026-10-17); a new registration must be added
+there too.
 """
 
 from collections import Counter
@@ -106,6 +108,8 @@ LATER_REGISTRATIONS = {
     'a312404dc2232e1da2480e3e316c8ffafa691b25efe89d9314a569097ed51cb9': 'test name test_optflag_cli',
     '2d2e3eea7612547214231e9798d054fc48ed2e73561e936cfd75f98b09c813b7': 'test name test_request_forwarding',
     '0b5241cbcec5ac698e846277e4618469cb6246a887a72739f3363d96bae42b7e': 'test name test_eq_total_decode',
+    '14ca5583c4b76f40cadc0953465d0e139d2fb24e4a19c6e24ca65cf6e887828b': 'test name test_check_policy',
+    '89123173f0a9871735b092ffd5c5926dba20d49a841cbb8fbbf8f16b4e8cb921': 'test name test_guard_flags_eval',
 }
 
 
@@ -152,8 +156,8 @@ class CaptureMergeTest(unittest.TestCase):
     def test_complete_union_is_accepted(self):
         self.assertEqual(capture_merge_errors(self.source), [])
         self.assertEqual(len(EXPECTED), 76)
-        self.assertEqual(len(LATER_REGISTRATIONS), 17)
-        self.assertEqual(len(stanzas(self.source)), 95)
+        self.assertEqual(len(LATER_REGISTRATIONS), 19)
+        self.assertEqual(len(stanzas(self.source)), 97)
 
     def test_omitted_ia_is_rejected(self):
         source = render(s for s in stanzas(self.source) if s != IA_STANZA)
