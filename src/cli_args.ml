@@ -31,6 +31,7 @@ type compile_options = {
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
+  check_cli : Cabol_common.Check_policy.cli;
 }
 
 type batch_options = {
@@ -85,6 +86,7 @@ type blueprint_options = {
   optimization_level : Cabol_common.Optimization_level.t;
   copy_dirs : string list;
   verbose : bool;
+  check_cli : Cabol_common.Check_policy.cli;
 }
 
 type cip171_options = {
@@ -139,6 +141,7 @@ let parse_args ?(raise_errors=false) () =
   let blaster_dir = ref None in
   let blaster_prep_fuel = ref 10000 in
   let blaster_solver_timeout = ref 10 in
+  let check_cli = ref Cabol_common.Check_policy.empty_cli in
   let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
   let midnight_managed_reference_root = ref None in
   let midnight_summary_json = ref false in
@@ -236,6 +239,16 @@ let parse_args ?(raise_errors=false) () =
          raise (Arg.Bad "--blaster-solver-timeout must be a positive integer");
        blaster_solver_timeout := n),
      "N Timeout seconds passed to generated blaster tactics (default: 10)");
+    ("--unchecked", Arg.String (fun s ->
+       match Cabol_common.Check_policy.add_unchecked !check_cli s with
+       | Ok cli -> check_cli := cli
+       | Error message -> raise (Arg.Bad message)),
+     "CLASS[,CLASS...] Turn run-time check classes off (ledger-context, fault-guards, purpose)");
+    ("--checked", Arg.String (fun s ->
+       match Cabol_common.Check_policy.add_checked !check_cli s with
+       | Ok cli -> check_cli := cli
+       | Error message -> raise (Arg.Bad message)),
+     "CLASS|all Turn run-time check classes back on; beats --unchecked and the source");
     ("--midnight-backend", Arg.String (fun s ->
        midnight_backend := midnight_backend_of_string s),
      "MODE Midnight backend: direct-zkir (default), compact-managed-zkir, or experimental-direct-handoff; official-direct-zkir is a deprecated alias");
@@ -353,6 +366,10 @@ let parse_args ?(raise_errors=false) () =
     failwith
       "--params is only valid with the compile command (script parameters \
        are applied at compile time from the deployment sidecar)";
+  if cmd <> "compile" && cmd <> "blueprint"
+     && Cabol_common.Check_policy.cli_requested !check_cli then
+    failwith
+      "--unchecked/--checked are only valid with the compile and blueprint commands";
   
   if !input_file = "" && cmd <> "batch" && cmd <> "watch" then
     failwith "No input file specified";
@@ -391,6 +408,7 @@ let parse_args ?(raise_errors=false) () =
            | None, false -> Cabol_common.Optimization_level.default);
         copy_dirs = List.rev !copy_dirs;
         verbose = !verbose;
+        check_cli = !check_cli;
       } in
       Blueprint opts
   | "cip171" | "manifest" ->
@@ -439,6 +457,7 @@ let parse_args ?(raise_errors=false) () =
         blaster_dir = !blaster_dir;
         blaster_prep_fuel = !blaster_prep_fuel;
         blaster_solver_timeout = !blaster_solver_timeout;
+        check_cli = !check_cli;
       } in
       Compile opts
   | "replay" ->

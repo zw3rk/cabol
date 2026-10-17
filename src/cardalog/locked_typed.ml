@@ -103,4 +103,7 @@ type program = {
   bounds : (string * int) list;
   imports : string list;
   missing_imports : (string * Syntax.span) list;
+  (* `:- unchecked(class).` directives, in source order. The first
+     directive for a class is the warning location. *)
+  unchecked : (Cabol_common.Check_policy.klass * Syntax.span) list;
 }

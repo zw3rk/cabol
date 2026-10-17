@@ -703,7 +703,11 @@ let hex_encode value =
     value;
   Bytes.to_string result
 
-let write_authorize_request request (artifacts : F3.output_artifacts) =
+let published_map check_policy map =
+  Cabol_common.Check_policy.annotate_json map check_policy
+
+let write_authorize_request ?(check_policy = Cabol_common.Check_policy.all_on)
+    request (artifacts : F3.output_artifacts) =
   let output = output_path request in
   let stem = Filename.chop_suffix output ".uplc" in
   let files =
@@ -712,7 +716,7 @@ let write_authorize_request request (artifacts : F3.output_artifacts) =
       { Install.path = stem ^ ".compact.uplc";
         contents = Bytes.of_string artifacts.F3.compact_uplc };
       { Install.path = output ^ ".map";
-        contents = Bytes.of_string artifacts.F3.source_map } ]
+        contents = Bytes.of_string (published_map check_policy artifacts.F3.source_map) } ]
   in
   let files =
     match artifacts.F3.flat, artifacts.F3.double_cbor_hex with
@@ -726,7 +730,8 @@ let write_authorize_request request (artifacts : F3.output_artifacts) =
   if files = [] then Error "flat artifact pair is incomplete"
   else install_contract_files files
 
-let write_request request artifacts =
+let write_request ?(check_policy = Cabol_common.Check_policy.all_on) request
+    artifacts =
   let output = output_path request in
   let stem = Filename.chop_suffix output ".uplc" in
   let files =
@@ -735,7 +740,7 @@ let write_request request artifacts =
       { Install.path = stem ^ ".compact.uplc";
         contents = Bytes.of_string artifacts.F.compact_uplc };
       { Install.path = output ^ ".map";
-        contents = Bytes.of_string artifacts.F.source_map } ]
+        contents = Bytes.of_string (published_map check_policy artifacts.F.source_map) } ]
   in
   let files =
     match artifacts.F.flat, artifacts.F.double_cbor_hex with
@@ -749,7 +754,8 @@ let write_request request artifacts =
   if files = [] then Error "flat artifact pair is incomplete"
   else install_contract_files files
 
-let write_vesting_request request (artifacts : F1.output_artifacts) =
+let write_vesting_request ?(check_policy = Cabol_common.Check_policy.all_on)
+    request (artifacts : F1.output_artifacts) =
   let output = output_path request in
   let stem = Filename.chop_suffix output ".uplc" in
   let files =
@@ -758,7 +764,7 @@ let write_vesting_request request (artifacts : F1.output_artifacts) =
       { Install.path = stem ^ ".compact.uplc";
         contents = Bytes.of_string artifacts.F1.compact_uplc };
       { Install.path = output ^ ".map";
-        contents = Bytes.of_string artifacts.F1.source_map } ]
+        contents = Bytes.of_string (published_map check_policy artifacts.F1.source_map) } ]
   in
   let files =
     match artifacts.F1.flat, artifacts.F1.double_cbor_hex with
@@ -1357,7 +1363,8 @@ let cost_prepared = function
         ~cost_memory:"unavailable" ~cost_reason:"source-named validator";
       0
 
-let write_source_request request (artifacts : Arts.t) =
+let write_source_request ?(check_policy = Cabol_common.Check_policy.all_on)
+    request (artifacts : Arts.t) =
   if request.emit_flat then
     Error "source-named compile-contract does not emit flat artifacts"
   else
@@ -1367,6 +1374,7 @@ let write_source_request request (artifacts : Arts.t) =
            without a source map is a typed refusal — nothing is written. *)
         Error "compiled artifact carries no source map; nothing written"
     | Some map ->
+        let map = published_map check_policy map in
         let output = output_path request in
         let stem = Filename.chop_suffix output ".uplc" in
         let compact =
@@ -1403,8 +1411,17 @@ let summary_source request validator (artifacts : Arts.t) =
     (size_string artifacts.Arts.uplc_text) (size_string compact)
     map_size artifacts.Arts.build_fingerprint output
 
-let run_with ?requested_optimization ?(operation = Compile) args =
-  if operation = Format then run_format args
+let run_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ?(operation = Compile)
+    args =
+  if operation = Compile || Cabol_common.Check_policy.any_off check_policy then
+    Cabol_common.Check_policy.report check_policy;
+  if Cabol_common.Check_policy.any_off check_policy then (
+    (match Cabol_common.Check_policy.refusal ~route:"contract" check_policy with
+     | Some message -> prerr_endline ("error: " ^ message)
+     | None -> ());
+    1)
+  else if operation = Format then run_format args
   else if operation = Explain then run_explain ?requested_optimization args
   else match parse_args operation args with
   | Error message -> prerr_endline message; 1
@@ -1420,28 +1437,28 @@ let run_with ?requested_optimization ?(operation = Compile) args =
                 | Eval, prepared -> eval_prepared prepared
                 | Cost, prepared -> cost_prepared prepared
                 | Compile, Prepared_authorize (request, _, artifacts) ->
-                    (match write_authorize_request request artifacts with
+                    (match write_authorize_request ~check_policy request artifacts with
                      | Error message ->
                          prerr_endline
                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
                          1
                      | Ok () -> summary_authorize request artifacts; 0)
                 | Compile, Prepared_vesting (request, _, artifacts) ->
-                    (match write_vesting_request request artifacts with
+                    (match write_vesting_request ~check_policy request artifacts with
                      | Error message ->
                          prerr_endline
                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
                          1
                      | Ok () -> summary_vesting request artifacts; 0)
                 | Compile, Prepared_legacy (request, _, artifacts) ->
-                    (match write_request request artifacts with
+                    (match write_request ~check_policy request artifacts with
                      | Error message ->
                          prerr_endline
                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
                          1
                      | Ok () -> summary request artifacts; 0)
                 | Compile, Prepared_source (request, validator, artifacts, _) ->
-                    (match write_source_request request artifacts with
+                    (match write_source_request ~check_policy request artifacts with
                      | Error message ->
                          prerr_endline
                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);

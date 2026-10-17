@@ -284,7 +284,12 @@ let baseline_interfaces =
        additions, md5 of the installed
        _build/install/default/lib/cabol/cardalog/cardalog_tooling.mli,
        which equals the source src/cardalog/cardalog_tooling.mli. *)
-    ("cardalog_tooling.mli", "004173c45e46254a448e437555faecf9");
+    (* Guard-flags 2026-10-13 lane: the check-policy entry points;
+       fix round 1 F8: compile_options gains the blueprint path
+       ([--blueprint FILE]). Additive only; digest re-pinned through this
+       test's own pipeline (request-variant strip + the three approved
+       removals, md5 of the remaining baseline text). *)
+    ("cardalog_tooling.mli", "a3fb19f034426c7f141dc6661bcfc0b9");
     (* Gap-closure 2026-10-03 lanes V-L + R-L merged: digests re-pinned
        for the merged interfaces (V-L's relations, R-L's constr_redeemer_head).
        I-L merged: cardano_relations.mli re-pinned for the own-script identity
@@ -372,8 +377,15 @@ let baseline_interfaces =
        Explicit-purpose staging merge (2026-10-13): re-pinned again, by
        the same rule, for the interface that holds both the CLG-28
        declared_params field and the EP-F1 additions
-       (library_fingerprint, check_program_typed). *)
-    ("locked_surface.mli", "0fb65315c3d07fabab1f6d374e531052");
+       (library_fingerprint, check_program_typed).
+       Guard-flags 2026-10-13 lane: re-pinned for the additive
+       unchecked_directives / scan_unchecked vals. Assertion strength
+       unchanged (the same exact-digest pin). Digest derived through
+       this test's own pipeline: fresh `dune build @install`, md5 of
+       the installed
+       _build/install/default/lib/cabol/cardalog/locked_surface.mli,
+       which equals the source src/cardalog/locked_surface.mli. *)
+    ("locked_surface.mli", "7c477a851f705502e6a95f3591086da0");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
     ("planner.mli", "64a8510f95065ab6733214a56bb8c84b");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");

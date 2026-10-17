@@ -298,7 +298,7 @@ read for reference only):
 ## 7. REGISTER PROPOSAL
 
 Verbatim, ready to paste. Amendment to the ABA-20 table row, then a new
-rule continuing the numbering (ABA-25).
+rule continuing the numbering (ABA-46).
 
 ---
 
@@ -307,9 +307,9 @@ LD-A3 names it but fixes no spelling | Gap until spelled"):
 
 | Construct | Status | Required action |
 |---|---|---|
-| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-25); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-25 |
+| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-46); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-46 |
 
-**ABA-25 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
+**ABA-46 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
 pins the strictness.** The pre-lock surface exposes the validity interval's
 UPPER bound as the readable projection `Ctx.ValidityEnd` (type PosixTime),
 decidable only inside a `REQUIRE` fence against a PosixTime bound:

@@ -29,7 +29,8 @@ type error = Locked_lower_common.error = {
    and the recurse term; the walk is false past the end. A match
    returns without looking at later elements: a declared byte width
    uses [walk_width_list], which does not. *)
-let walk_list scope (span : Builder.span) elem_rep list_data row =
+let walk_list scope ?(check_kind = true) ?(checked_elem = true) (span : Builder.span)
+    elem_rep list_data row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let lst = fresh scope "rows" in
@@ -38,17 +39,26 @@ let walk_list scope (span : Builder.span) elem_rep list_data row =
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span lst ] (fun head ->
               with_prim scope span C.PTailList [ Builder.var span lst ] (fun tail ->
-                  decode_to scope span elem_rep head (fun element ->
+                  let decode head k =
+                    if checked_elem then decode_to scope span elem_rep head k
+                    else decode_unchecked scope span elem_rep head k
+                  in
+                  decode head (fun element ->
                       row element (Builder.app span (C.TVar self) [ tail ]))))
         in
         Ok (Builder.if_ span is_null (false_term span) nonempty))
   in
-  expect_data_tag scope span Bool list_data data_tag_list (fun () ->
-      with_prim scope span C.PUnListData [ list_data ] (fun converted ->
-          Ok
-            (Builder.let_ span loop
-               (fix_app span (lambda self (lambda lst body)))
-               (Builder.app span (Builder.var span loop) [ converted ]))))
+  let enter () =
+    with_prim scope span C.PUnListData [ list_data ] (fun converted ->
+        Ok
+          (Builder.let_ span loop
+             (fix_app span (lambda self (lambda lst body)))
+             (Builder.app span (Builder.var span loop) [ converted ])))
+  in
+  if check_kind then
+    expect_data_tag scope ~fault:true span Bool list_data data_tag_list (fun () ->
+        enter ())
+  else enter ()
 
 (* Membership in a list of a declared-width byte scalar. Every element
    is decoded once, including elements after a match: a wrong kind or
@@ -87,7 +97,7 @@ let walk_width_list scope (span : Builder.span) (loc : Syntax.span) bound
         in
         Ok (Builder.if_ span is_null (Builder.var span sat) nonempty))
   in
-  expect_data_tag scope span Bool list_data data_tag_list (fun () ->
+  expect_data_tag scope ~fault:true span Bool list_data data_tag_list (fun () ->
       with_prim scope span C.PUnListData [ list_data ] (fun converted ->
           Ok
             (Builder.let_ span loop
@@ -115,8 +125,21 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
         in
         let user = argument_user_data bound list_arg in
         (match width with
-        | Some n ->
+        | Some n
+          when checks_ledger scope || not (String.equal name "signatories_member")
+          ->
             walk_width_list scope span loc bound elem_arg n list_term k
+        | Some _ ->
+            (* Ledger-built signatories: still unwrap each hash so a
+               well-formed list compares, and drop the list kind, the
+               element kind, and the width. The null terminator stays,
+               so membership still ends. *)
+            walk_list scope ~check_kind:false ~checked_elem:false span RBytes
+              list_term (fun element recurse ->
+                bind_or_test_member scope span loc bound elem_arg RBytes element
+                  ~fail:recurse (fun bound' ->
+                    let* rest = k bound' in
+                    Ok (Builder.if_ span rest (true_term span) recurse)))
         | None ->
             let elem_rep = rep_of_typ scope.env elem_typ in
             walk_list scope span elem_rep list_term (fun element recurse ->
@@ -433,49 +456,99 @@ let prefix_adds_binding bound (prefix : inline_prefix) =
   not (bound_equal bound prefix.bound)
 
 (* One constructor unwrap, then a tag test per alternative. A miss is
-   the boolean failure, not a second unwrap. [fatal] is set only for
-   the closure Bool owned by the validity readers: the kind test is a
-   boolean [chooseData] before that unwrap, the field list must be
-   empty, and a tag outside the alternatives is the script error. Any
-   other fork, including a user sum named closure, misses to false.
-   The matched alternative still returns false when its own comparison
-   misses. *)
+   the boolean failure, not a second unwrap. The last alternative's
+   failure reaches the outer failure, so it inherits terminality; every
+   earlier alternative can fall through to the next and is not terminal.
+   [fatal] is set only for the closure Bool owned by the validity
+   readers: the kind test is a boolean [chooseData] before that unwrap,
+   the field list must be empty, and a tag outside the alternatives is
+   the script error. Any other fork, including a user sum named closure,
+   misses to false. With the ledger-context class off the closure Bool
+   is a ledger-built shape (ruling 18): its kind test, its empty-field
+   check and the unknown-tag error are dropped; the tag tests stay (they
+   select the endpoint clause) and an unknown tag misses to false. *)
 let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
   let miss = fail_term Bool span in
   let malformed = Builder.error span closure_not_bool in
+  (* [owned] is the caller's indicator: the closure Bool owned by the
+     validity readers. [fatal] adds the policy: with the ledger-context
+     class off the owned closure is a ledger-built shape and its failure
+     is an ordinary miss. Only the owned closure drops its empty-field
+     check, and only with that class off. *)
+  let owned = fatal in
+  let fatal = owned && checks_ledger scope in
   let reject = if fatal then malformed else miss in
+  let owned_open = owned && not (checks_ledger scope) in
   let after_kind () =
     with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
         with_prim scope span C.PFstPair [ pair ] (fun tag ->
             with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                with_prim scope span C.PNullList [ fields ] (fun is_null ->
-                    let rec choose = function
-                      | [] -> Ok reject
-                      | (index, build) :: rest ->
-                          let* no = choose rest in
-                          with_prim scope span C.PEq [ tag; Builder.int span index ]
-                            (fun ok ->
-                              let* yes = build () in
-                              Ok (Builder.if_ span ok yes no))
-                    in
-                    let* body = choose alts in
-                    Ok (Builder.if_ span is_null body reject)))))
+                (* Take the field-check continuation names before the tag
+                   selection lowers, in [with_prim]'s own order: whether or
+                   not the check below is emitted, later fresh names - and
+                   checked UPLC bytes - are unchanged. *)
+                let check_k = fresh scope "k" in
+                let check_r = fresh scope "r" in
+                let* body =
+                  let rec choose = function
+                    | [] -> Ok reject
+                    | (index, build) :: rest ->
+                        let* no = choose rest in
+                        (* The last alternative's failure reaches the
+                           outer failure, so it inherits terminality;
+                           every earlier one can fall through to the
+                           next, so the alternative's own body and the
+                           shared continuation keep their kind tests
+                           there. *)
+                        let terminal_here = rest = [] && !(scope.terminal) in
+                        with_terminal scope terminal_here (fun () ->
+                            with_prim scope span C.PEq
+                              [ tag; Builder.int span index ]
+                              (fun ok ->
+                                let* yes = build scope () in
+                                Ok (Builder.if_ span ok yes no)))
+                  in
+                  choose alts
+                in
+                (* The field list must be empty before the tag selects:
+                   a tag outside the alternatives, and a field, is the
+                   [reject]. The empty-field check is not a fault guard:
+                   it stays for ordinary user forks and with the
+                   ledger-context class on. Only the owned closure drops
+                   it with that class off; its tag tests stay, and an
+                   unknown tag still misses. *)
+                if owned_open then Ok body
+                else
+                  Ok
+                    (Builder.letcont span check_k [ check_r ]
+                       (Builder.if_ span (Builder.var span check_r) body reject)
+                       (Builder.prim span C.PNullList [ fields ] check_k)))))
   in
+  (* The tag tests are clause selection and stay. The kind test is a
+     ledger shape check and a fault guard: either class off drops it.
+     The fatal kind test drops only at a terminal point, where
+     [unConstrData] follows on every path; the empty-field and
+     unknown-tag checks are not fault guards. *)
   if fatal then
-    with_prim scope span C.PChooseData
-      [
-        scrutinee;
-        Builder.bool span true;
-        Builder.bool span false;
-        Builder.bool span false;
-        Builder.bool span false;
-        Builder.bool span false;
-        Builder.bool span false;
-      ]
-      (fun is_constr ->
-        let* yes = after_kind () in
-        Ok (Builder.if_ span is_constr yes malformed))
-  else expect_data_tag scope span Bool scrutinee data_tag_constr after_kind
+    if !(scope.terminal) && not (checks_fault scope) then after_kind ()
+    else
+      with_prim scope span C.PChooseData
+        [
+          scrutinee;
+          Builder.bool span true;
+          Builder.bool span false;
+          Builder.bool span false;
+          Builder.bool span false;
+          Builder.bool span false;
+          Builder.bool span false;
+        ]
+        (fun is_constr ->
+          let* yes = after_kind () in
+          Ok (Builder.if_ span is_constr yes malformed))
+  else if checks_ledger scope then
+    expect_data_tag scope ~fault:true span Bool scrutinee data_tag_constr (fun () ->
+        after_kind ())
+  else after_kind ()
 
 let rec lower_goals scope (goals : T.goal list) bound k =
   match goals with
@@ -641,8 +714,11 @@ and share_record_alternatives scope ?(owned_reader = false) (span : Builder.span
                                  (* The alias is a let, so it stays inside
                                     [unify_var]'s continuation. Returning the
                                     bound map here would not type-check, and
-                                    would not put the clause name in scope. *)
-                                 let build () =
+                                    would not put the clause name in scope.
+                                    [scope] is the alternative's own: the
+                                    branch passes each alternative its
+                                    terminality. *)
+                                 let build scope () =
                                    let rec alias bound_i pairs =
                                      match pairs with
                                      | [] ->
@@ -697,15 +773,22 @@ and inline_clauses scope ?(owned_reader = false) (span : Builder.span)
   with
   | Some lowered -> lowered
   | None ->
+  (* The fold below tries the last disjunct first, so the first clause is
+     tried last: only it inherits terminality. A nonfinal disjunct runs
+     with terminality off, and so does the shared continuation it is
+     lowered with: the subsequent goals' failure can still select
+     another solution of this helper. Clause order is unchanged. *)
   let* disjuncts =
     List.fold_left
-      (fun result clause ->
+      (fun result (idx, clause) ->
         let* collected = result in
+        let terminal_here = idx = 0 && !(scope.terminal) in
         let* disjunct =
-          inline_clause scope ~owned_reader span loc bound clause actuals k
+          with_terminal scope terminal_here (fun () ->
+              inline_clause scope ~owned_reader span loc bound clause actuals k)
         in
         Ok (disjunct :: collected))
-      (Ok []) clauses
+      (Ok []) (List.mapi (fun idx clause -> (idx, clause)) clauses)
   in
   Ok
     (List.fold_left
@@ -768,7 +851,22 @@ let backend_purpose (program : T.program) =
           None)
   | _ -> None
 
-let compile_program ~filename (program : T.program) =
+(* The product compile sets this after it has warned, so lowering does
+   not warn a second time. Library compiles leave it unset and warn
+   here from the source directives. *)
+let offered_policy : Cabol_common.Check_policy.t option ref = ref None
+
+let with_policy policy f =
+  let previous = !offered_policy in
+  offered_policy := Some policy;
+  Fun.protect ~finally:(fun () -> offered_policy := previous) f
+
+let policy_of_program ~filename (program : T.program) =
+  let source = Locked_surface.unchecked_directives ~filename program in
+  Cabol_common.Check_policy.merge
+    ~cli:Cabol_common.Check_policy.empty_cli ~source
+
+let compile_program ~policy ~filename (program : T.program) =
   match program.T.missing_imports with
   | (name, span) :: _ ->
       Error
@@ -793,21 +891,35 @@ let compile_program ~filename (program : T.program) =
               }
       in
       let scope =
-        { counter = 0;
+        { counter = ref 0;
           env = schema_env;
           helpers = program.T.helpers;
           libraries = program.T.libraries;
           filename;
           decoded = Hashtbl.create 16;
+          policy;
+          terminal = ref false;
         }
       in
+      (* The assembly below tries the entries in source order: the fold
+         above conses, so [clauses] is reverse source order, and folding
+         that list nests the source-first clause outermost. The last entry
+         clause is tried last: only its failure is the script reject, and
+         only it lowers terminally. Earlier entries and their
+         continuations stay recoverable, so a miss can still select a
+         later entry. *)
+      let entry_count = List.length program.T.entry_clauses in
       let* clauses =
         List.fold_left
-          (fun result clause ->
+          (fun result (idx, clause) ->
             let* collected = result in
-            let* lowered = lower_entry_clause scope clause in
+            let* lowered =
+              with_terminal scope (idx = entry_count - 1) (fun () ->
+                  lower_entry_clause scope clause)
+            in
             Ok (lowered :: collected))
-          (Ok []) program.T.entry_clauses
+          (Ok [])
+          (List.mapi (fun idx clause -> (idx, clause)) program.T.entry_clauses)
       in
       let span = Builder.synthetic_span ~filename () in
       (* [clauses] is reverse source order (the fold above conses).
@@ -829,6 +941,7 @@ let compile_program ~filename (program : T.program) =
 type compiled = {
   program : C.program;
   outcome : Backend.Compile.compile_outcome;
+  policy : Cabol_common.Check_policy.t;
 }
 
 let compile_with ?requested_optimization ~filename (source : string) =
@@ -842,7 +955,15 @@ let compile_with ?requested_optimization ~filename (source : string) =
             message = error.Locked_core.message;
           }
   in
-  let* program = compile_program ~filename typed in
+  let policy =
+    match !offered_policy with
+    | Some policy -> policy
+    | None ->
+        let policy = policy_of_program ~filename typed in
+        Cabol_common.Check_policy.report policy;
+        policy
+  in
+  let* program = compile_program ~policy ~filename typed in
   let open Backend in
   let config =
     { (Backend_config.default ()) with
@@ -866,7 +987,7 @@ let compile_with ?requested_optimization ~filename (source : string) =
   in
   let outcome = Compile.compile_from_cps ?requested_optimization config input in
   match outcome with
-  | { Compile.artifacts = Some _; _ } -> Ok { program; outcome }
+  | { Compile.artifacts = Some _; _ } -> Ok { program; outcome; policy }
   | { Compile.artifacts = None; diagnostics } ->
       let message =
         match diagnostics with

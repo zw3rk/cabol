@@ -28,6 +28,10 @@ type compile_options = {
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
+  (** [--unchecked] / [--checked] as given. Merged with source directives
+      at the compile site. Default [Check_policy.empty_cli] leaves every
+      check on. *)
+  check_cli : Cabol_common.Check_policy.cli;
 }
 
 type batch_options = {
@@ -82,6 +86,7 @@ type blueprint_options = {
   optimization_level : Cabol_common.Optimization_level.t;
   copy_dirs : string list;
   verbose : bool;
+  check_cli : Cabol_common.Check_policy.cli;
 }
 
 (** Options for the [cip171] subcommand. *)

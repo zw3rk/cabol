@@ -208,23 +208,34 @@ let expansion_predicates ?unit_dir (prog : Ep_syntax.program) : string list =
               | Some (_, env) -> Ep_units.routine_names env)))
 
 (* Syntax-only parse for [pascard parse] on the locked surface. *)
+let source_checks ~filename src =
+  match Ep_lex.compiler_switches ~file:filename src with
+  | Error e -> Error [ diagnostic_of_lex e ]
+  | Ok checks -> Ok checks
+
 let parse_source ~filename (src : string) :
     (Ep_syntax.program, Diag.t list) result =
-  match Ep_lex.tokenize ~file:filename src with
-  | Error e -> Error [ diagnostic_of_lex e ]
-  | Ok tokens -> (
-      match Ep_parse.parse_program_tokens ~file:filename tokens with
-      | Error e -> Error [ diagnostic_of_parse e ]
-      | Ok prog -> Ok prog)
+  match source_checks ~filename src with
+  | Error _ as e -> e
+  | Ok checks -> (
+      match Ep_lex.tokenize ~file:filename src with
+      | Error e -> Error [ diagnostic_of_lex e ]
+      | Ok tokens -> (
+          match Ep_parse.parse_program_tokens ~checks ~file:filename tokens with
+          | Error e -> Error [ diagnostic_of_parse e ]
+          | Ok prog -> Ok prog))
 
 let parse_and_check ~filename (src : string) :
     (Ep_check.checked, Diag.t list) result =
-  match Ep_lex.tokenize ~file:filename src with
-  | Error e -> Error [ diagnostic_of_lex e ]
-  | Ok tokens -> (
-      match Ep_parse.parse_program_tokens ~file:filename tokens with
-      | Error e -> Error [ diagnostic_of_parse e ]
-      | Ok prog -> (
+  match source_checks ~filename src with
+  | Error _ as e -> e
+  | Ok checks -> (
+      match Ep_lex.tokenize ~file:filename src with
+      | Error e -> Error [ diagnostic_of_lex e ]
+      | Ok tokens -> (
+          match Ep_parse.parse_program_tokens ~checks ~file:filename tokens with
+          | Error e -> Error [ diagnostic_of_parse e ]
+          | Ok prog -> (
           let unit_dir = unit_dir_of_filename filename in
           let predicates = expansion_predicates ?unit_dir prog in
           match Ep_routine.expand ~predicates prog with
@@ -232,7 +243,7 @@ let parse_and_check ~filename (src : string) :
           | Ok prog -> (
               match Ep_check.check_program ?unit_dir prog with
               | Error e -> Error [ diagnostic_of_check e ]
-              | Ok checked -> Ok checked)))
+              | Ok checked -> Ok checked))))
 
 let check_source ?(filename = "<input>") (src : string) : Diag.t list =
   match parse_and_check ~filename src with
@@ -311,7 +322,7 @@ let bind_params ?config ~(types : Ep_check.checked_param list)
 
 let compile_source_with ?requested_optimization ?config ?params_sidecar
     ?(purpose : Cabol_kernel.Script_context.purpose option option)
-    ?(filename = "<input>") ?output_file (src : string) :
+    ?(filename = "<input>") ?output_file ?check_policy (src : string) :
     B.Compile.compile_outcome =
   (* Source-wins: the ScriptInfo cast states the purpose; a caller
      override never changes the checked program. *)
@@ -320,6 +331,23 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
   let refuse diagnostics =
     { B.Compile.artifacts = None; diagnostics }
   in
+  let resolved =
+    match check_policy with
+    | Some policy -> Ok policy
+    | None -> (
+        match Ep_lex.compiler_switches ~file:filename src with
+        | Error e -> Error [ diagnostic_of_lex e ]
+        | Ok source ->
+            let policy =
+              Cabol_common.Check_policy.merge
+                ~cli:Cabol_common.Check_policy.empty_cli ~source
+            in
+            Cabol_common.Check_policy.report policy;
+            Ok policy)
+  in
+  match resolved with
+  | Error diags -> refuse diags
+  | Ok policy -> (
   match parse_and_check ~filename src with
   | Error diags -> refuse diags
   | Ok checked -> (
@@ -330,7 +358,7 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
       | Error diags -> refuse diags
       | Ok config -> (
           match
-            (try Ok (Ep_lower.lower ~filename checked)
+            (try Ok (Ep_lower.lower ~policy ~filename checked)
              with Failure msg -> Error msg)
           with
           | Error msg -> refuse [ internal_diagnostic "lowering" msg ]
@@ -362,7 +390,9 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
                   source_map_locs = None;
                 }
               in
-              B.Compile.compile_from_cps ?requested_optimization config input))
-let compile_source ?config ?params_sidecar ?purpose ?filename ?output_file __p1 =
-  compile_source_with ?config ?params_sidecar ?purpose ?filename ?output_file __p1
+              B.Compile.compile_from_cps ?requested_optimization config input)))
+let compile_source ?config ?params_sidecar ?purpose ?filename ?output_file
+    ?check_policy __p1 =
+  compile_source_with ?config ?params_sidecar ?purpose ?filename ?output_file
+    ?check_policy __p1
 

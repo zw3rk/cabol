@@ -394,6 +394,42 @@ resolutions. No grammar refactor needed. `--explain` stays on
 in `src/parser/dune` so the conflicts report is regenerated
 on every build for future audits.
 
+### DEBT-D9: PERFORM compiles by exponential body inlining (CU-229 does not finish)
+
+`transform_procedure` (`src/cps/transform.ml`, stage 2–3) resolves
+each `PERFORM <paragraph>` marker by splicing the target paragraph's
+full CPS body at the site (`substitute_paragraph_markers`,
+transitively through a fixed-point over all bodies). Term size —
+and transform/optimizer time — grow exponentially in PERFORM call
+depth times per-level fanout. CU-229 (17 paragraphs, 105 PERFORM
+sites, call depth ~7 through the FOLD-SPARSE-16/8/4 chain) never
+finishes: `cabol cps` sits in the transform phase past a 600 s cap
+(9m44s CPU; controller baseline: over 40 minutes for `compile`).
+
+Measured 2026-10-15 with `CABOL_PHASE_TIMINGS=1` (`cabol cps` =
+transform + CPS-opt-O1, 600 s cap each; depth variants stub
+successive FOLD-SPARSE levels with `CONTINUE`):
+
+| variant | transform | cps-optimize | total | CPS bytes |
+|---|---|---|---|---|
+| D3 (fold-16/8/4 stubbed) | 1.28 s | 13.7 s | 15.2 s | 4.7 MB |
+| D2 (+fold-16 live) | 15.4 s | 108 s | 124.5 s | 36.9 MB |
+| D1 (+fold-8 live) | 75.8 s | >524 s (cap) | >600 s | — |
+| full CU-229 | >600 s (cap) | — | >600 s | — |
+
+Each restored level multiplies time/size ~5–12x. Parse is 0.16 s;
+the backend (UPLC opt/emit) is never reached.
+
+Not fixed: avoiding the blowup means compiling PERFORM to calls
+instead of inline expansion, but paragraph bodies mutate WS state
+threaded via TLet shadowing — the code notes UPLC lambdas would
+have to return every mutated variable, which is not threaded
+today. That is a paragraph-compilation redesign (with CPS
+cont-binding-invariant impact), not a local fix. Mitigation: the
+`compile-examples` target carries a per-file timeout
+(`COMPILE_EXAMPLES_TIMEOUT_SECONDS`, default 300) so the hang
+reports as a named failure instead of blocking `make test`.
+
 ---
 
 ## Resolved Design Issues
@@ -918,18 +954,17 @@ Decide which meaning is intended and make the two agree.
 
 ### DEBT-RC-REGISTER-COLLISIONS: five register numbers are each used by several rules
 
-**Ruled 2026-10-14: renumber by script** (fresh numbers for the colliding
-entries; the 382 citations rewritten with the tool used for PAS-23 and
-CLG-20; undecidable citations reported, not guessed). Open until that lane
-lands; it runs when the strictness batch is in, because it touches
-citations in compiler comments and tests.
+**CLOSED 2026-10-14 by user ruling 12, commit a658a4308.** The earliest
+heading of each number kept it. Thirteen later headings took the next free
+number of their prefix, each with one provenance line. The applying run
+counted 401 citations: 129 rewritten, 230 left undecidable, 42 kept.
+Undecidable citations were not guessed.
 
 `PAS-23` and `CLG-20` were renumbered on 2026-10-13 (goal item 0.6). Five
-more numbers collide in the same way and are only recorded by a controller
+more numbers collided in the same way and were recorded by a controller
 note in their register file: `CBL-31` (six entries), `ABA-25` (four),
-`KRD-20` (three), `PAS-22` (three), `KRD-21` (two); 382 citations in all,
-some in compiler source comments and tests. Also: the AdaBasic register's
-ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
+`KRD-20` (three), `PAS-22` (three), `KRD-21` (two). Also: the AdaBasic
+register's ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
 `adabasic check` (`ABAS-E2204`); the working spelling is
 `SELECT CASE Ctx.Redeemer`.
 

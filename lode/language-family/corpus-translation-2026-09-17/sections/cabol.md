@@ -511,27 +511,27 @@ identity gap):** In the CBL-25 list, the bullet
 > FC06:48 … There is no user-defined FUNCTION/PROCEDURE definition …
 
 now reads "`CALL` invokes only the documented builtin spellings
-(LD-C4) **as amended by CBL-31**", and the final bullet
+(LD-C4) **as amended by CBL-51**", and the final bullet
 
 > Whole-record structural equality and arbitrary Data introspection
 > beyond the shipped intrinsic catalogue and documented `CALL`
 > spellings — treat as a gap, not a place to improvise.
 
-gains the exception "**except own-script identity, which CBL-31
+gains the exception "**except own-script identity, which CBL-51
 sanctions** (an artifact must still never invent its own script hash
 as a literal — FAM-2)."
 
 **CBL-26 (amendment):** After "… citing the CBL-25 bullet." insert:
 "*Exception:* an own-identity leg (the contract's own script
 credential/hash, role-token equality, outputs-at-own-script probes) is
-no longer a CBL-26 gap — CBL-31 expresses it on the surface. Record a
+no longer a CBL-26 gap — CBL-51 expresses it on the surface. Record a
 CBL-26 gap for identity legs only where the running purpose carries no
 own credential (CERTIFYING/VOTING/PROPOSING, where the I-C forms are
 compile-time rejects) or where *another* party's script identity is
 needed."
 
-**CBL-31 — Own-script identity comes from the context, never a
-literal.** State the running validator's own credential/hash with the
+**CBL-51 — Own-script identity comes from the context, never a
+literal.** (renumbered from CBL-31 on 2026-10-14, ruling 12) State the running validator's own credential/hash with the
 five I-C CALL forms; never `SELECT`-deploy or hardcode the contract's
 own script hash to approximate it (FAM-2: the compiler never hashes a
 label to invent an identity).
@@ -560,7 +560,7 @@ label to invent an identity).
 
 - DON'T: `SELECT OWN-SCRIPT ASSIGN TO SCRIPT-HASH "ab…"` used as
   "my hash" (a deployment literal, not context identity — the exact
-  approximation CBL-31 retires); comparing hashes with
+  approximation CBL-51 retires); comparing hashes with
   `FUNCTION` string equality before validating the credential tag;
   or any of the five forms under CERTIFYING/VOTING/PROPOSING (compile
   reject: ScriptInfo carries no own credential for those purposes).
@@ -587,13 +587,13 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TC-REPORT.md`).
 > Upper-bound fences mirror the lower-bound pair: `VALIDATE TIME-RANGE IS
 > BEFORE` is the strict reading (vodka `valid_before`: effective upper end
 > `< t`), `VALIDATE TIME-RANGE IS AT OR BEFORE` the inclusive reading
-> (effective upper end `<= t`); see CBL-31 for the finite-bound law.
+> (effective upper end `<= t`); see CBL-52 for the finite-bound law.
 
-**New rule CBL-31 — Validity upper-bound fences and the finite-bound law.**
+**New rule CBL-52 — Validity upper-bound fences and the finite-bound law.**
 
-> **CBL-31 — Upper-bound fences are `IS BEFORE` (strict) and
+> **CBL-52 — Upper-bound fences are `IS BEFORE` (strict) and
 > `IS AT OR BEFORE` (inclusive); they are FALSE on a non-finite upper
-> bound.** The upper fence reads the transaction validity range's
+> bound.** (renumbered from CBL-31 on 2026-10-14, ruling 12) The upper fence reads the transaction validity range's
 > effective inclusive upper endpoint — a closed upper bound `v` counts as
 > "valid through v" (endpoint `v`), a strict upper bound `v` as endpoint
 > `v-1` — and compares it against a POSIX-ms bound operand: `IS BEFORE t`
@@ -630,7 +630,7 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TC-REPORT.md`).
 narrowed):
 
 > Row narrowed 2026-10-04 (lane T-C): the validity upper bound is no
-> longer a CBL-25 gap — `IS BEFORE` / `IS AT OR BEFORE` (CBL-31) express
+> longer a CBL-25 gap — `IS BEFORE` / `IS AT OR BEFORE` (CBL-52) express
 > the strict/inclusive upper fences with fail-closed infinite handling.
 > The locked qualified subject form (`VALIDATE TIME-RANGE OF TX-INFO OF
 > SCRIPT-CONTEXT IS …`, LOCK:50-51) remains pending-route.
@@ -645,8 +645,8 @@ apply verbatim (controller-owned file; numbering continues after CBL-30):
 
 ---
 
-**CBL-31 — COMPUTE arithmetic: glyph `*` and `/`, word `MOD`; zero-divisor
-law.** Fee/price/bond arithmetic is expressed in COMPUTE expressions (and
+**CBL-53 — COMPUTE arithmetic: glyph `*` and `/`, word `MOD`; zero-divisor
+law.** (renumbered from CBL-31 on 2026-10-14, ruling 12) Fee/price/bond arithmetic is expressed in COMPUTE expressions (and
 the same expressions inside IF conditions) with the glyph operators
 `COMPUTE WS-TOTAL = WS-PRICE * WS-QTY.` / `COMPUTE WS-SHARE = WS-POT /
 WS-N.` and the COBOL word form `COMPUTE WS-PARITY = WS-N MOD 2.` — `MOD`
@@ -681,7 +681,7 @@ C-family spellings (`%`, `%%`, `**` — no exponentiation exists; CBL-25).
 
 Also amend the CBL-25 list: strike nothing (word-form arithmetic was
 never listed), but the CBL-26 gap-law citations for "modulo not
-expressible" should now cite CBL-31 instead — modulo IS expressible as
+expressible" should now cite CBL-53 instead — modulo IS expressible as
 `FUNCTION MOD-INTEGER` (pre-existing) and word `MOD` (this lane); what
 remains a gap is only compound-operand MOD and arbitrary-precision floor
 division spelled infix.
@@ -701,8 +701,8 @@ it when the FE lanes land mixed-leg composition.
 
 ---
 
-**CBL-31 — Substrate composition seam is not surface; mixed-leg programs
-cite their lanes, not the backend.** The backend fragment module now exposes
+**CBL-54 — Substrate composition seam is not surface; mixed-leg programs
+cite their lanes, not the backend.** (renumbered from CBL-31 on 2026-10-14, ruling 12) The backend fragment module now exposes
 a leaf-fragment constructor (`Residual_sc_fragment.leaf_term`), bound-vs-bound
 integer comparisons (`bound_int_at_least`, `bound_int_greater_than`), and a
 CountUnique threshold-from-bound-variable combinator
@@ -739,12 +739,12 @@ composition before the language's own lane lands it.
 Applied verbatim from lane D-S's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DS-REPORT.md`).
 
-Cabol register (CBL-31, new — controller files; number continues
+Cabol register (CBL-55, new — controller files; number continues
 CBL-01..CBL-30):
 
 ```markdown
-**CBL-31 — Datum-schema references resolve against the mined product
-library.** A cabol artifact that names a corpus datum module spells the
+**CBL-55 — Datum-schema references resolve against the mined product
+library.** (renumbered from CBL-31 on 2026-10-14, ruling 12) A cabol artifact that names a corpus datum module spells the
 reference as a CALL literal in the datum-schema family:
 `CALL "datum-schema-<module>" RETURNING <var>.` where `<module>` is the
 mined module in either spelling (CamelCase `<T>DatumV1` as
@@ -2040,3 +2040,17 @@ residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10
 `TX-VALID-TO` compared with 2000 accepts finite 2000 closed and finite 2001 open, and rejects finite 2001 closed and the same non-Bool closures. `VALIDATE TIME-RANGE IS AFTER DEADLINE` with deadline 999 accepts finite lower 1000 closed and finite lower 999 open.
 
 The three decoders above now take the Bool from `chooseData` as the kind condition. The reject term, the one unwrap, the empty-field test, the exact 0/1 admission, the endpoint arithmetic, and CABOL's pre-proved arm are unchanged. `transform_v3_helpers.require_kind` is unchanged.
+
+**CBL-56 — Run-time check classes can be turned off (rulings 17 to 20, 2026-10-14).** Three classes of run-time checks can be turned off; every class is on by default, and `-O` never changes a verdict. A class is off when the source or `--unchecked=CLASS[,CLASS...]` names it (`ledger-context`, `fault-guards`, `purpose`); `--checked=CLASS` or `--checked=all` turns classes back on and beats the source. An unknown class is an error that lists the three names. The compiler prints one warning per class that is off, with the directive's location or `command line`, and the uplc.map and the blueprint list the classes that are off; the UPLC carries no marker.
+
+- `ledger-context` skips the shape checks of what the ledger builds: TxInfo and its fields, ScriptInfo fields, the validity range and its closure Bool, signatories, the spent output reference. The datum, the redeemer, parameters, other user Data and the program's own checks stay. The ScriptInfo purpose tag test belongs to `purpose`, not to this class.
+- `fault-guards` drops a check only when a builtin that fails on the same inputs runs right after it on every path (a kind test before `unConstrData`/`unIData`/`unBData`/`unListData`/`unMapData`, an empty-list test before `headList`/`tailList`). The verdict stays; the reject kind may change from the error term to an evaluator fault. Exact-length checks, tag tests, checks on values read lazily or on some paths only, and checks whose failure selects another clause or alternative stay.
+- `purpose` drops the check that the script runs under its declared purpose, including the ScriptInfo tag test.
+
+The classes act on the locked route only (the route of `test/family/locked_fc01/`); every other route refuses a source or command line that leaves a class off with a located diagnostic that names the route.
+
+In-source form, in the CONFIGURATION SECTION after `COMPILER-TARGET.`: `CHECKING LEDGER-CONTEXT IS OFF.`, `CHECKING FAULT-GUARDS IS OFF.`, `CHECKING PURPOSE IS OFF.` (`IS ON` records nothing; an unknown class is PARSE-043). The Midnight route refuses them (`CABOL-CHECK-ROUTE`).
+
+**DO** — `cabol compile --unchecked=fault-guards` on the locked fixture: the accepting spending context accepts; a datum whose deadline is bytes rejects as an evaluator fault (with the class on: by check). User-record arity failures keep their explicit check.
+
+**DON'T** — `--unchecked=purpose` does not make a rewarding context succeed: the measured rewarding context rejects by check (the spending ScriptInfo arity stays).

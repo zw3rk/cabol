@@ -49,7 +49,9 @@ let usage () =
     \  pascard cost FILE.pascard\n\
     \  pascard version\n\
     \  pascard help\n\
-    \  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0."
+    \  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0.\n\
+    \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
+    \  check classes (ledger-context, fault-guards, purpose); --checked wins"
 
 module Atomic = Pascard_cli_support.Cli_atomic_publish
 
@@ -180,8 +182,37 @@ let cmd_parse path =
     [Backend_config.script_params] and the compile emits the applied
     instance (SUB-PARAM-1). A missing/unreadable sidecar file is a CLI
     usage error (exit 2) before the source is read. *)
-let cmd_compile ?requested_optimization path out_opt ~source_map ~cost_report ~blueprint ~family_diagnostic
-    ~params_sidecar =
+let cmd_compile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
+    ~cost_report ~blueprint ~family_diagnostic ~params_sidecar =
+  let fail_check_diag diag =
+    if family_diagnostic then (
+      emit_machine_diagnostic [ diag ];
+      1)
+    else (
+      print_diagnostics [ diag ];
+      1)
+  in
+  let early, check_policy =
+    match read_file path with
+    | Error _ -> (None, Cabol_common.Check_policy.all_on)
+    | Ok src -> (
+        match Pascard.resolve_check_policy ~filename:path src check_cli with
+        | Error diag -> (Some (fail_check_diag diag), Cabol_common.Check_policy.all_on)
+        | Ok (policy, Some msg) ->
+            Cabol_common.Check_policy.report policy;
+            let diag =
+              Cabol_pascard.Product_compile.refusal_diagnostic ~filename:path
+                policy msg
+            in
+            (Some (fail_check_diag diag), policy)
+        | Ok (policy, None) ->
+            Cabol_common.Check_policy.report policy;
+            (None, policy))
+  in
+  match early with
+  | Some code -> code
+  | None ->
   let output_file =
     match out_opt with
     | Some output -> Some output
@@ -189,7 +220,9 @@ let cmd_compile ?requested_optimization path out_opt ~source_map ~cost_report ~b
   in
   let out =
     match params_sidecar with
-    | None -> Pascard.compile_file_with ?requested_optimization ?output_file path
+    | None ->
+        Pascard.compile_file_with ?requested_optimization ?output_file
+          ~check_policy path
     | Some sidecar_path -> (
         match
           ( try
@@ -213,13 +246,15 @@ let cmd_compile ?requested_optimization path out_opt ~source_map ~cost_report ~b
             }
         | Ok text ->
             Pascard.compile_file_with ?requested_optimization ?output_file
-              ~params_sidecar:(sidecar_path, text) path)
+              ~check_policy ~params_sidecar:(sidecar_path, text) path)
   in
   let emit_stubs () =
     if cost_report then print_endline (Pascard.cost_report_json out);
     if blueprint then
       match Pascard.blueprint_stub_json ~title:(Filename.basename path) out with
-      | Some bp -> print_endline bp
+      | Some bp ->
+          print_endline
+            (Cabol_common.Check_policy.annotate_json bp check_policy)
       | None ->
           print_endline
             {|{"ok":false,"pascardStub":true,"error":"no artifacts"}|}
@@ -265,7 +300,12 @@ let cmd_compile ?requested_optimization path out_opt ~source_map ~cost_report ~b
                 Error
                   "pascard compile: --source-map requested but backend \
                    returned no source_map_v3"
-            | Some uplc, Some map_json -> Ok (Some (uplc, map_json))
+            | Some uplc, Some map_json ->
+                Ok
+                  (Some
+                     ( uplc,
+                       Cabol_common.Check_policy.annotate_json map_json
+                         check_policy ))
         in
         (match map_plan with
         | Error msg ->
@@ -469,16 +509,41 @@ let with_silenced_stderr f =
       Unix.close saved)
     f
 
-let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
+let cmd_compile_public_profile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
+    (profile : public_compile_profile) =
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
       2
   | Ok () -> (
+  let early, check_policy =
+    match read_file profile.source with
+    | Error _ -> (None, Cabol_common.Check_policy.all_on)
+    | Ok src -> (
+        match
+          Pascard.resolve_check_policy ~filename:profile.source src check_cli
+        with
+        | Error diag ->
+            emit_machine_diagnostic [ diag ];
+            (Some 1, Cabol_common.Check_policy.all_on)
+        | Ok (policy, Some msg) ->
+            Cabol_common.Check_policy.report policy;
+            emit_machine_diagnostic
+              [ Cabol_pascard.Product_compile.refusal_diagnostic
+                  ~filename:profile.source policy msg ];
+            (Some 1, policy)
+        | Ok (policy, None) ->
+            Cabol_common.Check_policy.report policy;
+            (None, policy))
+  in
+  match early with
+  | Some code -> code
+  | None -> (
   let outcome =
     with_silenced_stderr (fun () ->
-        Pascard.compile_file_with ?requested_optimization ~output_file:profile.pretty
-          profile.source)
+        Pascard.compile_file_with ?requested_optimization
+          ~output_file:profile.pretty ~check_policy profile.source)
   in
   if Diagnostic.has_error outcome.diagnostics then (
     emit_machine_diagnostic outcome.diagnostics;
@@ -525,14 +590,18 @@ let cmd_compile_public_profile ?requested_optimization (profile : public_compile
                 Atomic.publish_text_files_atomically
                   [ (profile.pretty, artifacts.uplc_text);
                     (profile.compact, compact);
-                    (profile.source_map, source_map);
+                    (profile.source_map,
+                     Cabol_common.Check_policy.annotate_json source_map
+                       check_policy);
                     (profile.fingerprint, artifacts.build_fingerprint);
-                    (profile.blueprint, blueprint) ]
+                    (profile.blueprint,
+                     Cabol_common.Check_policy.annotate_json blueprint
+                       check_policy) ]
               with
               | Ok () -> 0
               | Error message ->
                   prerr_endline message;
-                  2))
+                  2)))
 
 (** Parse + type-check only (no backend compile / no UPLC emit). *)
 let cmd_check path ~family_diagnostic =
@@ -767,6 +836,12 @@ let main () =
   | _ :: "cost" :: _ -> prerr_endline "Usage: pascard cost FILE.pascard"; 1
   | _ :: "compile" :: rest -> (
       match
+        Cabol_common.Check_policy.consume_compile ~tool:"pascard compile"
+          ~legacy_values:[ "-o"; "--params" ] rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) ->
+      match
         Backend_config.parse_optimization_flags ~tool:"pascard compile"
           ~legacy_values:[ "-o"; "--params" ] rest
       with
@@ -781,7 +856,8 @@ let main () =
             prerr_endline msg;
             2
         | Ok profile ->
-            cmd_compile_public_profile ?requested_optimization profile)
+            cmd_compile_public_profile ?requested_optimization ~check_cli
+              profile)
       else
         (match parse_compile_args rest with
         | Error msg ->
@@ -795,8 +871,9 @@ let main () =
               cost_report,
               blueprint,
               family_diagnostic ) ->
-            cmd_compile ?requested_optimization path out_opt ~source_map
-              ~cost_report ~blueprint ~family_diagnostic ~params_sidecar))
+            cmd_compile ?requested_optimization ~check_cli path out_opt
+              ~source_map ~cost_report ~blueprint ~family_diagnostic
+              ~params_sidecar))
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

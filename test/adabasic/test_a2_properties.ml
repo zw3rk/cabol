@@ -23,10 +23,7 @@ let sample =
 let shared_signer_example =
   match Sys.getenv_opt "ADABASIC_A2_SHARED_SIGNER" with
   | Some path -> resolve_dependency path
-  | None ->
-      Filename.concat
-        (Filename.dirname (Filename.dirname sample))
-        "shared_signer.abas"
+  | None -> resolve_dependency Adabasic_a2_properties_paths.shared_signer
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 

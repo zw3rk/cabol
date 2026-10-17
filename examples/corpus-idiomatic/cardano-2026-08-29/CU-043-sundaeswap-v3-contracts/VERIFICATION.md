@@ -86,3 +86,7 @@ artifacts this wave).
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34, CBL-42 → CBL-44, KRD-30 → KRD-31.
+
+## compile-examples provenance
+
+- 2026-10-15 (lane family/compile-examples): one-token source fix in the cabol artifact (:681): the nested bare `APPEND-BYTES(...)` call spelled `FUNCTION APPEND-BYTES(...)` — the grammar's only function-call form is `FUNCTION name(args)` (parser.mly), a bare `NAME(...)` parses as an array subscript on an undeclared name and died as `[BE-CPS-WF] Free variable: APPEND-BYTES`. Meaning unchanged (same builtin, same operands); the artifact now compiles at -O 1.

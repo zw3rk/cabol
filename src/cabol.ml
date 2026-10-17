@@ -41,9 +41,18 @@ let cps_command filename copy_dirs =
   match Parse.parse_file ~copy_dirs filename with
   | Ok program ->
       require_type_safe program;
-      let cps_prog = Cabol_cps.Transform.transform_program program in
+      let cps_prog =
+        Cabol_common.Phase_timings.with_phase
+          Cabol_common.Phase_timings.Transform (fun () ->
+            Cabol_cps.Transform.transform_program program)
+      in
       (* CPS command always uses O1 optimization *)
-      let optimized_prog = Cabol_cps.Optimize.optimize_at_level Cabol_common.Optimization_level.O1 cps_prog in
+      let optimized_prog =
+        Cabol_common.Phase_timings.with_phase
+          Cabol_common.Phase_timings.Cps_optimize (fun () ->
+            Cabol_cps.Optimize.optimize_at_level
+              Cabol_common.Optimization_level.O1 cps_prog)
+      in
       Cabol_cps.Cps_pp.pp_program Format.std_formatter optimized_prog;
       Format.pp_print_newline Format.std_formatter ();
       exit 0
@@ -333,8 +342,12 @@ let script_params_of_opts (opts : Cli_args.compile_options)
             diagnostics;
           exit 1
 
-let transform_to_cps program =
-  try Cabol_cps.Transform.transform_program_with_locations program with
+let transform_to_cps ?(check_cli = Cabol_common.Check_policy.empty_cli) program =
+  try
+    Cabol_common.Phase_timings.with_phase
+      Cabol_common.Phase_timings.Transform (fun () ->
+        Cabol_cps.Transform.transform_program_with_locations ~check_cli program)
+  with
   | Cabol_cps.Transform_error.Error err ->
       Printf.eprintf "CPS transformation error: %s\n"
         (Cabol_cps.Transform_error.to_string err);
@@ -345,15 +358,23 @@ let transform_to_cps program =
       exit 1
 
 (** Cardano UPLC via [Cabol_backend.Compile.compile_from_cps] (Phase D). *)
+let check_policy_for program cli =
+  Cabol_common.Check_policy.merge ~cli
+    ~source:program.Cabol_common.Ast.environment.node.check_directives
+
 let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
-  let cps_prog, synthetic_loc_map = transform_to_cps program in
+  let cps_prog, synthetic_loc_map =
+    transform_to_cps ~check_cli:opts.check_cli program
+  in
   (* Field analysis needs the CABOL AST. Analyze on the post-transform
      program; [compile_from_cps] applies CPS opt once (avoid pre-opt
      here so we do not double-run / double-log the optimizer). Extra
      unused fields in [field_info] do not change codegen of remaining
      [TSelect]s. *)
   let field_info =
-    Cabol_cps.Field_analysis.analyze_program program cps_prog
+    Cabol_common.Phase_timings.with_phase
+      Cabol_common.Phase_timings.Field_analysis (fun () ->
+        Cabol_cps.Field_analysis.analyze_program program cps_prog)
   in
   let output_file_for_map =
     match opts.output with File f -> f | Stdout -> "stdout"
@@ -419,6 +440,10 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
         in
         match artifacts.source_map_v3 with
         | Some map_json ->
+            let map_json =
+              Cabol_common.Check_policy.annotate_json map_json
+                (check_policy_for program opts.check_cli)
+            in
             write_output (File map_filename) map_json;
             Printf.eprintf "Wrote source map %s\n" map_filename
         | None ->
@@ -430,13 +455,20 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
       exit 0
 
 let compile_command (opts : Cli_args.compile_options) =
-  match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
+  match
+    Cabol_common.Phase_timings.with_phase Cabol_common.Phase_timings.Parse
+      (fun () -> Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file)
+  with
   | Ok program ->
       (* Run semantic validation before compilation (DEF-F-09: the
          hand-rolled printer dropped the file/line/column that
          [Cli_support.print_validation_errors] keeps, so
          `cabol compile` diagnostics could not be located). *)
-      (match Cabol_validation.Validator.validate_program program with
+      (match
+         Cabol_common.Phase_timings.with_phase
+           Cabol_common.Phase_timings.Validate (fun () ->
+             Cabol_validation.Validator.validate_program program)
+       with
        | Cabol_validation.Validator.Valid -> ()
        | Cabol_validation.Validator.Invalid errors ->
            if Cli_support.print_validation_errors opts.input_file errors then
@@ -460,7 +492,30 @@ let compile_command (opts : Cli_args.compile_options) =
       if
         program.Cabol_common.Ast.environment.node.compiler_target
         = Cabol_common.Ast.MidnightZkirV1
-      then compile_midnight_command opts program;
+      then begin
+        let policy = check_policy_for program opts.check_cli in
+        Cabol_common.Check_policy.report policy;
+        match Cabol_common.Check_policy.refusal ~route:"midnight" policy with
+        | Some msg ->
+            let open Cabol_common.Check_policy in
+            let file, line, column =
+              match
+                List.find_map
+                  (fun (_, origin) ->
+                    match origin with
+                    | Source directive ->
+                        Some (directive.file, directive.line, directive.column)
+                    | Command_line -> None)
+                  policy.suppressed
+              with
+              | Some point -> point
+              | None -> (opts.input_file, 1, 1)
+            in
+            Printf.eprintf "error: [CABOL-CHECK-ROUTE] %s:%d:%d: %s\n" file
+              line column msg;
+            compile_error_exit opts "INPUT"
+        | None -> compile_midnight_command opts program
+      end;
 
       if opts.midnight_summary_json then begin
         Printf.eprintf
@@ -702,8 +757,9 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
       (* Reuse the compile pipeline at the requested optimisation
          level. Errors abort with a clear message; warnings only
          when --verbose since the blueprint usually runs from CI. *)
+      let check_policy = check_policy_for program opts.check_cli in
       let cps_prog =
-        try Cabol_cps.Transform.transform_program program
+        try Cabol_cps.Transform.transform_program ~check_cli:opts.check_cli program
         with Cabol_cps.Transform_error.Error err ->
           Printf.eprintf "CPS transformation error: %s\n"
             (Cabol_cps.Transform_error.to_string err);
@@ -767,7 +823,11 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
           ~compiled_code_hex
           ~hash_hex:None
       in
-      write_output opts.output (Cabol_common.Cip57.to_string blueprint ^ "\n")
+      let text =
+        Cabol_common.Check_policy.annotate_json
+          (Cabol_common.Cip57.to_string blueprint) check_policy
+      in
+      write_output opts.output (text ^ "\n")
 
 let read_text_file filename =
   let ic = open_in filename in

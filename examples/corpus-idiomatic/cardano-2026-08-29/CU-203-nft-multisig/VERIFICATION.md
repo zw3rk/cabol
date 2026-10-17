@@ -66,3 +66,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## compile-examples provenance
+
+- 2026-10-15 (lane family/compile-examples): SELECT UTXO-REFERENCE literal pins the disclosed all-zero txid + index 0 instantiation stand-in (banner updated); the TO_BE_FILLED_BY_COMPILER spelling is refused (slot needs hash#index) and the source carries no fixed value (wallet-picked at runtime, index.tsx 170-172; upstream file hash-verified). Same stand-in as the unit's pascard artifact; deployment re-pins. LIMITATIONS.md cabol bullet refreshed. Artifact now compiles at -O 1.

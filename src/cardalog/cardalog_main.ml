@@ -37,7 +37,7 @@ let usage () =
     \  cardalog eval FILE [--tx-signer KEY ...]\n\
     \  cardalog cost FILE [--tx-signer KEY ...]\n\
     \  cardalog map FILE\n\
-    \  cardalog compile FILE [-o OUT.uplc] [--source-map] [--params SIDECAR.json] [-O LEVEL | --no-optimize]\n\
+    \  cardalog compile FILE [-o OUT.uplc] [--source-map] [--blueprint BLUEPRINT.json] [--params SIDECAR.json] [-O LEVEL | --no-optimize]\n\
     \  cardalog compile --family-diagnostic --source FILE.clog --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]\n\
     \  cardalog version\n\
     \  cardalog help\n\
@@ -50,7 +50,9 @@ let usage () =
     \  sidecar, never from source text; unknown/missing/out-of-order names\n\
     \  and non-Data values are hard errors)\n\
     \  --family-diagnostic switches the failure output to the machine-readable\n\
-    \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE"
+    \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE\n\
+    \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
+    \  check classes (ledger-context, fault-guards, purpose); --checked wins"
 
 let default_uplc_path (src : string) : string =
   let base =
@@ -471,7 +473,35 @@ let validate_public_profile_artifact artifact =
                       (Cabol_backend.Source_map_v3_reader.error_to_string
                          error)))
 
-let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
+let run_with_check_policy ~where ~input_file ~family_diagnostic check_cli k =
+  let status = match where with `Public -> 2 | `Product -> 1 in
+  match Cardalog_tooling.read_file input_file with
+  | Error message ->
+      prerr_endline
+        (Printf.sprintf "cardalog compile: cannot read %S: %s" input_file message);
+      status
+  | Ok source -> (
+      match
+        Cardalog_tooling.prepare_check_policy ~where ~filename:input_file
+          ~source check_cli
+      with
+      | Error failure ->
+          emit_structured_failure ~command:"compile" failure ~family_diagnostic;
+          status
+      | Ok (policy, refusal) ->
+          Cabol_common.Check_policy.report policy;
+          match refusal with
+          | Some failure ->
+              emit_structured_failure ~command:"compile" failure ~family_diagnostic;
+              status
+          | None ->
+              Cabol_cardalog.Locked_lower.with_policy policy (fun () -> k policy))
+
+let cmd_compile_public_profile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
+    (profile : public_compile_profile) =
+  run_with_check_policy ~where:`Public ~input_file:profile.source
+    ~family_diagnostic:true check_cli (fun check_policy ->
   match public_profile_preflight profile with
   | Error message ->
       prerr_endline ("cardalog compile: " ^ message);
@@ -515,20 +545,33 @@ let cmd_compile_public_profile ?requested_optimization (profile : public_compile
                     { path = profile.compact;
                       contents = Bytes.of_string artifact.compact_uplc };
                     { path = profile.source_map;
-                      contents = Bytes.of_string artifact.source_map };
+                      contents =
+                        Bytes.of_string
+                          (Cabol_common.Check_policy.annotate_json
+                             artifact.source_map check_policy) };
                     { path = profile.fingerprint;
                       contents = Bytes.of_string artifact.build_fingerprint };
                     { path = profile.blueprint;
-                      contents = Bytes.of_string blueprint } ]
+                      contents =
+                        Bytes.of_string
+                          (Cabol_common.Check_policy.annotate_json blueprint
+                             check_policy) } ]
               with
               | Ok () -> 0
               | Error message ->
                   prerr_endline
                     ("cardalog compile: cannot publish public artifacts atomically: "
                    ^ message);
-                  2)))
+                  2))))
 
-let emit_compile_artifact ~uplc_path_opt ~source_map ~input_file artifact =
+let emit_compile_artifact ~uplc_path_opt ~source_map ~input_file
+    ?(check_policy = Cabol_common.Check_policy.all_on) artifact =
+  let artifact =
+    { artifact with
+      Cardalog_tooling.source_map =
+        Cabol_common.Check_policy.annotate_json artifact.Cardalog_tooling.source_map
+          check_policy }
+  in
   (* L53/LD-D2: compile and plan share the one canonical plan builder. *)
   let stamp_source =
     Cardalog_tooling.general_plan_of_artifact ~input_file artifact
@@ -562,8 +605,38 @@ let cmd_version () =
   print_endline version_string;
   0
 
-let cmd_compile_native ?requested_optimization (path : string) (out_opt : string option)
-    ~(source_map : bool) ~(params_sidecar : string option) ~family_diagnostic : int =
+(** CIP-57 blueprint for the product route, annotated with the effective
+    check policy — the same document shape as the public profile, so an
+    unchecked locked compile carries its visibility there too. *)
+let emit_blueprint_file ~blueprint_path ~input_file ~check_policy artifact =
+  match pluc_flat_encode artifact.Cardalog_tooling.uplc_text with
+  | Error message ->
+      prerr_endline
+        ("cardalog compile: blueprint tool phase failed: " ^ message);
+      1
+  | Ok flat ->
+      let blueprint =
+        Cabol_common.Check_policy.annotate_json
+          (public_blueprint ~title:(Filename.basename input_file)
+             ~source_map:artifact.Cardalog_tooling.source_map ~artifact
+             (Cabol_common.Cip57.double_cbor_wrap_hex flat))
+          check_policy
+      in
+      (try
+         write_bytes blueprint_path (Bytes.of_string blueprint);
+         0
+       with Sys_error message ->
+         prerr_endline
+           (Printf.sprintf "cardalog compile: cannot write %S: %s" blueprint_path
+              message);
+         1)
+
+let cmd_compile_native ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) (path : string)
+    (out_opt : string option) ~(source_map : bool) ~(params_sidecar : string option)
+    ~(blueprint_opt : string option) ~family_diagnostic : int =
+  run_with_check_policy ~where:`Product ~input_file:path ~family_diagnostic
+    check_cli (fun check_policy ->
   match
     Cardalog_tooling.compile_bounded_auth_structured_with
       ~requested_optimization ~params_sidecar ~input_file:path
@@ -599,17 +672,28 @@ let cmd_compile_native ?requested_optimization (path : string) (out_opt : string
         | None when source_map -> Some (default_uplc_path path)
         | None -> None
       in
-      emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map
-        ~input_file:path artifact
+      let published =
+        emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map
+          ~input_file:path ~check_policy artifact
+      in
+      if published <> 0 then published
+      else
+        match blueprint_opt with
+        | None -> 0
+        | Some blueprint_path ->
+            emit_blueprint_file ~blueprint_path ~input_file:path ~check_policy
+              artifact)
 
 let flagship_name = function
   | Cardalog_tooling.Fc01 -> "fc01"
   | Cardalog_tooling.Fc03 -> "fc03"
   | Cardalog_tooling.Fc05 -> "fc05"
 
-let cmd_compile_flagship ?requested_optimization (path : string) (out_opt : string option)
-    ~(source_map : bool) (flagship : Cardalog_tooling.flagship)
-    ~(params_sidecar : string option) ~family_diagnostic : int =
+let cmd_compile_flagship ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) (path : string)
+    (out_opt : string option) ~(source_map : bool)
+    (flagship : Cardalog_tooling.flagship) ~(params_sidecar : string option)
+    ~(blueprint_opt : string option) ~family_diagnostic : int =
   (* GEN-8: [--flagship] stays in argv as an optional overlay. It is not a
      second lowerer and must not pin compile to retained canonical bytes.
      Lowering is the same general path as [cardalog compile FILE].
@@ -623,8 +707,8 @@ let cmd_compile_flagship ?requested_optimization (path : string) (out_opt : stri
         compile lowers %s through the same general route as plain \
         'cardalog compile FILE' (GEN-8)"
        (flagship_name flagship) path);
-  cmd_compile_native ?requested_optimization path out_opt ~source_map
-    ~params_sidecar ~family_diagnostic
+  cmd_compile_native ?requested_optimization ~check_cli path out_opt ~source_map
+    ~params_sidecar ~blueprint_opt ~family_diagnostic
 
 let parse_public_compile_args args =
   let duplicate flag = Error ("cardalog compile: duplicate " ^ flag) in
@@ -922,9 +1006,17 @@ let main () =
       cmd_bounded_auth "map" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: "compile" :: rest -> (
       match
+        Cabol_common.Check_policy.consume_compile ~tool:"cardalog compile"
+          ~legacy_values:[ "-o"; "--params"; "--flagship"; "--blueprint" ]
+          rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) ->
+      match
         Cabol_backend.Backend_config.parse_optimization_flags
           ~tool:"cardalog compile"
-          ~legacy_values:[ "-o"; "--params"; "--flagship" ] rest
+          ~legacy_values:[ "-o"; "--params"; "--flagship"; "--blueprint" ]
+          rest
       with
       | Error status -> status
       | Ok (requested_optimization, rest) ->
@@ -934,7 +1026,8 @@ let main () =
             prerr_endline message;
             2
         | Ok profile ->
-            cmd_compile_public_profile ?requested_optimization profile)
+            cmd_compile_public_profile ?requested_optimization ~check_cli
+              profile)
       else
         let family_diagnostic = List.mem "--family-diagnostic" rest in
         let rest =
@@ -952,9 +1045,10 @@ let main () =
               flagship = None;
               native = None;
               params_sidecar;
+              blueprint = blueprint_opt;
             } ->
-            cmd_compile_native ?requested_optimization path out_opt
-              ~source_map ~params_sidecar ~family_diagnostic
+            cmd_compile_native ?requested_optimization ~check_cli path out_opt
+              ~source_map ~params_sidecar ~blueprint_opt ~family_diagnostic
         | Ok
             {
               input_file = path;
@@ -963,9 +1057,11 @@ let main () =
               flagship = Some flagship;
               native = None;
               params_sidecar;
+              blueprint = blueprint_opt;
             } ->
-            cmd_compile_flagship ?requested_optimization path out_opt
-              ~source_map flagship ~params_sidecar ~family_diagnostic
+            cmd_compile_flagship ?requested_optimization ~check_cli path out_opt
+              ~source_map flagship ~params_sidecar ~blueprint_opt
+              ~family_diagnostic
         | Ok
             {
               input_file = path;
@@ -974,9 +1070,10 @@ let main () =
               flagship = None;
               native = Some Cardalog_tooling.Bounded_auth;
               params_sidecar;
+              blueprint = blueprint_opt;
             } ->
-            cmd_compile_native ?requested_optimization path out_opt
-              ~source_map ~params_sidecar ~family_diagnostic
+            cmd_compile_native ?requested_optimization ~check_cli path out_opt
+              ~source_map ~params_sidecar ~blueprint_opt ~family_diagnostic
         | Ok { flagship = Some _; native = Some _; _ } ->
             prerr_endline
               "cardalog compile: cannot combine --flagship with --native";

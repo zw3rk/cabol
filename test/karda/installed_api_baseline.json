@@ -110,7 +110,10 @@
       "compile_minting_legs_with",
       "compile_redeemer_legs_with",
       "compile_datum_deadline_legs_with",
-      "compile_family_datum_bound_with"
+      "compile_family_datum_bound_with",
+      "resolve_check_policy",
+      "with_check_policy",
+      "refusal_text"
     ]
   }
 }

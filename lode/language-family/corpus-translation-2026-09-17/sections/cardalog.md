@@ -1839,3 +1839,17 @@ A signatory, output, input, or minting-policy walk on the older surface reads th
 **DO** — `examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog`. Nine outputs, the payment in output 9, accept (CPU 215449393, memory 537039).
 
 **DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output claim without the payment rejects by check. The FC04 port is not a script verdict: compilation stops with `CLOG-E2001` at `port.clog:3:1`.
+
+**CLG-39 — Run-time check classes can be turned off (rulings 17 to 20, 2026-10-14).** Three classes of run-time checks can be turned off; every class is on by default, and `-O` never changes a verdict. A class is off when the source or `--unchecked=CLASS[,CLASS...]` names it (`ledger-context`, `fault-guards`, `purpose`); `--checked=CLASS` or `--checked=all` turns classes back on and beats the source. An unknown class is an error that lists the three names. The compiler prints one warning per class that is off, with the directive's location or `command line`, and the uplc.map and the blueprint list the classes that are off; the UPLC carries no marker.
+
+- `ledger-context` skips the shape checks of what the ledger builds: TxInfo and its fields, ScriptInfo fields, the validity range and its closure Bool, signatories, the spent output reference. The datum, the redeemer, parameters, other user Data and the program's own checks stay. The ScriptInfo purpose tag test belongs to `purpose`, not to this class.
+- `fault-guards` drops a check only when a builtin that fails on the same inputs runs right after it on every path (a kind test before `unConstrData`/`unIData`/`unBData`/`unListData`/`unMapData`, an empty-list test before `headList`/`tailList`). The verdict stays; the reject kind may change from the error term to an evaluator fault. Exact-length checks, tag tests, checks on values read lazily or on some paths only, and checks whose failure selects another clause or alternative stay.
+- `purpose` drops the check that the script runs under its declared purpose, including the ScriptInfo tag test.
+
+The classes act on the locked route only (the route of `test/family/locked_fc01/`); every other route refuses a source or command line that leaves a class off with a located diagnostic that names the route.
+
+In-source form in the closed directive list, after `:- module(...)`: `:- unchecked(ledger_context).`, `:- unchecked(fault_guards).`, `:- unchecked(purpose).` The product route `locked` applies them and emits `--blueprint` with the effective policy; `legacy`, `narrowing`, `typed`, `surface` and the public `typed`, `narrowing`, `legacy`, `line` routes refuse them (`CLOG-E2840`). Clause selection is never weakened: entry clauses run in source order (CLG-37) and only the last entry, the last alternative of a helper and their continuations are terminal points where `fault-guards` may drop a kind test; safe user-data reads in counts, sums and negations keep their miss in every class. The owned validity closure keeps its tag tests in every class; with `ledger-context` off its empty-field check is dropped, and an unknown tag such as `Constr 2 []` still rejects.
+
+**DO** — `cardalog compile --unchecked=fault-guards`: the accepting context accepts; a bytes deadline rejects as an evaluator fault; in `pick(A, B, X), valid(X)` a wrong-kind B still falls through to A and accepts.
+
+**DON'T** — `--unchecked=ledger-context` does not turn an unknown closure into a closed bound: `Constr 2 []` rejects by check with that class off and with all three off.

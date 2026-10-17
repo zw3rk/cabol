@@ -398,7 +398,7 @@ REVISE, 4 findings). All four findings are fixed; none waived.
    vesting_v1`) at the same located position
    (`/tmp/ds_probe_r2.cabol:20:11`). `datum_schema.mli` ("lists the
    nearest known module spellings"), the §2 semantics table, and the
-   CBL-31 register text are now true as written — no rewording needed.
+   CBL-55 register text are now true as written — no rewording needed.
    Tests: two new route-driven assertions
    (`test_unknown_module_suggests_near_miss` snake,
    `…_near_miss_camel` CamelCase) each requiring the diagnostic to name
@@ -446,11 +446,11 @@ original test cases are untouched (the two suites only gained cases).
 
 ## REGISTER PROPOSAL
 
-Cabol register (CBL-31, new — controller files; number continues
+Cabol register (CBL-55, new — controller files; number continues
 CBL-01..CBL-30):
 
 ```markdown
-**CBL-31 — Datum-schema references resolve against the mined product
+**CBL-55 — Datum-schema references resolve against the mined product
 library.** A cabol artifact that names a corpus datum module spells the
 reference as a CALL literal in the datum-schema family:
 `CALL "datum-schema-<module>" RETURNING <var>.` where `<module>` is the

@@ -1641,18 +1641,42 @@ let normalize_compile_constants (contract : Core.contract) =
    the general route lowers compiles; anything else keeps the original
    refusal ([refused]), so existing artifacts and diagnostics stay
    put. *)
-let general_fallback ?requested_optimization ~output_file ~filename ~source contract validator
-    ~refused =
+let general_fallback ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~route ~output_file
+    ~filename ~source contract validator ~refused =
   match
-    Basic_general_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
-      validator
+    Basic_general_cps.try_compile_with ?requested_optimization ~check_policy
+      ~output_file ~filename ~source contract validator
   with
   | Basic_general_cps.Compiled outcome -> outcome
   | Basic_general_cps.Lowering_error _ | Basic_general_cps.Not_applicable ->
-      refused ()
+      if Cabol_common.Check_policy.any_off check_policy then
+        match Cabol_common.Check_policy.refusal ~route check_policy with
+        | Some message ->
+            lowering_error_outcome ~span:validator.Core.span
+              ~inner:"ABAS-CHECK-ROUTE" ~message
+        | None -> refused ()
+      else refused ()
 
-let compile_checked_contract ?requested_optimization ~output_file ~filename source
-    ~(script_params_path : string option) (contract : Core.contract) =
+let compile_checked_contract ?requested_optimization ?check_policy ~output_file
+    ~filename source ~(script_params_path : string option)
+    (contract : Core.contract) =
+  let policy =
+    match check_policy with
+    | None -> Cabol_common.Check_policy.all_on
+    | Some policy -> policy
+  in
+  (* A class that is off is implemented on the general route only. Another
+     route that would have compiled refuses, naming itself. With every class
+     on, [keep] returns the route's own outcome. *)
+  let keep ~route ~span outcome =
+    if not (Cabol_common.Check_policy.any_off policy) then outcome
+    else
+      match Cabol_common.Check_policy.refusal ~route policy with
+      | Some message ->
+          lowering_error_outcome ~span ~inner:"ABAS-CHECK-ROUTE" ~message
+      | None -> outcome
+  in
   let contract = normalize_compile_constants contract in
   let contract = Basic_core_residual.inline_helpers contract in
   match contract.validators with
@@ -1688,7 +1712,8 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
              Ctx.compile_source_for_output_with ?requested_optimization ~script_params ~output_file
                ~filename ~source contract
            with
-           | Ok outcome -> outcome
+           | Ok outcome ->
+               keep ~route:"parameters" ~span:validator.span outcome
            | Error error -> context_lowering_outcome error))
   | [ validator ] when validator.Core.parameters <> []
                      && script_params_path <> None ->
@@ -1709,7 +1734,8 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
          no lowering yet (M2 wires it); it is honestly E2401. *)
       match Basic_pure_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
               validator with
-      | Basic_pure_cps.Compiled outcome -> outcome
+      | Basic_pure_cps.Compiled outcome ->
+          keep ~route:"pure" ~span:validator.span outcome
       | Basic_pure_cps.Lowering_error error ->
           context_lowering_outcome error
       | Basic_pure_cps.Not_applicable -> (
@@ -1719,8 +1745,9 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
          enrolled legs never see R1/R2. *)
       | Some Core.Any -> (
           match
-            Basic_general_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source
-              contract validator
+            Basic_general_cps.try_compile_with ?requested_optimization
+              ~check_policy:policy ~output_file ~filename ~source contract
+              validator
           with
           | Basic_general_cps.Compiled outcome -> outcome
           | Basic_general_cps.Lowering_error error ->
@@ -1732,7 +1759,8 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
         Basic_core_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
           validator
       with
-      | Basic_core_residual.Compiled outcome -> outcome
+      | Basic_core_residual.Compiled outcome ->
+          keep ~route:"core" ~span:validator.span outcome
       | Basic_core_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_core_residual.Not_applicable -> (
@@ -1744,7 +1772,8 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
         Basic_value_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
-      | Basic_value_residual.Compiled outcome -> outcome
+      | Basic_value_residual.Compiled outcome ->
+          keep ~route:"value" ~span:validator.span outcome
       | Basic_value_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_value_residual.Not_applicable ->
@@ -1756,7 +1785,8 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
         Basic_datum_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
-      | Basic_datum_residual.Compiled outcome -> outcome
+      | Basic_datum_residual.Compiled outcome ->
+          keep ~route:"datum" ~span:validator.span outcome
       | Basic_datum_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_datum_residual.Not_applicable ->
@@ -1770,7 +1800,8 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
         Basic_validity_end_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
-      | Basic_validity_end_residual.Compiled outcome -> outcome
+      | Basic_validity_end_residual.Compiled outcome ->
+          keep ~route:"validity-end" ~span:validator.span outcome
       | Basic_validity_end_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_validity_end_residual.Not_applicable ->
@@ -1785,9 +1816,11 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
         Basic_rewarding_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
-      | Basic_rewarding_residual.Compiled outcome -> outcome
+      | Basic_rewarding_residual.Compiled outcome ->
+          keep ~route:"rewarding" ~span:validator.span outcome
       | Basic_rewarding_residual.Lowering_error error ->
-          general_fallback ?requested_optimization ~output_file ~filename ~source contract validator
+          general_fallback ?requested_optimization ~check_policy:policy
+            ~route:"rewarding" ~output_file ~filename ~source contract validator
             ~refused:(fun () -> context_lowering_outcome error)
       | Basic_rewarding_residual.Not_applicable ->
       (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
@@ -1801,7 +1834,8 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
         Basic_minting_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
-      | Basic_minting_residual.Compiled outcome -> outcome
+      | Basic_minting_residual.Compiled outcome ->
+          keep ~route:"minting" ~span:validator.span outcome
       | Basic_minting_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_minting_residual.Not_applicable ->
@@ -1820,9 +1854,11 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
         Basic_governance_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
-      | Basic_governance_residual.Compiled outcome -> outcome
+      | Basic_governance_residual.Compiled outcome ->
+          keep ~route:"governance" ~span:validator.span outcome
       | Basic_governance_residual.Lowering_error error ->
-          general_fallback ?requested_optimization ~output_file ~filename ~source contract validator
+          general_fallback ?requested_optimization ~check_policy:policy
+            ~route:"governance" ~output_file ~filename ~source contract validator
             ~refused:(fun () -> context_lowering_outcome error)
       | Basic_governance_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
@@ -1847,8 +1883,9 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
           | None -> e2402_outcome ~span:validator.span
           | Some _ -> (
               match
-                Basic_general_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source
-                  contract validator
+                Basic_general_cps.try_compile_with ?requested_optimization
+                  ~check_policy:policy ~output_file ~filename ~source contract
+                  validator
               with
               | Basic_general_cps.Compiled outcome -> outcome
               | Basic_general_cps.Lowering_error error ->
@@ -1863,8 +1900,9 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
           match validator.context with
           | Some _ -> (
               match
-                Basic_general_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source
-                  contract validator
+                Basic_general_cps.try_compile_with ?requested_optimization
+                  ~check_policy:policy ~output_file ~filename ~source contract
+                  validator
               with
               | Basic_general_cps.Compiled outcome -> outcome
               | Basic_general_cps.Lowering_error error ->
@@ -1874,11 +1912,16 @@ let compile_checked_contract ?requested_optimization ~output_file ~filename sour
                     Ctx.compile_source_for_output_with ?requested_optimization ~output_file ~filename
                       ~source contract
                   with
-                  | Ok outcome -> outcome
+                  | Ok outcome ->
+                      keep ~route:"context" ~span:validator.span outcome
                   | Error error -> context_lowering_outcome error))
           | None ->
-              compile_structural_validator ?requested_optimization ~output_file ~filename source
-                contract validator))))
+              if Cabol_common.Check_policy.any_off policy then
+                keep ~route:"structural" ~span:validator.span
+                  (e2402_outcome ~span:validator.span)
+              else
+                compile_structural_validator ?requested_optimization
+                  ~output_file ~filename source contract validator))))
       in
       (* --params with no PARAMETER section to bind (every parameterized
          shape was dispatched above): an entry-bearing sidecar is a hard
@@ -1926,13 +1969,43 @@ let not_adabasic_outcome ~filename source =
   }
 
 let compile_source_for_output_with ?requested_optimization ?(script_params_path)
-    ~output_file ~filename source =
+    ?check_policy ~output_file ~filename source =
   let script_params_path : string option = script_params_path in
+  let policy =
+    match check_policy with
+    | Some policy -> policy
+    | None ->
+        let resolved =
+          match Syntax_parser.parse ~filename source with
+          | Ok program ->
+              Cabol_common.Check_policy.merge
+                ~cli:Cabol_common.Check_policy.empty_cli
+                ~source:program.checks
+          | Error _ -> Cabol_common.Check_policy.all_on
+        in
+        Cabol_common.Check_policy.report resolved;
+        resolved
+  in
+  let refuse ~route =
+    let span =
+      {
+        Syntax.start = { filename; line = 1; column = 1 };
+        stop = { filename; line = 1; column = 1 };
+      }
+    in
+    match Cabol_common.Check_policy.refusal ~route policy with
+    | Some message ->
+        lowering_error_outcome ~span ~inner:"ABAS-CHECK-ROUTE" ~message
+    | None -> not_adabasic_outcome ~filename source
+  in
   match route_source ~filename source with
-  | Legacy_program -> legacy_program_outcome ~filename source
+  | Legacy_program ->
+      if Cabol_common.Check_policy.any_off policy then refuse ~route:"legacy"
+      else legacy_program_outcome ~filename source
   | Not_adabasic -> not_adabasic_outcome ~filename source
   | Narrowing ->
-      if script_params_path <> None then
+      if Cabol_common.Check_policy.any_off policy then refuse ~route:"narrowing"
+      else if script_params_path <> None then
         sidecar_scope_error_outcome
           ~reason:"the narrowing surface has no PARAMETER section"
       else (
@@ -1954,25 +2027,28 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
           | Error error ->
               exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
           | Ok contract ->
-              compile_checked_contract ?requested_optimization ~output_file ~filename
-                ~script_params_path source contract))
+              compile_checked_contract ?requested_optimization ~check_policy:policy
+                ~output_file ~filename ~script_params_path source contract))
 
 (* MENV (runtime-verified A15): the old compatibility envelope rewrote
    precise ABAS-E* codes to the generic ABAS-CHECK on this route while
    `contract compile`/`check` kept exact codes — the same source reported
    different codes depending on the route. The envelope is retired:
    precise codes win on EVERY route. *)
-let compile_source_for_output ?script_params_path ~output_file ~filename __p1 =
-  compile_source_for_output_with ?script_params_path ~output_file ~filename __p1
+let compile_source_for_output ?script_params_path ?check_policy ~output_file
+    ~filename __p1 =
+  compile_source_for_output_with ?script_params_path ?check_policy ~output_file
+    ~filename __p1
 
-let compile_source_with ?requested_optimization ?(script_params_path) ~filename
-    source =
+let compile_source_with ?requested_optimization ?(script_params_path)
+    ?check_policy ~filename source =
   let script_params_path : string option = script_params_path in
-  compile_source_for_output_with ?requested_optimization ?script_params_path:(script_params_path : string option)
+  compile_source_for_output_with ?requested_optimization
+    ?script_params_path:(script_params_path : string option) ?check_policy
     ~output_file:(filename ^ ".uplc") ~filename source
 
-let compile_source ?script_params_path ~filename __p1 =
-  compile_source_with ?script_params_path ~filename __p1
+let compile_source ?script_params_path ?check_policy ~filename __p1 =
+  compile_source_with ?script_params_path ?check_policy ~filename __p1
 
 type eval_context = {
   eval_signatories : string list;

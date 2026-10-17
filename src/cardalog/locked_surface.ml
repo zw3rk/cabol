@@ -5,7 +5,7 @@
    (`test/family/locked_fc01/family_vesting_claim.clog`, style guide
    `sections/cardalog.md` CLG-01..CLG-20): the module skeleton
    (`:- module/2`, `:- use_module/1`, `:- plutus(v3).`,
-   `:- export_validator/1`, `:- traversal_bound/2`), LD-D3 declaration
+   `:- export_validator/1`, `:- traversal_bound/2`, `:- unchecked/1`), LD-D3 declaration
    directives (`:- predicate/1`, `:- argument/4`, `:- determinism/2`),
    schema-checked nested compound clause heads
    (`claim(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef,
@@ -157,6 +157,14 @@ type directive =
       span : Syntax.span;
     }
   | D_determinism of { relation : indicator; det : ldet; span : Syntax.span }
+  (* [:- unchecked(ledger_context).] (also fault_guards, purpose) turns
+     that run-time check class off on the locked route. The directive
+     may repeat; the first one is the warning location. --checked turns
+     it back on. *)
+  | D_unchecked of {
+      klass : Cabol_common.Check_policy.klass;
+      span : Syntax.span;
+    }
   | D_param of { relation : indicator; span : Syntax.span }
   (** R4-P1 (CLG-28): [:- param(name/1).] declares a deployment fact — a
       unary relation whose single value is fixed AT DEPLOYMENT and supplied
@@ -213,6 +221,17 @@ type item = {
   clause : clause option;
   span : Syntax.span;
 }
+
+let known_check_classes = "ledger_context, fault_guards, purpose"
+
+let klass_of_check_name = function
+  | "ledger_context" -> Ok Cabol_common.Check_policy.Ledger_context
+  | "fault_guards" -> Ok Cabol_common.Check_policy.Fault_guards
+  | "purpose" -> Ok Cabol_common.Check_policy.Purpose
+  | other ->
+      Error
+        (Printf.sprintf "unknown check class `%s`; the classes are %s" other
+           known_check_classes)
 
 let parse_directive st ~name ~name_span ~start_span =
   let open Syntax in
@@ -351,6 +370,23 @@ let parse_directive st ~name ~name_span ~start_span =
                  Data value), found arity %d in `param(%s/%d)`"
                 relation.iarity relation.iname relation.iarity))
       else D_param { relation; span = whole close }
+  | "unchecked" ->
+      ignore (expect_kind st Left_paren "`(` after `unchecked`");
+      let name_tok = peek st in
+      let klass =
+        match name_tok.kind with
+        | Ident value -> (
+            match klass_of_check_name value with
+            | Ok klass -> klass
+            | Error message -> raise (failure st name_tok.span message))
+        | _ ->
+            raise
+              (failure st name_tok.span
+                 "expected a check class (ledger_context, fault_guards, purpose)")
+      in
+      ignore (advance st);
+      let close = expect_kind st Right_paren "`)` closing the unchecked directive" in
+      D_unchecked { klass; span = whole close }
   | other ->
       (* A7 / CLG-02: the locked skeleton knows no `:- import/1`,
          `:- include/1`, `:- uses/1`, `:- purpose/1`, or any other
@@ -358,7 +394,7 @@ let parse_directive st ~name ~name_span ~start_span =
       raise
         (failure st name_span
            (Printf.sprintf
-              "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, determinism/2, and param/1"
+              "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, determinism/2, param/1, and unchecked/1"
               other))
 
 let parse_item st =
@@ -437,6 +473,97 @@ let has_module_skeleton (source : string) : bool =
         else starts_module_directive trimmed
   in
   first_content (String.split_on_char '\n' source)
+
+(* Directives of a checked locked program, in source order. The span
+   column is the 1-based column of `:-`. *)
+let unchecked_directives ~filename (program : Locked_typed.program) =
+  List.map
+    (fun (klass, span) ->
+      {
+        Cabol_common.Check_policy.klass;
+        file = filename;
+        line = span.Syntax.start_pos.Syntax.line;
+        column = span.Syntax.start_pos.Syntax.column;
+      })
+    program.unchecked
+
+(* A file that is not a locked module can still name a class. This scan
+   does not parse the file as a locked module. A line that is not the
+   directive is ignored. A broken `:- unchecked` is a located error. *)
+let scan_unchecked ~filename source =
+  let is_ws c = c = ' ' || c = '\t' in
+  let rec skip_ws line i =
+    if i < String.length line && is_ws line.[i] then skip_ws line (i + 1) else i
+  in
+  let fail line_no column message =
+    err ~kind:`Parse "CLOG-LC2-E-PARSE"
+      (Syntax.point_span filename line_no column)
+      message
+  in
+  let on_line line_no line =
+    let n = String.length line in
+    let i = skip_ws line 0 in
+    if i >= n || line.[i] = '%' then `Skip
+    else if i + 1 >= n || line.[i] <> ':' || line.[i + 1] <> '-' then `Skip
+    else
+      let neck_column = i + 1 in
+      let j = skip_ws line (i + 2) in
+      let word = "unchecked" in
+      let wlen = String.length word in
+      if j + wlen > n || String.sub line j wlen <> word then `Skip
+      else
+        let after = j + wlen in
+        let boundary = after >= n || is_ws line.[after] || line.[after] = '(' in
+        if not boundary then `Skip
+        else
+          let k = skip_ws line after in
+          if k >= n || line.[k] <> '(' then
+            `Error (fail line_no (k + 1) "expected `(` after `unchecked`")
+          else
+            let name_start = skip_ws line (k + 1) in
+            let rec name_end e =
+              if
+                e < n
+                && ((line.[e] >= 'a' && line.[e] <= 'z') || line.[e] = '_')
+              then name_end (e + 1)
+              else e
+            in
+            let name_stop = name_end name_start in
+            if name_stop = name_start then
+              `Error
+                (fail line_no (name_start + 1)
+                   "expected a check class (ledger_context, fault_guards, purpose)")
+            else
+              let name = String.sub line name_start (name_stop - name_start) in
+              match klass_of_check_name name with
+              | Error message -> `Error (fail line_no (name_start + 1) message)
+              | Ok klass ->
+                  let close_at = skip_ws line name_stop in
+                  if close_at >= n || line.[close_at] <> ')' then
+                    `Error
+                      (fail line_no (close_at + 1) "`)` closing the unchecked directive")
+                  else
+                    let dot_at = skip_ws line (close_at + 1) in
+                    if dot_at >= n || line.[dot_at] <> '.' then
+                      `Error (fail line_no (dot_at + 1) "`.` closing the directive")
+                    else
+                      `Directive
+                        {
+                          Cabol_common.Check_policy.klass;
+                          file = filename;
+                          line = line_no;
+                          column = neck_column;
+                        }
+  in
+  let rec loop acc line_no = function
+    | [] -> Ok (List.rev acc)
+    | line :: rest -> (
+        match on_line line_no line with
+        | `Skip -> loop acc (line_no + 1) rest
+        | `Directive directive -> loop (directive :: acc) (line_no + 1) rest
+        | `Error error -> Error error)
+  in
+  loop [] 1 (String.split_on_char '\n' source)
 
 (* {1 Checker state} *)
 
@@ -1474,6 +1601,7 @@ let check_directives (st : check_state) (program : module_program) :
         else (
           Hashtbl.replace st.params (relation.iname, relation.iarity) span;
           Ok ()))
+    | Some (D_unchecked _) -> Ok ()
     | None -> (
         match item.clause with
         | Some clause ->
@@ -2172,6 +2300,13 @@ let check ~filename (source : string) :
               List.filter
                 (fun (name, _span) -> not (List.mem name loaded))
                 st.import_spans;
+            unchecked =
+              List.filter_map
+                (function
+                  | { directive = Some (D_unchecked { klass; span }); _ } ->
+                      Some (klass, span)
+                  | _ -> None)
+                program.items;
           }
         in
         Ok

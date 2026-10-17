@@ -274,7 +274,7 @@
       *    (the ETH arm is the recorded gap; banner).
                    MOVE FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE(
                       WS-EXT-PUBKEY, WS-MSG-HASH-BTC,
-                      WS-CLAIM-SIGNATURE) TO WS-SIG-OK
+                      CLAIM-SIGNATURE) TO WS-SIG-OK
                    IF WS-SIG-OK IS NOT EQUAL TO 1
                        REJECT BECAUSE "SWAP SIGNATURE NOT VALID"
                    END-IF

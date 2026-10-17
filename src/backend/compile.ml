@@ -9,6 +9,8 @@
 
 open Cabol_cps
 
+module Phase_timings = Cabol_common.Phase_timings
+
 type compile_outcome = {
   artifacts : Backend_artifacts.t option;
   diagnostics : Diagnostic.t list;
@@ -400,21 +402,28 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
       else []
     in
     add opt_diags;
-    let final_prog = Optimize.optimize_at_level optimization input.program in
+    let final_prog =
+      Phase_timings.with_phase Phase_timings.Cps_optimize (fun () ->
+        Optimize.optimize_at_level optimization input.program)
+    in
 
     (* 5. CPS well-formedness (always on). *)
-    let cps_check = Cps_validator.validate_program final_prog in
+    let cps_check =
+      Phase_timings.with_phase Phase_timings.Cps_wf (fun () ->
+        Cps_validator.validate_program final_prog)
+    in
     let cps_diags = cps_wf_diagnostics ~language_id cps_check in
     if cps_diags <> [] then outcome_error cps_diags
     else
       (* 6. UPLC codegen (Plutus V3 / UPLC 1.1.0). *)
       let uplc_prog_or_err =
-        try
-          Ok
-            (Cabol_uplc.Codegen_textual
-             .generate_validator_program_with_field_info field_info
-               final_prog.params final_prog.body)
-        with
+        Phase_timings.with_phase Phase_timings.Codegen (fun () ->
+          try
+            Ok
+              (Cabol_uplc.Codegen_textual
+               .generate_validator_program_with_field_info field_info
+                 final_prog.params final_prog.body)
+          with
         | Failure msg ->
             Error
               [
@@ -429,7 +438,7 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
                     (Printf.sprintf "UPLC codegen failed: %s"
                        (Printexc.to_string exn))
                   ~origin:Diagnostic.Backend ?language_id ();
-              ]
+              ])
       in
       match uplc_prog_or_err with
       | Error diags -> outcome_error diags
@@ -464,8 +473,10 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
           | Ok uplc_prog ->
               (* 7. Structural validate pre-opt. *)
           let pre =
-            Cabol_uplc.Structural_validator.validate_program_structure
-              uplc_prog
+            Phase_timings.with_phase Phase_timings.Uplc_pre_validate
+              (fun () ->
+                 Cabol_uplc.Structural_validator.validate_program_structure
+                   uplc_prog)
           in
           let pre_diags =
             structural_diagnostics ~language_id ~phase:"pre-opt" pre
@@ -475,8 +486,10 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
           else
             (* 8. UPLC optimize. *)
             let optimized_term =
-              Cabol_uplc.Optimize.optimize_at_level optimization
-                uplc_prog.term
+              Phase_timings.with_phase Phase_timings.Uplc_optimize
+                (fun () ->
+                   Cabol_uplc.Optimize.optimize_at_level optimization
+                     uplc_prog.term)
             in
             let uplc_prog =
               { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
@@ -484,8 +497,10 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
 
             (* 9. Structural validate post-opt. *)
             let post =
-              Cabol_uplc.Structural_validator.validate_program_structure
-                uplc_prog
+              Phase_timings.with_phase Phase_timings.Uplc_post_validate
+                (fun () ->
+                   Cabol_uplc.Structural_validator.validate_program_structure
+                     uplc_prog)
             in
             let post_diags =
               structural_diagnostics ~language_id ~phase:"post-opt" post
@@ -495,21 +510,25 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
             else
               (* 10. Optional semantic UPLC validate. *)
               let sem_fail =
-                if not config.validate_semantics then false
-                else
-                  match
-                    Cabol_uplc.Validator.validate_program uplc_prog
-                  with
-                  | Cabol_uplc.Validator.Valid -> false
-                  | Cabol_uplc.Validator.Invalid errors ->
-                      add (semantic_diagnostics ~language_id errors);
-                      true
+                Phase_timings.with_phase Phase_timings.Semantic_validate
+                  (fun () ->
+                     if not config.validate_semantics then false
+                     else
+                       match
+                         Cabol_uplc.Validator.validate_program uplc_prog
+                       with
+                       | Cabol_uplc.Validator.Valid -> false
+                       | Cabol_uplc.Validator.Invalid errors ->
+                           add (semantic_diagnostics ~language_id errors);
+                           true)
               in
               if sem_fail then outcome_error !diags_acc
               else
                 (* 11–12. Print / optional source maps / artifact. *)
                 let uplc_text, uplc_compact_text, source_map_v3 =
-                  print_uplc ~config ~input ~optimized_cps:final_prog uplc_prog
+                  Phase_timings.with_phase Phase_timings.Print (fun () ->
+                    print_uplc ~config ~input ~optimized_cps:final_prog
+                      uplc_prog)
                 in
                 let source_map_error =
                   match source_map_v3 with

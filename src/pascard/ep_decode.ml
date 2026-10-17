@@ -23,10 +23,20 @@ module B = Cabol_backend
 type builder = {
   sp : B.Cps_builder.span;
   counter : int ref;
+  policy : Cabol_common.Check_policy.t;
 }
 
-let make_builder ~filename : builder =
-  { sp = B.Cps_builder.synthetic_span ~filename (); counter = ref 0 }
+let make_builder_with ~policy ~filename : builder =
+  {
+    sp = B.Cps_builder.synthetic_span ~filename ();
+    counter = ref 0;
+    policy;
+  }
+
+let make_builder ~filename =
+  make_builder_with ~policy:Cabol_common.Check_policy.all_on ~filename
+
+let class_on b klass = Cabol_common.Check_policy.class_on b.policy klass
 
 let span_of (b : builder) : B.Cps_builder.span = b.sp
 
@@ -200,9 +210,15 @@ let if_tag_is b ~tag ~want ~then_ ~else_ : C.term =
 
 (** Require Data-constructor [want] (see [data_tag]); anything else runs
     [reject]. *)
-let expect_data_tag b ~d ~want ~reject (k : unit -> C.term) : C.term =
-  data_tag b ~d (fun tag ->
-      if_tag_is b ~tag ~want ~then_:(k ()) ~else_:reject)
+let expect_data_tag ?(unwraps = false) b ~d ~want ~reject (k : unit -> C.term)
+    : C.term =
+  if
+    unwraps
+    && not (class_on b Cabol_common.Check_policy.Fault_guards)
+  then k ()
+  else
+    data_tag b ~d (fun tag ->
+        if_tag_is b ~tag ~want ~then_:(k ()) ~else_:reject)
 
 (** Prove a real list has exactly [n] elements, by null checks: short
     and long lists run [reject]. Heads projected afterwards cannot
@@ -236,7 +252,7 @@ let check_list_len b ~xs ~n ~reject (body : unit -> C.term) : C.term =
     is proven. *)
 let expect_constr_exact b ~d ~tag ~arity ~reject
     (k : string -> C.term) : C.term =
-  expect_data_tag b ~d ~want:0 ~reject (fun () ->
+  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
       un_constr b ~scrut:d (fun tag_var fields ->
           let eq_k = fresh b "xte" in
           let ok = fresh b "xtok" in
@@ -252,11 +268,11 @@ let expect_constr_exact b ~d ~tag ~arity ~reject
 
 (** Require a byte string: [k bytes]. *)
 let expect_bytes b ~d ~reject (k : string -> C.term) : C.term =
-  expect_data_tag b ~d ~want:4 ~reject (fun () -> un_bytes b ~d k)
+  expect_data_tag ~unwraps:true b ~d ~want:4 ~reject (fun () -> un_bytes b ~d k)
 
 (** Require an integer: [k int]. *)
 let expect_int b ~d ~reject (k : string -> C.term) : C.term =
-  expect_data_tag b ~d ~want:3 ~reject (fun () -> un_int b ~d k)
+  expect_data_tag ~unwraps:true b ~d ~want:3 ~reject (fun () -> un_int b ~d k)
 
 (** Require a 28-byte payment key hash: [k bytes]. *)
 let expect_bytes28 b ~d ~reject (k : string -> C.term) : C.term =
@@ -277,7 +293,8 @@ let expect_bytes28 b ~d ~reject (k : string -> C.term) : C.term =
 
 (** Require a Data list: [k list]. *)
 let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
-  expect_data_tag b ~d ~want:2 ~reject (fun () -> un_list_data b ~d k)
+  expect_data_tag ~unwraps:true b ~d ~want:2 ~reject (fun () ->
+      un_list_data b ~d k)
 
 (** ScriptContext shape: [Constr tag] with the transaction value at
     [tx_idx] and the script-info value at [si_idx]: [k txinfo_d
@@ -285,6 +302,12 @@ let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
     three numbers resolve from the unit ([Ep_schema]). *)
 let with_scriptcontext b ~ctx ~tag ~tx_idx ~si_idx ~reject
     (k : string -> string -> C.term) : C.term =
+  if not (class_on b Cabol_common.Check_policy.Ledger_context) then
+    un_constr b ~scrut:ctx (fun _tag fields ->
+        proj_field b ~fields ~index:tx_idx (fun txinfo ->
+            proj_field b ~fields ~index:si_idx (fun scriptinfo ->
+                k txinfo scriptinfo)))
+  else
   expect_constr_exact b ~d:ctx ~tag ~arity:3 ~reject (fun fields ->
       proj_field b ~fields ~index:tx_idx (fun txinfo ->
           proj_field b ~fields ~index:si_idx (fun scriptinfo ->
@@ -293,12 +316,35 @@ let with_scriptcontext b ~ctx ~tag ~tx_idx ~si_idx ~reject
 (** Transaction shape: [Constr tag] with [arity] fields: [k fields]. *)
 let with_txinfo b ~txinfo_d ~tag ~arity ~reject (k : string -> C.term) :
     C.term =
-  expect_constr_exact b ~d:txinfo_d ~tag ~arity ~reject k
+  if not (class_on b Cabol_common.Check_policy.Ledger_context) then
+    un_constr b ~scrut:txinfo_d (fun _tag fields -> k fields)
+  else
+    expect_constr_exact b ~d:txinfo_d ~tag ~arity ~reject k
 
 (** ScriptInfo purpose shape: [Constr tag] with [arity] fields. *)
 let with_scriptinfo b ~scriptinfo_d ~tag ~arity ~reject
     (k : string -> C.term) : C.term =
-  expect_constr_exact b ~d:scriptinfo_d ~tag ~arity ~reject k
+  let ledger = class_on b Cabol_common.Check_policy.Ledger_context in
+  let purpose = class_on b Cabol_common.Check_policy.Purpose in
+  if ledger && purpose then
+    expect_constr_exact b ~d:scriptinfo_d ~tag ~arity ~reject k
+  else if (not ledger) && (not purpose) then
+    un_constr b ~scrut:scriptinfo_d (fun _tag fields -> k fields)
+  else if not ledger then
+    (* Ledger-context off, purpose on: the purpose tag test stays; the
+       kind and arity shape checks go. *)
+    un_constr b ~scrut:scriptinfo_d (fun tag_var fields ->
+        let eq_k = fresh b "sit" in
+        let ok = fresh b "siok" in
+        C.TLetCont
+          ( eq_k,
+            [ ok ],
+            C.TIf (v b ok, k fields, reject),
+            C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k) ))
+  else
+    expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0 ~reject (fun () ->
+        un_constr b ~scrut:scriptinfo_d (fun _tag fields ->
+            check_list_len b ~xs:fields ~n:arity ~reject (fun () -> k fields)))
 
 (** A record of scalar fields: [Constr tag] with one field per kind,
     each validated ([K_data] needs no check). Bindings ignored. *)
@@ -329,7 +375,8 @@ let expect_record b ~d ~tag ~(kinds : Ep_schema.scalar_kind list) ~reject
     [reject_malformed]. *)
 let with_datum_envelope b ~maybe_d ~nothing_tag ~just_tag ~reject_nothing
     ~reject_malformed (k : string -> C.term) : C.term =
-  expect_data_tag b ~d:maybe_d ~want:0 ~reject:reject_malformed (fun () ->
+  expect_data_tag ~unwraps:true b ~d:maybe_d ~want:0 ~reject:reject_malformed
+    (fun () ->
       un_constr b ~scrut:maybe_d (fun tag_var fields ->
           let eq0_k = fresh b "mje" in
           let is_just = fresh b "mjv" in
@@ -388,7 +435,9 @@ let signatories_member b ~sigs_list ~key ~reject_malformed ~reject_absent
                 C.TLetCont
                   ( tk,
                     [ tail ],
-                    expect_bytes28 b ~d:head ~reject:reject_malformed
+                    (if class_on b Cabol_common.Check_policy.Ledger_context then
+                       expect_bytes28 b ~d:head ~reject:reject_malformed
+                     else un_bytes b ~d:head)
                       (fun head_bs ->
                         equals_bytes b ~left:head_bs ~right:key
                           (fun equal ->
@@ -422,8 +471,40 @@ let signatories_member b ~sigs_list ~key ~reject_malformed ~reject_absent
    [t], open [t] yields [t+1]; infinite or malformed bounds run
    [reject_malformed]. [k eff]. The extended/closure decodes follow in
    the same [let]/[and] chain. *)
+(** Ledger shape of the validity range is off. A finite lower point still
+    yields an integer. Closure tag 0 is open ([t + 1]); every other tag,
+    including a closure [Constr 2 []], is closed ([t]) and is not rejected. *)
+let project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed
+    (k : string -> C.term) : C.term =
+  un_constr b ~scrut:range_d (fun _tag range_fields ->
+      proj_field b ~fields:range_fields ~index:0 (fun lower_d ->
+          un_constr b ~scrut:lower_d (fun _tag lb_fields ->
+              proj_field b ~fields:lb_fields ~index:0 (fun ext_d ->
+                  proj_field b ~fields:lb_fields ~index:1 (fun clos_d ->
+                      un_constr b ~scrut:ext_d (fun ext_tag ext_fields ->
+                          if_tag_is b ~tag:ext_tag ~want:finite_tag
+                            ~then_:
+                              (proj_field b ~fields:ext_fields ~index:0
+                                 (fun t_d ->
+                                   un_int b ~d:t_d (fun t ->
+                                       un_constr b ~scrut:clos_d
+                                         (fun clos_tag _clos_fields ->
+                                           if_tag_is b ~tag:clos_tag ~want:0
+                                             ~then_:
+                                               (let one = fresh b "vo" in
+                                                C.TLet
+                                                  ( one,
+                                                    i b 1,
+                                                    prim_add b ~left:t
+                                                      ~right:one k ))
+                                             ~else_:(k t)))))
+                            ~else_:reject_malformed))))))
+
 let rec with_effective_lower b ~range_d ~range_tag ~bound_tag ~finite_tag
     ~closed_tag ~reject_malformed (k : string -> C.term) : C.term =
+  if not (class_on b Cabol_common.Check_policy.Ledger_context) then
+    project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed k
+  else
   expect_constr_exact b ~d:range_d ~tag:range_tag ~arity:2
     ~reject:reject_malformed (fun range_fields ->
       proj_field b ~fields:range_fields ~index:0 (fun lower_d ->
@@ -436,7 +517,8 @@ let rec with_effective_lower b ~range_d ~range_tag ~bound_tag ~finite_tag
 
 and with_finite_lower b ~ext_d ~clos_d ~finite_tag ~closed_tag
     ~reject_malformed (k : string -> C.term) : C.term =
-  expect_data_tag b ~d:ext_d ~want:0 ~reject:reject_malformed (fun () ->
+  expect_data_tag ~unwraps:true b ~d:ext_d ~want:0 ~reject:reject_malformed
+    (fun () ->
       un_constr b ~scrut:ext_d (fun ext_tag ext_fields ->
           let fin_k = fresh b "vfe" in
           let is_finite = fresh b "vfv" in
@@ -459,7 +541,8 @@ and with_finite_lower b ~ext_d ~clos_d ~finite_tag ~closed_tag
 
 and with_closure b ~clos_d ~t ~closed_tag ~reject_malformed
     (k : string -> C.term) : C.term =
-  expect_data_tag b ~d:clos_d ~want:0 ~reject:reject_malformed (fun () ->
+  expect_data_tag ~unwraps:true b ~d:clos_d ~want:0 ~reject:reject_malformed
+    (fun () ->
       un_constr b ~scrut:clos_d (fun clos_tag clos_fields ->
           check_list_len b ~xs:clos_fields ~n:0 ~reject:reject_malformed
             (fun () ->

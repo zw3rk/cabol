@@ -113,11 +113,13 @@ let (_ :
 (* Public compile remains the product surface. Parse is not installed.
    ?params_sidecar is the PAS-26 deployment sidecar (SUB-PARAM-1): values
    ride Backend_config.script_params; the applied instance is the only
-   deployable artifact. *)
+   deployable artifact. ?check_policy is the guard-flags 2026-10-13 lane's
+   run-time check selection. *)
 let (_ :
       ?config:Cabol_backend.Backend_config.t ->
       ?purpose:Cabol_kernel.Script_context.purpose option ->
       ?params_sidecar:string * string ->
+      ?check_policy:Cabol_common.Check_policy.t ->
       string ->
       Cabol_backend.Compile.compile_outcome) =
   Pascard.compile_source

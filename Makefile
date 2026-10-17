@@ -2,6 +2,8 @@
 
 LOCKED_SURFACE_OCCURRENCE_TIMEOUT_SECONDS ?= 1800
 
+COMPILE_EXAMPLES_TIMEOUT_SECONDS ?= 300
+
 MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
 MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900
@@ -238,6 +240,7 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	@dune build @install
 	@$(MAKE) --no-print-directory test-cost-fixture-matrix
 	@$(MAKE) --no-print-directory test-cost-rewarding-accept
+	@$(MAKE) --no-print-directory test-cost-unchecked-user-matrix
 
 generate-locked-fc01-sources: ## Extract the five locked FC01 source fixtures from the Phase 8 authority
 	@python3 scripts/test/family/check_locked_fc01_sources.py --write
@@ -386,6 +389,11 @@ generate-family-contract-coverage: ## Generate the C32 report and bounded docume
 check-family-contract-coverage-generated: ## Check C32 generated report and document blocks
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --check-generated
 
+.PHONY: test-register-numbers
+test-register-numbers: ## Check language-family registers have no duplicate rule numbers
+	@python3 -m unittest -q scripts/test/family/test_register_collision_renumber.py
+	@python3 scripts/test/family/check_register_numbers.py
+
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
 PROPERTY_MIDNIGHT_COUNT ?= 59
@@ -459,17 +467,22 @@ test-property-long: ## Run the high-count local/nightly property profile and ret
 
 compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
 	@echo "Compiling examples/..."
-	@pass=0; fail=0; failures=""; \
+	@pass=0; fail=0; timeouts=0; failures=""; \
 	for f in $$(find examples -name "*.cabol" -type f | sort); do \
 		rm -rf /tmp/_cabol_example.uplc; \
-		if dune exec --no-build cabol -- compile "$$f" -o /tmp/_cabol_example.uplc -O 1 >/dev/null 2>&1; then \
+		timeout $(COMPILE_EXAMPLES_TIMEOUT_SECONDS) dune exec --no-build cabol -- compile "$$f" -o /tmp/_cabol_example.uplc -O 1 >/dev/null 2>&1; \
+		rc=$$?; \
+		if [ $$rc -eq 0 ]; then \
 			pass=$$((pass + 1)); \
+		elif [ $$rc -eq 124 ]; then \
+			fail=$$((fail + 1)); timeouts=$$((timeouts + 1)); \
+			failures="$$failures\n  ⏱ $$f (TIMEOUT after $(COMPILE_EXAMPLES_TIMEOUT_SECONDS)s)"; \
 		else \
 			fail=$$((fail + 1)); \
 			failures="$$failures\n  ✗ $$f"; \
 		fi; \
 	done; \
-	echo "examples: $$pass passed, $$fail failed"; \
+	echo "examples: $$pass passed, $$fail failed ($$timeouts timeouts)"; \
 	if [ $$fail -gt 0 ]; then \
 		printf "$$failures\n"; \
 		exit 1; \
@@ -1482,3 +1495,68 @@ test-cost-rewarding-accept: ## Check one REWARDING accept and its controls per l
 		--case rewarding-adabasic \
 		--case rewarding-karda \
 		--case rewarding-cardalog
+
+.PHONY: test-cost-unchecked-user-matrix
+# Guard-flags F10: the user-Data rows of the five locked vesting fixtures
+# are identical (verdict and reject kind) with all classes off and with
+# fault-guards alone. Ledger and purpose rows are not compared: those
+# classes may change verdicts and kinds on their own subjects, and
+# fault-guards may change a reject kind from check to evaluator fault.
+# The all-off `equal` gates; the fault-only `equal` is shown for the
+# record (lawful ledger kind differences) and the user-rows script gates.
+# Part of `make test`. The EXIT trap deletes the temporary directory on
+# success and on failure, then exits with the status of the failing command.
+test-cost-unchecked-user-matrix: ## Check unchecked user-Data rows match across the five fixtures
+	work=$$(mktemp -d) && \
+	trap 'status=$$?; rm -rf "$$work"; exit $$status' EXIT && \
+	python3 scripts/cost/guard.py matrix \
+		--bindir _build/install/default/bin \
+		--out "$$work/all.json" \
+		--work "$$work/all-build" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--compile-arg=--unchecked=ledger-context,fault-guards,purpose && \
+	python3 scripts/cost/guard.py equal "$$work/all.json" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--reference locked-fc01-pascard \
+		--profile unchecked && \
+	python3 scripts/test/cost/check_unchecked_user_rows.py "$$work/all.json" \
+		--reference locked-fc01-pascard \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog && \
+	python3 scripts/cost/guard.py matrix \
+		--bindir _build/install/default/bin \
+		--out "$$work/fault.json" \
+		--work "$$work/fault-build" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--compile-arg=--unchecked=fault-guards && \
+	python3 scripts/cost/guard.py equal "$$work/fault.json" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--reference locked-fc01-pascard \
+		--profile unchecked; \
+	test $$? -le 1 && \
+	python3 scripts/test/cost/check_unchecked_user_rows.py "$$work/fault.json" \
+		--reference locked-fc01-pascard \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog

@@ -688,14 +688,23 @@ let read_sibling ~(dir : string) (name : string) : (string * string) option =
     in
     Some (path, text)
 
-let lib_text ~(dir : string) (name : string) : (string * string) option =
+let lib_text_trusted ~(dir : string) (name : string) :
+    (string * string * bool) option =
   match read_sibling ~dir name with
-  | Some _ as found -> found
+  | Some (source, text) -> Some (source, text, false)
   | None -> (
       match List.assoc_opt name embedded with
       | None -> None
       | Some text ->
-          Some ("embedded src/karda/lib/" ^ name ^ source_extension, text))
+          Some
+            ( "embedded src/karda/lib/" ^ name ^ source_extension,
+              text,
+              true ))
+
+let lib_text ~(dir : string) (name : string) : (string * string) option =
+  match lib_text_trusted ~dir name with
+  | None -> None
+  | Some (source, text, _) -> Some (source, text)
 
 let load_embedded (name : string) : FD.schema option =
   match List.assoc_opt name embedded with
@@ -744,3 +753,12 @@ let load_full ~(dir : string) (name : string) : library option =
   | None -> None
   | Some (source, text) ->
       Some (parse_full_text ~expect:name ~source text)
+
+(** As [load_full], with the trusted bit: true only for the embedded
+    library text. A sibling file shadowing it is user code. *)
+let load_full_trusted ~(dir : string) (name : string) :
+    (library * bool) option =
+  match lib_text_trusted ~dir name with
+  | None -> None
+  | Some (source, text, trusted) ->
+      Some (parse_full_text ~expect:name ~source text, trusted)

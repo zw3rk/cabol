@@ -6,11 +6,13 @@
   ast_pp
   hex
   optimization_level
+  check_policy
   type_expansion
   plutus_v3
   ledger_v3
   linkage_role
   purpose
+  phase_timings
   cip57
   cip171
   sha256

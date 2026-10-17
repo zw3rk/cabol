@@ -385,12 +385,11 @@
    "language_version": "0.0.0",
    "source_discovery": {
     "extension": ".abas",
-    "recursive_count": 19,
+    "recursive_count": 18,
     "public_top_level_count": 3,
     "make_target": "examples-adabasic",
     "human_sources": [
      "examples/adabasic/always_accept.abas",
-     "examples/adabasic/fixtures/structured_property_gate.abas",
      "examples/adabasic/identity/multisig_fc03.abas",
      "examples/adabasic/identity/recovery_vault_fc05.abas",
      "examples/adabasic/identity/vesting_fc01.abas",
@@ -410,7 +409,7 @@
      "examples/adabasic/shared_valid_from.abas"
     ],
     "supplemental_family_count": 13,
-    "total_language_source_count": 32,
+    "total_language_source_count": 31,
     "supplemental_family_sources": [
      "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
      "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
@@ -427,7 +426,6 @@
      "examples/family/contracts/FC07-gift-simple/adabasic/port.abas"
     ],
     "expected_omitted_from_public_target": [
-     "examples/adabasic/fixtures/structured_property_gate.abas",
      "examples/adabasic/identity/multisig_fc03.abas",
      "examples/adabasic/identity/recovery_vault_fc05.abas",
      "examples/adabasic/identity/vesting_fc01.abas",
@@ -1933,7 +1931,7 @@
     {
      "id": "adabasic-native-structured",
      "source_paths": [
-      "examples/adabasic/fixtures/structured_property_gate.abas"
+      "test/adabasic/fixtures/structured_property_gate.abas"
      ],
      "test_only_paths": [
       "test/adabasic/test_adabasic.ml"
@@ -1983,9 +1981,9 @@
       "exact_source": {
        "status": "present",
        "value": {
-        "path": "examples/adabasic/fixtures/structured_property_gate.abas",
-        "bytes": 547,
-        "sha256": "adc68c92fb13029c710babdbab21624c70af333a91fe778689f3b401e051e52f"
+        "path": "test/adabasic/fixtures/structured_property_gate.abas",
+        "bytes": 771,
+        "sha256": "0863d5e77b975d92a5364fddf3b098535385a63e97d0a729192f2949a2cf3330"
        }
       },
       "pretty_uplc": {
@@ -3268,7 +3266,7 @@
    "status": "test-only",
    "evidence": [
     "examples/pascard/canonical_claim_v2.pascard",
-    "examples/adabasic/fixtures/structured_property_gate.abas",
+    "test/adabasic/fixtures/structured_property_gate.abas",
     "examples/cardalog/bounded_auth.clog",
     "examples/karda/shared_paid_to.karda"
    ]

@@ -7,4 +7,5 @@ val run : ?operation:operation -> string list -> int
 (** [run] with an explicit optimization request for this call. *)
 val run_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   ?operation:operation -> string list -> int

@@ -287,8 +287,9 @@ let backend_config () =
     emit_source_map = true;
     residual_mode = Some Artifacts.Residual }
 
-let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) : attempt =
+let try_compile_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) : attempt =
   match validator.Core.purpose, validator.Core.context with
   | None, _ ->
       (* R1 owns purpose-free validators. *)
@@ -317,7 +318,7 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
                 match needs.datum with
                 | None -> body_of []
                 | Some record ->
-                    Decode.with_datum_fields supply span
+                    Decode.with_datum_fields ~policy:check_policy supply span
                       ~si_fields:
                         (match decoded.Decode.si_fields with
                          | Some fields -> fields
@@ -329,30 +330,31 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
               in
               let with_signers decoded body_of =
                 if needs.signers then
-                  Decode.with_signers supply span ~txinfo_fields:decoded.Decode.txinfo_fields
+                  Decode.with_signers ~policy:check_policy supply span
+                    ~txinfo_fields:decoded.Decode.txinfo_fields
                     ~body:body_of
                 else body_of ""
               in
               let with_lower decoded body_of =
                 if needs.validity_start then
-                  Decode.with_validity_lower supply span
+                  Decode.with_validity_lower ~policy:check_policy supply span
                     ~txinfo_fields:decoded.Decode.txinfo_fields ~body:body_of
                 else body_of ""
               in
               let with_upper decoded body_of =
                 if needs.validity_end then
-                  Decode.with_validity_upper supply span
+                  Decode.with_validity_upper ~policy:check_policy supply span
                     ~txinfo_fields:decoded.Decode.txinfo_fields ~body:body_of
                 else body_of "" ""
               in
               let with_redeemer decoded body_of =
                 if needs.redeemer then
-                  Decode.with_redeemer_tag supply span
+                  Decode.with_redeemer_tag ~policy:check_policy supply span
                     ~redeemer:decoded.Decode.redeemer ~body:body_of
                 else body_of ""
               in
               let term =
-                Decode.with_context supply span
+                Decode.with_context ~policy:check_policy supply span
                   ~purpose:validator.Core.purpose ~ctx_var:"ctx"
                   ~body:(fun decoded ->
                     with_datum decoded (fun field_vars ->

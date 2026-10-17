@@ -64,10 +64,11 @@ let check_via_library ~ctor_name ~ctor_fields ~noun ~(scope : scope)
 let check_program ~(dir : string) (prog : program) : checked_program =
   (* 0. The PlutusV3 adapter library is always loaded (the sibling file,
      else the embedded library): nominal types, context keys, views and
-     combinators resolve through its declarations. *)
-  let lib =
-    match Locked_lib.load_full ~dir "PlutusV3" with
-    | Some lib -> lib
+     combinators resolve through its declarations. Only the embedded text
+     is trusted for check suppression. *)
+  let lib, lib_trusted =
+    match Locked_lib.load_full_trusted ~dir "PlutusV3" with
+    | Some pair -> pair
     | None ->
         refuse code_lib
           (point_span ~line:1 ~col:1)
@@ -93,7 +94,7 @@ let check_program ~(dir : string) (prog : program) : checked_program =
       prog.pimports
   in
   let find_module name = List.assoc_opt (FD.normalize name) modules in
-  let scope = { find_module; lib; next_id = 0 } in
+  let scope = { find_module; lib; lib_trusted; next_id = 0 } in
   (* 2. The locked four-part module form (KRD-03). *)
   if prog.plambdas = [] then
     refuse code_module_form eof_span

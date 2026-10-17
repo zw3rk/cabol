@@ -2,7 +2,15 @@
 """Preserve the protected inventory and the complete captured DA/IA registrations.
 
 Captured source: b5a533dda2148e7cc16948efbd39b1bcbb1eba97:test/adabasic/dune.
-Existing 76 historical pins remain authoritative and unchanged.
+Existing 76 historical pins remain authoritative (two re-pinned for CR-0002,
+see test_dune_registration_inventory.py).
+
+Later registrations (LATER_REGISTRATIONS) were added by lanes after the
+capture without updating this guard, so its exact-union check failed in
+`make test`. They were captured from fdc86a5dd:test/adabasic/dune on
+2026-10-15 (the guard-flags lane added test_check_policy and
+test_guard_flags_eval on 2026-10-17); a new registration must be added
+there too.
 """
 
 from collections import Counter
@@ -80,6 +88,31 @@ CAPTURED_SOURCE = """; Gap-closure 2026-10-03 lane V-A: typed multi-asset value 
 """
 
 
+# Whole-stanza SHA-256 -> registration identity, for stanzas added after the
+# capture (captured from fdc86a5dd:test/adabasic/dune, 2026-10-15).
+LATER_REGISTRATIONS = {
+    '3cb17be0ee28bbf1e0fbf241ec1a3e8957e816dc6f8bd4ed83727269bf36ab9f': 'test name test_ad_datum_module_dim',
+    '24df27dd33b72b46972f2ff03030b4808db438b60c6576d6a7a6b11ee35ca957': 'test name test_ta_validity_end',
+    '72cf3a452f90b0f7dc95acc839f5a305d81479d6ae5591b89c1a483859679cad': 'test name test_xr_rewarding',
+    '505396209dbac38986ee11eae5f535e2571434d45f7071373a61191612bd8522': 'test name test_ma_minting',
+    '51856c16c5589271f7179d7c6f822a2bb75f8a59b455a4dd0de2866497f6bd40': 'test name test_ma_arith_operators',
+    'd1b3f68f401ff0d4d0ce0dbb517628e2260e90d51ecda6fa3303f19bc031d14d': 'test name test_xa_governance',
+    '93e9b82196ea5bdfb00a84298c9f5c5d601646e57234041b1a1360db37182fe0': 'test name test_qr_route_landing',
+    'c871a0d87807f5a3e28187a37e027c7ad0d642528684b362f84c0ee11be0ac31': 'test name test_r4p1a_params',
+    '5780a559289c2aa0c2e522cc7fcce2266c5e608771610a1f33ec6a2abb03302f': 'test name test_ep_m1_purpose',
+    '5ab235fda78af5c6c0b441b4a1cd06da98b1df0196d539b2ae573cfc6b2e2af9': 'test name test_ep_m2_general',
+    '0565783415f7a23638810550c754ebd050629eb2c76527a081d1fc5011e85875': 'test name test_ep_m3_modules',
+    'aa062dedaca863ba2651f2038ff92cae0782e164f297e9e8ef61004ef6e83aff': 'test name test_ep_m4_plutusv3',
+    '2a4c7fbc327e94f35848aec46ddc6f433c68104ed3c89e0769b4b01bbdc05a96': 'test name test_ep_m5_format',
+    '5d40fbe79c53ef959f6e536f3bc75bc0537d817b4cbbe20ffbbc9729c6c896d0': 'test name test_eq_spent_ref',
+    'a312404dc2232e1da2480e3e316c8ffafa691b25efe89d9314a569097ed51cb9': 'test name test_optflag_cli',
+    '2d2e3eea7612547214231e9798d054fc48ed2e73561e936cfd75f98b09c813b7': 'test name test_request_forwarding',
+    '0b5241cbcec5ac698e846277e4618469cb6246a887a72739f3363d96bae42b7e': 'test name test_eq_total_decode',
+    '14ca5583c4b76f40cadc0953465d0e139d2fb24e4a19c6e24ca65cf6e887828b': 'test name test_check_policy',
+    '89123173f0a9871735b092ffd5c5926dba20d49a841cbb8fbbf8f16b4e8cb921': 'test name test_guard_flags_eval',
+}
+
+
 def capture_merge_errors(source):
     errors = inventory_errors(source)
     parsed = stanzas(source)
@@ -123,7 +156,8 @@ class CaptureMergeTest(unittest.TestCase):
     def test_complete_union_is_accepted(self):
         self.assertEqual(capture_merge_errors(self.source), [])
         self.assertEqual(len(EXPECTED), 76)
-        self.assertEqual(len(stanzas(self.source)), 78)
+        self.assertEqual(len(LATER_REGISTRATIONS), 19)
+        self.assertEqual(len(stanzas(self.source)), 97)
 
     def test_omitted_ia_is_rejected(self):
         source = render(s for s in stanzas(self.source) if s != IA_STANZA)
@@ -190,7 +224,8 @@ class CaptureMergeTest(unittest.TestCase):
         merged = Counter(digest(s) for s in stanzas(self.source))
         protected = Counter({pin: 1 for pin in EXPECTED})
         additions = Counter(digest(s) for s in (captured - previous).elements())
-        self.assertEqual(merged, protected + additions)
+        later = Counter({pin: 1 for pin in LATER_REGISTRATIONS})
+        self.assertEqual(merged, protected + additions + later)
 
 
 if __name__ == "__main__":

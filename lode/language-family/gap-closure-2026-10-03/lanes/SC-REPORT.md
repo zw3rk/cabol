@@ -285,7 +285,7 @@ it when the FE lanes land mixed-leg composition.
 
 ---
 
-**CBL-31 — Substrate composition seam is not surface; mixed-leg programs
+**CBL-54 — Substrate composition seam is not surface; mixed-leg programs
 cite their lanes, not the backend.** The backend fragment module now exposes
 a leaf-fragment constructor (`Residual_sc_fragment.leaf_term`), bound-vs-bound
 integer comparisons (`bound_int_at_least`, `bound_int_greater_than`), and a

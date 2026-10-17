@@ -12,6 +12,9 @@ type compile_options = {
   (** R4-P1 (CLG-28): the deployment sidecar path ([--params FILE]).
       Parameter values come ONLY from this file (SUB-PARAM-1). *)
   params_sidecar : string option;
+  (** CIP-57 blueprint path ([--blueprint FILE]), annotated with the
+      effective check policy. *)
+  blueprint : string option;
 }
 
 type compile_artifact = {
@@ -116,6 +119,16 @@ val compile_public_structured_with :
   requested_optimization:Cabol_common.Optimization_level.t option ->
   input_file:string -> output_file:string ->
   (compile_artifact, compile_failure) result
+
+(** Merge [--unchecked]/[--checked] with in-source [:- unchecked] directives.
+    [refusal] is set when [where] is not the locked product route and a
+    class stays off. The caller prints the warning; this does not. *)
+val prepare_check_policy :
+  where:[ `Product | `Public ] ->
+  filename:string ->
+  source:string ->
+  Cabol_common.Check_policy.cli ->
+  (Cabol_common.Check_policy.t * compile_failure option, compile_failure) result
 
 (** L53 / LD-D2 bounded first step: the ONE canonical general-route plan
     builder. [plan] renders its full evidence; [compile] prints its stamp

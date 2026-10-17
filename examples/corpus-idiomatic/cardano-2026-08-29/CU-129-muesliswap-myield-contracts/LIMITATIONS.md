@@ -11,6 +11,7 @@ deviation — never a silent simplification.
 - Degenerate empty (NegInf-upper) validity range accepts in the source's raw bound comparison (with signature) and rejects here via the non-finite-bound decode — fail-closed corner
 - Mint quantity carried as PIC S9(18) COMP-5 (CBL-22) against the source's unbounded Integer — >18-digit quantities out-of-spec
 - WS-OWNER-PKH VALUE literal line extends past column 72 (~col 80), byte-shape identical to accepted precedent CU-131:231 — recorded against the fixed-column law (CBL-02/LD-C1)
+- WS-OWNER-PKH is declared `PIC X(28) USAGE BYTE-STRING` (compile-examples 2026-10-15): the `USAGE PAYMENT-KEY-HASH` spelling expands the picture to X(56) at parse (Type_expansion), which cannot carry the original's 28-byte owner hash literal (Minting.hs params; LIMITATIONS hex-decoded 28-byte owner hash); BYTE-STRING keeps X(28), the literal bytes and the VALIDATE SIGNATURE consumer unchanged.
 - No parse/compile/check executed by this lane (work-order interlock: controller verifies); artifact is accepted-pending-route per A6
 - Locked-surface forms (tagged LINKAGE, qualified VALIDATE, MAP-OF) are expected to be rejected by today's pre-lock route; the artifact was not weakened to satisfy it
 

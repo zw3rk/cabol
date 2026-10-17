@@ -609,8 +609,8 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DK-REPORT.md`).
 
 ---
 
-**KRD-20 — Continuation datum reads are checked `tx[...]` views, fail-closed
-and exactly-one.** DO: read the unique datum-carrying output at a party
+**KRD-40 — Continuation datum reads are checked `tx[...]` views, fail-closed
+and exactly-one.** (renumbered from KRD-20 on 2026-10-14, ruling 12) DO: read the unique datum-carrying output at a party
 credential as a checked view — ``tx[`outputs;`datum_tag_at("cred56")]`` for
 the datum's Constr tag, ``tx[`outputs;`datum_field_at("cred56"; tag; index;
 `int)]`` for a declared-typed integer field — and consume it in `require` as
@@ -635,7 +635,7 @@ field all fail the read fail-closed.
 
 **KRD-15(5) amendment** — append to row 5: *"Datum reads on outputs are no
 longer in this row: the checked datum views (`datum_tag_at` /
-`datum_field_at`, KRD-20) are sanctioned on the current route
+`datum_field_at`, KRD-40) are sanctioned on the current route
 (2026-10-03 gap-closure, lane D-K). The row keeps the remaining pre-lock
 traversal views (`where` masks, `credential'`, `int'`, `sha256'` beyond the
 checked-view set)."*
@@ -677,11 +677,11 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TK-REPORT.md`).
 Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (amends KRD-06/KRD-09/KRD-15/KRD-16; continues the v1.1 numbering with
-KRD-20 — the controller owns the file and final numbering).
+KRD-41 — the controller owns the file and final numbering).
 
 ```markdown
-**KRD-20 — Validity upper-bound view and fences (post gap-closure
-2026-10-03).** The checked-view idiom covers both validity endpoints:
+**KRD-41 — Validity upper-bound view and fences (post gap-closure
+2026-10-03).** (renumbered from KRD-20 on 2026-10-14, ruling 12) The checked-view idiom covers both validity endpoints:
 ``tx[`validity;`to]`` reads the effective *finite* upper bound in POSIX ms
 — closed ``t`` ("valid through ``t``") reads as ``t``, open ``t`` ("valid
 before ``t``") reads as ``t−1`` — the mirror of ``tx[`validity;`from]``
@@ -725,12 +725,12 @@ Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (controller applies; numbering continues at the controller's discretion —
 the W1 lanes' proposals landed as KRD-20 on the integration branch, so
-this is written as KRD-21 there; renumber freely, the ID is cited
+this is written as KRD-42 there; renumber freely, the ID is cited
 nowhere else):
 
 ---
 
-**KRD-21 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
+**KRD-42 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** (renumbered from KRD-21 on 2026-10-14, ruling 12) DO: state
 fee/price/bond math as integer-width arithmetic in `require` comparisons
 over checked views (KRD-20), with the bound a literal, a name bound to
 one, an integer view, or arithmetic over those:
@@ -767,7 +767,7 @@ integer domain — a 10^32 literal or a folded 2.5e25 product refuses
 `KARD-E2704`, it does not widen the comparison's range.
 
 **Amendment to the KRD-15 preamble** (attested-operator set): the locked
-surface's sanctioned expression set now additionally includes the KRD-21
+surface's sanctioned expression set now additionally includes the KRD-42
 arithmetic operators `` * `` / `` / `` / `` mod `` over integer widths in
 require comparisons; the expressibility-gap rows KRD-15(5)/(6) as amended
 by KRD-20 are unchanged, and subtraction/addition remain unsanctioned on
@@ -824,7 +824,7 @@ locked-form artifacts verify on the route directly):
   encoding — `KARD-E2823` located, round 2);
 - `&` `|`, and `+` on integer widths (the CU-039:88
   `(datum`waitTime)+datum`lockTime` window fence — this is the
-  q-surface's attested addition, distinct from KRD-21's canonical-route
+  q-surface's attested addition, distinct from KRD-42's canonical-route
   arithmetic law, which stays as written);
 - `1b`/`0b` atoms, the `spendingValidator[M.T; policy]` combinator
   (fixes purpose, required-Just datum presence, and the datum's Constr
@@ -1667,3 +1667,17 @@ KRD-36 recorded that the older eight-signer cap stays on the narrowing boundary 
 **DO** — `examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda`. Sixty-five inputs, the authority input last, accept (CPU 177453262, memory 717176). Sixty-five minting policies, the current policy last, accept (CPU 124873102, memory 521336).
 
 **DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output claim without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. A caller that still passes a maximum of 8 keeps that cap: a ninth element on that plan still rejects.
+
+**KRD-43 — Run-time check classes can be turned off (rulings 17 to 20, 2026-10-14).** Three classes of run-time checks can be turned off; every class is on by default, and `-O` never changes a verdict. A class is off when the source or `--unchecked=CLASS[,CLASS...]` names it (`ledger-context`, `fault-guards`, `purpose`); `--checked=CLASS` or `--checked=all` turns classes back on and beats the source. An unknown class is an error that lists the three names. The compiler prints one warning per class that is off, with the directive's location or `command line`, and the uplc.map and the blueprint list the classes that are off; the UPLC carries no marker.
+
+- `ledger-context` skips the shape checks of what the ledger builds: TxInfo and its fields, ScriptInfo fields, the validity range and its closure Bool, signatories, the spent output reference. The datum, the redeemer, parameters, other user Data and the program's own checks stay. The ScriptInfo purpose tag test belongs to `purpose`, not to this class.
+- `fault-guards` drops a check only when a builtin that fails on the same inputs runs right after it on every path (a kind test before `unConstrData`/`unIData`/`unBData`/`unListData`/`unMapData`, an empty-list test before `headList`/`tailList`). The verdict stays; the reject kind may change from the error term to an evaluator fault. Exact-length checks, tag tests, checks on values read lazily or on some paths only, and checks whose failure selects another clause or alternative stay.
+- `purpose` drops the check that the script runs under its declared purpose, including the ScriptInfo tag test.
+
+The classes act on the locked route only (the route of `test/family/locked_fc01/`); every other route refuses a source or command line that leaves a class off with a located diagnostic that names the route.
+
+In-source form, a header line in the style of `imports:`: ``unchecked:`ledgerContext`faultGuards`purpose;`` (spaces and line breaks inside it act like the unspaced form). Suppression follows the trusted library origin and the ledger-built position of a check, never a message text or a type name: a user `require` with any message, and user types named `TxInfo` or `SpendingScript`, stay checked. The `constr`, `narrowing`, `script-argument` and `canonical` routes refuse the classes (`KARD-E2840`).
+
+**DO** — `karda compile --unchecked=ledger-context`: the accepting context accepts and a closure `Constr 2 []` accepts; a rewarding context still rejects by check.
+
+**DON'T** — `--unchecked=fault-guards` keeps the datum-arity check and the kind check of a user field that is read on some paths only or not at all; a bytes deadline only changes its reject kind.

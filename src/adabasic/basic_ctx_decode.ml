@@ -26,6 +26,7 @@ module Cps = Cabol_cps.Cps_ast
 module Pv3 = Cabol_common.Plutus_v3
 module Runtime = Basic_signer_runtime
 module Pure = Basic_pure_cps
+module Policy = Cabol_common.Check_policy
 
 let v sp x = Builder.var sp x
 let zint sp n = Builder.integer sp (Z.of_int n)
@@ -50,29 +51,45 @@ let when_data_kind supply span data_var want body =
          branch 5 ]
        k)
 
-let with_unwrapped supply span data_var ~kind ~prim ~label body =
-  when_data_kind supply span data_var kind
-    (let sp = Runtime.builder_span span in
-     let k = Pure.fresh supply (label ^ "_k") span in
-     let out = Pure.fresh supply label span in
-     Builder.letcont sp k [ out ] (body out)
-       (Builder.prim sp prim [ v sp data_var ] k))
+(* A kind test immediately before an unwrap is a fault guard. A ledger field
+   also drops it when ledger-context is off. [unwrap ()] is the argument of
+   [when_data_kind], so its binders are allocated first, the same order as
+   the checked form. *)
+let skips_kind policy ~ledger =
+  (ledger && not (Policy.class_on policy Policy.Ledger_context))
+  || not (Policy.class_on policy Policy.Fault_guards)
 
-let with_unconstr supply span data_var body =
-  with_unwrapped supply span data_var ~kind:0 ~prim:Cps.PUnConstrData
-    ~label:"pair" body
+let with_unwrapped ?(policy = Policy.all_on) ?(ledger = false) supply span
+    data_var ~kind ~prim ~label body =
+  let unwrap () =
+    let sp = Runtime.builder_span span in
+    let k = Pure.fresh supply (label ^ "_k") span in
+    let out = Pure.fresh supply label span in
+    Builder.letcont sp k [ out ] (body out)
+      (Builder.prim sp prim [ v sp data_var ] k)
+  in
+  if skips_kind policy ~ledger then unwrap ()
+  else when_data_kind supply span data_var kind (unwrap ())
 
-let with_un_int supply span data_var body =
-  with_unwrapped supply span data_var ~kind:3 ~prim:Cps.PUnIData ~label:"int"
-    body
+let with_unconstr ?(policy = Policy.all_on) ?(ledger = false) supply span
+    data_var body =
+  with_unwrapped ~policy ~ledger supply span data_var ~kind:0
+    ~prim:Cps.PUnConstrData ~label:"pair" body
 
-let with_un_bytes supply span data_var body =
-  with_unwrapped supply span data_var ~kind:4 ~prim:Cps.PUnBData
-    ~label:"bytes" body
+let with_un_int ?(policy = Policy.all_on) ?(ledger = false) supply span
+    data_var body =
+  with_unwrapped ~policy ~ledger supply span data_var ~kind:3
+    ~prim:Cps.PUnIData ~label:"int" body
 
-let with_un_list supply span data_var body =
-  with_unwrapped supply span data_var ~kind:2 ~prim:Cps.PUnListData
-    ~label:"list" body
+let with_un_bytes ?(policy = Policy.all_on) ?(ledger = false) supply span
+    data_var body =
+  with_unwrapped ~policy ~ledger supply span data_var ~kind:4
+    ~prim:Cps.PUnBData ~label:"bytes" body
+
+let with_un_list ?(policy = Policy.all_on) ?(ledger = false) supply span
+    data_var body =
+  with_unwrapped ~policy ~ledger supply span data_var ~kind:2
+    ~prim:Cps.PUnListData ~label:"list" body
 
 let with_fst supply span pair_var body =
   let sp = Runtime.builder_span span in
@@ -174,8 +191,8 @@ type context = {
 (* Review A-2: every general-lowered script pins the TxInfo envelope —
    tag 0 with exactly the 16 Plutus V3 fields — before any read, so a
    lone ACCEPT is as strict as the older port. *)
-let check_txinfo_shape supply span txinfo_var body =
-  with_unconstr supply span txinfo_var (fun pair ->
+let check_txinfo_shape ?(policy = Policy.all_on) supply span txinfo_var body =
+  with_unconstr ~policy supply span txinfo_var (fun pair ->
       with_fst supply span pair (fun tag ->
           check_tag supply span tag Pv3.TxInfo.constr_tag
             "AdaBasic TxInfo constructor tag mismatch"
@@ -188,63 +205,121 @@ let check_txinfo_shape supply span txinfo_var body =
 (* The spending boundary: a Spending ScriptInfo carries a TxOutRef as its
    first field. Validate it explicitly (Basic_spent_ref) before any body
    runs; every other purpose passes straight through. *)
-let with_spent_ref supply span purpose si_fields body =
+let with_spent_ref ?(fault = true) supply span purpose si_fields body =
   match purpose with
   | Core.Spending ->
-      Basic_spent_ref.with_reference
+      Basic_spent_ref.with_reference ~fault
         ~fresh:(fun () -> Pure.fresh supply "spent_ref" span)
         ~si_fields body
   | _ -> body
 
+(* Ledger shape is off. Project the fields the body reads: no tag, arity,
+   or spent-reference check. A named purpose still exposes [si_fields]. *)
+let project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body =
+  with_unconstr ~policy ~ledger:true supply span ctx_var (fun pair ->
+      with_snd supply span pair (fun fields ->
+          nth supply span fields 0 (fun txinfo ->
+              with_unconstr ~policy ~ledger:true supply span txinfo
+                (fun tx_pair ->
+                  with_snd supply span tx_pair (fun txinfo_fields ->
+                      nth supply span fields 1 (fun redeemer ->
+                          nth supply span fields 2 (fun scriptinfo ->
+                              let decoded =
+                                { txinfo; redeemer; scriptinfo; txinfo_fields;
+                                  si_fields = None }
+                              in
+                              match purpose with
+                              | None | Some Core.Any -> body decoded
+                              | Some named ->
+                                  with_unconstr ~policy ~ledger:true supply
+                                    span scriptinfo (fun si_pair ->
+                                      let after si_fields =
+                                        body
+                                          { decoded with
+                                            si_fields = Some si_fields }
+                                      in
+                                      if
+                                        not
+                                          (Policy.class_on policy
+                                             Policy.Purpose)
+                                      then with_snd supply span si_pair after
+                                      else
+                                        let tag, _ =
+                                          purpose_tag_arity named
+                                        in
+                                        with_fst supply span si_pair
+                                          (fun si_tag ->
+                                            check_tag supply span si_tag tag
+                                              "AdaBasic wrong script purpose"
+                                              (with_snd supply span si_pair
+                                                 after))))))))))
+
 (* Decode the ScriptContext triple and, for a named purpose, check the
    purpose tag and exact arity once. R2 decodes with no purpose check.
-   The envelope is strict: exactly three context fields (A-2). *)
-let with_context supply span ~purpose ~ctx_var ~body =
-  with_unconstr supply span ctx_var (fun pair ->
-      with_fst supply span pair (fun tag ->
-          check_tag supply span tag Pv3.ScriptContext.constr_tag
-            "AdaBasic ScriptContext constructor tag mismatch"
-            (with_snd supply span pair (fun fields ->
-                 exact supply span fields 3
-                   "AdaBasic ScriptContext field list is malformed"
-                   (nth supply span fields 0 (fun txinfo ->
-                        check_txinfo_shape supply span txinfo
-                          (fun txinfo_fields ->
-                          nth supply span fields 1 (fun redeemer ->
-                               nth supply span fields 2 (fun scriptinfo ->
-                                   let decoded =
-                                     { txinfo; redeemer; scriptinfo;
-                                       txinfo_fields; si_fields = None }
-                                   in
-                                   match purpose with
-                                   | None | Some Core.Any -> body decoded
-                                   | Some named ->
-                                       let tag, arity =
-                                         purpose_tag_arity named
-                                       in
-                                       let reject =
-                                         "AdaBasic wrong script purpose"
-                                       in
-                                       with_unconstr supply span scriptinfo
-                                         (fun si_pair ->
-                                           with_fst supply span si_pair
-                                             (fun si_tag ->
-                                               check_tag supply span si_tag
-                                                 tag reject
-                                                 (with_snd supply span
-                                                    si_pair
-                                                    (fun si_fields ->
-                                                      exact supply span
-                                                        si_fields arity
-                                                        reject
-                                                        (with_spent_ref
-                                                           supply span named
-                                                           si_fields
-                                                           (body
-                                                              { decoded with
-                                                                si_fields =
-                                                                  Some
-                                                                    si_fields })))))))))))))))
+   The envelope is strict: exactly three context fields (A-2).
+   Ledger-context off projects without those shape checks. Purpose off
+   drops only the ScriptInfo tag; the arity and the spent reference stay. *)
+let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
+    =
+  if not (Policy.class_on policy Policy.Ledger_context) then
+    project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body
+  else
+    with_unconstr ~policy supply span ctx_var (fun pair ->
+        with_fst supply span pair (fun tag ->
+            check_tag supply span tag Pv3.ScriptContext.constr_tag
+              "AdaBasic ScriptContext constructor tag mismatch"
+              (with_snd supply span pair (fun fields ->
+                   exact supply span fields 3
+                     "AdaBasic ScriptContext field list is malformed"
+                     (nth supply span fields 0 (fun txinfo ->
+                          check_txinfo_shape ~policy supply span txinfo
+                            (fun txinfo_fields ->
+                              nth supply span fields 1 (fun redeemer ->
+                                  nth supply span fields 2 (fun scriptinfo ->
+                                      let decoded =
+                                        { txinfo; redeemer; scriptinfo;
+                                          txinfo_fields; si_fields = None }
+                                      in
+                                      match purpose with
+                                      | None | Some Core.Any -> body decoded
+                                      | Some named ->
+                                          let tag, arity =
+                                            purpose_tag_arity named
+                                          in
+                                          let reject =
+                                            "AdaBasic wrong script purpose"
+                                          in
+                                          let fault =
+                                            Policy.class_on policy
+                                              Policy.Fault_guards
+                                          in
+                                          with_unconstr ~policy supply span
+                                            scriptinfo (fun si_pair ->
+                                              let after si_fields =
+                                                exact supply span si_fields
+                                                  arity reject
+                                                  (with_spent_ref ~fault
+                                                     supply span named
+                                                     si_fields
+                                                     (body
+                                                        { decoded with
+                                                          si_fields =
+                                                            Some si_fields }))
+                                              in
+                                              if
+                                                not
+                                                  (Policy.class_on policy
+                                                     Policy.Purpose)
+                                              then
+                                                with_snd supply span si_pair
+                                                  after
+                                              else
+                                                with_fst supply span si_pair
+                                                  (fun si_tag ->
+                                                    check_tag supply span
+                                                      si_tag tag reject
+                                                      (with_snd supply span
+                                                         si_pair after))))))))))))
 
 (* Validate the whole signatories list. The TxInfo field is Data, and the
    list builtins need a list value (never Data), so unListData first; every
@@ -252,8 +327,18 @@ let with_context supply span ~purpose ~ctx_var ~body =
    or the script rejects explicitly. The list may have any length: no count
    is kept (the former LD-A3 limit of 8 is removed). The body receives the
    LIST value, which the membership walk consumes directly. *)
-let with_signers supply span ~txinfo_fields ~body =
-  let sp = Runtime.builder_span span in
+let with_signers ?(policy = Policy.all_on) supply span ~txinfo_fields ~body =
+  if not (Policy.class_on policy Policy.Ledger_context) then
+    nth supply span txinfo_fields Pv3.TxInfo.signatories (fun signatories ->
+        with_un_list ~policy ~ledger:true supply span signatories body)
+  else
+    let fault_on = Policy.class_on policy Policy.Fault_guards in
+    (* [kind] is the inlined ChooseData before unBData / unListData. The
+       null test that ends the walk, and the 28-byte length, stay. *)
+    let kind data want cont =
+      if fault_on then when_data_kind supply span data want cont else cont
+    in
+    let sp = Runtime.builder_span span in
   (fun fields ->
                  nth supply span fields Pv3.TxInfo.signatories
                    (fun signatories ->
@@ -284,7 +369,7 @@ let with_signers supply span ~txinfo_fields ~body =
                                         [ v sp tail; v sp callback ])
                                      (Builder.prim sp Cps.PTailList
                                         [ v sp xs ] tail_k)))
-                                  (when_data_kind supply span head 4
+                                  (kind head 4
                                      (Builder.prim sp Cps.PUnBData
                                         [ v sp head ] bytes_k)))
                                (Builder.prim sp Cps.PHeadList [ v sp xs ]
@@ -310,21 +395,21 @@ let with_signers supply span ~txinfo_fields ~body =
                           (Builder.app sp (v sp loop)
                              [ v sp xs_list;
                                lambda done_ (body xs_list) ]))
-                       (when_data_kind supply span signatories 2
+                       (kind signatories 2
                           (Builder.prim sp Cps.PUnListData [ v sp signatories ]
                              unlist_k)))) txinfo_fields
 
 (* Decode one interval Bound to (extended-tag, extended-fields,
    closure-tag): Constr 0 [Extended, Closure] with exact arity. *)
-let with_bound_parts supply span bound_var reject body =
-  with_unconstr supply span bound_var (fun pair ->
+let with_bound_parts ?(policy = Policy.all_on) supply span bound_var reject body =
+  with_unconstr ~policy supply span bound_var (fun pair ->
       with_fst supply span pair (fun tag ->
           check_tag supply span tag Pv3.Interval.Bound.constr_tag reject
             (with_snd supply span pair (fun fields ->
                  exact supply span fields 2 reject
                    (nth supply span fields 0 (fun extended ->
                         nth supply span fields 1 (fun closure ->
-                            with_unconstr supply span closure
+                            with_unconstr ~policy supply span closure
                               (fun closure_pair ->
                                 with_fst supply span closure_pair
                                   (fun closure_tag ->
@@ -336,26 +421,368 @@ let with_bound_parts supply span bound_var reject body =
 
 (* The integer inside a Finite point whose pair is already unwrapped and
    whose tag is already proven to be Finite: exactly one field, integer. *)
-let with_finite_payload supply span pair reject body =
+let with_finite_payload ?(policy = Policy.all_on) supply span pair reject body =
   with_snd supply span pair (fun fields ->
       exact supply span fields 1 reject
         (nth supply span fields 0 (fun t_data ->
-             with_un_int supply span t_data body)))
+             with_un_int ~policy supply span t_data body)))
 
 (* Decode Finite [t] to its integer; anything else rejects. *)
-let with_finite supply span extended_var reject body =
-  with_unconstr supply span extended_var (fun pair ->
+let with_finite ?(policy = Policy.all_on) supply span extended_var reject body =
+  with_unconstr ~policy supply span extended_var (fun pair ->
       with_fst supply span pair (fun tag ->
           check_tag supply span tag Pv3.Interval.Extended.finite_tag reject
-            (with_finite_payload supply span pair reject body)))
+            (with_finite_payload ~policy supply span pair reject body)))
+
+(* Ledger shape of the validity range is off. A finite lower point still
+   yields an integer. Closure tag 0 is open (t + 1); every other tag,
+   including a closure Constr 2 [], is closed (t) and is not rejected. *)
+let project_validity_lower_unchecked supply span ~policy ~txinfo_fields ~body =
+  let sp = Runtime.builder_span span in
+  nth supply span txinfo_fields Pv3.TxInfo.valid_range (fun range ->
+      with_unconstr ~policy ~ledger:true supply span range (fun range_pair ->
+          with_snd supply span range_pair (fun range_fields ->
+              nth supply span range_fields 0 (fun lower ->
+                  with_unconstr ~policy ~ledger:true supply span lower
+                    (fun lower_pair ->
+                      with_snd supply span lower_pair (fun lb_fields ->
+                          nth supply span lb_fields 0 (fun extended ->
+                              nth supply span lb_fields 1 (fun closure ->
+                                  with_unconstr ~policy ~ledger:true supply
+                                    span extended (fun ext_pair ->
+                                      with_fst supply span ext_pair
+                                        (fun ext_tag ->
+                                          check_tag supply span ext_tag
+                                            Pv3.Interval.Extended.finite_tag
+                                            "AdaBasic validity lower bound is not finite"
+                                            (with_snd supply span ext_pair
+                                               (fun ext_fields ->
+                                                  nth supply span ext_fields 0
+                                                    (fun t_data ->
+                                                      with_un_int ~policy
+                                                        ~ledger:true supply
+                                                        span t_data (fun t ->
+                                                          with_unconstr
+                                                            ~policy
+                                                            ~ledger:true
+                                                            supply span
+                                                            closure
+                                                            (fun clos_pair ->
+                                                              with_fst supply
+                                                                span clos_pair
+                                                                (fun clos_tag ->
+                                                                  let open_k =
+                                                                    Pure.fresh
+                                                                      supply
+                                                                      "open_k"
+                                                                      span
+                                                                  in
+                                                                  let opened =
+                                                                    Pure.fresh
+                                                                      supply
+                                                                      "open"
+                                                                      span
+                                                                  in
+                                                                  let bump_k =
+                                                                    Pure.fresh
+                                                                      supply
+                                                                      "bump_k"
+                                                                      span
+                                                                  in
+                                                                  let bumped =
+                                                                    Pure.fresh
+                                                                      supply
+                                                                      "bumped"
+                                                                      span
+                                                                  in
+                                                                  let eff_k =
+                                                                    Pure.fresh
+                                                                      supply
+                                                                      "eff_k"
+                                                                      span
+                                                                  in
+                                                                  let eff =
+                                                                    Pure.fresh
+                                                                      supply
+                                                                      "eff"
+                                                                      span
+                                                                  in
+                                                                  let closed_branch =
+                                                                    Builder.letcont
+                                                                      sp eff_k
+                                                                      [ eff ]
+                                                                      (body eff)
+                                                                      (Builder.cont_app
+                                                                         sp
+                                                                         eff_k
+                                                                         [ v sp t ])
+                                                                  in
+                                                                  let open_branch =
+                                                                    Builder.letcont
+                                                                      sp bump_k
+                                                                      [ bumped ]
+                                                                      (Builder.letcont
+                                                                         sp
+                                                                         eff_k
+                                                                         [ eff ]
+                                                                         (body
+                                                                            eff)
+                                                                         (Builder.cont_app
+                                                                            sp
+                                                                            eff_k
+                                                                            [ v sp
+                                                                                bumped ]))
+                                                                      (Builder.prim
+                                                                         sp
+                                                                         Cps.PAdd
+                                                                         [ v sp t;
+                                                                           zint sp
+                                                                             1 ]
+                                                                         bump_k)
+                                                                  in
+                                                                  Builder.letcont
+                                                                    sp open_k
+                                                                    [ opened ]
+                                                                    (Builder.if_
+                                                                       sp
+                                                                       (v sp
+                                                                          opened)
+                                                                       open_branch
+                                                                       closed_branch)
+                                                                    (Builder.prim
+                                                                       sp
+                                                                       Cps.PEq
+                                                                       [ v sp
+                                                                           clos_tag;
+                                                                         zint sp
+                                                                           0 ]
+                                                                       open_k)))))))))))))))))
+
+(* Ledger shape of the upper bound is off. Closure tag 0 is open (t - 1);
+   every other closure tag is closed. An extended tag other than Finite
+   reads as no upper bound. *)
+let project_validity_upper_unchecked supply span ~policy ~txinfo_fields ~body =
+  let sp = Runtime.builder_span span in
+  let z = Pure.fresh supply "zero" span in
+  let f = Pure.fresh supply "fin" span in
+  let inf = Pure.fresh supply "inf" span in
+  Builder.let_ sp z (Builder.integer sp Z.zero)
+    (Builder.let_ sp f (Builder.bool sp false)
+       (Builder.let_ sp inf (Builder.bool sp true)
+          (nth supply span txinfo_fields Pv3.TxInfo.valid_range (fun range ->
+               with_unconstr ~policy ~ledger:true supply span range
+                 (fun range_pair ->
+                   with_snd supply span range_pair (fun range_fields ->
+                       nth supply span range_fields 1 (fun upper ->
+                           with_unconstr ~policy ~ledger:true supply span upper
+                             (fun up_pair ->
+                               with_snd supply span up_pair (fun ub_fields ->
+                                   nth supply span ub_fields 0 (fun extended ->
+                                       nth supply span ub_fields 1
+                                         (fun closure ->
+                                           with_unconstr ~policy ~ledger:true
+                                             supply span extended
+                                             (fun ext_pair ->
+                                               with_fst supply span ext_pair
+                                                 (fun ext_tag ->
+                                                   let fin_k =
+                                                     Pure.fresh supply "fin_k"
+                                                       span
+                                                   in
+                                                   let is_fin =
+                                                     Pure.fresh supply "is_fin"
+                                                       span
+                                                   in
+                                                   let neg_k =
+                                                     Pure.fresh supply "neg_k"
+                                                       span
+                                                   in
+                                                   let is_neg =
+                                                     Pure.fresh supply "is_neg"
+                                                       span
+                                                   in
+                                                   let pos_k =
+                                                     Pure.fresh supply "pos_k"
+                                                       span
+                                                   in
+                                                   let is_pos =
+                                                     Pure.fresh supply "is_pos"
+                                                       span
+                                                   in
+                                                   let infinite = body z inf in
+                                                   let finite_branch =
+                                                     with_snd supply span
+                                                       ext_pair
+                                                       (fun ext_fields ->
+                                                         nth supply span
+                                                           ext_fields 0
+                                                           (fun t_data ->
+                                                             with_un_int ~policy
+                                                               ~ledger:true
+                                                               supply span
+                                                               t_data (fun t ->
+                                                                 with_unconstr
+                                                                   ~policy
+                                                                   ~ledger:true
+                                                                   supply span
+                                                                   closure
+                                                                   (fun clos_pair ->
+                                                                     with_fst
+                                                                       supply
+                                                                       span
+                                                                       clos_pair
+                                                                       (fun clos_tag ->
+                                                                         let open_k =
+                                                                           Pure.fresh
+                                                                             supply
+                                                                             "open_k"
+                                                                             span
+                                                                         in
+                                                                         let opened =
+                                                                           Pure.fresh
+                                                                             supply
+                                                                             "open"
+                                                                             span
+                                                                         in
+                                                                         let sub_k =
+                                                                           Pure.fresh
+                                                                             supply
+                                                                             "sub_k"
+                                                                             span
+                                                                         in
+                                                                         let subbed =
+                                                                           Pure.fresh
+                                                                             supply
+                                                                             "subbed"
+                                                                             span
+                                                                         in
+                                                                         let eff_k =
+                                                                           Pure.fresh
+                                                                             supply
+                                                                             "eff_k"
+                                                                             span
+                                                                         in
+                                                                         let eff =
+                                                                           Pure.fresh
+                                                                             supply
+                                                                             "eff"
+                                                                             span
+                                                                         in
+                                                                         let closed_branch =
+                                                                           Builder.letcont
+                                                                             sp
+                                                                             eff_k
+                                                                             [ eff ]
+                                                                             (body
+                                                                                eff
+                                                                                f)
+                                                                             (Builder.cont_app
+                                                                                sp
+                                                                                eff_k
+                                                                                [ v sp
+                                                                                    t ])
+                                                                         in
+                                                                         let open_branch =
+                                                                           Builder.letcont
+                                                                             sp
+                                                                             sub_k
+                                                                             [ subbed ]
+                                                                             (Builder.letcont
+                                                                                sp
+                                                                                eff_k
+                                                                                [ eff ]
+                                                                                (body
+                                                                                   eff
+                                                                                   f)
+                                                                                (Builder.cont_app
+                                                                                   sp
+                                                                                   eff_k
+                                                                                   [ v sp
+                                                                                       subbed ]))
+                                                                             (Builder.prim
+                                                                                sp
+                                                                                Cps.PSub
+                                                                                [ v sp
+                                                                                    t;
+                                                                                  zint
+                                                                                    sp
+                                                                                    1 ]
+                                                                                sub_k)
+                                                                         in
+                                                                         Builder.letcont
+                                                                           sp
+                                                                           open_k
+                                                                           [ opened ]
+                                                                           (Builder.if_
+                                                                              sp
+                                                                              (v sp
+                                                                                 opened)
+                                                                              open_branch
+                                                                              closed_branch)
+                                                                           (Builder.prim
+                                                                              sp
+                                                                              Cps.PEq
+                                                                              [ v sp
+                                                                                  clos_tag;
+                                                                                zint
+                                                                                  sp 0 ]
+                                                                              open_k))))))
+                                                   in
+                                                   let dispatch =
+                                                     Builder.if_ sp
+                                                       (v sp is_fin)
+                                                       finite_branch
+                                                       (Builder.if_ sp
+                                                          (v sp is_neg)
+                                                          infinite
+                                                          (Builder.if_ sp
+                                                             (v sp is_pos)
+                                                             infinite infinite))
+                                                   in
+                                                   Builder.letcont sp fin_k
+                                                     [ is_fin ]
+                                                     (Builder.letcont sp neg_k
+                                                        [ is_neg ]
+                                                        (Builder.letcont sp
+                                                           pos_k [ is_pos ]
+                                                           dispatch
+                                                           (Builder.prim sp
+                                                              Cps.PEq
+                                                              [ v sp ext_tag;
+                                                                zint sp
+                                                                  Pv3.Interval
+                                                                    .Extended
+                                                                    .pos_inf_tag
+                                                              ]
+                                                              pos_k))
+                                                        (Builder.prim sp
+                                                           Cps.PEq
+                                                           [ v sp ext_tag;
+                                                             zint sp
+                                                               Pv3.Interval
+                                                                 .Extended
+                                                                 .neg_inf_tag
+                                                           ]
+                                                           neg_k))
+                                                     (Builder.prim sp Cps.PEq
+                                                        [ v sp ext_tag;
+                                                          zint sp
+                                                            Pv3.Interval
+                                                              .Extended
+                                                              .finite_tag ]
+                                                        fin_k))))))))))))))
 
 (* The effective validity lower bound: closed t reads t, open t reads
    t + 1; an infinite or malformed lower bound rejects. *)
-let with_validity_lower supply span ~txinfo_fields ~body =
+let with_validity_lower ?(policy = Policy.all_on) supply span ~txinfo_fields
+    ~body =
+  if not (Policy.class_on policy Policy.Ledger_context) then
+    project_validity_lower_unchecked supply span ~policy ~txinfo_fields ~body
+  else
   let sp = Runtime.builder_span span in
   (fun fields ->
                  nth supply span fields Pv3.TxInfo.valid_range (fun range ->
-                     with_unconstr supply span range (fun range_pair ->
+                     with_unconstr ~policy supply span range (fun range_pair ->
                          with_fst supply span range_pair (fun range_tag ->
                              check_tag supply span range_tag
                                Pv3.Interval.constr_tag
@@ -366,11 +793,11 @@ let with_validity_lower supply span ~txinfo_fields ~body =
                                       "AdaBasic validity interval is malformed"
                                       (nth supply span range_fields 0
                                          (fun lower ->
-                                           with_bound_parts supply span lower
+                                           with_bound_parts ~policy supply span lower
                                              "AdaBasic validity interval is \
                                               malformed"
                                              (fun extended closure_tag ->
-                                               with_finite supply span extended
+                                               with_finite ~policy supply span extended
                                                  "AdaBasic validity lower \
                                                   bound is not finite"
                                                  (fun t ->
@@ -454,7 +881,11 @@ let with_validity_lower supply span ~txinfo_fields ~body =
 (* The effective validity upper bound as (value, infinite): closed t
    reads (t, false), open t reads (t - 1, false); an infinite upper
    bound reads (0, true) so every fence is FALSE; malformed rejects. *)
-let with_validity_upper supply span ~txinfo_fields ~body =
+let with_validity_upper ?(policy = Policy.all_on) supply span ~txinfo_fields
+    ~body =
+  if not (Policy.class_on policy Policy.Ledger_context) then
+    project_validity_upper_unchecked supply span ~policy ~txinfo_fields ~body
+  else
   let sp = Runtime.builder_span span in
   (* Pre-bound (value, infinite-flag) pairs: finite cases pass their
      decoded value with [f] (false); the infinite corner passes the
@@ -467,7 +898,7 @@ let with_validity_upper supply span ~txinfo_fields ~body =
        (Builder.let_ sp t (Builder.bool sp true)
           ((fun fields ->
                  nth supply span fields Pv3.TxInfo.valid_range (fun range ->
-                     with_unconstr supply span range (fun range_pair ->
+                     with_unconstr ~policy supply span range (fun range_pair ->
                          with_fst supply span range_pair (fun range_tag ->
                              check_tag supply span range_tag
                                Pv3.Interval.constr_tag
@@ -478,11 +909,11 @@ let with_validity_upper supply span ~txinfo_fields ~body =
                                       "AdaBasic validity interval is malformed"
                                       (nth supply span range_fields 1
                                          (fun upper ->
-                                           with_bound_parts supply span upper
+                                           with_bound_parts ~policy supply span upper
                                              "AdaBasic validity interval is \
                                               malformed"
                                              (fun extended closure_tag ->
-                                               with_unconstr supply span
+                                               with_unconstr ~policy supply span
                                                  extended (fun ext_pair ->
                                                    with_fst supply span
                                                      ext_pair (fun ext_tag ->
@@ -513,8 +944,8 @@ let with_validity_upper supply span ~txinfo_fields ~body =
                                                        let finite_branch =
                                                          (* The point is already unwrapped and its tag
                                                             tested above: reuse them. *)
-                                                         with_finite_payload supply
-                                                           span ext_pair
+                                                         with_finite_payload ~policy
+                                                           supply span ext_pair
                                                            "AdaBasic validity interval is malformed"
                                                            (fun tval ->
                                                              let closed_k =
@@ -682,11 +1113,11 @@ let with_validity_upper supply span ~txinfo_fields ~body =
    rejects. A field type outside the int/bytes surface is not a
    decoder failure — the general route declines the validator
    (Not_applicable) so the owning route (or its refusal) stands. *)
-let rec with_datum_fields supply span ~si_fields
+let rec with_datum_fields ?(policy = Policy.all_on) supply span ~si_fields
     ~(record : Core.record_declaration) ~body =
   (fun si_fields ->
           nth supply span si_fields 1 (fun maybe ->
-              with_unconstr supply span maybe (fun maybe_pair ->
+              with_unconstr ~policy supply span maybe (fun maybe_pair ->
                   with_fst supply span maybe_pair (fun maybe_tag ->
                       let sp = Runtime.builder_span span in
                       let nothing_k = Pure.fresh supply "noth_k" span in
@@ -700,7 +1131,7 @@ let rec with_datum_fields supply span ~si_fields
                               "AdaBasic spending datum is malformed"
                               (nth supply span maybe_fields 0
                                  (fun datum ->
-                                   with_unconstr supply span datum
+                                   with_unconstr ~policy supply span datum
                                      (fun datum_pair ->
                                        with_fst supply span
                                          datum_pair (fun datum_tag ->
@@ -718,7 +1149,7 @@ let rec with_datum_fields supply span ~si_fields
                                                     datum_fields
                                                     arity
                                                     "AdaBasic datum constructor shape mismatch"
-                                                    (bind_datum_fields
+                                                    (bind_datum_fields ~policy
                                                        supply span
                                                        datum_fields
                                                        record.Core.fields
@@ -751,7 +1182,7 @@ let rec with_datum_fields supply span ~si_fields
                              zint sp Pv3.Maybe.nothing_tag ]
                            nothing_k))))) si_fields
 
-and bind_datum_fields supply span datum_fields
+and bind_datum_fields ?(policy = Policy.all_on) supply span datum_fields
     (fields : Core.record_field list) body =
   let rec walk index binders = function
     | [] -> body (List.rev binders)
@@ -775,16 +1206,16 @@ and bind_datum_fields supply span datum_fields
                     rest
                 in
                 match decode with
-                | `Int -> with_un_int supply span field_data continue
-                | `Bytes -> with_un_bytes supply span field_data continue
+                | `Int -> with_un_int ~policy supply span field_data continue
+                | `Bytes -> with_un_bytes ~policy supply span field_data continue
                 | `Key28 ->
-                    with_un_bytes supply span field_data (fun var ->
+                    with_un_bytes ~policy supply span field_data (fun var ->
                         when_length_28 supply span var (continue var))))
   in
   walk 0 [] fields
 
 (* Decode the script redeemer Constr tag for bindless SELECT CASE
    dispatch. A non-Constr redeemer traps fail-closed in the builtin. *)
-let with_redeemer_tag supply span ~redeemer ~body =
-  with_unconstr supply span redeemer (fun pair ->
+let with_redeemer_tag ?(policy = Policy.all_on) supply span ~redeemer ~body =
+  with_unconstr ~policy supply span redeemer (fun pair ->
       with_fst supply span pair body)

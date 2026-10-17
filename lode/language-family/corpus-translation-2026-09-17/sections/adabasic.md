@@ -600,8 +600,8 @@ Numbering continues after ABA-24.
 
 ---
 
-**ABA-25 — Continuation output-datum reads (typed predicates in REQUIRE
-position).** An advancing arm may verify its own next state through two
+**ABA-45 — Continuation output-datum reads (typed predicates in REQUIRE
+position).** (renumbered from ABA-25 on 2026-10-14, ruling 12) An advancing arm may verify its own next state through two
 sanctioned typed predicates over the transaction outputs' inline datums:
 `CONTINUATION_DATUM_INT_AT_LEAST(Party, Tag, Arity, Field, Bound)` and
 `CONTINUATION_DATUM_BYTES_EQUAL(Party, Tag, Arity, Field, Expected)`.
@@ -638,7 +638,7 @@ index at or beyond the declared arity, or reading outputs by inventing an
 own-script identity (lane I-* surface not landed).
 
 **ABA-20 register row amendment** (row "no output/other-datum reads" in
-the ABA-20 gap table): the continuation half is retired by ABA-25 —
+the ABA-20 gap table): the continuation half is retired by ABA-45 —
 remaining honestly in the row: non-continuation arbitrary output-datum
 reads (no per-output positional addressing, no value-projection binding of
 a continuation datum to a local), other-datum reads outside the
@@ -653,7 +653,7 @@ Applied verbatim from lane T-A's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TA-REPORT.md`).
 
 Verbatim, ready to paste. Amendment to the ABA-20 table row, then a new
-rule continuing the numbering (ABA-25).
+rule continuing the numbering (ABA-46).
 
 ---
 
@@ -662,10 +662,10 @@ LD-A3 names it but fixes no spelling | Gap until spelled"):
 
 | Construct | Status | Required action |
 |---|---|---|
-| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-25); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-25 |
+| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-46); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-46 |
 
-**ABA-25 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
-pins the strictness.** The pre-lock surface exposes the validity interval's
+**ABA-46 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
+pins the strictness.** (renumbered from ABA-25 on 2026-10-14, ruling 12) The pre-lock surface exposes the validity interval's
 UPPER bound as the readable projection `Ctx.ValidityEnd` (type PosixTime),
 decidable only inside a `REQUIRE` fence against a PosixTime bound:
 `REQUIRE Ctx.ValidityEnd < t` (strict) and `REQUIRE Ctx.ValidityEnd <= t`
@@ -714,8 +714,8 @@ number after ABA-24):
 
 ---
 
-**ABA-25 — Integer arithmetic is a typed `COMPUTE` statement, never
-inline policy math; `MOD` pairs with floor `/`.** Fee/price/bond
+**ABA-47 — Integer arithmetic is a typed `COMPUTE` statement, never
+inline policy math; `MOD` pairs with floor `/`.** (renumbered from ABA-25 on 2026-10-14, ruling 12) Fee/price/bond
 arithmetic is spelled as linear typed statements whose operands are
 parameters, integer literals, previously COMPUTEd locals, or `+ - * /
 MOD` over them (gap-closure 2026-10-03 lane M-A). `/` is **floor**
@@ -756,7 +756,7 @@ arithmetic" posture):
 
 | Construct | Status | Required action |
 |---|---|---|
-| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-25; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
+| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-47; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
 
 Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries four entries numbered ABA-25: Typed value predicates in
@@ -1740,3 +1740,17 @@ The rewarding residual no longer inserts a withdrawal bound of 8. The withdrawal
 **DO** — `examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas`. Sixty-five inputs, the authority input last, accept (CPU 177453262, memory 717176). Sixty-five minting policies, the current policy last, accept (CPU 124873102, memory 521336).
 
 **DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output payment program without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. Nine outputs on `claim.abas` with no payment to the beneficiary reject by check. Thirteen outputs on that source with `UP TO 12` written back, the payment in output 2, reject by check.
+
+**ABA-48 — Run-time check classes can be turned off (rulings 17 to 20, 2026-10-14).** Three classes of run-time checks can be turned off; every class is on by default, and `-O` never changes a verdict. A class is off when the source or `--unchecked=CLASS[,CLASS...]` names it (`ledger-context`, `fault-guards`, `purpose`); `--checked=CLASS` or `--checked=all` turns classes back on and beats the source. An unknown class is an error that lists the three names. The compiler prints one warning per class that is off, with the directive's location or `command line`, and the uplc.map and the blueprint list the classes that are off; the UPLC carries no marker.
+
+- `ledger-context` skips the shape checks of what the ledger builds: TxInfo and its fields, ScriptInfo fields, the validity range and its closure Bool, signatories, the spent output reference. The datum, the redeemer, parameters, other user Data and the program's own checks stay. The ScriptInfo purpose tag test belongs to `purpose`, not to this class.
+- `fault-guards` drops a check only when a builtin that fails on the same inputs runs right after it on every path (a kind test before `unConstrData`/`unIData`/`unBData`/`unListData`/`unMapData`, an empty-list test before `headList`/`tailList`). The verdict stays; the reject kind may change from the error term to an evaluator fault. Exact-length checks, tag tests, checks on values read lazily or on some paths only, and checks whose failure selects another clause or alternative stay.
+- `purpose` drops the check that the script runs under its declared purpose, including the ScriptInfo tag test.
+
+The classes act on the locked route only (the route of `test/family/locked_fc01/`); every other route refuses a source or command line that leaves a class off with a located diagnostic that names the route.
+
+In-source form, a header line after `TARGET`: `PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK`, `PRAGMA SUPPRESS FAULT_GUARD_CHECK`, `PRAGMA SUPPRESS PURPOSE_CHECK`. The general locked lowering applies them; the `parameters`, `context`, `pure`, `core`, `value`, `datum`, `validity-end`, `rewarding`, `minting`, `governance`, `structural`, `narrowing`, `legacy` and `contract` routes refuse them (`ABAS-CHECK-ROUTE`).
+
+**DO** — `adabasic compile --unchecked=fault-guards`: the accepting context accepts; a bytes deadline, an integer datum and an integer Maybe reject as evaluator faults; a datum with a missing field still rejects by check.
+
+**DON'T** — with only `ledger-context` off, a ScriptInfo retagged to another purpose with a readable spending payload still rejects (the tag test belongs to `purpose`).

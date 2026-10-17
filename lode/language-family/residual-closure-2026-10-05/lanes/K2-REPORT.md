@@ -47,7 +47,7 @@ there is no operand of any kind.
 | C | list-left membership vector `(\`a\`b) in tx\`signatories` under fused `&/` | exit 1 `KARD-E2801 line 4, column 24-26: expected an expression` (parse-stage refusal — **not** `vector: empty`) |
 | D | same vector unreduced into `require` | exit 1 `KARD-E2801 line 4, column 22-24: expected an expression` |
 | E | code-bearing no-export (combinator, no `exportValidator`) | exit 1 `KARD-E2832` "…registers no entry (a no-export posture records the gap in LIMITATIONS, it does not check green)" |
-| F | T-K upper-bound view `tx[\`validity;\`to]` fence | `ok:` exit 0 (KRD-20/`T-K` view live in this tree) |
+| F | T-K upper-bound view `tx[\`validity;\`to]` fence | `ok:` exit 0 (KRD-41/`T-K` view live in this tree) |
 
 So code-bearing list-shaped operands refuse at the parse/type layer
 (KARD-E2801 here; the register's KARD-E2822 for the attested vector-leg
@@ -78,7 +78,7 @@ its actual blocking construct and stage (full text in
   sanctions).
 - **Sharpening found vs the headers**: CU-129 and CU-227 headers state the
   deadline leg is doubly inexpressible because "no upper-bound view exists";
-  that premise is superseded — `tx[\`validity;\`to]` landed (KRD-20, T-K,
+  that premise is superseded — `tx[\`validity;\`to]` landed (KRD-41, T-K,
   2026-10-03) and probe F verifies exit 0 in this tree. The fence stays
   unreachable (no hosting entry for either row; CU-129's MINT-SHAPE gate
   still needs the mint census), so the disposition is unchanged, but the
