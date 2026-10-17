@@ -57,8 +57,13 @@
       * WS VALUE SPACES deployment placeholders (CU-147:113
       * spelling); the name takes WS-NFT-NAME PIC X(32) VALUE
       * SPACES at the canonical token-name width (CU-092:132);
-      * the authorising UTxO resolves in the SELECT literal via
-      * the TO_BE_FILLED_BY_COMPILER placeholder (CU-092:121).
+      * the authorising UTxO resolves in the SELECT literal
+      * (CBL-38 FC04 tally): the source carries no fixed value
+      * (wallet-picked at runtime, 170-172), so the template
+      * pins the all-zero txid + index 0 — the disclosed
+      * instantiation stand-in, same value as the unit's
+      * pascard artifact. Deployment re-pins; unfilled it
+      * matches no spent input (fail-closed).
       * The source's one true constant, ADMIN b9abcf..7682, is
       * spelled in full (CU-205:102 idiom). The source's NFT1: ..
       * NFT5: .trace labels (188-194) are dropped as non-policy
@@ -90,11 +95,12 @@
        REFERENCE-INPUT-CONTROL.
       *    The single UTxO whose consumption authorises the mint
       *    (Helios: outputId = TxOutputId::new(txId, utxoIdx),
-      *    index.tsx 170-172). Disclosed placeholder (banner):
-      *    the deployment compiles its own authorising UTxO here,
-      *    as FC04/CU-201 pin theirs.
+      *    index.tsx 170-172). Disclosed instantiation
+      *    template (banner): the all-zero txid + index 0
+      *    stand-in; deployment re-pins its own authorising
+      *    UTxO here, as FC04/CU-201 pin theirs.
            SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "TO_BE_FILLED_BY_COMPILER".
+               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

@@ -2,6 +2,8 @@
 
 LOCKED_SURFACE_OCCURRENCE_TIMEOUT_SECONDS ?= 1800
 
+COMPILE_EXAMPLES_TIMEOUT_SECONDS ?= 300
+
 MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
 MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900
@@ -464,17 +466,22 @@ test-property-long: ## Run the high-count local/nightly property profile and ret
 
 compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
 	@echo "Compiling examples/..."
-	@pass=0; fail=0; failures=""; \
+	@pass=0; fail=0; timeouts=0; failures=""; \
 	for f in $$(find examples -name "*.cabol" -type f | sort); do \
 		rm -rf /tmp/_cabol_example.uplc; \
-		if dune exec --no-build cabol -- compile "$$f" -o /tmp/_cabol_example.uplc -O 1 >/dev/null 2>&1; then \
+		timeout $(COMPILE_EXAMPLES_TIMEOUT_SECONDS) dune exec --no-build cabol -- compile "$$f" -o /tmp/_cabol_example.uplc -O 1 >/dev/null 2>&1; \
+		rc=$$?; \
+		if [ $$rc -eq 0 ]; then \
 			pass=$$((pass + 1)); \
+		elif [ $$rc -eq 124 ]; then \
+			fail=$$((fail + 1)); timeouts=$$((timeouts + 1)); \
+			failures="$$failures\n  ⏱ $$f (TIMEOUT after $(COMPILE_EXAMPLES_TIMEOUT_SECONDS)s)"; \
 		else \
 			fail=$$((fail + 1)); \
 			failures="$$failures\n  ✗ $$f"; \
 		fi; \
 	done; \
-	echo "examples: $$pass passed, $$fail failed"; \
+	echo "examples: $$pass passed, $$fail failed ($$timeouts timeouts)"; \
 	if [ $$fail -gt 0 ]; then \
 		printf "$$failures\n"; \
 		exit 1; \

@@ -241,7 +241,7 @@
               VALUE x"446f6e6174696f6e2052657761726473204c6974746572636f696e".
           05 WS-MERCH-MPH       PIC X(28) USAGE BYTE-STRING
               VALUE x"10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686".
-          05 WS-OWNER-PKH       PIC X(28) USAGE PAYMENT-KEY-HASH
+          05 WS-OWNER-PKH       PIC X(28) USAGE BYTE-STRING
               VALUE x"b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682".
       *
       *    Empty ADA selectors for the value probes (lovelace).

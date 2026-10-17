@@ -83,10 +83,14 @@
       * authorising UTxO: the locked construct for a fixed
       * consumption authorisation is SELECT ... UTXO-REFERENCE
       * (FC04:21-22; the CU-092 resolution), so the parameter
-      * resolves in the SELECT literal at deployment; the literal
-      * carries the TO_BE_FILLED_BY_COMPILER placeholder (the
-      * CU-092 disclosed spelling, flagged there as unattested
-      * verbatim in earlier waves). The source's own policy
+      * resolves in the SELECT literal at deployment (CBL-38
+      * FC04 tally). The source carries no fixed value (a pure
+      * PTxOutRef parameter, Settings.hs 382, 409), so the
+      * template pins the all-zero txid + index 0 — the
+      * disclosed instantiation stand-in, same value as the
+      * unit's pascard artifact. Deployment re-pins; unfilled
+      * it matches no spent input (fail-closed). The source's
+      * own policy
       * identity (ownPolicyId, 382-383) is the minting policy's
       * own hash, spelled CURRENT-POLICY-ID (compiler-bound from
       * the MintingScript payload Constr 0 [CurrencySymbol]; the
@@ -168,11 +172,12 @@
        REFERENCE-INPUT-CONTROL.
       *    The single UTxO whose consumption authorises the mint
       *    (the source's bootUtxo parameter, Settings.hs 382,
-      *    389-396, 409). Disclosed placeholder (banner):
-      *    deployment compiles its own boot UTxO here, as
+      *    389-396, 409). Disclosed instantiation template
+      *    (banner): the all-zero txid + index 0 stand-in;
+      *    deployment re-pins its own boot UTxO here, as
       *    FC04/CU-201/CU-092 pin theirs.
            SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "TO_BE_FILLED_BY_COMPILER".
+               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

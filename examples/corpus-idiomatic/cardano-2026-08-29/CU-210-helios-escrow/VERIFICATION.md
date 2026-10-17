@@ -52,3 +52,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## compile-examples provenance
+
+- 2026-10-15 (lane family/compile-examples): WS-TREASURY-PKH usage re-spelled `USAGE BYTE-STRING` (was `USAGE PAYMENT-KEY-HASH`, which expands the picture to X(56) at parse and cannot carry the 28-byte TREASURY_PKH literal, EscrowContract.hl:32-33); literal bytes and consumer unchanged. LIMITATIONS.md cabol bullet added. Artifact now compiles at -O 1.

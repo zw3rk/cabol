@@ -62,17 +62,27 @@
       * WS-CARD-NAME disclosed placeholder (CBL-30(3)) at the
       * canonical-set token-name width (FC04 SCR-MINTED-NAME
       * PIC X(32)); deployment must fill the exact card-name
-      * bytes, and unresolved, the mint-asset probe reads 0 so
-      * every arm rejects (the CU-023/CU-040 recorded
-      * posture). utxo_ref (30) is the one-shot authorising
+      * bytes. Unresolved, WS-CARD-NAME is the empty token
+      * name: the Mint arm still rejects (fail-closed on its
+      * authorising-input census below), but a Burn of exactly
+      * one empty-name token accepts — the pinned source
+      * requires the authorising UTxO only for Mint
+      * (oneshot.ak 30-44; independent fixed-evaluator probe,
+      * review round 1) — so the template is not globally
+      * fail-closed. utxo_ref (30) is the one-shot authorising
       * UTxO: the locked construct for a fixed consumption
       * authorisation is SELECT … UTXO-REFERENCE (FC04:21-22;
       * the DEPLOYMENT.md one-shot pattern), so the parameter
-      * resolves in the SELECT literal at deployment; its
-      * literal carries the TO_BE_FILLED_BY_COMPILER
-      * placeholder, the CBL-30(3) analogue in a literal
-      * position (unattested verbatim in prior artifacts —
-      * flagged for review).
+      * resolves in the SELECT literal at deployment
+      * (CBL-38 FC04 tally). The source carries no fixed
+      * value (a validator parameter; tests use mock
+      * scaffolding), so the template pins the all-zero txid
+      * + index 0 — the disclosed instantiation stand-in,
+      * same value as the unit's pascard artifact.
+      * Deployment re-pins; unfilled it matches no spent
+      * input, so the Mint arm rejects (fail-closed on
+      * Mint's input census — VALIDATE-BURN takes no
+      * authorising-input check, per the source).
       *
       * Expressibility basis (CBL-25; the CU-013/CU-016 probe
       * idiom): the shipped V3 ScriptContext probe CALL table
@@ -103,9 +113,11 @@
       * policy — the mint census, the one-shot consumption
       * (find, at least one), and the +1/-1 quantity-and-name
       * legs; weaker only on the dropped redeem spending
-      * endpoint (boundary decode, LD-C3); stronger while a
-      * placeholder is unresolved (every arm rejects,
-      * fail-closed).
+      * endpoint (boundary decode, LD-C3); stronger on the
+      * Mint arm while a placeholder is unresolved (rejects,
+      * fail-closed on its census). The Burn arm accepts a
+      * burn of exactly one empty-name token even unresolved,
+      * so the template is not globally fail-closed.
       *
        SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
@@ -115,11 +127,12 @@
        REFERENCE-INPUT-CONTROL.
       *    The single UTxO whose consumption authorises the
       *    gift-card mint (the source's utxo_ref parameter,
-      *    oneshot.ak 30, 40). Disclosed placeholder (banner):
-      *    the deployment compiles its own authorising UTxO
-      *    here, as FC04/CU-201 pin theirs.
+      *    oneshot.ak 30, 40). Disclosed instantiation
+      *    template (banner): the all-zero txid + index 0
+      *    stand-in; deployment re-pins its own authorising
+      *    UTxO here, as FC04/CU-201 pin theirs.
            SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "TO_BE_FILLED_BY_COMPILER".
+               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
