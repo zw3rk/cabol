@@ -325,6 +325,7 @@ let try_compile_with ?requested_optimization
                          | None ->
                              invalid_arg
                                "datum read needs a purpose-checked ScriptInfo")
+                      ~maybe_tail:decoded.Decode.si_maybe_tail
                       ~record
                       ~body:body_of
               in
@@ -332,19 +333,24 @@ let try_compile_with ?requested_optimization
                 if needs.signers then
                   Decode.with_signers ~policy:check_policy supply span
                     ~txinfo_fields:decoded.Decode.txinfo_fields
+                    ~sigs_tail:decoded.Decode.txinfo_sigs_tail
                     ~body:body_of
                 else body_of ""
               in
               let with_lower decoded body_of =
                 if needs.validity_start then
                   Decode.with_validity_lower ~policy:check_policy supply span
-                    ~txinfo_fields:decoded.Decode.txinfo_fields ~body:body_of
+                    ~txinfo_fields:decoded.Decode.txinfo_fields
+                    ~range_tail:decoded.Decode.txinfo_range_tail
+                    ~body:body_of
                 else body_of ""
               in
               let with_upper decoded body_of =
                 if needs.validity_end then
                   Decode.with_validity_upper ~policy:check_policy supply span
-                    ~txinfo_fields:decoded.Decode.txinfo_fields ~body:body_of
+                    ~txinfo_fields:decoded.Decode.txinfo_fields
+                    ~range_tail:decoded.Decode.txinfo_range_tail
+                    ~body:body_of
                 else body_of "" ""
               in
               let with_redeemer decoded body_of =

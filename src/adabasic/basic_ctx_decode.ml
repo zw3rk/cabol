@@ -159,6 +159,40 @@ let rec exact supply span list_var n reject body =
               exact supply span tail (n - 1) reject body)))
       (Builder.prim sp Cps.PNullList [ v sp list_var ] k)
 
+(* Like [exact], but the tails reached after the advances in [track]
+   are handed to [body] as [(position, tail-var)]. A tracked tail is bound
+   by the same [with_tail] step that advances the proof, so exposing it
+   adds no prim; a head over an exposed tail is a first visit (the proof
+   never reads heads). Tails advance only over cells proven nonempty just
+   before, so no builtin can fault where [exact] + [nth] could not.
+   Positions are 1-based advance counts and must satisfy 1 <= p <= n. *)
+let exact_tracked supply span list_var track n reject body =
+  List.iter
+    (fun p ->
+      if p < 1 || p > n then invalid_arg "exact_tracked: track out of range")
+    track;
+  let sp = Runtime.builder_span span in
+  let rec go pos remaining var acc =
+    if remaining = 0 then
+      let k = Pure.fresh supply "null_k" span in
+      let is_null = Pure.fresh supply "is_null" span in
+      Builder.letcont sp k [ is_null ]
+        (Builder.if_ sp (v sp is_null) (body acc) (Builder.error sp reject))
+        (Builder.prim sp Cps.PNullList [ v sp var ] k)
+    else
+      (* Test for the end of the list before every tail step. *)
+      let k = Pure.fresh supply "null_k" span in
+      let is_null = Pure.fresh supply "is_null" span in
+      Builder.letcont sp k [ is_null ]
+        (Builder.if_ sp (v sp is_null) (Builder.error sp reject)
+           (with_tail supply span var (fun tail ->
+                go (pos + 1) (remaining - 1) tail
+                  (if List.mem (pos + 1) track then (pos + 1, tail) :: acc
+                   else acc))))
+        (Builder.prim sp Cps.PNullList [ v sp var ] k)
+  in
+  go 0 n list_var []
+
 let check_tag supply span tag_var expected reject body =
   let sp = Runtime.builder_span span in
   let k = Pure.fresh supply "tag_eq_k" span in
@@ -183,24 +217,38 @@ type context = {
   scriptinfo : Cps.var;
   txinfo_fields : Cps.var;
       (* the 16 TxInfo fields, unwrapped once by [check_txinfo_shape] *)
+  txinfo_range_tail : Cps.var;
+      (* the TxInfo field-list tail after 7 advances (ledger on); its head
+         is the valid_range field. [""] when ledger-context is off, where
+         consumers re-walk with [nth] and never touch it. *)
+  txinfo_sigs_tail : Cps.var;
+      (* the TxInfo field-list tail after 8 advances (ledger on); its head
+         is the signatories field. [""] when ledger-context is off. *)
   si_fields : Cps.var option;
       (* the ScriptInfo fields, unwrapped once by the purpose check; [None]
          for a context decoded with no purpose *)
+  si_maybe_tail : Cps.var;
+      (* the ScriptInfo field-list tail after 1 advance (ledger on); its
+         head is the Maybe datum field. [""] when unchecked or purposeless,
+         where the datum reader is unreachable. *)
 }
 
 (* Review A-2: every general-lowered script pins the TxInfo envelope —
    tag 0 with exactly the 16 Plutus V3 fields — before any read, so a
-   lone ACCEPT is as strict as the older port. *)
+   lone ACCEPT is as strict as the older port. The tails after 7 and 8
+   advances (valid_range, signatories) are exposed so consumers head them
+   instead of re-walking the proven chain. *)
 let check_txinfo_shape ?(policy = Policy.all_on) supply span txinfo_var body =
   with_unconstr ~policy supply span txinfo_var (fun pair ->
       with_fst supply span pair (fun tag ->
           check_tag supply span tag Pv3.TxInfo.constr_tag
             "AdaBasic TxInfo constructor tag mismatch"
             (with_snd supply span pair (fun fields ->
-                 exact supply span fields
+                 exact_tracked supply span fields
+                   [ Pv3.TxInfo.valid_range; Pv3.TxInfo.signatories ]
                    (Pv3.TxInfo.treasury_donation + 1)
                    "AdaBasic TxInfo field list is malformed"
-                   (body fields)))))
+                   (fun tails -> body fields tails)))))
 
 (* The spending boundary: a Spending ScriptInfo carries a TxOutRef as its
    first field. Validate it explicitly (Basic_spent_ref) before any body
@@ -226,7 +274,9 @@ let project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body =
                           nth supply span fields 2 (fun scriptinfo ->
                               let decoded =
                                 { txinfo; redeemer; scriptinfo; txinfo_fields;
-                                  si_fields = None }
+                                  txinfo_range_tail = "";
+                                  txinfo_sigs_tail = "";
+                                  si_fields = None; si_maybe_tail = "" }
                               in
                               match purpose with
                               | None | Some Core.Any -> body decoded
@@ -269,43 +319,61 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
             check_tag supply span tag Pv3.ScriptContext.constr_tag
               "AdaBasic ScriptContext constructor tag mismatch"
               (with_snd supply span pair (fun fields ->
-                   exact supply span fields 3
+                   exact_tracked supply span fields [ 1; 2 ] 3
                      "AdaBasic ScriptContext field list is malformed"
-                     (nth supply span fields 0 (fun txinfo ->
-                          check_txinfo_shape ~policy supply span txinfo
-                            (fun txinfo_fields ->
-                              nth supply span fields 1 (fun redeemer ->
-                                  nth supply span fields 2 (fun scriptinfo ->
-                                      let decoded =
-                                        { txinfo; redeemer; scriptinfo;
-                                          txinfo_fields; si_fields = None }
-                                      in
-                                      match purpose with
-                                      | None | Some Core.Any -> body decoded
-                                      | Some named ->
-                                          let tag, arity =
-                                            purpose_tag_arity named
-                                          in
-                                          let reject =
-                                            "AdaBasic wrong script purpose"
-                                          in
-                                          let fault =
-                                            Policy.class_on policy
-                                              Policy.Fault_guards
-                                          in
-                                          with_unconstr ~policy supply span
-                                            scriptinfo (fun si_pair ->
-                                              let after si_fields =
-                                                exact supply span si_fields
-                                                  arity reject
-                                                  (with_spent_ref ~fault
-                                                     supply span named
-                                                     si_fields
-                                                     (body
-                                                        { decoded with
-                                                          si_fields =
-                                                            Some si_fields }))
-                                              in
+                     (fun ctx_tails ->
+                       with_head supply span fields (fun txinfo ->
+                           check_txinfo_shape ~policy supply span txinfo
+                             (fun txinfo_fields tx_tails ->
+                               with_head supply span
+                                 (List.assoc 1 ctx_tails)
+                                 (fun redeemer ->
+                                   with_head supply span
+                                     (List.assoc 2 ctx_tails)
+                                     (fun scriptinfo ->
+                                       let decoded =
+                                         { txinfo; redeemer; scriptinfo;
+                                           txinfo_fields;
+                                           txinfo_range_tail =
+                                             List.assoc Pv3.TxInfo.valid_range
+                                               tx_tails;
+                                           txinfo_sigs_tail =
+                                             List.assoc Pv3.TxInfo.signatories
+                                               tx_tails;
+                                           si_fields = None;
+                                           si_maybe_tail = "" }
+                                       in
+                                       match purpose with
+                                       | None | Some Core.Any -> body decoded
+                                       | Some named ->
+                                           let tag, arity =
+                                             purpose_tag_arity named
+                                           in
+                                           let reject =
+                                             "AdaBasic wrong script purpose"
+                                           in
+                                           let fault =
+                                             Policy.class_on policy
+                                               Policy.Fault_guards
+                                           in
+                                           with_unconstr ~policy supply span
+                                             scriptinfo (fun si_pair ->
+                                               let after si_fields =
+                                                 exact_tracked supply span
+                                                   si_fields [ 1 ] arity
+                                                   reject
+                                                   (fun si_tails ->
+                                                     with_spent_ref ~fault
+                                                       supply span named
+                                                       si_fields
+                                                       (body
+                                                          { decoded with
+                                                            si_fields =
+                                                              Some si_fields;
+                                                            si_maybe_tail =
+                                                              List.assoc 1
+                                                                si_tails }))
+                                               in
                                               if
                                                 not
                                                   (Policy.class_on policy
@@ -327,7 +395,8 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
    or the script rejects explicitly. The list may have any length: no count
    is kept (the former LD-A3 limit of 8 is removed). The body receives the
    LIST value, which the membership walk consumes directly. *)
-let with_signers ?(policy = Policy.all_on) supply span ~txinfo_fields ~body =
+let with_signers ?(policy = Policy.all_on) supply span ~txinfo_fields
+    ~sigs_tail ~body =
   if not (Policy.class_on policy Policy.Ledger_context) then
     nth supply span txinfo_fields Pv3.TxInfo.signatories (fun signatories ->
         with_un_list ~policy ~ledger:true supply span signatories body)
@@ -339,8 +408,10 @@ let with_signers ?(policy = Policy.all_on) supply span ~txinfo_fields ~body =
       if fault_on then when_data_kind supply span data want cont else cont
     in
     let sp = Runtime.builder_span span in
-  (fun fields ->
-                 nth supply span fields Pv3.TxInfo.signatories
+  (* [sigs_tail] is the TxInfo tail after 8 advances, exposed by the
+     shape proof: heading it replaces the 8-tail [nth] re-descent. *)
+  (fun _fields ->
+                 with_head supply span sigs_tail
                    (fun signatories ->
                      let unlist_k = Pure.fresh supply "sig_unl_k" span in
                      let xs_list = Pure.fresh supply "sig_xs_list" span in
@@ -406,18 +477,21 @@ let with_bound_parts ?(policy = Policy.all_on) supply span bound_var reject body
       with_fst supply span pair (fun tag ->
           check_tag supply span tag Pv3.Interval.Bound.constr_tag reject
             (with_snd supply span pair (fun fields ->
-                 exact supply span fields 2 reject
-                   (nth supply span fields 0 (fun extended ->
-                        nth supply span fields 1 (fun closure ->
-                            with_unconstr ~policy supply span closure
-                              (fun closure_pair ->
-                                with_fst supply span closure_pair
-                                  (fun closure_tag ->
-                                    with_snd supply span closure_pair
-                                      (fun closure_fields ->
-                                        exact supply span closure_fields 0
-                                          reject
-                                          (body extended closure_tag)))))))))))
+                 exact_tracked supply span fields [ 1 ] 2 reject
+                   (fun tails ->
+                     with_head supply span fields (fun extended ->
+                         with_head supply span (List.assoc 1 tails)
+                           (fun closure ->
+                             with_unconstr ~policy supply span closure
+                               (fun closure_pair ->
+                                 with_fst supply span closure_pair
+                                   (fun closure_tag ->
+                                     with_snd supply span closure_pair
+                                       (fun closure_fields ->
+                                         exact supply span closure_fields 0
+                                           reject
+                                           (body extended
+                                              closure_tag)))))))))))
 
 (* The integer inside a Finite point whose pair is already unwrapped and
    whose tag is already proven to be Finite: exactly one field, integer. *)
@@ -775,13 +849,15 @@ let project_validity_upper_unchecked supply span ~policy ~txinfo_fields ~body =
 (* The effective validity lower bound: closed t reads t, open t reads
    t + 1; an infinite or malformed lower bound rejects. *)
 let with_validity_lower ?(policy = Policy.all_on) supply span ~txinfo_fields
-    ~body =
+    ~range_tail ~body =
   if not (Policy.class_on policy Policy.Ledger_context) then
     project_validity_lower_unchecked supply span ~policy ~txinfo_fields ~body
   else
   let sp = Runtime.builder_span span in
-  (fun fields ->
-                 nth supply span fields Pv3.TxInfo.valid_range (fun range ->
+  (* [range_tail] is the TxInfo tail after 7 advances, exposed by the shape
+     proof: heading it replaces the 7-tail [nth] re-descent. *)
+  (fun _fields ->
+                 with_head supply span range_tail (fun range ->
                      with_unconstr ~policy supply span range (fun range_pair ->
                          with_fst supply span range_pair (fun range_tag ->
                              check_tag supply span range_tag
@@ -882,7 +958,7 @@ let with_validity_lower ?(policy = Policy.all_on) supply span ~txinfo_fields
    reads (t, false), open t reads (t - 1, false); an infinite upper
    bound reads (0, true) so every fence is FALSE; malformed rejects. *)
 let with_validity_upper ?(policy = Policy.all_on) supply span ~txinfo_fields
-    ~body =
+    ~range_tail ~body =
   if not (Policy.class_on policy Policy.Ledger_context) then
     project_validity_upper_unchecked supply span ~policy ~txinfo_fields ~body
   else
@@ -896,8 +972,10 @@ let with_validity_upper ?(policy = Policy.all_on) supply span ~txinfo_fields
   Builder.let_ sp z (Builder.integer sp Z.zero)
     (Builder.let_ sp f (Builder.bool sp false)
        (Builder.let_ sp t (Builder.bool sp true)
-          ((fun fields ->
-                 nth supply span fields Pv3.TxInfo.valid_range (fun range ->
+          (* [range_tail] is the TxInfo tail after 7 advances, exposed by
+             the shape proof: heading it replaces the [nth] re-descent. *)
+          ((fun _fields ->
+                 with_head supply span range_tail (fun range ->
                      with_unconstr ~policy supply span range (fun range_pair ->
                          with_fst supply span range_pair (fun range_tag ->
                              check_tag supply span range_tag
@@ -1114,9 +1192,15 @@ let with_validity_upper ?(policy = Policy.all_on) supply span ~txinfo_fields
    decoder failure — the general route declines the validator
    (Not_applicable) so the owning route (or its refusal) stands. *)
 let rec with_datum_fields ?(policy = Policy.all_on) supply span ~si_fields
-    ~(record : Core.record_declaration) ~body =
+    ~maybe_tail ~(record : Core.record_declaration) ~body =
+  (* [maybe_tail] is the ScriptInfo tail after 1 advance, exposed by the
+     purpose check (ledger on); heading it replaces the [nth] re-descent.
+     Ledger-context off re-walks with [nth] as before. *)
   (fun si_fields ->
-          nth supply span si_fields 1 (fun maybe ->
+          (if not (Policy.class_on policy Policy.Ledger_context) then
+             nth supply span si_fields 1
+           else with_head supply span maybe_tail)
+            (fun maybe ->
               with_unconstr ~policy supply span maybe (fun maybe_pair ->
                   with_fst supply span maybe_pair (fun maybe_tag ->
                       let sp = Runtime.builder_span span in
@@ -1145,15 +1229,20 @@ let rec with_datum_fields ?(policy = Policy.all_on) supply span ~si_fields
                                                     List.length
                                                       record.Core.fields
                                                   in
-                                                  exact supply span
-                                                    datum_fields
-                                                    arity
+                                                  let track =
+                                                    List.init
+                                                      (max 0 (arity - 1))
+                                                      (fun i -> i + 1)
+                                                  in
+                                                  exact_tracked supply span
+                                                    datum_fields track arity
                                                     "AdaBasic datum constructor shape mismatch"
-                                                    (bind_datum_fields ~policy
-                                                       supply span
-                                                       datum_fields
-                                                       record.Core.fields
-                                                       body))))))))
+                                                    (fun tails ->
+                                                       bind_datum_fields
+                                                         ~policy supply span
+                                                         datum_fields tails
+                                                         record.Core.fields
+                                                         body))))))))
                       in
                       let absent_branch =
                         Builder.error sp
@@ -1182,7 +1271,7 @@ let rec with_datum_fields ?(policy = Policy.all_on) supply span ~si_fields
                              zint sp Pv3.Maybe.nothing_tag ]
                            nothing_k))))) si_fields
 
-and bind_datum_fields ?(policy = Policy.all_on) supply span datum_fields
+and bind_datum_fields ?(policy = Policy.all_on) supply span datum_fields tails
     (fields : Core.record_field list) body =
   let rec walk index binders = function
     | [] -> body (List.rev binders)
@@ -1200,7 +1289,12 @@ and bind_datum_fields ?(policy = Policy.all_on) supply span datum_fields
               (Printf.sprintf "datum field %S has no general lowering"
                  field.Core.field_name)
         | Some decode ->
-            nth supply span datum_fields index (fun field_data ->
+            (* Field 0 is the head; every later field heads the tail the
+               arity proof exposed instead of re-walking from the head. *)
+            let head_of =
+              if index = 0 then datum_fields else List.assoc index tails
+            in
+            with_head supply span head_of (fun field_data ->
                 let continue var =
                   walk (index + 1) ((field.Core.field_name, var) :: binders)
                     rest
