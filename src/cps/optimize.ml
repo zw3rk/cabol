@@ -546,13 +546,15 @@ let rec cps_contains_error = function
   | THalt t -> cps_contains_error t
 
 (** Count occurrences of a continuation in TContApp position (directly applied).
-    A nested same-named [TLetCont] shadows [k]: uses inside belong to the
-    inner binding and are not [k]'s. *)
+    Lowering is nonrecursive ([codegen_textual.ml]): a same-named inner
+    [TLetCont] binds only in its rest, so its definition still sees the
+    outer [k] and is counted, while its rest belongs to the inner binding
+    and is skipped. *)
 let rec count_contapp_uses k = function
   | TLocated (_, term) -> count_contapp_uses k term
   | TValue _ | TVar _ | TError _ -> 0
   | TLet (_, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
-  | TLetCont (k', _, _, _) when k' = k -> 0
+  | TLetCont (k', _, t1, _) when k' = k -> count_contapp_uses k t1
   | TLetCont (_, _, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
   | TApp (_, args) ->
       List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
@@ -567,13 +569,14 @@ let rec count_contapp_uses k = function
   | THalt t -> count_contapp_uses k t
 
 (** Count occurrences of a continuation in TPrimApp position (as result cont).
-    A nested same-named [TLetCont] shadows [k]: uses inside belong to the
-    inner binding and are not [k]'s. *)
+    Same nonrecursive scope as [count_contapp_uses]: a same-named inner
+    [TLetCont]'s definition still sees the outer [k] and is counted,
+    while its rest belongs to the inner binding and is skipped. *)
 let rec count_primapp_uses k = function
   | TLocated (_, term) -> count_primapp_uses k term
   | TValue _ | TVar _ | TError _ -> 0
   | TLet (_, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
-  | TLetCont (k', _, _, _) when k' = k -> 0
+  | TLetCont (k', _, t1, _) when k' = k -> count_primapp_uses k t1
   | TLetCont (_, _, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
   | TApp (_, args) ->
       List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
@@ -663,15 +666,17 @@ let rec eliminate_not term =
 
 (** Arguments at the first [TContApp k] occurrence, if any. Used to
     check the capture-safety of continuation inlining before dropping
-    the binding. A nested same-named [TLetCont] shadows [k]: uses inside
-    belong to the inner binding and are skipped. *)
+    the binding. Same nonrecursive scope as the use counters: a
+    same-named inner [TLetCont]'s definition still sees the outer [k]
+    and is searched, while its rest belongs to the inner binding — a
+    use there is not the outer's, so the search ends undecided. *)
 let rec find_contapp_args k = function
   | TLocated (_, term) -> find_contapp_args k term
   | TContApp (k', args) when k' = k -> Some args
   | TContApp (_, _) | TValue _ | TVar _ | TError _ -> None
   | TLet (_, t1, t2) ->
       (match find_contapp_args k t1 with Some a -> Some a | None -> find_contapp_args k t2)
-  | TLetCont (k', _, _, _) when k' = k -> None
+  | TLetCont (k', _, t1, _) when k' = k -> find_contapp_args k t1
   | TLetCont (_, _, t1, t2) ->
       (match find_contapp_args k t1 with Some a -> Some a | None -> find_contapp_args k t2)
   | TApp (f, args) ->
@@ -693,9 +698,11 @@ let rec find_contapp_args k = function
     [body], or [None] when the use cannot be located. The path starts at
     [body] (the inlined continuation's scope), so binders above the
     [TLetCont] node itself — which dominate the body both before and
-    after the move — are excluded. Respects continuation shadowing and
-    term binders ([TLet], [TLetCont] params over the continuation body,
-    [lambda] over its body). *)
+    after the move — are excluded. Same nonrecursive scope as the use
+    counters: a same-named inner [TLetCont]'s definition still sits
+    under the outer binding, so it is visited with its params on the
+    path; its rest belongs to the inner binding, so the search ends
+    undecided there (which declines the inline). *)
 let rec use_site_binders k term path =
   match term with
   | TLocated (_, t) -> use_site_binders k t path
@@ -705,7 +712,8 @@ let rec use_site_binders k term path =
       match use_site_binders k t1 path with
       | Some _ as found -> found
       | None -> use_site_binders k t2 (y :: path))
-  | TLetCont (k', _, _, _) when k' = k -> None
+  | TLetCont (k', params, t1, _) when k' = k ->
+      use_site_binders k t1 (params @ path)
   | TLetCont (_, params, t1, t2) -> (
       match use_site_binders k t1 (params @ path) with
       | Some _ as found -> found
@@ -1013,8 +1021,11 @@ and substitute_cont_app k term =
       (* Multi-arg identity cont — shouldn't happen but handle gracefully *)
       (match args with [a] -> a | _ -> TContApp (k', args))
   | TLet (x, t1, t2) -> TLet (x, substitute_cont_app k t1, substitute_cont_app k t2)
-  (* A nested same-named binding shadows k: its uses are the inner k's. *)
-  | TLetCont (k', _, _, _) as term when k' = k -> term
+  (* Nonrecursive scope: a same-named inner binding covers only its rest;
+     its definition still sees the outer [k] and is rewritten, while its
+     rest belongs to the inner [k] and is left alone. *)
+  | TLetCont (k', params, t1, t2) when k' = k ->
+      TLetCont (k', params, substitute_cont_app k t1, t2)
   | TLetCont (k', params, t1, t2) ->
       TLetCont (k', params, substitute_cont_app k t1, substitute_cont_app k t2)
   | TApp (f, args) -> TApp (substitute_cont_app k f, List.map (substitute_cont_app k) args)
@@ -1035,8 +1046,13 @@ and inline_cont k params cont_body term =
       (* Found the use site — substitute params with args *)
       List.fold_left2 (fun body param arg -> substitute param arg body) cont_body params args
   | TLet (x, t1, t2) -> TLet (x, inline_cont k params cont_body t1, inline_cont k params cont_body t2)
-  (* A nested same-named binding shadows k: its uses are the inner k's. *)
-  | TLetCont (k', _, _, _) as term when k' = k -> term
+  (* Nonrecursive scope: a same-named inner binding covers only its rest;
+     a [TContApp k] in its definition is the outer's and is inlined there
+     (the [cont_inline_is_safe] guard already declined any body that a
+     binder on that path could capture), while its rest belongs to the
+     inner [k] and is left alone. *)
+  | TLetCont (k', ps, t1, t2) when k' = k ->
+      TLetCont (k', ps, inline_cont k params cont_body t1, t2)
   | TLetCont (k', ps, t1, t2) ->
       TLetCont (k', ps, inline_cont k params cont_body t1, inline_cont k params cont_body t2)
   | TApp (f, args) -> TApp (inline_cont k params cont_body f, List.map (inline_cont k params cont_body) args)

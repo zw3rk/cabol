@@ -416,6 +416,30 @@ let test_shrink_2b_declines_cross_parameter_substitution _ =
         (Cabol_backend.Eval_reference.is_failure outcome))
     [ Optimization_level.O1; O2; O3 ]
 
+(* Review probe F3 (default-O3 lane round 1): lowering is nonrecursive, so
+   the inner same-named continuation's definition still calls the outer
+   [k]. Dropping the outer identity orphans that call ([BE-CPS-WF]).
+   The script must compile and accept at every level. *)
+let nonrecursive_shadow_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "k", [ "x" ], TVar "x",
+      TLetCont
+        ( "k", [ "q" ], TPrimApp (PChooseUnit, [ unit; unit ], "k"),
+          TContApp ("k", [ unit ]) ) )
+
+let test_shrink_keeps_live_outer_continuation _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit nonrecursive_shadow_input
+      in
+      assert_bool
+        (Printf.sprintf "%s nonrecursive-shadow probe must accept"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_unit_success outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
 let suite =
   "located CPS"
   >::: [
@@ -455,6 +479,8 @@ let suite =
          >:: test_shrink_2b_declines_continuation_capture;
          "shrink 2B declines cross-parameter substitution"
          >:: test_shrink_2b_declines_cross_parameter_substitution;
+         "shrink keeps live outer continuation under shadowing"
+         >:: test_shrink_keeps_live_outer_continuation;
        ]
 
 let () = run_test_tt_main suite
