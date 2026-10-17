@@ -22,6 +22,7 @@ type trace = {
   outcome : string;
   steps : (string * int) list;
   steps_by_scope : (string * (string * int) list) list;
+  scope_stacks : (string * string list) list;
   calls : builtin_call list;
   budget_used : int;
 }

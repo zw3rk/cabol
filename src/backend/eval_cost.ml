@@ -5,7 +5,10 @@
     enclosing binding (scope):
     - CEK step counts by kind (var, lam, apply, force, delay, constant,
       builtin, error);
-    - every saturated builtin call with its argument sizes.
+    - every saturated builtin call with its argument sizes;
+    - the first-seen enclosing binding stack per scope, so later
+      stages can resolve each scope to a region (context decode,
+      datum decode, ...) through its ancestors.
 
     Sizes follow the fixed evaluator's machine-size conventions (see
     [scripts/cost/costmodel.py], probed against pluc): integers count
@@ -45,6 +48,8 @@ type trace = {
   outcome : string;
   steps : (string * int) list;
   steps_by_scope : (string * (string * int) list) list;
+  scope_stacks : (string * string list) list;
+      (** First-seen enclosing stack per scope, innermost first, sorted. *)
   calls : builtin_call list;
   budget_used : int;
 }
@@ -86,6 +91,8 @@ let outcome_string : Eval_reference.t -> string = function
 type collector = {
   steps : (string, int) Hashtbl.t;
   scoped : (string, (string, int) Hashtbl.t) Hashtbl.t;
+  stacks : (string, string list) Hashtbl.t;
+      (** First-seen enclosing stack per scope, innermost first. *)
   mutable calls : builtin_call list;
   mutable stack : string list;
   mutable used : int;
@@ -100,6 +107,7 @@ let make_collector () : collector * Eval_reference.observer =
     {
       steps = Hashtbl.create 16;
       scoped = Hashtbl.create 64;
+      stacks = Hashtbl.create 64;
       calls = [];
       stack = [];
       used = 0;
@@ -126,8 +134,10 @@ let make_collector () : collector * Eval_reference.observer =
           bump scope_table name);
       on_push =
         (fun name ->
-          col.stack <-
-            (match name with None -> "<anon>" | Some s -> s) :: col.stack);
+          let scope = match name with None -> "<anon>" | Some s -> s in
+          col.stack <- scope :: col.stack;
+          if not (Hashtbl.mem col.stacks scope) then
+            Hashtbl.add col.stacks scope (List.map Fun.id col.stack));
       on_pop = (fun () -> col.stack <- List.tl col.stack);
       on_saturate =
         (fun b args ->
@@ -169,10 +179,15 @@ let run_program (program : Uplc_ast.program) (args : Uplc_ast.constant list) :
       col.scoped []
     |> List.sort (fun (a, _) (b, _) -> String.compare a b)
   in
+  let scope_stacks =
+    Hashtbl.fold (fun scope stack acc -> (scope, stack) :: acc) col.stacks []
+    |> List.sort (fun (a, _) (b, _) -> String.compare a b)
+  in
   {
     outcome = outcome_string outcome;
     steps;
     steps_by_scope;
+    scope_stacks;
     calls = List.rev col.calls;
     budget_used = col.used;
   }
@@ -195,6 +210,12 @@ let yojson_of_trace (t : trace) : Yojson.Safe.t =
              (fun (scope, kinds) ->
                (scope, `Assoc (List.map (fun (k, n) -> (k, `Int n)) kinds)))
              t.steps_by_scope) );
+      ( "scope_stacks",
+        `Assoc
+          (List.map
+             (fun (scope, stack) ->
+               (scope, `List (List.map (fun s -> `String s) stack)))
+             t.scope_stacks) );
       ( "builtins",
         `List
           (List.map
