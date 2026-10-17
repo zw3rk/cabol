@@ -1139,9 +1139,14 @@ TRANSIENT_BUILD_FLAKES = (
         r"which is missing"
     ),
     re.compile(
-        r'Error: Files "[^"]+\.cm[a-z]{1,2}" and "[^"]+\.cm[a-z]{1,2}" '
+        r'Error: Files "[^"\s]+\.cm[a-z]{1,2}" and "[^"\s]+\.cm[a-z]{1,2}" '
         r'make inconsistent assumptions over interface "\w+"'
     ),
+)
+# Any diagnostic header, at any indentation, after normalisation. An
+# indented header never continues a message: it refuses the retry.
+_DIAGNOSTIC_HEADER = re.compile(
+    r"\s*(?:Error\b|Fatal error\b|Warning\b|Hint\b|Alert\b)"
 )
 # A compiler location line, the only other text a flake tail may hold.
 _BUILD_LOCATION = re.compile(
@@ -1155,11 +1160,13 @@ def transient_flake_only(tail: str) -> bool:
 
     The tail is normalised (ANSI colour and carriage returns removed) and
     read line by line. A line starting ``Error: `` at column zero opens a
-    message; indented lines continue it. Every message must be entirely
-    one known diagnostic form, and every other non-empty line must be a
-    compiler location line. Anything else (another error, a promoted
-    warning, a hint, unindented text) refuses the retry, as does a tail
-    with no message: the rule fails closed.
+    message; indented lines continue it, unless they start with any
+    diagnostic header (then the retry is refused). Path fields hold no
+    whitespace, so a wrapped path cannot absorb another line. Every
+    message must be entirely one known diagnostic form, and every other
+    non-empty line must be a compiler location line. Anything else
+    (another error, a promoted warning, a hint, unindented text) refuses
+    the retry, as does a tail with no message: the rule fails closed.
     """
     text = _ANSI_ESCAPE.sub("", tail).replace("\r", "")
     messages: list[list[str]] = []
@@ -1170,6 +1177,8 @@ def transient_flake_only(tail: str) -> bool:
         elif line.startswith("Error: "):
             current = [line.strip()]
             messages.append(current)
+        elif _DIAGNOSTIC_HEADER.match(line):
+            return False
         elif current is not None and line[:1].isspace():
             current.append(line.strip())
         elif _BUILD_LOCATION.fullmatch(line.strip()) and not line[:1].isspace():

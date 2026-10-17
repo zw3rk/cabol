@@ -600,6 +600,28 @@ class BuildSlotTest(unittest.TestCase):
                 '  Fatal error: exception Sys_error("missing.ml: No such '
                 'file or directory")',
         }
+        # A diagnostic wrapped inside a quoted path field (review r2).
+        for name, inner in {
+            "compile error": "Error: Unbound value other",
+            "promoted warning":
+                "Error (warning 26 [unused-var]): unused variable other.",
+            "fatal error": 'Fatal error: exception Sys_error("x")',
+            "coloured error": "\x1b[1;31mError\x1b[0m: Unbound value other",
+        }.items():
+            with self.subTest(f"{name} inside the first path"):
+                self.assertFalse(flake(
+                    'Error: Files "a\n'
+                    f"       {inner}\n"
+                    '       .cmx" and "b.cmxa" make inconsistent assumptions '
+                    'over interface "M"'
+                ))
+            with self.subTest(f"{name} inside the second path"):
+                self.assertFalse(flake(
+                    'Error: Files "a.cmx" and "b\n'
+                    f"       {inner}\n"
+                    '       .cmxa" make inconsistent assumptions over '
+                    'interface "M"'
+                ))
         for known in (self.FLAKE_TAIL, self.INCONSISTENT_TAIL):
             for name, other in others.items():
                 with self.subTest(f"flake then {name}"):
