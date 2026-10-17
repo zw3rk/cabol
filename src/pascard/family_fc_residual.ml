@@ -217,25 +217,20 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
      Nothing predicate in the envelope prefix covers both arms, since both
      project datum fields. Per-field reads stay inside their own arm so the
      other arm's fields cannot reject a well-formed arm (branch
-     noninterference). The envelope bindings are adopted for the inner
-     context so both arms compose with dispatch; no second envelope walk
-     runs on any path. *)
-  F.with_spending_datum_checked ~scope ~context_var:plan.context_name
-    ~constr_tag:0 ~constr_arity:plan.datum_arity
-    ~site:(s "fc06.datum.constr" spans.projection)
-    ~reject:"pascard-family-fc06: datum constructor shape mismatch"
-    ~body:(fun envelope ->
-      F.with_decoded_context ~purpose:F.Guard_spending ~scope
-        ~context_var:plan.context_name
-        ~decoder_use_site:(s "fc06.redeemer.projection" spans.projection)
-        ~stable_projection_site:
-          (Some (s "fc06.redeemer.projection" spans.projection))
-        ~reject:"pascard-family-fc06: unknown htlc action"
-        ~body:(fun context ->
-          let* datum =
-            F.adopt_spending_datum_for_context ~datum:envelope ~context
-          in
-          let* claim_fields =
+     noninterference). The backend builds the envelope and the inner context
+     together and hands the arms the envelope's own datum handle already
+     adopted for that context; no second envelope walk runs on any path. *)
+  F.with_spending_datum_checked_in_context ~scope
+    ~context_var:plan.context_name ~constr_tag:0
+    ~constr_arity:plan.datum_arity
+    ~envelope_site:(s "fc06.datum.constr" spans.projection)
+    ~envelope_reject:"pascard-family-fc06: datum constructor shape mismatch"
+    ~decoder_use_site:(s "fc06.redeemer.projection" spans.projection)
+    ~stable_projection_site:
+      (Some (s "fc06.redeemer.projection" spans.projection))
+    ~context_reject:"pascard-family-fc06: unknown htlc action"
+    ~body:(fun datum context ->
+      let* claim_fields =
             F.with_datum_field_in_decoded ~datum
               ~index:plan.claim_buyer_index ~element:F.Datum_bytes
               ~site:(s "fc06.claim.signer.datum" spans.claim_signer)
@@ -320,4 +315,4 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
           F.dispatch_redeemer_constr_in_context ~context
             ~branches:[ first; second ]
             ~dispatch_site:(s "fc06.case.dispatch" spans.case_span)
-            ~reject:"pascard-family-fc06: unknown htlc action"))
+            ~reject:"pascard-family-fc06: unknown htlc action")

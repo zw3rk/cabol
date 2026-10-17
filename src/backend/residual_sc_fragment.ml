@@ -2870,8 +2870,14 @@ let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
     in
     Ok (finish ~owner:(Some datum.owner) b project)
 
-(** Adopt the bindings of a dominating {!with_spending_datum_checked}
-    envelope for arms nested in a decoded context under that envelope.
+(** Re-stamp the bindings of a dominating {!with_spending_datum_checked}
+    envelope with the owner of a decoded context nested under that envelope.
+
+    This is private to this module: only
+    {!with_spending_datum_checked_in_context} applies it, to the envelope
+    that function itself built around the context, so dominance holds by
+    construction. A caller can never re-stamp a datum handle captured from
+    any other envelope.
 
     The checked envelope runs before any TxInfo decode, so a context decoded
     inside its body cannot lend its owner back out: the envelope's
@@ -2882,11 +2888,11 @@ let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
     {!with_datum_field_in_decoded} and still dispatch — with no second
     envelope walk on any path.
 
-    This is sound only when the envelope dominates the context in the same
-    scope over the same context variable, so both are checked here and any
-    mixing across scopes or variables is a compile error, never a silent
-    capture. The bindings themselves ([raw_fields], [maybe_tag],
-    [constr_arity]) are carried over unchanged; no code is emitted. *)
+    The scope/context-variable checks below are vacuous for the single
+    internal caller (it builds both sides from the same declaration) and
+    are kept as defence in depth. The bindings themselves ([raw_fields],
+    [maybe_tag], [constr_arity]) are carried over unchanged; no code is
+    emitted. *)
 let adopt_spending_datum_for_context ~(datum : decoded_datum)
     ~(context : decoded_context) =
   if datum.scope.stable_name <> context.scope.stable_name then
@@ -3129,6 +3135,37 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
                  { guard_context_var = context_var; guard_site = site;
                    guard_reject = reject; guard_purpose = Guard_spending;
                    map_generated_names = false })
+
+(** Build the checked Spending datum envelope together with the decoded
+    context nested inside it, and hand [body] the envelope's own datum
+    handle already adopted for that context.
+
+    This is the only route from a {!with_spending_datum_checked} envelope
+    into {!dispatch_redeemer_constr_in_context} arms: the re-stamping above
+    is private to this module, so a caller can never adopt a datum handle
+    captured from any other envelope. The envelope constructed here
+    dominates the context by construction — the context decoder runs inside
+    the envelope body — over the same scope and context variable.
+
+    A datum handle from any other envelope still fails inside this context
+    with [A4G-E-OWNERSHIP]: projecting through it yields a fragment owned
+    by that envelope, which the inner context callback refuses.
+
+    Emitted order is unchanged: purpose gate -> one Maybe/datum envelope
+    -> context/TxInfo decode -> dispatch. *)
+let with_spending_datum_checked_in_context ~scope ~context_var ~constr_tag
+    ~constr_arity ~envelope_site ~envelope_reject ~decoder_use_site
+    ~stable_projection_site ~context_reject ~body =
+  with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
+    ~site:envelope_site ~reject:envelope_reject
+    ~body:(fun envelope ->
+      with_decoded_context ~purpose:Guard_spending ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject:context_reject
+        ~body:(fun context ->
+          let* datum =
+            adopt_spending_datum_for_context ~datum:envelope ~context
+          in
+          body datum context))
 
 (** Decode the Spending datum walk once, without checking its constructor
     envelope, and project every field from the shared decoded pair.

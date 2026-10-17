@@ -350,15 +350,27 @@ val with_datum_field_in_decoded :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
-(** Adopt the bindings of a dominating {!with_spending_datum_checked}
-    envelope for arms nested in a decoded context under that envelope, so
-    every projecting arm can read the single shared envelope through
-    {!with_datum_field_in_decoded} and still dispatch. Scope and context
-    variable must match; anything else is a compile error. Emits no code. *)
-val adopt_spending_datum_for_context :
-  datum:decoded_datum ->
-  context:decoded_context ->
-  (decoded_datum, error) result
+(** Build the checked Spending datum envelope together with the decoded
+    context nested inside it, and hand [body] the envelope's own datum
+    handle already adopted for that context, for
+    {!with_datum_field_in_decoded} projections and
+    {!dispatch_redeemer_constr_in_context} arms. The unrestricted
+    re-stamping is private to the backend: a datum handle captured from any
+    other envelope still fails inside this context with [A4G-E-OWNERSHIP].
+    Emitted order is purpose gate -> one Maybe/datum envelope ->
+    context/TxInfo decode -> dispatch. *)
+val with_spending_datum_checked_in_context :
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  envelope_site:site ->
+  envelope_reject:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  context_reject:string ->
+  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
 
 (** Decode the inline Spending datum once and project every field from the
     shared decoded pair: the {!guard_spending_datum_constr} checks run once
