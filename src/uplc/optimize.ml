@@ -2,6 +2,24 @@
 
 open Uplc_ast
 
+(** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
+    skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
+    fbprelude. Unset (or empty) disables nothing; normal builds are
+    unaffected. Used to attribute a miscompile to one pass. *)
+let disabled_passes =
+  lazy
+    (match Sys.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
+    | None -> []
+    | Some value ->
+        List.filter_map
+          (fun name ->
+            let name = String.trim name in
+            if name = "" then None else Some name)
+          (String.split_on_char ',' value))
+
+let pass_enabled name = not (List.mem name (Lazy.force disabled_passes))
+let gate name pass term = if pass_enabled name then pass term else term
+
 let rec view = function TLocated (_, term) -> view term | term -> term
 
 let rec erase_locations = function
@@ -792,20 +810,20 @@ let optimize_at_level level term =
         let term' =
           term
           |> optimize_identity_applications
-          |> eliminate_force_delay_fixpoint
+          |> gate "forcedelay" eliminate_force_delay_fixpoint
           |> eliminate_dead_bindings_fixpoint
           |> beta_reduce
           |> constant_fold
-          |> eta_reduce_fixpoint
-          |> float_lets_inward_fixpoint
+          |> gate "eta" eta_reduce_fixpoint
+          |> gate "float" float_lets_inward_fixpoint
           |> eliminate_dead_bindings_fixpoint
         in
         if term = term' then term else fixpoint term'
       in
       term
-      |> share_z_combinator      (* Share Z combinator before other passes *)
+      |> gate "zshare" share_z_combinator (* Share Z combinator before other passes *)
       |> fixpoint                 (* Run standard passes to fixpoint *)
-      |> Cse.apply_cse           (* CSE on the fully reduced term *)
+      |> gate "cse" Cse.apply_cse (* CSE on the fully reduced term *)
       |> eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
-      |> share_forced_builtins   (* Hoist forced builtins last — must be *)
+      |> gate "fbprelude" share_forced_builtins (* Hoist forced builtins last — must be *)
                                   (* outermost to avoid scope issues with CSE *)

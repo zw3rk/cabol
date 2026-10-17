@@ -220,7 +220,7 @@ let test_unmapped_request optimization _ =
     absent (Surface.compile source)
 
 (* Request forwarding repairs only the Residual force diagnostic. Fixture
-   mode must keep its prior O1 artifact even with an explicit no-map config. *)
+   mode must keep its prior O3 artifact even with an explicit no-map config. *)
 let test_fixture_request_preservation optimization _ =
   let module B = Cabol_backend in
   let module O = Cabol_common.Optimization_level in
@@ -232,7 +232,7 @@ let test_fixture_request_preservation optimization _ =
   (match baseline.B.Compile.artifacts with
    | None -> assert_failure "fixture baseline must compile"
    | Some artifact ->
-       assert_equal O.O1 artifact.effective_optimization;
+       assert_equal O.O3 artifact.effective_optimization;
        assert_equal (Some B.Backend_artifacts.Fixture_residual) artifact.residual_mode;
        assert_equal None artifact.source_map_v3);
   let fixture () = Surface.compile ~config fixture_source in

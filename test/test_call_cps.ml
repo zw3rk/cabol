@@ -13435,8 +13435,10 @@ let sp_compile ?(filename = "sp_params.cabol") ?sidecar_text source =
                                   Cabol_backend.Diagnostic.to_string
                                   diags))))
         in
+        (* Ruling 25: the applied-instance shape pins the O1 lowering. *)
         let config =
-          { (Cabol_backend.Backend_config.default ()) with script_params }
+          { (Cabol_backend.Backend_config.default ()) with script_params;
+            optimization = Cabol_common.Optimization_level.O1 }
         in
         let outcome = Cabol_backend.Compile.compile_from_cps config input in
         (match outcome.artifacts with

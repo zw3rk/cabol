@@ -41,6 +41,7 @@ let usage () =
     \  cardalog compile --family-diagnostic --source FILE.clog --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]\n\
     \  cardalog version\n\
     \  cardalog help\n\
+    \  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0.\n\
     \n\
     \  --flagship fc01|fc03|fc05 is an optional catalog overlay on compile and plan\n\
     \  (not required; ignored for lowering)\n\

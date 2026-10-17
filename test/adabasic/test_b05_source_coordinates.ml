@@ -20,6 +20,7 @@ module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Arts = Cabol_backend.Backend_artifacts
 module Source_map = Cabol_backend.Source_map_v3
+module Opt = Cabol_common.Optimization_level
 
 let resolve ?(extra = []) name fallback =
   match Sys.getenv_opt name with
@@ -57,10 +58,10 @@ let read_file path = In_channel.with_open_bin path In_channel.input_all
 
 (* Compile through the shipped public entry point only; the test never
    reimplements lowering. *)
-let compile_public ~filename source =
+let compile_public_with ?requested_optimization ~filename source =
   let outcome =
-    Canonical.compile_source_for_output ~output_file:"/tmp/b05-source.uplc"
-      ~filename source
+    Canonical.compile_source_for_output_with ?requested_optimization
+      ~output_file:"/tmp/b05-source.uplc" ~filename source
   in
   let diagnostics =
     String.concat "; "
@@ -71,6 +72,14 @@ let compile_public ~filename source =
   match outcome.Compile.artifacts with
   | None -> assert_failure "public compile produced no artifact"
   | Some artifacts -> artifacts
+
+let compile_public ~filename source =
+  compile_public_with ~filename source
+
+(* Ruling 25: coordinate fidelity pins the O1 lowering; UPLC identity
+   pins stay on the O3 default. *)
+let compile_public_o1 ~filename source =
+  compile_public_with ~requested_optimization:Opt.O1 ~filename source
 
 let decode_of (artifacts : Arts.t) =
   match artifacts.Arts.source_map_v3 with
@@ -127,7 +136,7 @@ let assert_uplc_identity label (artifacts : Arts.t) pretty_sha compact_sha =
    17 REQUIRE Paid >= MinimumPaid                           [col 17] *)
 let test_claim_parameter_truth _ =
   let filename = claim_path in
-  let artifacts = compile_public ~filename (read_file filename) in
+  let artifacts = compile_public_o1 ~filename (read_file filename) in
   let decoded = decode_of artifacts in
   (* Beneficiary: binder at its declaration, then the paid-to predicate use
      (the shared paid walk references the credential twice), then the signer
@@ -168,9 +177,13 @@ let test_claim_uplc_identity _ =
      Ruling 23, 2026-10-14: omitted UP TO. Pretty
      bc9441bf827b148e1742c4274333b030 -> 9425726e6234b94686dc334c20ec5bc3.
      Compact d9b5695b4ef110531b9e2ca2aa755cc2 ->
-     d8f0179638cb60579d6686e23cc6323e. *)
-  assert_uplc_identity "claim" artifacts "9425726e6234b94686dc334c20ec5bc3"
-    "d8f0179638cb60579d6686e23cc6323e"
+     d8f0179638cb60579d6686e23cc6323e.
+     Default O3, 2026-10-15: pretty 9425726e6234b94686dc334c20ec5bc3 ->
+     e578bfcd97b3a37312f9e520d7ca4471. Compact
+     d8f0179638cb60579d6686e23cc6323e ->
+     40a213500e44061680d5725b9c99487c. *)
+  assert_uplc_identity "claim" artifacts "e578bfcd97b3a37312f9e520d7ca4471"
+    "40a213500e44061680d5725b9c99487c"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -207,7 +220,7 @@ let control_source =
 
 let test_control_moves_coordinates _ =
   let filename = "claim-control.abas" in
-  let control_artifacts = compile_public ~filename control_source in
+  let control_artifacts = compile_public_o1 ~filename control_source in
   let decoded = decode_of control_artifacts in
   assert_coordinates "control" "adabasic_parameter_0"
     [ (5, 1); (10, 30); (10, 30); (16, 31) ]
@@ -220,7 +233,7 @@ let test_control_moves_coordinates _ =
     decoded;
   assert_exact_filename "adabasic_parameter_0" filename decoded;
   (* Moving coordinates must not move semantics: identical UPLC text. *)
-  let base_artifacts = compile_public ~filename:claim_path (read_file claim_path) in
+  let base_artifacts = compile_public_o1 ~filename:claim_path (read_file claim_path) in
   assert_equal ~msg:"control pretty UPLC unchanged"
     base_artifacts.Arts.uplc_text control_artifacts.Arts.uplc_text;
   assert_equal ~msg:"control compact UPLC unchanged"
@@ -240,9 +253,13 @@ let test_cancel_parameter_truth _ =
   (* Limit removal, 2026-10-14: pretty identity
      64a7fd32f979e1042948ba6ddad40826 -> 66d58f1ae00d06d3d7cdbb84aa9b9422.
      Compact 0b3b3936abdf635ad0b63aa420a7d844 ->
-     250a846abed2a2817d16415b663209f3. *)
-  assert_uplc_identity "cancel" artifacts "66d58f1ae00d06d3d7cdbb84aa9b9422"
-    "250a846abed2a2817d16415b663209f3"
+     250a846abed2a2817d16415b663209f3.
+     Default O3, 2026-10-15: pretty 66d58f1ae00d06d3d7cdbb84aa9b9422 ->
+     0e495091e72cf5a1c163523885dd9e4f. Compact
+     250a846abed2a2817d16415b663209f3 ->
+     44ca764b6787a670be96422af52dfaf0. *)
+  assert_uplc_identity "cancel" artifacts "0e495091e72cf5a1c163523885dd9e4f"
+    "44ca764b6787a670be96422af52dfaf0"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -262,9 +279,13 @@ let test_refund_parameter_truth _ =
   (* Limit removal, 2026-10-14: pretty identity
      7f3f2a8b3ab5738b776a6c723f127376 -> ca8ffdddb7ecbac8d74b62582cfa5821.
      Compact 40eb068efdfacebf630eaaa95b9ed0b8 ->
-     a944d7a146c2af1e0883468f9f7712e5. *)
-  assert_uplc_identity "refund" artifacts "ca8ffdddb7ecbac8d74b62582cfa5821"
-    "a944d7a146c2af1e0883468f9f7712e5"
+     a944d7a146c2af1e0883468f9f7712e5.
+     Default O3, 2026-10-15: pretty ca8ffdddb7ecbac8d74b62582cfa5821 ->
+     acbc7cd6a935eb6b414316329743d4c7. Compact
+     a944d7a146c2af1e0883468f9f7712e5 ->
+     153c80e92d3ba5698fa206d2edf1b95d. *)
+  assert_uplc_identity "refund" artifacts "acbc7cd6a935eb6b414316329743d4c7"
+    "153c80e92d3ba5698fa206d2edf1b95d"
 
 let suite =
   "b05-source-coordinates"

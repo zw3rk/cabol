@@ -298,7 +298,7 @@ let live_error error =
   Printf.sprintf "%s %s: %s" error.T.code (S.string_of_span error.T.span)
     error.T.message
 
-let build command flagship file options source =
+let build ?requested_optimization command flagship file options source =
   match config_of_options command flagship options source with
   | Error _ as error -> error
   | Ok configuration ->
@@ -312,7 +312,7 @@ let build command flagship file options source =
            (match Fc01_live.lower_source ~path ~guard_id ~maximum ~specialization source with
             | Error error -> fail (live_error error)
             | Ok plan ->
-                (match Fc01_live.compile plan with
+                (match Fc01_live.compile_with ?requested_optimization plan with
                  | Error error -> fail (live_error error)
                  | Ok compiled ->
                      Ok { flagship = F01; file;
@@ -323,7 +323,7 @@ let build command flagship file options source =
            (match Fc03_live.lower_source ~path ~guard_id ~maximum source with
             | Error error -> fail (live_error error)
             | Ok plan ->
-                (match Fc03_live.compile plan with
+                (match Fc03_live.compile_with ?requested_optimization plan with
                  | Error error -> fail (live_error error)
                  | Ok compiled ->
                      let configuration =
@@ -343,7 +343,7 @@ let build command flagship file options source =
                     ~output_maximum ~signer_maximum ~specialization source with
             | Error error -> fail (live_error error)
             | Ok plan ->
-                (match Fc05_live.compile plan with
+                (match Fc05_live.compile_with ?requested_optimization plan with
                  | Error error -> fail (live_error error)
                  | Ok compiled ->
                      Ok { flagship = F05; file;
@@ -624,8 +624,8 @@ let make_report retained =
            artifact = artifact_info retained.artifact;
            symbolic_counts = A.symbolic_operation_counts retained.plan }
 
-let build_report command flagship file options source =
-  match build command flagship file options source with
+let build_report ?requested_optimization command flagship file options source =
+  match build ?requested_optimization command flagship file options source with
   | Error _ as error -> error
   | Ok retained -> make_report retained
 
@@ -788,9 +788,19 @@ let report_text report =
     ^ "\n"
 
 let run command args =
-  match parse_args command args with
-  | Error message -> prerr_endline message; 1
-  | Ok (flagship, file, options) ->
+  (* Ruling 25: plan and audit-normalize accept the shared -O LEVEL /
+     --no-optimize spelling so map-fidelity checks can request O1; the
+     default is unchanged. *)
+  match Cabol_backend.Backend_config.extract_optimization_flags
+          ~value_options:known_options args with
+  | Error (code, message) ->
+      prerr_endline
+        (Printf.sprintf "karda %s: %s" (command_name command) message);
+      code
+  | Ok (requested_optimization, rest) -> (
+      match parse_args command rest with
+      | Error message -> prerr_endline message; 1
+      | Ok (flagship, file, options) ->
       (match read_file file with
        | Error message ->
            prerr_endline (Printf.sprintf "karda %s: cannot read FILE %S: %s"
@@ -810,9 +820,10 @@ let run command args =
                 1
             | None -> 1)
        | Ok source ->
-           (match build_report command flagship file options source with
+           (match build_report ?requested_optimization command flagship file
+                    options source with
             | Error message -> prerr_endline
                 (Printf.sprintf "karda %s: %s" (command_name command) message); 1
             | Ok report ->
                 print_string (match command with Plan -> report_json report | Audit_normalize -> report_text report);
-                if command = Plan then print_newline (); 0))
+                if command = Plan then print_newline (); 0)))

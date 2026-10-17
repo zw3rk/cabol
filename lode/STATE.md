@@ -25,6 +25,16 @@
   `data-constr-field-{int,bytes,data}`), and BLS12-381 / ed25519 / secp256k1
   signature primitives via FUNCTION syntax. See the matrix below for the
   full feature inventory.
+- **Default optimization level O3 (2026-10-17):** all five compilers (CABOL,
+  PasCard, AdaBasic, Karda, CardaLog) compile at O3 when no `-O` is given
+  (ruling 6 of `lode/language-family/cost-autoresearch-2026-10-13/PLAN.md`);
+  `-O0`..`-O3` and `--no-optimize` stay. At O3 a source map keeps about half
+  its names; compile with `-O1` for full maps (ruling 25). Compile time at O3
+  is a recorded follow-up (`lode/DEBT.md`, ruling 26).
+- **Check classes (2026-10-17):** `--unchecked=ledger-context|fault-guards|purpose`
+  and `--checked=CLASS|all`, plus one in-source form per language, turn
+  classes of run-time checks off on the locked route (rulings 17 to 20;
+  registers CBL-56, PAS-35, ABA-48, KRD-43, CLG-39). Default: every check on.
 - **Interval semantics are Plutus-correct (2026-08-21):** upper bounds are
   exclusive in `before`, and the Interval closure booleans are honored
   end-to-end (kernel, CPS, residual walks).
@@ -710,6 +720,8 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 | UPLC Force-Delay reduction | DONE | O1+ |
 | UPLC beta reduction | DONE | O2 |
 | UPLC unused binding removal | DONE | O2 |
+| Default level | DONE | O3 in all five compilers since 2026-10-17 (ruling 6); fee on the locked vesting fixture -18.6% to -23.8%, verdicts unchanged |
+| CPS shrink soundness at O3 | DONE | four capture/scope defects fixed 2026-10-17; `test/cps/test_shrink_differential.ml` compares shrink on/off over generated terms |
 
 ## Source Maps
 
@@ -719,6 +731,7 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 | Span tracking | DONE | Via span_final_complete.ml |
 | Position tracking | DONE | Line/column for UPLC output |
 | Golden tests | DONE | 43 test cases with reference maps |
+| Coverage at O3 | PARTIAL | At the default O3 a map keeps about half its names (locked fixtures: CABOL 120, AdaBasic 108, Karda 104, PasCard 108, CardaLog 119; pinned by `test/family/test_o3_sourcemap_coverage.ml`); `-O1` gives full maps (ruling 25) |
 | Use-site precision | DONE | Procedure-level identifier uses resolve to use-site (GAP-L10, 2026-05-17). V3-preamble-only LINKAGE bindings now attribute to the entry paragraph (2026-05-18 follow-up). |
 
 ## Tooling
@@ -734,6 +747,7 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 | `cabol cip171` | DONE | Emits CIP-0171 source-verification manifest JSON for uplx metadata encoding |
 | Type checker | DONE | PIC-type classification, MOVE/arithmetic type warnings |
 | Makefile | DONE | Self-documenting with build/test/dev targets |
+| Cost harness | DONE | `scripts/cost/` measure, fee score, verdict guard (matrix/compare/equal/expect, unchecked profile); `loop.py` run/judge/status for cost experiments (USAGE.md) |
 
 ## Test Coverage
 

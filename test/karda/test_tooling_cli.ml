@@ -535,17 +535,33 @@ let test_canonical_reports _ctx =
       (fun (name, source, arguments, keys) ->
         List.iter (fun command ->
           let input_path = current_input_path () in
-          let status, stdout, stderr =
+          let status, _stdout, stderr =
             run ~source command (("fixture-" ^ name) :: arguments) in
           assert_equal ~printer:string_of_int ~msg:(command ^ " " ^ name ^ " exit") 0 status;
+          (* Ruling 25 (C16): successful compiles are silent. *)
           assert_equal ~printer:(fun value -> value)
-            ~msg:(command ^ " " ^ name ^ " stderr")
-            (match name with
-             | "fc03" -> ""
-             | _ -> "CPS optimizations: 1 substitutions\n") stderr;
+            ~msg:(command ^ " " ^ name ^ " stderr") "" stderr;
           match command with
-          | "plan" -> assert_json_report name stdout name keys
+          | "plan" ->
+              (* Ruling 25: report-site fidelity pins O1; the exit and
+                 stderr pins above stay on the O3 default. *)
+              let status_o1, stdout_o1, _stderr_o1 =
+                run ~source command
+                  (("fixture-" ^ name) :: arguments @ [ "-O"; "1" ])
+              in
+              assert_equal ~printer:string_of_int
+                ~msg:(command ^ " " ^ name ^ " O1 exit") 0 status_o1;
+              assert_json_report name stdout_o1 name keys
           | "audit-normalize" ->
+                  (* Ruling 25: site-text fidelity pins O1; the exit and
+                     stderr pins above stay on the O3 default. *)
+                  let status_o1, stdout_o1, _stderr_o1 =
+                    run ~source command
+                      (("fixture-" ^ name) :: arguments @ [ "-O"; "1" ])
+                  in
+                  assert_equal ~printer:string_of_int
+                    ~msg:(command ^ " " ^ name ^ " O1 exit") 0 status_o1;
+                  let stdout = stdout_o1 in
                   List.iter (fun evidence -> assert_contains (name ^ " text") evidence stdout)
                     [ "flagship="; "configuration="; "pre_fusion"; "post_fusion";
                       "source_map="; "artifact=fingerprint";
@@ -732,7 +748,8 @@ let test_anti_inference_and_located_errors _ctx =
   (* The filename is not consulted; this deliberately uses an ordinary
      explicit FC01 configuration despite its FC03-looking name. *)
   assert_equal 0 status;
-  assert_equal "CPS optimizations: 1 substitutions\n" stderr;
+  (* Ruling 25 (C16): successful compiles are silent. *)
+  assert_equal "" stderr;
   let wrong_status, _wrong_stdout, wrong_stderr =
     run ~source:fc01_source "plan"
       [ "looks-like-fc01.karda"; "--flagship"; "fc03"; "--guard-id"; "x";

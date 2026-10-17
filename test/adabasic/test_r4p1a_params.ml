@@ -148,8 +148,11 @@ let artifacts_of outcome =
       in
       failwith ("sidecar compile did not produce an artifact:\n" ^ rendered)
 
+(* Ruling 25: applied-instance shape pins the O1 lowering. *)
 let compile_with script_params_path src =
-  Canonical.compile_source ?script_params_path ~filename:"r4p1a_params.abas" src
+  Canonical.compile_source_with
+    ~requested_optimization:Cabol_common.Optimization_level.O1
+    ?script_params_path ~filename:"r4p1a_params.abas" src
 
 let deploy entries =
   artifacts_of

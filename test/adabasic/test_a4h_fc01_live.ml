@@ -4,6 +4,7 @@ module A = Cabol_adabasic
 module F = A.Basic_fc01_residual
 module U = Cabol_uplc.Uplc_ast
 module E = Cabol_backend.Eval_reference
+module Opt = Cabol_common.Optimization_level
 
 let filename = "vesting_fc01.abas"
 let beneficiary = Bytes.of_string "beneficiary"
@@ -22,8 +23,10 @@ ACCEPT
 END VALIDATOR
 END CONTRACT|}
 
+(* Ruling 25: artifacts-and-evidence fidelity pins the O1 lowering. *)
 let compile ?(deadline = Z.of_int 100) () =
-  match F.compile_source ~filename ~source ~beneficiary ~deadline with
+  match F.compile_source_with ~requested_optimization:(Some Opt.O1)
+          ~filename ~source ~beneficiary ~deadline with
   | Ok value -> value
   | Error error -> assert_failure (F.error_to_string error)
 

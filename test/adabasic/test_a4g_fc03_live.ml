@@ -749,13 +749,15 @@ let test_measurement_same_artifact _ =
            is 28755 + 75*n instead of 29498 + 38*n). Memory unchanged.
            Limit removal, 2026-10-14: the signatory walk no longer carries
            a remaining-counter. Measured CPU 36,609,055 -> 35,286,867,
-           memory 151,371 -> 145,863. *)
+           memory 151,371 -> 145,863.
+           Default O3, 2026-10-15: measured CPU 35,286,867 -> 26,402,720,
+           memory 145,863 -> 91,760. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 35286867"
-          35_286_867 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 26402720"
+          26_402_720 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 145863"
-          145_863 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 91760"
+          91_760 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

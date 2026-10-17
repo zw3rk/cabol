@@ -2,6 +2,25 @@
 
 open Cps_ast
 
+(** Debug-only pass bisection: [CABOL_DEBUG_CPS_DISABLE] names O3 passes to
+    skip, comma-separated, from: notelim, shrink. Unset (or empty) disables
+    nothing; normal builds are unaffected. Used to attribute a miscompile
+    to one pass. Read from the environment on every query (never cached)
+    so one test process can compile the same term with a pass enabled
+    and disabled when bisecting optimizer behavior. *)
+let disabled_passes () =
+  match Sys.getenv_opt "CABOL_DEBUG_CPS_DISABLE" with
+  | None -> []
+  | Some value ->
+      List.filter_map
+        (fun name ->
+          let name = String.trim name in
+          if name = "" then None else Some name)
+        (String.split_on_char ',' value)
+
+let pass_enabled name = not (List.mem name (disabled_passes ()))
+let gate name pass term = if pass_enabled name then pass term else term
+
 (** Optimization statistics *)
 type optimization_stats = {
   mutable substitutions: int;
@@ -65,8 +84,13 @@ let rec free_vars_cps term =
   | TVar x -> SSet.singleton x
   | TLet (y, t1, t2) ->
       SSet.union (free_vars_cps t1) (SSet.remove y (free_vars_cps t2))
-  | TLetCont (_, _params, cont_body, body) ->
-      SSet.union (free_vars_cps cont_body) (free_vars_cps body)
+  | TLetCont (_, params, cont_body, body) ->
+      let bound =
+        List.fold_left
+          (fun acc param -> SSet.remove param acc)
+          (free_vars_cps cont_body) params
+      in
+      SSet.union bound (free_vars_cps body)
   | TApp (f, args) ->
       (match lambda_parts f args with
       | Some (param, _, body) -> SSet.remove param (free_vars_cps body)
@@ -522,14 +546,20 @@ let rec cps_contains_error = function
   | TSelect (record, _) -> cps_contains_error record
   | THalt t -> cps_contains_error t
 
-(** Count occurrences of a continuation in TContApp position (directly applied) *)
+(** Count occurrences of a continuation in TContApp position (directly applied).
+    Lowering is nonrecursive ([codegen_textual.ml]): a same-named inner
+    [TLetCont] binds only in its rest, so its definition still sees the
+    outer [k] and is counted, while its rest belongs to the inner binding
+    and is skipped. *)
 let rec count_contapp_uses k = function
   | TLocated (_, term) -> count_contapp_uses k term
   | TValue _ | TVar _ | TError _ -> 0
   | TLet (_, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
+  | TLetCont (k', _, t1, _) when k' = k -> count_contapp_uses k t1
   | TLetCont (_, _, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
-  | TApp (_, args) ->
-      List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
+  | TApp (f, args) ->
+      count_contapp_uses k f
+      + List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
   | TContApp (k', args) ->
       (if k' = k then 1 else 0) +
       List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
@@ -540,14 +570,19 @@ let rec count_contapp_uses k = function
   | TSelect (record, _) -> count_contapp_uses k record
   | THalt t -> count_contapp_uses k t
 
-(** Count occurrences of a continuation in TPrimApp position (as result cont) *)
+(** Count occurrences of a continuation in TPrimApp position (as result cont).
+    Same nonrecursive scope as [count_contapp_uses]: a same-named inner
+    [TLetCont]'s definition still sees the outer [k] and is counted,
+    while its rest belongs to the inner binding and is skipped. *)
 let rec count_primapp_uses k = function
   | TLocated (_, term) -> count_primapp_uses k term
   | TValue _ | TVar _ | TError _ -> 0
   | TLet (_, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
+  | TLetCont (k', _, t1, _) when k' = k -> count_primapp_uses k t1
   | TLetCont (_, _, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
-  | TApp (_, args) ->
-      List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
+  | TApp (f, args) ->
+      count_primapp_uses k f
+      + List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
   | TContApp (_, args) ->
       List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
   | TPrimApp (_, args, k') ->
@@ -634,13 +669,17 @@ let rec eliminate_not term =
 
 (** Arguments at the first [TContApp k] occurrence, if any. Used to
     check the capture-safety of continuation inlining before dropping
-    the binding. *)
+    the binding. Same nonrecursive scope as the use counters: a
+    same-named inner [TLetCont]'s definition still sees the outer [k]
+    and is searched, while its rest belongs to the inner binding — a
+    use there is not the outer's, so the search ends undecided. *)
 let rec find_contapp_args k = function
   | TLocated (_, term) -> find_contapp_args k term
   | TContApp (k', args) when k' = k -> Some args
   | TContApp (_, _) | TValue _ | TVar _ | TError _ -> None
   | TLet (_, t1, t2) ->
       (match find_contapp_args k t1 with Some a -> Some a | None -> find_contapp_args k t2)
+  | TLetCont (k', _, t1, _) when k' = k -> find_contapp_args k t1
   | TLetCont (_, _, t1, t2) ->
       (match find_contapp_args k t1 with Some a -> Some a | None -> find_contapp_args k t2)
   | TApp (f, args) ->
@@ -658,56 +697,294 @@ let rec find_contapp_args k = function
   | TSelect (record, _) -> find_contapp_args k record
   | THalt t -> find_contapp_args k t
 
+(** Term-variable binders enclosing the single visible [TContApp k] use in
+    [body], or [None] when the use cannot be located. The path starts at
+    [body] (the inlined continuation's scope), so binders above the
+    [TLetCont] node itself — which dominate the body both before and
+    after the move — are excluded. Same nonrecursive scope as the use
+    counters: a same-named inner [TLetCont]'s definition still sits
+    under the outer binding, so it is visited with its params on the
+    path; its rest belongs to the inner binding, so the search ends
+    undecided there (which declines the inline). *)
+let rec use_site_binders k term path =
+  match term with
+  | TLocated (_, t) -> use_site_binders k t path
+  | TContApp (k', _) when k' = k -> Some path
+  | TContApp _ | TValue _ | TVar _ | TError _ -> None
+  | TLet (y, t1, t2) -> (
+      match use_site_binders k t1 path with
+      | Some _ as found -> found
+      | None -> use_site_binders k t2 (y :: path))
+  | TLetCont (k', params, t1, _) when k' = k ->
+      use_site_binders k t1 (params @ path)
+  | TLetCont (_, params, t1, t2) -> (
+      match use_site_binders k t1 (params @ path) with
+      | Some _ as found -> found
+      | None -> use_site_binders k t2 path)
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some (param, _, body) -> (
+          match use_site_binders k f path with
+          | Some _ as found -> found
+          | None -> use_site_binders k body (param :: path))
+      | None ->
+          List.fold_left
+            (fun acc t ->
+              match acc with
+              | Some _ -> acc
+              | None -> use_site_binders k t path)
+            (use_site_binders k f path)
+            args)
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc t ->
+          match acc with
+          | Some _ -> acc
+          | None -> use_site_binders k t path)
+        None args
+  | TIf (c, t, e) -> (
+      match use_site_binders k c path with
+      | Some _ as found -> found
+      | None -> (
+          match use_site_binders k t path with
+          | Some _ as found -> found
+          | None -> use_site_binders k e path))
+  | TSelect (record, _) -> use_site_binders k record path
+  | THalt t -> use_site_binders k t path
+
+(** No free variable of the inlined [cont_body] (other than [params],
+    which are substituted away) may be captured by a binder enclosing
+    the use site when the body moves there. This is the dual of
+    [substitution_is_safe]: that guard covers the call-site arguments
+    moving into the body; this one covers the body moving to the call
+    site. Either direction captures silently — the FC03 fixture residual
+    nested two same-named list builders and an earlier inline's
+    substituted cell variable was recaptured at the second inline's
+    site, flipping a reject to accept. *)
+let body_vars_safe_at_use_site k params cont_body body =
+  let bound =
+    List.fold_left (fun acc param -> SSet.add param acc) SSet.empty params
+  in
+  let free = SSet.diff (free_vars_cps cont_body) bound in
+  if SSet.is_empty free then true
+  else
+    match use_site_binders k body [] with
+    | None -> false (* cannot locate the single use: decline *)
+    | Some binders -> not (List.exists (fun b -> SSet.mem b free) binders)
+
+(** Free continuation names of a CPS term, in both [TContApp] and
+    [TPrimApp] result positions. Term and continuation namespaces are
+    apart: term binders never bind continuations. Production lowering is
+    nonrecursive ([codegen_textual.ml]): a [TLetCont]'s name binds only
+    in its rest — its definition still sees the outer binding. *)
+let rec free_conts_cps term =
+  match term with
+  | TLocated (_, term) -> free_conts_cps term
+  | TValue _ | TVar _ | TError _ -> SSet.empty
+  | TLet (_, t1, t2) -> SSet.union (free_conts_cps t1) (free_conts_cps t2)
+  | TLetCont (k, _, t1, t2) ->
+      SSet.union (free_conts_cps t1) (SSet.remove k (free_conts_cps t2))
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some (_, _, body) -> free_conts_cps body
+      | None ->
+          List.fold_left
+            (fun acc a -> SSet.union acc (free_conts_cps a))
+            (free_conts_cps f) args)
+  | TContApp (k, args) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_conts_cps a))
+        (SSet.singleton k) args
+  | TPrimApp (_, args, k) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_conts_cps a))
+        (SSet.singleton k) args
+  | TIf (c, t, e) ->
+      SSet.union (free_conts_cps c)
+        (SSet.union (free_conts_cps t) (free_conts_cps e))
+  | TSelect (record, _) -> free_conts_cps record
+  | THalt t -> free_conts_cps t
+
+(** Continuation binders enclosing the single visible [TContApp k] use in
+    [body], or [None] when the use cannot be located. The continuation
+    counterpart of [use_site_binders]: term binders ([TLet], [TLetCont]
+    params, [lambda]) never bind continuations and contribute nothing. A
+    [TLetCont] name binds only in its rest (nonrecursive scope), so the
+    definition is visited without it and the rest with it; a same-named
+    inner [TLetCont]'s definition still sits under the outer binding, so
+    its name counts there too, while its rest belongs to the inner one
+    and ends the search. *)
+let rec use_site_cont_binders k term path =
+  match term with
+  | TLocated (_, t) -> use_site_cont_binders k t path
+  | TContApp (k', _) when k' = k -> Some path
+  | TContApp _ | TValue _ | TVar _ | TError _ -> None
+  | TLet (_, t1, t2) -> (
+      match use_site_cont_binders k t1 path with
+      | Some _ as found -> found
+      | None -> use_site_cont_binders k t2 path)
+  | TLetCont (k', _, t1, _) when k' = k -> (
+      match use_site_cont_binders k t1 (k' :: path) with
+      | Some _ as found -> found
+      | None -> None)
+  | TLetCont (k', _, t1, t2) -> (
+      match use_site_cont_binders k t1 path with
+      | Some _ as found -> found
+      | None -> use_site_cont_binders k t2 (k' :: path))
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some (_, _, body) -> (
+          match use_site_cont_binders k f path with
+          | Some _ as found -> found
+          | None -> use_site_cont_binders k body path)
+      | None ->
+          List.fold_left
+            (fun acc t ->
+              match acc with
+              | Some _ -> acc
+              | None -> use_site_cont_binders k t path)
+            (use_site_cont_binders k f path)
+            args)
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc t ->
+          match acc with
+          | Some _ -> acc
+          | None -> use_site_cont_binders k t path)
+        None args
+  | TIf (c, t, e) -> (
+      match use_site_cont_binders k c path with
+      | Some _ as found -> found
+      | None -> (
+          match use_site_cont_binders k t path with
+          | Some _ as found -> found
+          | None -> use_site_cont_binders k e path))
+  | TSelect (record, _) -> use_site_cont_binders k record path
+  | THalt t -> use_site_cont_binders k t path
+
+(** No free continuation name of the inlined [cont_body] may be captured
+    by a continuation binder enclosing the use site when the body moves
+    there. This is the namespace dual of [body_vars_safe_at_use_site]:
+    a [TPrimApp ... h] or [TContApp h] in the moved body must still
+    invoke the same [h] after the move — moving [k]'s body beneath a
+    different [TLetCont h] silently retargets it. [k] itself is included:
+    the binding is dropped, so a self-reference in the moved body would
+    dangle. *)
+let cont_names_safe_at_use_site k cont_body body =
+  let free = free_conts_cps cont_body in
+  if SSet.is_empty free then true
+  else
+    match use_site_cont_binders k body [] with
+    | None -> false (* cannot locate the single use: decline *)
+    | Some binders ->
+        (not (SSet.mem k free))
+        && not (List.exists (fun b -> SSet.mem b free) binders)
+
+(** The inliner substitutes parameters sequentially
+    ([inline_cont] folds [substitute] left to right), while the
+    per-argument check above inspects each substitution against the
+    original body. A later parameter substitution can therefore rewrite
+    a free variable introduced by an earlier one ([x := ctx] then
+    [ctx := false] flips the caller's condition). Decline the call when
+    any argument's free variables intersect the continuation's
+    parameter names. Conservative: shadowing inside [cont_body] could
+    make some of these calls safe, but declining never changes
+    semantics. *)
+let args_avoid_params params args =
+  let bound =
+    List.fold_left (fun acc param -> SSet.add param acc) SSet.empty params
+  in
+  List.for_all
+    (fun arg -> SSet.is_empty (SSet.inter (free_vars_cps arg) bound))
+    args
+
+(** A free continuation name of a call-site argument is captured when
+    the argument is substituted into [cont_body] and a free occurrence
+    of [param] sits under a [TLetCont] binder naming that continuation:
+    the use is retargeted to the inner binding. Term and continuation
+    namespaces are apart — term binders never bind continuations — but
+    term-variable shadowing still decides which [param] occurrences are
+    free, and [TLetCont] scope is nonrecursive (its name binds only in
+    its rest, so the definition is walked without it and the rest with
+    it). [substitute] does not alpha-rename, so any such site is
+    reported. *)
+let arg_cont_captured_in_body param arg cont_body =
+  let fc = free_conts_cps arg in
+  if SSet.is_empty fc then false
+  else
+    let rec walk under shadowed = function
+      | TLocated (_, term) -> walk under shadowed term
+      | TVar y -> y = param && (not shadowed) && under
+      | TValue _ | TError _ -> false
+      | TLet (y, t1, t2) ->
+          walk under shadowed t1
+          || walk under (shadowed || y = param) t2
+      | TLetCont (h, params, defn, rest) ->
+          walk under (shadowed || List.mem param params) defn
+          || walk (under || SSet.mem h fc) shadowed rest
+      | TApp (f, args) -> (
+          match lambda_parts f args with
+          | Some (p, _, body) ->
+              p <> param && walk under shadowed body
+          | None ->
+              walk under shadowed f
+              || List.exists (walk under shadowed) args)
+      | TContApp (_, args) -> List.exists (walk under shadowed) args
+      | TPrimApp (_, args, _) -> List.exists (walk under shadowed) args
+      | TIf (c, tt, e) ->
+          walk under shadowed c || walk under shadowed tt
+          || walk under shadowed e
+      | TSelect (record, _) -> walk under shadowed record
+      | THalt tt -> walk under shadowed tt
+    in
+    walk false false cont_body
+
+(** Capture-safe iff no call-site argument's free continuation names can
+    be captured by a continuation binder in [cont_body] at a free
+    occurrence of the substituted parameter. This is the argumentward
+    dual of [cont_names_safe_at_use_site]: that guard covers the body
+    moving to the use site; this one covers the arguments moving into
+    the body. Sequential substitution needs no extra clause here:
+    [args_avoid_params] already keeps one argument's free variables
+    from naming another parameter. *)
+let args_conts_safe_in_body params args cont_body =
+  List.for_all2
+    (fun param arg -> not (arg_cont_captured_in_body param arg cont_body))
+    params args
+
 (** Capture-safe iff inlining the continuation [k]'s body (binding
     [params]) at its call site cannot capture a free variable of any
     call-site argument under a binder in [cont_body]. *)
 let cont_inline_is_safe k params cont_body body =
   match find_contapp_args k body with
   | Some args when List.length args = List.length params ->
-      List.for_all2
-        (fun param arg -> substitution_is_safe param arg cont_body)
-        params args
+      args_avoid_params params args
+      && List.for_all2
+           (fun param arg -> substitution_is_safe param arg cont_body)
+           params args
+      && args_conts_safe_in_body params args cont_body
+      && body_vars_safe_at_use_site k params cont_body body
+      && cont_names_safe_at_use_site k cont_body body
   | Some _ -> false  (* arity mismatch — leave the binding intact *)
   | None -> true
 
-(** DEF-B-02: out-of-domain primop table for the shrinking pass, mirroring
-    the totality analysis in [src/uplc/optimize.ml] (which re-exports
-    [Builtin_domain.may_fail]). A CPS primop lands here when the UPLC
-    builtin(s) it lowers to abort the script on out-of-domain arguments
-    (empty list, wrong Data tag, division by zero, malformed key/length,
-    out-of-range index, …). [PListNth] lowers to a headList/tailList walk
-    (see [Uplc_codegen]'s special case), so it inherits their failure
-    modes. [PChooseUnit] aborts on a non-unit scrutinee. *)
-let primop_may_fail = function
-  | PDiv | PQuotient | PRemainder | PMod
-  | PConsByteString | PIndexByteString
-  | PIntegerToByteString | PTestBitByteString
-  | PWriteBitByteString | PReplicateByte
-  | PDecodeUtf8
-  | PHeadList | PTailList | PListNth
-  | PChooseUnit
-  | PVerifyEd25519Signature | PVerifyEcdsaSecp256k1Signature
-  | PVerifySchnorrSecp256k1Signature
-  | PBls12_381_G1_uncompress | PBls12_381_G2_uncompress
-  | PBls12_381_G1_hashToGroup | PBls12_381_G2_hashToGroup
-  | PUnConstrData | PUnMapData | PUnListData
-  | PUnIData | PUnBData -> true
-  | _ -> false
-
 (** Conservative "cannot be safely dropped" analysis: true when evaluating
-    [term] can abort the script ([TError], [THalt], an out-of-domain primop,
-    a [TSelect] Data destructuring), diverge (a variable-headed application
-    — the calling shape of every fix-combinator loop), or produce a value
-    whose evaluation can do either. [cps_contains_error] only sees literal
-    [TError] nodes, so rule 2D happily deleted mid-sequence statements whose
-    [TIf] wrapped a [THalt] branch or a mutating loop (DEF-B-02). Like
-    [uplc/optimize.ml]'s [is_total], a false positive only declines a
-    rewrite — it never changes program semantics. *)
+    [term] can abort the script ([TError], [THalt], a [TSelect] Data
+    destructuring), diverge (a variable-headed application — the calling
+    shape of every fix-combinator loop), never bind the let variable at
+    all ([TContApp]/[TPrimApp] jump to a continuation, so a [TLet] body
+    after one is unreachable and dropping or duplicating the jump is
+    unsound), or produce a value whose evaluation can do any of these.
+    [cps_contains_error] only sees literal [TError] nodes, so rule 2D
+    happily deleted mid-sequence statements whose [TIf] wrapped a [THalt]
+    branch or a mutating loop (DEF-B-02). Like [uplc/optimize.ml]'s
+    [is_total], a false positive only declines a rewrite — it never
+    changes program semantics. *)
 let rec cps_may_fail term =
   match term with
   | TLocated (_, term) -> cps_may_fail term
   | TError _ | THalt _ -> true
-  | TPrimApp (op, _, _) -> primop_may_fail op
+  | TContApp _ | TPrimApp _ -> true
   (* [TSelect] lowers to UnConstrData / list projections under the CABOL
      field strategy — out-of-domain failure on malformed Data. *)
   | TSelect _ -> true
@@ -717,7 +994,6 @@ let rec cps_may_fail term =
        | _ -> cps_may_fail f || List.exists cps_may_fail args)
   | TLet (_, t1, t2) | TLetCont (_, _, t1, t2) ->
       cps_may_fail t1 || cps_may_fail t2
-  | TContApp (_, args) -> List.exists cps_may_fail args
   | TIf (c, t, e) ->
       cps_may_fail c || cps_may_fail t || cps_may_fail e
   | TValue _ | TVar _ -> false
@@ -803,6 +1079,11 @@ and substitute_cont_app k term =
       (* Multi-arg identity cont — shouldn't happen but handle gracefully *)
       (match args with [a] -> a | _ -> TContApp (k', args))
   | TLet (x, t1, t2) -> TLet (x, substitute_cont_app k t1, substitute_cont_app k t2)
+  (* Nonrecursive scope: a same-named inner binding covers only its rest;
+     its definition still sees the outer [k] and is rewritten, while its
+     rest belongs to the inner [k] and is left alone. *)
+  | TLetCont (k', params, t1, t2) when k' = k ->
+      TLetCont (k', params, substitute_cont_app k t1, t2)
   | TLetCont (k', params, t1, t2) ->
       TLetCont (k', params, substitute_cont_app k t1, substitute_cont_app k t2)
   | TApp (f, args) -> TApp (substitute_cont_app k f, List.map (substitute_cont_app k) args)
@@ -823,6 +1104,13 @@ and inline_cont k params cont_body term =
       (* Found the use site — substitute params with args *)
       List.fold_left2 (fun body param arg -> substitute param arg body) cont_body params args
   | TLet (x, t1, t2) -> TLet (x, inline_cont k params cont_body t1, inline_cont k params cont_body t2)
+  (* Nonrecursive scope: a same-named inner binding covers only its rest;
+     a [TContApp k] in its definition is the outer's and is inlined there
+     (the [cont_inline_is_safe] guard already declined any body that a
+     binder on that path could capture), while its rest belongs to the
+     inner [k] and is left alone. *)
+  | TLetCont (k', ps, t1, t2) when k' = k ->
+      TLetCont (k', ps, inline_cont k params cont_body t1, t2)
   | TLetCont (k', ps, t1, t2) ->
       TLetCont (k', ps, inline_cont k params cont_body t1, inline_cont k params cont_body t2)
   | TApp (f, args) -> TApp (inline_cont k params cont_body f, List.map (inline_cont k params cont_body) args)
@@ -856,18 +1144,15 @@ let optimize_at_level level prog =
   | Cabol_common.Optimization_level.O2 -> optimize_program_fixpoint prog  (* All optimizations with fixpoint *)
   | Cabol_common.Optimization_level.O3 ->
       (* O3: All O2 passes + NOT elimination + shrinking reductions *)
+      (* Ruling 25 (C16): successful compiles are silent; the O3
+         statistics note broke that contract, so it no longer prints.
+         No verbose switch reaches the optimizer to keep it behind. *)
       reset_stats ();
       let body =
         prog.body
         |> optimize_fixpoint    (* O2 passes first *)
-        |> eliminate_not        (* Eliminate NOT patterns before shrinking *)
-        |> shrink_fixpoint      (* Then CPS shrinking reductions *)
+        |> gate "notelim" eliminate_not (* Eliminate NOT patterns before shrinking *)
+        |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)
         |> optimize_fixpoint    (* Re-run O2 to clean up after shrinking *)
       in
-      let optimized = { prog with body } in
-      if stats.substitutions > 0 || stats.constants_folded > 0 ||
-         stats.field_accesses_optimized > 0 || stats.array_accesses_optimized > 0 then
-        Printf.eprintf "CPS O3 optimizations: %d substitutions, %d constants folded, %d field accesses, %d array accesses\n"
-          stats.substitutions stats.constants_folded
-          stats.field_accesses_optimized stats.array_accesses_optimized;
-      optimized
+      { prog with body }

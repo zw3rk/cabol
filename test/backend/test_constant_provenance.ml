@@ -138,7 +138,7 @@ let read_file path =
 let fixture_path fixture suffix =
   Printf.sprintf "../golden/sourcemaps/%s/%s%s" fixture fixture suffix
 
-let compile_fixture fixture =
+let compile_fixture_with ~optimization ~check_baseline fixture =
   let filename = fixture_path fixture ".cabol" in
   let program = Cabol_parser.Parse.parse_file_exn filename in
   let cps, _ = Cabol_cps.Transform.transform_program_with_locations program in
@@ -151,19 +151,30 @@ let compile_fixture fixture =
     source_map_locs = Some {loc_map = decl_locs; use_locs = []; use_site_names = [];
                            output_file = fixture_path fixture ".uplc"};
   } in
-  let config = {(B.Backend_config.default ()) with pretty = false; emit_source_map = true} in
+  let config = {(B.Backend_config.default ()) with pretty = false; emit_source_map = true; optimization} in
   let outcome = B.Compile.compile_from_cps config input in
   match outcome.artifacts with
   | None -> assert_failure (String.concat "\n" (List.map B.Diagnostic.to_string outcome.diagnostics))
   | Some artifact ->
-      assert_equal ~msg:(fixture ^ " executable baseline must stay exact")
-        ~printer:Fun.id (read_file (fixture_path fixture ".uplc")) artifact.uplc_text;
+      (if check_baseline then
+        assert_equal ~msg:(fixture ^ " executable baseline must stay exact")
+          ~printer:Fun.id (read_file (fixture_path fixture ".uplc")) artifact.uplc_text);
       let derived = Cabol_cps.Add_locations_enhanced.cps_binding_locations
         (Cabol_cps.Optimize.optimize_at_level config.optimization cps).body in
       let loc_map = decl_locs @ List.filter (fun (name, _) -> not (List.mem_assoc name decl_locs)) derived in
       let printed, mappings = render ~loc_map artifact.uplc_program.term in
       assert_equal ~msg:"occurrence inspection uses the exact emitted text" artifact.uplc_text printed;
       artifact.uplc_text, mappings
+
+let compile_fixture fixture =
+  compile_fixture_with ~optimization:Cabol_common.Optimization_level.default
+    ~check_baseline:true fixture
+
+(* Ruling 25: map-content fidelity pins the O1 lowering. The tracked
+   bytes are the O3 default, so callers keep one O3 baseline compile. *)
+let compile_fixture_o1 fixture =
+  compile_fixture_with ~optimization:Cabol_common.Optimization_level.O1
+    ~check_baseline:false fixture
 
 let constants_after prefix text mappings =
   let needle = prefix ^ "(con integer " in
@@ -209,7 +220,8 @@ let test_array_continuation_control _ =
      "search_test", ["17", 35; "11", 33; "7", 32]]
 
 let test_preamble_zero_control _ =
-  let text, mappings = compile_fixture "size_error_test" in
+  let _baseline = compile_fixture "size_error_test" in
+  let text, mappings = compile_fixture_o1 "size_error_test" in
   List.iter (fun prefix ->
     let pattern = Str.regexp ("\\[(builtin equalsInteger) " ^ prefix ^ "_[0-9]+ ") in
     let index = Str.search_forward pattern text 0 in
@@ -226,7 +238,8 @@ let test_preamble_zero_control _ =
     ["v3_md_tag"; "v3_txinfo_tag"; "v3_ctx_tag"]
 
 let test_constant_only_comparison_control _ =
-  let _, mappings = compile_fixture "test_replace_directive" in
+  let _baseline = compile_fixture "test_replace_directive" in
+  let _, mappings = compile_fixture_o1 "test_replace_directive" in
   let origins = occurrences "12345" mappings in
   assert_equal ~msg:"both comparison operands remain mapped" 2 (List.length origins);
   List.iter (fun origin ->

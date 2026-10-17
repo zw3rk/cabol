@@ -1,6 +1,7 @@
 open OUnit2
 
 module V = Pascard_legacy_regression.Recovery_vault
+module Opt = Cabol_common.Optimization_level
 module P = Cabol_pascard.Pascore
 module Eval = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast
@@ -439,8 +440,9 @@ let test_repeated_build_determinism _ =
   assert_equal first.V.artifact.V.fingerprint second.V.artifact.V.fingerprint
 
 let test_compile_one_retained_artifact _ =
+  (* Ruling 25: retained-artifact fidelity pins the O1 lowering. *)
   let plan = ok "build" (V.build (specialization ())) in
-  let compiled = ok "compile" (V.compile plan) in
+  let compiled = ok "compile" (V.compile ~requested_optimization:Opt.O1 plan) in
   assert_bool "UPLC non-empty" (compiled.V.artifact.pretty_uplc_bytes > 0);
   assert_bool "fingerprint non-empty" (String.length compiled.V.artifact.fingerprint > 0);
   assert_bool "source map non-empty" (compiled.V.artifact.source_map_bytes > 0);
@@ -609,7 +611,9 @@ let test_compile_one_retained_artifact _ =
   assert_equal "beneficiary" (Cabol_kernel.Types.Pub_key_hash.to_string compiled.V.plan.V.specialization.beneficiary)
 
 let test_shared_context_decoder_shape _ =
-  let compiled = ok "shared decoder compile" (V.compile_source (specialization ())) in
+  (* Ruling 25: decoder-shape fidelity pins the O1 lowering. *)
+  let compiled = ok "shared decoder compile"
+      (V.compile_source ~requested_optimization:Opt.O1 (specialization ())) in
   (* Public source-map names and V3 mapped names are separate evidence boundaries. *)
   let source_map_locs = compiled.V.artifact.V.source_map_locs in
   let names = source_map_locs.use_site_names in

@@ -628,7 +628,7 @@ let family_fragment_config_exact ~seed ~optimization =
   }
 
 let compile_family_fragment_exact ?requested_optimization ?output_file
-    ?(optimization = Cabol_common.Optimization_level.O1)
+    ?(optimization = Cabol_common.Optimization_level.default)
     ?(purpose = Cabol_kernel.Script_context.Spending) ~filename ~source ~seed
     ~program_name ~params ~body ~error_span fragment =
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
@@ -3258,7 +3258,7 @@ let payment_key_hash_literal_error_outcome (error : Checked.error) =
     The exact installed profile uses the suffixed private implementations. *)
 let family_fragment_config ~seed =
   family_fragment_config_exact ~seed
-    ~optimization:Cabol_common.Optimization_level.O1
+    ~optimization:Cabol_common.Optimization_level.default
 
 let compile_family_fragment ~filename ~source ~seed ~program_name ~params ~body
     ~error_span fragment =

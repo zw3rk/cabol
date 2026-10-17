@@ -1,6 +1,7 @@
 open OUnit2
 
 module V2 = Cabol_pascard.Canonical_v2
+module Opt = Cabol_common.Optimization_level
 module S = Cabol_pascard.Surface_ast
 module P = Cabol_pascard.Pascore
 module Eval = Cabol_backend.Eval_reference
@@ -496,7 +497,9 @@ let test_fc03_author_bound_above_host_int _ =
   assert_eval "huge cap one authorized rejects" "reject" arts (data ["a1"])
 
 let test_fc03_source_map _ =
-  let arts = artifact "FC03 map" (V2.compile_source
+  (* Ruling 25: exact-site fidelity pins the O1 lowering. *)
+  let arts = artifact "FC03 map" (V2.compile_source_with
+      ~requested_optimization:Opt.O1
       ~filename:"maps/canonical_threshold_v2.pascard"
       ~output_file:"maps/canonical_threshold_v2.uplc" fc03_source) in
   match arts.Arts.source_map_v3 with
@@ -610,7 +613,9 @@ let test_fc01_runtime_differentials _ =
 
 let test_fc01_source_map _ =
   let filename = "maps/canonical_claim_v2.pascard" in
-  let arts = artifact "FC01 map" (V2.compile_source ~filename
+  (* Ruling 25: exact-site fidelity pins the O1 lowering. *)
+  let arts = artifact "FC01 map" (V2.compile_source_with
+      ~requested_optimization:Opt.O1 ~filename
       ~output_file:"maps/canonical_claim_v2.uplc" fc01_source) in
   match arts.Arts.source_map_v3 with
   | None -> assert_failure "FC01 source map missing"

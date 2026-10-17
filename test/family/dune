@@ -275,3 +275,18 @@
           qualification_candidate_core l4_public_route_runner family_frozen_data family_strict_json)
  (libraries cabol.common cabol.backend cabol.uplc cabol.family_evidence
             cabol.family_driver ounit2 unix yojson))
+
+; Ruling 25: O3 source-map coverage of the five locked FC01 fixtures.
+(test
+ (name test_o3_sourcemap_coverage)
+ (modules test_o3_sourcemap_coverage)
+ (libraries cabol.backend ounit2 unix)
+ (deps ../../src/cabol.exe
+       ../../src/pascard/pascard_main.exe
+       ../../src/adabasic/adabasic_main.exe
+       ../../src/karda/karda_main.exe
+       ../../src/cardalog/cardalog_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
