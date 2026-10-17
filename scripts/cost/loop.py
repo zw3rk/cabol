@@ -1250,8 +1250,13 @@ def remove_untracked_dep_objects(slot: Path) -> bool:
     except OSError:
         return False
     finally:
+        # Release every owned descriptor; a failed release is not retried
+        # and does not stop the others or change the result.
         for fd in reversed(fds):
-            os.close(fd)
+            try:
+                os.close(fd)
+            except OSError:
+                pass
     return True
 
 

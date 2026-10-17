@@ -733,6 +733,61 @@ class BuildSlotTest(unittest.TestCase):
                     *loop.UNTRACKED_DEP_OBJECTS.parts[1:]).exists())
             self.assertTrue((slot / "_build").is_symlink())
 
+    def test_untracked_dep_objects_close_failures_stay_best_effort(self) -> None:
+        # The first release of a helper-owned descriptor fails (after
+        # actually closing it): the helper still releases every other
+        # descriptor it opened, raises nothing, and keeps its result, both
+        # after a removal and after a caught removal error.
+        real_open, real_close = os.open, os.close
+        for rmtree_fails in (False, True):
+            with self.subTest(rmtree_fails=rmtree_fails), \
+                    tempfile.TemporaryDirectory() as raw:
+                slot = Path(raw)
+                target = self._objects_tree(slot)
+                opened, released = [], []
+                in_helper = [True]
+
+                def tracking_open(path, flags, *args, **kwargs):
+                    fd = real_open(path, flags, *args, **kwargs)
+                    if in_helper[0]:
+                        opened.append(fd)
+                    return fd
+
+                def failing_close(fd):
+                    real_close(fd)
+                    if fd in opened and fd not in released:
+                        released.append(fd)
+                        if len(released) == 1:
+                            raise InterruptedError(4, "interrupted close")
+
+                def failing_rmtree(*args, **kwargs):
+                    raise PermissionError(13, "denied")
+
+                failing_rmtree.avoids_symlink_attacks = True
+                real_rmtree = shutil.rmtree
+
+                def quiet_rmtree(*args, **kwargs):
+                    # rmtree's own descriptors are not the helper's.
+                    in_helper[0] = False
+                    try:
+                        return real_rmtree(*args, **kwargs)
+                    finally:
+                        in_helper[0] = True
+
+                quiet_rmtree.avoids_symlink_attacks = True
+                with patch.object(os, "open", tracking_open), \
+                        patch.object(os, "close", failing_close), \
+                        patch.object(loop, "_anchored_removal_supported", lambda: True), \
+                        patch.object(shutil, "rmtree",
+                                     failing_rmtree if rmtree_fails else quiet_rmtree):
+                    result = loop.remove_untracked_dep_objects(slot)
+                # The slot plus the four parent components were opened, and
+                # every one of them was released exactly once.
+                self.assertEqual(len(opened), len(loop.UNTRACKED_DEP_OBJECTS.parts))
+                self.assertEqual(sorted(released), sorted(opened))
+                self.assertEqual(result, not rmtree_fails)
+                self.assertEqual(target.exists(), rmtree_fails)
+
     def test_inconsistent_assumptions_flake_is_retried_once(self) -> None:
         builds = iter(
             [
