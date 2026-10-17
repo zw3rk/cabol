@@ -1709,9 +1709,13 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
         bind fields bound
     | None -> body bound
   in
-  (* The datum walk carries the Maybe proof: each [with_datum_field] walks
-    ScriptInfo, proves Spending, proves Just, then projects its field. *)
-  let under_datum body =
+  (* One datum decode per program: the datum scope below walks ScriptInfo,
+     proves Spending, proves Just, and checks the Constr 0 tag and exact
+     arity once; every field then projects from that decoded pair without
+     re-decoding ScriptContext, ScriptInfo, Maybe, or the datum constructor.
+     The shape site/reject that used to guard the repeated walks now guards
+     this single scope, so the envelope check is unchanged. *)
+  let under_datum_in_context context body =
     match p.p_datum with
     | Some ds ->
         let arity =
@@ -1722,11 +1726,11 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
         let fields =
           List.filter (fun field -> field.fb_var <> "") ds.ds_fields
         in
-        let rec bind remaining bound =
+        let rec bind datum remaining bound =
           match remaining with
           | [] -> body bound
           | fb :: rest ->
-              Fragment.with_datum_field ~scope ~context_var:ctx
+              Fragment.with_datum_field_in_decoded ~datum
                 ~index:fb.fb_index ~element:fb.fb_kind
                 ~site:
                   (script_site
@@ -1737,27 +1741,22 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
                      "cardalog: field %s of the datum record %s is unreadable"
                      fb.fb_var ds.ds_name)
                 ~body:(fun binder ->
-                  bind rest ((fb.fb_var, binder) :: bound))
+                  bind datum rest ((fb.fb_var, binder) :: bound))
         in
-        let* fields = bind fields [] in
-        Fragment.guard_spending_datum_constr ~scope ~context_var:ctx
-          ~constr_tag:0 ~constr_arity:arity
+        Fragment.with_spending_datum_in_context ~context ~constr_tag:0
+          ~constr_arity:arity
           ~site:(script_site ("m8-datum-" ^ ds.ds_name ^ "-shape") ds.ds_line)
           ~reject:
             (Printf.sprintf
                "cardalog: datum record %s must be Constr 0 with exactly %d %s"
                ds.ds_name arity (if arity = 1 then "field" else "fields"))
-          ~success:fields
+          ~body:(fun datum -> bind datum fields [])
     | None -> body []
   in
-  let inner =
-    get
-      (under_datum (fun bound ->
-           under_redeemer ~bound (fun bound ->
-               Ok (with_authority (with_mint (core bound))))))
-  in
   (* Canonical V3 ScriptContext shape plus the narrowed purpose, even when
-     a rule does not inspect every field. *)
+     a rule does not inspect every field. The datum scope lives inside this
+     decoded context so its walk starts from the already-decoded ScriptContext
+     fields instead of decoding the context record again. *)
   let fragment =
     get
       (Fragment.with_decoded_context ~purpose:guard ~scope ~context_var:ctx
@@ -1768,7 +1767,10 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
               "cardalog: malformed ScriptContext or the script does not run \
                for the %s purpose"
               p.p_variant.L.variant_name)
-         ~body:(fun _context -> Ok inner))
+         ~body:(fun context ->
+           under_datum_in_context context (fun bound ->
+               under_redeemer ~bound (fun bound ->
+                   Ok (with_authority (with_mint (core bound)))))))
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"cardalog-m8-narrowing"
