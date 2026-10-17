@@ -2399,7 +2399,7 @@ class BudgetDeadlineTest(unittest.TestCase):
         self.assertGreater(budget, 0)
         self.assertLessEqual(budget, 0.5)
 
-    def test_slow_slot_environment_is_never_executed(self) -> None:
+    def test_slot_environment_is_never_executed(self) -> None:
         if shutil.which("direnv") is None:
             self.skipTest("direnv is not installed")
         with tempfile.TemporaryDirectory() as raw:
@@ -2407,8 +2407,9 @@ class BudgetDeadlineTest(unittest.TestCase):
             harness = RunOneHarness(self, root)
             repo, _oid = harness.make_controller()
             plucdir = str(Path(loop.FIXED_PLUC).parent)
+            marker = root / "envrc-evaluated.marker"
             (repo / ".envrc").write_text(
-                f"sleep 5\nexport PATH={plucdir}:$PATH\n", encoding="utf-8"
+                f"touch {marker}\nexport PATH={plucdir}:$PATH\n", encoding="utf-8"
             )
             harness.git(repo, "add", "-A")
             harness.git(repo, "commit", "-qm", "slow environment")
@@ -2466,23 +2467,21 @@ class BudgetDeadlineTest(unittest.TestCase):
                         PATH=plucdir + os.pathsep + os.environ.get("PATH", ""),
                     ),
                 ):
-                    begin = time.monotonic()
                     row = loop.run_one(
                         args, baseline, harness.hypothesis("slow-env"),
                         work, [],
                     )
-                    elapsed = time.monotonic() - begin
             finally:
                 for entered in started:
                     entered.stop()
-            # The 5-second slot environment is never executed: approval
-            # only approves, and every later command uses the trusted
-            # snapshot, so setup sails through and the worker runs. No
-            # deadline pressure is needed: had anything evaluated the
-            # sleep, elapsed could not stay under four seconds.
+            # The slot environment is never executed: approval only
+            # approves, and every later command uses the trusted
+            # snapshot. Had anything evaluated the .envrc, its touch
+            # command would have left the marker behind. Timing plays
+            # no role, so host load cannot flake this proof.
             self.assertEqual(row["decision"], "keep")
             self.assertEqual(worker_started, [True])
-            self.assertLess(elapsed, 4)
+            self.assertFalse(marker.exists())
 
     def test_exhaustion_between_setup_operations_stops_before_approval(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -3460,6 +3459,279 @@ class ImportRootRefusalTest(unittest.TestCase):
             self.assertEqual(rows[0]["decision"], "discard")
             self.assertEqual(rows[0]["refused_paths"], ["scripts/shutil.py"])
             self.assertIsNone(rows[0]["build"])
+
+
+class NestedDeadlineTest(unittest.TestCase):
+    """Nested setup and snapshot operations share one deadline (R3-F9/F10)."""
+
+    def make_repo(self, root: Path) -> tuple[Path, str]:
+        harness = RunOneHarness(self, root)
+        return harness.make_controller()
+
+    def test_post_build_pin_receives_the_overall_deadline(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = harness.make_slot(repo, oid, "family/cost-exp/pin-deadline")
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            seen: dict = {}
+
+            def recording_pin(slot_arg, deadline=None, env=None):
+                seen["deadline"] = deadline
+                seen["env"] = dict(env or {})
+                return loop.FIXED_PLUC
+
+            def good_measure(
+                slot_arg, bindir, out, workdir, parameters, timeout, env=None
+            ):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(improved), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "rows_path": str(out)}
+
+            def good_guard(
+                slot_arg, bindir, out, workdir, parameters, timeout, env=None
+            ):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(matrix), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "matrix_path": str(out)}
+
+            real_build, real_pin = loop.build_slot, loop.assert_pinned_pluc
+            real_measure, real_guard = loop.run_measure, loop.run_guard_matrix
+            loop.build_slot = lambda slot_arg, timeout, deadline=None, env=None: {
+                "ok": True, "returncode": 0, "timeout": False,
+                "attempts": 1, "tail": "",
+            }
+            loop.assert_pinned_pluc = recording_pin
+            loop.run_measure = good_measure
+            loop.run_guard_matrix = good_guard
+            try:
+                deadline = time.monotonic() + 60
+                loop.evaluate(
+                    baseline, slot, work, "pin-deadline",
+                    build_timeout=10, measure_timeout=10, guard_timeout=10,
+                    deadline=deadline,
+                )
+            finally:
+                loop.build_slot = real_build
+                loop.assert_pinned_pluc = real_pin
+                loop.run_measure = real_measure
+                loop.run_guard_matrix = real_guard
+            self.assertEqual(seen.get("deadline"), deadline)
+            self.assertIn("PATH", seen.get("env", {}))
+
+    def test_build_snapshot_cost_counts_against_the_allowance(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo, _oid = self.make_repo(root)
+            clock = [0.0]
+            git_timeouts: list[float] = []
+            real_git = loop.git
+
+            def capture_git(repo_arg, *argv, timeout=120):
+                git_timeouts.append(timeout)
+                clock[0] += 0.6
+                return real_git(repo_arg, *argv, timeout=timeout)
+
+            launched: list = []
+
+            def explode(argv, cwd, timeout, env=None):
+                launched.append(argv)
+                raise AssertionError("no attempt may launch without time")
+
+            with patch.object(loop, "git", side_effect=capture_git), \
+                patch.object(loop, "run_command", side_effect=explode), \
+                patch.object(
+                    loop, "allow_direnv",
+                    return_value={"returncode": 0, "timeout": False, "tail": ""},
+                ), \
+                patch("time.monotonic", side_effect=lambda: clock[0]):
+                result = loop.build_slot(repo, 1, deadline=1)
+            # Both snapshot Git calls are capped by the one-second
+            # allowance, which they then consume: no attempt launches.
+            self.assertTrue(git_timeouts)
+            for timeout in git_timeouts:
+                self.assertGreater(timeout, 0)
+                self.assertLessEqual(timeout, 1)
+            self.assertEqual(launched, [])
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["attempts"], 0)
+            self.assertTrue(result.get("budget_exhausted"))
+
+    def test_retry_snapshot_cost_counts_before_the_retry(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo, _oid = self.make_repo(root)
+            (repo / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+            clock = [0.0]
+            budgets: list[float] = []
+            flake = (
+                'Error: The module "X" is an alias '
+                'for module "Y", which is missing'
+            )
+            real_git = loop.git
+            calls = [0]
+
+            def capture_git(repo_arg, *argv, timeout=120):
+                calls[0] += 1
+                if calls[0] > 2:
+                    clock[0] += 3.0
+                return real_git(repo_arg, *argv, timeout=timeout)
+
+            def fake_build(argv, cwd, timeout, env=None):
+                if "dune" not in argv:
+                    return {"returncode": 0, "timeout": False, "tail": ""}
+                budgets.append(timeout)
+                self.assertEqual(len(budgets), 1, "the retry must not launch")
+                clock[0] += 9
+                return {"returncode": 1, "timeout": False, "tail": flake}
+
+            with patch.object(loop, "git", side_effect=capture_git), \
+                patch.object(loop, "run_command", side_effect=fake_build), \
+                patch.object(
+                    loop, "allow_direnv",
+                    return_value={"returncode": 0, "timeout": False, "tail": ""},
+                ), \
+                patch("time.monotonic", side_effect=lambda: clock[0]):
+                result = loop.build_slot(repo, 10, deadline=100)
+            self.assertEqual(budgets, [10])
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["attempts"], 1)
+            self.assertTrue(result.get("budget_exhausted"))
+            self.assertIn(flake, result["tail"])
+
+    def test_archive_head_lookup_uses_the_extraction_budget(self) -> None:
+        live = Path(loop.__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo = root / "repo"
+            repo.mkdir()
+            harness = RunOneHarness(self, root)
+            harness.git(repo, "init", "-q", "--initial-branch=master")
+            harness.git(repo, "config", "user.email", "loop-test@example.invalid")
+            harness.git(repo, "config", "user.name", "loop-test")
+            harness.git(repo, "config", "commit.gpgsign", "false")
+            shutil.copytree(
+                live,
+                repo / "scripts" / "cost",
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+            )
+            harness.git(repo, "add", "-A")
+            harness.git(repo, "commit", "-qm", "harness fixture")
+            git_timeouts: list[float] = []
+            real_git = loop.git
+
+            def capture_git(repo_arg, *argv, timeout=120):
+                git_timeouts.append(timeout)
+                return real_git(repo_arg, *argv, timeout=timeout)
+
+            with patch.object(loop, "git", side_effect=capture_git):
+                dest = loop.extract_trusted_harness(repo, root, 30)
+            try:
+                self.assertTrue((dest / "scripts" / "cost" / "measure.py").is_file())
+            finally:
+                shutil.rmtree(dest, ignore_errors=True)
+            self.assertTrue(git_timeouts)
+            for timeout in git_timeouts:
+                self.assertGreater(timeout, 0)
+                self.assertLessEqual(timeout, 30)
+
+    def test_archive_timeout_kills_the_whole_group(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            shim = root / "shim"
+            shim.mkdir()
+            marker = root / "child.marker"
+            child = (
+                "import time\nfrom pathlib import Path\ntime.sleep(0.5)\n"
+                f"Path({str(marker)!r}).write_text('survived archive timeout')\n"
+            )
+            shim_git = shim / "git"
+            shim_git.write_text(
+                "#!" + sys.executable + "\nimport subprocess,sys,time\n"
+                'subprocess.Popen([sys.executable,"-c",' + repr(child) + "])\n"
+                "time.sleep(5)\n",
+                encoding="utf-8",
+            )
+            os.chmod(shim_git, 0o755)
+            path = str(shim) + os.pathsep + os.environ.get("PATH", "")
+            with patch.dict(os.environ, {"PATH": path}), \
+                patch.object(loop, "slot_head", return_value=oid):
+                with self.assertRaises(LoopError) as held:
+                    loop.extract_trusted_harness(repo, root, 0.1)
+            self.assertTrue(held.exception.timeout)
+            # The bounded child (0.5s) may only have been killed: give it
+            # the chance to prove it survived, then check it did not.
+            time.sleep(0.65)
+            self.assertFalse(marker.exists())
+
+    def test_unpack_timeout_kills_the_whole_group(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            repo = root / "repo"
+            repo.mkdir()
+            harness = RunOneHarness(self, root)
+            harness.git(repo, "init", "-q", "--initial-branch=master")
+            harness.git(repo, "config", "user.email", "loop-test@example.invalid")
+            harness.git(repo, "config", "user.name", "loop-test")
+            harness.git(repo, "config", "commit.gpgsign", "false")
+            (repo / "note.txt").write_text("tiny tree\n", encoding="utf-8")
+            harness.git(repo, "add", "-A")
+            harness.git(repo, "commit", "-qm", "tiny fixture")
+            shim = root / "shim"
+            shim.mkdir()
+            marker = root / "unpack-child.marker"
+            child = (
+                "import time\nfrom pathlib import Path\ntime.sleep(1.0)\n"
+                f"Path({str(marker)!r}).write_text('survived unpack timeout')\n"
+            )
+            shim_tar = shim / "tar"
+            shim_tar.write_text(
+                "#!" + sys.executable + "\nimport subprocess,sys,time\n"
+                'subprocess.Popen([sys.executable,"-c",' + repr(child) + "])\n"
+                "time.sleep(5)\n",
+                encoding="utf-8",
+            )
+            os.chmod(shim_tar, 0o755)
+            path = str(shim) + os.pathsep + os.environ.get("PATH", "")
+            with patch.dict(os.environ, {"PATH": path}):
+                with self.assertRaises(LoopError) as held:
+                    loop.extract_trusted_harness(repo, root, 0.3)
+            self.assertTrue(held.exception.timeout)
+            # The bounded child (1.0s) may only have been killed: give it
+            # the chance to prove it survived, then check it did not.
+            time.sleep(1.2)
+            self.assertFalse(marker.exists())
+
+    def test_harness_python_never_launches_without_time(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness_dir = root / "harness"
+            (harness_dir / "scripts" / "cost").mkdir(parents=True)
+
+            def slow_extract(slot_arg, workdir, budget):
+                time.sleep(0.05)
+                return harness_dir
+
+            def explode(argv, cwd, timeout, env=None):
+                raise AssertionError("harness python launched without time")
+
+            out = root / "out.json"
+            with patch.object(loop, "extract_trusted_harness", side_effect=slow_extract), \
+                patch.object(loop, "run_command", side_effect=explode):
+                result = loop.run_measure(
+                    root / "slot", root / "bin", out,
+                    root / "work", root / "parameters.json", 0.01,
+                )
+            self.assertTrue(result["timeout"])
+            self.assertEqual(result["returncode"], 124)
+            self.assertIn("exhausted before measurement", result["tail"])
+            self.assertIsNone(result["rows_path"])
 
 
 if __name__ == "__main__":

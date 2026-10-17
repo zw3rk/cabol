@@ -1155,6 +1155,46 @@ def snapshot_slot_tree(
     return head, digest
 
 
+def _build_exhausted_before() -> dict:
+    return {
+        "ok": False,
+        "returncode": 1,
+        "timeout": False,
+        "attempts": 0,
+        "budget_exhausted": True,
+        "tail": "total time budget exhausted before the build",
+    }
+
+
+def _build_exhausted_retry(first: dict) -> dict:
+    return {
+        "ok": False,
+        "returncode": first["returncode"],
+        "timeout": False,
+        "attempts": 1,
+        "budget_exhausted": True,
+        "tail": f"total time budget exhausted during build retry; "
+        f"first attempt (rc {first['returncode']}): {first['tail']}",
+    }
+
+
+def _snapshot_or_exhausted(
+    slot: Path, build_deadline: float
+) -> tuple[str, str] | dict:
+    """The pre-attempt snapshot, or an attempts-0 exhausted build result.
+
+    Snapshot Git calls are capped by the remaining build allowance, and
+    their cost counts against it: a snapshot that exhausts the allowance
+    refuses the attempt instead of launching it with a stale budget.
+    """
+    try:
+        return snapshot_slot_tree(slot, deadline=build_deadline)
+    except LoopError as exc:
+        if exc.timeout or out_of_time(build_deadline):
+            return _build_exhausted_before()
+        raise
+
+
 def build_slot(
     slot: Path,
     timeout: int,
@@ -1168,9 +1208,12 @@ def build_slot(
     remaining total-time budget. The build runs with an explicit
     environment derived from the trusted snapshot (never the
     re-evaluated slot ``.envrc``); ``dune`` resolves from the snapshot
-    ``PATH``. A failed build is retried once: the first build in a
-    fresh tree can fail on a dune private-module ordering flake and go
-    green on retry with no source change. A timeout is not retried.
+    ``PATH``. Both retry snapshots are capped by the same allowance and
+    their cost counts against it: the remaining allowance is recomputed
+    after each snapshot, and neither attempt starts with no time left.
+    A failed build is retried once: the first build in a fresh tree can
+    fail on a dune private-module ordering flake and go green on retry
+    with no source change. A timeout is not retried.
     """
     tenv = _snapshot_env(env)
     start = time.monotonic()
@@ -1179,14 +1222,7 @@ def build_slot(
     else:
         allowance = min(float(timeout), deadline - start)
     if allowance <= 0:
-        return {
-            "ok": False,
-            "returncode": 1,
-            "timeout": False,
-            "attempts": 0,
-            "budget_exhausted": True,
-            "tail": "total time budget exhausted before the build",
-        }
+        return _build_exhausted_before()
     build_deadline = start + allowance
     # Resolve dune from the trusted snapshot before approving or
     # running anything: a worker PATH stub must never supply the build.
@@ -1203,32 +1239,19 @@ def build_slot(
             "tail": f"direnv allow failed: {allow['tail']}",
         }
     argv = ["dune", "build", "-j", "1", "@install"]
+    before = _snapshot_or_exhausted(slot, build_deadline)
+    if isinstance(before, dict):
+        return before
     first_budget = build_deadline - time.monotonic()
     if first_budget <= 0:
-        return {
-            "ok": False,
-            "returncode": 1,
-            "timeout": False,
-            "attempts": 0,
-            "budget_exhausted": True,
-            "tail": "total time budget exhausted before the build",
-        }
-    before = snapshot_slot_tree(slot)
+        return _build_exhausted_before()
     first = run_command(argv, slot, first_budget, env=build_env)
     attempts = 1
     result = first
     if first["returncode"] != 0 and not first["timeout"]:
         retry_budget = build_deadline - time.monotonic()
         if retry_budget <= 0:
-            return {
-                "ok": False,
-                "returncode": first["returncode"],
-                "timeout": False,
-                "attempts": attempts,
-                "budget_exhausted": True,
-                "tail": f"total time budget exhausted during build retry; "
-                f"first attempt (rc {first['returncode']}): {first['tail']}",
-            }
+            return _build_exhausted_retry(first)
         if not transient_flake_only(first["tail"]):
             return {
                 "ok": False,
@@ -1237,7 +1260,12 @@ def build_slot(
                 "attempts": attempts,
                 "tail": f"{first['tail']}\nnot retried: no transient ordering flake",
             }
-        if snapshot_slot_tree(slot) != before:
+        after = _snapshot_or_exhausted(slot, build_deadline)
+        if isinstance(after, dict):
+            exhausted = _build_exhausted_retry(first)
+            exhausted["attempts"] = attempts
+            return exhausted
+        if after != before:
             return {
                 "ok": False,
                 "returncode": first["returncode"],
@@ -1245,6 +1273,9 @@ def build_slot(
                 "attempts": attempts,
                 "tail": f"{first['tail']}\nnot retried: source tree changed",
             }
+        retry_budget = build_deadline - time.monotonic()
+        if retry_budget <= 0:
+            return _build_exhausted_retry(first)
         result = run_command(argv, slot, retry_budget, env=build_env)
         attempts = 2
     ok = result["returncode"] == 0 and not result["timeout"]
@@ -1298,8 +1329,11 @@ def extract_trusted_harness(slot: Path, workdir: Path, budget: float) -> Path:
         raise LoopError(
             3, "total time budget exhausted before harness extraction", timeout=True
         )
+    # One absolute extraction deadline governs HEAD resolution, the
+    # archive, and the unpack alike.
+    extraction_deadline = start + budget
     try:
-        commit = slot_head(slot)
+        commit = slot_head(slot, deadline=extraction_deadline)
     except LoopError as exc:
         raise LoopError(3, f"cannot read the slot commit for harness extraction: {exc}")
     if not looks_like_commit_id(commit):
@@ -1309,40 +1343,40 @@ def extract_trusted_harness(slot: Path, workdir: Path, budget: float) -> Path:
     except OSError as exc:
         raise LoopError(3, f"cannot create a harness directory in {workdir}: {exc}")
     try:
-        remaining = budget - (time.monotonic() - start)
+        remaining = extraction_deadline - time.monotonic()
         if remaining <= 0:
             raise LoopError(
                 3, "total time budget exhausted before harness extraction", timeout=True
             )
         try:
-            archive = subprocess.run(
+            out, err, returncode = run_bytes(
                 ["git", "-C", str(slot), "archive", commit],
-                capture_output=True,
-                timeout=remaining,
-                check=False,
+                slot,
+                remaining,
+                what="harness archive",
             )
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise LoopError(3, f"harness archive failed: {exc}", timeout=True)
-        if archive.returncode != 0:
-            detail = (archive.stderr or b"")[-500:].decode("utf-8", "replace")
+        except LoopError as exc:
+            raise LoopError(3, f"harness archive failed: {exc}", timeout=exc.timeout)
+        if returncode != 0:
+            detail = err[-500:].decode("utf-8", "replace")
             raise LoopError(3, f"harness archive failed: {detail}")
-        remaining = budget - (time.monotonic() - start)
+        remaining = extraction_deadline - time.monotonic()
         if remaining <= 0:
             raise LoopError(
                 3, "total time budget exhausted before harness extraction", timeout=True
             )
         try:
-            unpacked = subprocess.run(
+            _out, err, returncode = run_bytes(
                 ["tar", "-x", "-C", str(dest)],
-                input=archive.stdout,
-                capture_output=True,
-                timeout=remaining,
-                check=False,
+                slot,
+                remaining,
+                input=out,
+                what="harness unpack",
             )
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise LoopError(3, f"harness unpack failed: {exc}", timeout=True)
-        if unpacked.returncode != 0:
-            detail = (unpacked.stderr or b"")[-500:].decode("utf-8", "replace")
+        except LoopError as exc:
+            raise LoopError(3, f"harness unpack failed: {exc}", timeout=exc.timeout)
+        if returncode != 0:
+            detail = err[-500:].decode("utf-8", "replace")
             raise LoopError(3, f"harness unpack failed: {detail}")
         for leaf in ("scripts/cost/measure.py", "scripts/cost/guard.py"):
             if not (dest / leaf).is_file():
@@ -1396,7 +1430,11 @@ def _launch_harness(
     start: float,
     what: str,
 ) -> tuple[dict, Path | None]:
-    """Extract the harness and launch one entrypoint."""
+    """Extract the harness and launch one entrypoint, or time out first.
+
+    The remaining allowance is rechecked after extraction: a
+    nonpositive remainder never launches harness Python.
+    """
     try:
         harness = extract_trusted_harness(slot, work, _remaining_timeout(timeout, start))
     except LoopError as exc:
@@ -1410,10 +1448,17 @@ def _launch_harness(
     pycache = work / "pycache"
     try:
         pycache.mkdir(parents=True, exist_ok=True)
+        remaining = _remaining_timeout(timeout, start)
+        if remaining <= 0:
+            return {
+                "returncode": 124,
+                "timeout": True,
+                "tail": f"total time budget exhausted before {what}",
+            }, harness
         result = run_command(
             _harness_argv(pycache, script) + extra_argv,
             slot,
-            _remaining_timeout(timeout, start),
+            remaining,
             env=_harness_env(tenv),
         )
         return result, harness
@@ -2021,9 +2066,9 @@ def evaluate(
             return {"build": build, "rows": None, "guard": None,
                     "verdict": _discard(drifted), "binary": {}}
     # The build approves the slot .envrc again, so reassert the pin
-    # after the build and before any evaluation. The lookup uses the
-    # trusted snapshot, never the slot environment.
-    assert_pinned_pluc(slot, env=tenv)
+    # after the build and before any evaluation, bounded by the overall
+    # deadline. The lookup never evaluates the slot environment.
+    assert_pinned_pluc(slot, deadline=deadline, env=tenv)
     bindir = slot_bindir(slot)
     stem = f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:12]}"
     measure_budget = cap_timeout(measure_timeout, deadline)
