@@ -90,9 +90,11 @@ let client_source =
    when guard flags met the compile-examples lane in staging
    (2026-10-17): that lane adds Phase_timings to the wrapped common
    library; src/pascard is unchanged and the interface text is the
-   same, only the digest moves. *)
+   same, only the digest moves. Re-pinned again (Pascard only) when the
+   cost-attribution lane added Eval_cost to the wrapped backend library
+   (2026-10-17); src/pascard unchanged. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "76417264d41ef775b4141da50db931f8"
+let pascard_cmi_digest = "90e1c35415d6b845dc78a8c13828cc31"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
