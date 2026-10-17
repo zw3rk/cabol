@@ -556,8 +556,9 @@ let rec count_contapp_uses k = function
   | TLet (_, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
   | TLetCont (k', _, t1, _) when k' = k -> count_contapp_uses k t1
   | TLetCont (_, _, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
-  | TApp (_, args) ->
-      List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
+  | TApp (f, args) ->
+      count_contapp_uses k f
+      + List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
   | TContApp (k', args) ->
       (if k' = k then 1 else 0) +
       List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
@@ -578,8 +579,9 @@ let rec count_primapp_uses k = function
   | TLet (_, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
   | TLetCont (k', _, t1, _) when k' = k -> count_primapp_uses k t1
   | TLetCont (_, _, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
-  | TApp (_, args) ->
-      List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
+  | TApp (f, args) ->
+      count_primapp_uses k f
+      + List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
   | TContApp (_, args) ->
       List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
   | TPrimApp (_, args, k') ->

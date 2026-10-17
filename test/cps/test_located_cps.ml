@@ -519,6 +519,57 @@ let test_shrink_2b_declines_lambda_argument_continuation_capture _ =
         (Cabol_backend.Eval_reference.is_failure outcome))
     [ Optimization_level.O1; O2; O3 ]
 
+(* Review probe F3-R2 (default-O3 lane round 2): a primitive use of
+   the outer [k] sits in a [TApp] function child. The continuation-use
+   counters must visit that child, like the find/path/rewrite helpers,
+   or rule 2A drops the live outer identity ([BE-CODEGEN] unbound [k]).
+   The script must compile and accept at every level when applied to
+   unit. *)
+let f3r2_head_prim_input =
+  let unit = TValue VUnit in
+  let thunk = TApp (TValue (VBuiltin "lambda"), [ TVar "ignored"; unit ]) in
+  TLetCont
+    ( "k", [ "x" ], TVar "x",
+      TApp (TPrimApp (PChooseUnit, [ unit; thunk ], "k"), [ unit ]) )
+
+let test_shrink_counts_continuation_use_in_app_function _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit f3r2_head_prim_input
+      in
+      assert_bool
+        (Printf.sprintf "%s head-prim probe must accept"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_unit_success outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* F3-R2 shadow variation: the [TApp] function child is a same-named
+   inner definition whose primitive use refers to the outer [k]. *)
+let f3r2_head_prim_shadow_input =
+  let unit = TValue VUnit in
+  let thunk = TApp (TValue (VBuiltin "lambda"), [ TVar "ignored"; unit ]) in
+  TLetCont
+    ( "k", [ "x" ], TVar "x",
+      TApp
+        ( TLetCont
+            ( "k", [ "q" ], TPrimApp (PChooseUnit, [ unit; thunk ], "k"),
+              TContApp ("k", [ unit ]) ),
+          [ unit ] ) )
+
+let test_shrink_counts_continuation_use_in_shadowed_app_function _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit
+          f3r2_head_prim_shadow_input
+      in
+      assert_bool
+        (Printf.sprintf "%s head-prim-shadow probe must accept"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_unit_success outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
 let suite =
   "located CPS"
   >::: [
@@ -566,6 +617,10 @@ let suite =
          >:: test_shrink_2b_declines_argument_continuation_capture3;
          "shrink 2B declines lambda argument continuation capture"
          >:: test_shrink_2b_declines_lambda_argument_continuation_capture;
+         "shrink counts continuation use in TApp function"
+         >:: test_shrink_counts_continuation_use_in_app_function;
+         "shrink counts continuation use in shadowed TApp function"
+         >:: test_shrink_counts_continuation_use_in_shadowed_app_function;
        ]
 
 let () = run_test_tt_main suite
