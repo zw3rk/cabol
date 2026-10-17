@@ -1,17 +1,19 @@
-(* FC06 decode-reuse review round 1 (F1 + F2).
+(* FC06 decode-reuse fix round 2: one datum envelope for both arms.
 
-   The htlc port decodes each datum/context record once on the Claim path.
-   Two properties from that review are pinned here through the public
-   compile route:
+   The htlc port runs the Maybe/datum envelope exactly once, in the
+   review's order (purpose gate -> envelope -> TxInfo decode -> dispatch),
+   and both arms project their fields from the shared bindings. Two
+   properties are pinned here through the public compile route:
 
    - F2: a malformed datum combined with a malformed TxInfo must reject
      with the datum envelope's explicit error term ([check]), never with a
      builtin fault ([evaluator]). The envelope runs before any TxInfo
      decode, so "datum tag 99 + TxInfo I 0" is an explicit rejection. A
      reordered decoder would fault on the TxInfo integer first.
-   - F1: the Claim arm keeps exactly one explicit [Maybe tag == Nothing]
-     (integer 1) comparison on the shared Maybe wrapper, before its first
-     datum projection, shared between its two field reads.
+   - F1: the shared envelope keeps exactly one explicit [Maybe tag ==
+     Nothing] (integer 1) comparison on the shared Maybe wrapper, in the
+     prefix before dispatch, covering both arms (both project datum
+     fields). No second envelope walk runs on any path.
 
    Every verdict is pluc executing compiled UPLC bytes (the guard-flags
    pattern: pluc on PATH, bounded, temp files removed). *)
@@ -210,25 +212,16 @@ let bare_var_equals uplc int =
   in
   go 0 []
 
-let first_offset text token =
-  let n = String.length token in
-  let rec go i =
-    if i + n > String.length text then None
-    else if String.sub text i n = token then Some i
-    else go (i + 1)
-  in
-  go 0
-
 (* F1: exactly one integer-1 comparison on the shared Maybe wrapper tag —
-   the inner reuse scope's [maybe_tag] binder — shared between the Claim
-   arm's two field reads. It sits after the redeemer dispatch (inside a
-   dispatched arm, not the shared prefix) and before the arm's first datum
-   projection. Every Just check compares against integer 0, so the
-   integer-1 filter admits only Nothing predicates. *)
-let test_claim_nothing_present _ =
+   the checked envelope's [maybe_tag] binder — in the shared prefix before
+   the redeemer dispatch, covering both projecting arms. Every Just check
+   compares against integer 0, so the integer-1 filter admits only Nothing
+   predicates; the dispatch's own tag tests compare redeemer tag binders,
+   never the shared Maybe tag. *)
+let test_shared_nothing_prefix _ =
   let uplc = port_uplc "f1/predicate" in
   let shared_tag =
-    "_" ^ encode_token "fc06.datum.reuse" ^ "_"
+    "_" ^ encode_token "fc06.datum.constr" ^ "_"
     ^ encode_token "datum_scope_maybe_tag"
     ^ "_0_"
   in
@@ -243,7 +236,7 @@ let test_claim_nothing_present _ =
     | found ->
         assert_failure
           (Printf.sprintf
-             "f1/claim/arm keeps one Nothing test on the shared tag: found %d"
+             "f1/envelope keeps one Nothing test on the shared tag: found %d"
              (List.length found))
   in
   let dispatch_tag = encode_token "redeemer_constr_tag" in
@@ -260,20 +253,17 @@ let test_claim_nothing_present _ =
           (Printf.sprintf "f1/order/single claim dispatch: found %d"
              (List.length found))
   in
-  assert_bool "f1/claim/nothing test sits after the redeemer dispatch"
-    (dispatch_offset < check_offset);
-  (match first_offset uplc (encode_token "fc06.claim.signer.datum") with
-  | None -> assert_failure "f1/claim/signer projection recorded"
-  | Some first_projection ->
-      assert_bool "f1/claim/nothing test precedes the first datum projection"
-        (check_offset < first_projection));
-  assert_bool "f2/order/outer envelope guard recorded"
-    (contains uplc (encode_token "fc06.datum.constr"))
+  assert_bool "f1/envelope/nothing test sits before the redeemer dispatch"
+    (check_offset < dispatch_offset);
+  assert_bool "f2/order/single envelope guard recorded"
+    (contains uplc (encode_token "fc06.datum.constr"));
+  assert_bool "f2/order/no second envelope walk"
+    (not (contains uplc (encode_token "fc06.datum.reuse")))
 
 let suite =
   "fc06 datum envelope"
   >::: [ "dual-invalid rejects by explicit check" >:: test_dual_invalid_explicit;
-         "claim arm keeps one shared Nothing test" >:: test_claim_nothing_present
+         "shared prefix keeps one Nothing test" >:: test_shared_nothing_prefix
        ]
 
 let () = run_test_tt_main suite
