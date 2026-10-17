@@ -942,6 +942,9 @@ let optimize_at_level level prog =
   | Cabol_common.Optimization_level.O2 -> optimize_program_fixpoint prog  (* All optimizations with fixpoint *)
   | Cabol_common.Optimization_level.O3 ->
       (* O3: All O2 passes + NOT elimination + shrinking reductions *)
+      (* Ruling 25 (C16): successful compiles are silent; the O3
+         statistics note broke that contract, so it no longer prints.
+         No verbose switch reaches the optimizer to keep it behind. *)
       reset_stats ();
       let body =
         prog.body
@@ -950,10 +953,4 @@ let optimize_at_level level prog =
         |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)
         |> optimize_fixpoint    (* Re-run O2 to clean up after shrinking *)
       in
-      let optimized = { prog with body } in
-      if stats.substitutions > 0 || stats.constants_folded > 0 ||
-         stats.field_accesses_optimized > 0 || stats.array_accesses_optimized > 0 then
-        Printf.eprintf "CPS O3 optimizations: %d substitutions, %d constants folded, %d field accesses, %d array accesses\n"
-          stats.substitutions stats.constants_folded
-          stats.field_accesses_optimized stats.array_accesses_optimized;
-      optimized
+      { prog with body }

@@ -538,12 +538,9 @@ let test_canonical_reports _ctx =
           let status, _stdout, stderr =
             run ~source command (("fixture-" ^ name) :: arguments) in
           assert_equal ~printer:string_of_int ~msg:(command ^ " " ^ name ^ " exit") 0 status;
+          (* Ruling 25 (C16): successful compiles are silent. *)
           assert_equal ~printer:(fun value -> value)
-            ~msg:(command ^ " " ^ name ^ " stderr")
-            (match name with
-             | "fc03" -> ""
-             | _ -> "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\n")
-              stderr;
+            ~msg:(command ^ " " ^ name ^ " stderr") "" stderr;
           match command with
           | "plan" ->
               (* Ruling 25: report-site fidelity pins O1; the exit and
@@ -751,8 +748,8 @@ let test_anti_inference_and_located_errors _ctx =
   (* The filename is not consulted; this deliberately uses an ordinary
      explicit FC01 configuration despite its FC03-looking name. *)
   assert_equal 0 status;
-  assert_equal "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\n"
-    stderr;
+  (* Ruling 25 (C16): successful compiles are silent. *)
+  assert_equal "" stderr;
   let wrong_status, _wrong_stdout, wrong_stderr =
     run ~source:fc01_source "plan"
       [ "looks-like-fc01.karda"; "--flagship"; "fc03"; "--guard-id"; "x";
