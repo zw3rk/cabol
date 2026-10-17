@@ -19,9 +19,8 @@ builtin CPU to the innermost scope `stack[0]` (was: `stack[-1]`);
 O1 locked traces were re-run with the same tracer (the prior lane
 kept no O1 traces). Region grouping is unchanged, so region CPU
 splits below match the prior report; span joins, coverage, hot
-sites, builtin ranking, and root-floor labels are recomputed here.
-Hypothesis bounds and worker orders are re-cut in the R4/R5
-commits, so the ranked list below is still the prior one.
+sites, builtin ranking, root-floor labels, and all hypothesis
+bounds are recomputed.
 
 ## Method
 
@@ -137,13 +136,10 @@ line-granularity caveat); karda lib-coordinate `109` 23.5M +
 
 ## Top cost centres across the family (O3)
 
-Family totals (first accepting context each): cabol 313.3M / 9
-cases, cardalog 318.7M / 14, karda 311.9M / 14, pascard 283.0M / 13,
-adabasic 293.4M / 11. Full aggregates over every executed call in the 61 campaign
-traces (CPU total / calls), from `builtin_totals` in
-`scripts/cost/regions.py` (aggregate table lands here with the R2
-code, `aa1e0b074`; the prior `sndPair` 44.2M / `equalsData` 18.1M
-figures were partial sums of truncated individual-call lists):
+Full aggregates over every executed call in the 61 campaign
+traces (CPU total / calls). The prior report's centres
+(`sndPair` 44.2M, `equalsData` 18.1M, …) were partial sums of
+truncated individual-call lists; the ranking was wrong.
 
 | builtin | CPU total | calls |
 |---|---|---|
@@ -158,67 +154,111 @@ figures were partial sums of truncated individual-call lists):
 | unConstrData | 18,686,880 | 760 |
 | chooseData | 14,533,750 | 154 |
 
-Dearest
-programs: `fc03-cabol-ref` 85.8M (datum 81% = 69.5M for the 5-key
-datum list; karda/pascard do the same multisig for ~21M),
-`fc05-adabasic-port` 62.0M, `fc05-pascard-vault` 56.4M,
-`fc05-cardalog-dispatch` / `fc05-karda-port` 54.1M (dispatch premium
-+28.2M over the 25.9M claim-only path),
+List walking dominates: `tailList` + `headList` + `nullList` +
+`ifThenElse` = 509.9M CPU family-wide. List-walk CPU per locked
+fixture: cabol 14.6M (87/44/34/23),
+pascard 14.7M (77/43/53/16), adabasic 15.0M (77/44/53/18),
+karda 13.1M (77/43/32/17), cardalog 14.6M (81/43/32/32)
+(ifThenElse/nullList/tailList/headList call counts). Deepest
+single-scope walks: pascard `xtv_402_33397` 9 tails (+1 head, 2
+nulls, 2 branches) 1.12M CPU; adabasic `ep_pure_int_61_33222` 8
+tails (+1 head) 0.74M, `ep_pure_sig_done_93_33262` 7 tails 0.65M;
+cabol/karda/cardalog ≤2 tails per scope on the locked path. Same
+innermost scope does not prove the same list: the AdaBasic walk
+is a `fix` loop, so one static site recurs through one scope;
+argument sizes are null for list builtins, so list identity is
+unresolved. These depths are walk cost at a program point (plan
+row 2 evidence), not proven duplicate walks.
+
+Family totals (first accepting context each): cabol 313.3M / 9
+cases, cardalog 318.7M / 14, karda 311.9M / 14, pascard 283.0M /
+13, adabasic 293.4M / 11. Dearest programs: `fc03-cabol-ref`
+85.8M, `fc05-adabasic-port` 62.0M, `fc05-pascard-vault` 56.4M,
+`fc05-cardalog-dispatch` / `fc05-karda-port` 54.1M,
 `fc06-adabasic-port` refund 46.1M vs claim 35.8M. Cross-language
 isomorphs cost identically to the unit (karda/pascard FC01 claim
 24535051; all four FC00 ports 7745846), confirmed by direct pluc.
-Signer slope at O3 (measured 1/2/3 signers): +2.92M CPU per extra
-signer (adabasic), +3.29M (karda); adabasic's 1-signer walk is
-15.3M, so ≈12.3M is fixed walk overhead. `chooseData` fires exactly
-17 times on every locked vesting path (all five languages), paired
-with 10–11 `unConstrData` (exact pair spend ≈1.85M/fixture).
+Signer probes at O3 (1/2/3 signers, all keys the accepted
+beneficiary): adabasic signatory CPU 15,245,637 / 18,166,521 /
+21,087,405 with the beneficiary last (slope 2,920,884, intercept
+12,324,753) vs 15,245,637 / 17,037,980 / 18,830,323 with the
+beneficiary first (slope 1,792,343) — the intercept moves with
+signer position and includes the post-walk continuation, so it is
+a fitted number, not measured removable fixed walk work. The
+active lowering is `basic_ctx_decode.ml`, not
+`transform_validate.ml`. `chooseData` fires exactly 17 times on
+every locked vesting path (all five languages), paired with
+10–11 `unConstrData`: combined builtin spend 1,850,255 CPU per
+non-CABOL fixture, 1,874,843 for CABOL — a measured component,
+not 17 proven removable pairs.
 
 ## Plan candidates vs measurement; ranked hypotheses
 
 Row 1 (O3 on mapped routes) is done by the landing this lane
-measures. Row 2 (reuse a decoded field/tail) is confirmed: the
-CardaLog claim head destructures the same context at four
-line-sites (43.9M), Karda decodes at three (41.4M). Row 4 (branch
-on the data-kind test) is confirmed: 17 `chooseData` on every
-vesting path. Row 7 (decode once for all entry clauses) is
-confirmed: the FC05 dispatch premium (+28.2M cardalog) matches the
-known ≈19.6M clause-miss scale. Row 3 (hoist a forced builtin) is
-marginal: the largest observed repeat is 6 identical `sndPair`
-calls in one scope (≈0.85M). Row 6 (fold a repeated TxInfo tag
-test) is unmeasurable here: no isolated repeat found in traces.
-Row 8 (Z combinator) is dropped: family lists are 1–5 elements and
-no combinator overhead isolates. Row 9 (`case`/`constr`/`dropList`)
-is unmeasurable: needs evaluator/protocol proof. New from
-measurement: the CABOL FC03 datum-list outlier, the AdaBasic
-signatory fixed overhead, and validity-fence weight (cabol 30.6% /
-15.1M against one time-range VALIDATE; cardalog-claim 34.2% /
-11.5M). The FC06 refund-vs-claim gap (+10.2M pascard) is the
-legitimate deadline fence, not a target.
+measures. Row 2 (reuse a decoded field/tail) is the live one: the
+family walk totals above, the deep single-scope walks (9-tail
+1.12M pascard, 8-tail 0.74M adabasic), and on the CABOL FC03
+path the `WS_PRESENT_9885` scope (41 tails + 11 heads + 11
+sndPairs + 12 branches = 6,737,333 CPU) plus `acc_9908`
+(5,055,814) out of 25.0M walk+projection CPU on that path. Row 4
+(branch on the data-kind test) is confirmed as a measured
+component only (17 `chooseData` on every vesting path;
+1.85–1.87M combined spend, not a saving). Row 7 (decode once for all entry
+clauses): the FC05 dispatch premium (+28.2M cardalog) is an
+observed difference between non-equivalent paths (four-field
+datum + Constr redeemer vs literal beneficiary/minimum/deadline),
+not isolated dispatch overhead. Row 3 (hoist a forced builtin):
+dropped — remeasured over all 61 traces, the largest
+`(sndPair, innermost scope)` group has one call; identical-arg
+integer repeats on locked paths are ~0 (one 52,333-CPU group on
+karda). Row 6 (fold a repeated TxInfo tag test) is unmeasurable
+here: no isolated repeat found in traces. Row 8 (Z combinator)
+is dropped: family lists are 1–5 elements and no combinator
+overhead isolates. Row 9 (`case`/`constr`/`dropList`) is
+unmeasurable: needs evaluator/protocol proof.
 
-Ranked hypotheses (`hypotheses.jsonl` in the lane scratch, loop.py
-format; bounds are ceilings from the stated shares):
+Ranked hypotheses (`hypotheses.jsonl` in the lane scratch,
+loop.py format; order restriction texts are completed in R5):
 
-1. `cabol-fc03-datum-list` — 69.5M datum decode for the 5-key list;
-   bound 64.8M (excess over the 21M karda family norm).
-2. `cardalog-dispatch-decode-once` — +28.2M dispatch premium, four
-   destructure sites; bound 28.2M.
-3. `karda-validator-decode-once` — three decode passes over 41.4M
-   lib-coordinate sites; bound 27.6M (2 redundant of 3, equal-pass
-   assumption).
-4. `adabasic-signatory-fixed` — 12.3M fixed walk overhead above the
-   2.92M/element slope; bound 12.3M.
-5. `validity-fence-share` (cabol, cardalog) — one shared range
-   decode for the checks that re-read it; bound 7.5M (half the
-   15.1M cabol validity share).
-6. `kind-test-unwrap-pairs` (all five) — fuse the 17 `chooseData` +
-   10–11 `unConstrData` pairs; bound 1.9M/fixture (exact pair
-   spend).
-7. `hoist-forced-builtin` — CSE the repeated identical builtin
-   calls (≤6× observed); bound ≈0.9M/fixture.
+1. `fc03-cabol-walk-reuse` — reuse the decoded authorized-list
+   tail and hoist the repeated index arithmetic on the FC03 CABOL
+   path (row 2). Measured: `WS_PRESENT_9885` 6,737,333 walk+proj
+   CPU at one scope; 2,917,279 CPU of genuinely identical-arg
+   integer repeats in 13 same-scope groups (e.g. `addInteger`
+   0+1 ×9, `subtractInteger` 1−1 ×4, `equalsInteger` 0=0 ×5).
+   The 64.8M cross-workload ceiling is withdrawn (CABOL reads
+   five datum keys plus a threshold; the Karda comparator uses
+   three fixed keys and threshold 2 — not the same workload).
+   Bound: at most 2.9M CPU measured repeat-exclusive; 6.7M
+   WS_PRESENT centre is labeled cost, not saving.
+2. `kind-test-unwrap-pairs` (all five) — combined builtin spend
+   1,850,255 / 1,874,843 CPU per fixture; bound 1.9M/fixture
+   covers the component. Not 17 proven removable pairs; kind
+   fusion must keep the explicit Data-kind guard (no builtin
+   fault substitution).
+3. `adabasic-signatory-fixed` — speculative pending isolation:
+   intercept 12,324,753 is fitted, position-dependent, and
+   includes the post-walk continuation; no saving ceiling is
+   claimed until the fixed walk work is isolated. Constraints
+   kept: no limit, no early exit.
+
+Withdrawn/dropped, with arithmetic kept reproducible:
+`cardalog-dispatch-decode-once` (54,063,123 − 25,895,661 =
+28,167,462 reproduces, but the paths differ; ceiling and
+repeated-decode finding withdrawn); `karda-validator-decode-once`
+(corrected sites are unequal: 23.5M + 11.0M + 9.3M, not three
+equal passes; 27.6M ceiling withdrawn); `validity-fence-share`
+(cabol validity 15,069,823, half 7,534,911.5 reproduces, but no
+repeated range decode is in evidence; half-share ceiling dropped
+and not applied to CardaLog, whose claim validity bucket is its
+own 11,510,335); `hoist-forced-builtin` (6 × 141,992 = 851,952
+was display-selected calls on ten distinct args, not repeats;
+dropped after the full-trace remeasure).
 
 Out-of-bounds for every experiment (no exceptions): no removed
 check, no builtin fault in place of an explicit test, no dropped
 check of unread data; the five fixture matrices stay one.
+(The verbatim order-text repair lands in R5.)
 
 ## Open points
 
@@ -227,10 +267,18 @@ check of unread data; the five fixture matrices stay one.
   the compiler should emit the library in `sources` (or real
   fixture lines). Until then, line-4-class readings stay
   coordinate-ambiguous (flagged per scope, never silently merged).
-- AdaBasic's 47% span-less context root (`ctx_0`, 21.0M) has no
-  finer signal than the binding-name region; sub-root attribution
-  needs root-child spans or a rebuild.
+- O3 joins resolve via stem almost everywhere (optimizer
+  renames); exact-name joins are 0/113+ on locked O3 paths.
+  Sub-root attribution still needs root-child spans or a
+  rebuild: the `ctx_0` floors above are unresolved by
+  construction.
 - `fc07-karda-port` emits no source map (binding names only).
+- Argument identity for pair/list builtins is unresolved in the
+  trace (sizes null); identical-argument measurement is exact
+  only for value-carrying integer args. Finer instrumentation
+  (e.g. a value hash per call) would be needed to promote the
+  same-shape exclusives (1.9–3.6M per locked fixture) into
+  proven repeats.
 - Cold `dune build -j 1` exceeds the 25-min timeout on this host;
   its one surfaced error was the documented transient dune
   private-module alias flake (merge-untouched test file); the warm
