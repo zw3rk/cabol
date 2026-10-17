@@ -1112,6 +1112,26 @@ in the spawn helper (treat an exited child as confirmed, or let the child
 wait until the parent has checked its session), with a stage test in
 `test/secure_spawn/`. Not a failure of the evaluator or of a compiler.
 
+**RESOLVED 2026-10-17** (commit `f6595d78e`, lane `family/spawn-race`):
+`confirm_spawned_session` (`src/common/secure_os_stubs.c`) now retries the
+observation for a bounded time when `getsid`/`getpgid` answer ESRCH and the
+non-reaping `waitid` exit is not yet visible: up to 100 rounds spaced 1 ms
+apart (`CABOL_SPAWN_CONFIRM_ATTEMPTS`, `CABOL_SPAWN_CONFIRM_DELAY_NS`),
+re-querying session/group and `waitid(WEXITED|WNOHANG|WNOWAIT)` each round
+and succeeding as soon as either proof holds (live child with
+`getsid == pid` and `getpgid == pid`, or unreaped exited child of the
+successful `POSIX_SPAWN_SETSID` spawn). Definitive answers still fail fast,
+no blocking wait without a bound (~100 ms worst case), the kill-and-reap on
+failure is unchanged, and the failure record gains `attempts=N`. The
+security property holds: a child that could be alive in the parent's
+session is never accepted. Evidence: `test/secure_spawn/` stage suite 9/9
+(incl. a simulated ESRCH-then-late-exit success and the exhausted-bound
+failure record) plus a real-spawn test (2,000 immediate exits all
+confirmed and reaped with no zombie left, long-running child confirmed by
+its session); `driver-d2` (50 tests), `driver-d3` (27), karda
+`test_optflag_cli` (8) each pass 5/5 runs with two suites in parallel;
+C warning flags clean.
+
 ### DEBT-CABOL-ON-SIZE-ERROR-DROPPED: CABOL accepts ON SIZE ERROR and drops its body without a word
 
 Found 2026-10-14 in the survey of run-time checks for the check flags
