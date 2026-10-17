@@ -353,7 +353,21 @@ val with_datum_field_in_decoded :
 (** Decode the inline Spending datum once and project every field from the
     shared decoded pair: the {!guard_spending_datum_constr} checks run once
     and [body] receives a {!decoded_datum} for {!with_datum_field_in_decoded}
-    projections. Carries the S-02 Spending purpose gate. *)
+    projections. The explicit [Nothing] rejection the old per-field walks
+    each carried is retained once, shared across every projected field, next
+    to the [Just] test. Carries the S-02 Spending purpose gate.
+
+    Call this only when [body] projects at least one field; an empty
+    callback must use {!guard_spending_datum_constr} instead and keep the
+    legacy envelope-only behaviour.
+
+    Hygiene: the field-list binder is computed before [body] runs and
+    reserved with [bind_downstream_name]; every other binder is allocated
+    with [fresh] against the callback term, so an unintended capture fails
+    with the duplicate-name diagnostic. Evidence: [body]'s fragment is the
+    downstream, so the result retains outer evidence then callback evidence
+    (and likewise for generated names), preserving order, uniqueness and
+    ownership. *)
 val with_spending_datum_checked :
   scope:scope ->
   context_var:string ->
@@ -369,7 +383,15 @@ val with_spending_datum_checked :
     field from the shared decoded pair through
     {!with_datum_field_in_decoded}. [arity] feeds only the bounds check
     there; pass one more than the highest projected index. Carries the S-02
-    Spending purpose gate. *)
+    Spending purpose gate.
+
+    Hygiene: the field-list binder is computed before [body] runs and
+    reserved with [bind_downstream_name]; every other binder is allocated
+    with [fresh] against the callback term, so an unintended capture fails
+    with the duplicate-name diagnostic. Evidence: [body]'s fragment is the
+    downstream, so the result retains outer evidence then callback evidence
+    (and likewise for generated names), preserving order, uniqueness and
+    ownership. *)
 val with_spending_datum_unchecked :
   scope:scope ->
   context_var:string ->

@@ -2883,8 +2883,25 @@ let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
     datum, a wrong datum tag, or a short/long datum field list rejects with
     [reject] — and the per-field element decodes stay in
     {!with_datum_field_in_decoded}. Nothing is added or removed; the only
-    change is that the shared prefix is emitted once. Like the guard, the
-    resulting fragment carries the S-02 Spending purpose gate. *)
+    change is that the shared prefix is emitted once. The explicit
+    [Nothing] rejection the old per-field walks each carried is retained
+    once here, shared across every projected field, next to the [Just] test.
+    Like the guard, the resulting fragment carries the S-02 Spending purpose
+    gate.
+
+    Call this only when [body] projects at least one field: the retained
+    [Nothing] predicate belongs to projecting paths, so an empty callback
+    must use {!guard_spending_datum_constr} instead and keep the legacy
+    envelope-only behaviour.
+
+    Hygiene: the field-list binder is computed before [body] runs and
+    reserved with [bind_downstream_name]; every other binder (outer
+    temporaries and exact-list validator names alike) is allocated with
+    [fresh] against the callback term, so an unintended capture fails with
+    the duplicate-name diagnostic. Evidence: [body]'s fragment is the
+    downstream, so [finish] retains outer evidence then callback evidence
+    (and likewise for generated names), preserving order, uniqueness and
+    ownership. *)
 let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
     ~site ~reject ~body =
   let* () = validate_scope scope in
@@ -2900,58 +2917,19 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
       (Printf.sprintf "datum constructor arity must not be negative, got %d"
          constr_arity)
   else
-    let dummy =
-      { scope;
-        body = Cps_builder.halt (span site) (Cps_builder.unit (span site));
-        evidence = []; generated_names = []; owner = None;
-        spending_guard = None; decoded_context = None }
+    (* The field-list binder the callback's projections refer to, computed
+       before [body] runs: [body] needs the name to build its fragment, and
+       the builder below needs that fragment before it can reserve any name.
+       Every other binder is allocated after [body] returns, against the
+       callback term, so a callback leaf that happens to use an outer
+       temporary name fails with the normal duplicate-name diagnostic
+       instead of being captured. *)
+    let raw_fields =
+      binder_name ~scope ~site ~role:"datum_scope_datum_fields" ~index:0
     in
-    (* Allocate every shared-walk binder before invoking [body]. The callback
-       builds [with_datum_field_in_decoded] projections that refer to
-       [datum_fields], while the outer builder still detects any
-       generated-name collision. *)
-    let* b = builder ~scope ~context_var ~success:dummy [ site ] in
-    let sp = span site in
-    let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
-    let* sc_uc_k = n "ctx_uc_k" in
-    let* sc_pair = n "ctx_pair" in
-    let* sc_snd_k = n "ctx_snd_k" in
-    let* sc_fields = n "ctx_fields" in
-    let* si_tail1_k = n "si_tail1_k" in
-    let* si_tail1 = n "si_tail1" in
-    let* si_tail2_k = n "si_tail2_k" in
-    let* si_tail2 = n "si_tail2" in
-    let* si_k = n "si_k" in
-    let* si = n "si" in
-    let* si_uc_k = n "si_uc_k" in
-    let* si_pair = n "si_pair" in
-    let* si_snd_k = n "si_snd_k" in
-    let* si_fields = n "si_fields" in
-    let* maybe_tail_k = n "maybe_tail_k" in
-    let* maybe_tail = n "maybe_tail" in
-    let* maybe_k = n "maybe_k" in
-    let* maybe_datum = n "maybe" in
-    let* maybe_uc_k = n "maybe_uc_k" in
-    let* maybe_pair = n "maybe_pair" in
-    let* maybe_tag_k = n "maybe_tag_k" in
-    let* maybe_tag = n "maybe_tag" in
-    let* maybe_tag_eq_k = n "maybe_tag_eq_k" in
-    let* maybe_tag_eq = n "maybe_tag_eq" in
-    let* maybe_snd_k = n "maybe_snd_k" in
-    let* maybe_fields = n "maybe_fields" in
-    let* datum_k = n "datum_k" in
-    let* datum = n "datum" in
-    let* datum_uc_k = n "datum_uc_k" in
-    let* datum_pair = n "datum_pair" in
-    let* datum_tag_k = n "datum_tag_k" in
-    let* datum_tag = n "datum_tag" in
-    let* datum_tag_eq_k = n "datum_tag_eq_k" in
-    let* datum_tag_eq = n "datum_tag_eq" in
-    let* datum_snd_k = n "datum_snd_k" in
-    let* datum_fields = n "datum_fields" in
     let owner = ref () in
     let datum_scope =
-      { owner; scope; context_var; raw_fields = datum_fields; constr_arity }
+      { owner; scope; context_var; raw_fields; constr_arity }
     in
     let* callback = body datum_scope in
     let* () = accept_callback ~owner callback in
@@ -2960,18 +2938,70 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
     if callback.scope.stable_name <> scope.stable_name then
       scope_mismatch scope callback.scope
     else
-      let callback_collision =
-        List.find_opt
-          (fun evidence -> Hashtbl.mem b.used evidence.name)
-          callback.evidence
+      (* The callback is the downstream: [finish] then retains its evidence
+         and generated names (outer entries first), and every [fresh] below
+         — outer temporaries and exact-list validator names alike — refuses
+         a name the callback term already uses. Only the deliberately
+         exposed [raw_fields] binding is reserved with
+         [bind_downstream_name]. *)
+      let* b =
+        builder ~expected_owner:(Some owner) ~scope ~context_var
+          ~success:callback [ site ]
       in
-      match callback_collision with
-      | Some evidence -> duplicate_name evidence.name
-      | None ->
-          let* exact_datum =
-            validate_exact_list b site ~label:"datum" ~from_var:datum_fields
-              ~expected:constr_arity ~reject ~body:callback.body
-          in
+      let sp = span site in
+      let* () =
+        let* bound =
+          bind_downstream_name b ~role:"datum_scope_datum_fields" ~index:0
+            site
+        in
+        if String.equal bound raw_fields then Ok ()
+        else
+          error ~code:"A4G-E-DATUM-BINDER"
+            "datum field-list binder name disagreed with the reserved name"
+      in
+      let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
+      let* sc_uc_k = n "ctx_uc_k" in
+      let* sc_pair = n "ctx_pair" in
+      let* sc_snd_k = n "ctx_snd_k" in
+      let* sc_fields = n "ctx_fields" in
+      let* si_tail1_k = n "si_tail1_k" in
+      let* si_tail1 = n "si_tail1" in
+      let* si_tail2_k = n "si_tail2_k" in
+      let* si_tail2 = n "si_tail2" in
+      let* si_k = n "si_k" in
+      let* si = n "si" in
+      let* si_uc_k = n "si_uc_k" in
+      let* si_pair = n "si_pair" in
+      let* si_snd_k = n "si_snd_k" in
+      let* si_fields = n "si_fields" in
+      let* maybe_tail_k = n "maybe_tail_k" in
+      let* maybe_tail = n "maybe_tail" in
+      let* maybe_k = n "maybe_k" in
+      let* maybe_datum = n "maybe" in
+      let* maybe_uc_k = n "maybe_uc_k" in
+      let* maybe_pair = n "maybe_pair" in
+      let* maybe_tag_k = n "maybe_tag_k" in
+      let* maybe_tag = n "maybe_tag" in
+      let* maybe_tag_eq_k = n "maybe_tag_eq_k" in
+      let* maybe_tag_eq = n "maybe_tag_eq" in
+      let* maybe_nothing_k = n "maybe_nothing_k" in
+      let* maybe_nothing = n "maybe_nothing" in
+      let* maybe_snd_k = n "maybe_snd_k" in
+      let* maybe_fields = n "maybe_fields" in
+      let* datum_k = n "datum_k" in
+      let* datum = n "datum" in
+      let* datum_uc_k = n "datum_uc_k" in
+      let* datum_pair = n "datum_pair" in
+      let* datum_tag_k = n "datum_tag_k" in
+      let* datum_tag = n "datum_tag" in
+      let* datum_tag_eq_k = n "datum_tag_eq_k" in
+      let* datum_tag_eq = n "datum_tag_eq" in
+      let* datum_snd_k = n "datum_snd_k" in
+      let datum_fields = raw_fields in
+      let* exact_datum =
+        validate_exact_list b site ~label:"datum" ~from_var:datum_fields
+          ~expected:constr_arity ~reject ~body:callback.body
+      in
           let datum_shape =
             Cps_builder.letcont sp datum_tag_k [ datum_tag ]
               (Cps_builder.letcont sp datum_tag_eq_k [ datum_tag_eq ]
@@ -2995,14 +3025,23 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
             validate_exact_list b site ~label:"maybe_datum"
               ~from_var:maybe_fields ~expected:1 ~reject ~body:decode_datum
           in
+          (* The old per-field walks each rejected an explicit [Nothing]
+             datum; the shared wrapper retains that predicate once, shared
+             across every projected field, next to the [Just] test above. *)
           let maybe_shape =
             Cps_builder.letcont sp maybe_tag_k [ maybe_tag ]
               (Cps_builder.letcont sp maybe_tag_eq_k [ maybe_tag_eq ]
                  (Cps_builder.if_ sp (v sp maybe_tag_eq)
-                    (Cps_builder.letcont sp maybe_snd_k [ maybe_fields ]
-                       exact_just
-                       (Cps_builder.prim sp C.PSndPair [ v sp maybe_pair ]
-                          maybe_snd_k))
+                    (Cps_builder.letcont sp maybe_nothing_k [ maybe_nothing ]
+                       (Cps_builder.if_ sp (v sp maybe_nothing)
+                          (Cps_builder.error sp reject)
+                          (Cps_builder.letcont sp maybe_snd_k [ maybe_fields ]
+                             exact_just
+                             (Cps_builder.prim sp C.PSndPair
+                                [ v sp maybe_pair ] maybe_snd_k)))
+                       (Cps_builder.prim sp C.PEq
+                          [ v sp maybe_tag; i sp P.Maybe.nothing_tag ]
+                          maybe_nothing_k))
                     (Cps_builder.error sp reject))
                  (Cps_builder.prim sp C.PEq
                     [ v sp maybe_tag; i sp P.Maybe.just_tag ]
@@ -3062,7 +3101,15 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
     [arity] feeds only the {!decoded_datum} bounds check in
     {!with_datum_field_in_decoded}; pass one more than the highest projected
     index (for instance the declared field count). Like {!with_datum_field},
-    the resulting fragment carries the S-02 Spending purpose gate. *)
+    the resulting fragment carries the S-02 Spending purpose gate.
+
+    Hygiene: the field-list binder is computed before [body] runs and
+    reserved with [bind_downstream_name]; every other binder is allocated
+    with [fresh] against the callback term, so an unintended capture fails
+    with the duplicate-name diagnostic. Evidence: [body]'s fragment is the
+    downstream, so [finish] retains outer evidence then callback evidence
+    (and likewise for generated names), preserving order, uniqueness and
+    ownership. *)
 let with_spending_datum_unchecked ~scope ~context_var ~arity ~site ~reject
     ~body =
   let* () = validate_scope scope in
@@ -3074,54 +3121,19 @@ let with_spending_datum_unchecked ~scope ~context_var ~arity ~site ~reject
       (Printf.sprintf "datum constructor arity must not be negative, got %d"
          arity)
   else
-    let dummy =
-      { scope;
-        body = Cps_builder.halt (span site) (Cps_builder.unit (span site));
-        evidence = []; generated_names = []; owner = None;
-        spending_guard = None; decoded_context = None }
+    (* The field-list binder the callback's projections refer to, computed
+       before [body] runs: [body] needs the name to build its fragment, and
+       the builder below needs that fragment before it can reserve any name.
+       Every other binder is allocated after [body] returns, against the
+       callback term, so a callback leaf that happens to use an outer
+       temporary name fails with the normal duplicate-name diagnostic
+       instead of being captured. *)
+    let raw_fields =
+      binder_name ~scope ~site ~role:"datum_scope_datum_fields" ~index:0
     in
-    (* As in {!with_spending_datum_checked}, every shared-walk binder is
-       allocated before [body] runs so the callback's projections can refer
-       to [datum_fields] while collisions stay loud. *)
-    let* b = builder ~scope ~context_var ~success:dummy [ site ] in
-    let sp = span site in
-    let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
-    let* uc_k = n "ctx_uc_k" in
-    let* pair = n "ctx_pair" in
-    let* snd_k = n "ctx_snd_k" in
-    let* fields = n "ctx_fields" in
-    let* s1_k = n "si_tail1_k" in
-    let* s1 = n "si_tail1" in
-    let* s2_k = n "si_tail2_k" in
-    let* s2 = n "si_tail2" in
-    let* si_k = n "si_k" in
-    let* si = n "si" in
-    let* si_uc_k = n "si_uc_k" in
-    let* si_pair = n "si_pair" in
-    let* si_snd_k = n "si_snd_k" in
-    let* si_fields = n "si_fields" in
-    let* mb_tail_k = n "maybe_tail_k" in
-    let* mb_tail = n "maybe_tail" in
-    let* mb_k = n "maybe_k" in
-    let* maybe_datum = n "maybe" in
-    let* mb_uc_k = n "maybe_uc_k" in
-    let* mb_pair = n "maybe_pair" in
-    let* mb_snd_k = n "maybe_snd_k" in
-    let* mb_fields = n "maybe_fields" in
-    let* mb_tag_k = n "maybe_tag_k" in
-    let* mb_tag = n "maybe_tag" in
-    let* mb_nothing_k = n "maybe_is_nothing_k" in
-    let* mb_nothing = n "maybe_is_nothing" in
-    let* datum_k = n "datum_k" in
-    let* datum = n "datum" in
-    let* d_uc_k = n "datum_uc_k" in
-    let* d_pair = n "datum_pair" in
-    let* d_snd_k = n "datum_snd_k" in
-    let* d_fields = n "datum_fields" in
     let owner = ref () in
     let datum_scope =
-      { owner; scope; context_var; raw_fields = d_fields;
-        constr_arity = arity }
+      { owner; scope; context_var; raw_fields; constr_arity = arity }
     in
     let* callback = body datum_scope in
     let* () = accept_callback ~owner callback in
@@ -3130,15 +3142,60 @@ let with_spending_datum_unchecked ~scope ~context_var ~arity ~site ~reject
     if callback.scope.stable_name <> scope.stable_name then
       scope_mismatch scope callback.scope
     else
-      let callback_collision =
-        List.find_opt
-          (fun evidence -> Hashtbl.mem b.used evidence.name)
-          callback.evidence
+      (* The callback is the downstream: [finish] then retains its evidence
+         and generated names (outer entries first), and every [fresh] below
+         refuses a name the callback term already uses. Only the
+         deliberately exposed [raw_fields] binding is reserved with
+         [bind_downstream_name]. *)
+      let* b =
+        builder ~expected_owner:(Some owner) ~scope ~context_var
+          ~success:callback [ site ]
       in
-      match callback_collision with
-      | Some evidence -> duplicate_name evidence.name
-      | None ->
-          let project =
+      let sp = span site in
+      let* () =
+        let* bound =
+          bind_downstream_name b ~role:"datum_scope_datum_fields" ~index:0
+            site
+        in
+        if String.equal bound raw_fields then Ok ()
+        else
+          error ~code:"A4G-E-DATUM-BINDER"
+            "datum field-list binder name disagreed with the reserved name"
+      in
+      let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
+      let* uc_k = n "ctx_uc_k" in
+      let* pair = n "ctx_pair" in
+      let* snd_k = n "ctx_snd_k" in
+      let* fields = n "ctx_fields" in
+      let* s1_k = n "si_tail1_k" in
+      let* s1 = n "si_tail1" in
+      let* s2_k = n "si_tail2_k" in
+      let* s2 = n "si_tail2" in
+      let* si_k = n "si_k" in
+      let* si = n "si" in
+      let* si_uc_k = n "si_uc_k" in
+      let* si_pair = n "si_pair" in
+      let* si_snd_k = n "si_snd_k" in
+      let* si_fields = n "si_fields" in
+      let* mb_tail_k = n "maybe_tail_k" in
+      let* mb_tail = n "maybe_tail" in
+      let* mb_k = n "maybe_k" in
+      let* maybe_datum = n "maybe" in
+      let* mb_uc_k = n "maybe_uc_k" in
+      let* mb_pair = n "maybe_pair" in
+      let* mb_snd_k = n "maybe_snd_k" in
+      let* mb_fields = n "maybe_fields" in
+      let* mb_tag_k = n "maybe_tag_k" in
+      let* mb_tag = n "maybe_tag" in
+      let* mb_nothing_k = n "maybe_is_nothing_k" in
+      let* mb_nothing = n "maybe_is_nothing" in
+      let* datum_k = n "datum_k" in
+      let* datum = n "datum" in
+      let* d_uc_k = n "datum_uc_k" in
+      let* d_pair = n "datum_pair" in
+      let* d_snd_k = n "datum_snd_k" in
+      let d_fields = raw_fields in
+      let project =
             Cps_builder.letcont sp s1_k [ s1 ]
               (Cps_builder.letcont sp s2_k [ s2 ]
                  (Cps_builder.letcont sp si_k [ si ]

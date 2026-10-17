@@ -446,12 +446,23 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
      body Syntax error is reported before any backend datum error. *)
   let* inner = body binders in
   let arity = List.length record.fields in
-  fragment_result record.span
-    (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
-       ~constr_tag:0 ~constr_arity:arity
-       ~site:(fragment_site "datum-constr" record.span)
-       ~reject:"AdaBasic CONTEXT datum constructor shape mismatch"
-       ~body:(fun datum -> bind_fields datum inner specs))
+  let constr_site = fragment_site "datum-constr" record.span in
+  let constr_reject = "AdaBasic CONTEXT datum constructor shape mismatch" in
+  match specs with
+  | [] ->
+      (* No projected field: keep the legacy envelope-only guard, exactly
+         as the old walk left it — the retained [Nothing] predicate in the
+         shared wrapper below belongs to projecting paths only. *)
+      fragment_result record.span
+        (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
+           ~constr_tag:0 ~constr_arity:arity ~site:constr_site
+           ~reject:constr_reject ~success:inner)
+  | _ :: _ ->
+      fragment_result record.span
+        (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
+           ~constr_tag:0 ~constr_arity:arity ~site:constr_site
+           ~reject:constr_reject
+           ~body:(fun datum -> bind_fields datum inner specs))
 
 (* R4-P1 lane A (ABA-35): one decode step per declared script parameter.
    The program's leading binder holds the sidecar's raw Plutus Data
