@@ -256,6 +256,46 @@ class KeepRuleTest(unittest.TestCase):
         self.assertEqual(verdict["decision"], "discard")
         self.assertEqual(verdict["reason"], "no improvement")
 
+    def test_one_program_two_percent_keeps(self) -> None:
+        # Ruling 29: a single-program win keeps although its language
+        # total moves by far less than 0.5 %.
+        base = [fee_row("a", "adabasic", "ctx", "1000"),
+                fee_row("b", "adabasic", "ctx", "100000")]
+        changed = [fee_row("a", "adabasic", "ctx", "980"),
+                   fee_row("b", "adabasic", "ctx", "100000")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "keep")
+        self.assertEqual(verdict["reason"],
+                         "program fee improved by at least 2% for a/ctx")
+
+    def test_one_program_below_two_percent_discards(self) -> None:
+        base = [fee_row("a", "adabasic", "ctx", "1000"),
+                fee_row("b", "adabasic", "ctx", "100000")]
+        changed = [fee_row("a", "adabasic", "ctx", "981"),
+                   fee_row("b", "adabasic", "ctx", "100000")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertEqual(verdict["reason"], "no improvement")
+
+    def test_one_program_win_with_another_program_worse_discards(self) -> None:
+        base = [fee_row("a", "adabasic", "ctx", "1000"),
+                fee_row("b", "adabasic", "ctx", "100000")]
+        changed = [fee_row("a", "adabasic", "ctx", "900"),
+                   fee_row("b", "adabasic", "ctx", "100001")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "discard")
+        self.assertIn("fee rose for b/ctx", verdict["reason"])
+
+    def test_language_and_program_wins_are_both_named(self) -> None:
+        base = [fee_row("a", "cabol", "ctx", "1000")]
+        changed = [fee_row("a", "cabol", "ctx", "900")]
+        verdict = decide_keep(base, changed)
+        self.assertEqual(verdict["decision"], "keep")
+        self.assertEqual(
+            verdict["reason"],
+            "fee improved for cabol; program fee improved by at least 2% for a/ctx",
+        )
+
     def test_unchanged_scores_discard(self) -> None:
         rows = [fee_row("a", "cabol", "ctx", "1000")]
         verdict = decide_keep(rows, [dict(row) for row in rows])

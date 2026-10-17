@@ -471,6 +471,14 @@ Asked after the first loop run kept and reviewed its first experiments:
     -6.35%). Reviewers check presence; they never have to prove that one
     test implies another.
 
+29. **A single-program win also keeps.** The loop keeps a change when no
+    program's fee rises and either one language total falls by at least
+    0.5 % or one program (a case in one context) falls by at least 2 %.
+    Example: adabasic-vesting-redescent took locked-fc01-adabasic from
+    44.7M to 42.4M CPU (-5.3%) but moved the AdaBasic total by only
+    -0.29 %, so run 1 discarded it; under this rule it is kept and goes
+    through the same dropped-check review.
+
 What the reviews found in run 1 (reviewer gpt-6.1-sol through the codex
 CLI): the loop's guard (no verdict flip on the stored matrices) does not
 catch a removed predicate, a changed rejection kind, or a decode moved onto
