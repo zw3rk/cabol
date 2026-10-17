@@ -7,12 +7,9 @@ list ``spine``/``tail`` numbers) and reconstructs:
 
 - list walks: chains of ``tailList``/``headList``/``nullList``/
   ``chooseList`` calls linked by spine/tail identity, segmented into
-  walks that advance down one tail chain;
-- repeated walks: ``(spine, op-class)`` visits already reached by an
-  earlier walk, costed exactly (the walk builtins plus the
-  ``ifThenElse`` that immediately follows a repeated emptiness test in
-  the same scope), plus the force/apply steps of scopes whose walk
-  visits are all repeats;
+  single descents that advance down one tail chain;
+- repeated walks: repeated operations on identified chains, costed
+  exactly (walk builtins only);
 - repeated decodes: ``unConstrData`` calls on the same Data object
   beyond the first, plus ``fstPair``/``sndPair`` re-projections of
   same-valued pairs beyond the first call per (builtin, pair-hash).
@@ -22,19 +19,39 @@ Op classes: ``empty`` (``nullList``/``chooseList``), ``head``
 ``tailList`` on one spine is one position visit (test, then advance),
 not a repeat.
 
-A call is a repeat visit only when its walk reached it over ground an
-earlier walk already covered: every spine on the current walk's path
-to (and including) this call's spine was already visited before this
-walk started, AND the same ``(spine, op-class)`` was already computed
-(either walk). A fresh chain's terminal emptiness test is therefore
-first-visit work even though the shared empty spine was seen before:
-no earlier walk traversed this walk's prefix. Conversely a lone
-re-check or re-read on a fully explored chain is a repeat.
+Identity rules (round-1 review corrections):
 
-CEK steps aggregate per scope in the trace, so per-call step costs are
-not exact: scopes whose walk visits are all repeats contribute their
-force/apply steps exactly at scope granularity; every other scope's
-steps are reported as context and stay out of the bound.
+- A nonempty spine id identifies physical list cells (``mkCons`` and
+  ``unConstrData`` allocate fresh spines; separately built equal lists
+  carry distinct spine ids). The same ``(spine, op-class)`` on a
+  nonempty spine is the same operation again, no matter which prefix
+  the current descent started from: repeated operations on a shared
+  nonempty suffix reached through a new prefix count.
+- The terminal empty spine is one global object shared by every empty
+  list, so it establishes no identity by itself. A terminal emptiness
+  test is an exact repeat only when the same wrapper (constant object
+  id) was emptiness-tested before: a genuine re-check of one
+  identified object. A terminal test over fresh descent ground with a
+  fresh wrapper is a first visit (distinct empty lists stay distinct).
+  A terminal test with a fresh wrapper reached by descending already
+  explored chain ground cannot be resolved from this trace (fresh tail
+  wrappers are allocated per descent, so a re-descent terminal and an
+  unrelated fresh empty are indistinguishable): it is reported as an
+  ``ambiguous`` terminal observation and stays out of exact costs.
+- Branches and CEK scope steps carry no value-dependence information
+  in the trace (an adjacent ``ifThenElse`` may consume an unrelated
+  constant; a repeat-only scope may still run unrelated
+  force/apply work), so they never enter exact costs. An
+  ``ifThenElse`` immediately following an emptiness test in the same
+  scope, and the force/apply steps of scopes containing repeat visits,
+  are reported separately as labelled context/upper-bound observations.
+- A walk is one descent: it continues only on the same spine (test
+  then advance/read at one position, including the intended head read
+  after an advance) or on the tail of its tip. A rewind to an earlier
+  path spine or a restart from another chain opens a new descent.
+- A walk's depth is its number of tail advances (tail operations in
+  this descent), i.e. the prefix depth reached, not an accumulation
+  across descents.
 
 Distinct lists are head spines (spines no other spine points to as its
 tail); the shared empty terminal never merges chains. Each walk counts
@@ -127,18 +144,35 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
 
     walks: list[dict] = []
     cur: dict | None = None
-    visited: set[int] = set()
-    touched: set[tuple[str, int]] = set()
+    # (op-class, spine-id) computed on nonempty spines: spine identity
+    # is object identity, so these operations are established repeats
+    # wherever they reappear, including through a new prefix.
+    seen_op: set[tuple[str, int]] = set()
+    # Wrapper (constant object) ids emptiness-tested on the terminal
+    # spine: the only exact terminal-identity signal in the trace.
+    seen_empty_wrap: set[int] = set()
+    # Nonempty spine ids visited by closed walks, for terminal
+    # provenance (whether a fresh-wrapper terminal was reached over
+    # already explored chain ground).
+    seen_spines: set[int] = set()
 
     def close_walk() -> None:
         nonlocal cur
         if cur is None:
             return
-        visited.update(cur["path"])
-        touched.update(cur["local"])
+        seen_op.update(cur["local"])
+        seen_empty_wrap.update(cur["local_empty_wrap"])
+        seen_spines.update(
+            sid for (_cls, sid) in cur["local"]
+        )
         walks.append(cur)
         cur = None
 
+    # Non-repeat terminal emptiness tests, labelled: "first-visit"
+    # (distinct object over fresh ground) or "ambiguous" (fresh wrapper
+    # reached over explored chain ground: the trace cannot establish
+    # whether it re-checks the chain terminal or a distinct empty).
+    terminal_context: list[dict] = []
     indexed_repeat: set[int] = set()
     for index, call in enumerate(calls):
         name = call["name"]
@@ -149,12 +183,16 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
             continue
         sid = spine["id"]
         cls = op_class(name)
+        terminal = spine.get("tail") is None
+        wid = (call.get("ident") or [{}])[0].get("id")
+        # One descent: same spine (test then advance/read at one
+        # position) or the tail of the tip. A rewind to an earlier
+        # path spine, or a jump to another chain, opens a new descent.
         continues = (
             cur is not None
             and (
                 sid == cur["tip"]
                 or sid == tail_of.get(cur["tip"])
-                or sid in cur["path"]
             )
         )
         if not continues:
@@ -164,10 +202,10 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
                 "stack": list(call.get("scope") or ["<top>"]),
                 "tip": sid,
                 "start": sid,
-                "base_visited": set(visited),
-                "base_touched": set(touched),
+                "base_seen_spines": set(seen_spines),
                 "path": [],
                 "local": set(),
+                "local_empty_wrap": set(),
                 "calls": [],
                 "tails": 0,
             }
@@ -178,24 +216,53 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
             cur["tails"] += 1
         if sid not in cur["path"]:
             cur["path"].append(sid)
-        on_old_ground = all(s in cur["base_visited"] for s in cur["path"])
-        repeat = (cls, sid) in cur["local"] or (
-            on_old_ground and (cls, sid) in cur["base_touched"]
-        )
-        cur["local"].add((cls, sid))
         cur["calls"].append(index)
-        if repeat:
-            indexed_repeat.add(index)
+        if terminal:
+            if (
+                wid is not None
+                and (wid in cur["local_empty_wrap"]
+                     or wid in seen_empty_wrap)
+            ):
+                indexed_repeat.add(index)
+            else:
+                prefix = [s for s in cur["path"] if s != sid]
+                status = (
+                    "ambiguous"
+                    if any(s in cur["base_seen_spines"] for s in prefix)
+                    else "first-visit"
+                )
+                cpu, mem = call_cost(model, call)
+                terminal_context.append(
+                    {
+                        "index": index,
+                        "name": name,
+                        "scope": (call.get("scope") or ["<top>"])[0],
+                        "spine": sid,
+                        "wrapper": wid,
+                        "status": status,
+                        "cpu": cpu,
+                        "mem": mem,
+                    }
+                )
+            if wid is not None:
+                cur["local_empty_wrap"].add(wid)
+        else:
+            if (cls, sid) in cur["local"] or (cls, sid) in seen_op:
+                indexed_repeat.add(index)
+            cur["local"].add((cls, sid))
     close_walk()
 
     for walk in walks:
         walk["positions"] = list(walk["path"])
+        # Depth is the prefix depth reached by this descent: its
+        # number of tail advances, not an accumulation across descents.
+        walk["depth"] = walk["tails"]
         walk["repeat"] = sorted(index for index in walk["calls"]
                                 if index in indexed_repeat)
         del walk["path"]
         del walk["local"]
-        del walk["base_visited"]
-        del walk["base_touched"]
+        del walk["local_empty_wrap"]
+        del walk["base_seen_spines"]
         region, decider = regions.resolve_scope(walk["stack"])
         walk["region"] = region
         walk["decider"] = decider
@@ -203,9 +270,12 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
         walk["spans"] = spans
         walk["span_via"] = via
 
-    # Paired branch: an ifThenElse immediately following a repeated
-    # emptiness test in the same scope branches on a re-walked position.
-    branch_repeat: set[int] = set()
+    # Branch context only: an ifThenElse immediately following an
+    # emptiness test in the same scope may or may not consume that
+    # test's result (adjacency is not dependence), so it never enters
+    # exact costs. It is reported with whether the preceding test was
+    # an exact repeat, for upper-bound reading.
+    branch_context: list[dict] = []
     for index, call in enumerate(calls):
         if call["name"] != "ifThenElse" or index == 0:
             continue
@@ -213,14 +283,24 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
         if (
             prev["name"] in EMPTY_TESTS
             and prev.get("scope") == call.get("scope")
-            and index - 1 in indexed_repeat
         ):
-            branch_repeat.add(index)
+            cpu, mem = call_cost(model, call)
+            branch_context.append(
+                {
+                    "index": index,
+                    "scope": (call.get("scope") or ["<top>"])[0],
+                    "cpu": cpu,
+                    "mem": mem,
+                    "test_index": index - 1,
+                    "test_repeat": (index - 1) in indexed_repeat,
+                }
+            )
 
+    # Exact repeat cost: repeated walk builtins only.
     repeat_walk_cpu = 0
     repeat_walk_mem = 0
     repeat_calls: list[dict] = []
-    for index in sorted(indexed_repeat | branch_repeat):
+    for index in sorted(indexed_repeat):
         call = calls[index]
         cpu, mem = call_cost(model, call)
         repeat_walk_cpu += cpu
@@ -231,18 +311,18 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
                 "index": index,
                 "name": call["name"],
                 "scope": (call.get("scope") or ["<top>"])[0],
-                "kind": ("branch-repeat"
-                         if index in branch_repeat and index not in indexed_repeat
-                         else "walk-repeat"),
+                "kind": "walk-repeat",
                 "spine": spine["id"] if spine else None,
                 "cpu": cpu,
                 "mem": mem,
             }
         )
 
-    # Scope-step context: visits per scope; force/apply steps of scopes
-    # whose walk visits are all repeats belong to re-walks exactly at
-    # scope granularity.
+    # Scope-step context only: CEK steps aggregate per scope and a
+    # scope with only repeated walk visits may still run unrelated
+    # force/apply work, so no scope steps enter exact costs. Scopes
+    # containing repeat visits report their force/apply steps as an
+    # upper-bound observation.
     scope_visits: dict[str, dict] = {}
     for index, call in enumerate(calls):
         if call["name"] not in WALK_BUILTINS or spine_of(call) is None:
@@ -266,25 +346,23 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
             cpu_total += cpu * count
             mem_total += mem * count
         visits = scope_visits.get(scope, {"visits": 0, "repeats": 0})
-        attributable = (
-            visits["visits"] > 0 and visits["repeats"] == visits["visits"]
-        )
-        fa_cpu = 0
-        fa_mem = 0
-        if attributable:
+        has_repeats = visits["repeats"] > 0
+        context_cpu = 0
+        context_mem = 0
+        if has_repeats:
             for kind in ("force", "apply"):
                 if kind in detail:
-                    fa_cpu += detail[kind]["cpu"]
-                    fa_mem += detail[kind]["mem"]
-            repeat_scope_step_cpu += fa_cpu
-            repeat_scope_step_mem += fa_mem
+                    context_cpu += detail[kind]["cpu"]
+                    context_mem += detail[kind]["mem"]
         scope_steps[scope] = {
             "steps": detail,
             "visits": visits["visits"],
             "repeats": visits["repeats"],
-            "repeat_scope": attributable,
-            "repeat_force_apply_cpu": fa_cpu,
-            "repeat_force_apply_mem": fa_mem,
+            "repeat_scope": False,
+            "repeat_force_apply_cpu": 0,
+            "repeat_force_apply_mem": 0,
+            "context_force_apply_cpu": context_cpu,
+            "context_force_apply_mem": context_mem,
         }
 
     # Record decodes: unConstrData grouped by scrutinee object id.
@@ -438,6 +516,8 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
         "repeat_scope_step_cpu": repeat_scope_step_cpu,
         "repeat_scope_step_mem": repeat_scope_step_mem,
         "repeat_calls": repeat_calls,
+        "terminal_context": terminal_context,
+        "branch_context": branch_context,
         "n_repeated_decodes": sum(d["n_decodes"] - 1 for d in decodes),
         "decode_repeat_cpu": decode_repeat_cpu,
         "decode_repeat_mem": decode_repeat_mem,
@@ -470,7 +550,7 @@ def render_table(analysis: dict) -> str:
     lines = []
     lines.append(
         "outcome=%s walks=%d lists=%d repeat_walk cpu=%d mem=%d "
-        "(+repeat-scope force/apply cpu=%d mem=%d) "
+        "(context: terminal=%d ambiguous=%d branch=%d scope-fa=%d) "
         "decode_repeat cpu=%d mem=%d reproject cpu=%d mem=%d"
         % (
             analysis["outcome"],
@@ -478,8 +558,13 @@ def render_table(analysis: dict) -> str:
             analysis["n_lists"],
             analysis["repeat_walk_cpu"],
             analysis["repeat_walk_mem"],
-            analysis["repeat_scope_step_cpu"],
-            analysis["repeat_scope_step_mem"],
+            sum(t["cpu"] for t in analysis["terminal_context"]
+                if t["status"] == "first-visit"),
+            sum(t["cpu"] for t in analysis["terminal_context"]
+                if t["status"] == "ambiguous"),
+            sum(b["cpu"] for b in analysis["branch_context"]),
+            sum(s["context_force_apply_cpu"]
+                for s in analysis["scope_steps"].values()),
             analysis["decode_repeat_cpu"],
             analysis["decode_repeat_mem"],
             analysis["reproject_cpu"],

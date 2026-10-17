@@ -210,7 +210,12 @@ class WalkReconstructionTest(unittest.TestCase):
         cls.model = CostModel()
         cls.analyze = staticmethod(reuse.analyze_trace)
 
-    def test_redescent_with_branch_and_scope_steps(self) -> None:
+    def test_redescent_reports_branch_and_scope_as_context(self) -> None:
+        # Same shape as before: a re-descent null plus its paired
+        # branch in a repeat-only scope. The re-descent null is the
+        # only exact repeat; adjacency is not dependence and a
+        # repeat-only scope may still run unrelated steps, so the
+        # branch and the scope steps are context, never exact.
         calls = [
             wcall("nullList", "w", spine=10, tail=11),
             wcall("tailList", "w", spine=10, tail=11),
@@ -225,40 +230,160 @@ class WalkReconstructionTest(unittest.TestCase):
         }
         analysis = self.analyze(trace_of(calls, steps), self.model)
         self.assertEqual(analysis["n_walks"], 3)
-        # The re-descent null plus its paired branch, costed exactly.
-        self.assertEqual(analysis["repeat_walk_cpu"], 74433 + 76049)
-        self.assertEqual(analysis["repeat_walk_mem"], 32 + 1)
-        # Scope v holds only the repeat visit: its force/apply belong.
-        self.assertEqual(analysis["repeat_scope_step_cpu"], 3 * 16000)
-        self.assertEqual(analysis["repeat_scope_step_mem"], 3 * 100)
-        self.assertTrue(analysis["scope_steps"]["v"]["repeat_scope"])
-        self.assertFalse(analysis["scope_steps"]["w"]["repeat_scope"])
-        self.assertFalse(analysis["scope_steps"]["u"]["repeat_scope"])
+        self.assertEqual(analysis["repeat_walk_cpu"], 74433)
+        self.assertEqual(analysis["repeat_walk_mem"], 32)
         kinds = [c["kind"] for c in analysis["repeat_calls"]]
-        self.assertEqual(kinds, ["walk-repeat", "branch-repeat"])
+        self.assertEqual(kinds, ["walk-repeat"])
+        # No scope steps are exact anymore.
+        self.assertEqual(analysis["repeat_scope_step_cpu"], 0)
+        self.assertEqual(analysis["repeat_scope_step_mem"], 0)
+        for scope in ("w", "u", "v"):
+            self.assertFalse(analysis["scope_steps"][scope]["repeat_scope"])
+            self.assertEqual(
+                analysis["scope_steps"][scope]["repeat_force_apply_cpu"], 0
+            )
+        # Scope v holds the repeat visit: its force/apply stay visible
+        # as an upper-bound observation.
+        self.assertEqual(
+            analysis["scope_steps"]["v"]["context_force_apply_cpu"],
+            3 * 16000,
+        )
+        self.assertEqual(
+            analysis["scope_steps"]["v"]["context_force_apply_mem"], 3 * 100
+        )
+        self.assertEqual(
+            analysis["scope_steps"]["w"]["context_force_apply_cpu"], 0
+        )
+        # The adjacent branch is context with its test-repeat flag.
+        (branch,) = analysis["branch_context"]
+        self.assertEqual(branch["index"], 4)
+        self.assertEqual(branch["cpu"], 76049)
+        self.assertEqual(branch["test_index"], 3)
+        self.assertTrue(branch["test_repeat"])
 
     def test_fresh_chain_terminal_is_not_repeat(self) -> None:
-        # Two distinct chains sharing only the terminal empty spine 8:
-        # every visit breaks new ground, so nothing is a repeat.
+        # Two distinct chains sharing only the terminal empty spine 8,
+        # each tested through its own fresh wrapper: every visit
+        # breaks new ground, so nothing is a repeat.
         calls = [
-            wcall("nullList", "w", spine=10, tail=11),
-            wcall("tailList", "w", spine=10, tail=11),
-            wcall("nullList", "w", spine=11, tail=8),
-            wcall("tailList", "w", spine=11, tail=8),
-            wcall("nullList", "w", spine=8, tail=None),
-            wcall("nullList", "v", spine=20, tail=21),
-            wcall("tailList", "v", spine=20, tail=21),
-            wcall("nullList", "v", spine=21, tail=8),
-            wcall("tailList", "v", spine=21, tail=8),
-            wcall("nullList", "v", spine=8, tail=None),
+            wcall("nullList", "w", spine=10, tail=11, oid=1),
+            wcall("tailList", "w", spine=10, tail=11, oid=1),
+            wcall("nullList", "w", spine=11, tail=8, oid=2),
+            wcall("tailList", "w", spine=11, tail=8, oid=2),
+            wcall("nullList", "w", spine=8, tail=None, oid=3),
+            wcall("nullList", "v", spine=20, tail=21, oid=4),
+            wcall("tailList", "v", spine=20, tail=21, oid=4),
+            wcall("nullList", "v", spine=21, tail=8, oid=5),
+            wcall("tailList", "v", spine=21, tail=8, oid=5),
+            wcall("nullList", "v", spine=8, tail=None, oid=6),
         ]
         analysis = self.analyze(trace_of(calls), self.model)
         self.assertEqual(analysis["n_walks"], 2)
         self.assertEqual(analysis["repeat_walk_cpu"], 0)
         self.assertEqual(analysis["repeat_calls"], [])
         self.assertEqual(
+            sorted(
+                (t["index"], t["status"])
+                for t in analysis["terminal_context"]
+            ),
+            [(4, "first-visit"), (9, "first-visit")],
+        )
+        self.assertEqual(
             sorted(lst["head_spine"] for lst in analysis["lists"]),
             [10, 20],
+        )
+
+    def test_distinct_empty_wrappers_are_not_repeats(self) -> None:
+        # Two separately built empty lists: distinct wrapper ids
+        # sharing the global terminal spine. Neither check is a repeat.
+        calls = [
+            wcall("nullList", "a", spine=8, tail=None, oid=1),
+            wcall("nullList", "b", spine=8, tail=None, oid=2),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+        self.assertEqual(analysis["repeat_calls"], [])
+        self.assertEqual(
+            [t["status"] for t in analysis["terminal_context"]],
+            ["first-visit", "first-visit"],
+        )
+
+    def test_same_empty_object_recheck_is_repeat(self) -> None:
+        # Re-checking one identified empty object is a genuine repeat.
+        calls = [
+            wcall("nullList", "a", spine=8, tail=None, oid=1),
+            wcall("nullList", "b", spine=8, tail=None, oid=1),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["repeat_walk_cpu"], 74433)
+        self.assertEqual(
+            [c["index"] for c in analysis["repeat_calls"]], [1]
+        )
+        self.assertEqual(
+            [
+                (t["index"], t["status"])
+                for t in analysis["terminal_context"]
+            ],
+            [(0, "first-visit")],
+        )
+
+    def test_shared_nonempty_suffix_tail_is_repeat(self) -> None:
+        # tail(xs), tail(prefix) with prefix a fresh cons over xs,
+        # tail(back): the last tail re-runs the first on shared spine 7
+        # through a new prefix, and it counts.
+        calls = [
+            wcall("tailList", "s", spine=7, tail=5, oid=1),
+            wcall("tailList", "s", spine=9, tail=7, oid=2),
+            wcall("tailList", "s", spine=7, tail=5, oid=3),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["n_walks"], 2)
+        self.assertEqual(analysis["repeat_walk_cpu"], 81663)
+        self.assertEqual(
+            [c["index"] for c in analysis["repeat_calls"]], [2]
+        )
+
+    def test_rewind_starts_new_descent(self) -> None:
+        # Four tails, two descents of depth two on one three-element
+        # list: a rewind to the head opens the second descent instead
+        # of lengthening the first walk.
+        calls = [
+            wcall("tailList", "s", spine=7, tail=5, oid=1),
+            wcall("tailList", "s", spine=5, tail=3, oid=2),
+            wcall("tailList", "s", spine=7, tail=5, oid=3),
+            wcall("tailList", "s", spine=5, tail=3, oid=4),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["n_walks"], 2)
+        self.assertEqual(
+            [w["depth"] for w in analysis["walks"]], [2, 2]
+        )
+        self.assertEqual(
+            [w["tails"] for w in analysis["walks"]], [2, 2]
+        )
+        self.assertEqual(analysis["repeat_walk_cpu"], 2 * 81663)
+
+    def test_ambiguous_terminal_over_explored_ground(self) -> None:
+        # A fresh-wrapper terminal reached by descending already
+        # explored chain ground: the trace cannot establish provenance,
+        # so it is an excluded ambiguous observation, not exact.
+        calls = [
+            wcall("tailList", "s", spine=7, tail=5, oid=1),
+            wcall("nullList", "s", spine=5, tail=None, oid=2),
+            wcall("tailList", "t", spine=7, tail=5, oid=3),
+            wcall("nullList", "t", spine=5, tail=None, oid=4),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["repeat_walk_cpu"], 81663)
+        self.assertEqual(
+            [c["index"] for c in analysis["repeat_calls"]], [2]
+        )
+        self.assertEqual(
+            sorted(
+                (t["index"], t["status"])
+                for t in analysis["terminal_context"]
+            ),
+            [(1, "first-visit"), (3, "ambiguous")],
         )
 
     def test_repeated_decode_and_reprojection(self) -> None:
@@ -290,6 +415,102 @@ class WalkReconstructionTest(unittest.TestCase):
         self.assertEqual(analysis["n_walks"], 1)
         self.assertEqual(analysis["walks"][0]["tails"], 1)
         self.assertEqual(analysis["repeat_walk_cpu"], 0)
+
+
+# Hand-built probe programs from the round-1 review dossier, embedded
+# so the regressions run without the review scratch directory. Each
+# program takes an ignored ctx argument.
+PROBE_DISTINCT_EMPTY_LISTS = """(program 1.1.0 (lam ctx [(lam a [(lam b [(lam x [(lam y (con unit ())) [(force (builtin nullList)) b]]) [(force (builtin nullList)) a]]) (con (list integer) [])]) (con (list integer) [])]))"""
+
+PROBE_DISTINCT_EQUAL_NONEMPTY = """(program 1.1.0 (lam ctx [(lam a [(lam b [(lam x [(lam y (con unit ())) [(force (builtin tailList)) b]]) [(force (builtin tailList)) a]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
+
+PROBE_SHARED_NONEMPTY_SUFFIX = """(program 1.1.0 (lam ctx [(lam xs [(lam prefix [(lam one [(lam back [(lam again (con unit ())) [(force (builtin tailList)) back]]) [(force (builtin tailList)) prefix]]) [(force (builtin tailList)) xs]]) [[(force (builtin mkCons)) (con integer 9)] xs]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
+
+PROBE_UNRELATED_ADJACENT_BRANCH = """(program 1.1.0 (lam ctx [(lam xs [(lam one (force [[[(force (builtin ifThenElse)) [(lam unused (con bool True)) [(force (builtin nullList)) xs]]] (delay (con unit ()))] (delay (error))])) [(force (builtin nullList)) xs]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
+
+PROBE_UNRELATED_FORCE_0 = """(program 1.1.0 (lam ctx [(lam xs [(lam first [(lam answer (con unit ())) [[(builtin addInteger) (con integer 4)] [(lam ignored (con integer 5)) [(force (builtin tailList)) xs]]]]) [(force (builtin tailList)) xs]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
+
+PROBE_UNRELATED_FORCE_5 = """(program 1.1.0 (lam ctx [(lam xs [(lam first [(lam answer (con unit ())) [[(builtin addInteger) (force (delay (force (delay (force (delay (force (delay (force (delay (con integer 4)))))))))))] [(lam ignored (con integer 5)) [(force (builtin tailList)) xs]]]]) [(force (builtin tailList)) xs]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
+
+PROBE_TWO_DEPTH_TWO_WALKS = """(program 1.1.0 (lam ctx [(lam xs [(lam a1 [(lam a2 [(lam b1 [(lam b2 (con unit ())) [(force (builtin tailList)) b1]]) [(force (builtin tailList)) xs]]) [(force (builtin tailList)) a1]]) [(force (builtin tailList)) xs]]) [[(force (builtin mkCons)) (con integer 1)] [[(force (builtin mkCons)) (con integer 2)] [[(force (builtin mkCons)) (con integer 3)] (con (list integer) [])]]]]))"""
+
+
+@unittest.skipUnless(TRACER.exists(), "cost-trace binary not built")
+class ProbeRegressionTest(unittest.TestCase):
+    """Round-1 review counterexamples and positive controls, end to end.
+
+    Real tracer output through the corrected analyzer: unrelated
+    empty lists are distinct, shared-suffix operations count, branches
+    and scope steps stay context, and rewinds open new descents.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from cost.costmodel import CostModel  # noqa: E402
+        from cost import reuse  # noqa: E402
+
+        cls.model = CostModel()
+        cls.analyze = staticmethod(reuse.analyze_trace)
+
+    def analyze_prog(self, prog: str) -> dict:
+        return self.analyze(run_trace(prog), self.model)
+
+    def test_distinct_empty_lists_are_not_repeats(self) -> None:
+        analysis = self.analyze_prog(PROBE_DISTINCT_EMPTY_LISTS)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+        self.assertEqual(analysis["repeat_calls"], [])
+        self.assertEqual(
+            [t["status"] for t in analysis["terminal_context"]],
+            ["first-visit", "first-visit"],
+        )
+
+    def test_distinct_equal_nonempty_are_not_repeats(self) -> None:
+        analysis = self.analyze_prog(PROBE_DISTINCT_EQUAL_NONEMPTY)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+        self.assertEqual(analysis["repeat_calls"], [])
+
+    def test_shared_nonempty_suffix_tail_is_repeat(self) -> None:
+        analysis = self.analyze_prog(PROBE_SHARED_NONEMPTY_SUFFIX)
+        self.assertEqual(analysis["repeat_walk_cpu"], 81663)
+        self.assertEqual(len(analysis["repeat_calls"]), 1)
+        self.assertEqual(analysis["repeat_calls"][0]["name"], "tailList")
+
+    def test_unrelated_adjacent_branch_is_context(self) -> None:
+        analysis = self.analyze_prog(PROBE_UNRELATED_ADJACENT_BRANCH)
+        # Only the repeated emptiness test is exact; the adjacent
+        # branch on an unrelated constant stays context.
+        self.assertEqual(analysis["repeat_walk_cpu"], 74433)
+        self.assertEqual(
+            sum(b["cpu"] for b in analysis["branch_context"]), 76049
+        )
+
+    def test_unrelated_forces_stay_out_of_exact(self) -> None:
+        plain = self.analyze_prog(PROBE_UNRELATED_FORCE_0)
+        loaded = self.analyze_prog(PROBE_UNRELATED_FORCE_5)
+        self.assertEqual(plain["repeat_walk_cpu"], 81663)
+        self.assertEqual(loaded["repeat_walk_cpu"], 81663)
+        self.assertEqual(plain["repeat_scope_step_cpu"], 0)
+        self.assertEqual(loaded["repeat_scope_step_cpu"], 0)
+        plain_ctx = sum(
+            s["context_force_apply_cpu"]
+            for s in plain["scope_steps"].values()
+        )
+        loaded_ctx = sum(
+            s["context_force_apply_cpu"]
+            for s in loaded["scope_steps"].values()
+        )
+        # The five unrelated force/delay wrappers (80,000 CPU) show up
+        # only in the labelled context observation.
+        self.assertEqual(loaded_ctx - plain_ctx, 80000)
+
+    def test_two_depth_two_walks(self) -> None:
+        analysis = self.analyze_prog(PROBE_TWO_DEPTH_TWO_WALKS)
+        self.assertEqual(analysis["n_walks"], 2)
+        self.assertEqual(
+            [w["depth"] for w in analysis["walks"]], [2, 2]
+        )
+        self.assertEqual(analysis["repeat_walk_cpu"], 2 * 81663)
 
 
 if __name__ == "__main__":
