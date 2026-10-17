@@ -58,7 +58,13 @@ test_waitid(idtype_t type, id_t pid, siginfo_t *info, int options)
       || options != (WEXITED | WNOHANG | WNOWAIT)) { _exit(90); }
   if (scenario == 5) { errno = EINTR; return -1; }
   (void)memset(info, 0, sizeof(*info));
-  if (scenario == 3) { info->si_pid = child; info->si_code = CLD_EXITED; }
+  /* Scenario 8 is the quick-exit race: session/group queries answer ESRCH
+     while the exit is not yet reported (si_pid 0), then the exit becomes
+     observable.  The bounded retry must confirm the child without reaping. */
+  if (scenario == 8 && waits < 4) { return 0; }
+  if (scenario == 3 || scenario == 8) {
+    info->si_pid = child; info->si_code = CLD_EXITED;
+  }
   return 0;
 }
 

@@ -75,38 +75,58 @@ struct spawned_session_observation {
   int wait_result;
   int wait_error;
   pid_t wait_pid;
+  int attempts;
 };
+
+/* Bounded retry for the quick-exit race below: at most this many observation
+   rounds, spaced by CABOL_SPAWN_CONFIRM_DELAY_NS each, so the worst case adds
+   about 100 ms and never blocks without a bound. */
+#define CABOL_SPAWN_CONFIRM_ATTEMPTS 100
+#define CABOL_SPAWN_CONFIRM_DELAY_NS 1000000L
 
 static int
 confirm_spawned_session(pid_t pid, struct spawned_session_observation *observed)
 {
-  pid_t session;
-  pid_t group;
-  int session_error;
-  int group_error;
-  siginfo_t information;
+  pid_t session = -1;
+  pid_t group = -1;
+  int session_error = 0;
+  int group_error = 0;
+  int attempt;
 
   observed->pid = pid;
-  errno = 0;
-  session = getsid(pid);
-  session_error = errno;
-  errno = 0;
-  group = getpgid(pid);
-  group_error = errno;
-  observed->session = session;
-  observed->group = group;
-  observed->session_error = session_error;
-  observed->group_error = group_error;
-  if (session == pid && group == pid) {
-    return 0;
-  }
+  observed->attempts = 0;
+  for (attempt = 1; attempt <= CABOL_SPAWN_CONFIRM_ATTEMPTS; ++attempt) {
+    siginfo_t information;
+    int gone;
 
-  /* Darwin can stop exposing session/group queries as soon as a short-lived
-     child becomes a zombie.  A successful POSIX_SPAWN_SETSID action plus an
-     exact non-reaping exit observation still proves that this spawned PID
-     completed after its private-session birth, and preserves the later reap. */
-  if ((session < 0 && session_error == ESRCH)
-      || (group < 0 && group_error == ESRCH)) {
+    observed->attempts = attempt;
+    errno = 0;
+    session = getsid(pid);
+    session_error = errno;
+    errno = 0;
+    group = getpgid(pid);
+    group_error = errno;
+    observed->session = session;
+    observed->group = group;
+    observed->session_error = session_error;
+    observed->group_error = group_error;
+    if (session == pid && group == pid) {
+      return 0;
+    }
+
+    /* Darwin can stop exposing session/group queries as soon as a short-lived
+       child becomes a zombie, before the exit is observable through waitid.
+       A successful POSIX_SPAWN_SETSID action plus an exact non-reaping exit
+       observation still proves that this spawned PID completed after its
+       private-session birth, and preserves the later reap.  Re-query both the
+       session/group and the exit observation each round: the child may still
+       be alive in our session (never accept that), or its exit may simply
+       not be reported yet. */
+    gone = (session < 0 && session_error == ESRCH)
+        || (group < 0 && group_error == ESRCH);
+    if (gone == 0) {
+      break;
+    }
     (void)memset(&information, 0, sizeof(information));
     observed->wait_checked = 1;
     errno = 0;
@@ -116,6 +136,12 @@ confirm_spawned_session(pid_t pid, struct spawned_session_observation *observed)
     observed->wait_pid = information.si_pid;
     if (observed->wait_result == 0 && information.si_pid == pid) {
       return 0;
+    }
+    if (attempt < CABOL_SPAWN_CONFIRM_ATTEMPTS) {
+      struct timespec pause;
+      pause.tv_sec = 0;
+      pause.tv_nsec = CABOL_SPAWN_CONFIRM_DELAY_NS;
+      (void)nanosleep(&pause, NULL);
     }
   }
   if (session < 0 && session_error != 0) {
@@ -274,7 +300,7 @@ cabol_secure_os_spawn_session(value request_value)
   int result;
   const char *operation = "posix_spawn";
   struct spawned_session_observation observed = {0};
-  char confirmation_detail[320];
+  char confirmation_detail[384];
   if (Wosize_val(argv_value) == 0) {
     caml_invalid_argument("Secure_os argv is empty");
   }
@@ -308,10 +334,11 @@ cabol_secure_os_spawn_session(value request_value)
     if (strcmp(operation, "confirm_spawned_session") == 0) {
       int length = snprintf(confirmation_detail, sizeof(confirmation_detail),
           "confirm_spawned_session[pid=%ld;sid=%ld;sid_errno=%d;pgid=%ld;pgid_errno=%d;"
-          "wait_checked=%d;waitid=%d;wait_errno=%d;wait_pid=%ld]",
+          "wait_checked=%d;waitid=%d;wait_errno=%d;wait_pid=%ld;attempts=%d]",
           (long)observed.pid, (long)observed.session, observed.session_error,
           (long)observed.group, observed.group_error, observed.wait_checked,
-          observed.wait_result, observed.wait_error, (long)observed.wait_pid);
+          observed.wait_result, observed.wait_error, (long)observed.wait_pid,
+          observed.attempts);
       if (length >= 0 && (size_t)length < sizeof(confirmation_detail)) {
         operation = confirmation_detail;
       }

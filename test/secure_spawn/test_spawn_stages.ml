@@ -46,14 +46,17 @@ let () = run_test_tt_main ("spawn stage evidence" >::: [
   "live private session" >:: success 0 (0,0,0);
   "initial spawn ESRCH" >:: failure 1 Unix.ESRCH ["posix_spawn"] (0,0,0);
   "ESRCH before exit observation" >:: failure 2 Unix.ESRCH
-    ["confirm_spawned_session"; "waitid=0"; "wait_pid=0"] (1,1,1);
+    ["confirm_spawned_session"; "waitid=0"; "wait_pid=0"; "attempts=100"]
+    (100,1,1);
   "observed exited child preserves later reap" >:: success 3 (1,0,0);
+  "late exit inside the bound is confirmed" >:: success 8 (4,0,0);
   "wrong session stays rejected" >:: failure 4 Unix.EPERM
     ["confirm_spawned_session"; "wait_checked=0"] (0,1,1);
   "interrupted exit observation stays rejected" >:: failure 5 Unix.ESRCH
-    ["confirm_spawned_session"; "waitid=-1"] (1,1,1);
+    ["confirm_spawned_session"; "waitid=-1"; "attempts=100"] (100,1,1);
   "session-query transition stays rejected" >:: failure 6 Unix.ESRCH
-    ["confirm_spawned_session"; "sid=424242"; "pgid=-1"; "wait_pid=0"] (1,1,1);
+    ["confirm_spawned_session"; "sid=424242"; "pgid=-1"; "wait_pid=0";
+     "attempts=100"] (100,1,1);
   "non-ESRCH query error stays rejected" >:: failure 7 Unix.EPERM
     ["confirm_spawned_session"; "wait_checked=0"] (0,1,1);
 ])
