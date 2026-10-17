@@ -550,6 +550,21 @@ val with_redeemer_field :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Bind field [index] of a record redeemer from an already decoded
+    ScriptContext, without walking ScriptContext again. The redeemer Data
+    value comes from {!with_decoded_context}; only it is decoded, once per
+    field. The dispatch that selects the arm has already established the
+    constructor tag and exact arity. The bound name matches
+    {!with_redeemer_field}'s at the same scope/site/index. *)
+val with_redeemer_field_in_context :
+  context:decoded_context ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Bind the Constr tag of a record redeemer, as an integer variable.
 
     The same half of the UnConstrData pair {!dispatch_redeemer_constr}
