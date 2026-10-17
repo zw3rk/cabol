@@ -373,6 +373,290 @@ let test_ledger _ =
   assert_check ~label:"empty mint" mint_only (with_mint (U.Map []) good);
   assert_fault ~label:"integer mint" mint_fallback (with_mint (integer 42) good)
 
+(* M2: reviewer parcel probes (count, sum, ground negation), byte for byte. *)
+
+let src_parcel_count =
+  ":- module(user_probe, [go/1]).
+"
+  ^ ":- use_module(cardano_plutus_v3).
+"
+  ^ ":- plutus(v3).
+"
+  ^ ":- export_validator(go/1).
+"
+  ^ ":- use_module(parcel_schema).
+"
+  ^ ":- predicate(read_parcel/2).
+"
+  ^ ":- argument(read_parcel/2, 1, datum, in).
+"
+  ^ ":- argument(read_parcel/2, 2, integer, out).
+"
+  ^ ":- determinism(read_parcel/2, semidet).
+"
+  ^ "read_parcel(parcel(V), V).
+"
+  ^ "go(script_context(_, _, spending_script(_, just(D)))) :- count(read_parcel(D, V), N), N <= 0.
+"
+
+let src_parcel_sum =
+  ":- module(user_probe, [go/1]).
+"
+  ^ ":- use_module(cardano_plutus_v3).
+"
+  ^ ":- plutus(v3).
+"
+  ^ ":- export_validator(go/1).
+"
+  ^ ":- use_module(parcel_schema).
+"
+  ^ ":- predicate(read_parcel/2).
+"
+  ^ ":- argument(read_parcel/2, 1, datum, in).
+"
+  ^ ":- argument(read_parcel/2, 2, integer, out).
+"
+  ^ ":- determinism(read_parcel/2, semidet).
+"
+  ^ "read_parcel(parcel(V), V).
+"
+  ^ "go(script_context(_, _, spending_script(_, just(D)))) :- sum(read_parcel(D, V), V, N), N <= 0.
+"
+
+let src_parcel_not =
+  ":- module(user_probe, [go/1]).
+"
+  ^ ":- use_module(cardano_plutus_v3).
+"
+  ^ ":- plutus(v3).
+"
+  ^ ":- export_validator(go/1).
+"
+  ^ ":- use_module(parcel_schema).
+"
+  ^ ":- predicate(read_parcel/2).
+"
+  ^ ":- argument(read_parcel/2, 1, datum, in).
+"
+  ^ ":- argument(read_parcel/2, 2, integer, out).
+"
+  ^ ":- determinism(read_parcel/2, semidet).
+"
+  ^ "read_parcel(parcel(V), V).
+"
+  ^ "go(script_context(_, _, spending_script(_, just(D)))) :- not(read_parcel(D, 7)).
+"
+
+let parcel_schema_text =
+  ":- constructor(datum, 0, parcel(integer)).
+"
+
+(* M2: reviewer fold-mode contexts, shared by all three modes. *)
+
+let arg_fold_integer_record =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], "
+  ^ "List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], "
+  ^ "Constr 0 [Constr 2 [], Constr 1 []]], List [B "
+  ^ "#62626262626262626262626262626262626262626262626262626262], Map [], Map "
+  ^ "[], B #7474747474747474747474747474747474747474747474747474747474747474, "
+  ^ "Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B "
+  ^ "#6330317478, I 0], Constr 0 [I 42]]]))"
+
+let arg_fold_bytes_record =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], "
+  ^ "List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], "
+  ^ "Constr 0 [Constr 2 [], Constr 1 []]], List [B "
+  ^ "#62626262626262626262626262626262626262626262626262626262], Map [], Map "
+  ^ "[], B #7474747474747474747474747474747474747474747474747474747474747474, "
+  ^ "Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B "
+  ^ "#6330317478, I 0], Constr 0 [B #6162]]]))"
+
+let arg_fold_short_record =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], "
+  ^ "List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], "
+  ^ "Constr 0 [Constr 2 [], Constr 1 []]], List [B "
+  ^ "#62626262626262626262626262626262626262626262626262626262], Map [], Map "
+  ^ "[], B #7474747474747474747474747474747474747474747474747474747474747474, "
+  ^ "Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B "
+  ^ "#6330317478, I 0], Constr 0 [Constr 0 []]]]))"
+
+let arg_fold_wrong_scalar =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], "
+  ^ "List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], "
+  ^ "Constr 0 [Constr 2 [], Constr 1 []]], List [B "
+  ^ "#62626262626262626262626262626262626262626262626262626262], Map [], Map "
+  ^ "[], B #7474747474747474747474747474747474747474747474747474747474747474, "
+  ^ "Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B "
+  ^ "#6330317478, I 0], Constr 0 [Constr 0 [B #6162]]]]))"
+
+let arg_fold_valid =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], "
+  ^ "List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], "
+  ^ "Constr 0 [Constr 2 [], Constr 1 []]], List [B "
+  ^ "#62626262626262626262626262626262626262626262626262626262], Map [], Map "
+  ^ "[], B #7474747474747474747474747474747474747474747474747474747474747474, "
+  ^ "Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B "
+  ^ "#6330317478, I 0], Constr 0 [Constr 0 [I 7]]]]))"
+
+module CP = Cabol_common.Check_policy
+module Lower = Cabol_cardalog.Locked_lower
+module OL = Cabol_common.Optimization_level
+
+let read_bin path =
+  let ic = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+let close_noerr_m2 fd = try Unix.close fd with Unix.Unix_error _ -> ()
+
+let run_pluc_m2 uplc_path arg =
+  assert_bool "pluc is required for parcel fold regressions"
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  let out_path = Filename.temp_file "clog-m2-pluc" ".stdout" in
+  let err_path = Filename.temp_file "clog-m2-pluc" ".stderr" in
+  let out_fd = Unix.openfile out_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let err_fd = Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      close_noerr_m2 out_fd;
+      close_noerr_m2 err_fd;
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ()))
+    (fun () ->
+      let argv =
+        [| "pluc"; "--costs-stdout"; "--timeout"; "25"; uplc_path; "--arg"; arg |]
+      in
+      let pid = Unix.create_process "pluc" argv Unix.stdin out_fd err_fd in
+      close_noerr_m2 out_fd;
+      close_noerr_m2 err_fd;
+      let _, status = Unix.waitpid [] pid in
+      let code =
+        match status with
+        | Unix.WEXITED code -> code
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      (code, read_bin out_path, read_bin err_path))
+
+type verdict_m2 = Accept | Reject of string
+
+let contains_m2 hay needle =
+  let n = String.length needle in
+  let rec go i =
+    if i + n > String.length hay then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let classify_m2 label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  if code = 0 then
+    if contains_m2 stdout "(con unit ())" then Accept
+    else
+      assert_failure
+        (Printf.sprintf "%s: pluc exit 0 without the unit term: %s" label blob)
+  else if contains_m2 blob "Encountered error term" then Reject "check"
+  else if contains_m2 blob "Type mismatch:" || contains_m2 blob "Evaluation error:"
+  then Reject "evaluator"
+  else assert_failure (Printf.sprintf "%s: pluc error: %s" label blob)
+
+let policy_off_m2 name =
+  match CP.add_unchecked CP.empty_cli name with
+  | Error msg -> assert_failure msg
+  | Ok cli -> CP.merge ~cli ~source:[]
+
+let policy_all_m2 =
+  let add cli name =
+    match CP.add_unchecked cli name with
+    | Error msg -> assert_failure msg
+    | Ok cli -> cli
+  in
+  CP.merge
+    ~cli:(List.fold_left add CP.empty_cli [ "ledger-context"; "fault-guards"; "purpose" ])
+    ~source:[]
+
+let compile_policy_uplc ~label source policy level =
+  let dir = Filename.temp_file "clog_m2_" "" in
+  Sys.remove dir;
+  Unix.mkdir dir 0o700;
+  Fun.protect ~finally:(fun () -> remove_tree dir) (fun () ->
+      write_file (Filename.concat dir "parcel_schema.clog") parcel_schema_text;
+      let path = Filename.concat dir "probe.clog" in
+      write_file path source;
+      let compiled =
+        Lower.with_policy policy (fun () ->
+            Lower.compile_with ~requested_optimization:level ~filename:path source)
+      in
+      match compiled with
+      | Error error ->
+          assert_failure (label ^ ": compile: " ^ error.code ^ ": " ^ error.message)
+      | Ok compiled -> (
+          match compiled.outcome.Cabol_backend.Compile.artifacts with
+          | None -> assert_failure (label ^ ": no artifacts")
+          | Some _
+            when Cabol_backend.Diagnostic.has_error
+                   compiled.outcome.Cabol_backend.Compile.diagnostics ->
+              assert_failure (label ^ ": backend errors")
+          | Some arts -> arts.Cabol_backend.Backend_artifacts.uplc_text))
+
+(* M2: the safe user-data Fold/Count constructor path keeps the mode's
+   ordinary miss under every class. Wrong-kind and short records count
+   and sum to zero and negate to success; a valid parcel counts and
+   sums to one and grounds the negation, so the single entry rejects
+   with the script error. Every verdict is pluc on compiled UPLC bytes,
+   at -O 0 to -O 3, with each check class off alone and all three off. *)
+let test_parcel_modes _ =
+  let modes =
+    [ ("count", src_parcel_count); ("sum", src_parcel_sum);
+      ("negation", src_parcel_not) ]
+  in
+  let levels = [ ("O0", OL.O0); ("O1", OL.O1); ("O2", OL.O2); ("O3", OL.O3) ] in
+  let policies =
+    [ ("checked", CP.all_on);
+      ("ledger", policy_off_m2 "ledger-context");
+      ("fault", policy_off_m2 "fault-guards");
+      ("purpose", policy_off_m2 "purpose"); ("all", policy_all_m2) ]
+  in
+  let miss_contexts =
+    [ ("integer-record", arg_fold_integer_record);
+      ("bytes-record", arg_fold_bytes_record);
+      ("short-record", arg_fold_short_record);
+      ("wrong-scalar", arg_fold_wrong_scalar) ]
+  in
+  List.iter
+    (fun (mode_name, src) ->
+      List.iter
+        (fun (level_name, level) ->
+          List.iter
+            (fun (profile, policy) ->
+              let label =
+                "m2-parcel-" ^ mode_name ^ "/" ^ level_name ^ "/" ^ profile
+              in
+              let uplc = compile_policy_uplc ~label src policy level in
+              let uplc_path = Filename.temp_file "clog-m2-uplc" ".uplc" in
+              write_file uplc_path uplc;
+              Fun.protect
+                ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+                (fun () ->
+                  List.iter
+                    (fun (name, arg) ->
+                      match classify_m2 (label ^ "/" ^ name) (run_pluc_m2 uplc_path arg) with
+                      | Accept -> ()
+                      | Reject kind ->
+                          assert_failure
+                            (label ^ "/" ^ name ^ ": reject/" ^ kind ^ ", expected accept"))
+                    miss_contexts;
+                  (match classify_m2 (label ^ "/valid") (run_pluc_m2 uplc_path arg_fold_valid) with
+                  | Accept ->
+                      assert_failure (label ^ "/valid: accepted, expected reject/check")
+                  | Reject "check" -> ()
+                  | Reject kind ->
+                      assert_failure
+                        (label ^ "/valid: reject/" ^ kind ^ ", expected reject/check"))))
+            policies)
+        levels)
+    modes
+
 let suite =
   "user data"
   >::: [
@@ -382,6 +666,7 @@ let suite =
          "user list" >:: test_user_list;
          "record" >:: test_record;
          "ledger" >:: test_ledger;
+         "parcel modes" >:: test_parcel_modes;
        ]
 
 let () = run_test_tt_main suite

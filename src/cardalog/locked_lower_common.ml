@@ -687,7 +687,13 @@ let ledger_shape_name = function
       true
   | _ -> false
 
-let constr_skips scope type_head =
+(* The suppression below is Bool-only. A safe user-data Fold or Count
+   keeps the mode's ordinary miss for a wrong kind and a short record
+   under every class, so it takes no skip. *)
+let constr_skips scope mode type_head =
+  match mode with
+  | Fold _ | Count _ -> (false, false, false)
+  | Bool ->
   let name = Option.value type_head ~default:"" in
   let ledger = ledger_shape_name name in
   let closure = String.equal name "closure" in
@@ -701,9 +707,8 @@ let constr_skips scope type_head =
   in
   let skip_arity = ledger_off && (not purpose_keeps) && (not closure) && not extended in
   (* The fault-guards kind drop needs a terminal point, as in
-     [expect_data_tag]; this function only runs in Bool mode. The
-     ledger-context kind drop is that class's own verdict-allowed change
-     on ledger-built shapes. *)
+     [expect_data_tag]. The ledger-context kind drop is that class's own
+     verdict-allowed change on ledger-built shapes. *)
   let skip_kind =
     (!(scope.terminal) && not (checks_fault scope))
     || ((ledger || closure) && not (checks_ledger scope))
@@ -772,7 +777,7 @@ let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
               in
               Ok (Builder.if_ span is_null fail longer))
       in
-      let skip_kind, skip_tag, skip_arity = constr_skips scope type_head in
+      let skip_kind, skip_tag, skip_arity = constr_skips scope mode type_head in
       let rec project n current acc =
         if n = 0 then call_success (List.rev acc)
         else
