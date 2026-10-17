@@ -283,6 +283,7 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
         del walk["path"]
         del walk["local"]
         del walk["local_empty_wrap"]
+        del walk["tail_at"]
         del walk["base_seen_spines"]
         region, decider = regions.resolve_scope(walk["stack"])
         walk["region"] = region
