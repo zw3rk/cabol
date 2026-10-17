@@ -1,5 +1,3 @@
-constant provenance:6
-constant provenance:7
 CPS producer seams:0
 CPS producer seams:1
 CPS producer seams:10
@@ -10,7 +8,6 @@ flagship-envelope:5
 lsp_compile_helper:5
 reg-c07-lexer-columns:15
 test_blaster_theorem_keywords:2
-threshold-v2:18
 # RESIDUAL-CLOSURE 2026-10-05 stage-0 base failure record (R0).
 #
 # Re-confirmation of gap-closure-2026-10-03/base-test-failures.txt at the
@@ -75,3 +72,10 @@ threshold-v2:18
 # PasCard pretty-size envelope) moved by three cases the lane added before it.
 # `a4g-fc05-residual:12` no longer fails: the lane's re-pin of the AdaBasic
 # FC05 claim sizes (the overflow counters are gone) fixed it; removed.
+#
+# 2026-10-17 (default-O3 landing, gate r6 on staging bf17e50c6: dune test -j 1
+# --force, 477 suites, 8,686 tests, 9 failing signatures, none new):
+# `constant provenance:6`, `constant provenance:7` and `threshold-v2:18` no
+# longer fail -- the O3 lane regenerated the provenance goldens and re-pinned
+# the FC03 envelope at the new default; removed. reg-c07-lexer-columns:15
+# passed again and stays (temp-directory contention, ruling above).
