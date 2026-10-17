@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+from decimal import Decimal
 import uuid
 from pathlib import Path
 from unittest.mock import patch
@@ -304,6 +305,27 @@ class KeepRuleTest(unittest.TestCase):
             ([("a", "2.01E-1000024")], [("a", "2E-1000024")]),
             ([("a", "6E-1000025"), ("b", "1E-1000019")],
              [("a", "5.9E-1000025"), ("b", "1E-1000019")]),
+        ]
+        for base_fees, changed_fees in cases:
+            with self.subTest(base=base_fees, changed=changed_fees):
+                base = [fee_row(k, "adabasic", "ctx", v) for k, v in base_fees]
+                changed = [fee_row(k, "adabasic", "ctx", v) for k, v in changed_fees]
+                verdict = decide_keep(base, changed)
+                self.assertEqual(verdict["decision"], "discard")
+                self.assertEqual(verdict["reason"], "no improvement")
+
+    def test_high_precision_fees_do_not_round_into_a_win(self) -> None:
+        # Review r2: drops strictly below 0.5 % (language) and 2 % (one
+        # program) by 1E-30 of the fee, with more digits than the Decimal
+        # context keeps, at ordinary and at very large magnitudes, discard.
+        lang = "0.995000000000000000000000000001"
+        prog = "0.980000000000000000000000000001"
+        cases = [
+            ([("a", "1")], [("a", lang)]),
+            ([("a", "1E+999999")], [("a", lang + "E+999999")]),
+            ([("a", "1"), ("b", "100000")], [("a", prog), ("b", "100000")]),
+            ([("a", "1E+999997"), ("b", "1E+999999")],
+             [("a", prog + "E+999997"), ("b", "1E+999999")]),
         ]
         for base_fees, changed_fees in cases:
             with self.subTest(base=base_fees, changed=changed_fees):

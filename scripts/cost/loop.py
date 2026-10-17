@@ -74,6 +74,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -137,9 +138,11 @@ DEFAULT_GUARD_TIMEOUT = 7200
 # At least one language total must fall by 1/200 (ruling: 0.5 %), or one
 # scored program (a case in one context) by 1/50 (ruling 29, 2026-10-18: a
 # single-program win such as a locked fixture going from 44.7M to 42.4M CPU
-# moves its language total by only 0.3 %). The comparisons scale the drop
-# (drop * divisor >= base), never shrink the base, so no Decimal rounding
-# can turn an unchanged or smaller drop into a win.
+# moves its language total by only 0.3 %). The decision uses exact
+# rational arithmetic (fees converted exactly to fractions.Fraction, totals
+# and drops summed exactly), so no Decimal context rounding, underflow or
+# precision limit can turn an unchanged or smaller drop into a win; the
+# Decimal totals are kept for reporting only.
 IMPROVEMENT_DIVISOR = 200
 PROGRAM_IMPROVEMENT_DIVISOR = 50
 
@@ -1738,6 +1741,7 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
             return _discard(problem)
     programs = []
     totals: dict[str, dict[str, Decimal]] = {}
+    exact_totals: dict[str, list[Fraction]] = {}
     for key, base in base_by_key.items():
         case_id, context_id = key
         label = f"{case_id}/{context_id}"
@@ -1760,6 +1764,9 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
         slot = totals.setdefault(language, {"baseline": Decimal(0), "changed": Decimal(0)})
         slot["baseline"] += base_decimal
         slot["changed"] += changed_decimal
+        exact = exact_totals.setdefault(language, [Fraction(0), Fraction(0)])
+        exact[0] += Fraction(base_decimal)
+        exact[1] += Fraction(changed_decimal)
         programs.append(
             {
                 "case_id": case_id,
@@ -1785,12 +1792,13 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
         base_total = totals[language]["baseline"]
         changed_total = totals[language]["changed"]
         drop = base_total - changed_total
-        if base_total > 0 and drop * IMPROVEMENT_DIVISOR >= base_total:
+        exact_base, exact_changed = exact_totals[language]
+        if exact_base > 0 and (exact_base - exact_changed) * IMPROVEMENT_DIVISOR >= exact_base:
             improved.append(language)
     improved_programs = []
     for program in programs:
-        base_fee = Decimal(str(program["baseline_fee"]))
-        changed_fee = Decimal(str(program["changed_fee"]))
+        base_fee = Fraction(Decimal(str(program["baseline_fee"])))
+        changed_fee = Fraction(Decimal(str(program["changed_fee"])))
         if base_fee > 0 and (base_fee - changed_fee) * PROGRAM_IMPROVEMENT_DIVISOR >= base_fee:
             improved_programs.append(f"{program['case_id']}/{program['context_id']}")
     if not improved and not improved_programs:
