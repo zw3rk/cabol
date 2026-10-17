@@ -350,6 +350,35 @@ val with_datum_field_in_decoded :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Decode the inline Spending datum once and project every field from the
+    shared decoded pair: the {!guard_spending_datum_constr} checks run once
+    and [body] receives a {!decoded_datum} for {!with_datum_field_in_decoded}
+    projections. Carries the S-02 Spending purpose gate. *)
+val with_spending_datum_checked :
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  site:site ->
+  reject:string ->
+  body:(decoded_datum -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** Decode the Spending datum walk once, without checking its constructor
+    envelope (the {!with_datum_field} checks, run once), and project every
+    field from the shared decoded pair through
+    {!with_datum_field_in_decoded}. [arity] feeds only the bounds check
+    there; pass one more than the highest projected index. Carries the S-02
+    Spending purpose gate. *)
+val with_spending_datum_unchecked :
+  scope:scope ->
+  context_var:string ->
+  arity:int ->
+  site:site ->
+  reject:string ->
+  body:(decoded_datum -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Declare the script's purpose without reading anything else.
 
     The gate used to be reachable only as a side effect of a leg that wanted

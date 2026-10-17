@@ -1067,6 +1067,19 @@ let compile_datum_deadline_with ?requested_optimization ?(residual_mode = Arts.R
 let compile_datum_deadline ?residual_mode __p1 =
   compile_datum_deadline_with ?residual_mode __p1
 
+(** One datum field bound by the datum-bound route: which positional field,
+    at which element kind, under which site, failing with which message. The
+    binder name is the same pure function of scope, site, and index the legs
+    resolve, so collecting the binds first changes no name. *)
+type datum_bind = {
+  db_binder : string;
+  db_index : int;
+  db_element : Cabol_backend.Residual_sc_fragment.datum_element;
+  db_site : Cabol_backend.Residual_sc_fragment.site;
+  db_reject : string;
+  db_line : int;
+}
+
 let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail message =
@@ -1111,113 +1124,137 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
   (* Bindings go outermost (field 0, then field 1) and the legs innermost, so
      every bound variable is in scope for the legs that name it. The binders
      are threaded as options because a declared-but-unused field is not
-     bound — only a field some leg reads is. *)
-  let with_bytes k =
-    match keyhash_use with
-    | None -> k None
+     bound — only a field some leg reads is. Every bound field is projected
+     from one shared Spending datum walk: [with_spending_datum_unchecked]
+     decodes ScriptContext to the datum a single time and each
+     [with_datum_field_in_decoded] call walks tails and unwraps its element
+     only. The envelope stays unchecked, exactly as the old per-field walks
+     left it. *)
+  let make_bind ~index ~element ~site_name (use : (string * int) option)
+      reject_of =
+    match use with
+    | None -> None
     | Some (field, line) ->
-        get
-          (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:0
-             ~element:Fragment.Datum_bytes
-             ~site:(site "datum-keyhash-bind" line)
-             ~reject:
-               (Printf.sprintf
-                  "adabasic: datum KEYHASH field %S is unreadable" field)
-             ~body:(fun binder -> Ok (k (Some binder))))
+        let db_site = site site_name line in
+        Some
+          { db_binder =
+              Fragment.datum_field_binder ~scope ~site:db_site ~index;
+            db_index = index; db_element = element; db_site;
+            db_reject = reject_of field; db_line = line }
   in
-  let with_time k =
-    match time_use with
-    | None -> k None
-    | Some (field, line) ->
-        get
-          (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:1
-             ~element:Fragment.Datum_int
-             ~site:(site "datum-time-bind" line)
-             ~reject:
-               (Printf.sprintf
-                  "adabasic: datum TIME field %S is unreadable" field)
-             ~body:(fun binder -> Ok (k (Some binder))))
+  let keyhash_bind =
+    make_bind ~index:0 ~element:Fragment.Datum_bytes
+      ~site_name:"datum-keyhash-bind" keyhash_use
+      (Printf.sprintf "adabasic: datum KEYHASH field %S is unreadable")
   in
+  let time_bind =
+    make_bind ~index:1 ~element:Fragment.Datum_int
+      ~site_name:"datum-time-bind" time_use
+      (Printf.sprintf "adabasic: datum TIME field %S is unreadable")
+  in
+  (* Declaration order, outermost first — the same nesting the old per-field
+     walks produced, so the observable failure order is unchanged. *)
+  let datum_binds =
+    (match keyhash_bind with None -> [] | Some bind -> [ bind ])
+    @ (match time_bind with None -> [] | Some bind -> [ bind ])
+  in
+  let keyhash_binder = Option.map (fun bind -> bind.db_binder) keyhash_bind in
+  let time_binder = Option.map (fun bind -> bind.db_binder) time_bind in
+  let legs =
+    let accept =
+      get (Fragment.unit_success ~scope ~site:(site "datum-accept" 1))
+    in
+    let deadline_frag inner =
+      match
+        List.find_map
+          (function
+            | Valid n -> Some (`Literal n)
+            | Deadline_from_datum (field, line) ->
+                Some (`Field (field, line))
+            | _ -> None)
+          legs
+      with
+      | None -> inner
+      | Some (`Literal deadline) ->
+          get
+            (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+               ~deadline
+               ~site:(site "datum-validity-literal" 1)
+               ~reject:"adabasic: validity lower bound is before the deadline"
+               ~success:inner)
+      | Some (`Field (field, line)) -> (
+          match time_binder with
+          | Some deadline_var ->
+              get
+                (Fragment.validity_starts_at_or_after_bound ~scope
+                   ~context_var:"ctx" ~deadline_var
+                   ~site:(site "datum-validity" line)
+                   ~reject:
+                     "adabasic: validity lower bound is before the datum \
+                      deadline"
+                   ~success:inner)
+          | None ->
+              fail ("datum TIME field " ^ field ^ " is used but was not bound"))
+    in
+    let signers_frag inner =
+      List.fold_left
+        (fun (acc, index) leg ->
+          match leg with
+          | Signer pkh ->
+              ( get
+                  (Fragment.signer_present ~scope ~context_var:"ctx"
+                     ~pkh:(Bytes.of_string pkh)
+                     ~site:
+                       (site (Printf.sprintf "datum-signer-%d" index) 1)
+                     ~reject:"adabasic: required signer is absent"
+                     ~success:acc),
+                index + 1 )
+          | Signer_from_datum (field, line) -> (
+              match keyhash_binder with
+              | Some pkh_var ->
+                  ( get
+                      (Fragment.signer_present_bound ~scope
+                         ~context_var:"ctx" ~pkh_var
+                         ~site:
+                           (site
+                              (Printf.sprintf "datum-signer-%d" index)
+                              line)
+                         ~reject:
+                           "adabasic: the datum beneficiary is not a signer"
+                         ~success:acc),
+                    index + 1 )
+              | None ->
+                  fail
+                    ("datum KEYHASH field " ^ field
+                   ^ " is used but was not bound"))
+          | _ -> (acc, index))
+        (inner, 0) legs
+      |> fst
+    in
+    signers_frag (deadline_frag accept)
+  in
+  (* No bound field means no datum walk at all, exactly as before; otherwise
+     one shared walk with one projection per bound field. *)
   let fragment =
-    with_bytes (fun keyhash_binder ->
-        with_time (fun time_binder ->
-            let accept =
-              get (Fragment.unit_success ~scope ~site:(site "datum-accept" 1))
-            in
-            let deadline_frag inner =
-              match
-                List.find_map
-                  (function
-                    | Valid n -> Some (`Literal n)
-                    | Deadline_from_datum (field, line) ->
-                        Some (`Field (field, line))
-                    | _ -> None)
-                  legs
-              with
-              | None -> inner
-              | Some (`Literal deadline) ->
-                  get
-                    (Fragment.validity_starts_at_or_after ~scope
-                       ~context_var:"ctx" ~deadline
-                       ~site:(site "datum-validity-literal" 1)
-                       ~reject:
-                         "adabasic: validity lower bound is before the deadline"
-                       ~success:inner)
-              | Some (`Field (field, line)) -> (
-                  match time_binder with
-                  | Some deadline_var ->
-                      get
-                        (Fragment.validity_starts_at_or_after_bound ~scope
-                           ~context_var:"ctx" ~deadline_var
-                           ~site:(site "datum-validity" line)
-                           ~reject:
-                             "adabasic: validity lower bound is before the \
-                              datum deadline"
-                           ~success:inner)
-                  | None ->
-                      fail
-                        ("datum TIME field " ^ field
-                       ^ " is used but was not bound"))
-            in
-            let signers_frag inner =
-              List.fold_left
-                (fun (acc, index) leg ->
-                  match leg with
-                  | Signer pkh ->
-                      ( get
-                          (Fragment.signer_present ~scope ~context_var:"ctx"
-                             ~pkh:(Bytes.of_string pkh)
-                             ~site:
-                               (site
-                                  (Printf.sprintf "datum-signer-%d" index)
-                                  1)
-                             ~reject:"adabasic: required signer is absent"
-                             ~success:acc),
-                        index + 1 )
-                  | Signer_from_datum (field, line) -> (
-                      match keyhash_binder with
-                      | Some pkh_var ->
-                          ( get
-                              (Fragment.signer_present_bound ~scope
-                                 ~context_var:"ctx" ~pkh_var
-                                 ~site:
-                                   (site
-                                      (Printf.sprintf "datum-signer-%d" index)
-                                      line)
-                                 ~reject:
-                                   "adabasic: the datum beneficiary is not a \
-                                    signer"
-                                 ~success:acc),
-                            index + 1 )
-                      | None ->
-                          fail
-                            ("datum KEYHASH field " ^ field
-                           ^ " is used but was not bound"))
-                  | _ -> (acc, index))
-                (inner, 0) legs
-              |> fst
-            in
-            signers_frag (deadline_frag accept)))
+    match datum_binds with
+    | [] -> legs
+    | first :: _ ->
+        let rec bind_all datum inner = function
+          | [] -> inner
+          | bind :: rest ->
+              let rest_frag = bind_all datum inner rest in
+              get
+                (Fragment.with_datum_field_in_decoded ~datum
+                   ~index:bind.db_index ~element:bind.db_element
+                   ~site:bind.db_site ~reject:bind.db_reject
+                   ~body:(fun _ -> Ok rest_frag))
+        in
+        get
+          (Fragment.with_spending_datum_unchecked ~scope ~context_var:"ctx"
+             ~arity:2
+             ~site:(site "datum-bind" first.db_line)
+             ~reject:first.db_reject
+             ~body:(fun datum -> Ok (bind_all datum legs datum_binds)))
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"adabasic-datum-vesting"
