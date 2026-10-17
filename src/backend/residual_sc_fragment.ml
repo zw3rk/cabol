@@ -2995,15 +2995,6 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
           error ~code:"A4G-E-DATUM-BINDER"
             "datum field-list binder name disagreed with the reserved name"
       in
-      let* () =
-        let* bound =
-          bind_downstream_name b ~role:"datum_scope_maybe_tag" ~index:0 site
-        in
-        if String.equal bound maybe_tag then Ok ()
-        else
-          error ~code:"A4G-E-DATUM-BINDER"
-            "datum Maybe-tag binder name disagreed with the reserved name"
-      in
       let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
       let* sc_uc_k = n "ctx_uc_k" in
       let* sc_pair = n "ctx_pair" in
@@ -3026,6 +3017,15 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
       let* maybe_uc_k = n "maybe_uc_k" in
       let* maybe_pair = n "maybe_pair" in
       let* maybe_tag_k = n "maybe_tag_k" in
+      let* () =
+        let* bound =
+          bind_downstream_name b ~role:"datum_scope_maybe_tag" ~index:0 site
+        in
+        if String.equal bound maybe_tag then Ok ()
+        else
+          error ~code:"A4G-E-DATUM-BINDER"
+            "datum Maybe-tag binder name disagreed with the reserved name"
+      in
       let* maybe_tag_eq_k = n "maybe_tag_eq_k" in
       let* maybe_tag_eq = n "maybe_tag_eq" in
       let* maybe_nothing_k = n "maybe_nothing_k" in
@@ -3212,15 +3212,6 @@ let with_spending_datum_unchecked ~scope ~context_var ~arity ~site ~reject
           error ~code:"A4G-E-DATUM-BINDER"
             "datum field-list binder name disagreed with the reserved name"
       in
-      let* () =
-        let* bound =
-          bind_downstream_name b ~role:"datum_scope_maybe_tag" ~index:0 site
-        in
-        if String.equal bound maybe_tag then Ok ()
-        else
-          error ~code:"A4G-E-DATUM-BINDER"
-            "datum Maybe-tag binder name disagreed with the reserved name"
-      in
       let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
       let* uc_k = n "ctx_uc_k" in
       let* pair = n "ctx_pair" in
@@ -3245,6 +3236,15 @@ let with_spending_datum_unchecked ~scope ~context_var ~arity ~site ~reject
       let* mb_snd_k = n "maybe_snd_k" in
       let* mb_fields = n "maybe_fields" in
       let* mb_tag_k = n "maybe_tag_k" in
+      let* () =
+        let* bound =
+          bind_downstream_name b ~role:"datum_scope_maybe_tag" ~index:0 site
+        in
+        if String.equal bound maybe_tag then Ok ()
+        else
+          error ~code:"A4G-E-DATUM-BINDER"
+            "datum Maybe-tag binder name disagreed with the reserved name"
+      in
       let* mb_nothing_k = n "maybe_is_nothing_k" in
       let* mb_nothing = n "maybe_is_nothing" in
       let* datum_k = n "datum_k" in
