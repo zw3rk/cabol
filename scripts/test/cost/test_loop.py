@@ -823,6 +823,20 @@ class GitDiffTest(unittest.TestCase):
             self.assertIn(".gitignore", paths)
             self.assertNotIn("notes.txt", paths)
 
+    def test_ignored_bytecode_caches_are_not_judged_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / ".gitignore").write_text(
+                "__pycache__/\ntest/hidden.ml\n", encoding="utf-8"
+            )
+            cache = repo / "scripts" / "cost" / "__pycache__"
+            cache.mkdir(parents=True)
+            (cache / "fee.cpython-312.pyc").write_bytes(b"bytecode\n")
+            (repo / "test/hidden.ml").write_text("hidden\n", encoding="utf-8")
+            paths = diff_paths(repo, oid)
+            self.assertNotIn("scripts/cost/__pycache__/fee.cpython-312.pyc", paths)
+            self.assertIn("test/hidden.ml", refused_paths(paths))
+
     def test_protected_root_gitlink_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             repo, oid = self.make_repo(Path(raw))

@@ -662,6 +662,15 @@ def _git_nul_lines(repo: Path, *args: str, timeout: int = 300) -> list[str]:
     return [entry for entry in (proc.stdout or "").split("\0") if entry != ""]
 
 
+def _is_bytecode_cache(path: str) -> bool:
+    """Python bytecode caches are harness droppings, never judged changes."""
+    return (
+        "__pycache__/" in path
+        or path.endswith(".pyc")
+        or path.endswith(".pyo")
+    )
+
+
 def diff_paths(slot: Path, baseline: str) -> list[str]:
     """Tracked changes against the baseline plus untracked files.
 
@@ -670,7 +679,8 @@ def diff_paths(slot: Path, baseline: str) -> list[str]:
     listed. Staged and unstaged changes are unioned: a staged-only
     addition or deletion (including a gitlink) is otherwise invisible.
     Protected untracked files are listed even when ignore rules hide
-    them; other ignored files stay out of the log.
+    them, except Python bytecode caches (the harness itself regenerates
+    those next to its sources); other ignored files stay out of the log.
     """
     tracked = _git_nul_lines(
         slot, "diff", "--name-only", "-z", "--no-renames", baseline
@@ -685,7 +695,7 @@ def diff_paths(slot: Path, baseline: str) -> list[str]:
     names += [
         name
         for name in (normalize_diff_path(name) for name in ignored)
-        if name and is_refused_path(name)
+        if name and is_refused_path(name) and not _is_bytecode_cache(name)
     ]
     return sorted({name for name in names if name})
 
@@ -1010,6 +1020,7 @@ def run_measure(
         ],
         slot,
         timeout,
+        env={"PYTHONDONTWRITEBYTECODE": "1"},
     )
     # measure.py exits 1 on experiment errors but still writes its rows.
     result["rows_path"] = str(out) if out.is_file() else None
@@ -1047,6 +1058,7 @@ def run_guard_matrix(
         ],
         slot,
         timeout,
+        env={"PYTHONDONTWRITEBYTECODE": "1"},
     )
     result["matrix_path"] = str(out) if out.is_file() else None
     return result
