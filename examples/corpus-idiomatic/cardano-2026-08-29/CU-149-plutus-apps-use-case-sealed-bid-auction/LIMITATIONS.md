@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: USES SealedBidAuctionStateV1 is a lane-name
 
 ## cabol
 
-- Seal verification unexpressible: sha2_256 over packInteger's sign-byte little-endian packing of an arbitrary-precision integer has no builtin; both reveal arms fail closed after their expressible prefix (CBL-25, CBL-28(b)).
+- Seal verification unexpressible: sha2_256 over packInteger's sign-byte little-endian packing of an arbitrary-precision integer — the integer-encoding half HAS a builtin (FUNCTION INTEGER-TO-BYTES, alias of INTEGER-TO-BYTESTRING for UPLC integerToByteString per src/cps/transform_expr.ml:1579-1582; sanctioned by CBL-34 as bytes_big_from_unsigned_int with argument order (big-endian, width, value)); the 'no builtin' bar on the encoding is retired, but the sign-prefixed arbitrary-precision composition as a whole is not re-derived, and both reveal arms fail closed after their expressible prefix (CBL-25, CBL-28(b)) — re-deriving the encoding leg with the builtin is an open improvement, not pursued in this lane (artifact untouched).
 - No list iteration or structural equality over the bound opaque sealed-bid payload: the PlaceBid bidder-once guard (source 179) is unexpressible and keyed fail-closed.
 - Continuation-datum construction unexpressible (OnChain.hs 137 inline-datum equality; new payloads nest lists/records): PlaceBid and both reveal arms keyed fail-closed.
 - Runtime-Address payments unexpressible (no probe accepts an opaque Address): outbid refund (219) and winner asset delivery (231) keyed fail-closed; owner legs use the disclosed Address-to-pkh narrowing (CU-017 reading).
