@@ -277,6 +277,198 @@ not read; the five fixture matrices must stay one." Signatory
 orders additionally keep no-limit/no-early-exit; kind-test
 fusion keeps the explicit Data-kind guard.
 
+## Repeated walks and decodes
+
+Measured on branch `family/list-reuse`: trace/analyzer/docs
+`4038a4137`/`78cf49841`/`90cb7e58e` (reviewed round 1, verdict
+REVISE), corrected by `238b56596` (round-1 review R1-R4 fix) and
+`317c557b6`/`cea787368` (round-2 review R3 fix: walk depth from
+spine positions, same-position tail restarts). The
+campaign analyzes the 61 ATTRIBUTION family programs (first accepting
+context each) and the five locked fixtures (accept `vesting_claim`
+plus rejecting `vesting_unsigned` each) with the identity-carrying
+tracer over the same prior-lane `.uplc` artifacts, costing every
+repeat with the pinned model through the same `builtin_cost` /
+`step_cost` calls as `regions.py`. 71/71 exact: accepting rows keep
+pluc residual 0/0; rejecting rows end `check:error term` on both
+sides (pluc prints no total for a failing run). Full per-program
+table: `campaign.json` (71 rows) and per-trace `reuse-*.json` in the
+lane scratch (`list-reuse-fix2/`; byte-identical rollups to
+`list-reuse-fix1/`, only walk depths/positions changed); the
+committed analyzer is `scripts/cost/reuse.py`.
+
+Identity notion (this supersedes the "argument identity unresolved"
+open point below): each list/pair/Data builtin argument carries the
+physical object number of its constant in the reference evaluator
+(tails share spine cells through `tailList`, heads and pair
+components share subvalues; `mkCons`/`unConstrData` allocate fresh
+wrappers and fresh spines), a structural value hash, and spine/tail
+numbers for lists. Two walks of one list share spine numbers;
+equal-valued but separately built lists carry distinct spine numbers
+with equal hashes. Unit tests on hand-built programs and the
+round-1 review probes pin all behaviors
+(`scripts/test/cost/test_reuse.py`).
+
+A walk is one descent: same-spine calls (test then advance/read at
+one position, including the head read after an advance) or advances
+onto the tail of the tip; a rewind, a restart, or a repeated tail
+operation at the same spine position opens a new descent (a second
+`tailList` on one spine descends the same prefix again instead of
+advancing). A descent's depth is its reached prefix depth from spine
+positions — one per position beyond the start, including the result
+position a tail operation reaches — not its executed tail-call
+count. A call on a nonempty
+spine is an exact repeat when the same (spine, op-class: empty /
+head / tail) was already computed — spine identity is object
+identity, so repeated operations on a shared nonempty suffix count
+even when reached through a new prefix. The terminal empty spine is
+one global object and establishes nothing by itself: a terminal
+emptiness test is exact only when the same wrapper (constant object
+id) is re-checked. A fresh-wrapper terminal over fresh ground is a
+first visit (distinct empty lists stay distinct); a fresh-wrapper
+terminal reached over explored chain ground is `ambiguous` (the
+trace cannot establish provenance) and stays out of exact costs.
+Branches and CEK scope steps carry no dependence information, so the
+`ifThenElse` after an emptiness test and the force/apply steps of
+scopes with repeat visits are labelled context/upper-bound
+observations, never exact costs. Repeat cost is exact per call:
+re-walked walk builtins, 2nd..nth `unConstrData` calls per Data
+object, and `fstPair`/`sndPair` calls beyond the first per (builtin,
+pair-hash). Distinct lists are head spines (no incoming tail link);
+a re-descent into an explored chain counts toward that chain's head.
+
+Locked fixtures (CPU; repeat = exact walk builtins + repeated
+decodes + re-projections; scope steps are 0 everywhere by
+construction):
+
+| fixture | total | walk | scope steps | decode | reproject | repeat | % |
+|---|---|---|---|---|---|---|---|
+| cabol accept | 49,323,223 | 488,696 | 0 | 24,588 | 141,992 | 655,276 | 1.3 |
+| cabol reject | 48,473,267 | 487,209 | 0 | 24,588 | 141,992 | 653,789 | 1.3 |
+| pascard accept | 46,240,786 | 1,714,923 | 0 | 0 | 0 | 1,714,923 | 3.7 |
+| pascard reject | 32,773,583 | 979,956 | 0 | 0 | 0 | 979,956 | 3.0 |
+| adabasic accept | 44,746,157 | 1,872,506 | 0 | 0 | 0 | 1,872,506 | 4.2 |
+| adabasic reject | 45,082,416 | 1,954,169 | 0 | 0 | 0 | 1,954,169 | 4.3 |
+| karda accept | 45,480,036 | 0 | 0 | 0 | 0 | 0 | 0.0 |
+| karda reject | 34,282,196 | 0 | 0 | 0 | 0 | 0 | 0.0 |
+| cardalog accept | 46,805,950 | 0 | 0 | 0 | 0 | 0 | 0.0 |
+| cardalog reject | 35,049,890 | 0 | 0 | 0 | 0 | 0 | 0.0 |
+
+The locked Karda/CardaLog walk claims are withdrawn: every
+emptiness check there tests a distinct fresh wrapper on the global
+empty spine (Karda wrapper 102 at index 250; CardaLog wrappers
+101/102 at 257/267), so no identified chain is re-checked and the
+two vesting re-check orders are withdrawn with them. Named repeats
+on the surviving locked paths: AdaBasic re-descends its 16-deep
+TxInfo shape chain per purpose (8 tails with no tests at
+`ep_pure_int_61_33222`, 7 tails at `ep_pure_sig_done_93_33262`, 2
+tails at `ep_pure_hd_17_33115` plus singles and one null/head
+re-read pair on explored spine 90; the newly decoded empty
+field-list check at index 232 is ambiguous and excluded); PasCard
+length-proves its 24-deep context chain once (`check_list_len`, 8
+tails at `xtv_402_33397`) then re-descends 7 tails with no tests in
+the signatory membership walk (`signatories_member` at
+`sgfd_173_33433`, plus 6 single-tail re-advances); CABOL re-reads
+heads and re-advances tails on explored chains (6 re-read builtins
+at `v3_maybeDatum`/`v3_dt_field`/`lst`/`ta_bound` scopes plus one
+double-decoded Data value; its 16-deep TxInfo walk runs once). The
+Karda/CardaLog rejecting contexts reject by explicit check before
+any walk (0 repeat cost).
+
+Family campaign (first accepting context each; walk-side is now
+exact builtins only, scope steps excluded everywhere):
+
+| language | programs | total CPU | repeat CPU | walk-side | decode-side |
+|---|---|---|---|---|---|
+| cabol | 9 | 313,281,368 | 5,573,136 | 1,766,384 | 3,806,752 |
+| cardalog | 14 | 286,152,508 | 16,548,460 | 2,176,186 | 14,372,274 |
+| karda | 14 | 279,339,197 | 17,420,902 | 4,375,344 | 13,045,558 |
+| pascard | 13 | 248,108,997 | 15,134,799 | 3,891,109 | 11,243,690 |
+| adabasic | 11 | 266,061,679 | 23,842,518 | 4,637,562 | 19,204,956 |
+
+Dearest repeat programs (total CPU / exact repeat CPU):
+`fc06-adabasic-port` htlc_family_claim 35.8M / 4.8M (one Data object
+decoded 10x, pairs re-projected),
+`fc05-adabasic-port` vault_family_cancel 34.6M / 4.5M (same decode
+shape, 8 repeated decodes),
+`fc01-cardalog-claim` and `-port` (byte-identical programs)
+vesting_at_deadline 33.6M / 3.7M program-wide, of which 3,128,778
+is the decode/reprojection subtotal that bounds the decode action
+(one Data decoded 7x; the 571,641 CPU validity-list re-descent is a
+separate walk site),
+`fc03-cabol-ref` cabol_multisig 85.8M / 2.9M (five authorized chains
+length-counted once each to depth 2 at `acc_9908`, then searched
+again by the membership walk at `item_36_9905` — four full
+re-descents plus one immediate head match — plus two records
+decoded 6x each at `WS_PRESENT_9885`),
+`fc06-cardalog-dispatch`, `fc06-karda-port`, `fc06-pascard-port`
+htlc_family_claim ~25.3M / 2.8M each (one Data decoded 7x, no walk
+repeats),
+`fc03-karda-port` multisig_two 21.0M / 1.9M (fused-fields chain
+re-descended 8 tails plus membership-loop head/tail re-reads).
+Decode-side repeats carry most repeat cost in all five languages
+(68-87% of each language's exact repeat CPU). The shared
+decode emitter is `Fragment.with_datum_field`
+(`src/backend/residual_sc_fragment.ml:2506`), called once per
+accessed field from the per-language residual lowerings, which
+re-decodes ctx to si to maybe to datum from `"ctx"` for every index;
+the reuse shape (`guard_spending_datum_constr` +
+`with_datum_field_in_decoded`, same file) already exists and is used
+at a few sites (e.g. `src/karda/fc05_live_core.ml:542,547`). The
+FC03 double descent comes from the CPS contains lowering
+(`cond_contains_walker`, `src/cps/transform_expr.ml:2363`, whose
+`PListLength` null check codegens to a full length-counting walk
+via `List_helpers.generate_list_length`,
+`src/uplc/list_helpers.ml:99` dispatched at
+`src/uplc/codegen_textual.ml:349-353`).
+
+Ranked hypotheses (`hypotheses.jsonl` in the lane scratch,
+`list-reuse-fix2/`, loop.py format, every order carrying the full
+restriction text exactly once), merged with the still-valid
+attribution-fix1 records (kept verbatim; the withdrawn
+Karda/CardaLog re-check orders are gone, not relabelled; the
+`fc03-cabol-walk-reuse` order names the corrected 11 re-walked tails
+plus 4 nonempty null tests for its 1,196,025 walk component):
+
+1. `adabasic-decode-reuse` — bound at most 4.8M CPU on
+   fc06-adabasic-port (221,292 repeated decodes + 4,543,065
+   re-projections = 4,764,357).
+2. `cardalog-decode-reuse` — at most 3.2M on fc01-cardalog-claim
+   (decode/reprojection subtotal 3,128,778 = 147,528 + 2,981,250;
+   the 571,641 walk component belongs to another site).
+3. `fc03-cabol-walk-reuse` (updated: direct identity measurement
+   supersedes the 2.9M integer-proxy bound) — at most 2.9M on
+   fc03-cabol-ref (1,196,025 walk + 245,880 decode + 1,419,920
+   reproject = 2,861,825).
+4. `karda-decode-reuse` — at most 2.9M on fc06-karda-port
+   (147,528 + 2,697,460 = 2,844,988, decode-only).
+5. `pascard-decode-reuse` — at most 2.9M on fc06-pascard-port
+   (147,528 + 2,697,460 = 2,844,988, decode-only).
+6. `kind-test-unwrap-pairs` (kept) — 1.9M/fixture component ceiling
+   (17 `chooseData` + 11 `unConstrData` = 1,874,843 on locked CABOL);
+   10 distinct decoded Data objects, so 24,588 CPU overlaps the new
+   repeated-decode component: the new bounds are not additive with
+   this ceiling.
+7. `adabasic-vesting-redescent` — at most 1.9M on locked-fc01-adabasic
+   (1,872,506 exact; reject context 1,954,169 reported, not bounded).
+8. `pascard-vesting-redescent` — at most 1.8M on locked-fc01-pascard
+   (1,714,923 exact walk tails).
+9. `cabol-vesting-reread` — at most 0.7M on locked-fc01-cabol
+   (488,696 + 24,588 + 141,992 = 655,276 exact).
+10. `adabasic-signatory-fixed` (kept, speculative, no ceiling).
+11. `projection-row5-unmeasurable` (kept disposition, no bound).
+
+What remains unmeasured: all CEK steps (force/apply/var/lam/delay/
+const) aggregate per scope and cannot be split across visits, so no
+scope steps enter any exact cost or bound (reported per scope in
+every `reuse-*.json` as `context_force_apply_cpu`, excluded from
+all bounds); pair re-projection groups are an upper bound (they
+include independently built equal-valued pairs); per-visit step costs
+inside loop scopes are not isolated; ambiguous fresh-wrapper
+terminals over explored ground are reported per call in
+`terminal_context` and excluded; the `in_decoded` reuse shape is
+cited as existing but its saving is not measured here.
+
 ## Open points
 
 - Karda map line numbers past the fixture length coincide with
