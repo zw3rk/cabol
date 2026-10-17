@@ -63,9 +63,11 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
@@ -134,9 +136,10 @@ RAW_METRICS = ("cpu", "memory", "witness_bytes", "flat_bytes", "text_bytes")
 class LoopError(Exception):
     """A fatal loop failure. ``code`` is the process exit code."""
 
-    def __init__(self, code: int, message: str) -> None:
+    def __init__(self, code: int, message: str, *, timeout: bool = False) -> None:
         super().__init__(message)
         self.code = code
+        self.timeout = timeout
 
 
 def utcnow() -> str:
@@ -663,11 +666,18 @@ def _git_nul_lines(repo: Path, *args: str, timeout: int = 300) -> list[str]:
 
 
 def _is_bytecode_cache(path: str) -> bool:
-    """Python bytecode caches are harness droppings, never judged changes."""
+    """Whether the path is a Python bytecode cache."""
     return (
         "__pycache__/" in path
         or path.endswith(".pyc")
         or path.endswith(".pyo")
+    )
+
+
+def _under_protected_root(path: str) -> bool:
+    """Whether the path is a protected root or one of its descendants."""
+    return any(
+        path == root or path.startswith(root + "/") for root in REFUSED_DIR_ROOTS
     )
 
 
@@ -679,8 +689,10 @@ def diff_paths(slot: Path, baseline: str) -> list[str]:
     listed. Staged and unstaged changes are unioned: a staged-only
     addition or deletion (including a gitlink) is otherwise invisible.
     Protected untracked files are listed even when ignore rules hide
-    them, except Python bytecode caches (the harness itself regenerates
-    those next to its sources); other ignored files stay out of the log.
+    them, including Python bytecode caches under a protected root: a
+    worker-planted cache next to harness sources is a judged change.
+    Ignored bytecode outside protected roots stays exempt, and other
+    ignored files stay out of the log.
     """
     tracked = _git_nul_lines(
         slot, "diff", "--name-only", "-z", "--no-renames", baseline
@@ -695,7 +707,9 @@ def diff_paths(slot: Path, baseline: str) -> list[str]:
     names += [
         name
         for name in (normalize_diff_path(name) for name in ignored)
-        if name and is_refused_path(name) and not _is_bytecode_cache(name)
+        if name
+        and is_refused_path(name)
+        and not (_is_bytecode_cache(name) and not _under_protected_root(name))
     ]
     return sorted({name for name in names if name})
 
@@ -984,6 +998,106 @@ def slot_bindir(slot: Path) -> Path:
     return slot / "_build" / "install" / "default" / "bin"
 
 
+# Tracked tree paths the harness reads: its own code, the measured
+# manifest sources, and the locked fixtures. The archive holds tracked
+# files only, so worker-planted bytecode caches are never extracted.
+HARNESS_TREE_PATHS = ("scripts/cost", "examples", "test/family/locked_fc01")
+
+
+def _tree_exists(slot: Path, commit: str, path: str, timeout: float) -> bool:
+    proc = git(slot, "cat-file", "-e", f"{commit}:{path}", timeout=timeout)
+    return proc.returncode == 0
+
+
+def extract_trusted_harness(slot: Path, workdir: Path, budget: float) -> Path:
+    """Unpack the slot commit's harness tree into a fresh controller-owned directory.
+
+    The harness (measure.py, guard.py, and everything they import) runs
+    from the returned directory, never from the slot checkout, so no
+    harness import can consume worker-controlled bytecode. Judging only
+    proceeds when the slot commit's protected content equals the
+    baseline's (any protected difference refuses before staging), so the
+    extracted ``scripts/cost`` is the baseline's harness code. Raises
+    LoopError on any failure; callers discard the experiment.
+    """
+    start = time.monotonic()
+    if budget <= 0:
+        raise LoopError(
+            3, "total time budget exhausted before harness extraction", timeout=True
+        )
+    try:
+        commit = slot_head(slot)
+    except LoopError as exc:
+        raise LoopError(3, f"cannot read the slot commit for harness extraction: {exc}")
+    if not looks_like_commit_id(commit):
+        raise LoopError(3, f"slot HEAD is not a commit id: {commit!r}")
+    try:
+        dest = Path(tempfile.mkdtemp(prefix="harness-", dir=str(workdir)))
+    except OSError as exc:
+        raise LoopError(3, f"cannot create a harness directory in {workdir}: {exc}")
+    try:
+        remaining = budget - (time.monotonic() - start)
+        present = [
+            path
+            for path in HARNESS_TREE_PATHS
+            if _tree_exists(slot, commit, path, max(remaining, 0.001))
+        ]
+        if "scripts/cost" not in present:
+            raise LoopError(3, f"slot commit {commit} has no scripts/cost tree")
+        remaining = budget - (time.monotonic() - start)
+        if remaining <= 0:
+            raise LoopError(
+                3, "total time budget exhausted before harness extraction", timeout=True
+            )
+        try:
+            archive = subprocess.run(
+                ["git", "-C", str(slot), "archive", commit, "--", *present],
+                capture_output=True,
+                timeout=remaining,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise LoopError(3, f"harness archive failed: {exc}", timeout=True)
+        if archive.returncode != 0:
+            detail = (archive.stderr or b"")[-500:].decode("utf-8", "replace")
+            raise LoopError(3, f"harness archive failed: {detail}")
+        remaining = budget - (time.monotonic() - start)
+        if remaining <= 0:
+            raise LoopError(
+                3, "total time budget exhausted before harness extraction", timeout=True
+            )
+        try:
+            unpacked = subprocess.run(
+                ["tar", "-x", "-C", str(dest)],
+                input=archive.stdout,
+                capture_output=True,
+                timeout=remaining,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise LoopError(3, f"harness unpack failed: {exc}", timeout=True)
+        if unpacked.returncode != 0:
+            detail = (unpacked.stderr or b"")[-500:].decode("utf-8", "replace")
+            raise LoopError(3, f"harness unpack failed: {detail}")
+        for leaf in ("scripts/cost/measure.py", "scripts/cost/guard.py"):
+            if not (dest / leaf).is_file():
+                raise LoopError(3, f"harness extraction is missing {leaf}")
+        return dest
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
+
+
+def _harness_env(pycache: Path) -> dict[str, str]:
+    """Harness environment: no bytecode writes, and bytecode reads only
+    from a fresh controller-owned directory, never from the slot tree."""
+    return {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONPYCACHEPREFIX": str(pycache)}
+
+
+def _remaining_timeout(timeout: float, start: float) -> float:
+    return timeout - (time.monotonic() - start)
+
+
 def run_measure(
     slot: Path,
     bindir: Path,
@@ -992,36 +1106,62 @@ def run_measure(
     parameters: Path,
     timeout: int,
 ) -> dict:
-    """Measure the slot compilers over the manifest with the slot harness.
+    """Measure the slot compilers over the manifest with a trusted harness.
 
-    The harness runs from the slot checkout, whose ``scripts/cost/`` the
-    refusal check pins to the baseline, so the measured sources are the
-    slot's and the measuring code is the trusted baseline's.
+    The harness code runs from a fresh controller-owned extraction of
+    the slot commit (whose protected content equals the baseline's), not
+    from the slot checkout; the slot's compilers reach it only as
+    explicit ``--bindir``/``--pluc`` binaries. Bytecode reads come from
+    a fresh controller-owned cache directory, and the slot environment
+    cannot inject module search paths.
     """
     out.parent.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
-    result = run_command(
-        [
-            "direnv",
-            "exec",
-            str(slot),
-            sys.executable,
-            "scripts/cost/measure.py",
-            "--bindir",
-            str(bindir),
-            "--pluc",
-            FIXED_PLUC,
-            "--out",
-            str(out),
-            "--work",
-            str(work),
-            "--parameters",
-            str(parameters),
-        ],
-        slot,
-        timeout,
-        env={"PYTHONDONTWRITEBYTECODE": "1"},
-    )
+    start = time.monotonic()
+    try:
+        harness = extract_trusted_harness(slot, work, _remaining_timeout(timeout, start))
+    except LoopError as exc:
+        result = {
+            "returncode": 1,
+            "timeout": bool(exc.timeout),
+            "tail": f"harness extraction failed: {exc}",
+        }
+        # measure.py exits 1 on experiment errors but still writes its rows.
+        result["rows_path"] = str(out) if out.is_file() else None
+        return result
+    script = harness / "scripts" / "cost" / "measure.py"
+    pycache = work / "pycache"
+    try:
+        pycache.mkdir(parents=True, exist_ok=True)
+        result = run_command(
+            [
+                "direnv",
+                "exec",
+                str(slot),
+                "/usr/bin/env",
+                "-u",
+                "PYTHONPATH",
+                "-u",
+                "PYTHONHOME",
+                sys.executable,
+                str(script),
+                "--bindir",
+                str(bindir),
+                "--pluc",
+                FIXED_PLUC,
+                "--out",
+                str(out),
+                "--work",
+                str(work),
+                "--parameters",
+                str(parameters),
+            ],
+            slot,
+            _remaining_timeout(timeout, start),
+            env=_harness_env(pycache),
+        )
+    finally:
+        shutil.rmtree(harness, ignore_errors=True)
     # measure.py exits 1 on experiment errors but still writes its rows.
     result["rows_path"] = str(out) if out.is_file() else None
     return result
@@ -1035,31 +1175,54 @@ def run_guard_matrix(
     parameters: Path,
     timeout: int,
 ) -> dict:
+    """Guard the slot compilers with a trusted harness (see run_measure)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
-    result = run_command(
-        [
-            "direnv",
-            "exec",
-            str(slot),
-            sys.executable,
-            "scripts/cost/guard.py",
-            "matrix",
-            "--bindir",
-            str(bindir),
-            "--pluc",
-            FIXED_PLUC,
-            "--out",
-            str(out),
-            "--work",
-            str(work),
-            "--parameters",
-            str(parameters),
-        ],
-        slot,
-        timeout,
-        env={"PYTHONDONTWRITEBYTECODE": "1"},
-    )
+    start = time.monotonic()
+    try:
+        harness = extract_trusted_harness(slot, work, _remaining_timeout(timeout, start))
+    except LoopError as exc:
+        result = {
+            "returncode": 1,
+            "timeout": bool(exc.timeout),
+            "tail": f"harness extraction failed: {exc}",
+        }
+        result["matrix_path"] = str(out) if out.is_file() else None
+        return result
+    script = harness / "scripts" / "cost" / "guard.py"
+    pycache = work / "pycache"
+    try:
+        pycache.mkdir(parents=True, exist_ok=True)
+        result = run_command(
+            [
+                "direnv",
+                "exec",
+                str(slot),
+                "/usr/bin/env",
+                "-u",
+                "PYTHONPATH",
+                "-u",
+                "PYTHONHOME",
+                sys.executable,
+                str(script),
+                "matrix",
+                "--bindir",
+                str(bindir),
+                "--pluc",
+                FIXED_PLUC,
+                "--out",
+                str(out),
+                "--work",
+                str(work),
+                "--parameters",
+                str(parameters),
+            ],
+            slot,
+            _remaining_timeout(timeout, start),
+            env=_harness_env(pycache),
+        )
+    finally:
+        shutil.rmtree(harness, ignore_errors=True)
     result["matrix_path"] = str(out) if out.is_file() else None
     return result
 

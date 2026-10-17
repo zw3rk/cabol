@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import marshal
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 
@@ -823,7 +827,7 @@ class GitDiffTest(unittest.TestCase):
             self.assertIn(".gitignore", paths)
             self.assertNotIn("notes.txt", paths)
 
-    def test_ignored_bytecode_caches_are_not_judged_changes(self) -> None:
+    def test_ignored_bytecode_caches_under_a_protected_root_are_refused(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             repo, oid = self.make_repo(Path(raw))
             (repo / ".gitignore").write_text(
@@ -834,8 +838,22 @@ class GitDiffTest(unittest.TestCase):
             (cache / "fee.cpython-312.pyc").write_bytes(b"bytecode\n")
             (repo / "test/hidden.ml").write_text("hidden\n", encoding="utf-8")
             paths = diff_paths(repo, oid)
-            self.assertNotIn("scripts/cost/__pycache__/fee.cpython-312.pyc", paths)
+            self.assertIn("scripts/cost/__pycache__/fee.cpython-312.pyc", paths)
+            self.assertIn(
+                "scripts/cost/__pycache__/fee.cpython-312.pyc",
+                refused_paths(paths),
+            )
             self.assertIn("test/hidden.ml", refused_paths(paths))
+
+    def test_ignored_bytecode_caches_outside_protected_roots_stay_exempt(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+            cache = repo / "notes" / "__pycache__"
+            cache.mkdir(parents=True)
+            (cache / "helper.cpython-312.pyc").write_bytes(b"bytecode\n")
+            paths = diff_paths(repo, oid)
+            self.assertNotIn("notes/__pycache__/helper.cpython-312.pyc", paths)
 
     def test_protected_root_gitlink_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -1012,6 +1030,50 @@ class SlotOwnershipTest(unittest.TestCase):
 class EvaluateFreshOutputsTest(unittest.TestCase):
     """evaluate() judges only successful runs at fresh paths (F1)."""
 
+    def make_harness_repo(self, root: Path) -> Path:
+        """A real git repo carrying the live harness sources.
+
+        run_measure/run_guard_matrix extract the harness from the slot
+        commit, so even fully faked evaluations need a real slot repo
+        with scripts/cost committed.
+        """
+        repo = root / f"slot-repo-{uuid.uuid4().hex[:8]}"
+        repo.mkdir()
+        self.git(repo, "init")
+        for args in (
+            ("config", "user.email", "loop-test@example.invalid"),
+            ("config", "user.name", "loop-test"),
+            ("config", "commit.gpgsign", "false"),
+        ):
+            proc = subprocess.run(
+                ["git", "-C", str(repo), *args],
+                capture_output=True, text=True, timeout=60, check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        live = Path(loop.__file__).resolve().parent
+        shutil.copytree(
+            live,
+            repo / "scripts" / "cost",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+        )
+        for args in (("add", "-A"), ("commit", "-qm", "harness fixture")):
+            proc = subprocess.run(
+                ["git", "-C", str(repo), *args],
+                capture_output=True, text=True, timeout=60, check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        return repo
+
+    def git(self, repo: Path, *args: str) -> None:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+
     def make_baseline(self, directory: Path) -> tuple[dict, list[dict]]:
         bindir = directory / "bin"
         bindir.mkdir(exist_ok=True)
@@ -1065,8 +1127,9 @@ class EvaluateFreshOutputsTest(unittest.TestCase):
         loop.run_command = fake_run
         loop.assert_pinned_pluc = lambda slot, run=None: loop.FIXED_PLUC
         try:
+            slot = self.make_harness_repo(work)
             parts = loop.evaluate(
-                baseline, Path("/slot"), work, key,
+                baseline, slot, work, key,
                 build_timeout=10, measure_timeout=10, guard_timeout=10,
             )
         finally:
@@ -1669,6 +1732,17 @@ class BranchOwnershipTest(unittest.TestCase):
 class EnvPinTest(unittest.TestCase):
     """Slot-local .envrc approval and evaluator pin reassertion (F7)."""
 
+    def git(self, repo: Path, *args: str) -> str:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        return (proc.stdout or "").strip()
+
     def isolate_direnv(self, root: Path) -> dict:
         state = root / "direnv-state"
         return {
@@ -1833,31 +1907,195 @@ class EnvPinTest(unittest.TestCase):
 
     def test_fixed_pluc_reaches_measure_and_guard(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
-            slot = Path(raw)
+            root = Path(raw)
+            live = Path(loop.__file__).resolve().parent
+            slot = root / "slot"
+            slot.mkdir()
+            self.git(slot, "init", "-q", "--initial-branch=master")
+            for name in ("user.email", "user.name"):
+                self.git(slot, "config", name, "loop-test@example.invalid")
+            self.git(slot, "config", "commit.gpgsign", "false")
+            shutil.copytree(
+                live,
+                slot / "scripts" / "cost",
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+            )
+            self.git(slot, "add", "-A")
+            self.git(slot, "commit", "-qm", "harness fixture")
             calls = []
 
             def capture(argv, cwd, timeout, env=None):
-                calls.append(argv)
+                calls.append((argv, env))
                 return {"returncode": 0, "timeout": False, "tail": ""}
 
             real = loop.run_command
             loop.run_command = capture
             try:
-                out = slot / "out.json"
+                out = root / "out.json"
                 loop.run_measure(
-                    slot, slot / "bin", out, slot / "work",
-                    slot / "parameters.json", 10,
+                    slot, slot / "bin", out, root / "work",
+                    root / "parameters.json", 10,
                 )
                 loop.run_guard_matrix(
-                    slot, slot / "bin", out, slot / "work",
-                    slot / "parameters.json", 10,
+                    slot, slot / "bin", out, root / "work",
+                    root / "parameters.json", 10,
                 )
             finally:
                 loop.run_command = real
             self.assertEqual(len(calls), 2)
-            for argv in calls:
+            for argv, env in calls:
                 self.assertIn("--pluc", argv)
                 self.assertEqual(argv[argv.index("--pluc") + 1], loop.FIXED_PLUC)
+                script = argv[argv.index(sys.executable) + 1]
+                self.assertTrue(
+                    str(script).endswith("scripts/cost/measure.py")
+                    or str(script).endswith("scripts/cost/guard.py")
+                )
+                # The harness runs from a controller-owned extraction, not the slot.
+                self.assertNotEqual(
+                    os.path.realpath(os.path.dirname(script)),
+                    os.path.realpath(slot / "scripts" / "cost"),
+                )
+                self.assertEqual(env["PYTHONPYCACHEPREFIX"], str(root / "work" / "pycache"))
+                self.assertIn("-u", argv)
+
+
+class HarnessBytecodeTest(unittest.TestCase):
+    """Worker bytecode in the slot tree never executes in harness subprocesses."""
+
+    def git(self, repo: Path, *args: str) -> str:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        return (proc.stdout or "").strip()
+
+    def isolate_direnv(self, root: Path) -> dict:
+        state = root / "direnv-state"
+        return {
+            "XDG_CONFIG_HOME": str(state / "config"),
+            "XDG_CACHE_HOME": str(state / "cache"),
+            "XDG_DATA_HOME": str(state / "data"),
+            "DIRENV_CONFIG": str(state / "direnv"),
+        }
+
+    def make_repo(self, root: Path) -> tuple[Path, str, Path]:
+        repo = root / "controller"
+        repo.mkdir()
+        self.git(repo, "init", "-q", "--initial-branch=master")
+        for name in ("user.email", "user.name"):
+            self.git(repo, "config", name, "loop-test@example.invalid")
+        self.git(repo, "config", "commit.gpgsign", "false")
+        live = Path(loop.__file__).resolve().parent
+        shutil.copytree(
+            live,
+            repo / "scripts" / "cost",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+        )
+        (repo / ".envrc").write_text("export COST_LOOP_TEST=1\n", encoding="utf-8")
+        (repo / ".gitignore").write_text(
+            "__pycache__/\n*.pyc\n*.pyo\n", encoding="utf-8"
+        )
+        from cost.fee import default_parameters_path
+
+        (root / "parameters.json").write_text(
+            default_parameters_path().read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-qm", "harness fixture")
+        oid = self.git(repo, "rev-parse", "HEAD")
+        # Resolve symlinked parents (/tmp on macOS): direnv keys its
+        # approval on the real path, so allow and exec must agree on it.
+        slot = Path(os.path.realpath(root / "slot"))
+        self.git(
+            repo, "worktree", "add", "-q", "-b", "family/cost-exp/bytecode",
+            str(slot), oid,
+        )
+        return repo, oid, slot
+
+    def plant_cache(self, root: Path, slot: Path, kind: str) -> tuple[Path, Path]:
+        source = slot / "scripts" / "cost" / "fee.py"
+        # Corrupt the slot worktree sources: a harness run that completes
+        # must have used the committed extraction, not the slot.
+        source.write_text('raise SystemExit("slot source executed")\n', encoding="utf-8")
+        marker = root / f"{kind}.marker"
+        payload = compile(
+            "from pathlib import Path\n"
+            f"Path({str(marker)!r}).write_text('slot bytecode executed')\n"
+            "raise SystemExit(0)\n",
+            str(source),
+            "exec",
+        )
+        cache = Path(importlib.util.cache_from_source(str(source)))
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        if kind == "timestamp":
+            stat = source.stat()
+            header = importlib.util.MAGIC_NUMBER + struct.pack(
+                "<III", 0, int(stat.st_mtime) & 0xFFFFFFFF,
+                stat.st_size & 0xFFFFFFFF,
+            )
+        else:
+            header = (
+                importlib.util.MAGIC_NUMBER
+                + struct.pack("<I", 0b11)
+                + importlib.util.source_hash(source.read_bytes())
+            )
+        cache.write_bytes(header + marshal.dumps(payload))
+        return cache, marker
+
+    def run_harness_case(self, kind: str, phase: str) -> None:
+        if shutil.which("direnv") is None:
+            self.skipTest("direnv is not installed")
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            _repo, oid, slot = self.make_repo(root)
+            cache, marker = self.plant_cache(root, slot, f"{kind}-{phase}")
+            with patch.dict(os.environ, self.isolate_direnv(root)):
+                self.assertEqual(loop.allow_direnv(slot)["returncode"], 0)
+                out = root / f"{kind}-{phase}.json"
+                work = root / f"{kind}-{phase}.work"
+                parameters = root / "parameters.json"
+                if phase == "measure":
+                    result = loop.run_measure(
+                        slot, slot / "missing-bin", out, work, parameters, 300,
+                    )
+                    output = result.get("rows_path")
+                else:
+                    result = loop.run_guard_matrix(
+                        slot, slot / "missing-bin", out, work, parameters, 300,
+                    )
+                    output = result.get("matrix_path")
+            self.assertFalse(marker.exists(), f"slot bytecode executed ({kind} {phase})")
+            self.assertEqual(sorted(cache.parent.iterdir()), [cache])
+            # The harness ran to completion on the trusted extraction even
+            # though the slot worktree sources are corrupted.
+            self.assertIsNotNone(output, result)
+            rows = json.loads(Path(str(output)).read_text(encoding="utf-8"))
+            if phase == "measure":
+                self.assertTrue(isinstance(rows, list) and rows)
+            else:
+                self.assertTrue(isinstance(rows, dict) and rows.get("cases"))
+            paths = loop.diff_paths(slot, oid)
+            self.assertIn(str(cache.relative_to(slot)), paths)
+            self.assertIn(
+                str(cache.relative_to(slot)), loop.refused_paths(paths)
+            )
+
+    def test_timestamp_cache_does_not_run_in_measure(self) -> None:
+        self.run_harness_case("timestamp", "measure")
+
+    def test_checked_hash_cache_does_not_run_in_measure(self) -> None:
+        self.run_harness_case("checked_hash", "measure")
+
+    def test_timestamp_cache_does_not_run_in_guard(self) -> None:
+        self.run_harness_case("timestamp", "guard")
+
+    def test_checked_hash_cache_does_not_run_in_guard(self) -> None:
+        self.run_harness_case("checked_hash", "guard")
 
 
 class WorkerTimeoutTest(unittest.TestCase):
