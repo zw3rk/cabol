@@ -5,19 +5,20 @@ open Cps_ast
 (** Debug-only pass bisection: [CABOL_DEBUG_CPS_DISABLE] names O3 passes to
     skip, comma-separated, from: notelim, shrink. Unset (or empty) disables
     nothing; normal builds are unaffected. Used to attribute a miscompile
-    to one pass. *)
-let disabled_passes =
-  lazy
-    (match Sys.getenv_opt "CABOL_DEBUG_CPS_DISABLE" with
-    | None -> []
-    | Some value ->
-        List.filter_map
-          (fun name ->
-            let name = String.trim name in
-            if name = "" then None else Some name)
-          (String.split_on_char ',' value))
+    to one pass. Read from the environment on every query (never cached)
+    so one test process can compile the same term with a pass enabled
+    and disabled when bisecting optimizer behavior. *)
+let disabled_passes () =
+  match Sys.getenv_opt "CABOL_DEBUG_CPS_DISABLE" with
+  | None -> []
+  | Some value ->
+      List.filter_map
+        (fun name ->
+          let name = String.trim name in
+          if name = "" then None else Some name)
+        (String.split_on_char ',' value)
 
-let pass_enabled name = not (List.mem name (Lazy.force disabled_passes))
+let pass_enabled name = not (List.mem name (disabled_passes ()))
 let gate name pass term = if pass_enabled name then pass term else term
 
 (** Optimization statistics *)
