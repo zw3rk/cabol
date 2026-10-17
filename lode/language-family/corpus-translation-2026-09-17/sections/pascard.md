@@ -1641,3 +1641,17 @@ Nine signers accept (CPU 72547318, memory 311193). Twelve signers accept (CPU 91
 **DO** — the same source with `bounded 4611686018427387904`. It compiles. Two authorized signers accept (CPU 28872512, memory 121297). `bounded 0`, `bounded -1`, and `bounded wat` are `PASC-P5-E010`.
 
 **DON'T** — one authorized signer on the unbounded FC03 port rejects by check. The same one-signer context rejects by check under `bounded 12`. Thirteen signers under `bounded 12` reject by check. The nine-output claim without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. Nine signers with one authorized key last on `examples/pascard/canonical_threshold_v2.pascard` reject by check.
+
+**PAS-35 — Run-time check classes can be turned off (rulings 17 to 20, 2026-10-14).** Three classes of run-time checks can be turned off; every class is on by default, and `-O` never changes a verdict. A class is off when the source or `--unchecked=CLASS[,CLASS...]` names it (`ledger-context`, `fault-guards`, `purpose`); `--checked=CLASS` or `--checked=all` turns classes back on and beats the source. An unknown class is an error that lists the three names. The compiler prints one warning per class that is off, with the directive's location or `command line`, and the uplc.map and the blueprint list the classes that are off; the UPLC carries no marker.
+
+- `ledger-context` skips the shape checks of what the ledger builds: TxInfo and its fields, ScriptInfo fields, the validity range and its closure Bool, signatories, the spent output reference. The datum, the redeemer, parameters, other user Data and the program's own checks stay. The ScriptInfo purpose tag test belongs to `purpose`, not to this class.
+- `fault-guards` drops a check only when a builtin that fails on the same inputs runs right after it on every path (a kind test before `unConstrData`/`unIData`/`unBData`/`unListData`/`unMapData`, an empty-list test before `headList`/`tailList`). The verdict stays; the reject kind may change from the error term to an evaluator fault. Exact-length checks, tag tests, checks on values read lazily or on some paths only, and checks whose failure selects another clause or alternative stay.
+- `purpose` drops the check that the script runs under its declared purpose, including the ScriptInfo tag test.
+
+The classes act on the locked route only (the route of `test/family/locked_fc01/`); every other route refuses a source or command line that leaves a class off with a located diagnostic that names the route.
+
+In-source form, a Free Pascal long switch where a `{...}` comment would start: `{$LEDGERCHECKS OFF}`, `{$FAULTGUARDS OFF}`, `{$PURPOSECHECKS OFF}`. `ON` of a known name changes nothing; an unknown name is an error for `ON` and `OFF` alike. Plain `{...}` comments are unchanged. The `legacy`, `nongoal`, `menhir` and `canonical` routes refuse the classes (`PASC-CHECK-ROUTE`).
+
+**DO** — `pascard compile --unchecked=ledger-context`: the accepting context accepts, and a validity closure `Constr 2 []` accepts (with the class on: rejects by check).
+
+**DON'T** — with only `ledger-context` off, a bytes deadline in the datum still rejects by check, and a ScriptInfo retagged to another purpose still rejects.

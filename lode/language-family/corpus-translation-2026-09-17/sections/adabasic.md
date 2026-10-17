@@ -1740,3 +1740,17 @@ The rewarding residual no longer inserts a withdrawal bound of 8. The withdrawal
 **DO** — `examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas`. Sixty-five inputs, the authority input last, accept (CPU 177453262, memory 717176). Sixty-five minting policies, the current policy last, accept (CPU 124873102, memory 521336).
 
 **DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output payment program without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. Nine outputs on `claim.abas` with no payment to the beneficiary reject by check. Thirteen outputs on that source with `UP TO 12` written back, the payment in output 2, reject by check.
+
+**ABA-48 — Run-time check classes can be turned off (rulings 17 to 20, 2026-10-14).** Three classes of run-time checks can be turned off; every class is on by default, and `-O` never changes a verdict. A class is off when the source or `--unchecked=CLASS[,CLASS...]` names it (`ledger-context`, `fault-guards`, `purpose`); `--checked=CLASS` or `--checked=all` turns classes back on and beats the source. An unknown class is an error that lists the three names. The compiler prints one warning per class that is off, with the directive's location or `command line`, and the uplc.map and the blueprint list the classes that are off; the UPLC carries no marker.
+
+- `ledger-context` skips the shape checks of what the ledger builds: TxInfo and its fields, ScriptInfo fields, the validity range and its closure Bool, signatories, the spent output reference. The datum, the redeemer, parameters, other user Data and the program's own checks stay. The ScriptInfo purpose tag test belongs to `purpose`, not to this class.
+- `fault-guards` drops a check only when a builtin that fails on the same inputs runs right after it on every path (a kind test before `unConstrData`/`unIData`/`unBData`/`unListData`/`unMapData`, an empty-list test before `headList`/`tailList`). The verdict stays; the reject kind may change from the error term to an evaluator fault. Exact-length checks, tag tests, checks on values read lazily or on some paths only, and checks whose failure selects another clause or alternative stay.
+- `purpose` drops the check that the script runs under its declared purpose, including the ScriptInfo tag test.
+
+The classes act on the locked route only (the route of `test/family/locked_fc01/`); every other route refuses a source or command line that leaves a class off with a located diagnostic that names the route.
+
+In-source form, a header line after `TARGET`: `PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK`, `PRAGMA SUPPRESS FAULT_GUARD_CHECK`, `PRAGMA SUPPRESS PURPOSE_CHECK`. The general locked lowering applies them; the `parameters`, `context`, `pure`, `core`, `value`, `datum`, `validity-end`, `rewarding`, `minting`, `governance`, `structural`, `narrowing`, `legacy` and `contract` routes refuse them (`ABAS-CHECK-ROUTE`).
+
+**DO** — `adabasic compile --unchecked=fault-guards`: the accepting context accepts; a bytes deadline, an integer datum and an integer Maybe reject as evaluator faults; a datum with a missing field still rejects by check.
+
+**DON'T** — with only `ledger-context` off, a ScriptInfo retagged to another purpose with a readable spending payload still rejects (the tag test belongs to `purpose`).

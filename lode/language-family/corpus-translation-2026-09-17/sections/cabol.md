@@ -2040,3 +2040,17 @@ residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10
 `TX-VALID-TO` compared with 2000 accepts finite 2000 closed and finite 2001 open, and rejects finite 2001 closed and the same non-Bool closures. `VALIDATE TIME-RANGE IS AFTER DEADLINE` with deadline 999 accepts finite lower 1000 closed and finite lower 999 open.
 
 The three decoders above now take the Bool from `chooseData` as the kind condition. The reject term, the one unwrap, the empty-field test, the exact 0/1 admission, the endpoint arithmetic, and CABOL's pre-proved arm are unchanged. `transform_v3_helpers.require_kind` is unchanged.
+
+**CBL-56 — Run-time check classes can be turned off (rulings 17 to 20, 2026-10-14).** Three classes of run-time checks can be turned off; every class is on by default, and `-O` never changes a verdict. A class is off when the source or `--unchecked=CLASS[,CLASS...]` names it (`ledger-context`, `fault-guards`, `purpose`); `--checked=CLASS` or `--checked=all` turns classes back on and beats the source. An unknown class is an error that lists the three names. The compiler prints one warning per class that is off, with the directive's location or `command line`, and the uplc.map and the blueprint list the classes that are off; the UPLC carries no marker.
+
+- `ledger-context` skips the shape checks of what the ledger builds: TxInfo and its fields, ScriptInfo fields, the validity range and its closure Bool, signatories, the spent output reference. The datum, the redeemer, parameters, other user Data and the program's own checks stay. The ScriptInfo purpose tag test belongs to `purpose`, not to this class.
+- `fault-guards` drops a check only when a builtin that fails on the same inputs runs right after it on every path (a kind test before `unConstrData`/`unIData`/`unBData`/`unListData`/`unMapData`, an empty-list test before `headList`/`tailList`). The verdict stays; the reject kind may change from the error term to an evaluator fault. Exact-length checks, tag tests, checks on values read lazily or on some paths only, and checks whose failure selects another clause or alternative stay.
+- `purpose` drops the check that the script runs under its declared purpose, including the ScriptInfo tag test.
+
+The classes act on the locked route only (the route of `test/family/locked_fc01/`); every other route refuses a source or command line that leaves a class off with a located diagnostic that names the route.
+
+In-source form, in the CONFIGURATION SECTION after `COMPILER-TARGET.`: `CHECKING LEDGER-CONTEXT IS OFF.`, `CHECKING FAULT-GUARDS IS OFF.`, `CHECKING PURPOSE IS OFF.` (`IS ON` records nothing; an unknown class is PARSE-043). The Midnight route refuses them (`CABOL-CHECK-ROUTE`).
+
+**DO** — `cabol compile --unchecked=fault-guards` on the locked fixture: the accepting spending context accepts; a datum whose deadline is bytes rejects as an evaluator fault (with the class on: by check). User-record arity failures keep their explicit check.
+
+**DON'T** — `--unchecked=purpose` does not make a rewarding context succeed: the measured rewarding context rejects by check (the spending ScriptInfo arity stays).
