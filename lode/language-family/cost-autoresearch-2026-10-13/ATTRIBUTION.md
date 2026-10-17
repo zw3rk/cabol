@@ -281,7 +281,9 @@ fusion keeps the explicit Data-kind guard.
 
 Measured on branch `family/list-reuse`: trace/analyzer/docs
 `4038a4137`/`78cf49841`/`90cb7e58e` (reviewed round 1, verdict
-REVISE), corrected by `238b56596` (round-1 review R1-R4 fix). The
+REVISE), corrected by `238b56596` (round-1 review R1-R4 fix) and
+`317c557b6`/`cea787368` (round-2 review R3 fix: walk depth from
+spine positions, same-position tail restarts). The
 campaign analyzes the 61 ATTRIBUTION family programs (first accepting
 context each) and the five locked fixtures (accept `vesting_claim`
 plus rejecting `vesting_unsigned` each) with the identity-carrying
@@ -291,8 +293,9 @@ repeat with the pinned model through the same `builtin_cost` /
 pluc residual 0/0; rejecting rows end `check:error term` on both
 sides (pluc prints no total for a failing run). Full per-program
 table: `campaign.json` (71 rows) and per-trace `reuse-*.json` in the
-lane scratch (`list-reuse-fix1/`); the committed analyzer is
-`scripts/cost/reuse.py`.
+lane scratch (`list-reuse-fix2/`; byte-identical rollups to
+`list-reuse-fix1/`, only walk depths/positions changed); the
+committed analyzer is `scripts/cost/reuse.py`.
 
 Identity notion (this supersedes the "argument identity unresolved"
 open point below): each list/pair/Data builtin argument carries the
@@ -308,8 +311,13 @@ round-1 review probes pin all behaviors
 
 A walk is one descent: same-spine calls (test then advance/read at
 one position, including the head read after an advance) or advances
-onto the tail of the tip; a rewind or restart opens a new descent
-whose depth is its own tail-advance count. A call on a nonempty
+onto the tail of the tip; a rewind, a restart, or a repeated tail
+operation at the same spine position opens a new descent (a second
+`tailList` on one spine descends the same prefix again instead of
+advancing). A descent's depth is its reached prefix depth from spine
+positions — one per position beyond the start, including the result
+position a tail operation reaches — not its executed tail-call
+count. A call on a nonempty
 spine is an exact repeat when the same (spine, op-class: empty /
 head / tail) was already computed — spine identity is object
 identity, so repeated operations on a shared nonempty suffix count
@@ -415,10 +423,12 @@ via `List_helpers.generate_list_length`,
 `src/uplc/codegen_textual.ml:349-353`).
 
 Ranked hypotheses (`hypotheses.jsonl` in the lane scratch,
-`list-reuse-fix1/`, loop.py format, every order carrying the full
+`list-reuse-fix2/`, loop.py format, every order carrying the full
 restriction text exactly once), merged with the still-valid
 attribution-fix1 records (kept verbatim; the withdrawn
-Karda/CardaLog re-check orders are gone, not relabelled):
+Karda/CardaLog re-check orders are gone, not relabelled; the
+`fc03-cabol-walk-reuse` order names the corrected 11 re-walked tails
+plus 4 nonempty null tests for its 1,196,025 walk component):
 
 1. `adabasic-decode-reuse` — bound at most 4.8M CPU on
    fc06-adabasic-port (221,292 repeated decodes + 4,543,065
