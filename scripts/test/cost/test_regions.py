@@ -214,6 +214,33 @@ class UplcMapTest(unittest.TestCase):
         self.assertTrue(line >= 1 and col >= 1)
         self.assertIn("nested-if.cabol", source)
 
+    def test_name_index_field_is_an_accumulated_delta(self):
+        # The fifth VLQ field is a delta on the running name index,
+        # accumulated across segments and generated lines (mirroring
+        # src/backend/source_map_v3_reader.ml). This map names a, then
+        # b (+1), then c (+1, next generated line), then b again (-1):
+        # nonzero, repeated, negative, and cross-line deltas.
+        import json
+        import tempfile
+        import os
+        raw = {"version": 3, "sources": ["sample.cabol"],
+               "names": ["a", "b", "c"],
+               "mappings": "AAAAA,CAAAC;AAAAC,CAAAD"}
+        handle, path = tempfile.mkstemp(suffix=".map")
+        try:
+            with os.fdopen(handle, "w") as handle_file:
+                json.dump(raw, handle_file)
+            uplc_map = regions.load_uplc_map(path)
+        finally:
+            os.unlink(path)
+        self.assertEqual(
+            sorted(uplc_map["names"]),
+            ["a", "b", "c"],
+        )
+        self.assertEqual(len(uplc_map["names"]["a"]), 1)
+        self.assertEqual(len(uplc_map["names"]["b"]), 2)
+        self.assertEqual(len(uplc_map["names"]["c"]), 1)
+
     def test_attach_spans_counts(self):
         attr = {"scope_deciders": {"v3_ctx_pair": "v3_ctx_pair",
                                    "nope_0_1": "nope_0_1"}}

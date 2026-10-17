@@ -243,6 +243,7 @@ def load_uplc_map(path: str) -> dict:
     source = 0
     src_line = 0
     src_col = 0
+    name_index = 0
     for group in mappings.split(";"):
         gen_col = 0
         if not group:
@@ -258,7 +259,10 @@ def load_uplc_map(path: str) -> dict:
             src_line += fields[2]
             src_col += fields[3]
             if len(fields) >= 5:
-                name_index = fields[4]
+                # The fifth field is a delta on the running name index,
+                # accumulated across segments and generated lines, mirroring
+                # src/backend/source_map_v3_reader.ml (state.name_index).
+                name_index += fields[4]
                 if 0 <= name_index < len(names) and 0 <= source < len(
                     sources
                 ):
