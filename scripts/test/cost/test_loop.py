@@ -296,6 +296,23 @@ class KeepRuleTest(unittest.TestCase):
             "fee improved for cabol; program fee improved by at least 2% for a/ctx",
         )
 
+    def test_tiny_fees_do_not_round_into_a_win(self) -> None:
+        # Review r1: with the default Decimal context a shrunken threshold
+        # can underflow; the scaled comparison keeps these discards.
+        cases = [
+            ([("a", "1E-1000026")], [("a", "1E-1000026")]),
+            ([("a", "2.01E-1000024")], [("a", "2E-1000024")]),
+            ([("a", "6E-1000025"), ("b", "1E-1000019")],
+             [("a", "5.9E-1000025"), ("b", "1E-1000019")]),
+        ]
+        for base_fees, changed_fees in cases:
+            with self.subTest(base=base_fees, changed=changed_fees):
+                base = [fee_row(k, "adabasic", "ctx", v) for k, v in base_fees]
+                changed = [fee_row(k, "adabasic", "ctx", v) for k, v in changed_fees]
+                verdict = decide_keep(base, changed)
+                self.assertEqual(verdict["decision"], "discard")
+                self.assertEqual(verdict["reason"], "no improvement")
+
     def test_unchanged_scores_discard(self) -> None:
         rows = [fee_row("a", "cabol", "ctx", "1000")]
         verdict = decide_keep(rows, [dict(row) for row in rows])

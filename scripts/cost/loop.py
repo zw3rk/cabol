@@ -134,12 +134,14 @@ DEFAULT_BUILD_TIMEOUT = 1800
 DEFAULT_MEASURE_TIMEOUT = 3600
 DEFAULT_GUARD_TIMEOUT = 7200
 
-# At least one language total must fall by this fraction (ruling: 0.5 %).
-IMPROVEMENT_FRACTION = Decimal("0.005")
-# Or one scored program (a case in one context) must fall by this fraction
-# (ruling 29, 2026-10-18: a single-program win such as a locked fixture
-# going from 44.7M to 42.4M CPU moves its language total by only 0.3 %).
-PROGRAM_IMPROVEMENT_FRACTION = Decimal("0.02")
+# At least one language total must fall by 1/200 (ruling: 0.5 %), or one
+# scored program (a case in one context) by 1/50 (ruling 29, 2026-10-18: a
+# single-program win such as a locked fixture going from 44.7M to 42.4M CPU
+# moves its language total by only 0.3 %). The comparisons scale the drop
+# (drop * divisor >= base), never shrink the base, so no Decimal rounding
+# can turn an unchanged or smaller drop into a win.
+IMPROVEMENT_DIVISOR = 200
+PROGRAM_IMPROVEMENT_DIVISOR = 50
 
 BRANCH_PREFIX = "family/cost-exp"
 
@@ -1783,13 +1785,13 @@ def decide_keep(baseline_rows: list[dict], changed_rows: list[dict]) -> dict:
         base_total = totals[language]["baseline"]
         changed_total = totals[language]["changed"]
         drop = base_total - changed_total
-        if base_total > 0 and drop >= base_total * IMPROVEMENT_FRACTION:
+        if base_total > 0 and drop * IMPROVEMENT_DIVISOR >= base_total:
             improved.append(language)
     improved_programs = []
     for program in programs:
         base_fee = Decimal(str(program["baseline_fee"]))
         changed_fee = Decimal(str(program["changed_fee"]))
-        if base_fee > 0 and base_fee - changed_fee >= base_fee * PROGRAM_IMPROVEMENT_FRACTION:
+        if base_fee > 0 and (base_fee - changed_fee) * PROGRAM_IMPROVEMENT_DIVISOR >= base_fee:
             improved_programs.append(f"{program['case_id']}/{program['context_id']}")
     if not improved and not improved_programs:
         return {
