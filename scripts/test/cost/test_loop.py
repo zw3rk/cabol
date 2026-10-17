@@ -548,37 +548,64 @@ class BuildSlotTest(unittest.TestCase):
     )
 
     def test_flake_classifier_accepts_only_whole_known_flakes(self) -> None:
-        self.assertTrue(loop.transient_flake_only(self.FLAKE_TAIL))
-        self.assertTrue(loop.transient_flake_only(self.INCONSISTENT_TAIL))
+        flake = loop.transient_flake_only
+        # Known diagnostics alone, together, with CRLF line ends, or with
+        # an ANSI-coloured header: retried.
+        self.assertTrue(flake(self.FLAKE_TAIL))
+        self.assertTrue(flake(self.INCONSISTENT_TAIL))
+        self.assertTrue(flake(self.FLAKE_TAIL + "\n" + self.INCONSISTENT_TAIL))
+        self.assertTrue(flake(self.INCONSISTENT_TAIL.replace("\n", "\r\n")))
         self.assertTrue(
-            loop.transient_flake_only(
-                self.FLAKE_TAIL + "\n" + self.INCONSISTENT_TAIL
-            )
+            flake(self.INCONSISTENT_TAIL.replace(
+                "Error:", "\x1b[1;31mError\x1b[0m:"))
         )
-        # No error message at all, a marker outside an error message, a
-        # partial marker set, or any other error alongside: not retried.
-        self.assertFalse(loop.transient_flake_only(""))
-        self.assertFalse(
-            loop.transient_flake_only(
-                "note: make inconsistent assumptions over interface X"
-            )
-        )
-        self.assertFalse(
-            loop.transient_flake_only(
-                'Error: The module "A" is an alias for module "A__B"'
-            )
-        )
-        self.assertFalse(
-            loop.transient_flake_only(
-                self.INCONSISTENT_TAIL + "\nError: unbound value other"
-            )
-        )
-        self.assertFalse(
-            loop.transient_flake_only(
-                self.INCONSISTENT_TAIL
-                + '\nFile "src/x.ml", line 3:\nError: This expression has type int'
-            )
-        )
+        # No message, or a marker that is not the complete diagnostic form.
+        alone = {
+            "empty": "",
+            "location only (CRLF)": 'File "a.ml", line 1:\r\n',
+            "marker outside a message":
+                "note: make inconsistent assumptions over interface X",
+            "partial alias form":
+                'Error: The module "A" is an alias for module "A__B"',
+            "missing file naming the marker":
+                "Error: I/O error: make inconsistent assumptions over "
+                "interface: No such file or directory",
+            "marker in a hint of a compile error":
+                "Error: Unbound value other\n"
+                "       Hint: make inconsistent assumptions over interface X",
+            "extra indented text in the flake message":
+                self.INCONSISTENT_TAIL + "\n       and something else",
+            "unindented text after the flake":
+                self.INCONSISTENT_TAIL + "\nsome other text",
+        }
+        for name, tail in alone.items():
+            with self.subTest(name):
+                self.assertFalse(flake(tail))
+        # Any other error beside a known flake, in either order.
+        others = {
+            "genuine compile error": "Error: unbound value other",
+            "type error":
+                'File "src/x.ml", line 3:\n'
+                "Error: This expression has type int but an expression "
+                "was expected of type string",
+            "promoted warning":
+                'File "src/x.ml", line 3, characters 6-11:\n'
+                "Error (warning 26 [unused-var]): unused variable other.",
+            "coloured error": "\x1b[1;31mError\x1b[0m: Unbound value other",
+            "indented error": "   Error: Unbound value other",
+            "fatal error":
+                'Fatal error: exception Sys_error("missing.ml: No such '
+                'file or directory")',
+            "indented fatal error":
+                '  Fatal error: exception Sys_error("missing.ml: No such '
+                'file or directory")',
+        }
+        for known in (self.FLAKE_TAIL, self.INCONSISTENT_TAIL):
+            for name, other in others.items():
+                with self.subTest(f"flake then {name}"):
+                    self.assertFalse(flake(known + "\n" + other))
+                with self.subTest(f"{name} then flake"):
+                    self.assertFalse(flake(other + "\n" + known))
 
     def test_inconsistent_assumptions_flake_is_retried_once(self) -> None:
         builds = iter(
