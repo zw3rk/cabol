@@ -66,6 +66,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import time
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -840,12 +841,23 @@ def allow_direnv(slot: Path) -> dict:
     return run_command(["direnv", "allow", str(envrc)], slot, 120)
 
 
-def build_slot(slot: Path, timeout: int) -> dict:
+def cap_timeout(configured: int, deadline: float | None) -> int:
+    """Remaining budget for one phase; 0 means the deadline is exhausted."""
+    if deadline is None:
+        return configured
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return 0
+    return max(1, min(configured, int(remaining)))
+
+
+def build_slot(slot: Path, timeout: int, deadline: float | None = None) -> dict:
     """Build only the compiler binaries in the slot.
 
     A failed build is retried once: the first build in a fresh tree
     can fail on a dune private-module ordering flake and go green on
-    retry with no source change. A timeout is not retried.
+    retry with no source change. A timeout is not retried. Both
+    attempts share the remaining total-time budget.
     """
     allow = allow_direnv(slot)
     if allow["returncode"] != 0:
@@ -858,11 +870,32 @@ def build_slot(slot: Path, timeout: int) -> dict:
         }
     argv = ["direnv", "exec", str(slot), "dune", "build", "-j", "1", "@install"]
     env = {"DUNE_CACHE": "disabled"}
-    first = run_command(argv, slot, timeout, env=env)
+    first_budget = cap_timeout(timeout, deadline)
+    if first_budget <= 0:
+        return {
+            "ok": False,
+            "returncode": 1,
+            "timeout": False,
+            "attempts": 0,
+            "budget_exhausted": True,
+            "tail": "total time budget exhausted before the build",
+        }
+    first = run_command(argv, slot, first_budget, env=env)
     attempts = 1
     result = first
     if first["returncode"] != 0 and not first["timeout"]:
-        result = run_command(argv, slot, timeout, env=env)
+        retry_budget = cap_timeout(timeout, deadline)
+        if retry_budget <= 0:
+            return {
+                "ok": False,
+                "returncode": first["returncode"],
+                "timeout": False,
+                "attempts": attempts,
+                "budget_exhausted": True,
+                "tail": f"total time budget exhausted during build retry; "
+                f"first attempt (rc {first['returncode']}): {first['tail']}",
+            }
+        result = run_command(argv, slot, retry_budget, env=env)
         attempts = 2
     ok = result["returncode"] == 0 and not result["timeout"]
     bindir = slot / "_build" / "install" / "default" / "bin"
@@ -1430,16 +1463,22 @@ def evaluate(
     build_timeout: int,
     measure_timeout: int,
     guard_timeout: int,
+    deadline: float | None = None,
 ) -> dict:
     """Build, measure, guard, and judge the slot commit. Returns the parts.
 
     Every attempt writes fresh output paths, so a failed or timed-out
     command can never inherit a previous attempt's files. Only a
     successful, non-timeout run is judged: a failed command discards
-    even when an output file exists.
+    even when an output file exists. Every phase is capped by the
+    remaining total-time budget.
     """
-    build = build_slot(slot, build_timeout)
+    build = build_slot(slot, build_timeout, deadline)
     if not build["ok"]:
+        if build.get("budget_exhausted"):
+            return {"build": build, "rows": None, "guard": None,
+                    "verdict": _discard("total time budget exhausted during build"),
+                    "binary": {}}
         if build["timeout"]:
             return {"build": build, "rows": None, "guard": None,
                     "verdict": _discard("build timed out"), "binary": {}}
@@ -1451,10 +1490,15 @@ def evaluate(
     assert_pinned_pluc(slot)
     bindir = slot_bindir(slot)
     stem = f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:12]}"
+    measure_budget = cap_timeout(measure_timeout, deadline)
+    if measure_budget <= 0:
+        return {"build": build, "rows": None, "guard": None,
+                "verdict": _discard("total time budget exhausted before measurement"),
+                "binary": {}}
     measure_out = work / f"{stem}.measure.json"
     measure = run_measure(
         slot, bindir, measure_out, work / f"{stem}.measure.work",
-        baseline["parameters_path"], measure_timeout,
+        baseline["parameters_path"], measure_budget,
     )
     if measure["timeout"] or measure["returncode"] != 0:
         detail = "measure timed out" if measure["timeout"] else (
@@ -1468,18 +1512,23 @@ def evaluate(
     rows = read_json(Path(measure["rows_path"]), "measure rows")
     if not isinstance(rows, list):
         raise LoopError(3, f"measure output is not a row list: {measure['rows_path']}")
-    binary = binary_hashes(rows)
+    guard_budget = cap_timeout(guard_timeout, deadline)
+    if guard_budget <= 0:
+        return {"build": build, "rows": [row for row in rows if isinstance(row, dict)],
+                "guard": None,
+                "verdict": _discard("total time budget exhausted before guard"),
+                "binary": {}}
     matrix_out = work / f"{stem}.matrix.json"
     matrix = run_guard_matrix(
         slot, bindir, matrix_out, work / f"{stem}.matrix.work",
-        baseline["parameters_path"], guard_timeout,
+        baseline["parameters_path"], guard_budget,
     )
     if matrix["timeout"] or matrix["returncode"] != 0:
         detail = "guard matrix timed out" if matrix["timeout"] else (
             f"guard matrix failed (rc {matrix['returncode']}): {matrix['tail']}"
         )
         return {"build": build, "rows": [row for row in rows if isinstance(row, dict)],
-                "guard": None, "verdict": _discard(detail), "binary": binary}
+                "guard": None, "verdict": _discard(detail), "binary": {}}
     if matrix["matrix_path"] is None:
         return {"build": build, "rows": [row for row in rows if isinstance(row, dict)],
                 "guard": None, "verdict": _discard("guard wrote no output"),
@@ -1491,6 +1540,7 @@ def evaluate(
     if hash_problem is not None:
         return {"build": build, "rows": [row for row in rows if isinstance(row, dict)],
                 "guard": None, "verdict": _discard(hash_problem), "binary": {}}
+    binary = binary_hashes(rows)
     guard = guard_check(baseline["matrix"], changed_matrix)
     if not guard["ok"]:
         return {"build": build, "rows": rows, "guard": guard,
@@ -1602,17 +1652,54 @@ def check_recorded_commit(slot: Path, branch: str, commit: str) -> str | None:
     return None
 
 
+def exhausted_row(
+    args: argparse.Namespace,
+    baseline: dict,
+    hypothesis: dict,
+    started: str,
+    reason: str,
+) -> dict:
+    """A logged terminal discard for an experiment the budget stopped."""
+    row = build_log_row(
+        key=hypothesis["key"],
+        title=str(hypothesis.get("title") or ""),
+        languages=hypothesis.get("languages", []),
+        predicted_gain=hypothesis.get("predicted_gain"),
+        branch=None,
+        commit=None,
+        worker=None,
+        diff=[],
+        refused=[],
+        build=None,
+        guard=None,
+        verdict=_discard(reason),
+        binary={},
+        baseline_binary=dict(baseline["meta"].get("compilers") or {}),
+        parameters_sha256=str(baseline["meta"].get("parameters_sha256")),
+        started_at=started,
+        ended_at=utcnow(),
+    )
+    append_log_row(args.log, row)
+    return row
+
+
 def run_one(
     args: argparse.Namespace,
     baseline: dict,
     hypothesis: dict,
     work: Path,
     rows: list[dict] | None = None,
+    deadline: float | None = None,
 ) -> dict:
     repo = controller_root()
     slot = args.slot
     key = hypothesis["key"]
     started = utcnow()
+    if deadline is not None and time.monotonic() >= deadline:
+        return exhausted_row(
+            args, baseline, hypothesis, started,
+            "total time budget exhausted before the experiment started",
+        )
     claimed = rows if rows is not None else read_log_rows(args.log)
     try:
         slot_ref = verify_registered_slot(repo, slot)[1]
@@ -1633,7 +1720,13 @@ def run_one(
     order_path.write_text(
         f"# {hypothesis['title'] or key}\n\n{hypothesis['order']}\n", encoding="utf-8"
     )
-    worker = run_worker(args.worker_template, slot, order_path, args.worker_timeout)
+    worker_budget = cap_timeout(args.worker_timeout, deadline)
+    if worker_budget <= 0:
+        return exhausted_row(
+            args, baseline, hypothesis, started,
+            "total time budget exhausted before the worker started",
+        )
+    worker = run_worker(args.worker_template, slot, order_path, worker_budget)
     baseline_commit = str(baseline["meta"]["baseline_commit"])
     if worker.get("timeout"):
         # Timed-out work is discarded: run_worker already killed and
@@ -1670,6 +1763,7 @@ def run_one(
             build_timeout=args.build_timeout,
             measure_timeout=args.measure_timeout,
             guard_timeout=args.guard_timeout,
+            deadline=deadline,
         )
         drifted = check_recorded_commit(slot, branch, commit)
         if drifted is not None:
@@ -1700,8 +1794,6 @@ def run_one(
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    import time
-
     hypotheses = load_hypotheses(args.hypotheses)
     baseline = load_baseline(args.baseline)
     work = work_for(args.log, args.work)
@@ -1709,6 +1801,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     rows = read_log_rows(args.log)
     experiments = len([row for row in rows if isinstance(row.get("key"), str)])
     start = time.monotonic()
+    deadline = start + args.total_time
     while True:
         elapsed = time.monotonic() - start
         streak = _streak(rows)
@@ -1725,7 +1818,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if hypothesis is None:
             print("loop stops: no more hypotheses")
             return 0
-        row = run_one(args, baseline, hypothesis, work, rows)
+        row = run_one(args, baseline, hypothesis, work, rows, deadline)
         rows.append(row)
         experiments += 1
         print(f"{row['key']}: {row['decision']}: {row['reason']}", flush=True)

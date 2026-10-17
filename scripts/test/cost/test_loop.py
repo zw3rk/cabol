@@ -923,7 +923,7 @@ class EvaluateFreshOutputsTest(unittest.TestCase):
         real_build, real_run, real_pin = (
             loop.build_slot, loop.run_command, loop.assert_pinned_pluc
         )
-        loop.build_slot = lambda slot, timeout: {
+        loop.build_slot = lambda slot, timeout, deadline=None: {
             "ok": True, "returncode": 0, "timeout": False, "attempts": 1, "tail": "",
         }
         loop.run_command = fake_run
@@ -1792,7 +1792,7 @@ class WorkerTimeoutTest(unittest.TestCase):
                 "directory": work,
             }
             real_build, real_pin = loop.build_slot, loop.assert_pinned_pluc
-            loop.build_slot = lambda slot, timeout: {
+            loop.build_slot = lambda slot, timeout, deadline=None: {
                 "ok": False, "returncode": 124, "timeout": True,
                 "attempts": 1, "tail": "",
             }
@@ -1807,6 +1807,171 @@ class WorkerTimeoutTest(unittest.TestCase):
             self.assertEqual(parts["verdict"]["decision"], "discard")
             self.assertIn("build timed out", parts["verdict"]["reason"])
             self.assertTrue(parts["build"]["timeout"])
+
+
+class BudgetDeadlineTest(unittest.TestCase):
+    """One monotonic deadline caps every phase (F9)."""
+
+    def test_cap_timeout(self) -> None:
+        self.assertEqual(loop.cap_timeout(3600, None), 3600)
+        now = time.monotonic()
+        self.assertLessEqual(loop.cap_timeout(3600, now + 30), 30)
+        self.assertGreaterEqual(loop.cap_timeout(3600, now + 30), 1)
+        self.assertEqual(loop.cap_timeout(3600, now - 1), 0)
+
+    def test_build_uses_the_capped_timeout(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            slot = Path(raw)
+            (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+            (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+            seen: list[int] = []
+
+            def fake_run(argv, cwd, timeout, env=None):
+                if "dune" in argv:
+                    seen.append(timeout)
+                    return {"returncode": 0, "timeout": False, "tail": ""}
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            real = loop.run_command
+            loop.run_command = fake_run
+            try:
+                result = loop.build_slot(slot, 1800, time.monotonic() + 30)
+            finally:
+                loop.run_command = real
+            self.assertTrue(result["ok"])
+            self.assertEqual(len(seen), 1)
+            self.assertLessEqual(seen[0], 30)
+            self.assertGreaterEqual(seen[0], 1)
+
+    def test_exhaustion_before_start_logs_and_touches_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = root / "slot"
+            work = root / "work"
+            baseline, _improved, _matrix = harness.make_baseline(work, oid)
+
+            def exploding_worker(template, slot_arg, order_path, timeout):
+                raise AssertionError("the worker must not start after exhaustion")
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            patches = harness.pipeline(repo, exploding_worker, [], {})
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            try:
+                row = loop.run_one(
+                    args, baseline, harness.hypothesis("late"),
+                    work, [], time.monotonic() - 1,
+                )
+            finally:
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(row["decision"], "discard")
+            self.assertIn("total time budget exhausted", row["reason"])
+            self.assertFalse(slot.exists())
+            self.assertEqual(len(loop.read_log_rows(args.log)), 1)
+
+    def test_exhaustion_during_retry_keeps_the_first_diagnostic(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            slot = Path(raw)
+            (slot / ".envrc").write_text("export X=1\n", encoding="utf-8")
+            (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+
+            def fake_run(argv, cwd, timeout, env=None):
+                if "dune" in argv:
+                    return {"returncode": 1, "timeout": False, "tail": "flake"}
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            now = time.monotonic()
+            real = loop.run_command
+            loop.run_command = fake_run
+            try:
+                with patch("time.monotonic", side_effect=[now, now + 200]):
+                    result = loop.build_slot(slot, 60, now + 100)
+            finally:
+                loop.run_command = real
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["attempts"], 1)
+            self.assertTrue(result.get("budget_exhausted"))
+            self.assertIn("total time budget exhausted during build retry", result["tail"])
+            self.assertIn("flake", result["tail"])
+
+    def test_every_phase_is_capped_by_the_remaining_budget(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            slot = root / "slot"
+            work = root / "work"
+            baseline, improved, matrix = harness.make_baseline(work, oid)
+            seen: dict[str, int] = {}
+
+            def capturing_worker(template, slot_arg, order_path, timeout):
+                seen["worker"] = timeout
+                (slot_arg / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+                return {"exit": 0, "timeout": False, "tail": ""}
+
+            def capturing_build(slot_arg, timeout, deadline=None):
+                seen["build"] = timeout
+                seen["build_deadline"] = deadline
+                return {"ok": True, "returncode": 0, "timeout": False,
+                        "attempts": 1, "tail": ""}
+
+            def capturing_measure(slot_arg, bindir, out, workdir, parameters, timeout):
+                seen["measure"] = timeout
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(improved), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "rows_path": str(out)}
+
+            def capturing_guard(slot_arg, bindir, out, workdir, parameters, timeout):
+                seen["guard"] = timeout
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(matrix), encoding="utf-8")
+                return {"returncode": 0, "timeout": False, "tail": "",
+                        "matrix_path": str(out)}
+
+            args = harness.make_args(slot, root / "log.jsonl")
+            args.worker_timeout = 3600
+            args.build_timeout = 1800
+            args.measure_timeout = 3600
+            args.guard_timeout = 7200
+            patches = (
+                patch.object(loop, "controller_root", return_value=repo),
+                patch.object(
+                    loop, "allow_direnv",
+                    return_value={"returncode": 0, "timeout": False, "tail": ""},
+                ),
+                patch.object(loop, "assert_pinned_pluc", return_value=loop.FIXED_PLUC),
+                patch.object(loop, "run_worker", side_effect=capturing_worker),
+                patch.object(loop, "build_slot", side_effect=capturing_build),
+                patch.object(loop, "run_measure", side_effect=capturing_measure),
+                patch.object(loop, "run_guard_matrix", side_effect=capturing_guard),
+            )
+            started = []
+            for entered in patches:
+                entered.start()
+                started.append(entered)
+            try:
+                row = loop.run_one(
+                    args, baseline, harness.hypothesis("capped"),
+                    work, [], time.monotonic() + 30,
+                )
+            finally:
+                for entered in started:
+                    entered.stop()
+            self.assertEqual(row["decision"], "keep")
+            self.assertEqual(
+                set(seen), {"worker", "build", "build_deadline", "measure", "guard"}
+            )
+            for name in ("worker", "build", "measure", "guard"):
+                self.assertGreaterEqual(seen[name], 1, name)
+            for name in ("worker", "measure", "guard"):
+                self.assertLessEqual(seen[name], 30, name)
+            self.assertIsNotNone(seen["build_deadline"])
 
 
 class PlucPinTest(unittest.TestCase):
