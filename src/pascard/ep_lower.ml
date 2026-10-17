@@ -73,6 +73,55 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     in
     let datum_fields_var = D.fresh b "epdf" in
     let ti_fields_var = D.fresh b "eptf" in
+    (* Proven-tail reuse: [with_txinfo_stage] length-proves the TxInfo
+       fields and [with_datum_stage] the datum fields before the policy
+       runs. The legs below read those lists through holder aliases
+       (bound inside the proof, read by [D.proj_field_held]) instead of
+       re-walking tails off the head; every null/tag/length check stays.
+       Index 0 needs no tail, so only positive in-range indices get
+       holders. *)
+    let rec scan_operand datum = function
+      | Chk.O_datum { index; _ } -> index :: datum
+      | Chk.O_param _ | Chk.O_const_bytes _ | Chk.O_const_int _ | Chk.O_lit _
+        ->
+          datum
+    and scan_bool (ti, datum) = function
+      | Chk.E_signed_by { signer; sigs_field; _ } ->
+          (sigs_field :: ti, scan_operand datum signer)
+      | Chk.E_starts_after { deadline; range_field; _ } ->
+          (range_field :: ti, scan_operand datum deadline)
+      | Chk.E_and { left; right; _ } | Chk.E_or { left; right; _ } ->
+          scan_bool (scan_bool (ti, datum) left) right
+      | Chk.E_not { inner; _ } -> scan_bool (ti, datum) inner
+      | Chk.E_cmp { left; right; _ } ->
+          (ti, scan_operand (scan_operand datum left) right)
+    and scan_stmt acc = function
+      | Chk.P_require { cond; _ } -> scan_bool acc cond
+      | Chk.P_if { cond; then_p; else_p; _ } ->
+          let acc = scan_bool acc cond in
+          let acc = scan_stmt acc then_p in
+          (match else_p with None -> acc | Some s -> scan_stmt acc s)
+      | Chk.P_accept _ | Chk.P_reject _ -> acc
+    in
+    let ti_wants_raw, datum_wants_raw =
+      List.fold_left scan_stmt ([], []) c.policy
+    in
+    let holders_for wants arity stem =
+      List.map
+        (fun i -> (i, D.fresh b stem))
+        (List.sort_uniq compare
+           (List.filter (fun i -> i >= 1 && i <= arity) wants))
+    in
+    let ti_holders =
+      holders_for ti_wants_raw schema.Ep_schema.tx_arity "eptt"
+    in
+    let datum_holders =
+      holders_for datum_wants_raw
+        (match c.datum with
+        | None -> 0
+        | Some datum -> List.length datum.Chk.layout)
+        "epdt"
+    in
     (* Decode one int operand to a variable. Bytes operands here are a
        checker bug (fail fast). *)
     let rec with_int_operand ~operand ~at ~reject_malformed
@@ -87,10 +136,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           C.TLet (v, D.z b n, k v)
       | Chk.O_param { name; pty = Chk.P_int } -> k (param_var name)
       | Chk.O_datum { index; spec = Chk.F_int } ->
-          D.proj_field b ~fields:datum_fields_var ~index (fun d ->
-              D.expect_int b ~d ~reject:reject_malformed k)
+          D.proj_field_held b ~fields:datum_fields_var ~holders:datum_holders
+            ~index (fun d -> D.expect_int b ~d ~reject:reject_malformed k)
       | Chk.O_datum { index; spec = Chk.F_sub (lower, upper) } ->
-          D.proj_field b ~fields:datum_fields_var ~index (fun d ->
+          D.proj_field_held b ~fields:datum_fields_var ~holders:datum_holders
+            ~index (fun d ->
               D.expect_int b ~d ~reject:reject_malformed (fun v ->
                   let lo = D.fresh b "slo" in
                   let hi = D.fresh b "shi" in
@@ -115,8 +165,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           C.TLet (v, D.byts b s, k v)
       | Chk.O_param { name; pty = Chk.P_pkh } -> k (param_var name)
       | Chk.O_datum { index; spec = Chk.F_bytes } ->
-          D.proj_field b ~fields:datum_fields_var ~index (fun d ->
-              D.expect_bytes28 b ~d ~reject:reject_malformed k)
+          D.proj_field_held b ~fields:datum_fields_var ~holders:datum_holders
+            ~index (fun d -> D.expect_bytes28 b ~d ~reject:reject_malformed k)
       | _ -> failwith "ep_lower: integer operand where bytes are required"
     (* A boolean condition with success/failure continuations.
        Polarity keeps predicate messages honest under [not]: a directly
@@ -132,8 +182,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                 rej at "pascard locked: datum beneficiary did not sign"
             | `Neg -> fail
           in
-          D.proj_field b ~fields:ti_fields_var ~index:sigs_field
-            (fun sigs_d ->
+          D.proj_field_held b ~fields:ti_fields_var ~holders:ti_holders
+            ~index:sigs_field (fun sigs_d ->
               D.expect_data_list b ~d:sigs_d
                 ~reject:
                   (rej at
@@ -164,8 +214,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                      range_name)
             | `Neg -> fail
           in
-          D.proj_field b ~fields:ti_fields_var ~index:range_field
-            (fun range_d ->
+          D.proj_field_held b ~fields:ti_fields_var ~holders:ti_holders
+            ~index:range_field (fun range_d ->
               D.with_effective_lower b ~range_d
                 ~range_tag:interval.Ep_schema.range_tag
                 ~bound_tag:interval.Ep_schema.bound_tag
@@ -233,8 +283,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     let with_txinfo_stage txinfo_d (body : unit -> C.term) : C.term =
       if not c.needs_tx then body ()
       else
-        D.with_txinfo b ~txinfo_d ~tag:schema.Ep_schema.tx_tag
-          ~arity:schema.Ep_schema.tx_arity
+        D.with_txinfo b ~tails:ti_holders ~txinfo_d
+          ~tag:schema.Ep_schema.tx_tag ~arity:schema.Ep_schema.tx_arity
           ~reject:
             (rej c.ctx_at
                (Printf.sprintf
@@ -259,12 +309,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     let with_datum_stage ~gate:(gate : Ep_schema.gate) ~cast_name ~cast_at
         ~datum:(datum : Chk.datum_need) ~scriptinfo_d
         (body : unit -> C.term) : C.term =
-      D.with_scriptinfo b ~scriptinfo_d ~tag:gate.gate_tag
+      D.with_scriptinfo_tails b ~scriptinfo_d ~tag:gate.gate_tag
         ~arity:gate.gate_arity ~reject:(cast_failed ~at:cast_at cast_name)
-        (fun si_fields ->
+        (fun si_fields si_tails ->
           let with_envelope_and_record () =
-            D.proj_field b ~fields:si_fields ~index:datum.opt_index
-              (fun maybe_d ->
+            D.proj_field_from b ~fields:si_fields ~tails:si_tails
+              ~index:datum.opt_index (fun maybe_d ->
                 D.with_datum_envelope b ~maybe_d
                   ~nothing_tag:datum.opt_nothing_tag
                   ~just_tag:datum.opt_just_tag
@@ -279,18 +329,20 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                            (want %s with one field)"
                           datum.opt_just_name))
                   (fun datum_d ->
-                    D.with_datum_record b ~datum_d ~tag:datum.tag
+                    D.with_datum_record_tails b ~datum_d ~tag:datum.tag
                       ~arity:(List.length datum.layout)
                       ~reject:
                         (rej datum.at
                            "pascard locked: malformed vesting datum (want \
                             Constr 0 [28-byte beneficiary; int deadline])")
-                      (fun fields ->
-                        C.TLet
-                          ( datum_fields_var,
-                            D.v b fields,
-                            (let _ = fields in
-                             body ())))))
+                      (fun fields datum_tails ->
+                        D.bind_tail_aliases b ~tails:datum_tails
+                          ~wants:datum_holders (fun () ->
+                            C.TLet
+                              ( datum_fields_var,
+                                D.v b fields,
+                                (let _ = fields in
+                                 body ()))))))
           in
           let rec check_rest = function
             | _
@@ -314,7 +366,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                         (Printf.sprintf "pascard locked: malformed %s payload"
                            cast_name)
                 in
-                D.proj_field b ~fields:si_fields ~index (fun field_d ->
+                D.proj_field_from b ~fields:si_fields ~tails:si_tails ~index
+                  (fun field_d ->
                     match check with
                     | Ep_schema.Check_scalar Ep_schema.K_bytes ->
                         D.expect_bytes b ~d:field_d ~reject:reject_check
@@ -336,11 +389,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     in
     let with_named_stage ~purpose ~at ~gate:(gate : Ep_schema.gate)
         ~scriptinfo_d (body : unit -> C.term) : C.term =
-      D.with_scriptinfo b ~scriptinfo_d ~tag:gate.gate_tag
+      D.with_scriptinfo_tails b ~scriptinfo_d ~tag:gate.gate_tag
         ~arity:gate.gate_arity
         ~reject:
           (cast_failed ~at (U.purpose_type_name purpose))
-        (fun si_fields ->
+        (fun si_fields si_tails ->
           let rec check_payload = function
             | _
               when not
@@ -355,7 +408,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                        "pascard locked: malformed %s payload"
                        (U.purpose_type_name purpose))
                 in
-                D.proj_field b ~fields:si_fields ~index (fun field_d ->
+                D.proj_field_from b ~fields:si_fields ~tails:si_tails ~index
+                  (fun field_d ->
                     match kind with
                     | Ep_schema.K_bytes ->
                         D.expect_bytes b ~d:field_d ~reject:reject_malformed
