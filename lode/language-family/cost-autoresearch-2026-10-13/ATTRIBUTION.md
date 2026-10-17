@@ -203,7 +203,13 @@ sndPairs + 12 branches = 6,737,333 CPU) plus `acc_9908`
 (5,055,814) out of 25.0M walk+projection CPU on that path. Row 4
 (branch on the data-kind test) is confirmed as a measured
 component only (17 `chooseData` on every vesting path;
-1.85–1.87M combined spend, not a saving). Row 7 (decode once for all entry
+1.85–1.87M combined spend, not a saving). Row 5 (emit no
+projection that nothing reads, where the check stays) is
+unmeasurable from traces: the trace records calls, not value
+uses, so no projection is proven unread; projection totals
+(`fstPair` 68.7M / 484 calls, `sndPair` 111.2M / 783 calls
+family-wide) are context, not a bound; no validation of unread
+data is dropped on its account. Row 7 (decode once for all entry
 clauses): the FC05 dispatch premium (+28.2M cardalog) is an
 observed difference between non-equivalent paths (four-field
 datum + Constr redeemer vs literal beneficiary/minimum/deadline),
@@ -218,7 +224,7 @@ overhead isolates. Row 9 (`case`/`constr`/`dropList`) is
 unmeasurable: needs evaluator/protocol proof.
 
 Ranked hypotheses (`hypotheses.jsonl` in the lane scratch,
-loop.py format; order restriction texts are completed in R5):
+loop.py format; every order carries the full restriction text):
 
 1. `fc03-cabol-walk-reuse` — reuse the decoded authorized-list
    tail and hoist the repeated index arithmetic on the FC03 CABOL
@@ -241,6 +247,8 @@ loop.py format; order restriction texts are completed in R5):
    includes the post-walk continuation; no saving ceiling is
    claimed until the fixed walk work is isolated. Constraints
    kept: no limit, no early exit.
+4. `projection-row5-unmeasurable` — row 5 disposition record:
+   no bound; unread projections unproven from traces.
 
 Withdrawn/dropped, with arithmetic kept reproducible:
 `cardalog-dispatch-decode-once` (54,063,123 − 25,895,661 =
@@ -255,10 +263,12 @@ own 11,510,335); `hoist-forced-builtin` (6 × 141,992 = 851,952
 was display-selected calls on ten distinct args, not repeats;
 dropped after the full-trace remeasure).
 
-Out-of-bounds for every experiment (no exceptions): no removed
-check, no builtin fault in place of an explicit test, no dropped
-check of unread data; the five fixture matrices stay one.
-(The verbatim order-text repair lands in R5.)
+Out-of-bounds for every experiment (no exceptions; verbatim in
+each order): "Do not remove a check, replace an explicit test
+with a builtin fault, or drop a check of data the program does
+not read; the five fixture matrices must stay one." Signatory
+orders additionally keep no-limit/no-early-exit; kind-test
+fusion keeps the explicit Data-kind guard.
 
 ## Open points
 
