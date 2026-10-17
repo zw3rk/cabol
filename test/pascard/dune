@@ -209,6 +209,23 @@
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
 
+; FC06 decode-reuse review R1 (F1+F2): the dual-invalid datum/tag-99 case
+; rejects by explicit check (envelope before TxInfo decode) and the Claim
+; arm keeps one shared Nothing predicate. Dedicated stanza so the focused
+; executable runs sequentially (host-load law); pluc comes from PATH.
+(test
+ (name test_fc06_datum_envelope)
+ (modules test_fc06_datum_envelope)
+ (libraries cabol.pascard cabol.backend ounit2 unix)
+ (deps
+  ../../examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_FC06_DECODE_PORT
+   %{dep:../../examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; FC07 public source must reject other declared-record datum shapes.
 (test
  (name test_fc07_datum_arity)
