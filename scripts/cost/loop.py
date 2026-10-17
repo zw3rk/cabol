@@ -1006,11 +1006,7 @@ def commit_experiment(
     return slot_head(slot, deadline=deadline)
 
 
-# The log tail kept per command; a tail of exactly this length was cut.
-TAIL_LIMIT = 2000
-
-
-def _tail(text: str, limit: int = TAIL_LIMIT) -> str:
+def _tail(text: str, limit: int = 2000) -> str:
     if len(text) > limit:
         return text[-limit:]
     return text
@@ -1175,7 +1171,7 @@ _SOURCE_EXCERPT = re.compile(r"\s*\d+ \| .*|\s*\^+\s*")
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
-def transient_flake_only(tail: str, truncated: bool = False) -> bool:
+def transient_flake_only(tail: str) -> bool:
     """Whether the tail is made only of known transient flake diagnostics.
 
     The tail is normalised (ANSI colour and carriage returns removed) and
@@ -1187,15 +1183,12 @@ def transient_flake_only(tail: str, truncated: bool = False) -> bool:
     non-empty line must be a compiler location line, a column-zero
     non-fatal warning line, or a source excerpt line. Anything else
     (another error, a promoted warning, a hint, unindented text) refuses
-    the retry, as does a tail with no message: the rule fails closed.
-    When the tail was cut (``truncated``), its first line may be a
-    fragment and is skipped; an orphaned continuation of a cut message
-    still refuses the retry.
+    the retry, as does a tail with no message: the rule fails closed. A
+    tail cut at the log limit is read as it is: a fragment on its first
+    line refuses the retry (it could be part of a genuine error).
     """
     text = _ANSI_ESCAPE.sub("", tail).replace("\r", "")
     lines = text.splitlines()
-    if truncated and lines:
-        lines = lines[1:]
     messages: list[list[str]] = []
     current: list[str] | None = None
     for line in lines:
@@ -1400,9 +1393,7 @@ def build_slot(
         retry_budget = build_deadline - time.monotonic()
         if retry_budget <= 0:
             return _build_exhausted_retry(first)
-        if not transient_flake_only(
-            first["tail"], truncated=len(first["tail"]) >= TAIL_LIMIT
-        ):
+        if not transient_flake_only(first["tail"]):
             return {
                 "ok": False,
                 "returncode": first["returncode"],

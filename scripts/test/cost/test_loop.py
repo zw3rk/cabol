@@ -565,14 +565,29 @@ class BuildSlotTest(unittest.TestCase):
         )
         # Real tails carry warning and source-excerpt lines.
         self.assertTrue(flake(self.FRESH_TREE_TAIL))
-        # A tail cut at the limit may start with a fragment, which is
-        # skipped only when the tail was cut.
-        cut = "ed.\n" + self.INCONSISTENT_TAIL
-        self.assertTrue(flake(cut, truncated=True))
-        self.assertFalse(flake(cut))
-        # An orphaned continuation of a cut message still refuses.
-        self.assertFalse(flake("rror: Unbound value x\n       more text\n"
-                               + self.INCONSISTENT_TAIL, truncated=True))
+        # A tail cut at the log limit is read as it is: a first-line
+        # fragment (of a warning or of a genuine error) refuses (review r3).
+        for fragment in ("ed.", "rror: Unbound value x",
+                         "Error: Unbound value x",
+                         "rror (warning 26 [unused-var]): unused variable x.",
+                         'atal error: exception Sys_error("x")'):
+            for known in (self.FLAKE_TAIL, self.INCONSISTENT_TAIL):
+                with self.subTest(fragment=fragment):
+                    self.assertFalse(flake(fragment + "\n" + known))
+        # An indented non-fatal warning is a header in the wrong place:
+        # refused beside each flake, in both orders, with spaces, tabs or
+        # ANSI colour (review r3); at column zero it is allowed.
+        for indented in (" Warning: token STAR unused",
+                         "    Warning: token STAR unused",
+                         "\tWarning: token STAR unused",
+                         "  \x1b[35mWarning\x1b[0m: token STAR unused"):
+            for known in (self.FLAKE_TAIL, self.INCONSISTENT_TAIL):
+                with self.subTest(indented=indented, order="after"):
+                    self.assertFalse(flake(known + "\n" + indented))
+                with self.subTest(indented=indented, order="before"):
+                    self.assertFalse(flake(indented + "\n" + known))
+        self.assertTrue(flake("\x1b[35mWarning\x1b[0m: token STAR unused\n"
+                              + self.INCONSISTENT_TAIL))
         # A source excerpt or a warning beside a genuine error refuses.
         self.assertFalse(flake(
             'File "src/x.ml", line 3, characters 2-5:\n3 | let y = z\n'
@@ -692,6 +707,46 @@ class BuildSlotTest(unittest.TestCase):
                     self.assertEqual(seen, [True])
                     self.assertFalse(result["ok"])
                     self.assertTrue(still_there)
+
+    def test_a_cut_tail_with_a_genuine_error_first_is_not_retried(self) -> None:
+        # Review r3: the kept tail of 2001 characters of output starts
+        # inside a genuine one-line error ("rror: ..."); output of exactly
+        # 2000 characters is not cut and starts with the whole error. Both
+        # are read as they are: one attempt, no removal.
+        def output(total: int) -> str:
+            head = "Error: Unbound value x\nWarning: the token "
+            tail = " is unused.\n" + self.FLAKE_TAIL
+            return head + "X" * (total - len(head) - len(tail)) + tail
+
+        for total, starts in ((2001, "rror: Unbound value x\n"),
+                              (2000, "Error: Unbound value x\n")):
+            kept = loop._tail(output(total))
+            self.assertEqual(len(kept), 2000)
+            self.assertTrue(kept.startswith(starts))
+            calls = []
+
+            def fake_run(argv, cwd, timeout, env=None, kept=kept):
+                if "dune" in argv:
+                    calls.append(argv)
+                    return {"returncode": 1, "timeout": False, "tail": kept}
+                return {"returncode": 0, "timeout": False, "tail": ""}
+
+            real = loop.run_command
+            loop.run_command = fake_run
+            try:
+                with tempfile.TemporaryDirectory() as raw:
+                    slot = self.make_slot(raw)
+                    stale = slot / loop.UNTRACKED_DEP_OBJECTS
+                    stale.mkdir(parents=True)
+                    result = build_slot(slot, 60)
+                    still_there = stale.exists()
+            finally:
+                loop.run_command = real
+            with self.subTest(total=total):
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["attempts"], 1)
+                self.assertEqual(len(calls), 1)
+                self.assertTrue(still_there)
 
     def _objects_tree(self, root: Path) -> Path:
         target = root / loop.UNTRACKED_DEP_OBJECTS
