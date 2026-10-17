@@ -1112,6 +1112,37 @@ in the spawn helper (treat an exited child as confirmed, or let the child
 wait until the parent has checked its session), with a stage test in
 `test/secure_spawn/`. Not a failure of the evaluator or of a compiler.
 
+**RESOLVED 2026-10-17** (commits `f6595d78e`, `bf5e911f6`, lane
+`family/spawn-race`): `confirm_spawned_session`
+(`src/common/secure_os_stubs.c`) now retries the observation when
+`getsid`/`getpgid` answer ESRCH and the non-reaping `waitid` exit is not yet
+visible: at most 100 observation rounds
+(`CABOL_SPAWN_CONFIRM_ATTEMPTS`), requesting 1 ms of spacing between rounds
+(`CABOL_SPAWN_CONFIRM_DELAY_NS`, so at most 99 requested 1 ms spacings).
+That bounds the attempt count and the requested sleep budget; it is not a
+wall-clock guarantee, since scheduling delay can stretch the elapsed time.
+Each spacing sleep is completed from its `nanosleep` remainder after EINTR
+with at most 8 interrupted resumptions per round
+(`CABOL_SPAWN_CONFIRM_SLEEP_RESUMPTIONS`); other sleep errors end that
+round's spacing explicitly. Definitive answers fail fast without consuming
+the budget: a non-ESRCH session/group error returns at once even when the
+other query reports ESRCH, a permanent `waitid` error (for example ECHILD)
+returns at once with the observation fields kept, and only `waitid` EINTR
+takes the next round. The helper succeeds as soon as either proof holds
+(live child with `getsid == pid` and `getpgid == pid`, or unreaped exited
+child of the successful `POSIX_SPAWN_SETSID` spawn); the kill-and-reap on
+failure is unchanged, and the failure record gains `attempts=N`. The
+security property holds: a child that could be alive in the parent's
+session is never accepted. Evidence: `test/secure_spawn/` stage suite 14/14
+(incl. a simulated ESRCH-then-late-exit success, both mixed EPERM/ESRCH
+orders failing fast with EPERM, the ECHILD fail-fast, an interrupted-sleep
+completion, and a sleep-EINTR-storm bound, plus the earlier exhausted-bound
+failure record) and a real-spawn test (2,000 immediate exits all confirmed
+and reaped with no zombie left, long-running child confirmed by its
+session); `driver-d2` (50 tests), `driver-d3` (27), karda
+`test_optflag_cli` (8) each pass 5/5 runs with two suites in parallel;
+C warning flags clean.
+
 ### DEBT-CABOL-ON-SIZE-ERROR-DROPPED: CABOL accepts ON SIZE ERROR and drops its body without a word
 
 Found 2026-10-14 in the survey of run-time checks for the check flags
