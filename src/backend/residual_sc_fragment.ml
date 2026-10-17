@@ -108,12 +108,15 @@ type decoded_context = {
 (** A Spending datum whose Maybe envelope, constructor tag, and complete field
     list have been validated inside one [decoded_context].  The raw field list
     is private so a caller can only consume it through the checked projection
-    API below. *)
+    API below.  [maybe_tag] names the already-bound integer tag of the Maybe
+    wrapper, so a selected arm can retain an explicit [Nothing] predicate on
+    the shared wrapper without re-walking ScriptContext. *)
 type decoded_datum = {
   owner : unit ref;
   scope : scope;
   context_var : string;
   raw_fields : string;
+  maybe_tag : string;
   constr_arity : int;
 }
 
@@ -2725,7 +2728,7 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
     let decoded_datum =
       { owner = context.owner; scope = context.scope;
         context_var = context.context_var; raw_fields = datum_fields;
-        constr_arity }
+        maybe_tag; constr_arity }
     in
     let* callback = body decoded_datum in
     let* () = accept_callback ~owner:context.owner callback in
@@ -2866,6 +2869,46 @@ let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
         to_field
     in
     Ok (finish ~owner:(Some datum.owner) b project)
+
+(** Reject a missing ([Nothing]) Spending datum on one selected arm of a
+    dispatch over an exact {!decoded_datum}.
+
+    The owning datum scope already requires the [Just] tag on the same
+    wrapper, so on every path that reaches this check the comparison is
+    false; the predicate is retained so that every baseline tag test still
+    occurs on the same value on the projecting path. The old per-field
+    walks each compared the Maybe wrapper tag against [Nothing]; sharing
+    the decoded fields removed every copy, and this keeps exactly one,
+    shared across every field [success] projects. It belongs in the
+    selected arm before its first projection — not in the shared envelope
+    prefix, which runs before dispatch on every arm — and it binds no new
+    value, so [success] is the arm's remaining fragment. *)
+let reject_maybe_nothing_in_decoded ~(datum : decoded_datum) ~site ~reject
+    ~success =
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  let* b =
+    builder ~expected_owner:(Some datum.owner) ~scope:datum.scope
+      ~context_var:datum.context_var ~success [ site ]
+  in
+  let sp = span site in
+  let n role = fresh b ~role:("datum_nothing_" ^ role) ~index:0 site in
+  let* is_nothing_k = n "is_nothing_k" in
+  let* is_nothing = n "is_nothing" in
+  (* A Spending output carrying no inline datum is a legitimate ledger shape,
+     not a malformed blob: there is no field to read, so the honest decision
+     is the arm's reject, never a crash. This is the one shared copy of the
+     predicate each old per-field walk carried (see [with_datum_field]). *)
+  let check =
+    Cps_builder.letcont sp is_nothing_k [ is_nothing ]
+      (Cps_builder.if_ sp (v sp is_nothing)
+         (Cps_builder.error sp reject)
+         success.body)
+      (Cps_builder.prim sp C.PEq
+         [ v sp datum.maybe_tag; i sp P.Maybe.nothing_tag ]
+         is_nothing_k)
+  in
+  Ok (finish ~owner:(Some datum.owner) b check)
 
 (** Declare the script's purpose without reading anything else.
 

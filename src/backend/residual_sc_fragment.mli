@@ -350,6 +350,18 @@ val with_datum_field_in_decoded :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Reject a missing ([Nothing]) Spending datum on one selected arm of a
+    dispatch over an exact {!decoded_datum}. The owning datum scope already
+    requires the [Just] tag on the same wrapper; this retains one explicit
+    [Nothing] predicate on that shared wrapper, in the selected arm before
+    its first projection, shared across every field [success] projects. *)
+val reject_maybe_nothing_in_decoded :
+  datum:decoded_datum ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Declare the script's purpose without reading anything else.
 
     The gate used to be reachable only as a side effect of a leg that wanted
