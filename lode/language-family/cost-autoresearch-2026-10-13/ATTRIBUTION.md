@@ -6,8 +6,22 @@ Measured 2026-10-17 on branch `family/cost-attribution` (merge
 `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`.
 Full JSON: `measure-o3.json` (201 rows: 84 accepting, 112 rejecting,
 5 declared gaps, 0 errors), `campaign-o3-attr.json` (61 attributed
-acceptors), `validate-o3.json`, `analysis-o3.json`, all in the lane
-scratch (`cost-attribution-o3/`), with traces, maps, and logs.
+acceptors), `validate-o3.json`, `analysis-fix1.json`,
+`fc03-walk.json`, all in the lane scratch (`attribution-fix1/`;
+prior-lane inputs reused read-only from `cost-attribution-o3/`:
+61 campaign traces, O3/O1 uplc + maps), with logs.
+
+Corrections after round-1 review (R1–R5): `scripts/cost/regions.py`
+accumulates the source-map name-index delta (was: absolute index);
+`attribute_trace` aggregates every builtin call by name before any
+ranking (was: top-10 individual calls); the scratch analysis keys
+builtin CPU to the innermost scope `stack[0]` (was: `stack[-1]`);
+O1 locked traces were re-run with the same tracer (the prior lane
+kept no O1 traces). Region grouping is unchanged, so region CPU
+splits below match the prior report; span joins, coverage, hot
+sites, builtin ranking, and root-floor labels are recomputed here.
+Hypothesis bounds and worker orders are re-cut in the R4/R5
+commits, so the ranked list below is still the prior one.
 
 ## Method
 
@@ -18,12 +32,13 @@ costs the trace; `scripts/cost/regions.py` groups costs by
 generated binding-name stacks (context/decode, datum decode,
 signatory walk, validity check, value/mint, program logic, other);
 totals are cross-checked against fixed pluc. Region groups are
-DATA-SOURCE-rooted (prior lane report). New in this lane
-(`0a70228ab`): binders carry optimizer numbering at every level
-(`TX_INFO_29480`) while the map keeps the unrenamed stem
-(`TX_INFO`), so an exact map miss falls back to the stem (exact
-wins; per-scope `span_via` recorded). Before the fix the join
-resolved 0 scopes at every level.
+DATA-SOURCE-rooted (prior lane report). New in this lane: binders
+carry optimizer numbering at every level (`TX_INFO_29480`) while
+the map keeps the unrenamed stem (`TX_INFO`), so an exact map miss
+falls back to the stem (exact wins; per-scope `span_via`
+recorded). At O3 effectively every join resolves via the stem, not
+exact: 112/98/100/96/111 stem vs 0 exact across the five locked
+fixtures (one scope each has no map name at all).
 
 ## Exactness at O3
 
@@ -44,33 +59,47 @@ Locked fixtures at O3 (accept `vesting_claim`; reject
 | karda | 45480036 | 159040 | 55008134 | 1515 | 79379.72 |
 | cardalog | 46805950 | 166519 | 55669950 | 1659 | 86242.86 |
 
-## Coverage: attributed vs unattributed per language
+## Coverage: three different things, kept apart
 
-Binding-name regions account for 100% of cost at both levels
-(residual 0 everywhere). Span coverage (scopes with ≥1 map span;
-cost-weighted share of CPU under those scopes):
+Accounting completeness: binding-name regions account for 100% of
+cost at both levels (residual 0 everywhere). That is complete
+cost accounting, not correct separation of decode, signature,
+validity, and program logic.
+
+Span coverage (scopes with ≥1 map span; cost-weighted CPU share
+under those scopes, innermost-scope weights, corrected delta
+decoding):
 
 | language | O3 scopes | O3 cost share | O1 scopes | O1 cost share |
 |---|---|---|---|---|
-| cabol | 92/113 | 0.93 | 158/225 | 0.82 |
-| pascard | 87/99 | 0.92 | 179/226 | 0.84 |
-| adabasic | 84/101 | 0.45 | 150/221 | 0.82 |
-| karda | 83/97 | 0.94 | 172/216 | 0.86 |
-| cardalog | 103/112 | 0.94 | 171/217 | 0.92 |
+| cabol | 112/113 | 99.8052% | 224/225 | 99.9177% |
+| pascard | 98/99 | 99.7922% | 225/226 | 99.9144% |
+| adabasic | 100/101 | 99.7852% | 220/221 | 99.9116% |
+| karda | 96/97 | 99.7887% | 215/216 | 99.9126% |
+| cardalog | 111/112 | 99.7947% | 216/217 | 99.9136% |
 
-Two systematic gaps. AdaBasic at O3 leaves 55% of cost span-less:
-47% sits in the single anonymous context-root scope `ctx_0` (21.0M
-CPU), which has no source name, plus `ep_pure_*` runtime helpers.
-Karda's map mixes coordinate spaces under the fixture path: span
-lines 100/102/109 (81.6% of cost) exceed the 15-line fixture and
-coincide with the context library's `spendingValidatorApply`
+The prior report's AdaBasic gap explanation is withdrawn as an
+analysis defect: `ctx_0` does have a mapped span
+(`family_vesting_claim.abas:5:2`), and the scope `ctx_0` itself is
+directly charged only 627,012 CPU (432,000 steps + 195,012 keyed
+builtins), not 21.0M. The 21.0M was span-less only because the
+decoder discarded the negative name delta.
+
+Semantic region coverage is coarser than either figure above.
+Line granularity collapses whole programs: PasCard's single line 1
+carries 46,144,686 CPU (99.8% of the fixture) and AdaBasic's line
+5 carries 43,263,244 CPU (96.7%), so hot lines do not isolate
+decode from logic there. Karda's map still mixes coordinate spaces
+under the fixture path: span lines 100/102/109 (23.5M + 9.3M +
+1.5M) exceed the 15-line fixture and coincide with the context
+library's `spendingValidatorApply`
 (`src/karda/lib/PlutusV3.karda:96-116`), i.e. context/datum decode
-mislabeled, not program code; line 4 (12.3%) is coordinate-ambiguous
-(fixture signatory-`require` vs library comment) with context-root
-deciders either way. No map at either level names the context
-libraries in `sources`; `fc07-karda-port` emits no map at all
-(binding names only). Span reads of other languages' hot lines stay
-inside their fixture lengths.
+mislabeled, not program code; line 4 (11.0M) is
+coordinate-ambiguous (fixture signatory-`require` vs library
+comment) with context-root deciders either way. That provenance
+ambiguity stays explicit. No map at either level names the
+context libraries in `sources`; `fc07-karda-port` emits no map at
+all (binding names only).
 
 ## Region table (locked fixtures, CPU %)
 
@@ -82,19 +111,54 @@ inside their fixture lengths.
 | karda O3 (O1) | 98.7 (99.9) | 0 | 0 | 0.5 (0) | 0 | 0.8 |
 | cardalog O3 (O1) | 98.9 (99.9) | 0 | 0 | 0.4 (0) | 0 | 0.8 |
 
-Hot span sites (share of fixture CPU): cabol `ref:47` 86% (CLAIM
-paragraph), pascard `port:1` 92% (program header = context binding
-site), adabasic `port:5` 42% (VALIDATOR Claim line; the rest is the
-span-less root), karda lib-coordinate `109` 66% + `102` 13%
-(decode), cardalog `port:10` 47% + `port:15` 40% (nested
+Coarse attribution floors (unresolved sub-root cost, NOT measured
+decode cost): the context-root decider `ctx_0` — bare opaque
+stacks falling through to the program root — carries 45,712,686
+CPU / 158,441 mem (98.9% / 97.9%) on PasCard, 44,903,936 /
+155,340 (98.7% / 97.7%) on Karda, 46,277,850 / 163,119 (98.9% /
+98.0%) on CardaLog, and 28,924,420 / 98,517 (64.6% / 62.9%) on
+AdaBasic. Descendant contract work runs under that root; a
+program-header span does not make all of it context decoding.
+AdaBasic's `ep_pure_sig_done_*` (12,758,812 CPU / 43,764 mem, the
+largest such decider) is the post-walk continuation built in
+`src/adabasic/basic_ctx_decode.ml` (`with_signers`: `lambda
+done_ (body xs_list)` runs after the `fix` shape walk), not an
+exclusive signatory-walk phase; naming it does not measure
+removable fixed walk overhead.
+
+Hot span sites (share of fixture CPU, corrected joins): cabol
+`family_vesting_claim.cabol:47` 43.4M (88.1%, CLAIM paragraph);
+pascard line 1 46.1M (99.8%, whole one-line program — line
+granularity, not a finding); adabasic line 5 43.3M (96.7%, same
+line-granularity caveat); karda lib-coordinate `109` 23.5M +
+`102` 9.3M + `100` 1.5M and ambiguous line 4 11.0M; cardalog
+`15` 34.2M + `14` 7.3M + `11` 3.9M + `10` 1.4M (nested
 `script_context` destructure levels of one claim head).
 
 ## Top cost centres across the family (O3)
 
 Family totals (first accepting context each): cabol 313.3M / 9
 cases, cardalog 318.7M / 14, karda 311.9M / 14, pascard 283.0M / 13,
-adabasic 293.4M / 11. Family-wide top builtins by CPU: `sndPair`
-44.2M, `equalsData` 18.1M, `fstPair` 4.7M, `sha2_256` 1.9M. Dearest
+adabasic 293.4M / 11. Full aggregates over every executed call in the 61 campaign
+traces (CPU total / calls), from `builtin_totals` in
+`scripts/cost/regions.py` (aggregate table lands here with the R2
+code, `aa1e0b074`; the prior `sndPair` 44.2M / `equalsData` 18.1M
+figures were partial sums of truncated individual-call lists):
+
+| builtin | CPU total | calls |
+|---|---|---|
+| tailList | 223,756,620 | 2,740 |
+| ifThenElse | 137,572,641 | 1,809 |
+| sndPair | 111,179,736 | 783 |
+| headList | 81,320,700 | 978 |
+| fstPair | 68,677,180 | 484 |
+| nullList | 67,212,999 | 903 |
+| equalsInteger | 33,231,455 | 635 |
+| equalsData | 21,456,731 | 19 |
+| unConstrData | 18,686,880 | 760 |
+| chooseData | 14,533,750 | 154 |
+
+Dearest
 programs: `fc03-cabol-ref` 85.8M (datum 81% = 69.5M for the 5-key
 datum list; karda/pascard do the same multisig for ~21M),
 `fc05-adabasic-port` 62.0M, `fc05-pascard-vault` 56.4M,
