@@ -1,0 +1,288 @@
+(* FC06 decode-reuse fix: one checked datum envelope for both dispatch arms.
+
+   The dispatch port runs the Maybe/datum envelope exactly once, in the
+   baseline order (purpose gate -> envelope -> TxInfo decode -> dispatch),
+   and both arms project their fields from the shared bindings. Two
+   properties are pinned here through the public compile route:
+
+   - F1: the shared envelope keeps exactly one explicit [Maybe tag ==
+     Nothing] (integer 1) comparison on the shared Maybe wrapper tag, in
+     the prefix before the TxInfo decode, covering both arms (both project
+     datum fields). No second envelope walk runs on any path.
+   - F2: a malformed datum combined with a malformed TxInfo rejects with
+     the envelope's explicit error term ([check]) before any TxInfo decode
+     ("datum tag 99 + TxInfo I 0"), while the reverse dual faults in the
+     envelope's own datum decode ("datum I 0 + TxInfo tag 99" is an
+     [evaluator] fault, never the context error). A reordered decoder
+     would swap these two kinds.
+
+   The order probes run real pluc on the compiled UPLC bytes (the
+   guard-flags pattern: pluc on PATH, bounded, temp files removed); the
+   dual-invalid arguments are the reviewer's saved probe arguments. *)
+
+open OUnit2
+
+module Compile = Cabol_backend.Compile
+module Pluc = Cabol_backend.Pluc_process
+
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let dispatch_path =
+  List.fold_left Filename.concat project_root
+    [ "examples"; "family"; "contracts"; "FC06-htlc-hashlock"; "cardalog";
+      "dispatch.clog" ]
+
+let dispatch_uplc label =
+  let source = In_channel.with_open_text dispatch_path In_channel.input_all in
+  let out = Cabol_cardalog.Surface.compile ~name:dispatch_path source in
+  match out.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              out.Cabol_backend.Compile.diagnostics) ->
+      arts.Cabol_backend.Backend_artifacts.uplc_text
+  | _ ->
+      assert_failure
+        (label ^ ": FC06 dispatch.clog failed to compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+
+(* Reviewer dual-invalid probe arguments (saved probe .arg files, claim and
+   refund seeds): "datum_bad_tag_and_txinfo_integer" carries datum Constr 99
+   with a TxInfo of (I 0); "datum_integer_and_txinfo_bad_tag" carries datum
+   (I 0) with TxInfo tag 99. *)
+let arg_claim_datum_bad_txinfo_int =
+  "(con data (Constr 0 [I 0, Constr 0 [B #6333322d72362d707265696d616765], \
+   Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 99 \
+   [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, \
+   B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, \
+   B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, \
+   I 1000]]]]))"
+
+let arg_refund_datum_bad_txinfo_int =
+  "(con data (Constr 0 [I 0, Constr 1 [], Constr 1 [Constr 0 [B #6330317478, \
+   I 0], Constr 0 [Constr 99 \
+   [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, \
+   B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, \
+   B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, \
+   I 1000]]]]))"
+
+let arg_claim_datum_int_txinfo_bad =
+  "(con data (Constr 0 [Constr 99 [List [], List [], List [], I 0, Map [], \
+   List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr \
+   0 [Constr 2 [], Constr 1 []]], List \
+   [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], \
+   Map [], B #7474747474747474747474747474747474747474747474747474747474747474, \
+   Map [], List [], Constr 1 [], Constr 1 []], Constr 0 \
+   [B #6333322d72362d707265696d616765], Constr 1 [Constr 0 [B #6330317478, I \
+   0], Constr 0 [I 0]]]))"
+
+let arg_refund_datum_int_txinfo_bad =
+  "(con data (Constr 0 [Constr 99 [List [], List [], List [], I 0, Map [], \
+   List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], \
+   Constr 0 [Constr 2 [], Constr 1 []]], List \
+   [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6], Map [], \
+   Map [], B #7474747474747474747474747474747474747474747474747474747474747474, \
+   Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr \
+   0 [B #6330317478, I 0], Constr 0 [I 0]]]))"
+
+let contains hay needle =
+  let n = String.length needle in
+  let rec go i =
+    if i + n > String.length hay then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let pluc_run ~label program arg =
+  assert_bool (label ^ ": pluc is required")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  match
+    Pluc.with_temp_files ~prefix:"clog_fc06_envelope_" (fun input _output ->
+        match Pluc.try_write_text input program with
+        | Error message -> Error message
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--arg"; arg; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> Ok result))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok result -> result
+
+let pluc_blob result =
+  Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
+
+(* F2: the envelope rejects before any TxInfo decode. *)
+let assert_check ~label program arg =
+  let result = pluc_run ~label program arg in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected the script error term, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0
+    && contains output "Encountered error term"
+    && not (contains output "Type mismatch"))
+
+(* F2 reverse: the envelope's own datum decode faults first. *)
+let assert_evaluator ~label program arg =
+  let result = pluc_run ~label program arg in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected a builtin fault, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0
+    && contains output "Type mismatch"
+    && not (contains output "Encountered error term"))
+
+let test_dual_invalid_order _ =
+  let uplc = dispatch_uplc "f2/order" in
+  assert_check ~label:"f2/claim/datum-99+txinfo-int" uplc
+    arg_claim_datum_bad_txinfo_int;
+  assert_check ~label:"f2/refund/datum-99+txinfo-int" uplc
+    arg_refund_datum_bad_txinfo_int;
+  assert_evaluator ~label:"f2/claim/datum-int+txinfo-99" uplc
+    arg_claim_datum_int_txinfo_bad;
+  assert_evaluator ~label:"f2/refund/datum-int+txinfo-99" uplc
+    arg_refund_datum_int_txinfo_bad
+
+(* Backend binder names encode the scope, site and role of every check
+   (see Residual_sc_fragment.binder_name): each byte becomes x%02x, so a
+   site name maps to one stable token regardless of the numeric suffix
+   dune assigns per compile. *)
+let encode_token text =
+  let buf = Buffer.create (String.length text * 3) in
+  String.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "x%02x" (Char.code c)))
+    text;
+  Buffer.contents buf
+
+(* Every [(builtin equalsInteger) VAR (con integer N)] with a bare-variable
+   operand, as (offset, variable) pairs: the tag comparisons in the emitted
+   program. *)
+let bare_var_equals uplc int =
+  let head = "[(builtin equalsInteger) " in
+  let tail = Printf.sprintf " (con integer %d)]" int in
+  let n = String.length uplc
+  and h = String.length head
+  and t = String.length tail in
+  let is_var_char = function
+    | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' -> true
+    | _ -> false
+  in
+  let rec go i acc =
+    if i + h > n then List.rev acc
+    else if String.sub uplc i h = head then
+      let j = ref (i + h) in
+      while !j < n && is_var_char uplc.[!j] do
+        incr j
+      done;
+      let var = String.sub uplc (i + h) (!j - i - h) in
+      let acc =
+        if var <> "" && !j + t <= n && String.sub uplc !j t = tail then
+          (i, var) :: acc
+        else acc
+      in
+      go !j acc
+    else go (i + 1) acc
+  in
+  go 0 []
+
+(* F1: exactly one integer-1 comparison on the shared Maybe wrapper tag —
+   the checked envelope's [maybe_tag] binder at the fc06_datum_constr site —
+   and it sits before the TxInfo tag check, so the envelope runs before any
+   TxInfo decode. Every Just check compares against integer 0, so the
+   integer-1 filter admits only Nothing predicates. *)
+let test_shared_nothing_prefix _ =
+  let uplc = dispatch_uplc "f1/predicate" in
+  let shared_tag =
+    "_" ^ encode_token "fc06_datum_constr" ^ "_"
+    ^ encode_token "datum_scope_maybe_tag"
+    ^ "_0_"
+  in
+  let on_shared =
+    List.filter
+      (fun (_, var) -> contains var shared_tag)
+      (bare_var_equals uplc 1)
+  in
+  let check_offset =
+    match on_shared with
+    | [ (offset, _) ] -> offset
+    | found ->
+        assert_failure
+          (Printf.sprintf
+             "f1/envelope keeps one Nothing test on the shared tag: found %d"
+             (List.length found))
+  in
+  (* The TxInfo tag check keeps the inline fstPair form: [(builtin
+     equalsInteger) [f_fstPair_NNN <txinfo pair var>] (con integer 0)] where
+     the pair var is the decoder's txinfo_pair binder at the dispatch
+     projection site. Later arm-local context re-walks use different sites,
+     so the site filter admits exactly the shared decode. *)
+  let txinfo_pair =
+    "_" ^ encode_token "fc06_dispatch_projection" ^ "_"
+    ^ encode_token "txinfo_pair" ^ "_0_"
+  in
+  let txinfo_head = "[(builtin equalsInteger) [f_fstPair_" in
+  let txinfo_tail = " (con integer 0)]" in
+  let rec txinfo_go i acc =
+    let h = String.length txinfo_head in
+    if i + h > String.length uplc then List.rev acc
+    else if String.sub uplc i h = txinfo_head then
+      let rest =
+        String.sub uplc (i + h) (String.length uplc - i - h)
+      in
+      let var_end =
+        try String.index rest ']' with Not_found -> -1
+      in
+      let acc =
+        if var_end < 0 then acc
+        else
+          let var = String.sub rest 0 var_end in
+          let after = var_end + 1 in
+          if contains var txinfo_pair
+             && after + String.length txinfo_tail <= String.length rest
+             && String.sub rest after (String.length txinfo_tail)
+                = txinfo_tail then
+            (i, var) :: acc
+          else acc
+      in
+      txinfo_go (i + 1) acc
+    else txinfo_go (i + 1) acc
+  in
+  let txinfo_offset =
+    match txinfo_go 0 [] with
+    | [ (offset, _) ] -> offset
+    | found ->
+        assert_failure
+          (Printf.sprintf "f1/order/single TxInfo tag check: found %d"
+             (List.length found))
+  in
+  assert_bool "f1+order/Nothing test sits before the TxInfo decode"
+    (check_offset < txinfo_offset);
+  assert_bool "f2/order/single envelope guard recorded"
+    (contains uplc (encode_token "fc06_datum_constr"))
+
+let suite =
+  "fc06 datum envelope"
+  >::: [ "dual-invalid order rejects by kind" >:: test_dual_invalid_order;
+         "shared prefix keeps one Nothing test" >:: test_shared_nothing_prefix
+       ]
+
+let () = run_test_tt_main suite

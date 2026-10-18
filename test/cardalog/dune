@@ -806,3 +806,17 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; FC06 decode-reuse fix: one checked datum envelope for both dispatch arms —
+; the shared Nothing test and the envelope-before-TxInfo order, through the
+; public compile route plus real pluc on the reviewer dual-invalid arguments.
+(test
+ (name test_fc06_datum_envelope)
+ (modules test_fc06_datum_envelope)
+ (libraries cabol.cardalog cabol.backend ounit2 unix)
+ (deps ../../src/cardalog/cardalog_main.exe
+       ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
