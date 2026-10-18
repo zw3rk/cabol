@@ -947,6 +947,19 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Unchecked ledger-context regressions: no eager TxInfo walk before the
+; policy (cost review round 1, F1). Every verdict is pluc on compiled bytes.
+(test
+ (name test_ep_unchecked_ledger)
+ (modules test_ep_unchecked_ledger)
+ (libraries cabol.pascard cabol.common cabol.backend unix ounit2)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; Guard-flags CLI regression (F9): located route refusals.
 (test
  (name test_guard_refusal)

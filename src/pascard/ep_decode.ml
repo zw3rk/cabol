@@ -93,6 +93,43 @@ let proj_field b ~fields ~index (k : string -> C.term) : C.term =
   in
   tails fields index
 
+(** Project field [index] reusing a length proof: [tails] parallels
+    [check_list_len_tails] output, so field [index > 0] is the head of
+    [tails[index - 1]] with no re-walked tails. A missing entry falls
+    back to the walking projection. No check is added or removed. *)
+let proj_field_from b ~fields ~tails ~index (k : string -> C.term) : C.term =
+  if index >= 1 then
+    match List.nth_opt tails (index - 1) with
+    | Some tail -> proj_field b ~fields:tail ~index:0 k
+    | None -> proj_field b ~fields ~index k
+  else proj_field b ~fields ~index k
+
+(** Project field [index] reusing a proven-tail alias: [holders] maps a
+    field index to a variable bound (by [bind_tail_aliases]) to the
+    sublist starting at that index, so the field is its head. Without
+    a holder the walking projection runs. Binder and reader must share
+    one holder list value, so an unbound holder is unreachable. *)
+let proj_field_held b ~fields ~holders ~index (k : string -> C.term) : C.term
+    =
+  match (index >= 1, List.assoc_opt index holders) with
+  | true, Some tail -> proj_field b ~fields:tail ~index:0 k
+  | _ -> proj_field b ~fields ~index k
+
+(** Bind [(index, name)] aliases for length-proven tails: [name] becomes
+    the sublist of [tails] starting at [index]. Out-of-range entries
+    are skipped; the reader consults the same holder list through
+    [proj_field_held] and walks when its index has no holder, so binder
+    and reader always agree. Pure variable copies: no check moves. *)
+let bind_tail_aliases b ~tails ~wants (body : unit -> C.term) : C.term =
+  let rec go = function
+    | [] -> body ()
+    | (index, name) :: rest ->
+        if index >= 1 && index <= List.length tails then
+          C.TLet (name, v b (List.nth tails (index - 1)), go rest)
+        else go rest
+  in
+  go wants
+
 (** Decode a Constr Data value: [k tag fields]. *)
 let un_constr b ~scrut (k : string -> string -> C.term) : C.term =
   let uc_k = fresh b "uc" in
@@ -222,15 +259,20 @@ let expect_data_tag ?(unwraps = false) b ~d ~want ~reject (k : unit -> C.term)
 
 (** Prove a real list has exactly [n] elements, by null checks: short
     and long lists run [reject]. Heads projected afterwards cannot
-    fault. *)
-let check_list_len b ~xs ~n ~reject (body : unit -> C.term) : C.term =
-  let rec go current remaining =
+    fault. The continuation also receives the intermediate tails
+    ([tail_after_1] through [tail_after_n]): projecting field [index >
+    0] takes the head of [tail_after_index] instead of re-walking
+    [index] tails off [xs]. Every null check stays; the tails are only
+    bound on the proven path, so reusing them drops no check. *)
+let check_list_len_tails b ~xs ~n ~reject (body : string list -> C.term) :
+    C.term =
+  let rec go current remaining acc =
     let nk = fresh b "xnl" in
     let is_nil = fresh b "xnn" in
     C.TLetCont
       ( nk,
         [ is_nil ],
-        (if remaining = 0 then C.TIf (v b is_nil, body (), reject)
+        (if remaining = 0 then C.TIf (v b is_nil, body (List.rev acc), reject)
          else
            C.TIf
              ( v b is_nil,
@@ -240,11 +282,14 @@ let check_list_len b ~xs ~n ~reject (body : unit -> C.term) : C.term =
                 C.TLetCont
                   ( tk,
                     [ tv ],
-                    go tv (remaining - 1),
+                    go tv (remaining - 1) (tv :: acc),
                     C.TPrimApp (C.PTailList, [ v b current ], tk) )) )),
         C.TPrimApp (C.PNullList, [ v b current ], nk) )
   in
-  go xs n
+  go xs n []
+
+let check_list_len b ~xs ~n ~reject (body : unit -> C.term) : C.term =
+  check_list_len_tails b ~xs ~n ~reject (fun _ -> body ())
 
 (** Require [Constr tag] with exactly [arity] fields: [k fields]. A
     non-Constr, wrong tag, or wrong field count runs [reject]. Heads
@@ -263,6 +308,24 @@ let expect_constr_exact b ~d ~tag ~arity ~reject
                 ( v b ok,
                   check_list_len b ~xs:fields ~n:arity ~reject (fun () ->
                       k fields),
+                  reject ),
+              C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k) )))
+
+(** Same checks, but [k] also receives the length-proven intermediate
+    tails for [proj_field_from]: reusing them drops no check. *)
+let expect_constr_exact_tails b ~d ~tag ~arity ~reject
+    (k : string -> string list -> C.term) : C.term =
+  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
+      un_constr b ~scrut:d (fun tag_var fields ->
+          let eq_k = fresh b "xte" in
+          let ok = fresh b "xtok" in
+          C.TLetCont
+            ( eq_k,
+              [ ok ],
+              C.TIf
+                ( v b ok,
+                  check_list_len_tails b ~xs:fields ~n:arity ~reject
+                    (fun tails -> k fields tails),
                   reject ),
               C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k) )))
 
@@ -308,28 +371,37 @@ let with_scriptcontext b ~ctx ~tag ~tx_idx ~si_idx ~reject
             proj_field b ~fields ~index:si_idx (fun scriptinfo ->
                 k txinfo scriptinfo)))
   else
-  expect_constr_exact b ~d:ctx ~tag ~arity:3 ~reject (fun fields ->
-      proj_field b ~fields ~index:tx_idx (fun txinfo ->
-          proj_field b ~fields ~index:si_idx (fun scriptinfo ->
+  expect_constr_exact_tails b ~d:ctx ~tag ~arity:3 ~reject
+    (fun fields tails ->
+      proj_field_from b ~fields ~tails ~index:tx_idx (fun txinfo ->
+          proj_field_from b ~fields ~tails ~index:si_idx (fun scriptinfo ->
               k txinfo scriptinfo)))
 
-(** Transaction shape: [Constr tag] with [arity] fields: [k fields]. *)
-let with_txinfo b ~txinfo_d ~tag ~arity ~reject (k : string -> C.term) :
-    C.term =
+(** Transaction shape: [Constr tag] with [arity] fields: [k fields].
+    [tails] names proven-tail holders [(index, name)] for readers
+    outside the proof scope (see [bind_tail_aliases]); empty by
+    default, which keeps the previous term bit-identical. *)
+let with_txinfo b ?(tails = []) ~txinfo_d ~tag ~arity ~reject
+    (k : string -> C.term) : C.term =
   if not (class_on b Cabol_common.Check_policy.Ledger_context) then
     un_constr b ~scrut:txinfo_d (fun _tag fields -> k fields)
   else
-    expect_constr_exact b ~d:txinfo_d ~tag ~arity ~reject k
+    expect_constr_exact_tails b ~d:txinfo_d ~tag ~arity ~reject
+      (fun fields proven ->
+        bind_tail_aliases b ~tails:proven ~wants:tails (fun () -> k fields))
 
-(** ScriptInfo purpose shape: [Constr tag] with [arity] fields. *)
-let with_scriptinfo b ~scriptinfo_d ~tag ~arity ~reject
-    (k : string -> C.term) : C.term =
+(** ScriptInfo purpose shape: [Constr tag] with [arity] fields.
+    The [tails] variant also delivers the length-proven intermediate
+    tails (empty where no length is proven); reusing them through
+    [proj_field_from] drops no check. *)
+let with_scriptinfo_tails b ~scriptinfo_d ~tag ~arity ~reject
+    (k : string -> string list -> C.term) : C.term =
   let ledger = class_on b Cabol_common.Check_policy.Ledger_context in
   let purpose = class_on b Cabol_common.Check_policy.Purpose in
   if ledger && purpose then
-    expect_constr_exact b ~d:scriptinfo_d ~tag ~arity ~reject k
+    expect_constr_exact_tails b ~d:scriptinfo_d ~tag ~arity ~reject k
   else if (not ledger) && (not purpose) then
-    un_constr b ~scrut:scriptinfo_d (fun _tag fields -> k fields)
+    un_constr b ~scrut:scriptinfo_d (fun _tag fields -> k fields [])
   else if not ledger then
     (* Ledger-context off, purpose on: the purpose tag test stays; the
        kind and arity shape checks go. *)
@@ -339,23 +411,29 @@ let with_scriptinfo b ~scriptinfo_d ~tag ~arity ~reject
         C.TLetCont
           ( eq_k,
             [ ok ],
-            C.TIf (v b ok, k fields, reject),
+            C.TIf (v b ok, k fields [], reject),
             C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k) ))
   else
     expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0 ~reject (fun () ->
         un_constr b ~scrut:scriptinfo_d (fun _tag fields ->
-            check_list_len b ~xs:fields ~n:arity ~reject (fun () -> k fields)))
+            check_list_len_tails b ~xs:fields ~n:arity ~reject (fun tails ->
+                k fields tails)))
+
+let with_scriptinfo b ~scriptinfo_d ~tag ~arity ~reject
+    (k : string -> C.term) : C.term =
+  with_scriptinfo_tails b ~scriptinfo_d ~tag ~arity ~reject
+    (fun fields _ -> k fields)
 
 (** A record of scalar fields: [Constr tag] with one field per kind,
     each validated ([K_data] needs no check). Bindings ignored. *)
 let expect_record b ~d ~tag ~(kinds : Ep_schema.scalar_kind list) ~reject
     (body : unit -> C.term) : C.term =
-  expect_constr_exact b ~d ~tag ~arity:(List.length kinds) ~reject
-    (fun fields ->
+  expect_constr_exact_tails b ~d ~tag ~arity:(List.length kinds) ~reject
+    (fun fields tails ->
       let rec check index = function
         | [] -> body ()
         | kind :: rest ->
-            proj_field b ~fields ~index (fun field_d ->
+            proj_field_from b ~fields ~tails ~index (fun field_d ->
                 match kind with
                 | Ep_schema.K_bytes ->
                     expect_bytes b ~d:field_d ~reject (fun _ ->
@@ -404,10 +482,16 @@ let with_datum_envelope b ~maybe_d ~nothing_tag ~just_tag ~reject_nothing
 
 (** Datum record = Constr [tag] with [arity] fields: [k fields]. The
     caller projects the checker-resolved field indices and decodes each
-    at its scalar type. *)
+    at its scalar type. The [tails] variant also delivers the
+    length-proven intermediate tails for [proj_field_from]. *)
+let with_datum_record_tails b ~datum_d ~tag ~arity ~reject
+    (k : string -> string list -> C.term) : C.term =
+  expect_constr_exact_tails b ~d:datum_d ~tag ~arity ~reject k
+
 let with_datum_record b ~datum_d ~tag ~arity ~reject
     (k : string -> C.term) : C.term =
-  expect_constr_exact b ~d:datum_d ~tag ~arity ~reject k
+  with_datum_record_tails b ~datum_d ~tag ~arity ~reject
+    (fun fields _ -> k fields)
 
 (** Signatory membership with full validation: every element must be a
     28-byte hash — including elements after a match — and [key] must
@@ -508,10 +592,12 @@ let rec with_effective_lower b ~range_d ~range_tag ~bound_tag ~finite_tag
   expect_constr_exact b ~d:range_d ~tag:range_tag ~arity:2
     ~reject:reject_malformed (fun range_fields ->
       proj_field b ~fields:range_fields ~index:0 (fun lower_d ->
-          expect_constr_exact b ~d:lower_d ~tag:bound_tag ~arity:2
-            ~reject:reject_malformed (fun lb_fields ->
-              proj_field b ~fields:lb_fields ~index:0 (fun ext_d ->
-                  proj_field b ~fields:lb_fields ~index:1 (fun clos_d ->
+          expect_constr_exact_tails b ~d:lower_d ~tag:bound_tag ~arity:2
+            ~reject:reject_malformed (fun lb_fields lb_tails ->
+              proj_field_from b ~fields:lb_fields ~tails:lb_tails ~index:0
+                (fun ext_d ->
+                  proj_field_from b ~fields:lb_fields ~tails:lb_tails
+                    ~index:1 (fun clos_d ->
                       with_finite_lower b ~ext_d ~clos_d ~finite_tag
                         ~closed_tag ~reject_malformed k)))))
 
