@@ -430,6 +430,54 @@ cont-binding-invariant impact), not a local fix. Mitigation: the
 (`COMPILE_EXAMPLES_TIMEOUT_SECONDS`, default 300) so the hang
 reports as a named failure instead of blocking `make test`.
 
+Fixed 2026-10-18: hybrid PERFORM (user decision 2026-10-18; branch
+`family/perform-calls`, commits `5aee02115`, `3d8257d0f`,
+`a78255fdc`).
+
+Measurement first, via a default-off diagnostic
+(`CABOL_DEBUG_PERFORM_SIZES=1` prints one stderr line per paragraph;
+output unchanged): for every paragraph of every `examples/**/*.cabol`
+program using PERFORM (111 files, 460 paragraphs, all DAGs — no
+cycles), (a) the number of PERFORM sites reaching it and (b) its
+fully pasted CPS size (own body plus transitive callees).
+
+Budget S = 7000 CPS nodes: 35% above the largest multi-site pasted
+paragraph of any program that compiles today (CU-044
+`VALIDATE-POOL-UPDATE`, 5185 nodes, 3 sites) and 26% below the
+smallest paragraph CU-229 must share (`FOLD-SPARSE-16`, 9413 nodes,
+42 sites). The open interval (5185, 9413) holds no multi-site
+paragraph (5 in-gap paragraphs all have exactly 1 site), so no
+compiling program changes form.
+
+Rule: a paragraph becomes ONE shared function iff it is reached from
+>= 2 PERFORM sites AND its fully pasted size exceeds S; every other
+paragraph is pasted exactly as before through the same code path, so
+programs under the budget keep byte-identical UPLC. A function
+paragraph takes every WORKING-STORAGE/LINKAGE variable it reads or
+writes (transitively, whether callees are pasted or functions) as
+value parameters and returns every variable it writes (transitively)
+through its continuation, rebound at the call site to the same names;
+a closure never reads a WS variable from its definition site.
+Functions are defined once, callees before callers, keeping the CPS
+continuation-binding invariant. Test-only override
+`CABOL_DEBUG_PERFORM_CALL_BUDGET=<n>` replaces S (`n=0`: every
+paragraph reached from >= 2 sites becomes a function); default-off,
+default output unchanged.
+
+CU-229 now compiles: `-O 1` transform 0.9 s, ~7.5 s CPU, 5.2 MB;
+`-O 3` transform 0.7 s, uplc-opt 13.7 s, 3.4 MB; both pass
+`pluc --parse-only`. Checks: 246/246 corpus UPLC byte-identical,
+66/66 cost-manifest identical, forced-budget (`=0`) suites match
+default pass/fail, 4 new regression tests in
+`test/reg_D9_perform_calls.ml`.
+
+Still pasted, by design: single-site paragraphs (a call would add
+overhead with no sharing); multi-site paragraphs at or under S
+(output must stay byte-identical); bodies that cannot be functions —
+non-terminal-VUnit exits (DEF-B-01 loop-application/THalt forms),
+transitive cycles, transitive LINKAGE writes, mixed-case parameter
+collisions — each guarded with a `cabol-perform-punt` stderr line.
+
 ---
 
 ## Resolved Design Issues
