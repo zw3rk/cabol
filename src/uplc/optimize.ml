@@ -22,14 +22,6 @@ let gate name pass term = if pass_enabled name then pass term else term
 
 let rec view = function TLocated (_, term) -> view term | term -> term
 
-let rec erase_locations = function
-  | TLocated (_, term) -> erase_locations term
-  | Delay term -> Delay (erase_locations term)
-  | Lambda (name, body) -> Lambda (name, erase_locations body)
-  | Apply (f, x) -> Apply (erase_locations f, erase_locations x)
-  | Force term -> Force (erase_locations term)
-  | (Var _ | Constant _ | Error | Builtin _) as term -> term
-
 (** A substituted variable keeps its use site when the replacement is a
     variable. Constants retain their own producer instead. Keep the existing
     unwrapped shape of compound replacements and their located inner leaves. *)
@@ -458,7 +450,9 @@ let rec constant_fold term =
     | _ -> result
   in
   match term with
-  | TLocated (loc, inner) -> TLocated (loc, constant_fold inner)
+  | TLocated (loc, inner) ->
+      let inner' = constant_fold inner in
+      if inner' == inner then term else TLocated (loc, inner')
   | Apply (Apply (Builtin op, left), right) ->
       (* Only inspect through leaf wrappers. Keep the original operands for
          identity reductions so retained variable/constant origins survive. *)
@@ -519,18 +513,27 @@ let rec constant_fold term =
        | _ -> constant_fold_children term)
   | _ -> constant_fold_children term
 
-and constant_fold_children = function
+(* An unchanged subterm comes back physically equal ([==]), so the change
+   tests below are O(1). The former structural [<>] compared the whole old
+   and new subtree at every Apply and Force node: about n * depth work per
+   traversal, 87 % of O3 UPLC time on CU-132. A subterm that changed comes
+   back as a new node, so a physical change is a structural change, and the
+   re-fold on change keeps its old meaning. *)
+and constant_fold_children term =
+  match term with
   | Apply (f, arg) ->
       let f' = constant_fold f and arg' = constant_fold arg in
-      let result = Apply (f', arg') in
-      if result <> Apply (f, arg) then constant_fold result else result
-  | Lambda (name, body) -> Lambda (name, constant_fold body)
-  | Delay t -> Delay (constant_fold t)
+      if f' == f && arg' == arg then term else constant_fold (Apply (f', arg'))
+  | Lambda (name, body) ->
+      let body' = constant_fold body in
+      if body' == body then term else Lambda (name, body')
+  | Delay t ->
+      let t' = constant_fold t in
+      if t' == t then term else Delay t'
   | Force t ->
       let t' = constant_fold t in
-      let result = Force t' in
-      if result <> Force t then constant_fold result else result
-  | term -> term
+      if t' == t then term else constant_fold (Force t')
+  | _ -> term
 
 (** Free variables in a UPLC term — needed for eta reduction safety check. *)
 module NameSet = ExactNameSet
@@ -572,15 +575,35 @@ let eta_reduce_fixpoint term =
 (** Z combinator pattern: λf.(λx.f(λv.x x v))(λx.f(λv.x x v))
     Detect this structural pattern regardless of variable names. *)
 let is_z_combinator term =
-  match erase_locations term with
-  | Lambda (f, Apply (
-      Lambda (x1, Apply (Var f1, Lambda (v1, Apply (Apply (Var x1a, Var x1b), Var v1a)))),
-      Lambda (x2, Apply (Var f2, Lambda (v2, Apply (Apply (Var x2a, Var x2b), Var v2a))))))
-    when f = f1 && f = f2
-      && x1 = x1a && x1 = x1b
-      && v1 = v1a
-      && x2 = x2a && x2 = x2b
-      && v2 = v2a -> true
+  (* Strip locations only at the positions the pattern inspects. The former
+     version first copied the whole subterm without locations, at every node
+     that count/replace visited (about n * depth work, 10 % of O3 UPLC time
+     on CU-132). The pattern ends at variables, so both accept the same
+     terms. *)
+  let var_is name t = match view t with Var n -> n = name | _ -> false in
+  (* λx. f (λv. x x v) *)
+  let half f t =
+    match view t with
+    | Lambda (x, body) -> (
+        match view body with
+        | Apply (fv, inner) when var_is f fv -> (
+            match view inner with
+            | Lambda (v, app) -> (
+                match view app with
+                | Apply (xx, va) when var_is v va -> (
+                    match view xx with
+                    | Apply (xa, xb) -> var_is x xa && var_is x xb
+                    | _ -> false)
+                | _ -> false)
+            | _ -> false)
+        | _ -> false)
+    | _ -> false
+  in
+  match view term with
+  | Lambda (f, body) -> (
+      match view body with
+      | Apply (left, right) -> half f left && half f right
+      | _ -> false)
   | _ -> false
 
 (** Count Z combinator occurrences in a UPLC term *)
@@ -786,6 +809,12 @@ let share_forced_builtins term =
     ) body' !bindings
   end
 
+(** Term size for the default-off pass timer (counts every node). *)
+let rec node_count = function
+  | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
+  | Apply (f, x) -> 1 + node_count f + node_count x
+  | Var _ | Constant _ | Error | Builtin _ -> 1
+
 (** Apply optimizations based on level *)
 let optimize_at_level level term =
   match level with
@@ -805,25 +834,31 @@ let optimize_at_level level term =
       |> constant_fold
       |> eliminate_dead_bindings_fixpoint  (* Re-run after beta reduction *)
   | Cabol_common.Optimization_level.O3 ->
-      (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE *)
-      let rec fixpoint term =
+      (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE.
+         [timed] is the default-off per-pass timer (CABOL_PHASE_TIMINGS=1);
+         round 0 is outside the fixpoint loop. *)
+      let module PT = Cabol_common.Phase_timings in
+      let timed ~round name pass term = PT.with_pass ~round name (fun () -> pass term) in
+      let rec fixpoint round term =
+        if PT.enabled () then PT.note_size ~round "fixpoint-in" (node_count term);
         let term' =
           term
-          |> optimize_identity_applications
-          |> gate "forcedelay" eliminate_force_delay_fixpoint
-          |> eliminate_dead_bindings_fixpoint
-          |> beta_reduce
-          |> constant_fold
-          |> gate "eta" eta_reduce_fixpoint
-          |> gate "float" float_lets_inward_fixpoint
-          |> eliminate_dead_bindings_fixpoint
+          |> timed ~round "identity" optimize_identity_applications
+          |> timed ~round "forcedelay" (gate "forcedelay" eliminate_force_delay_fixpoint)
+          |> timed ~round "deadbind" eliminate_dead_bindings_fixpoint
+          |> timed ~round "beta" beta_reduce
+          |> timed ~round "constfold" constant_fold
+          |> timed ~round "eta" (gate "eta" eta_reduce_fixpoint)
+          |> timed ~round "float" (gate "float" float_lets_inward_fixpoint)
+          |> timed ~round "deadbind2" eliminate_dead_bindings_fixpoint
         in
-        if term = term' then term else fixpoint term'
+        if PT.with_pass ~round "fixpoint-compare" (fun () -> term = term') then term
+        else fixpoint (round + 1) term'
       in
       term
-      |> gate "zshare" share_z_combinator (* Share Z combinator before other passes *)
-      |> fixpoint                 (* Run standard passes to fixpoint *)
-      |> gate "cse" Cse.apply_cse (* CSE on the fully reduced term *)
-      |> eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
-      |> gate "fbprelude" share_forced_builtins (* Hoist forced builtins last — must be *)
+      |> timed ~round:0 "zshare" (gate "zshare" share_z_combinator) (* Share Z combinator before other passes *)
+      |> fixpoint 1               (* Run standard passes to fixpoint *)
+      |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
+      |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
+      |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
                                   (* outermost to avoid scope issues with CSE *)

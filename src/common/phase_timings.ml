@@ -77,3 +77,29 @@ let with_phase phase body =
         finish false;
         raise exn
   end
+
+let with_pass ~round name body =
+  if not (enabled ()) then body ()
+  else begin
+    let w0 = (try Unix.gettimeofday () with _ -> 0.0) in
+    let c0 = Sys.time () in
+    let finish () =
+      let w1 = (try Unix.gettimeofday () with _ -> w0) in
+      let c1 = Sys.time () in
+      emit
+        (Printf.sprintf "cardano-pass %s round=%d wall=%.3f cpu=%.3f" name round
+           (Float.max 0.0 (w1 -. w0))
+           (Float.max 0.0 (c1 -. c0)))
+    in
+    match body () with
+    | result ->
+        finish ();
+        result
+    | exception exn ->
+        finish ();
+        raise exn
+  end
+
+let note_size ~round name nodes =
+  if enabled () then
+    emit (Printf.sprintf "cardano-pass-size %s round=%d nodes=%d" name round nodes)
