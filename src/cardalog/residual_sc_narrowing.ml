@@ -1584,7 +1584,84 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
   let ctx = p.p_ctx in
   let scope = get (Fragment.scope "cardalog-m8-narrowing") in
   (* The innermost demand: the validity comparison, then the member legs in
-     source order, reading bound variables by source name. *)
+     source order, reading bound variables by source name. The standalone
+     [core] keeps the baseline nesting (each leg decodes ScriptContext and
+     TxInfo again); [core_in_context] reads the same values from one shared
+     decoded context instead. Every site, reject, and bound-variable lookup
+     is identical, so only repeated decodes disappear. *)
+  let lookup_bound bound var =
+    match List.assoc_opt var bound with
+    | Some binder -> binder
+    | None -> fail ("variable " ^ var ^ " is not bound by a narrowing")
+  in
+  let core_in_context (context : Fragment.decoded_context)
+      (bound : (string * string) list) =
+    let lookup = lookup_bound bound in
+    let accept =
+      get (Fragment.unit_success ~scope ~site:(site "m8-accept" 1))
+    in
+    let validity =
+      match p.p_deadline with
+      | None -> accept
+      | Some (Dd_lit d, line) ->
+          get
+            (Fragment.validity_starts_at_or_after_in_context ~context
+               ~deadline:d ~site:(tx_site "m8-validity" line)
+               ~reject:"cardalog: the validity range starts before the \
+                        required time"
+               ~success:accept)
+      | Some (Dd_var v, line) ->
+          get
+            (Fragment.validity_starts_at_or_after_bound_in_context ~context
+               ~deadline_var:(lookup v)
+               ~site:(tx_site ("m8-validity-" ^ v) line)
+               ~reject:
+                 ("cardalog: the validity range starts before " ^ v)
+               ~success:accept)
+    in
+    let _, folded =
+      List.fold_left
+        (fun (i, acc) (leg, line) ->
+          match leg with
+          | M_lit key ->
+              let pkh =
+                match
+                  Cabol_backend.Residual_line_dsl.normalize_source_keyhash
+                    ~line key
+                with
+                | Ok bytes -> bytes
+                | Error (msg, _) -> fail msg
+              in
+              ( i + 1,
+                get
+                  (Enrolled.signer_present_in_context
+                    ~bounds:Enrolled.bounds
+                     ~overflow_site:(tx_site ("m8-member-" ^ string_of_int i) line)
+                     ~overflow_reject:"CardaLog signatories exceed enrolled bound"
+                     ~context
+                     ~pkh:(Bytes.of_string pkh)
+                     ~site:(tx_site ("m8-member-" ^ string_of_int i) line)
+                     ~reject:"cardalog: the required signer is absent"
+                     ~success:acc ()) )
+          | M_var v ->
+              ( i + 1,
+                get
+                  (Enrolled.signer_present_bound_in_context
+                    ~bounds:Enrolled.bounds
+                     ~overflow_site:
+                       (tx_site
+                          ("m8-member-bound-" ^ string_of_int i)
+                          line)
+                     ~overflow_reject:
+                       "cardalog: the signatories list exceeds MAX 8"
+                     ~context ~pkh_var:(lookup v)
+                     ~site:(tx_site ("m8-member-" ^ string_of_int i) line)
+                     ~reject:(v ^ " did not sign")
+                     ~success:acc ()) ))
+        (0, validity) p.p_members
+    in
+    folded
+  in
   let core (bound : (string * string) list) =
     let lookup var =
       match List.assoc_opt var bound with
@@ -1709,17 +1786,48 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
         bind fields bound
     | None -> body bound
   in
-  (* One datum decode per program: the checked envelope below walks
-     ScriptInfo, proves Spending, proves Just alongside the retained explicit
-     Nothing rejection, and checks the Constr 0 tag and exact arity once;
-     every field then projects from that decoded pair without re-decoding
-     ScriptContext, ScriptInfo, Maybe, or the datum constructor. The shape
-     site/reject that used to guard the repeated walks now guards this
-     single scope, so the envelope check is unchanged. The envelope stays
-     inside the decoded context, preserving the baseline failure order
-     (context/TxInfo decode first, datum envelope second). *)
-  let under_datum body =
+  (* A record redeemer read from one shared decoded context instead of
+     re-decoding ScriptContext per field. The index, element, site, reject,
+     and binder are identical to [under_redeemer]'s record case — which the
+     backend documents as cost-only — so checks are unchanged. There is no
+     bare-value entry point from a decoded context, so callers keep bare
+     redeemers (and the Minting-only mint facts) on the standalone nesting. *)
+  let under_redeemer_in_context (context : Fragment.decoded_context) ~bound
+      body =
+    match p.p_redeemer with
+    | Some (R_record { name; fields; line }) ->
+        let rec bind remaining bound =
+          match remaining with
+          | [] -> body bound
+          | fb :: rest ->
+              Fragment.with_redeemer_field_in_context ~context
+                ~index:fb.fb_index ~element:fb.fb_kind
+                ~site:
+                  (redeemer_site
+                     (Printf.sprintf "m8-redeemer-%s-%d" name fb.fb_index)
+                     line)
+                ~reject:
+                  (Printf.sprintf
+                     "cardalog: field %s of the redeemer record %s is \
+                      unreadable"
+                     fb.fb_var name)
+                ~body:(fun binder ->
+                  bind rest ((fb.fb_var, binder) :: bound))
+        in
+        bind fields bound
+    | None -> body bound
+    | Some (R_bare _) ->
+        fail
+          "cardalog residual SC narrowing: bare redeemers keep the standalone \
+           nesting"
+  in
+  (* The datum envelope parameters shared by both nestings: the Constr 0 tag
+     and exact arity over every declared position, the shape site/reject that
+     used to guard the repeated walks, and the projected (non-skipped)
+     fields. *)
+  let datum_envelope =
     match p.p_datum with
+    | None -> None
     | Some ds ->
         let arity =
           List.fold_left
@@ -1737,24 +1845,44 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
             "cardalog: datum record %s must be Constr 0 with exactly %d %s"
             ds.ds_name arity (if arity = 1 then "field" else "fields")
         in
-        let rec bind datum remaining bound =
-          match remaining with
-          | [] -> body bound
-          | fb :: rest ->
-              Fragment.with_datum_field_in_decoded ~datum
-                ~index:fb.fb_index ~element:fb.fb_kind
-                ~site:
-                  (script_site
-                     (Printf.sprintf "m8-datum-%s-%d" ds.ds_name fb.fb_index)
-                     ds.ds_line)
-                ~reject:
-                  (Printf.sprintf
-                     "cardalog: field %s of the datum record %s is unreadable"
-                     fb.fb_var ds.ds_name)
-                ~body:(fun binder ->
-                  bind datum rest ((fb.fb_var, binder) :: bound))
-        in
-        (match fields with
+        Some (ds, arity, shape_site, shape_reject, fields)
+  in
+  (* Project every datum field from one decoded envelope without re-decoding
+     ScriptContext, ScriptInfo, Maybe, or the datum constructor. The envelope
+     handle may come from the standalone checked scope or from the combined
+     envelope+context scope; both hand the same adopted bindings to the same
+     projections. *)
+  let rec bind_datum_fields ds datum remaining bound body =
+    match remaining with
+    | [] -> body bound
+    | fb :: rest ->
+        Fragment.with_datum_field_in_decoded ~datum
+          ~index:fb.fb_index ~element:fb.fb_kind
+          ~site:
+            (script_site
+               (Printf.sprintf "m8-datum-%s-%d" ds.ds_name fb.fb_index)
+               ds.ds_line)
+          ~reject:
+            (Printf.sprintf
+               "cardalog: field %s of the datum record %s is unreadable"
+               fb.fb_var ds.ds_name)
+          ~body:(fun binder ->
+            bind_datum_fields ds datum rest ((fb.fb_var, binder) :: bound)
+              body)
+  in
+  (* One datum decode per program: the checked envelope below walks
+     ScriptInfo, proves Spending, proves Just alongside the retained explicit
+     Nothing rejection, and checks the Constr 0 tag and exact arity once;
+     every field then projects from that decoded pair without re-decoding
+     ScriptContext, ScriptInfo, Maybe, or the datum constructor. The shape
+     site/reject that used to guard the repeated walks now guards this
+     single scope, so the envelope check is unchanged. The envelope stays
+     inside the decoded context, preserving the baseline failure order
+     (context/TxInfo decode first, datum envelope second). *)
+  let under_datum body =
+    match datum_envelope with
+    | Some (ds, arity, shape_site, shape_reject, fields) -> (
+        match fields with
         | [] ->
             (* No projected field: keep the legacy envelope-only guard,
                exactly as the old walk left it — the retained Nothing
@@ -1768,26 +1896,76 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
             Fragment.with_spending_datum_checked ~scope ~context_var:ctx
               ~constr_tag:0 ~constr_arity:arity ~site:shape_site
               ~reject:shape_reject
-              ~body:(fun datum -> bind datum fields []))
+              ~body:(fun datum -> bind_datum_fields ds datum fields [] body))
     | None -> body []
   in
-  (* Canonical V3 ScriptContext shape plus the narrowed purpose, even when
-     a rule does not inspect every field. The checked datum envelope lives
-     inside this decoded context, preserving the baseline nesting order. *)
-  let fragment =
+  let context_reject =
+    Printf.sprintf
+      "cardalog: malformed ScriptContext or the script does not run for the \
+       %s purpose"
+      p.p_variant.L.variant_name
+  in
+  let decoder_site = script_site "m8-script-context" p.p_script_line in
+  (* The baseline nesting: one decoded context outside, then the datum
+     envelope, the redeemer, and the legs, each decoding ScriptContext and
+     TxInfo again. Programs that need a standalone wrapper around the legs
+     (a bare redeemer binder, or the Minting-only mint facts) keep exactly
+     this shape: a standalone fragment cannot consume an owned one. *)
+  let fragment_baseline () =
     get
       (Fragment.with_decoded_context ~purpose:guard ~scope ~context_var:ctx
-         ~decoder_use_site:(script_site "m8-script-context" p.p_script_line)
-         ~stable_projection_site:None
-         ~reject:
-           (Printf.sprintf
-              "cardalog: malformed ScriptContext or the script does not run \
-               for the %s purpose"
-              p.p_variant.L.variant_name)
+         ~decoder_use_site:decoder_site ~stable_projection_site:None
+         ~reject:context_reject
          ~body:(fun _context ->
            under_datum (fun bound ->
                under_redeemer ~bound (fun bound ->
                    Ok (with_authority (with_mint (core bound)))))))
+  in
+  (* One decoded context (and one checked datum envelope) per path: the
+     combined scope proves the purpose gate, then the Maybe Just/Nothing, tag,
+     and arity envelope, then the context/TxInfo decode once, and the datum
+     fields, the record redeemer fields, the member legs, and the validity
+     leg all project from those shared bindings. Each Data object is decoded
+     and each pair projected once per path; every site, reject, and read
+     order is unchanged, so only the repeated decodes disappear. Kept behind
+     a thunk: the baseline stays the whole program wherever a standalone
+     wrapper must enclose the legs, and building the shared shape there
+     would fail closed on ownership. *)
+  let fragment_shared () =
+    match datum_envelope with
+    | Some (ds, arity, shape_site, shape_reject, fields) -> (
+        match fields with
+        | [] -> fragment_baseline ()
+        | _ :: _ ->
+            get
+              (Fragment.with_spending_datum_checked_in_context ~scope
+                 ~context_var:ctx ~constr_tag:0 ~constr_arity:arity
+                 ~envelope_site:shape_site ~envelope_reject:shape_reject
+                 ~decoder_use_site:decoder_site ~stable_projection_site:None
+                 ~context_reject:context_reject
+                 ~body:(fun datum context ->
+                   bind_datum_fields ds datum fields []
+                     (fun bound ->
+                       under_redeemer_in_context context ~bound
+                         (fun bound ->
+                           Ok (core_in_context context bound))))))
+    | None ->
+        let body context =
+          under_redeemer_in_context context ~bound:[] (fun bound ->
+              Ok (core_in_context context bound))
+        in
+        get
+          (Fragment.with_decoded_context ~purpose:guard ~scope
+             ~context_var:ctx ~decoder_use_site:decoder_site
+             ~stable_projection_site:None ~reject:context_reject ~body)
+  in
+  (* Canonical V3 ScriptContext shape plus the narrowed purpose, even when
+     a rule does not inspect every field. *)
+  let fragment =
+    match p.p_redeemer with
+    | Some (R_bare _) -> fragment_baseline ()
+    | _ when p.p_mint_one || p.p_authority <> None -> fragment_baseline ()
+    | _ -> fragment_shared ()
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"cardalog-m8-narrowing"
