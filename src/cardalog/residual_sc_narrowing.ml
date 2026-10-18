@@ -1921,13 +1921,16 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
                under_redeemer ~bound (fun bound ->
                    Ok (with_authority (with_mint (core bound)))))))
   in
-  (* One decoded context (and one checked datum envelope) per path: the
-     combined scope proves the purpose gate, then the Maybe Just/Nothing, tag,
-     and arity envelope, then the context/TxInfo decode once, and the datum
-     fields, the record redeemer fields, the member legs, and the validity
-     leg all project from those shared bindings. Each Data object is decoded
-     and each pair projected once per path; every site, reject, and read
-     order is unchanged, so only the repeated decodes disappear. Kept behind
+  (* One decoded context with one checked datum envelope under it per path:
+     the outer scope proves the purpose gate and the ScriptContext/TxInfo
+     tags and shapes first, then the Maybe Just/Nothing, tag, and arity
+     envelope, and the datum fields, the record redeemer fields, the member
+     legs, and the validity leg all project from those shared bindings. This
+     is the baseline read order (context/TxInfo decode before the datum
+     envelope); decoding the envelope first would let a malformed datum stop
+     the context checks the baseline runs first. Each Data object is decoded
+     and each pair projected once per path; every site and reject is
+     unchanged, so only the repeated decodes disappear. Kept behind
      a thunk: the baseline stays the whole program wherever a standalone
      wrapper must enclose the legs, and building the shared shape there
      would fail closed on ownership. *)
@@ -1938,7 +1941,8 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
         | [] -> fragment_baseline ()
         | _ :: _ ->
             get
-              (Fragment.with_spending_datum_checked_in_context ~scope
+              (Fragment.with_context_then_checked_spending_datum
+                 ~purpose:guard ~scope
                  ~context_var:ctx ~constr_tag:0 ~constr_arity:arity
                  ~envelope_site:shape_site ~envelope_reject:shape_reject
                  ~decoder_use_site:decoder_site ~stable_projection_site:None
