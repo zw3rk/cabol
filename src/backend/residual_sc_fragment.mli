@@ -814,6 +814,19 @@ val validity_starts_at_or_after_bound_in_context :
   success:fragment ->
   (fragment, error) result
 
+(** Strict counterpart of {!validity_starts_at_or_after_bound_in_context}:
+    accept iff the effective validity lower endpoint is strictly greater
+    than the deadline read from a bound integer variable. Equality rejects.
+    Runs over the already decoded context, so no ScriptContext or TxInfo
+    decode repeats on paths that already hold one. *)
+val validity_starts_after_bound_in_context :
+  context:decoded_context ->
+  deadline_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 val dispatch_redeemer_int_in_context :
   context:decoded_context ->
   first_tag:int ->
