@@ -22,14 +22,6 @@ let gate name pass term = if pass_enabled name then pass term else term
 
 let rec view = function TLocated (_, term) -> view term | term -> term
 
-let rec erase_locations = function
-  | TLocated (_, term) -> erase_locations term
-  | Delay term -> Delay (erase_locations term)
-  | Lambda (name, body) -> Lambda (name, erase_locations body)
-  | Apply (f, x) -> Apply (erase_locations f, erase_locations x)
-  | Force term -> Force (erase_locations term)
-  | (Var _ | Constant _ | Error | Builtin _) as term -> term
-
 (** A substituted variable keeps its use site when the replacement is a
     variable. Constants retain their own producer instead. Keep the existing
     unwrapped shape of compound replacements and their located inner leaves. *)
@@ -583,15 +575,35 @@ let eta_reduce_fixpoint term =
 (** Z combinator pattern: λf.(λx.f(λv.x x v))(λx.f(λv.x x v))
     Detect this structural pattern regardless of variable names. *)
 let is_z_combinator term =
-  match erase_locations term with
-  | Lambda (f, Apply (
-      Lambda (x1, Apply (Var f1, Lambda (v1, Apply (Apply (Var x1a, Var x1b), Var v1a)))),
-      Lambda (x2, Apply (Var f2, Lambda (v2, Apply (Apply (Var x2a, Var x2b), Var v2a))))))
-    when f = f1 && f = f2
-      && x1 = x1a && x1 = x1b
-      && v1 = v1a
-      && x2 = x2a && x2 = x2b
-      && v2 = v2a -> true
+  (* Strip locations only at the positions the pattern inspects. The former
+     version first copied the whole subterm without locations, at every node
+     that count/replace visited (about n * depth work, 10 % of O3 UPLC time
+     on CU-132). The pattern ends at variables, so both accept the same
+     terms. *)
+  let var_is name t = match view t with Var n -> n = name | _ -> false in
+  (* λx. f (λv. x x v) *)
+  let half f t =
+    match view t with
+    | Lambda (x, body) -> (
+        match view body with
+        | Apply (fv, inner) when var_is f fv -> (
+            match view inner with
+            | Lambda (v, app) -> (
+                match view app with
+                | Apply (xx, va) when var_is v va -> (
+                    match view xx with
+                    | Apply (xa, xb) -> var_is x xa && var_is x xb
+                    | _ -> false)
+                | _ -> false)
+            | _ -> false)
+        | _ -> false)
+    | _ -> false
+  in
+  match view term with
+  | Lambda (f, body) -> (
+      match view body with
+      | Apply (left, right) -> half f left && half f right
+      | _ -> false)
   | _ -> false
 
 (** Count Z combinator occurrences in a UPLC term *)
