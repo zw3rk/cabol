@@ -1196,3 +1196,17 @@ metric from on-chain execution cost, where O3 wins on every locked
 fixture. Fix direction: profile the O3 CPS/UPLC pass pipeline (shrink
 fixpoint, repeated fixpoint runs) and bound the worst cases; set a
 compile-time budget first. Evidence: the lane's `example-times.tsv`.
+
+Fixed 2026-10-18 (branch `family/o3-compile-time`; reviewed by
+gpt-6.1-sol, ACCEPT). Per-pass timers (`CABOL_PHASE_TIMINGS=1`) showed
+CU-132 at -O 3 spending 718 s of 767 s in the UPLC optimizer:
+`constant_fold` 404 s CPU (87 %) and `share_z_combinator` 49 s (10 %).
+Both did about n x depth work per pass: `constant_fold` tested change
+with a structural `<>` on whole subtrees at every node, and the Z
+matcher copied each subterm without locations before matching. Fixed by
+`==` change tests on identity-preserving folds and a location-skipping
+matcher. CU-132 compiler CPU 474 s -> 50 s (-O 1: 36 s); CU-181
+145 s -> 5 s wall. Output byte-identical on all 66 cost-manifest
+programs and on every non-Midnight example that compiles (246). The
+largest UPLC pass on CU-132 is now `beta` (10 s CPU). CU-229 still does
+not finish: its time is in the PERFORM expansion (DEBT-D9).
