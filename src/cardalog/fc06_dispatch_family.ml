@@ -534,24 +534,28 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC06 refund finish" e
   in
-  (* One datum decode shared by both branches: the datum scope checks the
-     Constr 0 / 4-field envelope once, and each branch projects its fields
-     from that decoded pair instead of re-walking ScriptContext, ScriptInfo,
-     Maybe, and the datum constructor per field. The constructor-shape
-     site/reject that used to guard the repeated walks now guards this single
-     scope, so the envelope check is unchanged. *)
+  (* One datum decode shared by both branches: the checked envelope checks
+     the Maybe wrapper (Just alongside the retained explicit Nothing
+     rejection) and the Constr 0 / 4-field envelope once, and each branch
+     projects its fields from that decoded pair instead of re-walking
+     ScriptContext, ScriptInfo, Maybe, and the datum constructor per field.
+     The constructor-shape site/reject that used to guard the repeated walks
+     now guards this single scope, so the envelope check is unchanged.
+     Order is purpose gate -> one Maybe/datum envelope -> context/TxInfo
+     decode -> dispatch -> field reads: the envelope rejects a malformed
+     datum before any TxInfo decode, and the shared Nothing predicate covers
+     both arms since both project datum fields. Per-field reads stay inside
+     their own arm so the other arm's fields cannot reject a well-formed arm. *)
   let* fragment =
     match
-      Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
-        ~context_var:"ctx" ~decoder_use_site:projection_site
+      Fragment.with_spending_datum_checked_in_context ~scope
+        ~context_var:"ctx" ~constr_tag:0 ~constr_arity:4
+        ~envelope_site:(site "fc06_datum_constr" claim.datum_goal.span)
+        ~envelope_reject:"FC06 dispatch: datum constructor shape mismatch"
+        ~decoder_use_site:projection_site
         ~stable_projection_site:(Some projection_site)
-        ~reject:"FC06 dispatch: redeemer action is unknown or malformed"
-        ~body:(fun context ->
-          Fragment.with_spending_datum_in_context ~context ~constr_tag:0
-            ~constr_arity:4
-            ~site:(site "fc06_datum_constr" claim.datum_goal.span)
-            ~reject:"FC06 dispatch: datum constructor shape mismatch"
-            ~body:(fun datum ->
+        ~context_reject:"FC06 dispatch: redeemer action is unknown or malformed"
+        ~body:(fun datum context ->
               let* claim_branch =
                 Fragment.with_datum_field_in_decoded ~datum ~index:1
                   ~element:Fragment.Datum_bytes
@@ -642,7 +646,7 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
               in
               Fragment.dispatch_redeemer_constr_in_context ~context
                 ~branches:[ first; second ] ~dispatch_site
-                ~reject:"FC06 dispatch: redeemer action is unknown or malformed"))
+                ~reject:"FC06 dispatch: redeemer action is unknown or malformed")
     with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC06 dispatch context" e
