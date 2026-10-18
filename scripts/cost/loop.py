@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
@@ -70,6 +71,7 @@ import signal
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import uuid
@@ -971,55 +973,197 @@ def diff_paths(
     return sorted({name for name in names if name})
 
 
-# A worker patch larger than this is not saved (the row records why).
-WORKER_PATCH_LIMIT = 20 * 1024 * 1024
+# Content bytes a worker change archive may hold.
+WORKER_ARCHIVE_LIMIT = 20 * 1024 * 1024
+WORKER_ARCHIVE_TREE = "tree/"
+WORKER_ARCHIVE_MANIFEST = "manifest.json"
 
 
-def save_worker_patch(
-    slot: Path, baseline: str, out: Path, deadline: float | None = None
-) -> str | None:
-    """Save the worker's change as one binary-safe patch at ``out``.
+def _close_fds(fds: list[int]) -> None:
+    for fd in reversed(fds):
+        try:
+            os.close(fd)
+        except OSError:
+            pass
 
-    The patch holds tracked edits against the baseline and every new file
-    that ignore rules do not hide, so a discarded experiment (refused
-    paths, worker timeout, failed build) can be applied and judged again
-    later. It uses no index (so no clean filter runs), no external diff
-    driver and no textconv. Returns the path, or None for an empty
-    change. Raises LoopError on a git failure or when the patch exceeds
-    WORKER_PATCH_LIMIT; the caller records that and goes on.
+
+def _read_slot_entry(slot_fd: int, rel: str, budget: int) -> tuple:
+    """Read one repository path below the opened slot.
+
+    Every directory on the way is opened relative to its parent without
+    following a symbolic link, and the entry itself is examined without
+    following one, so nothing outside the slot is read. Returns
+    ("file", mode, data), ("symlink", target), ("deleted",) or
+    ("skipped", reason). Raises LoopError when a file would exceed the
+    remaining byte budget; the size is checked before reading and again
+    while reading, so a growing file stops at the budget.
     """
-    flags = ["--binary", "--full-index", "--no-ext-diff", "--no-textconv"]
-    parts: list[bytes] = []
-    out_b, err, rc = run_bytes(
-        ["git", "-C", str(slot), "diff", *flags, baseline, "--"],
-        slot, _deadline_budget(120, deadline, "git diff"), what="git diff",
-    )
-    if rc != 0:
-        raise LoopError(3, f"git diff for the worker patch failed: {err[-300:]!r}")
-    parts.append(out_b)
-    new_files = _git_nul_lines(
-        slot, "ls-files", "--others", "--exclude-standard", "-z", deadline=deadline
-    )
-    for name in new_files:
-        # --no-index exits 1 when the files differ, which is the normal case.
-        out_b, err, rc = run_bytes(
-            ["git", "-C", str(slot), "diff", "--no-index", *flags, "--",
-             "/dev/null", name],
-            slot, _deadline_budget(120, deadline, "git diff --no-index"),
-            what="git diff --no-index",
-        )
-        if rc not in (0, 1):
-            raise LoopError(3, f"git diff --no-index {name!r} failed: {err[-300:]!r}")
-        parts.append(out_b)
-        if sum(len(part) for part in parts) > WORKER_PATCH_LIMIT:
-            raise LoopError(3, f"worker patch over {WORKER_PATCH_LIMIT} bytes; not saved")
-    patch = b"".join(parts)
-    if not patch:
-        return None
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(patch)
-    return str(out)
+    parts = rel.split("/")
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fds: list[int] = []
+    try:
+        current = slot_fd
+        for part in parts[:-1]:
+            try:
+                fds.append(os.open(part, dir_flags, dir_fd=current))
+            except FileNotFoundError:
+                return ("deleted",)
+            except OSError as exc:
+                return ("skipped", f"a parent is not a plain directory ({exc.strerror})")
+            current = fds[-1]
+        last = parts[-1]
+        try:
+            info = os.stat(last, dir_fd=current, follow_symlinks=False)
+        except FileNotFoundError:
+            return ("deleted",)
+        if stat.S_ISLNK(info.st_mode):
+            return ("symlink", os.readlink(last, dir_fd=current))
+        if not stat.S_ISREG(info.st_mode):
+            return ("skipped", "not a regular file or symbolic link")
+        if info.st_size > budget:
+            raise LoopError(3, f"worker change over {WORKER_ARCHIVE_LIMIT} bytes; not saved")
+        fds.append(os.open(last, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=current))
+        opened = os.fstat(fds[-1])
+        if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (
+            info.st_dev, info.st_ino
+        ):
+            return ("skipped", "changed while it was read")
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fds[-1], min(1 << 20, budget + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+            if total > budget:
+                raise LoopError(3, f"worker change over {WORKER_ARCHIVE_LIMIT} bytes; not saved")
+        return ("file", stat.S_IMODE(info.st_mode), b"".join(chunks))
+    finally:
+        _close_fds(fds)
 
+
+def save_worker_archive(
+    slot: Path,
+    baseline: str,
+    paths: list[str],
+    work: Path,
+    key: str,
+    deadline: float | None = None,
+) -> str | None:
+    """Save the worker's change so a discarded experiment can be judged again.
+
+    ``paths`` is the attempt's diff (diff_paths). Each path is read from
+    the slot with plain file reads (no Git command, so no filter, hook,
+    attribute or configuration of the slot takes part): regular files
+    with their permission bits, symbolic links as links (never followed),
+    missing paths as deletions; other file types and paths below a
+    symbolically linked directory are listed as skipped. The archive is a
+    tar file with the files under ``tree/`` and ``manifest.json`` (the
+    baseline commit, deletions, skipped paths). It is created with
+    O_EXCL|O_NOFOLLOW in ``<work>/patches``, which must be a real
+    directory. File contents are capped at WORKER_ARCHIVE_LIMIT bytes in
+    total. Returns the archive path, or None when ``paths`` is empty.
+    Raises LoopError or OSError on failure; the caller records it.
+    restore_worker_archive applies an archive to a baseline checkout.
+    """
+    if not paths:
+        return None
+    if not _anchored_removal_supported():
+        raise LoopError(3, "anchored file operations unavailable; worker change not saved")
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fds: list[int] = []
+    manifest: dict = {"baseline": baseline, "deleted": [], "skipped": []}
+    members: list[tuple[str, tuple]] = []
+    budget = WORKER_ARCHIVE_LIMIT
+    try:
+        if stat.S_ISLNK(os.lstat(slot).st_mode):
+            raise LoopError(3, "the slot is a symbolic link; worker change not saved")
+        fds.append(os.open(slot, dir_flags))
+        slot_fd = fds[-1]
+        for rel in paths:
+            if out_of_time(deadline):
+                raise LoopError(
+                    3, "total time budget exhausted while saving the worker change",
+                    timeout=True,
+                )
+            if rel.startswith("/") or any(part in ("", ".", "..") for part in rel.split("/")):
+                manifest["skipped"].append({"path": rel, "reason": "not a plain relative path"})
+                continue
+            entry = _read_slot_entry(slot_fd, rel, budget)
+            if entry[0] == "file":
+                budget -= len(entry[2])
+                members.append((rel, entry))
+            elif entry[0] == "symlink":
+                members.append((rel, entry))
+            elif entry[0] == "deleted":
+                manifest["deleted"].append(rel)
+            else:
+                manifest["skipped"].append({"path": rel, "reason": entry[1]})
+        work.mkdir(parents=True, exist_ok=True)
+        fds.append(os.open(work, dir_flags))
+        try:
+            os.mkdir("patches", 0o700, dir_fd=fds[-1])
+        except FileExistsError:
+            pass
+        # Opening without following refuses a planted symbolic link.
+        fds.append(os.open("patches", dir_flags, dir_fd=fds[-1]))
+        out_dir = fds[-1]
+        name = f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:12]}.tar"
+        out_fd = os.open(
+            name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600,
+            dir_fd=out_dir,
+        )
+        try:
+            with os.fdopen(out_fd, "wb") as handle, tarfile.open(
+                fileobj=handle, mode="w", format=tarfile.PAX_FORMAT
+            ) as tar:
+                data = json.dumps(manifest, indent=1, sort_keys=True).encode("utf-8")
+                info = tarfile.TarInfo(WORKER_ARCHIVE_MANIFEST)
+                info.size, info.mode = len(data), 0o644
+                tar.addfile(info, io.BytesIO(data))
+                for rel, entry in members:
+                    info = tarfile.TarInfo(WORKER_ARCHIVE_TREE + rel)
+                    if entry[0] == "file":
+                        info.size, info.mode = len(entry[2]), entry[1]
+                        tar.addfile(info, io.BytesIO(entry[2]))
+                    else:
+                        info.type, info.linkname, info.mode = tarfile.SYMTYPE, entry[1], 0o777
+                        tar.addfile(info)
+        except BaseException:
+            try:
+                os.unlink(name, dir_fd=out_dir)
+            except OSError:
+                pass
+            raise
+        return str(work / "patches" / name)
+    finally:
+        _close_fds(fds)
+
+
+def restore_worker_archive(archive: Path, root: Path) -> dict:
+    """Apply a saved worker change to ``root``, a checkout of its baseline.
+
+    Extracts ``tree/`` over ``root`` with tarfile's "data" filter (no
+    absolute names, nothing outside ``root``, no device files) and
+    removes the listed deletions. Returns the manifest.
+    """
+    with tarfile.open(archive, "r") as tar:
+        handle = tar.extractfile(tar.getmember(WORKER_ARCHIVE_MANIFEST))
+        manifest = json.loads(handle.read().decode("utf-8")) if handle else {}
+        members = []
+        for member in tar.getmembers():
+            if member.name.startswith(WORKER_ARCHIVE_TREE):
+                member.name = member.name[len(WORKER_ARCHIVE_TREE):]
+                members.append(member)
+        tar.extractall(root, members=members, filter="data")
+    for rel in manifest.get("deleted", []):
+        if rel.startswith("/") or any(part in ("", ".", "..") for part in rel.split("/")):
+            continue
+        target = root / rel
+        if target.is_symlink() or target.is_file():
+            target.unlink()
+    return manifest
 
 def gitlink_paths(
     slot: Path, baseline: str, deadline: float | None = None
@@ -2157,7 +2301,7 @@ def build_log_row(
     parameters_sha256: str | None,
     started_at: str,
     ended_at: str,
-    worker_patch: object = None,
+    worker_archive: object = None,
 ) -> dict:
     decision = verdict["decision"] if verdict else "discard"
     if refused:
@@ -2179,7 +2323,7 @@ def build_log_row(
         "worker_timeout": bool(worker and worker.get("timeout")),
         "diff_paths": diff,
         "refused_paths": refused,
-        "worker_patch": worker_patch,
+        "worker_archive": worker_archive,
         "build": build,
         "guard": None
         if guard is None
@@ -2471,7 +2615,7 @@ def _cmd_judge_inner(
         parameters_sha256=str(baseline["meta"].get("parameters_sha256")),
         started_at=started,
         ended_at=ended,
-        worker_patch=state.get("patch"),
+        worker_archive=state.get("archive"),
     )
     append_log_row(args.log, row)
     state["appended"] = True
@@ -2573,8 +2717,14 @@ def exhausted_row(
     hypothesis: dict,
     started: str,
     reason: str,
+    state: dict | None = None,
 ) -> dict:
-    """A logged terminal discard for an experiment the budget stopped."""
+    """A logged terminal discard for an experiment the budget stopped.
+
+    With the attempt ``state``, the row keeps what is already known: the
+    diff, the refused paths and the saved worker change (or its error).
+    """
+    state = state or {}
     row = build_log_row(
         key=hypothesis["key"],
         title=str(hypothesis.get("title") or ""),
@@ -2583,8 +2733,8 @@ def exhausted_row(
         branch=None,
         commit=None,
         worker=None,
-        diff=[],
-        refused=[],
+        diff=list(state.get("diff") or []),
+        refused=list(state.get("refused") or []),
         build=None,
         guard=None,
         verdict=_discard(reason),
@@ -2593,6 +2743,7 @@ def exhausted_row(
         parameters_sha256=str(baseline["meta"].get("parameters_sha256")),
         started_at=started,
         ended_at=utcnow(),
+        worker_archive=state.get("archive"),
     )
     append_log_row(args.log, row)
     return row
@@ -2642,7 +2793,7 @@ def append_error_row(
             parameters_sha256=str(meta.get("parameters_sha256")),
             started_at=started,
             ended_at=utcnow(),
-            worker_patch=state.get("patch"),
+            worker_archive=state.get("archive"),
         )
         row["decision"] = "error"
         row["reason"] = f"error: {detail}"
@@ -2703,6 +2854,7 @@ def _run_one_inner(
         return exhausted_row(
             args, baseline, hypothesis, started,
             "total time budget exhausted before the experiment started",
+            state=state,
         )
     claimed = rows if rows is not None else read_log_rows(args.log)
     try:
@@ -2717,6 +2869,7 @@ def _run_one_inner(
         return exhausted_row(
             args, baseline, hypothesis, started,
             "total time budget exhausted before slot preparation",
+            state=state,
         )
     try:
         ensure_slot(
@@ -2728,6 +2881,7 @@ def _run_one_inner(
             return exhausted_row(
                 args, baseline, hypothesis, started,
                 "total time budget exhausted before environment approval",
+                state=state,
             )
         allow = allow_direnv(slot, deadline=deadline)
         if allow["returncode"] != 0:
@@ -2738,6 +2892,7 @@ def _run_one_inner(
                     args, baseline, hypothesis, started,
                     "total time budget exhausted during environment approval: "
                     + allow["tail"],
+                    state=state,
                 )
             raise LoopError(3, f"direnv allow failed for {slot}: {allow['tail']}")
         assert_pinned_pluc(slot, deadline=deadline)
@@ -2747,6 +2902,7 @@ def _run_one_inner(
             return exhausted_row(
                 args, baseline, hypothesis, started,
                 f"total time budget exhausted during setup: {exc}",
+                state=state,
             )
         raise
     orders = work / "orders"
@@ -2760,6 +2916,7 @@ def _run_one_inner(
         return exhausted_row(
             args, baseline, hypothesis, started,
             "total time budget exhausted before the worker started",
+            state=state,
         )
     # The trusted baseline development environment, captured once
     # before the worker runs. Every later build, pin, measurement, and
@@ -2805,16 +2962,13 @@ def _run_one_inner(
         state["refused"] = refused
         if diff:
             # Keep the worker's change before any decision resets the slot.
-            patch_path = (
-                work / "patches"
-                / f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:8]}.patch"
-            )
+            # A failure only records the error; it never changes a decision.
             try:
-                state["patch"] = save_worker_patch(
-                    slot, baseline_commit, patch_path, deadline=deadline
+                state["archive"] = save_worker_archive(
+                    slot, baseline_commit, diff, work, key, deadline=deadline
                 )
-            except LoopError as exc:
-                state["patch"] = {"error": str(exc)[-300:]}
+            except Exception as exc:  # noqa: BLE001
+                state["archive"] = {"error": f"{type(exc).__name__}: {exc}"[-300:]}
         if timed_out is not None:
             commit = slot_head(slot, deadline=deadline)
             state["commit"] = commit
@@ -2833,6 +2987,7 @@ def _run_one_inner(
                 return exhausted_row(
                     args, baseline, hypothesis, started,
                     "total time budget exhausted before commit",
+                    state=state,
                 )
             commit = commit_experiment(
                 slot, key, str(hypothesis["title"] or ""), deadline=deadline
@@ -2862,6 +3017,7 @@ def _run_one_inner(
             return exhausted_row(
                 args, baseline, hypothesis, started,
                 f"total time budget exhausted during judging: {exc}",
+                state=state,
             )
         raise
     state["build"] = parts["build"]
@@ -2886,7 +3042,7 @@ def _run_one_inner(
         parameters_sha256=str(baseline["meta"].get("parameters_sha256")),
         started_at=started,
         ended_at=ended,
-        worker_patch=state.get("patch"),
+        worker_archive=state.get("archive"),
     )
     append_log_row(args.log, row)
     state["appended"] = True
@@ -2924,6 +3080,24 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"{row['key']}: {row['decision']}: {row['reason']}", flush=True)
         if row["decision"] == "keep":
             print(f"kept branch for review: {row['branch']}", flush=True)
+
+
+def cmd_restore(args: argparse.Namespace) -> int:
+    """Apply a worker_archive to --into, which must be at its baseline commit."""
+    with tarfile.open(args.archive, "r") as tar:
+        handle = tar.extractfile(tar.getmember(WORKER_ARCHIVE_MANIFEST))
+        manifest = json.loads(handle.read().decode("utf-8")) if handle else {}
+    want = str(manifest.get("baseline") or "")
+    head = git_ok(args.into, "rev-parse", "HEAD")
+    if not looks_like_commit_id(want) or head != want:
+        raise LoopError(2, f"{args.into} is at {head}, the archive needs {want or 'a baseline'}")
+    if git_ok(args.into, "status", "--porcelain", "--untracked-files=no"):
+        raise LoopError(2, f"{args.into} has tracked changes; restore needs a clean baseline")
+    manifest = restore_worker_archive(args.archive, args.into)
+    for entry in manifest.get("skipped", []):
+        print(f"skipped {entry.get('path')}: {entry.get('reason')}", file=sys.stderr)
+    print(f"restored {args.archive} into {args.into}")
+    return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -2968,6 +3142,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     status = sub.add_parser("status", help="Summarize the experiment log.")
     status.add_argument("--log", type=Path, required=True)
     status.set_defaults(func=cmd_status)
+    restore = sub.add_parser(
+        "restore", help="Apply a saved worker change to a checkout of its baseline."
+    )
+    restore.add_argument("--archive", type=Path, required=True)
+    restore.add_argument("--into", type=Path, required=True)
+    restore.set_defaults(func=cmd_restore)
     return parser.parse_args(argv)
 
 

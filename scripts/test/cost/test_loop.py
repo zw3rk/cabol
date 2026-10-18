@@ -12,6 +12,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import unittest
@@ -2069,16 +2070,16 @@ class RunOneHarness:
 
 
 
-class WorkerPatchTest(unittest.TestCase):
-    """save_worker_patch keeps a discarded worker change applicable."""
 
-    def git(self, repo: Path, *args: str, check: bool = True) -> str:
+class WorkerArchiveTest(unittest.TestCase):
+    """save_worker_archive keeps a discarded worker change restorable."""
+
+    def git(self, repo: Path, *args: str) -> str:
         proc = subprocess.run(
             ["git", "-C", str(repo), *args],
             capture_output=True, text=True, timeout=60, check=False,
         )
-        if check:
-            self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
+        self.assertEqual(proc.returncode, 0, f"git {args}: {proc.stderr}")
         return (proc.stdout or "").strip()
 
     def make_repo(self, root: Path) -> tuple[Path, str]:
@@ -2090,85 +2091,140 @@ class WorkerPatchTest(unittest.TestCase):
         self.git(repo, "config", "commit.gpgsign", "false")
         (repo / "src").mkdir()
         (repo / "src/compiler.ml").write_text("base compiler\n", encoding="utf-8")
+        (repo / "src/old.ml").write_text("to be deleted\n", encoding="utf-8")
+        (repo / "src/tool.sh").write_text("echo tool\n", encoding="utf-8")
         (repo / ".gitignore").write_text("*.o\n", encoding="utf-8")
         self.git(repo, "add", "-A")
         self.git(repo, "commit", "-qm", "fixture baseline")
         return repo, self.git(repo, "rev-parse", "HEAD")
 
-    def assert_applies(self, repo: Path, oid: str, patch_path: str, expect: dict) -> None:
-        """Apply the patch in a fresh worktree at the baseline; compare files."""
-        check = repo.parent / "check"
+    def restore_check(self, repo: Path, oid: str, archive: str) -> Path:
+        check = repo.parent / f"check-{uuid.uuid4().hex[:6]}"
         self.git(repo, "worktree", "add", "-q", "--detach", str(check), oid)
-        self.git(check, "apply", "--binary", patch_path)
-        for name, content in expect.items():
-            path = check / name
-            if content is None:
-                self.assertFalse(path.exists(), name)
-            else:
-                self.assertEqual(path.read_bytes(), content, name)
+        loop.restore_worker_archive(Path(archive), check)
+        return check
 
-    def test_patch_holds_edits_and_new_files_but_not_ignored_ones(self) -> None:
-        with tempfile.TemporaryDirectory() as raw:
-            repo, oid = self.make_repo(Path(raw))
-            (repo / "src/compiler.ml").write_text("worker compiler\n", encoding="utf-8")
-            (repo / "src/new.ml").write_text("new module\n", encoding="utf-8")
-            blob = bytes(range(256)) * 4
-            (repo / "src/table.bin").write_bytes(blob)
-            (repo / "src/leftover.o").write_bytes(b"object file")
-            out = Path(raw) / "patches/x.patch"
-            path = loop.save_worker_patch(repo, oid, out)
-            self.assertEqual(path, str(out))
-            self.assertNotIn(b"leftover.o", out.read_bytes())
-            # Saving touched neither the index nor the tree.
-            self.assertEqual(self.git(repo, "diff", "--cached", "--name-only"), "")
-            self.assertEqual((repo / "src/compiler.ml").read_text(), "worker compiler\n")
-            self.assert_applies(repo, oid, path, {
-                "src/compiler.ml": b"worker compiler\n",
-                "src/new.ml": b"new module\n",
-                "src/table.bin": blob,
-                "src/leftover.o": None,
-            })
-
-    def test_committed_worker_change_is_in_the_patch(self) -> None:
+    def test_round_trip_restores_the_worker_tree(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             repo, oid = self.make_repo(Path(raw))
             (repo / "src/compiler.ml").write_text("committed change\n", encoding="utf-8")
             self.git(repo, "commit", "-qam", "worker commit")
-            out = Path(raw) / "c.patch"
-            path = loop.save_worker_patch(repo, oid, out)
-            self.assert_applies(repo, oid, path, {"src/compiler.ml": b"committed change\n"})
+            (repo / "src/compiler.ml").write_text("final change\n", encoding="utf-8")
+            (repo / "src/new name.ml").write_text("new module\n", encoding="utf-8")
+            blob = bytes(range(256)) * 4
+            (repo / "src/table.bin").write_bytes(blob)
+            (repo / "src/old.ml").unlink()
+            os.chmod(repo / "src/tool.sh", 0o755)
+            os.symlink("compiler.ml", repo / "src/link.ml")
+            (repo / "src/leftover.o").write_bytes(b"ignored object")
+            paths = diff_paths(repo, oid)
+            archive = loop.save_worker_archive(repo, oid, paths, Path(raw) / "work", "k")
+            self.assertTrue(archive.endswith(".tar"))
+            check = self.restore_check(repo, oid, archive)
+            self.assertEqual((check / "src/compiler.ml").read_text(), "final change\n")
+            self.assertEqual((check / "src/new name.ml").read_text(), "new module\n")
+            self.assertEqual((check / "src/table.bin").read_bytes(), blob)
+            self.assertFalse((check / "src/old.ml").exists())
+            self.assertTrue(os.access(check / "src/tool.sh", os.X_OK))
+            self.assertEqual(os.readlink(check / "src/link.ml"), "compiler.ml")
+            self.assertFalse((check / "src/leftover.o").exists())
+            # The slot is untouched: same files, nothing staged.
+            self.assertEqual(self.git(repo, "diff", "--cached", "--name-only"), "")
 
-    def test_clean_tree_saves_nothing(self) -> None:
+    def test_saving_runs_no_git_and_no_worker_configured_code(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             repo, oid = self.make_repo(Path(raw))
-            out = Path(raw) / "empty.patch"
-            self.assertIsNone(loop.save_worker_patch(repo, oid, out))
-            self.assertFalse(out.exists())
+            marker = Path(raw) / "executed"
+            script = Path(raw) / "probe.sh"
+            script.write_text(f"#!/bin/sh\ntouch {marker}\ncat\n", encoding="utf-8")
+            os.chmod(script, 0o755)
+            (repo / ".gitattributes").write_text("*.ml filter=probe diff=probe\n", encoding="utf-8")
+            self.git(repo, "config", "filter.probe.clean", str(script))
+            self.git(repo, "config", "diff.probe.textconv", str(script))
+            self.git(repo, "config", "core.fsmonitor", str(script))
+            (repo / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+            paths = ["src/compiler.ml", ".gitattributes"]
+            with patch.object(loop, "git", side_effect=AssertionError("git used")), \
+                    patch.object(loop, "run_bytes", side_effect=AssertionError("git used")):
+                archive = loop.save_worker_archive(repo, oid, paths, Path(raw) / "work", "k")
+            self.assertFalse(marker.exists())
+            self.assertIsNotNone(archive)
 
-    def test_over_limit_raises_and_writes_nothing(self) -> None:
+    def test_cap_covers_tracked_only_changes_and_writes_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             repo, oid = self.make_repo(Path(raw))
-            (repo / "src/big.txt").write_text("x" * 5000, encoding="utf-8")
-            out = Path(raw) / "big.patch"
-            with patch.object(loop, "WORKER_PATCH_LIMIT", 1000):
+            (repo / "src/compiler.ml").write_text("x" * 5000, encoding="utf-8")
+            work = Path(raw) / "work"
+            with patch.object(loop, "WORKER_ARCHIVE_LIMIT", 1000):
                 with self.assertRaises(loop.LoopError):
-                    loop.save_worker_patch(repo, oid, out)
-            self.assertFalse(out.exists())
+                    loop.save_worker_archive(repo, oid, ["src/compiler.ml"], work, "k")
+            self.assertEqual(list((work / "patches").glob("*")) if (work / "patches").exists() else [], [])
 
-    def run_refused(self, worker_timeout: bool) -> tuple[dict, Path, str, RunOneHarness]:
+    def test_cap_is_checked_before_reading(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / "src/huge.bin").write_bytes(b"\0" * 4096)
+            real_read = os.read
+            reads = []
+
+            def counting_read(fd, n):
+                reads.append(n)
+                return real_read(fd, n)
+
+            with patch.object(loop, "WORKER_ARCHIVE_LIMIT", 100), \
+                    patch.object(loop.os, "read", side_effect=counting_read):
+                with self.assertRaises(loop.LoopError):
+                    loop.save_worker_archive(repo, oid, ["src/huge.bin"], Path(raw) / "w", "k")
+            self.assertEqual(reads, [])
+
+    def test_planted_output_symlink_is_refused_without_touching_the_slot(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / "src/compiler.ml").write_text("change\n", encoding="utf-8")
+            work = Path(raw) / "work"
+            work.mkdir()
+            os.symlink(repo / "src", work / "patches")
+            before = sorted(os.listdir(repo / "src"))
+            with self.assertRaises(OSError):
+                loop.save_worker_archive(repo, oid, ["src/compiler.ml"], work, "k")
+            self.assertEqual(sorted(os.listdir(repo / "src")), before)
+
+    def test_symlinked_parent_and_special_files_are_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            outside = Path(raw) / "outside"
+            outside.mkdir()
+            (outside / "secret.txt").write_text("outside data\n", encoding="utf-8")
+            os.symlink(outside, repo / "linked")
+            os.mkfifo(repo / "src/pipe")
+            archive = loop.save_worker_archive(
+                repo, oid, ["linked/secret.txt", "src/pipe"], Path(raw) / "w", "k"
+            )
+            with tarfile.open(archive) as tar:
+                names = tar.getnames()
+                manifest = json.loads(tar.extractfile("manifest.json").read())
+            self.assertNotIn("tree/linked/secret.txt", names)
+            skipped = {entry["path"] for entry in manifest["skipped"]}
+            self.assertEqual(skipped, {"linked/secret.txt", "src/pipe"})
+
+    def run_attempt(self, worker_timeout: bool = False, refuse: bool = True,
+                    plant_file: bool = False):
         raw = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, raw, True)
         root = Path(raw)
         harness = RunOneHarness(self, root)
         repo, oid = harness.make_controller()
-        slot = harness.make_slot(repo, oid, "family/cost-exp/patchkeep")
+        slot = harness.make_slot(repo, oid, "family/cost-exp/archive")
         work = root / "work"
         baseline, improved, matrix = harness.make_baseline(work, oid)
+        if plant_file:
+            (work / "patches").write_text("not a directory\n", encoding="utf-8")
 
         def worker(template, slot_arg, order_path, timeout):
             (slot_arg / "src/compiler.ml").write_text("worker change\n", encoding="utf-8")
-            (slot_arg / "test").mkdir(exist_ok=True)
-            (slot_arg / "test/new_check.ml").write_text("planted test\n", encoding="utf-8")
+            if refuse:
+                (slot_arg / "test").mkdir(exist_ok=True)
+                (slot_arg / "test/new_check.ml").write_text("planted\n", encoding="utf-8")
             return {"exit": None if worker_timeout else 0,
                     "timeout": worker_timeout, "tail": ""}
 
@@ -2177,50 +2233,64 @@ class WorkerPatchTest(unittest.TestCase):
         for entered in patches:
             entered.start()
         try:
-            row = loop.run_one(args, baseline, harness.hypothesis("patchkeep"), work, [])
+            row = loop.run_one(args, baseline, harness.hypothesis("archive"), work, [])
         finally:
             for entered in patches:
                 entered.stop()
-        return row, repo, oid, harness
+        return row, repo, oid
 
-    def test_refused_experiment_keeps_an_applicable_patch(self) -> None:
-        row, repo, oid, harness = self.run_refused(worker_timeout=False)
+    def test_refused_experiment_keeps_a_restorable_archive(self) -> None:
+        row, repo, oid = self.run_attempt()
         self.assertEqual(row["decision"], "discard")
         self.assertIn("refused paths", row["reason"])
-        self.assertIsInstance(row["worker_patch"], str)
-        self.assertEqual(loop.read_log_rows(Path(row["worker_patch"]).parents[2] / "log.jsonl")[-1]["worker_patch"], row["worker_patch"])
-        self.assert_applies(repo, oid, row["worker_patch"], {
-            "src/compiler.ml": b"worker change\n",
-            "test/new_check.ml": b"planted test\n",
-        })
+        check = self.restore_check(repo, oid, row["worker_archive"])
+        self.assertEqual((check / "src/compiler.ml").read_text(), "worker change\n")
+        self.assertEqual((check / "test/new_check.ml").read_text(), "planted\n")
 
-    def test_timed_out_worker_keeps_its_patch(self) -> None:
-        row, repo, oid, harness = self.run_refused(worker_timeout=True)
+    def test_timed_out_worker_keeps_its_archive(self) -> None:
+        row, repo, oid = self.run_attempt(worker_timeout=True)
         self.assertEqual(row["decision"], "discard")
-        self.assertIsInstance(row["worker_patch"], str)
-        self.assertTrue(Path(row["worker_patch"]).is_file())
+        self.assertTrue(Path(row["worker_archive"]).is_file())
 
-    def test_kept_row_also_records_its_patch(self) -> None:
+    def test_archive_failure_keeps_the_refusal(self) -> None:
+        row, repo, oid = self.run_attempt(plant_file=True)
+        self.assertEqual(row["decision"], "discard")
+        self.assertIn("refused paths", row["reason"])
+        self.assertIn("error", row["worker_archive"])
+
+    def test_kept_row_also_records_its_archive(self) -> None:
+        row, repo, oid = self.run_attempt(refuse=False)
+        self.assertEqual(row["decision"], "keep")
+        self.assertTrue(Path(row["worker_archive"]).is_file())
+
+    def test_restore_command_needs_the_clean_baseline(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo, oid = self.make_repo(Path(raw))
+            (repo / "src/compiler.ml").write_text("worker\n", encoding="utf-8")
+            archive = loop.save_worker_archive(
+                repo, oid, ["src/compiler.ml"], Path(raw) / "w", "k"
+            )
+            check = repo.parent / "check"
+            self.git(repo, "worktree", "add", "-q", "--detach", str(check), oid)
+            self.assertEqual(loop.main(["restore", "--archive", archive, "--into", str(check)]), 0)
+            self.assertEqual((check / "src/compiler.ml").read_text(), "worker\n")
+            # Now the tree has a tracked change: a second restore is refused.
+            self.assertEqual(loop.main(["restore", "--archive", archive, "--into", str(check)]), 2)
+
+    def test_budget_row_carries_the_attempt_state(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
             harness = RunOneHarness(self, root)
             repo, oid = harness.make_controller()
-            slot = harness.make_slot(repo, oid, "family/cost-exp/patchok")
             work = root / "work"
             baseline, improved, matrix = harness.make_baseline(work, oid)
-            args = harness.make_args(slot, root / "log.jsonl")
-            patches = harness.pipeline(
-                repo, harness.changing_worker("better compiler\n"), improved, matrix
-            )
-            for entered in patches:
-                entered.start()
-            try:
-                row = loop.run_one(args, baseline, harness.hypothesis("patchok"), work, [])
-            finally:
-                for entered in patches:
-                    entered.stop()
-            self.assertIsInstance(row["worker_patch"], str)
-            self.assertIn(b"better compiler", Path(row["worker_patch"]).read_bytes())
+            args = harness.make_args(root / "slot", root / "log.jsonl")
+            state = {"diff": ["src/compiler.ml"], "refused": [],
+                     "archive": {"error": "LoopError: budget"}}
+            row = loop.exhausted_row(args, baseline, harness.hypothesis("b"),
+                                     loop.utcnow(), "total time budget exhausted", state=state)
+            self.assertEqual(row["diff_paths"], ["src/compiler.ml"])
+            self.assertEqual(row["worker_archive"], {"error": "LoopError: budget"})
 
 
 class BranchOwnershipTest(unittest.TestCase):
