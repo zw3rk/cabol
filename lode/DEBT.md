@@ -903,6 +903,17 @@ missing"; a second build passes. It hit every merge that touched PasCard on
 2026-10-13. Fix: give the private modules a tracked home (an internal
 library) or declare the dependency.
 
+Fixed 2026-10-18 by declaring the dependency. An internal library is not
+possible: the public `Pascard`, `Canonical_v2` and `Flagship_envelope` use
+`Product_compile`. Making `Product_compile` public would move the pinned
+installed CMIs (`test_pc03_installed_api`). A `%{dep:...}` in `flags` also
+reaches the link and makes ld warn; `preprocessor_deps` alone is ignored or
+cut off early. The fix: `src/pascard/dune` writes `private_cmi.stamp`, a
+checksum of every library CMI, and the four stanzas prepend it to their
+source in a comment (then a line directive). Checked on a small dune
+project: without the fix a private interface change breaks the next link;
+with it both consumers rebuild and run.
+
 ### DEBT-RC-MERGE-GATE: the campaign merge gate did not read the test output until 864d2141c
 
 `lode/language-family/residual-closure-2026-10-05/lane-merge.sh` passed the
