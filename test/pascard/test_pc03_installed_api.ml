@@ -213,6 +213,30 @@ let contains text needle =
   in
   n = 0 || loop 0
 
+(* ocamlopt writes the .cmi/.cmx/.o next to the file it compiles. Compile a
+   copy in a private temporary directory and remove it afterwards, so the
+   test leaves no objects under test/pascard (the cost loop refuses any
+   changed path under test/) or in $TMPDIR. The copy keeps the base name,
+   so the module name is unchanged. *)
+let rec remove_tree path =
+  if Sys.is_directory path then begin
+    Array.iter (fun name -> remove_tree (Filename.concat path name)) (Sys.readdir path);
+    Sys.rmdir path
+  end else Sys.remove path
+
+let with_scratch_dir f =
+  let dir = Filename.temp_dir "pc03_build_" "" in
+  Fun.protect ~finally:(fun () -> try remove_tree dir with _ -> ()) (fun () -> f dir)
+
+let copy_into dir source =
+  let ic = open_in_bin source in
+  let text = Fun.protect ~finally:(fun () -> close_in ic)
+      (fun () -> really_input_string ic (in_channel_length ic)) in
+  let copy = Filename.concat dir (Filename.basename source) in
+  let oc = open_out_bin copy in
+  Fun.protect ~finally:(fun () -> close_out oc) (fun () -> output_string oc text);
+  copy
+
 let compile_against_install ~warn_error source output =
   Printf.sprintf
     "OCAMLPATH=%s:%s ocamlfind ocamlopt -package cabol.pascard -linkpkg %s -o \
@@ -275,11 +299,11 @@ let test_bound_operand_source_client _ =
   skip_if (not (install_ready ()))
     "dune build @install has not produced lib/cabol/pascard";
   assert_bool "PC-03 client source present" (Sys.file_exists client_source);
-  let out_exe = Filename.temp_file "pc03_bound_operand_" ".exe" in
-  Fun.protect
-    ~finally:(fun () -> try Sys.remove out_exe with _ -> ())
-    (fun () ->
-      let cmd = compile_against_install ~warn_error:true client_source out_exe in
+  with_scratch_dir (fun dir ->
+      let out_exe = Filename.concat dir "pc03_bound_operand.exe" in
+      let cmd =
+        compile_against_install ~warn_error:true (copy_into dir client_source) out_exe
+      in
       let status, stdout, stderr = run_capture cmd in
       assert_equal
         ~msg:
@@ -299,12 +323,9 @@ let test_bound_operand_source_client _ =
 let test_old_exhaustive_matcher_is_nonexhaustive _ =
   skip_if (not (install_ready ()))
     "dune build @install has not produced lib/cabol/pascard";
-  let source = Filename.temp_file "pc03_old_matcher_" ".ml" in
-  let output = Filename.temp_file "pc03_old_matcher_" ".exe" in
-  Fun.protect
-    ~finally:(fun () ->
-      List.iter (fun path -> try Sys.remove path with _ -> ()) [ source; output ])
-    (fun () ->
+  with_scratch_dir (fun dir ->
+      let source = Filename.concat dir "pc03_old_matcher.ml" in
+      let output = Filename.concat dir "pc03_old_matcher.exe" in
       let channel = open_out_bin source in
       output_string channel
         "let classify = function\n\
