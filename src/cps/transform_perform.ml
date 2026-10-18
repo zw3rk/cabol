@@ -1317,8 +1317,8 @@ let function_params ~ctx ~trans_writes ~raw_body =
 (** A shared-function candidate that passed every guard. *)
 type func_spec = {
   pname : string;  (** source paragraph name *)
-  fname : string;  (** TLet-bound shared function name (__-prefixed) *)
-  kname : string;  (** return-continuation binder (__-prefixed) *)
+  fname : string;  (** TLet-bound shared function name *)
+  kname : string;  (** return-continuation binder *)
   params : string list;  (** value parameters (WS names) *)
   results : string list;  (** variables returned through [kname] *)
 }
@@ -1389,9 +1389,14 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                     Some
                       {
                         pname = name;
+                        (* Emitted names start with a letter (UPLC text
+                           names, as checked by [pluc --parse-only],
+                           reject leading underscores) and contain
+                           underscores (illegal in COBOL identifiers,
+                           so user code cannot collide). *)
                         fname =
-                          fresh_var ("__cabol_fn_" ^ name);
-                        kname = fresh_var "__cabol_ret";
+                          fresh_var ("cabol_perf_fn_" ^ name);
+                        kname = fresh_var "cabol_perf_ret";
                         params;
                         results =
                           List.sort_uniq String.compare writes;
@@ -1447,7 +1452,7 @@ let return_app k results = TApp (mk_var k, List.map mk_var results)
     bindings for [rest], so statements after the PERFORM see the new
     values exactly as the pasted form does. *)
 let build_call spec rest =
-  let kc = fresh_var "__cabol_ret" in
+  let kc = fresh_var "cabol_perf_ret" in
   let app =
     TApp (mk_var spec.fname, List.map mk_var spec.params @ [ mk_var kc ])
   in

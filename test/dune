@@ -176,6 +176,14 @@
   (run %{test})))
 
 (test
+ (name reg_D9_perform_calls)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_D9_perform_calls)
+ (action
+  (run %{test})))
+
+(test
  (name test_error_ranges)
  (libraries cabol_parser ounit2 str)
  (modules test_error_ranges))
