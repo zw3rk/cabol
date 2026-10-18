@@ -626,6 +626,51 @@ let extract_txinfo_field txinfo_var idx result_var body =
   unpack_constr_fields txinfo_var fields_var
     (access_field_at fields_var idx result_var body)
 
+(** Fixed binder the V3 preamble gives the decoded TxInfo field list
+    ([generate_v3_preamble]: [UnConstrData] + [SndPair] of the TxInfo
+    root, bound unconditionally on every path the preamble wraps, in
+    every check mode). A later read that decodes the same root can
+    project from this binding instead of decoding again: same object
+    and same operations, so the same value and the same faults — the
+    dominating decode already ran. *)
+let preamble_txinfo_fields_var = "v3_txinfo_fields"
+
+let same_txinfo_name a b =
+  String.uppercase_ascii a = String.uppercase_ascii b
+
+(** True when [txinfo_var] is the TxInfo root the enclosing V3
+    preamble decodes into {!preamble_txinfo_fields_var}, so a field
+    read may reuse that binding instead of decoding again. Every
+    condition is load-bearing:
+
+    - a preamble wraps this code ([is_r1] programs skip it, and
+      there is then no shared binding);
+    - [txinfo_var] names the preamble's TxInfo root
+      (reference-input walkers decode other roots);
+    - the root is not shadowed by a loop accumulator here: with the
+      name in [local_overrides], [TVar txinfo_var] reads the threaded
+      value while the preamble binding holds the entry value, so fall
+      back to the legacy decode then. *)
+let preamble_shares_txinfo ctx txinfo_var =
+  (not (is_r1 ctx))
+  && (match ctx.linkage_pieces.txinfo with
+      | Some name -> same_txinfo_name name txinfo_var
+      | None -> txinfo_var = "v3txInfo")
+  && not
+       (List.exists
+          (fun (bound_name, _) -> same_txinfo_name bound_name txinfo_var)
+          ctx.local_overrides)
+
+(** [extract_txinfo_field], but projecting from the preamble's shared
+    TxInfo field list when {!preamble_shares_txinfo} holds. This adds
+    no operation to any path: it only drops the reader's own duplicate
+    decode of an object the dominating preamble decode already
+    reconstructed-or-faulted on identically. *)
+let extract_txinfo_field_shared ctx txinfo_var idx result_var body =
+  if preamble_shares_txinfo ctx txinfo_var then
+    access_field_at preamble_txinfo_fields_var idx result_var body
+  else extract_txinfo_field txinfo_var idx result_var body
+
 let txinfo_field_data_cache_var idx =
   Printf.sprintf "v3_txinfo_field_%d_data" idx
 
@@ -677,7 +722,7 @@ let extract_txinfo_field_cached ctx txinfo_var idx result_var body =
       if boundary_has_typed ctx idx (fun _ -> true) then
         TLet (result_var, TVar (boundary_field_var ctx idx), body)
       else
-        extract_txinfo_field txinfo_var idx result_var body
+        extract_txinfo_field_shared ctx txinfo_var idx result_var body
 
 (** The signatory list for a statement: the boundary's checked list when
     the declaration has one, else the field unwrapped here. *)
@@ -2927,8 +2972,6 @@ let bound_effective_endpoint ~bound_fields ~prefix ~value_var ~dir inner =
           ~reject:"validity closure is not a Bool" inner))
 
 let valid_from_lookup ctx =  (* DEF-B-09: freshen the internal vf_* binders. *)
-  let vf_ctx_fields = fresh_var "vf_ctx_fields" in
-  let vf_ctx_pair = fresh_var "vf_ctx_pair" in
   let vf_ext_data = fresh_var "vf_ext_data" in
   let vf_ext_fields = fresh_var "vf_ext_fields" in
   let vf_ext_pair = fresh_var "vf_ext_pair" in
@@ -2943,9 +2986,7 @@ let valid_from_lookup ctx =  (* DEF-B-09: freshen the internal vf_* binders. *)
   let vf_vr_pair = fresh_var "vf_vr_pair" in
   let txinfo = find_txinfo_var ctx in
   let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
-  bind_primop PUnConstrData [TVar txinfo] vf_ctx_pair (
-    bind_primop PSndPair [TVar vf_ctx_pair] vf_ctx_fields (
-      access_field_at vf_ctx_fields vr_idx vf_vr_data (
+  extract_txinfo_field_shared ctx txinfo vr_idx vf_vr_data (
         bind_primop PUnConstrData [TVar vf_vr_data] vf_vr_pair (
           bind_primop PSndPair [TVar vf_vr_pair] vf_vr_fields (
             bind_primop PHeadList [TVar vf_vr_fields] vf_lb_data (
@@ -2959,11 +3000,9 @@ let valid_from_lookup ctx =  (* DEF-B-09: freshen the internal vf_* binders. *)
                             bound_effective_endpoint
                               ~bound_fields:vf_lb_fields ~prefix:vf_lb
                               ~value_var:vf_lb_value ~dir:1
-                              (fun vf_eff -> TVar vf_eff))))))))))))))
+                              (fun vf_eff -> TVar vf_eff))))))))))))
 
 let valid_to_lookup ctx =  (* DEF-B-09: freshen the internal vt_* binders. *)
-  let vt_ctx_fields = fresh_var "vt_ctx_fields" in
-  let vt_ctx_pair = fresh_var "vt_ctx_pair" in
   let vt_ext_data = fresh_var "vt_ext_data" in
   let vt_ext_fields = fresh_var "vt_ext_fields" in
   let vt_ext_pair = fresh_var "vt_ext_pair" in
@@ -2979,9 +3018,7 @@ let valid_to_lookup ctx =  (* DEF-B-09: freshen the internal vt_* binders. *)
   let vt_vr_pair = fresh_var "vt_vr_pair" in
   let txinfo = find_txinfo_var ctx in
   let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
-  bind_primop PUnConstrData [TVar txinfo] vt_ctx_pair (
-    bind_primop PSndPair [TVar vt_ctx_pair] vt_ctx_fields (
-      access_field_at vt_ctx_fields vr_idx vt_vr_data (
+  extract_txinfo_field_shared ctx txinfo vr_idx vt_vr_data (
         bind_primop PUnConstrData [TVar vt_vr_data] vt_vr_pair (
           bind_primop PSndPair [TVar vt_vr_pair] vt_vr_fields (
             bind_primop PTailList [TVar vt_vr_fields] vt_ub_tail (
@@ -2996,7 +3033,7 @@ let valid_to_lookup ctx =  (* DEF-B-09: freshen the internal vt_* binders. *)
                               bound_effective_endpoint
                                 ~bound_fields:vt_ub_fields ~prefix:vt_ub
                                 ~value_var:vt_ub_value ~dir:(-1)
-                                (fun vt_eff -> TVar vt_eff)))))))))))))))
+                                (fun vt_eff -> TVar vt_eff)))))))))))))
 
 (** {2 value-spent-of-asset lookup}
 

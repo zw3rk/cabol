@@ -399,12 +399,11 @@ let transform_validate ctx = function
               ~bound_fields:iv.iv_lb_fields ~prefix:"time_lb"
               ~value_var:"time_range_start" ~dir:1 start_k))
       else
-      bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
-        bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
-          access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
-            bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
-              bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
-                bind_primop PHeadList [TVar "time_vr_fields"] "time_lb_data" (
+      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+        vr_idx "time_vr_data" (
+          bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
+            bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
+              bind_primop PHeadList [TVar "time_vr_fields"] "time_lb_data" (
                   bind_primop PUnConstrData [TVar "time_lb_data"] "time_lb_pair" (
                     bind_primop PSndPair [TVar "time_lb_pair"] "time_lb_fields" (
                       bind_primop PHeadList [TVar "time_lb_fields"] "time_ext_data" (
@@ -415,7 +414,7 @@ let transform_validate ctx = function
                                 bound_effective_endpoint
                                   ~bound_fields:"time_lb_fields" ~prefix:"time_lb"
                                   ~value_var:"time_range_start" ~dir:1
-                                  start_k)))))))))))))
+                                  start_k)))))))))))
 
   | ValidateTimeBefore id ->
       (* VALIDATE TIME-RANGE IS BEFORE: check if tx valid range ends before timestamp.
@@ -430,36 +429,35 @@ let transform_validate ctx = function
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
 
-      bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
-        bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
-          access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
-            bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
-              bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
-                bind_primop PTailList [TVar "time_vr_fields"] "time_ub_tail" (
-                  bind_primop PHeadList [TVar "time_ub_tail"] "time_ub_data" (
-                    bind_primop PUnConstrData [TVar "time_ub_data"] "time_ub_pair" (
-                      bind_primop PSndPair [TVar "time_ub_pair"] "time_ub_fields" (
-                        bind_primop PHeadList [TVar "time_ub_fields"] "time_ext_data" (
-                          bind_primop PUnConstrData [TVar "time_ext_data"] "time_ext_pair" (
-                            bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
-                              bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
-                                bind_primop PUnIData [TVar "time_val_data"] "time_range_end" (
-                                  bound_effective_endpoint
-                                    ~bound_fields:"time_ub_fields" ~prefix:"time_ub"
-                                    ~value_var:"time_range_end" ~dir:(-1)
-                                    (fun time_eff_end ->
-                                      let exp_var = fresh_var "expiry" in
-                                         let exp_is_data = Field_resolver.find_field_hierarchical
-                                           ctx.linkage_records ctx.linkage_param_names id <> None in
-                                         TLet (exp_var, expiry_timestamp,
-                                           Transform_expr.maybe_unwrap_int exp_is_data exp_var (fun exp_ref ->
-                                             let k = fresh_cont "validate_time" in
-                                             let cond_var = fresh_var "time_valid" in
-                                             TLetCont (k, [cond_var],
-                                               TIf (TVar cond_var,
-                                                 mk_value VUnit,
-                                                 TError "Transaction expired"),
-                                               TPrimApp (PLt, [TVar time_eff_end; TVar exp_ref], k)))))))))))))))))))
+      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+        vr_idx "time_vr_data" (
+          bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
+            bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
+              bind_primop PTailList [TVar "time_vr_fields"] "time_ub_tail" (
+                bind_primop PHeadList [TVar "time_ub_tail"] "time_ub_data" (
+                  bind_primop PUnConstrData [TVar "time_ub_data"] "time_ub_pair" (
+                    bind_primop PSndPair [TVar "time_ub_pair"] "time_ub_fields" (
+                      bind_primop PHeadList [TVar "time_ub_fields"] "time_ext_data" (
+                        bind_primop PUnConstrData [TVar "time_ext_data"] "time_ext_pair" (
+                          bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
+                            bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
+                              bind_primop PUnIData [TVar "time_val_data"] "time_range_end" (
+                                bound_effective_endpoint
+                                  ~bound_fields:"time_ub_fields" ~prefix:"time_ub"
+                                  ~value_var:"time_range_end" ~dir:(-1)
+                                  (fun time_eff_end ->
+                                    let exp_var = fresh_var "expiry" in
+                                       let exp_is_data = Field_resolver.find_field_hierarchical
+                                         ctx.linkage_records ctx.linkage_param_names id <> None in
+                                       TLet (exp_var, expiry_timestamp,
+                                         Transform_expr.maybe_unwrap_int exp_is_data exp_var (fun exp_ref ->
+                                           let k = fresh_cont "validate_time" in
+                                           let cond_var = fresh_var "time_valid" in
+                                           TLetCont (k, [cond_var],
+                                             TIf (TVar cond_var,
+                                               mk_value VUnit,
+                                               TError "Transaction expired"),
+                                             TPrimApp (PLt, [TVar time_eff_end; TVar exp_ref], k)))))))))))))))))
 
   | ValidateRangeEndAfter id ->
       (* VALIDATE VALIDITY-RANGE END IS AFTER: check if tx valid range upper
@@ -474,9 +472,8 @@ let transform_validate ctx = function
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
 
-      bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
-        bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
-          access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
+      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+        vr_idx "time_vr_data" (
             bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
               bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
                 bind_primop PTailList [TVar "time_vr_fields"] "time_ub_tail" (
@@ -503,7 +500,7 @@ let transform_validate ctx = function
                                                TIf (TVar cond_var,
                                                  mk_value VUnit,
                                                  TError "Transaction validity range end is too early"),
-                                               TPrimApp (PLt, [TVar dl_ref; TVar time_eff_end], k)))))))))))))))))))
+                                               TPrimApp (PLt, [TVar dl_ref; TVar time_eff_end], k)))))))))))))))))
 
 (** {2 Inclusive upper-bound fence (T-C gap-closure 2026-10-03)}
 
@@ -566,8 +563,6 @@ let validate_time_at_or_before_fence ctx bound_op =
   in
   let context_param = find_txinfo_var ctx in
   let bound_var = fresh_var "tc_bound" in
-  let ctx_pair = fresh_var "tc_ctx_pair" in
-  let ctx_fields = fresh_var "tc_ctx_fields" in
   let vr_data = fresh_var "tc_vr_data" in
   let vr_pair = fresh_var "tc_vr_pair" in
   let vr_fields = fresh_var "tc_vr_fields" in
@@ -589,12 +584,11 @@ let validate_time_at_or_before_fence ctx bound_op =
       (* txInfo.valid_range → UpperBound → Extended → its constructor
          tag. The tag gates the whole fence: only Finite (tag 1)
          admits a comparison. *)
-      bind_primop PUnConstrData [TVar context_param] ctx_pair (
-        bind_primop PSndPair [TVar ctx_pair] ctx_fields (
-          access_field_at ctx_fields vr_idx vr_data (
-            bind_primop PUnConstrData [TVar vr_data] vr_pair (
-              bind_primop PSndPair [TVar vr_pair] vr_fields (
-                bind_primop PTailList [TVar vr_fields] ub_tail (
+      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+        vr_idx vr_data (
+          bind_primop PUnConstrData [TVar vr_data] vr_pair (
+            bind_primop PSndPair [TVar vr_pair] vr_fields (
+              bind_primop PTailList [TVar vr_fields] ub_tail (
                   bind_primop PHeadList [TVar ub_tail] ub_data (
                     bind_primop PUnConstrData [TVar ub_data] ub_pair (
                       bind_primop PSndPair [TVar ub_pair] ub_fields (
@@ -627,7 +621,7 @@ let validate_time_at_or_before_fence ctx bound_op =
                                    (* NegInf / PosInf upper bound: the fence
                                       demands a finite upper bound and it is
                                       not there — FALSE, fail closed. *)
-                                   TError "Transaction expired"))))))))))))))))
+                                   TError "Transaction expired"))))))))))))))
 
 (** [validate-time-at-or-after bound] — the inclusive lower-bound
     fence (QR gap-closure 2026-10-03, WO-QR-cabol route landing).
@@ -682,8 +676,6 @@ let validate_time_at_or_after_fence ctx bound_op =
   in
   let context_param = find_txinfo_var ctx in
   let bound_var = fresh_var "ta_bound" in
-  let ctx_pair = fresh_var "ta_ctx_pair" in
-  let ctx_fields = fresh_var "ta_ctx_fields" in
   let vr_data = fresh_var "ta_vr_data" in
   let vr_pair = fresh_var "ta_vr_pair" in
   let vr_fields = fresh_var "ta_vr_fields" in
@@ -735,12 +727,11 @@ let validate_time_at_or_after_fence ctx bound_op =
                 ~lb_fields:iv.iv_lb_fields ~closure_tag:iv.iv_clos_tag (),
               TError "Transaction not valid yet")))
       else
-      bind_primop PUnConstrData [TVar context_param] ctx_pair (
-        bind_primop PSndPair [TVar ctx_pair] ctx_fields (
-          access_field_at ctx_fields vr_idx vr_data (
-            bind_primop PUnConstrData [TVar vr_data] vr_pair (
-              bind_primop PSndPair [TVar vr_pair] vr_fields (
-                bind_primop PHeadList [TVar vr_fields] lb_data (
+      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+        vr_idx vr_data (
+          bind_primop PUnConstrData [TVar vr_data] vr_pair (
+            bind_primop PSndPair [TVar vr_pair] vr_fields (
+              bind_primop PHeadList [TVar vr_fields] lb_data (
                   bind_primop PUnConstrData [TVar lb_data] lb_pair (
                     bind_primop PSndPair [TVar lb_pair] lb_fields (
                       bind_primop PHeadList [TVar lb_fields] ext_data (
@@ -758,7 +749,7 @@ let validate_time_at_or_after_fence ctx bound_op =
                                  (* NegInf / PosInf lower bound: the fence
                                     demands a finite lower bound and it is
                                     not there — FALSE, fail closed. *)
-                                 TError "Transaction not valid yet")))))))))))))))
+                                 TError "Transaction not valid yet")))))))))))))
 
 (** {2 ASSERT statement transforms}
 

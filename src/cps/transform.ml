@@ -815,11 +815,20 @@ let linkage_record_cache_already_bound ctx param_name =
     (fun cache -> same_ident cache.linkage_record_param_name param_name)
     ctx.linkage_record_fields_caches
 
-let linkage_record_fields_term param_name =
-  let pair_var = fresh_var "link_record_pair" in
-  let fields_var = fresh_var "link_record_fields" in
-  bind_primop PUnConstrData [TVar param_name] pair_var
-    (bind_primop PSndPair [TVar pair_var] fields_var (TVar fields_var))
+(** First-use field-list term for a LINKAGE record parameter. When the
+    parameter is the TxInfo root the enclosing V3 preamble already
+    decoded, alias its shared field list instead of decoding the same
+    object again: same value, and the dominating preamble decode
+    already faulted-or-reconstructed it identically, so no path gains
+    or loses a fault. Otherwise decode here, at the first read. *)
+let linkage_record_fields_term ctx param_name =
+  if H.preamble_shares_txinfo ctx param_name then
+    TVar H.preamble_txinfo_fields_var
+  else
+    let pair_var = fresh_var "link_record_pair" in
+    let fields_var = fresh_var "link_record_fields" in
+    bind_primop PUnConstrData [TVar param_name] pair_var
+      (bind_primop PSndPair [TVar pair_var] fields_var (TVar fields_var))
 
 let dedup_linkage_record_params candidates =
   let rec go seen acc = function
@@ -4811,7 +4820,7 @@ and transform_stmts ctx stmts =
                        (linkage_record_fields_cache_prefix param_name)
                    in
                    (param_name, cache_var,
-                    linkage_record_fields_term param_name))
+                    linkage_record_fields_term ctx param_name))
                 linkage_record_candidates
             in
             let cached_ctx =
