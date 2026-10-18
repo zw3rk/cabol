@@ -971,6 +971,56 @@ def diff_paths(
     return sorted({name for name in names if name})
 
 
+# A worker patch larger than this is not saved (the row records why).
+WORKER_PATCH_LIMIT = 20 * 1024 * 1024
+
+
+def save_worker_patch(
+    slot: Path, baseline: str, out: Path, deadline: float | None = None
+) -> str | None:
+    """Save the worker's change as one binary-safe patch at ``out``.
+
+    The patch holds tracked edits against the baseline and every new file
+    that ignore rules do not hide, so a discarded experiment (refused
+    paths, worker timeout, failed build) can be applied and judged again
+    later. It uses no index (so no clean filter runs), no external diff
+    driver and no textconv. Returns the path, or None for an empty
+    change. Raises LoopError on a git failure or when the patch exceeds
+    WORKER_PATCH_LIMIT; the caller records that and goes on.
+    """
+    flags = ["--binary", "--full-index", "--no-ext-diff", "--no-textconv"]
+    parts: list[bytes] = []
+    out_b, err, rc = run_bytes(
+        ["git", "-C", str(slot), "diff", *flags, baseline, "--"],
+        slot, _deadline_budget(120, deadline, "git diff"), what="git diff",
+    )
+    if rc != 0:
+        raise LoopError(3, f"git diff for the worker patch failed: {err[-300:]!r}")
+    parts.append(out_b)
+    new_files = _git_nul_lines(
+        slot, "ls-files", "--others", "--exclude-standard", "-z", deadline=deadline
+    )
+    for name in new_files:
+        # --no-index exits 1 when the files differ, which is the normal case.
+        out_b, err, rc = run_bytes(
+            ["git", "-C", str(slot), "diff", "--no-index", *flags, "--",
+             "/dev/null", name],
+            slot, _deadline_budget(120, deadline, "git diff --no-index"),
+            what="git diff --no-index",
+        )
+        if rc not in (0, 1):
+            raise LoopError(3, f"git diff --no-index {name!r} failed: {err[-300:]!r}")
+        parts.append(out_b)
+        if sum(len(part) for part in parts) > WORKER_PATCH_LIMIT:
+            raise LoopError(3, f"worker patch over {WORKER_PATCH_LIMIT} bytes; not saved")
+    patch = b"".join(parts)
+    if not patch:
+        return None
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(patch)
+    return str(out)
+
+
 def gitlink_paths(
     slot: Path, baseline: str, deadline: float | None = None
 ) -> list[str]:
@@ -2107,6 +2157,7 @@ def build_log_row(
     parameters_sha256: str | None,
     started_at: str,
     ended_at: str,
+    worker_patch: object = None,
 ) -> dict:
     decision = verdict["decision"] if verdict else "discard"
     if refused:
@@ -2128,6 +2179,7 @@ def build_log_row(
         "worker_timeout": bool(worker and worker.get("timeout")),
         "diff_paths": diff,
         "refused_paths": refused,
+        "worker_patch": worker_patch,
         "build": build,
         "guard": None
         if guard is None
@@ -2419,6 +2471,7 @@ def _cmd_judge_inner(
         parameters_sha256=str(baseline["meta"].get("parameters_sha256")),
         started_at=started,
         ended_at=ended,
+        worker_patch=state.get("patch"),
     )
     append_log_row(args.log, row)
     state["appended"] = True
@@ -2589,6 +2642,7 @@ def append_error_row(
             parameters_sha256=str(meta.get("parameters_sha256")),
             started_at=started,
             ended_at=utcnow(),
+            worker_patch=state.get("patch"),
         )
         row["decision"] = "error"
         row["reason"] = f"error: {detail}"
@@ -2749,6 +2803,18 @@ def _run_one_inner(
             )
         state["diff"] = diff
         state["refused"] = refused
+        if diff:
+            # Keep the worker's change before any decision resets the slot.
+            patch_path = (
+                work / "patches"
+                / f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:8]}.patch"
+            )
+            try:
+                state["patch"] = save_worker_patch(
+                    slot, baseline_commit, patch_path, deadline=deadline
+                )
+            except LoopError as exc:
+                state["patch"] = {"error": str(exc)[-300:]}
         if timed_out is not None:
             commit = slot_head(slot, deadline=deadline)
             state["commit"] = commit
@@ -2820,6 +2886,7 @@ def _run_one_inner(
         parameters_sha256=str(baseline["meta"].get("parameters_sha256")),
         started_at=started,
         ended_at=ended,
+        worker_patch=state.get("patch"),
     )
     append_log_row(args.log, row)
     state["appended"] = True
