@@ -125,6 +125,22 @@
     (cat lib/VestingDatumV1.pasunit)
     (echo "|pasunit}\n")))))
 
+;; Private interface stamp. Dune does not track the private CMIs that the
+;; stanzas below read through -I src/pascard/.cabol_pascard.objs/byte, so
+;; after a private interface change they kept a stale object and the link
+;; failed with "inconsistent assumptions over interface". This stamp holds a
+;; checksum of every library CMI; those stanzas prepend it to their source
+;; (in a comment, then a line directive), so their compile input changes
+;; whenever a library interface changes (DEBT-RC-DUNE-PRIVATE-CMI).
+(rule
+ (targets private_cmi.stamp)
+ (deps
+  (glob_files .cabol_pascard.objs/byte/*.cmi))
+ (action
+  (with-stdout-to
+   %{targets}
+   (system "cat .cabol_pascard.objs/byte/*.cmi | cksum"))))
+
 (executable
  (public_name pascard)
  (name pascard_main)
@@ -134,4 +150,12 @@
  ; CMI stays private to the library's objs dir, so installed consumers
  ; cannot resolve it — only this in-tree executable stanza opts in.
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ ; Recompile when a private interface changes (see private_cmi.stamp).
+ (preprocess
+  (action
+   (progn
+    (echo "(* private interfaces: ")
+    (cat %{dep:private_cmi.stamp})
+    (echo " *)\n# 1 \"%{input-file}\"\n")
+    (cat %{input-file}))))
  (modules pascard_main))

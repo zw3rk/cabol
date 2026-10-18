@@ -592,6 +592,15 @@
  (name test_rb01_private_profile)
  (modules test_rb01_private_profile rb01_private_core)
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ ; Recompile when a private interface changes (src/pascard/dune,
+ ; private_cmi.stamp).
+ (preprocess
+  (action
+   (progn
+    (echo "(* private interfaces: ")
+    (cat %{dep:../../src/pascard/private_cmi.stamp})
+    (echo " *)\n# 1 \"%{input-file}\"\n")
+    (cat %{input-file}))))
  ; cabol.common: the sealed cores now call Cabol_common.Hex.decode (M26).
  (libraries cabol.pascard cabol.backend cabol.cps cabol.common cabol.kernel
    ounit2))
@@ -847,6 +856,15 @@
  (name test_ep_locked_units)
  (modules test_ep_locked_units)
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ ; Recompile when a private interface changes (src/pascard/dune,
+ ; private_cmi.stamp).
+ (preprocess
+  (action
+   (progn
+    (echo "(* private interfaces: ")
+    (cat %{dep:../../src/pascard/private_cmi.stamp})
+    (echo " *)\n# 1 \"%{input-file}\"\n")
+    (cat %{input-file}))))
  (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
    cabol.cps cabol.uplc zarith ounit2)
  (deps
@@ -913,6 +931,15 @@
  (name test_ep_locked_m4)
  (modules test_ep_locked_m4)
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ ; Recompile when a private interface changes (src/pascard/dune,
+ ; private_cmi.stamp).
+ (preprocess
+  (action
+   (progn
+    (echo "(* private interfaces: ")
+    (cat %{dep:../../src/pascard/private_cmi.stamp})
+    (echo " *)\n# 1 \"%{input-file}\"\n")
+    (cat %{input-file}))))
  (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
    cabol.uplc zarith ounit2 unix)
  (deps
