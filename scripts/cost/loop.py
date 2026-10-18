@@ -987,7 +987,9 @@ def _close_fds(fds: list[int]) -> None:
             pass
 
 
-def _read_slot_entry(slot_fd: int, rel: str, budget: int) -> tuple:
+def _read_slot_entry(
+    slot_fd: int, rel: str, budget: int, deadline: float | None = None
+) -> tuple:
     """Read one repository path below the opened slot.
 
     Every directory on the way is opened relative to its parent without
@@ -995,8 +997,10 @@ def _read_slot_entry(slot_fd: int, rel: str, budget: int) -> tuple:
     following one, so nothing outside the slot is read. Returns
     ("file", mode, data), ("symlink", target), ("deleted",) or
     ("skipped", reason). Raises LoopError when a file would exceed the
-    remaining byte budget; the size is checked before reading and again
-    while reading, so a growing file stops at the budget.
+    remaining byte budget (checked before reading and while reading, so a
+    growing file stops at the budget) or when the deadline passes. A file
+    whose size, modification or change time moves while it is read is
+    skipped rather than saved with mixed content.
     """
     parts = rel.split("/")
     dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -1031,6 +1035,11 @@ def _read_slot_entry(slot_fd: int, rel: str, budget: int) -> tuple:
         chunks: list[bytes] = []
         total = 0
         while True:
+            if out_of_time(deadline):
+                raise LoopError(
+                    3, "total time budget exhausted while saving the worker change",
+                    timeout=True,
+                )
             chunk = os.read(fds[-1], min(1 << 20, budget + 1 - total))
             if not chunk:
                 break
@@ -1038,6 +1047,10 @@ def _read_slot_entry(slot_fd: int, rel: str, budget: int) -> tuple:
             total += len(chunk)
             if total > budget:
                 raise LoopError(3, f"worker change over {WORKER_ARCHIVE_LIMIT} bytes; not saved")
+        after = os.fstat(fds[-1])
+        version = (opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns)
+        if (after.st_size, after.st_mtime_ns, after.st_ctime_ns) != version or total != opened.st_size:
+            return ("skipped", "changed while it was read")
         return ("file", stat.S_IMODE(info.st_mode), b"".join(chunks))
     finally:
         _close_fds(fds)
@@ -1050,6 +1063,7 @@ def save_worker_archive(
     work: Path,
     key: str,
     deadline: float | None = None,
+    work_fd: int | None = None,
 ) -> str | None:
     """Save the worker's change so a discarded experiment can be judged again.
 
@@ -1061,9 +1075,14 @@ def save_worker_archive(
     symbolically linked directory are listed as skipped. The archive is a
     tar file with the files under ``tree/`` and ``manifest.json`` (the
     baseline commit, deletions, skipped paths). It is created with
-    O_EXCL|O_NOFOLLOW in ``<work>/patches``, which must be a real
-    directory. File contents are capped at WORKER_ARCHIVE_LIMIT bytes in
-    total. Returns the archive path, or None when ``paths`` is empty.
+    O_EXCL|O_NOFOLLOW in ``patches`` below ``work_fd`` (cmd_run opens the
+    work directory once, before any worker runs, so a later swap of the
+    path or an ancestor cannot redirect it; without ``work_fd`` the path
+    ``work`` is opened now). ``patches`` must be a real directory. File
+    contents are capped at WORKER_ARCHIVE_LIMIT bytes in total and the
+    deadline is checked during reads and before the output. The returned
+    path names the work path as given; if that path was swapped after the
+    descriptor was opened, the archive is in the directory first opened. Returns the archive path, or None when ``paths`` is empty.
     Raises LoopError or OSError on failure; the caller records it.
     restore_worker_archive applies an archive to a baseline checkout.
     """
@@ -1090,7 +1109,7 @@ def save_worker_archive(
             if rel.startswith("/") or any(part in ("", ".", "..") for part in rel.split("/")):
                 manifest["skipped"].append({"path": rel, "reason": "not a plain relative path"})
                 continue
-            entry = _read_slot_entry(slot_fd, rel, budget)
+            entry = _read_slot_entry(slot_fd, rel, budget, deadline)
             if entry[0] == "file":
                 budget -= len(entry[2])
                 members.append((rel, entry))
@@ -1100,14 +1119,21 @@ def save_worker_archive(
                 manifest["deleted"].append(rel)
             else:
                 manifest["skipped"].append({"path": rel, "reason": entry[1]})
-        work.mkdir(parents=True, exist_ok=True)
-        fds.append(os.open(work, dir_flags))
+        if out_of_time(deadline):
+            raise LoopError(
+                3, "total time budget exhausted while saving the worker change",
+                timeout=True,
+            )
+        if work_fd is None:
+            work.mkdir(parents=True, exist_ok=True)
+            fds.append(os.open(work, dir_flags))
+            work_fd = fds[-1]
         try:
-            os.mkdir("patches", 0o700, dir_fd=fds[-1])
+            os.mkdir("patches", 0o700, dir_fd=work_fd)
         except FileExistsError:
             pass
         # Opening without following refuses a planted symbolic link.
-        fds.append(os.open("patches", dir_flags, dir_fd=fds[-1]))
+        fds.append(os.open("patches", dir_flags, dir_fd=work_fd))
         out_dir = fds[-1]
         name = f"{sanitize_branch_key(key)}.{uuid.uuid4().hex[:12]}.tar"
         out_fd = os.open(
@@ -1141,28 +1167,122 @@ def save_worker_archive(
         _close_fds(fds)
 
 
+def _plain_parts(rel: str) -> list[str] | None:
+    parts = rel.split("/")
+    if rel.startswith("/") or any(part in ("", ".", "..") for part in parts):
+        return None
+    return parts
+
+
+def _remove_entry(dir_fd: int, name: str) -> None:
+    """Remove one entry below dir_fd without following a symbolic link."""
+    try:
+        info = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    if stat.S_ISDIR(info.st_mode):
+        shutil.rmtree(name, dir_fd=dir_fd)
+    else:
+        os.unlink(name, dir_fd=dir_fd)
+
+
+def _open_parents(root_fd: int, parts: list[str], create: bool) -> list[int] | None:
+    """Open the directories of parts[:-1] below root_fd, never following a link.
+
+    With ``create``, a missing component is made and a component that is a
+    file or a symbolic link is removed and replaced by a directory (a
+    file-to-directory change). Without it, None means there is no such
+    directory. The caller closes the returned descriptors.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fds: list[int] = []
+    current = root_fd
+    try:
+        for part in parts[:-1]:
+            try:
+                fds.append(os.open(part, flags, dir_fd=current))
+            except FileNotFoundError:
+                if not create:
+                    _close_fds(fds)
+                    return None
+                os.mkdir(part, 0o755, dir_fd=current)
+                fds.append(os.open(part, flags, dir_fd=current))
+            except OSError:
+                if not create:
+                    _close_fds(fds)
+                    return None
+                _remove_entry(current, part)
+                os.mkdir(part, 0o755, dir_fd=current)
+                fds.append(os.open(part, flags, dir_fd=current))
+            current = fds[-1]
+        return fds
+    except BaseException:
+        _close_fds(fds)
+        raise
+
+
 def restore_worker_archive(archive: Path, root: Path) -> dict:
     """Apply a saved worker change to ``root``, a checkout of its baseline.
 
-    Extracts ``tree/`` over ``root`` with tarfile's "data" filter (no
-    absolute names, nothing outside ``root``, no device files) and
-    removes the listed deletions. Returns the manifest.
+    Every write is anchored to directory descriptors opened below ``root``
+    without following a symbolic link, so nothing outside ``root`` is read,
+    written or removed. Deletions run first; then each saved path's
+    existing entry (file, link or directory) is removed without following
+    it and recreated: a regular file with O_EXCL and its exact permission
+    bits without setuid, setgid or sticky (a hard link to a file outside is
+    replaced, not written through),
+    a symbolic link with its saved text (never followed). Only regular
+    files and symbolic links below ``tree/`` are applied. Returns the
+    manifest.
     """
-    with tarfile.open(archive, "r") as tar:
-        handle = tar.extractfile(tar.getmember(WORKER_ARCHIVE_MANIFEST))
-        manifest = json.loads(handle.read().decode("utf-8")) if handle else {}
-        members = []
-        for member in tar.getmembers():
-            if member.name.startswith(WORKER_ARCHIVE_TREE):
-                member.name = member.name[len(WORKER_ARCHIVE_TREE):]
-                members.append(member)
-        tar.extractall(root, members=members, filter="data")
-    for rel in manifest.get("deleted", []):
-        if rel.startswith("/") or any(part in ("", ".", "..") for part in rel.split("/")):
-            continue
-        target = root / rel
-        if target.is_symlink() or target.is_file():
-            target.unlink()
+    if stat.S_ISLNK(os.lstat(root).st_mode):
+        raise LoopError(2, f"{root} is a symbolic link")
+    root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        with tarfile.open(archive, "r") as tar:
+            handle = tar.extractfile(tar.getmember(WORKER_ARCHIVE_MANIFEST))
+            manifest = json.loads(handle.read().decode("utf-8")) if handle else {}
+            for rel in manifest.get("deleted", []):
+                parts = _plain_parts(str(rel))
+                if parts is None:
+                    continue
+                fds = _open_parents(root_fd, parts, create=False)
+                if fds is None:
+                    continue
+                try:
+                    _remove_entry(fds[-1] if fds else root_fd, parts[-1])
+                finally:
+                    _close_fds(fds)
+            for member in tar.getmembers():
+                if not member.name.startswith(WORKER_ARCHIVE_TREE):
+                    continue
+                parts = _plain_parts(member.name[len(WORKER_ARCHIVE_TREE):])
+                if parts is None or not (member.isreg() or member.issym()):
+                    continue
+                data = tar.extractfile(member).read() if member.isreg() else b""
+                fds = _open_parents(root_fd, parts, create=True)
+                parent = fds[-1] if fds else root_fd
+                try:
+                    _remove_entry(parent, parts[-1])
+                    if member.issym():
+                        os.symlink(member.linkname, parts[-1], dir_fd=parent)
+                        continue
+                    mode = member.mode & 0o777
+                    fd = os.open(
+                        parts[-1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                        0o600, dir_fd=parent,
+                    )
+                    try:
+                        view = memoryview(data)
+                        while view:
+                            view = view[os.write(fd, view):]
+                        os.fchmod(fd, mode)
+                    finally:
+                        os.close(fd)
+                finally:
+                    _close_fds(fds)
+    finally:
+        os.close(root_fd)
     return manifest
 
 def gitlink_paths(
@@ -2823,6 +2943,18 @@ def run_one(
     """
     started = utcnow()
     state = new_attempt_state()
+    # Open the work directory before the worker runs: the worker change
+    # archive is created below this descriptor, so a later swap of the work
+    # path or of an ancestor cannot redirect it (cmd_run holds one for the
+    # whole run; a direct caller gets one per attempt).
+    own_fd = None
+    if getattr(args, "work_fd", None) is None:
+        try:
+            work.mkdir(parents=True, exist_ok=True)
+            own_fd = os.open(work, os.O_RDONLY | os.O_DIRECTORY)
+        except OSError:
+            own_fd = None
+        state["work_fd"] = own_fd
     try:
         return _run_one_inner(
             args, baseline, hypothesis, work, rows, deadline, started, state
@@ -2835,6 +2967,12 @@ def run_one(
         if not state["appended"]:
             append_error_row(args, baseline, hypothesis, started, str(exc), state)
         raise LoopError(3, f"internal error in experiment: {exc}") from exc
+    finally:
+        if own_fd is not None:
+            try:
+                os.close(own_fd)
+            except OSError:
+                pass
 
 
 def _run_one_inner(
@@ -2965,7 +3103,12 @@ def _run_one_inner(
             # A failure only records the error; it never changes a decision.
             try:
                 state["archive"] = save_worker_archive(
-                    slot, baseline_commit, diff, work, key, deadline=deadline
+                    slot, baseline_commit, diff, work, key, deadline=deadline,
+                    work_fd=(
+                        getattr(args, "work_fd", None)
+                        if getattr(args, "work_fd", None) is not None
+                        else state.get("work_fd")
+                    ),
                 )
             except Exception as exc:  # noqa: BLE001
                 state["archive"] = {"error": f"{type(exc).__name__}: {exc}"[-300:]}
@@ -3054,6 +3197,22 @@ def cmd_run(args: argparse.Namespace) -> int:
     baseline = load_baseline(args.baseline)
     work = work_for(args.log, args.work)
     work.mkdir(parents=True, exist_ok=True)
+    # Held for the whole run: worker change archives are created below this
+    # descriptor, so no later swap of the work path can redirect them.
+    args.work_fd = os.open(work, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        return _cmd_run_loop(args, hypotheses, baseline, work)
+    finally:
+        try:
+            os.close(args.work_fd)
+        except OSError:
+            pass
+        args.work_fd = None
+
+
+def _cmd_run_loop(
+    args: argparse.Namespace, hypotheses: list[dict], baseline: dict, work: Path
+) -> int:
     rows = read_log_rows(args.log)
     experiments = len([row for row in rows if isinstance(row.get("key"), str)])
     start = time.monotonic()
