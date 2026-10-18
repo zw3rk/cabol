@@ -512,6 +512,13 @@ cabol compile --source-map --no-optimize mycontract.cabol
 # Test the output
 cabol parse mycontract.cabol  # Validate syntax
 cabol cps mycontract.cabol     # Check CPS transformation
+
+# Time the compile phases and, at -O 3, each UPLC optimizer pass (stderr;
+# default off, output unchanged). Lines: "cardano-phase <phase>.ok <s>",
+# "cardano-pass <pass> round=<n> wall=<s> cpu=<s>", and
+# "cardano-pass-size fixpoint-in round=<n> nodes=<n>". Compare cpu, not
+# wall, on a loaded host.
+CABOL_PHASE_TIMINGS=1 cabol compile mycontract.cabol -O 3 -o out.uplc
 ```
 
 ### Integration with pluc
