@@ -1115,14 +1115,15 @@ type dispatch = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
-let rec with_datum_reads ~scope reads k =
+let rec with_datum_reads_in_decoded ~datum reads k =
   match reads with
   | [] -> k []
   | (index, element, site_name, span, reject) :: rest ->
-      Fragment.with_datum_field ~scope ~context_var:"ctx" ~index ~element
+      Fragment.with_datum_field_in_decoded ~datum ~index ~element
         ~site:(site site_name span) ~reject
         ~body:(fun binder ->
-          with_datum_reads ~scope rest (fun acc -> k ((index, binder) :: acc)))
+          with_datum_reads_in_decoded ~datum rest (fun acc ->
+              k ((index, binder) :: acc)))
 
 let build_dispatch ?output_file (claim : claim_legs) (cancel : cancel_legs)
     ~(claim_selection : Checked.rule) ~claim_tag ~cancel_tag span =
@@ -1186,70 +1187,6 @@ let build_dispatch ?output_file (claim : claim_legs) (cancel : cancel_legs)
     in
     signer @ deadline @ minimum
   in
-  let* claim_branch =
-    match
-      with_datum_reads ~scope claim_reads (fun binders ->
-          let signer_var = List.assoc claim.signer_index binders in
-          let* after_paid =
-            match
-              ( claim.aggregate_goal,
-                claim.payout_comparison,
-                claim.minimum_index )
-            with
-            | Some aggregate, Some payout, Some minimum_index ->
-                let minimum_var = List.assoc minimum_index binders in
-                Enrolled.bounded_value_paid_to_at_least_bound
-                  ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
-                  ~beneficiary_var:signer_var ~minimum_var
-                  ~loop_site:(site "fc05_claim_paid_loop" aggregate.span)
-                  ~projection_site:
-                    (site "fc05_claim_paid_projection" aggregate.span)
-                  ~filter_site:(site "fc05_claim_paid_filter" aggregate.span)
-                  ~sum_site:(site "fc05_claim_paid_sum" aggregate.span)
-                  ~threshold_site:
-                    (site "fc05_claim_paid_threshold" payout.span)
-                  ~overflow_site:
-                    (site "fc05_claim_paid_overflow" payout.span)
-                  ~reject:"FC05 claim: paid to signer is below the minimum"
-                  ~overflow_reject:"FC05 claim: output walk exceeded its bound"
-                  ~success:claim_done
-            | None, None, None -> Ok claim_done
-            | _ ->
-                Error
-                  {
-                    code = "CLOG-E2775";
-                    message = "FC05 claim: paid fold is only partially stated";
-                  }
-          in
-          let* after_valid =
-            match claim.validity_comparison, claim.deadline_index with
-            | Some vcmp, Some deadline_index ->
-                let deadline_var = List.assoc deadline_index binders in
-                Fragment.validity_starts_at_or_after_bound ~scope
-                  ~context_var:"ctx" ~deadline_var
-                  ~site:(site "fc05_claim_validity" vcmp.span)
-                  ~reject:"FC05 claim: validity is before the deadline"
-                  ~success:after_paid
-            | None, None -> Ok after_paid
-            | _ ->
-                Error
-                  {
-                    code = "CLOG-E2775";
-                    message =
-                      "FC05 claim: validity comparison is only partially stated";
-                  }
-          in
-          Enrolled.signer_present_bound ~bounds:Enrolled.bounds ~scope
-            ~context_var:"ctx" ~pkh_var:signer_var
-            ~overflow_site:(site "fc05_claim_signer" claim.signer_goal.span)
-            ~overflow_reject:"CardaLog signatories exceed enrolled bound"
-            ~site:(site "fc05_claim_signer" claim.signer_goal.span)
-            ~reject:"FC05 claim: required signer did not sign"
-            ~success:after_valid)
-    with
-    | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure span "FC05 claim branch" e
-  in
   let cancel_reads =
     [
       ( cancel.signer_index,
@@ -1259,64 +1196,136 @@ let build_dispatch ?output_file (claim : claim_legs) (cancel : cancel_legs)
         "FC05 cancel: signer unreadable" );
     ]
   in
-  let* cancel_branch =
-    match
-      with_datum_reads ~scope cancel_reads (fun binders ->
-          let signer_var = List.assoc cancel.signer_index binders in
-          Enrolled.signer_present_bound ~bounds:Enrolled.bounds ~scope
-            ~context_var:"ctx" ~pkh_var:signer_var
-            ~overflow_site:(site "fc05_cancel_signer" cancel.signer_goal.span)
-            ~overflow_reject:"CardaLog signatories exceed enrolled bound"
-            ~site:(site "fc05_cancel_signer" cancel.signer_goal.span)
-            ~reject:"FC05 cancel: required signer did not sign"
-            ~success:cancel_done)
-    with
-    | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure span "FC05 cancel branch" e
-  in
-  let claim_br =
-    {
-      Fragment.constr_tag = claim_tag;
-      constr_arity = 0;
-      constr_site = site "fc05_claim_branch" claim.claim_rule.span;
-      constr_branch = claim_branch;
-    }
-  in
-  let cancel_br =
-    {
-      Fragment.constr_tag = cancel_tag;
-      constr_arity = 0;
-      constr_site = site "fc05_cancel_branch" cancel.cancel_rule.span;
-      constr_branch = cancel_branch;
-    }
-  in
-  let first, second =
-    if claim_tag < cancel_tag then claim_br, cancel_br else cancel_br, claim_br
-  in
+  (* One decoded context per path: the checked envelope checks the Maybe
+     wrapper (Just alongside the retained explicit Nothing rejection) and the
+     Constr 0 envelope once, then decodes ScriptContext/TxInfo once; each arm
+     projects its datum fields from that decoded datum and runs its signer,
+     validity and paid reads against the decoded context instead of
+     re-walking ScriptContext per read. Order is purpose gate -> one
+     Maybe/datum envelope -> context/TxInfo decode -> dispatch -> field
+     reads, so a malformed datum still rejects with the envelope error
+     before any TxInfo decode. Per-arm reads stay inside their own arm so
+     the other arm's fields cannot reject a well-formed arm. *)
   let* fragment =
     match
-      Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
-        ~context_var:"ctx" ~decoder_use_site:projection_site
+      Fragment.with_spending_datum_checked_in_context ~scope
+        ~context_var:"ctx" ~constr_tag:0 ~constr_arity:claim.layout.arity
+        ~envelope_site:(site "fc05_datum_constr" claim.datum_goal.span)
+        ~envelope_reject:"FC05 dispatch: datum constructor shape mismatch"
+        ~decoder_use_site:projection_site
         ~stable_projection_site:(Some projection_site)
-        ~reject:"FC05 dispatch: redeemer action is unknown or malformed"
-        ~body:(fun context ->
+        ~context_reject:"FC05 dispatch: redeemer action is unknown or malformed"
+        ~body:(fun datum context ->
+          let* claim_branch =
+            with_datum_reads_in_decoded ~datum claim_reads (fun binders ->
+                  let signer_var = List.assoc claim.signer_index binders in
+                  let* after_paid =
+                    match
+                      ( claim.aggregate_goal,
+                        claim.payout_comparison,
+                        claim.minimum_index )
+                    with
+                    | Some aggregate, Some payout, Some minimum_index ->
+                        let minimum_var = List.assoc minimum_index binders in
+                        Enrolled.bounded_value_paid_to_at_least_bound_in_context
+                          ~bounds:Enrolled.bounds ~context
+                          ~beneficiary_var:signer_var ~minimum_var
+                          ~loop_site:
+                            (site "fc05_claim_paid_loop" aggregate.span)
+                          ~projection_site:
+                            (site "fc05_claim_paid_projection" aggregate.span)
+                          ~filter_site:
+                            (site "fc05_claim_paid_filter" aggregate.span)
+                          ~sum_site:(site "fc05_claim_paid_sum" aggregate.span)
+                          ~threshold_site:
+                            (site "fc05_claim_paid_threshold" payout.span)
+                          ~overflow_site:
+                            (site "fc05_claim_paid_overflow" payout.span)
+                          ~reject:
+                            "FC05 claim: paid to signer is below the minimum"
+                          ~overflow_reject:
+                            "FC05 claim: output walk exceeded its bound"
+                          ~success:claim_done
+                    | None, None, None -> Ok claim_done
+                    | _ ->
+                        Error
+                          {
+                            code = "CLOG-E2775";
+                            message =
+                              "FC05 claim: paid fold is only partially stated";
+                          }
+                  in
+                  let* after_valid =
+                    match claim.validity_comparison, claim.deadline_index with
+                    | Some vcmp, Some deadline_index ->
+                        let deadline_var =
+                          List.assoc deadline_index binders
+                        in
+                        Fragment
+                        .validity_starts_at_or_after_bound_in_context ~context
+                          ~deadline_var
+                          ~site:(site "fc05_claim_validity" vcmp.span)
+                          ~reject:"FC05 claim: validity is before the deadline"
+                          ~success:after_paid
+                    | None, None -> Ok after_paid
+                    | _ ->
+                        Error
+                          {
+                            code = "CLOG-E2775";
+                            message =
+                              "FC05 claim: validity comparison is only \
+                               partially stated";
+                          }
+                  in
+                  Enrolled.signer_present_bound_in_context
+                    ~bounds:Enrolled.bounds ~context ~pkh_var:signer_var
+                    ~overflow_site:
+                      (site "fc05_claim_signer" claim.signer_goal.span)
+                    ~overflow_reject:
+                      "CardaLog signatories exceed enrolled bound"
+                    ~site:(site "fc05_claim_signer" claim.signer_goal.span)
+                    ~reject:"FC05 claim: required signer did not sign"
+                    ~success:after_valid ())
+          in
+          let* cancel_branch =
+            with_datum_reads_in_decoded ~datum cancel_reads (fun binders ->
+                let signer_var = List.assoc cancel.signer_index binders in
+                Enrolled.signer_present_bound_in_context
+                  ~bounds:Enrolled.bounds ~context ~pkh_var:signer_var
+                  ~overflow_site:
+                    (site "fc05_cancel_signer" cancel.signer_goal.span)
+                  ~overflow_reject:
+                    "CardaLog signatories exceed enrolled bound"
+                  ~site:(site "fc05_cancel_signer" cancel.signer_goal.span)
+                  ~reject:"FC05 cancel: required signer did not sign"
+                  ~success:cancel_done ())
+          in
+          let claim_br =
+            {
+              Fragment.constr_tag = claim_tag;
+              constr_arity = 0;
+              constr_site = site "fc05_claim_branch" claim.claim_rule.span;
+              constr_branch = claim_branch;
+            }
+          in
+          let cancel_br =
+            {
+              Fragment.constr_tag = cancel_tag;
+              constr_arity = 0;
+              constr_site = site "fc05_cancel_branch" cancel.cancel_rule.span;
+              constr_branch = cancel_branch;
+            }
+          in
+          let first, second =
+            if claim_tag < cancel_tag then claim_br, cancel_br
+            else cancel_br, claim_br
+          in
           Fragment.dispatch_redeemer_constr_in_context ~context
             ~branches:[ first; second ] ~dispatch_site
             ~reject:"FC05 dispatch: redeemer action is unknown or malformed")
     with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC05 dispatch context" e
-  in
-  let* fragment =
-    match
-      Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx" ~constr_tag:0
-        ~constr_arity:claim.layout.arity
-        ~site:(site "fc05_datum_constr" claim.datum_goal.span)
-        ~reject:"FC05 dispatch: datum constructor shape mismatch"
-        ~success:fragment
-    with
-    | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure span "FC05 datum guard" e
   in
   let cps_program =
     Backend.Cps_builder.program ~name:"CardaLog-FC05-claim-cancel-dispatch"
