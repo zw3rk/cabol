@@ -490,6 +490,42 @@ programs (five verdict flips, two of them wrong accepts, and one explicit
 check turned into an evaluator fault), so only its sound contains-walk part
 was kept.
 
+## Run 1 results
+
+Run 1 (baseline `b8c0dec22`, author muse, nine experiments) ended with
+seven changes kept and landed after review. Three were kept by the loop.
+Three more were lost to the PasCard stale-object build failure and kept on
+re-judge (two of them under ruling 29). `cardalog-decode-reuse` and
+`karda-decode-reuse` were judged again after their fixes, against the
+batch-1 baseline (`42376adaa`); the others are against the run-1 baseline.
+
+| Experiment | Kept by | Effect (CPU) | Review rounds | Landed |
+| --- | --- | --- | --- | --- |
+| adabasic-decode-reuse | loop | AdaBasic fee total -6.35 %; fc06 htlc claim 35.8M to 27.6M | 2 | batch 1, `42376adaa` |
+| fc03-cabol-walk-reuse (part A only) | loop | CABOL fee total -1.22 %; fc03 multisig 85.8M to 67.5M | 2 | batch 1 |
+| pascard-decode-reuse | loop | PasCard fee total -3.62 %; fc06 claim 25.4M to 16.3M, refund 35.6M to 31.7M | 3 | batch 2a, `2d497f59f` |
+| adabasic-vesting-redescent | re-judge, ruling 29 | locked-fc01-adabasic vesting_claim 44.7M to 42.4M (fee -3.0 %) | 1 | batch 2a |
+| cardalog-decode-reuse | re-judge | CardaLog fee total -3.93 %; fc06 claim 25.4M to 21.5M, fc01 vesting 33.6M to 29.7M | 2 | batch 2b, `5a69e92b7` |
+| karda-decode-reuse | re-judge | Karda fee total -3.83 %; fc05 claim 54.1M to 48.0M, fc06 claim 25.3M to 20.9M | 2 | batch 2b |
+| pascard-vesting-redescent | re-judge, ruling 29 | locked-fc01-pascard vesting_claim 46.24M to 43.85M | 2 | batch 2c |
+
+Not kept: `cabol-vesting-reread` (CABOL -0.10 %, below both rules) and
+`kind-test-unwrap-pairs` (the worker made no change).
+
+Every kept experiment except the AdaBasic vesting change needed a fix
+round. Each fix kept the baseline's tests and order and gave back part
+of the saving. Example: CardaLog fell 4.61 % before its fix and 3.93 %
+after it, because each program keeps one explicit Nothing test. The Karda fix
+also removed the duplicate envelope that had made fc05 cancel cost 7.7 %
+more CPU; after the fix no Karda row rises. The decode fixes share one
+backend helper, `with_spending_datum_checked_in_context` (purpose gate,
+then one checked Maybe/datum envelope, then the context decode).
+
+The stale-object failure (`DEBT-RC-DUNE-PRIVATE-CMI`) is fixed in batch 2c.
+`loop.py` keeps its one retry for that error form.
+Run 2 starts from a new baseline after batch 2c and from a new
+measurement of repeated walks and decodes at that baseline.
+
 ## Open decisions
 
 1. **Default level.** Ruled on 2026-10-14 (ruling 6): O3 for all five.
