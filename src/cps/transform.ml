@@ -6855,6 +6855,124 @@ let refuse_script_param_writes ctx proc_div =
          List.iter (List.iter walk) ep.node.entry_sentences)
       proc_div.node.entry_points
 
+(** TxInfo-root write scan (cabol-context-once conservative fix).
+
+    Sharing the preamble's decoded TxInfo field list is sound only
+    while the current binding still denotes the entry value the
+    preamble decoded. A legal raw-Data [MOVE] to the TxInfo root
+    rebinds the name with [TLet] without adding a [local_overrides]
+    entry, so no read-site check can see it: sharing is disabled for
+    a program in which the TxInfo root (or any name the preamble
+    sharing uses) can be assigned anywhere — any MOVE, SET,
+    COMPUTE, CALL result, paragraph or loop write targeting it,
+    through every mutation path the transform has. The enumeration
+    mirrors [refuse_script_param_writes] (plus [OpArrayAccess]
+    destinations, whose element writes rebind the array name, and
+    [EVALUATE MATCHING] arm binds, which the match lowerer binds);
+    qualified destinations are collected too although the MOVE
+    lowerer refuses them. Reads never count. PERFORM paragraph
+    calls need no following: every paragraph and entry point is
+    scanned, so writes inside called paragraphs are seen. *)
+let txinfo_root_write_targets condition_values proc_div =
+  let targets = ref [] in
+  let add id = targets := id :: !targets in
+  let dest_operand = function
+    | Cabol_common.Ast.OpIdentifier id -> add id
+    | Cabol_common.Ast.OpArrayAccess (arr, _) -> add arr
+    | Cabol_common.Ast.OpQualified (field, _)
+    | Cabol_common.Ast.OpQualifiedMulti (field, _) -> add field
+    | Cabol_common.Ast.OpQualifiedArray (field, _, _) -> add field
+    | _ -> ()
+  in
+  let rec walk (stmt : statement node) =
+    match stmt.node with
+    | MoveStmt (_, dest) | MoveDisclosureStmt (_, dest) ->
+        dest_operand dest
+    | MoveCorresponding (_src, dst, _) -> add dst
+    | AddStmt { dest; on_size_error; not_on_size_error; _ }
+    | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
+        dest_operand dest;
+        Option.iter (List.iter walk) on_size_error;
+        Option.iter (List.iter walk) not_on_size_error
+    | ComputeStmt { dest; extra_dests; on_size_error; not_on_size_error; _ } ->
+        add dest;
+        List.iter add extra_dests;
+        Option.iter (List.iter walk) on_size_error;
+        Option.iter (List.iter walk) not_on_size_error
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        List.iter walk then_stmts;
+        Option.iter (List.iter walk) else_stmts
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses;
+        Option.iter (List.iter walk) when_other
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.iter
+          (fun arm ->
+            List.iter add arm.arm_binds;
+            List.iter walk arm.arm_stmts)
+          arms;
+        Option.iter (List.iter walk) when_other
+    | PerformStmt (PerformVarying { varying; body; _ }) ->
+        add varying;
+        List.iter walk body
+    | PerformStmt (PerformUntil { body; _ }) -> List.iter walk body
+    | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
+        add key_var;
+        add value_var;
+        List.iter walk body
+    | PerformStmt _ -> ()
+    | StringStmt { target; string_pointer; _ } ->
+        add target;
+        Option.iter add string_pointer
+    | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
+        List.iter add targets;
+        Option.iter add unstring_pointer;
+        Option.iter add tallying
+    | SetStmt (SetIndex (id, _)) -> add id
+    | SetStmt (SetCondition (id, _)) ->
+        add (Transform_perform.parent_of_condition condition_values id)
+    | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
+        Option.iter add varying;
+        List.iter walk at_end;
+        List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
+        List.iter walk at_end;
+        List.iter walk stmts
+    | InspectStmt { tallying; _ } -> add tallying
+    | InspectReplacingStmt { target; _ } -> add target
+    | CallStmt { returning; _ } -> Option.iter add returning
+    | ValidateStmt _
+    | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
+    | GobackStmt _ | DisplayStmt _ | ContinueStmt
+    | AcceptStmt | ExitCircuitStmt | ExitPerformStmt -> ()
+  in
+  List.iter
+    (fun (para : paragraph node) ->
+      List.iter (List.iter walk) para.node.sentences)
+    proc_div.node.paragraphs;
+  List.iter
+    (fun (ep : entry_point node) ->
+       List.iter (List.iter walk) ep.node.entry_sentences)
+    proc_div.node.entry_points;
+  !targets
+
+(** True when the TxInfo root (or any name the preamble sharing
+    uses) can be assigned anywhere in this procedure: every name
+    the sharing predicates may read is checked against the
+    whole-program write scan above. *)
+let txinfo_root_reassigned condition_values linkage_pieces proc_div =
+  let roots =
+    match linkage_pieces with
+    | { Cabol_common.Linkage_role.txinfo = Some name; _ } ->
+        [ name; "v3txInfo"; H.preamble_txinfo_fields_var ]
+    | _ -> [ "v3txInfo"; H.preamble_txinfo_fields_var ]
+  in
+  let written = txinfo_root_write_targets condition_values proc_div in
+  List.exists
+    (fun root ->
+      List.exists (fun w -> same_ident root w) written)
+    roots
+
 (** Main transformation function *)
 let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (prog : Cabol_common.Ast.program) : Cps_ast.program =
@@ -6951,6 +7069,27 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       | _ -> None)
       prog.environment.node.reference_inputs
   in
+  let linkage_pieces =
+    Cabol_common.Linkage_role.of_records ~skip:reference_input_names
+      ctx.linkage_records
+  in
+  (* Conservative TxInfo sharing evidence (cabol-context-once fix):
+     the preamble binds the shared decoded field list on every path
+     except R1 (no paragraph and no context record — no preamble at
+     all, mirroring [generate_v3_preamble]'s own skip), and sharing
+     is allowed only when the whole-program write scan proves the
+     TxInfo root is never assigned. *)
+  let v3_preamble_binds_txinfo_fields =
+    not
+      (Transform_context.is_r1
+         { ctx with
+           script_purpose = prog.identification.node.script_purpose;
+           linkage_pieces })
+  in
+  let txinfo_root_reassigned =
+    txinfo_root_reassigned ctx.condition_values linkage_pieces
+      prog.procedure
+  in
   let ctx =
     {
       ctx with
@@ -6964,9 +7103,9 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       script_purpose = prog.identification.node.script_purpose;
       check_policy;
       reference_input_names;
-      linkage_pieces =
-        Cabol_common.Linkage_role.of_records ~skip:reference_input_names
-          ctx.linkage_records;
+      linkage_pieces;
+      v3_preamble_binds_txinfo_fields;
+      txinfo_root_reassigned;
     }
   in
   (* M4: allocate the omitted-flag variables now — the body (IS

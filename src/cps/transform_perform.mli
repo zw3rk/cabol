@@ -25,6 +25,13 @@ val perform_marker_name : string -> string option
 val substitute_paragraph_markers :
   (string * Cps_ast.term) list ->
   Cps_ast.term -> Cps_ast.term * bool
+val parent_of_condition :
+  (string * (string * string) list) list -> string -> string
+(** Parent WS / LINKAGE name of an 88-level condition: [SET IS-OK TO
+    TRUE] writes the parent flag, not the condition identifier. Shared
+    with the TxInfo-root write scan, which must treat an 88 write as a
+    write to its parent. *)
+
 val body_has_exit_perform :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> bool
 val collect_body_mutations :

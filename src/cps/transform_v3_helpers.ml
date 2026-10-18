@@ -638,11 +638,21 @@ let preamble_txinfo_fields_var = "v3_txinfo_fields"
 let same_txinfo_name a b =
   String.uppercase_ascii a = String.uppercase_ascii b
 
-(** True when [txinfo_var] is the TxInfo root the enclosing V3
-    preamble decodes into {!preamble_txinfo_fields_var}, so a field
-    read may reuse that binding instead of decoding again. Every
-    condition is load-bearing:
+(** True when [txinfo_var] is provably the preamble TxInfo value,
+    so a field read may reuse the preamble's decoded field list
+    instead of decoding again. Every condition is load-bearing:
 
+    - the caller proved its scope binds the shared field list
+      ([v3_preamble_binds_txinfo_fields], set only on the CABOL
+      preamble-producing path; Karda's synthetic context and generic
+      callers keep the default [false]);
+    - the TxInfo root cannot be assigned anywhere in this program
+      ([txinfo_root_reassigned] is false: no MOVE, SET, COMPUTE,
+      CALL result, paragraph or loop write targets the root through
+      any mutation path the transform has, so the current binding
+      still denotes the entry value the preamble decoded — a legal
+      raw-Data [MOVE] rebinds the name with [TLet] without adding a
+      [local_overrides] entry, which the checks below cannot see);
     - a preamble wraps this code ([is_r1] programs skip it, and
       there is then no shared binding);
     - [txinfo_var] names the preamble's TxInfo root
@@ -650,9 +660,15 @@ let same_txinfo_name a b =
     - the root is not shadowed by a loop accumulator here: with the
       name in [local_overrides], [TVar txinfo_var] reads the threaded
       value while the preamble binding holds the entry value, so fall
-      back to the legacy decode then. *)
+      back to the legacy decode then.
+
+    On any unproved root the caller emits the legacy decode at its
+    original read location; reads are never hoisted across purpose,
+    envelope or branch checks. *)
 let preamble_shares_txinfo ctx txinfo_var =
-  (not (is_r1 ctx))
+  ctx.v3_preamble_binds_txinfo_fields
+  && not ctx.txinfo_root_reassigned
+  && (not (is_r1 ctx))
   && (match ctx.linkage_pieces.txinfo with
       | Some name -> same_txinfo_name name txinfo_var
       | None -> txinfo_var = "v3txInfo")
