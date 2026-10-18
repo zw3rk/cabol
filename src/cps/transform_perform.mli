@@ -25,6 +25,24 @@ val perform_marker_name : string -> string option
 val substitute_paragraph_markers :
   (string * Cps_ast.term) list ->
   Cps_ast.term -> Cps_ast.term * bool
+val cps_node_count : Cps_ast.term -> int
+val marker_occurrences : Cps_ast.term -> (string, int) Hashtbl.t
+val thru_range_names : string list -> string -> string -> string list
+val direct_sites_in_stmts :
+  string list ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  (string, int) Hashtbl.t
+type para_stat = { sites : int; own_size : int; pasted_size : int }
+val paragraph_stats :
+  string list ->
+  (string * Cps_ast.term) list ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  (string * para_stat) list * bool
+val maybe_report_paragraph_sizes :
+  paragraph_names:string list ->
+  raw_bodies:(string * Cps_ast.term) list ->
+  entry_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  unit
 val body_has_exit_perform :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> bool
 val collect_body_mutations :

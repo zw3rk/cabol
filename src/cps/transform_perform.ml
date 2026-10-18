@@ -730,6 +730,264 @@ let transform_perform_stmt (transform_stmts : transform_stmts_fn)
       transform_perform_varying_map transform_stmts ctx ~rest_stmts:[]
         ~key_var ~value_var ~map_name body
 
+(* {1 Pasted-size measurement (DEBT-D9 step 1)}
+
+    Default-off diagnostic ([CABOL_DEBUG_PERFORM_SIZES=1] prints one
+    line per paragraph to stderr). For every non-entry paragraph it
+    reports:
+
+    - [sites]: how many PERFORM sites reach it. The entry paragraph
+      counts as one site; a site inside paragraph B counts
+      [sites(B)] times, since B itself is pasted at each of its own
+      sites. So [sites] is the number of copies of the paragraph in
+      the fully pasted program.
+    - [own_size]: CPS node count of its own body (markers count 1).
+    - [pasted_size]: own body plus the pasted sizes of everything it
+      PERFORMs, transitively — the number of CPS nodes this paragraph
+      contributes to the final program when fully pasted.
+
+    Pure arithmetic over the stage-1 bodies: it mints no fresh names
+    and reorders nothing, so default output is unchanged. Runs before
+    the substitution fixed point, so it also reports on programs
+    whose expansion never finishes. Call graphs with PERFORM cycles
+    do not converge; their numbers saturate and are flagged cyclic
+    (the main pipeline still rejects them as today). *)
+
+(** CPS node count. [TLocated] is transparent so source maps do not
+    move the budget; every other node counts 1 plus its children. *)
+let rec cps_node_count term =
+  let sum counts = List.fold_left ( + ) 0 counts in
+  match term with
+  | TLocated (_, t) -> cps_node_count t
+  | TValue _ | TVar _ | TError _ -> 1
+  | TLet (_, e, b) -> 1 + cps_node_count e + cps_node_count b
+  | TLetCont (_, _, c, a) -> 1 + cps_node_count c + cps_node_count a
+  | TApp (f, args) -> 1 + cps_node_count f + sum (List.map cps_node_count args)
+  | TContApp (_, args) -> 1 + sum (List.map cps_node_count args)
+  | TPrimApp (_, args, _) -> 1 + sum (List.map cps_node_count args)
+  | TIf (c, t, e) -> 1 + cps_node_count c + cps_node_count t + cps_node_count e
+  | TSelect (e, _) -> 1 + cps_node_count e
+  | THalt t -> 1 + cps_node_count t
+
+(** Count paragraph-marker occurrences in a stage-1 body. Counts in
+    every position, matching [substitute_paragraph_markers] which
+    resolves markers wherever they occur. *)
+let marker_occurrences term =
+  let counts = Hashtbl.create 16 in
+  let bump name =
+    Hashtbl.replace counts name
+      (1 + (match Hashtbl.find_opt counts name with Some n -> n | None -> 0))
+  in
+  let rec walk t =
+    match t with
+    | TLocated (_, t) -> walk t
+    | TVar v -> (
+        match perform_marker_name v with
+        | Some name -> bump name
+        | None -> ())
+    | TValue _ | TError _ -> ()
+    | TLet (_, e, b) ->
+        walk e;
+        walk b
+    | TLetCont (_, _, c, a) ->
+        walk c;
+        walk a
+    | TApp (f, args) ->
+        walk f;
+        List.iter walk args
+    | TContApp (_, args) -> List.iter walk args
+    | TPrimApp (_, args, _) -> List.iter walk args
+    | TIf (c, t, e) ->
+        walk c;
+        walk t;
+        walk e
+    | TSelect (e, _) -> walk e
+    | THalt t -> walk t
+  in
+  walk term;
+  counts
+
+(** Expand a PERFORM THRU range to paragraph names, mirroring
+    [transform_perform_thru]'s index logic (including its
+    case-sensitive comparison). Invalid ranges yield no sites here;
+    the real transform raises on them as today. *)
+let thru_range_names paragraph_names from_para to_para =
+  let find_index name =
+    let rec aux i = function
+      | [] -> None
+      | n :: _ when n = name -> Some i
+      | _ :: rest -> aux (i + 1) rest
+    in
+    aux 0 paragraph_names
+  in
+  match (find_index from_para, find_index to_para) with
+  | Some start_idx, Some end_idx when start_idx <= end_idx ->
+      List.filteri (fun i _ -> i >= start_idx && i <= end_idx) paragraph_names
+  | _ -> []
+
+(** Count direct PERFORM sites per paragraph in a statement list
+    (entry paragraph or error-handler bodies). Covers every statement
+    form that can nest statements or PERFORMs. *)
+let direct_sites_in_stmts paragraph_names stmts =
+  let counts = Hashtbl.create 16 in
+  let bump name =
+    Hashtbl.replace counts name
+      (1 + (match Hashtbl.find_opt counts name with Some n -> n | None -> 0))
+  in
+  let rec stmts_walk ss = List.iter stmt_walk ss
+  and opt_walk = function Some ss -> stmts_walk ss | None -> ()
+  and stmt_walk (s : statement node) =
+    match s.node with
+    | PerformStmt (PerformParagraph name) -> bump name
+    | PerformStmt (PerformThru { from_para; to_para }) ->
+        List.iter bump (thru_range_names paragraph_names from_para to_para)
+    | PerformStmt
+        (PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ }) ->
+        stmts_walk body
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        stmts_walk then_stmts;
+        opt_walk else_stmts
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.iter (fun (_, ss) -> stmts_walk ss) when_clauses;
+        opt_walk when_other
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.iter (fun arm -> stmts_walk arm.arm_stmts) arms;
+        opt_walk when_other
+    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+        stmts_walk at_end;
+        List.iter (fun (_, ss) -> stmts_walk ss) when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+        stmts_walk at_end;
+        stmts_walk ss
+    | AddStmt { on_size_error; not_on_size_error; _ }
+    | SubtractStmt { on_size_error; not_on_size_error; _ }
+    | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+        opt_walk on_size_error;
+        opt_walk not_on_size_error
+    | _ -> ()
+  in
+  stmts_walk stmts;
+  counts
+
+(** Saturating arithmetic: expansions routinely exceed [max_int]
+    terms, and the diagnostic must never raise. *)
+let sat_cap = 1_000_000_000
+
+let sat_add a b = min sat_cap (a + b)
+
+let sat_mul a b = if a = 0 || b = 0 then 0 else min sat_cap (a * b)
+
+type para_stat = { sites : int; own_size : int; pasted_size : int }
+
+(** [paragraph_stats paragraph_names raw_bodies entry_stmts] computes
+    per-paragraph [sites] and [pasted_size] over the stage-1 bodies.
+    Returns the stats in paragraph order plus a [converged] flag
+    (false when a PERFORM cycle kept the fixed point moving past its
+    iteration cap — the pipeline still rejects such programs). *)
+let paragraph_stats paragraph_names raw_bodies entry_stmts =
+  let names = List.map fst raw_bodies in
+  let n = List.length names in
+  let occ_of name =
+    match List.assoc_opt name raw_bodies with
+    | Some body -> marker_occurrences body
+    | None -> Hashtbl.create 0
+  in
+  let occ_tables = List.map (fun name -> (name, occ_of name)) names in
+  let occ_in name target =
+    match Hashtbl.find_opt (List.assoc name occ_tables) target with
+    | Some c -> c
+    | None -> 0
+  in
+  let entry_occs = direct_sites_in_stmts paragraph_names entry_stmts in
+  let entry_occ target =
+    match Hashtbl.find_opt entry_occs target with
+    | Some c -> c
+    | None -> 0
+  in
+  let own name =
+    match List.assoc_opt name raw_bodies with
+    | Some body -> cps_node_count body
+    | None -> 0
+  in
+  (* Fixed point over both equations at once. DAG call graphs converge
+     to the exact counts; cycles keep growing and are cut off by the
+     same iteration budget shape the substitution loop uses. *)
+  let max_iters = max 4 (4 * n) in
+  let sites = Hashtbl.create (max 16 n) in
+  let pasted = Hashtbl.create (max 16 n) in
+  List.iter
+    (fun name ->
+      Hashtbl.replace sites name 0;
+      Hashtbl.replace pasted name (own name))
+    names;
+  let converged = ref true in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let s =
+          List.fold_left
+            (fun acc caller ->
+              sat_add acc
+                (sat_mul
+                   (Hashtbl.find sites caller)
+                   (occ_in caller name)))
+            (entry_occ name) names
+        in
+        if s <> Hashtbl.find sites name then begin
+          Hashtbl.replace sites name s;
+          changed := true
+        end;
+        let p =
+          List.fold_left
+            (fun acc callee ->
+              sat_add acc
+                (sat_mul (occ_in name callee) (Hashtbl.find pasted callee)))
+            (own name) names
+        in
+        if p <> Hashtbl.find pasted name then begin
+          Hashtbl.replace pasted name p;
+          changed := true
+        end)
+      names
+  done;
+  if !changed then converged := false;
+  let stats =
+    List.map
+      (fun name ->
+        ( name,
+          {
+            sites = Hashtbl.find sites name;
+            own_size = own name;
+            pasted_size = Hashtbl.find pasted name;
+          } ))
+      names
+  in
+  (stats, !converged)
+
+(** Print one stderr line per paragraph when
+    [CABOL_DEBUG_PERFORM_SIZES=1]. No output otherwise. *)
+let maybe_report_paragraph_sizes ~paragraph_names ~raw_bodies ~entry_stmts =
+  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_SIZES" with
+  | Some "1" -> (
+      try
+        let stats, converged =
+          paragraph_stats paragraph_names raw_bodies entry_stmts
+        in
+        List.iter
+          (fun (name, st) ->
+            Printf.eprintf
+              "cabol-perform-size para=%s sites=%d own=%d pasted=%d%s\n%!"
+              name st.sites st.own_size st.pasted_size
+              (if converged then "" else " cyclic"))
+          stats
+      with _ -> ())
+  | _ -> ()
+
 (** PERFORM dispatcher WITH rest threading (#157). [rest_stmts] are
     the statements that follow the PERFORM in the enclosing list.
     PerformVarying / PerformUntil splice [rest_stmts] inside their

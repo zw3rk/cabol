@@ -5284,6 +5284,14 @@ let transform_procedure ctx proc_div =
           (para.node.name, transform_stmts ctx stmts)
         ) rest
       in
+      (* DEBT-D9 step 1: default-off per-paragraph size diagnostic.
+         Pure arithmetic over the stage-1 bodies (no fresh names, no
+         reorder), so default output is unchanged. *)
+      let () =
+        Transform_perform.maybe_report_paragraph_sizes
+          ~paragraph_names:ctx.paragraph_names ~raw_bodies
+          ~entry_stmts:(List.concat first.node.sentences)
+      in
       (* Stage 2: resolve markers within each paragraph body using
          the rest of the map. Iterate until no body changes — chains
          of backward references converge after at most N iterations
