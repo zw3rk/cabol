@@ -112,8 +112,13 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         (List.sort_uniq compare
            (List.filter (fun i -> i >= 1 && i <= arity) wants))
     in
+    (* Holders only when Ledger_context is on: without the TxInfo
+       length proof the legs must keep their original per-leg
+       [proj_field] walks, so no eager walk runs before the policy. *)
     let ti_holders =
-      holders_for ti_wants_raw schema.Ep_schema.tx_arity "eptt"
+      if D.class_on b Cabol_common.Check_policy.Ledger_context then
+        holders_for ti_wants_raw schema.Ep_schema.tx_arity "eptt"
+      else []
     in
     let datum_holders =
       holders_for datum_wants_raw

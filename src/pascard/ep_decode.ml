@@ -130,31 +130,6 @@ let bind_tail_aliases b ~tails ~wants (body : unit -> C.term) : C.term =
   in
   go wants
 
-(** Bind [(index, name)] aliases by walking: same values as
-    [bind_tail_aliases], for lists with no length proof (the unchecked
-    policy-class branches). Adds no checks; the legs keep walking
-    exactly as before, plus one variable copy per holder. *)
-let bind_walk_aliases b ~fields ~wants (body : unit -> C.term) : C.term =
-  let rec tail_at current n (k : string -> C.term) : C.term =
-    if n <= 0 then k current
-    else
-      let tk = fresh b "xtl" in
-      let tv = fresh b "xtv" in
-      C.TLetCont
-        ( tk,
-          [ tv ],
-          tail_at tv (n - 1) k,
-          C.TPrimApp (C.PTailList, [ v b current ], tk) )
-  in
-  let rec go = function
-    | [] -> body ()
-    | (index, name) :: rest ->
-        if index >= 1 then
-          tail_at fields index (fun tail -> C.TLet (name, v b tail, go rest))
-        else go rest
-  in
-  go wants
-
 (** Decode a Constr Data value: [k tag fields]. *)
 let un_constr b ~scrut (k : string -> string -> C.term) : C.term =
   let uc_k = fresh b "uc" in
@@ -409,8 +384,7 @@ let with_scriptcontext b ~ctx ~tag ~tx_idx ~si_idx ~reject
 let with_txinfo b ?(tails = []) ~txinfo_d ~tag ~arity ~reject
     (k : string -> C.term) : C.term =
   if not (class_on b Cabol_common.Check_policy.Ledger_context) then
-    un_constr b ~scrut:txinfo_d (fun _tag fields ->
-        bind_walk_aliases b ~fields ~wants:tails (fun () -> k fields))
+    un_constr b ~scrut:txinfo_d (fun _tag fields -> k fields)
   else
     expect_constr_exact_tails b ~d:txinfo_d ~tag ~arity ~reject
       (fun fields proven ->
