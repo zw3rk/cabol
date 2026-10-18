@@ -119,6 +119,19 @@ type context = {
       inline at the call site so that ADD / MOVE / etc. mutations
       threaded through TLet shadows survive across the PERFORM into
       subsequent statements. *)
+  paragraph_function_writes : (identifier * var list) list;
+  (** Transitive WORKING-STORAGE writes of paragraphs compiled to
+      shared functions (DEBT-D9 hybrid), indexed by paragraph name.
+      PERFORM VARYING / UNTIL / VARYING-MAP consult this so a loop
+      body that PERFORMs a function paragraph threads every variable
+      the paragraph writes — the same accumulator threading direct
+      mutations get. Empty on the default path (no paragraph becomes
+      a function), so loop terms are unchanged there. *)
+  paragraph_callees : (identifier * identifier list) list;
+  (** Direct PERFORM callees of every paragraph, indexed by paragraph
+      name. Lets loop threading see through pasted paragraphs to the
+      function paragraphs called transitively beneath them. Empty on
+      the default path. *)
   map_fields : (identifier * map_decl) list;
   (** Identifiers declared with [MAP-OF KEY-TYPE TO VALUE-TYPE].
       Used by OpArrayAccess lowering to dispatch onto a Plutus
@@ -206,6 +219,8 @@ let empty_context =
     select_script_names = [];
     local_overrides = [];
     paragraph_bodies = [];
+    paragraph_function_writes = [];
+    paragraph_callees = [];
     map_fields = [];
     txinfo_field_caches = [];
     txinfo_list_caches = [];

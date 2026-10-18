@@ -63,6 +63,7 @@ val transform_perform_varying :
   transform_stmts_fn ->
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  ?cps_rest:Cps_ast.term ->
   Cabol_common.Ast.identifier ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
@@ -73,6 +74,7 @@ val transform_perform_until :
   transform_stmts_fn ->
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  ?cps_rest:Cps_ast.term ->
   Cabol_common.Ast.condition Cabol_common.Ast.node ->
   Cabol_common.Ast.statement Cabol_common.Ast.node list ->
   Cps_ast.term
@@ -80,6 +82,7 @@ val transform_perform_varying_map :
   transform_stmts_fn ->
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  ?cps_rest:Cps_ast.term ->
   key_var:String.t ->
   value_var:String.t ->
   map_name:Cabol_common.Ast.identifier ->
@@ -94,3 +97,58 @@ val transform_perform_stmt_with_rest :
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
   Cabol_common.Ast.perform_stmt -> Cps_ast.term
+
+val default_call_budget : int
+val call_budget : unit -> int
+val direct_callees :
+  string list ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list -> string list
+val transitive_writes :
+  string list ->
+  (string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
+  (string * (string * string) list) list ->
+  (string, string list) Hashtbl.t
+val cyclic_paragraphs :
+  string list ->
+  (string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
+  string list
+val body_free_vars_list : Cps_ast.term -> string list
+val uses_var : Cps_ast.var -> Cps_ast.term -> bool
+val function_params :
+  ctx:Transform_context.context ->
+  trans_writes:string list -> raw_body:Cps_ast.term -> string list
+type func_spec = {
+  pname : string;
+  fname : string;
+  kname : string;
+  params : string list;
+  results : string list;
+}
+type selection = {
+  funcs : func_spec list;
+  punts : (string * string) list;
+}
+val select_functions :
+  ctx:Transform_context.context ->
+  para_stmts:(string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
+  raw_bodies:(string * Cps_ast.term) list ->
+  entry_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  selection
+val nest_lambdas : Cps_ast.var list -> Cps_ast.term -> Cps_ast.term
+val return_app : Cps_ast.var -> Cps_ast.var list -> Cps_ast.term
+val build_call : func_spec -> Cps_ast.term -> Cps_ast.term
+val function_writes_in_body :
+  Transform_context.context ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list -> string list
+val paragraph_needs_retransform :
+  paragraph_names:string list ->
+  func_names:string list ->
+  para_callees:(string * string list) list ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list -> bool
+type func_entry = {
+  spec : func_spec;
+  splice_body : Cps_ast.term;
+}
+val resolve_function_markers :
+  funcs:func_entry list ->
+  top_hole:Cps_ast.term option -> Cps_ast.term -> Cps_ast.term

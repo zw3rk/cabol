@@ -4615,9 +4615,26 @@ and transform_call_stmt ctx call =
     the previous statement is replaced by the rest term, falling
     back to TLet-wrap when no terminal VUnit exists. *)
 and transform_stmts ctx stmts =
+  transform_stmts_with_tail ?cps_tail:None ctx stmts
+and transform_stmts_with_tail ?cps_tail ctx stmts =
   let rec go ctx = function
     | [] -> mk_value VUnit
-    | [ s ] -> transform_stmt ctx s
+    | [ s ] -> (
+        (* DEBT-D9 hybrid: the top tail loop of a function body exits
+           through the return application. Every nested list uses the
+           default, so mid-function exits keep sequencing. *)
+        match cps_tail, s.node with
+        | Some kapp, PerformStmt (PerformVarying { varying; from; by; until; body }) ->
+            Transform_perform.transform_perform_varying transform_stmts
+              ctx ~rest_stmts:[] ~cps_rest:kapp varying from by until body
+        | Some kapp, PerformStmt (PerformUntil { until; body }) ->
+            Transform_perform.transform_perform_until transform_stmts
+              ctx ~rest_stmts:[] ~cps_rest:kapp until body
+        | Some kapp, PerformStmt (PerformVaryingMap { key_var; value_var; map_name; body }) ->
+            Transform_perform.transform_perform_varying_map transform_stmts
+              ctx ~rest_stmts:[] ~cps_rest:kapp ~key_var ~value_var
+              ~map_name body
+        | _ -> transform_stmt ctx s)
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
           let fused_two_count_output_value_guard =
@@ -5314,13 +5331,151 @@ let transform_procedure ctx proc_div =
           in
           if !progressed then resolve_fixpoint (iter - 1) next else next
       in
-      let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
-      (* Stage 3: transform the entry paragraph and substitute its
-         markers using the fully-resolved body map. *)
+      (* DEBT-D9 hybrid: select paragraphs to compile to ONE shared
+         function (reached from 2+ sites and pasted above budget).
+         Empty selection takes today's path byte-identically. *)
       let entry_stmts = List.concat first.node.sentences in
-      let entry_body = transform_stmts ctx entry_stmts in
-      let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
-      final_body
+      let para_stmts =
+        List.map (fun (para : paragraph node) ->
+          (para.node.name, List.concat para.node.sentences)
+        ) rest
+      in
+      let selection =
+        Transform_perform.select_functions ~ctx ~para_stmts
+          ~raw_bodies ~entry_stmts
+      in
+      (* Paste reasons always surface on stderr (UPLC bytes are
+         unaffected): a punted over-budget paragraph keeps today's
+         expansion behaviour. *)
+      List.iter
+        (fun (name, reason) ->
+          Printf.eprintf "cabol-perform-punt para=%s reason=%s\n%!"
+            name reason)
+        selection.punts;
+      (match selection.funcs with
+      | [] ->
+          let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
+          (* Stage 3: transform the entry paragraph and substitute its
+             markers using the fully-resolved body map. *)
+          let entry_body = transform_stmts ctx entry_stmts in
+          let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
+          final_body
+      | funcs ->
+          (* Hybrid path: Phase A splices pasted paragraphs only
+             (function markers survive); Phase B turns function
+             markers into calls. Only programs with an over-budget
+             paragraph — or the test-only budget override — come
+             here, so there is no identity constraint on this path. *)
+          let func_names =
+            List.map
+              (fun (s : Transform_perform.func_spec) -> s.pname)
+              funcs
+          in
+          let para_callees =
+            List.map
+              (fun (name, stmts) ->
+                (name, Transform_perform.direct_callees
+                  ctx.paragraph_names stmts))
+              para_stmts
+          in
+          let trans_tbl =
+            Transform_perform.transitive_writes ctx.paragraph_names
+              para_stmts ctx.condition_values
+          in
+          let func_writes =
+            List.map
+              (fun (s : Transform_perform.func_spec) ->
+                (s.pname, Hashtbl.find trans_tbl s.pname))
+              funcs
+          in
+          let ctx_ext =
+            { ctx with
+              paragraph_function_writes = func_writes;
+              paragraph_callees = para_callees }
+          in
+          (* Pasted paragraphs: keep stage-1 bodies, except those
+             whose loops transitively call a function (their loops
+             need the extended threading). *)
+          let pasted_bodies =
+            List.filter_map
+              (fun (para : paragraph node) ->
+                let name = para.node.name in
+                if List.mem name func_names then None
+                else
+                  let stmts = List.concat para.node.sentences in
+                  if Transform_perform.paragraph_needs_retransform
+                       ~paragraph_names:ctx.paragraph_names
+                       ~func_names ~para_callees stmts
+                  then Some (name, transform_stmts ctx_ext stmts)
+                  else Some (name, List.assoc name raw_bodies))
+              rest
+          in
+          let resolved_pasted = resolve_fixpoint max_iters pasted_bodies in
+          (* Function paragraphs (topological order: callees first):
+             re-transform with parameter shadowing, splice pasted
+             callees, route exits through the return continuation,
+             resolve nested function markers. *)
+          let func_tab, func_lams =
+            List.fold_left
+              (fun (tab, lams)
+                   (spec : Transform_perform.func_spec) ->
+                let stmts = List.assoc spec.pname para_stmts in
+                let fn_ctx =
+                  { ctx_ext with
+                    local_overrides =
+                      List.map (fun v -> (v, v)) spec.params
+                      @ ctx_ext.local_overrides }
+                in
+                let kapp =
+                  Transform_perform.return_app spec.kname spec.results
+                in
+                let body =
+                  transform_stmts_with_tail ~cps_tail:kapp
+                    fn_ctx stmts
+                in
+                let body, _ =
+                  Transform_perform.substitute_paragraph_markers
+                    resolved_pasted body
+                in
+                let body =
+                  Utils.replace_terminal_unit body kapp
+                in
+                let raw = List.assoc spec.pname raw_bodies in
+                let splice_body, _ =
+                  Transform_perform.substitute_paragraph_markers
+                    resolved_pasted raw
+                in
+                let entry : Transform_perform.func_entry =
+                  { spec; splice_body }
+                in
+                let body =
+                  Transform_perform.resolve_function_markers
+                    ~funcs:(entry :: tab) ~top_hole:(Some kapp) body
+                in
+                let lam =
+                  Transform_perform.nest_lambdas
+                    (spec.params @ [ spec.kname ])
+                    body
+                in
+                (entry :: tab, (spec, lam) :: lams))
+              ([], []) funcs
+          in
+          (* Stage 3: entry with extended loop threading, Phase A
+             with the pasted map, Phase B to calls, then one TLet
+             per function (callees outermost). *)
+          let entry_body = transform_stmts ctx_ext entry_stmts in
+          let entry_resolved, _ =
+            Transform_perform.substitute_paragraph_markers
+              resolved_pasted entry_body
+          in
+          let entry_final =
+            Transform_perform.resolve_function_markers ~funcs:func_tab
+              ~top_hole:(Some (Utils.mk_value VUnit)) entry_resolved
+          in
+          List.fold_right
+            (fun ((spec : Transform_perform.func_spec), lam) acc ->
+              TLet (spec.fname, lam, acc))
+            (List.rev func_lams) entry_final)
 
 (** {2 Plutus V3 ScriptContext destructuring}
 
