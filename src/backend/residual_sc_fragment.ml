@@ -3889,16 +3889,25 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
              map_generated_names = false })
 
 (** Bind field [index] of a record redeemer from an already decoded
-    context, without decoding ScriptContext again.
+    ScriptContext, without walking ScriptContext again.
 
-    This is the redeemer analogue of {!with_datum_field_in_decoded}: the
-    redeemer value is [context.raw_redeemer], already projected by
-    {!with_decoded_context}, so only the redeemer constructor itself is
-    decoded here. Every step decodes rather than assumes — a non-Constr
-    redeemer fails closed at UnConstrData — and the element decode is the
-    same [Datum_int]/[Datum_bytes] projection {!with_redeemer_field}
-    performs, so moving a read to this entry point changes cost, not
-    checks. *)
+    {!with_redeemer_field} re-decodes ScriptContext for every field, so an
+    arm that reads N redeemer fields pays N context decodes. Inside
+    {!with_decoded_context} the redeemer Data value is already bound as
+    [context.raw_redeemer]; this decodes that value once per field and
+    projects from it. The dispatch that selects the arm
+    ({!dispatch_redeemer_constr_in_context}) has already established the
+    constructor tag and exact arity, so like {!with_redeemer_field} this
+    only projects [index] and decodes it at [element]. The bound name is
+    {!redeemer_field_binder}, identical to {!with_redeemer_field}'s at the
+    same scope/site/index.
+
+    This is the redeemer analogue of {!with_datum_field_in_decoded}: only
+    the redeemer constructor itself is decoded here. Every step decodes
+    rather than assumes — a non-Constr redeemer fails closed at
+    UnConstrData — and the element decode is the same
+    [Datum_int]/[Datum_bytes] projection {!with_redeemer_field} performs,
+    so moving a read to this entry point changes cost, not checks. *)
 let with_redeemer_field_in_context ~(context : decoded_context) ~index
     ~element ~site ~reject ~body =
   let* () = validate_site site in

@@ -623,11 +623,15 @@ val with_redeemer_field :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
-(** Bind field [index] of a record redeemer from an already decoded context,
-    without decoding ScriptContext again. This is the redeemer analogue of
-    {!with_datum_field_in_decoded}: only the redeemer constructor itself is
-    decoded, and the element decode matches {!with_redeemer_field}, so moving
-    a read here changes cost, not checks. *)
+(** Bind field [index] of a record redeemer from an already decoded
+    ScriptContext, without walking ScriptContext again. The redeemer Data
+    value comes from {!with_decoded_context}; only it is decoded, once per
+    field. The dispatch that selects the arm has already established the
+    constructor tag and exact arity. The bound name matches
+    {!with_redeemer_field}'s at the same scope/site/index. This is the
+    redeemer analogue of {!with_datum_field_in_decoded}: the element decode
+    matches {!with_redeemer_field}, so moving a read here changes cost, not
+    checks. *)
 val with_redeemer_field_in_context :
   context:decoded_context ->
   index:int ->
