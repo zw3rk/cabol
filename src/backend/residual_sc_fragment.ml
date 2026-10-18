@@ -6112,8 +6112,8 @@ let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 
-let validity_starts_at_or_after_in_context_gen ~context ~deadline_term ~site
-    ~reject ~success =
+let validity_starts_at_or_after_in_context_gen ~strict ~context ~deadline_term
+    ~site ~reject ~success =
   let* () = validate_message "reject" reject in
   let* b = in_context_builder context ~success [ site ] in
   let sp = span site in
@@ -6155,7 +6155,7 @@ let validity_starts_at_or_after_in_context_gen ~context ~deadline_term ~site
       validity_private = private_names }
   in
   let body =
-    validity_starts_core ~strict:false ~sp ~deadline_term:(deadline_term sp)
+    validity_starts_core ~strict ~sp ~deadline_term:(deadline_term sp)
       ~reject ~success
       ~valid_range_data:context.raw_valid_range names
   in
@@ -6163,13 +6163,23 @@ let validity_starts_at_or_after_in_context_gen ~context ~deadline_term ~site
 
 let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
     ~success =
-  validity_starts_at_or_after_in_context_gen ~context
+  validity_starts_at_or_after_in_context_gen ~strict:false ~context
     ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~success
 
 let validity_starts_at_or_after_bound_in_context ~context ~deadline_var ~site
     ~reject ~success =
   let* () = validate_context deadline_var in
-  validity_starts_at_or_after_in_context_gen ~context
+  validity_starts_at_or_after_in_context_gen ~strict:false ~context
+    ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
+
+(** Strict counterpart of {!validity_starts_at_or_after_bound_in_context}:
+    the effective interval lower endpoint must be greater than the live
+    deadline read from a bound decoded integer.  Equality rejects.  Reads the
+    already decoded context instead of walking ScriptContext again. *)
+let validity_starts_after_bound_in_context ~context ~deadline_var ~site
+    ~reject ~success =
+  let* () = validate_context deadline_var in
+  validity_starts_at_or_after_in_context_gen ~strict:true ~context
     ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
 
 let validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject

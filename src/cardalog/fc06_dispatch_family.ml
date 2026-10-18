@@ -539,8 +539,11 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
      rejection) and the Constr 0 / 4-field envelope once, and each branch
      projects its fields from that decoded pair instead of re-walking
      ScriptContext, ScriptInfo, Maybe, and the datum constructor per field.
-     The constructor-shape site/reject that used to guard the repeated walks
-     now guards this single scope, so the envelope check is unchanged.
+     The signer, validity and redeemer reads likewise reuse the one decoded
+     context (raw signatories, validity range and redeemer) instead of
+     re-decoding ScriptContext/TxInfo per read; the constructor-shape
+     site/reject that used to guard the repeated walks now guards this
+     single scope, so the envelope check is unchanged.
      Order is purpose gate -> one Maybe/datum envelope -> context/TxInfo
      decode -> dispatch -> field reads: the envelope rejects a malformed
      datum before any TxInfo decode, and the shared Nothing predicate covers
@@ -567,9 +570,8 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
                       ~site:(site "fc06_datum_hashlock" claim.hash_goal.span)
                       ~reject:"FC06 claim: hashlock unreadable"
                       ~body:(fun hashlock ->
-                        Fragment.with_redeemer_field
-                          ~purpose:Fragment.Guard_spending ~scope
-                          ~context_var:"ctx" ~index:0
+                        Fragment.with_redeemer_field_in_context ~context
+                          ~index:0
                           ~element:Fragment.Datum_bytes
                           ~site:(site "fc06_claim_preimage" claim.preimage_goal.span)
                           ~reject:"FC06 claim: preimage unreadable"
@@ -582,8 +584,8 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
                                 ~reject:"FC06 claim: hashlock mismatch"
                                 ~success:claim_done
                             in
-                            Enrolled.signer_present_bound
-                              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                            Enrolled.signer_present_bound_in_context
+                              ~bounds:Enrolled.bounds ~context
                               ~pkh_var:buyer
                               ~overflow_site:
                                 (site "fc06_claim_signer" claim.signer_goal.span)
@@ -591,7 +593,7 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
                                 "CardaLog signatories exceed enrolled bound"
                               ~site:(site "fc06_claim_signer" claim.signer_goal.span)
                               ~reject:"FC06 claim: buyer did not sign"
-                              ~success:hash_ok)))
+                              ~success:hash_ok ())))
               in
               let* refund_branch =
                 Fragment.with_datum_field_in_decoded ~datum ~index:0
@@ -605,16 +607,16 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
                       ~reject:"FC06 refund: deadline unreadable"
                       ~body:(fun deadline ->
                         let* refund_valid =
-                          Fragment.validity_starts_after_bound ~scope
-                            ~context_var:"ctx" ~deadline_var:deadline
+                          Fragment.validity_starts_after_bound_in_context
+                            ~context ~deadline_var:deadline
                             ~site:(site "fc06_refund_validity" refund.after_goal.span)
                             ~reject:
                               "FC06 refund: validity is not strictly after the \
                                deadline"
                             ~success:refund_done
                         in
-                        Enrolled.signer_present_bound
-                          ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                        Enrolled.signer_present_bound_in_context
+                          ~bounds:Enrolled.bounds ~context
                           ~pkh_var:seller
                           ~overflow_site:
                             (site "fc06_refund_signer" refund.signer_goal.span)
@@ -622,7 +624,7 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
                             "CardaLog signatories exceed enrolled bound"
                           ~site:(site "fc06_refund_signer" refund.signer_goal.span)
                           ~reject:"FC06 refund: seller did not sign"
-                          ~success:refund_valid))
+                          ~success:refund_valid ()))
               in
               let claim_br =
                 {
