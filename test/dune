@@ -566,6 +566,15 @@
    ounit2 str)
  (modules test_qr_route_landing))
 
+(test
+ (name test_txinfo_rebound_sharing)
+ ; cabol-context-once conservative fix: the reviewer's rebound
+ ; reproducer as value-level cells (rebound TxInfo root must decode
+ ; at the read location). Evaluates through the reference CEK.
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
+   ounit2 str)
+ (modules test_txinfo_rebound_sharing))
+
 ; G-B gap-closure lane (WO-GB-cabol): CC-0100 bitwise FUNCTION carrier
 ; — fail-closed BYTESTRING-AND/OR/XOR + INTEGER-TO-BYTESTRING literal
 ; width/value checks, value-level through the full pipeline.
