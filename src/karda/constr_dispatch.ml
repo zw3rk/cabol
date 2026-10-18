@@ -208,7 +208,8 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
 
     The previous shape called {!F.with_redeemer_field} once per field, and
     each call re-decoded ScriptContext on its way to the redeemer. The arms
-    are now built inside {!F.with_decoded_context}, so each field projects
+    are now built inside the decoded context nested in
+    {!F.with_spending_datum_checked_in_context}, so each field projects
     from the decoded redeemer value instead. Binder names are unchanged. *)
 let rec bind_redeemer_fields ~context fields body =
   match fields with
@@ -224,9 +225,11 @@ let rec bind_redeemer_fields ~context fields body =
 
     The previous shape called {!F.with_datum_field} once per field, and
     each call re-walked ScriptContext to ScriptInfo to the Maybe datum to
-    the datum constructor. The arms are now built inside one
-    {!F.with_spending_datum_in_context} scope, so each field projects from
-    the once-decoded field list instead. Binder names are unchanged. *)
+    the datum constructor. The arms are now built inside the one
+    {!F.with_spending_datum_checked_in_context} envelope, so each field
+    projects from the once-decoded field list instead. The envelope carries
+    the single shared explicit Nothing rejection next to its Just test.
+    Binder names are unchanged. *)
 let rec bind_datum_fields ~datum fields body =
   match fields with
   | [] -> body []
@@ -270,48 +273,43 @@ let lower_arm ~scope ~context_var ~context ~datum (arm : arm) =
 
 let build_fragment (plan : plan) : (F.fragment, F.error) result =
   let* scope = F.scope plan.scope_id in
-  (* The shared datum scope keeps its own evidence site: the outer
-     {!F.guard_spending_datum_constr} below validates the same tag and arity
-     at [plan.datum_guard_site], so reusing that site here would record the
-     same generated names twice. The check order and reject messages are
-     unchanged — the outer guard still fires first. *)
-  let datum_scope_site =
-    { plan.datum_guard_site with
-      stable_name = plan.datum_guard_site.stable_name ^ "-decoded" }
-  in
-  let* inner =
-    F.with_decoded_context ~purpose:F.Guard_spending ~scope
-      ~context_var:plan.context_var ~decoder_use_site:plan.projection_site
-      ~stable_projection_site:(Some plan.projection_site) ~reject:plan.reject
-      ~body:(fun context ->
-        F.with_spending_datum_in_context ~context
-          ~constr_tag:plan.datum_constr_tag
-          ~constr_arity:plan.datum_constr_arity ~site:datum_scope_site
-          ~reject:plan.datum_guard_reject
-          ~body:(fun datum ->
-            let* branches =
-              List.fold_left
-                (fun acc (arm : arm) ->
-                  let* reversed = acc in
-                  let* branch =
-                    lower_arm ~scope ~context_var:plan.context_var ~context
-                      ~datum arm
-                  in
-                  Ok
-                    ({ F.constr_tag = arm.constr_tag;
-                       constr_arity = arm.constr_arity;
-                       constr_site = arm.constr_site;
-                       constr_branch = branch }
-                    :: reversed))
-                (Ok []) plan.arms
+  (* Purpose gate -> one Maybe/datum envelope (Maybe Just plus one explicit
+     Nothing rejection, datum tag, exact arity, fields bound once) ->
+     context/TxInfo decode -> dispatch -> per-arm field reads. The single
+     checked envelope performs the outer guard's checks once, so the legacy
+     separate {!F.guard_spending_datum_constr} is gone: keeping it would
+     repeat the Maybe arity, datum arity, Just and tag checks on every path.
+     The envelope rejects a malformed datum before any TxInfo decode. Its
+     shared Nothing predicate covers every arm that projects datum fields;
+     arms that project no datum field (unknown redeemer tags) carry no
+     per-arm Nothing test. Reject messages are unchanged. *)
+  F.with_spending_datum_checked_in_context ~scope
+    ~context_var:plan.context_var ~constr_tag:plan.datum_constr_tag
+    ~constr_arity:plan.datum_constr_arity ~envelope_site:plan.datum_guard_site
+    ~envelope_reject:plan.datum_guard_reject
+    ~decoder_use_site:plan.projection_site
+    ~stable_projection_site:(Some plan.projection_site)
+    ~context_reject:plan.reject
+    ~body:(fun datum context ->
+      let* branches =
+        List.fold_left
+          (fun acc (arm : arm) ->
+            let* reversed = acc in
+            let* branch =
+              lower_arm ~scope ~context_var:plan.context_var ~context ~datum
+                arm
             in
-            let branches = List.rev branches in
-            F.dispatch_redeemer_constr_in_context ~context ~branches
-              ~dispatch_site:plan.dispatch_site ~reject:plan.reject))
-  in
-  F.guard_spending_datum_constr ~scope ~context_var:plan.context_var
-    ~constr_tag:plan.datum_constr_tag ~constr_arity:plan.datum_constr_arity
-    ~site:plan.datum_guard_site ~reject:plan.datum_guard_reject ~success:inner
+            Ok
+              ({ F.constr_tag = arm.constr_tag;
+                 constr_arity = arm.constr_arity;
+                 constr_site = arm.constr_site;
+                 constr_branch = branch }
+              :: reversed))
+          (Ok []) plan.arms
+      in
+      let branches = List.rev branches in
+      F.dispatch_redeemer_constr_in_context ~context ~branches
+        ~dispatch_site:plan.dispatch_site ~reject:plan.reject)
 
 let outcome_of_fragment_error ~(site : site) (error : F.error) :
     Cabol_backend.Compile.compile_outcome =
