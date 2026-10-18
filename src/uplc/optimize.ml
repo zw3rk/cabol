@@ -458,7 +458,9 @@ let rec constant_fold term =
     | _ -> result
   in
   match term with
-  | TLocated (loc, inner) -> TLocated (loc, constant_fold inner)
+  | TLocated (loc, inner) ->
+      let inner' = constant_fold inner in
+      if inner' == inner then term else TLocated (loc, inner')
   | Apply (Apply (Builtin op, left), right) ->
       (* Only inspect through leaf wrappers. Keep the original operands for
          identity reductions so retained variable/constant origins survive. *)
@@ -519,18 +521,27 @@ let rec constant_fold term =
        | _ -> constant_fold_children term)
   | _ -> constant_fold_children term
 
-and constant_fold_children = function
+(* An unchanged subterm comes back physically equal ([==]), so the change
+   tests below are O(1). The former structural [<>] compared the whole old
+   and new subtree at every Apply and Force node: about n * depth work per
+   traversal, 87 % of O3 UPLC time on CU-132. A subterm that changed comes
+   back as a new node, so a physical change is a structural change, and the
+   re-fold on change keeps its old meaning. *)
+and constant_fold_children term =
+  match term with
   | Apply (f, arg) ->
       let f' = constant_fold f and arg' = constant_fold arg in
-      let result = Apply (f', arg') in
-      if result <> Apply (f, arg) then constant_fold result else result
-  | Lambda (name, body) -> Lambda (name, constant_fold body)
-  | Delay t -> Delay (constant_fold t)
+      if f' == f && arg' == arg then term else constant_fold (Apply (f', arg'))
+  | Lambda (name, body) ->
+      let body' = constant_fold body in
+      if body' == body then term else Lambda (name, body')
+  | Delay t ->
+      let t' = constant_fold t in
+      if t' == t then term else Delay t'
   | Force t ->
       let t' = constant_fold t in
-      let result = Force t' in
-      if result <> Force t then constant_fold result else result
-  | term -> term
+      if t' == t then term else constant_fold (Force t')
+  | _ -> term
 
 (** Free variables in a UPLC term — needed for eta reduction safety check. *)
 module NameSet = ExactNameSet
