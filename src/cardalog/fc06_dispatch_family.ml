@@ -534,114 +534,122 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC06 refund finish" e
   in
-  let* claim_branch =
-    match
-      Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:1
-        ~element:Fragment.Datum_bytes
-        ~site:(site "fc06_datum_buyer" claim.datum_goal.span)
-        ~reject:"FC06 claim: buyer unreadable"
-        ~body:(fun buyer ->
-          Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:2
-            ~element:Fragment.Datum_bytes
-            ~site:(site "fc06_datum_hashlock" claim.hash_goal.span)
-            ~reject:"FC06 claim: hashlock unreadable"
-            ~body:(fun hashlock ->
-              Fragment.with_redeemer_field ~purpose:Fragment.Guard_spending ~scope
-                ~context_var:"ctx" ~index:0 ~element:Fragment.Datum_bytes
-                ~site:(site "fc06_claim_preimage" claim.preimage_goal.span)
-                ~reject:"FC06 claim: preimage unreadable"
-                ~body:(fun preimage ->
-                  let* hash_ok =
-                    Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
-                      ~preimage_var:preimage ~digest_var:hashlock
-                      ~site:(site "fc06_claim_hash" claim.hash_goal.span)
-                      ~reject:"FC06 claim: hashlock mismatch" ~success:claim_done
-                  in
-                  Enrolled.signer_present_bound
-                    ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
-                    ~pkh_var:buyer
-                    ~overflow_site:(site "fc06_claim_signer" claim.signer_goal.span)
-                    ~overflow_reject:"CardaLog signatories exceed enrolled bound"
-                    ~site:(site "fc06_claim_signer" claim.signer_goal.span)
-                    ~reject:"FC06 claim: buyer did not sign" ~success:hash_ok)))
-    with
-    | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure span "FC06 claim branch" e
-  in
-  let* refund_branch =
-    match
-      Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:0
-        ~element:Fragment.Datum_bytes
-        ~site:(site "fc06_datum_seller" refund.datum_goal.span)
-        ~reject:"FC06 refund: seller unreadable"
-        ~body:(fun seller ->
-          Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:3
-            ~element:Fragment.Datum_int
-            ~site:(site "fc06_datum_deadline" refund.after_goal.span)
-            ~reject:"FC06 refund: deadline unreadable"
-            ~body:(fun deadline ->
-              let* refund_valid =
-                Fragment.validity_starts_after_bound ~scope ~context_var:"ctx"
-                  ~deadline_var:deadline
-                  ~site:(site "fc06_refund_validity" refund.after_goal.span)
-                  ~reject:
-                    "FC06 refund: validity is not strictly after the deadline"
-                  ~success:refund_done
-              in
-              Enrolled.signer_present_bound
-                ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
-                ~pkh_var:seller
-                ~overflow_site:(site "fc06_refund_signer" refund.signer_goal.span)
-                ~overflow_reject:"CardaLog signatories exceed enrolled bound"
-                ~site:(site "fc06_refund_signer" refund.signer_goal.span)
-                ~reject:"FC06 refund: seller did not sign" ~success:refund_valid))
-    with
-    | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure span "FC06 refund branch" e
-  in
-  let claim_br =
-    {
-      Fragment.constr_tag = claim_tag;
-      constr_arity = 1;
-      constr_site = site "fc06_claim_branch" claim.claim_rule.span;
-      constr_branch = claim_branch;
-    }
-  in
-  let refund_br =
-    {
-      Fragment.constr_tag = refund_tag;
-      constr_arity = 0;
-      constr_site = site "fc06_refund_branch" refund.refund_rule.span;
-      constr_branch = refund_branch;
-    }
-  in
-  let first, second =
-    if claim_tag < refund_tag then claim_br, refund_br else refund_br, claim_br
-  in
+  (* One datum decode shared by both branches: the checked envelope checks
+     the Maybe wrapper (Just alongside the retained explicit Nothing
+     rejection) and the Constr 0 / 4-field envelope once, and each branch
+     projects its fields from that decoded pair instead of re-walking
+     ScriptContext, ScriptInfo, Maybe, and the datum constructor per field.
+     The constructor-shape site/reject that used to guard the repeated walks
+     now guards this single scope, so the envelope check is unchanged.
+     Order is purpose gate -> one Maybe/datum envelope -> context/TxInfo
+     decode -> dispatch -> field reads: the envelope rejects a malformed
+     datum before any TxInfo decode, and the shared Nothing predicate covers
+     both arms since both project datum fields. Per-field reads stay inside
+     their own arm so the other arm's fields cannot reject a well-formed arm. *)
   let* fragment =
     match
-      Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
-        ~context_var:"ctx" ~decoder_use_site:projection_site
+      Fragment.with_spending_datum_checked_in_context ~scope
+        ~context_var:"ctx" ~constr_tag:0 ~constr_arity:4
+        ~envelope_site:(site "fc06_datum_constr" claim.datum_goal.span)
+        ~envelope_reject:"FC06 dispatch: datum constructor shape mismatch"
+        ~decoder_use_site:projection_site
         ~stable_projection_site:(Some projection_site)
-        ~reject:"FC06 dispatch: redeemer action is unknown or malformed"
-        ~body:(fun context ->
-          Fragment.dispatch_redeemer_constr_in_context ~context
-            ~branches:[ first; second ] ~dispatch_site
-            ~reject:"FC06 dispatch: redeemer action is unknown or malformed")
+        ~context_reject:"FC06 dispatch: redeemer action is unknown or malformed"
+        ~body:(fun datum context ->
+              let* claim_branch =
+                Fragment.with_datum_field_in_decoded ~datum ~index:1
+                  ~element:Fragment.Datum_bytes
+                  ~site:(site "fc06_datum_buyer" claim.datum_goal.span)
+                  ~reject:"FC06 claim: buyer unreadable"
+                  ~body:(fun buyer ->
+                    Fragment.with_datum_field_in_decoded ~datum ~index:2
+                      ~element:Fragment.Datum_bytes
+                      ~site:(site "fc06_datum_hashlock" claim.hash_goal.span)
+                      ~reject:"FC06 claim: hashlock unreadable"
+                      ~body:(fun hashlock ->
+                        Fragment.with_redeemer_field
+                          ~purpose:Fragment.Guard_spending ~scope
+                          ~context_var:"ctx" ~index:0
+                          ~element:Fragment.Datum_bytes
+                          ~site:(site "fc06_claim_preimage" claim.preimage_goal.span)
+                          ~reject:"FC06 claim: preimage unreadable"
+                          ~body:(fun preimage ->
+                            let* hash_ok =
+                              Fragment.sha2_256_bound_equals ~scope
+                                ~context_var:"ctx" ~preimage_var:preimage
+                                ~digest_var:hashlock
+                                ~site:(site "fc06_claim_hash" claim.hash_goal.span)
+                                ~reject:"FC06 claim: hashlock mismatch"
+                                ~success:claim_done
+                            in
+                            Enrolled.signer_present_bound
+                              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                              ~pkh_var:buyer
+                              ~overflow_site:
+                                (site "fc06_claim_signer" claim.signer_goal.span)
+                              ~overflow_reject:
+                                "CardaLog signatories exceed enrolled bound"
+                              ~site:(site "fc06_claim_signer" claim.signer_goal.span)
+                              ~reject:"FC06 claim: buyer did not sign"
+                              ~success:hash_ok)))
+              in
+              let* refund_branch =
+                Fragment.with_datum_field_in_decoded ~datum ~index:0
+                  ~element:Fragment.Datum_bytes
+                  ~site:(site "fc06_datum_seller" refund.datum_goal.span)
+                  ~reject:"FC06 refund: seller unreadable"
+                  ~body:(fun seller ->
+                    Fragment.with_datum_field_in_decoded ~datum ~index:3
+                      ~element:Fragment.Datum_int
+                      ~site:(site "fc06_datum_deadline" refund.after_goal.span)
+                      ~reject:"FC06 refund: deadline unreadable"
+                      ~body:(fun deadline ->
+                        let* refund_valid =
+                          Fragment.validity_starts_after_bound ~scope
+                            ~context_var:"ctx" ~deadline_var:deadline
+                            ~site:(site "fc06_refund_validity" refund.after_goal.span)
+                            ~reject:
+                              "FC06 refund: validity is not strictly after the \
+                               deadline"
+                            ~success:refund_done
+                        in
+                        Enrolled.signer_present_bound
+                          ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                          ~pkh_var:seller
+                          ~overflow_site:
+                            (site "fc06_refund_signer" refund.signer_goal.span)
+                          ~overflow_reject:
+                            "CardaLog signatories exceed enrolled bound"
+                          ~site:(site "fc06_refund_signer" refund.signer_goal.span)
+                          ~reject:"FC06 refund: seller did not sign"
+                          ~success:refund_valid))
+              in
+              let claim_br =
+                {
+                  Fragment.constr_tag = claim_tag;
+                  constr_arity = 1;
+                  constr_site = site "fc06_claim_branch" claim.claim_rule.span;
+                  constr_branch = claim_branch;
+                }
+              in
+              let refund_br =
+                {
+                  Fragment.constr_tag = refund_tag;
+                  constr_arity = 0;
+                  constr_site = site "fc06_refund_branch" refund.refund_rule.span;
+                  constr_branch = refund_branch;
+                }
+              in
+              let first, second =
+                if claim_tag < refund_tag then claim_br, refund_br
+                else refund_br, claim_br
+              in
+              Fragment.dispatch_redeemer_constr_in_context ~context
+                ~branches:[ first; second ] ~dispatch_site
+                ~reject:"FC06 dispatch: redeemer action is unknown or malformed")
     with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC06 dispatch context" e
-  in
-  let* fragment =
-    match
-      Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx" ~constr_tag:0
-        ~constr_arity:4
-        ~site:(site "fc06_datum_constr" claim.datum_goal.span)
-        ~reject:"FC06 dispatch: datum constructor shape mismatch"
-        ~success:fragment
-    with
-    | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure span "FC06 datum guard" e
   in
   let cps_program =
     Backend.Cps_builder.program ~name:"CardaLog-FC06-claim-refund-dispatch"
