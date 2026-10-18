@@ -455,6 +455,33 @@ Consequences:
   optimization flag land first; then, in parallel, the default level (ruling
   6) and equalization round 2 (ruling 5); then the baseline and the loop.
 
+Asked after the first loop run kept and reviewed its first experiments:
+
+27. **Merge reviewed keeps as they pass; batch 1 now.** The first two kept
+    experiments landed after their dropped-check reviews accepted them:
+    AdaBasic decode reuse (AdaBasic fee total -6.35% against the run-1
+    baseline; fc06 htlc claim 35.8M to 27.6M CPU) and the CABOL contains
+    walk (CABOL -1.22%; fc03 multisig 85.8M to 67.5M CPU). Run 1 keeps its
+    own baseline; later keeps follow as batch 2, rebased onto batch 1, and
+    the run-2 baseline is built after batch 2.
+28. **The check rule stays strict.** A test the baseline makes stays on the
+    same or an equal value even when an earlier test already decides it.
+    Example: after `tag == Just` passes, the later `tag == Nothing` test can
+    never fire, yet it stays (AdaBasic gave back 0.8 points: -7.16% became
+    -6.35%). Reviewers check presence; they never have to prove that one
+    test implies another.
+
+What the reviews found in run 1 (reviewer gpt-6.1-sol through the codex
+CLI): the loop's guard (no verdict flip on the stored matrices) does not
+catch a removed predicate, a changed rejection kind, or a decode moved onto
+a path that never read the data. All four kept experiments needed a review
+round: AdaBasic and PasCard dropped the Nothing tests; PasCard moved the
+context decode ahead of the datum checks; the CABOL experiment's
+decode-once caches changed the outcome of all six reviewer source
+programs (five verdict flips, two of them wrong accepts, and one explicit
+check turned into an evaluator fault), so only its sound contains-walk part
+was kept.
+
 ## Open decisions
 
 1. **Default level.** Ruled on 2026-10-14 (ruling 6): O3 for all five.

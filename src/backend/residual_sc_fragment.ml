@@ -108,12 +108,15 @@ type decoded_context = {
 (** A Spending datum whose Maybe envelope, constructor tag, and complete field
     list have been validated inside one [decoded_context].  The raw field list
     is private so a caller can only consume it through the checked projection
-    API below. *)
+    API below.  [maybe_tag] names the already-bound integer tag of the Maybe
+    wrapper, so a selected arm can retain an explicit [Nothing] predicate on
+    the shared wrapper without re-walking ScriptContext. *)
 type decoded_datum = {
   owner : unit ref;
   scope : scope;
   context_var : string;
   raw_fields : string;
+  maybe_tag : string;
   constr_arity : int;
 }
 
@@ -2725,7 +2728,7 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
     let decoded_datum =
       { owner = context.owner; scope = context.scope;
         context_var = context.context_var; raw_fields = datum_fields;
-        constr_arity }
+        maybe_tag; constr_arity }
     in
     let* callback = body decoded_datum in
     let* () = accept_callback ~owner:context.owner callback in
@@ -2866,6 +2869,498 @@ let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
         to_field
     in
     Ok (finish ~owner:(Some datum.owner) b project)
+
+(** Re-stamp the bindings of a dominating {!with_spending_datum_checked}
+    envelope with the owner of a decoded context nested under that envelope.
+
+    This is private to this module: only
+    {!with_spending_datum_checked_in_context} applies it, to the envelope
+    that function itself built around the context, so dominance holds by
+    construction. A caller can never re-stamp a datum handle captured from
+    any other envelope.
+
+    The checked envelope runs before any TxInfo decode, so a context decoded
+    inside its body cannot lend its owner back out: the envelope's
+    [decoded_datum] carries the envelope's own owner, while
+    {!dispatch_redeemer_constr_in_context} only accepts branches owned by
+    the context (or ownerless). Re-stamping the validated bindings with the
+    inner context's owner lets every projecting arm read them through
+    {!with_datum_field_in_decoded} and still dispatch — with no second
+    envelope walk on any path.
+
+    The scope/context-variable checks below are vacuous for the single
+    internal caller (it builds both sides from the same declaration) and
+    are kept as defence in depth. The bindings themselves ([raw_fields],
+    [maybe_tag], [constr_arity]) are carried over unchanged; no code is
+    emitted. *)
+let adopt_spending_datum_for_context ~(datum : decoded_datum)
+    ~(context : decoded_context) =
+  if datum.scope.stable_name <> context.scope.stable_name then
+    scope_mismatch context.scope datum.scope
+  else if not (String.equal datum.context_var context.context_var) then
+    error ~code:"A4G-E-DATUM-CONTEXT"
+      (Printf.sprintf
+         "a Spending datum scope over context variable %S cannot be adopted           by a decoded context over %S"
+         datum.context_var context.context_var)
+  else Ok { datum with owner = context.owner }
+
+(** Decode the inline Spending datum once and project every field from the
+    shared decoded pair.
+
+    This is {!guard_spending_datum_constr} fused with the entry walk of
+    {!with_datum_field}: the V3 spending walk ScriptContext to ScriptInfo to
+    Maybe Datum to datum runs once, the datum constructor tag and the exact
+    field-list arity are checked once, and [body] receives a [decoded_datum]
+    whose [raw_fields] every {!with_datum_field_in_decoded} call projects
+    with tails and element unwrap only. A frontend binding N datum fields
+    through this entry point pays one unConstrData per envelope level and one
+    fstPair/sndPair per pair value instead of N of each.
+
+    The checks are exactly the guard's — a non-Spending context, a [Nothing]
+    datum, a wrong datum tag, or a short/long datum field list rejects with
+    [reject] — and the per-field element decodes stay in
+    {!with_datum_field_in_decoded}. Nothing is added or removed; the only
+    change is that the shared prefix is emitted once. The explicit
+    [Nothing] rejection the old per-field walks each carried is retained
+    once here, shared across every projected field, next to the [Just] test.
+    Like the guard, the resulting fragment carries the S-02 Spending purpose
+    gate.
+
+    Call this only when [body] projects at least one field: the retained
+    [Nothing] predicate belongs to projecting paths, so an empty callback
+    must use {!guard_spending_datum_constr} instead and keep the legacy
+    envelope-only behaviour.
+
+    Hygiene: the field-list binder is computed before [body] runs and
+    reserved with [bind_downstream_name]; every other binder (outer
+    temporaries and exact-list validator names alike) is allocated with
+    [fresh] against the callback term, so an unintended capture fails with
+    the duplicate-name diagnostic. Evidence: [body]'s fragment is the
+    downstream, so [finish] retains outer evidence then callback evidence
+    (and likewise for generated names), preserving order, uniqueness and
+    ownership. *)
+let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
+    ~site ~reject ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if constr_tag < 0 then
+    error ~code:"A4G-E-DATUM-TAG"
+      (Printf.sprintf "datum constructor tag must not be negative, got %d"
+         constr_tag)
+  else if constr_arity < 0 then
+    error ~code:"A4G-E-DATUM-ARITY"
+      (Printf.sprintf "datum constructor arity must not be negative, got %d"
+         constr_arity)
+  else
+    (* The field-list binder the callback's projections refer to, computed
+       before [body] runs: [body] needs the name to build its fragment, and
+       the builder below needs that fragment before it can reserve any name.
+       Every other binder is allocated after [body] returns, against the
+       callback term, so a callback leaf that happens to use an outer
+       temporary name fails with the normal duplicate-name diagnostic
+       instead of being captured. *)
+    let raw_fields =
+      binder_name ~scope ~site ~role:"datum_scope_datum_fields" ~index:0
+    in
+    (* The Maybe-wrapper tag binder below is named here too: a projecting
+       callback may mention it, so it is reserved like [raw_fields]. *)
+    let maybe_tag =
+      binder_name ~scope ~site ~role:"datum_scope_maybe_tag" ~index:0
+    in
+    let owner = ref () in
+    let datum_scope =
+      { owner; scope; context_var; raw_fields; maybe_tag; constr_arity }
+    in
+    let* callback = body datum_scope in
+    let* () = accept_callback ~owner callback in
+    let* () = validate_fragment_metadata callback in
+    let* () = validate_no_fields_term callback.body in
+    if callback.scope.stable_name <> scope.stable_name then
+      scope_mismatch scope callback.scope
+    else
+      (* The callback is the downstream: [finish] then retains its evidence
+         and generated names (outer entries first), and every [fresh] below
+         — outer temporaries and exact-list validator names alike — refuses
+         a name the callback term already uses. Only the deliberately
+         exposed [raw_fields] and [maybe_tag] bindings are reserved with
+         [bind_downstream_name]. *)
+      let* b =
+        builder ~expected_owner:(Some owner) ~scope ~context_var
+          ~success:callback [ site ]
+      in
+      let sp = span site in
+      let* () =
+        let* bound =
+          bind_downstream_name b ~role:"datum_scope_datum_fields" ~index:0
+            site
+        in
+        if String.equal bound raw_fields then Ok ()
+        else
+          error ~code:"A4G-E-DATUM-BINDER"
+            "datum field-list binder name disagreed with the reserved name"
+      in
+      let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
+      let* sc_uc_k = n "ctx_uc_k" in
+      let* sc_pair = n "ctx_pair" in
+      let* sc_snd_k = n "ctx_snd_k" in
+      let* sc_fields = n "ctx_fields" in
+      let* si_tail1_k = n "si_tail1_k" in
+      let* si_tail1 = n "si_tail1" in
+      let* si_tail2_k = n "si_tail2_k" in
+      let* si_tail2 = n "si_tail2" in
+      let* si_k = n "si_k" in
+      let* si = n "si" in
+      let* si_uc_k = n "si_uc_k" in
+      let* si_pair = n "si_pair" in
+      let* si_snd_k = n "si_snd_k" in
+      let* si_fields = n "si_fields" in
+      let* maybe_tail_k = n "maybe_tail_k" in
+      let* maybe_tail = n "maybe_tail" in
+      let* maybe_k = n "maybe_k" in
+      let* maybe_datum = n "maybe" in
+      let* maybe_uc_k = n "maybe_uc_k" in
+      let* maybe_pair = n "maybe_pair" in
+      let* maybe_tag_k = n "maybe_tag_k" in
+      let* () =
+        let* bound =
+          bind_downstream_name b ~role:"datum_scope_maybe_tag" ~index:0 site
+        in
+        if String.equal bound maybe_tag then Ok ()
+        else
+          error ~code:"A4G-E-DATUM-BINDER"
+            "datum Maybe-tag binder name disagreed with the reserved name"
+      in
+      let* maybe_tag_eq_k = n "maybe_tag_eq_k" in
+      let* maybe_tag_eq = n "maybe_tag_eq" in
+      let* maybe_nothing_k = n "maybe_nothing_k" in
+      let* maybe_nothing = n "maybe_nothing" in
+      let* maybe_snd_k = n "maybe_snd_k" in
+      let* maybe_fields = n "maybe_fields" in
+      let* datum_k = n "datum_k" in
+      let* datum = n "datum" in
+      let* datum_uc_k = n "datum_uc_k" in
+      let* datum_pair = n "datum_pair" in
+      let* datum_tag_k = n "datum_tag_k" in
+      let* datum_tag = n "datum_tag" in
+      let* datum_tag_eq_k = n "datum_tag_eq_k" in
+      let* datum_tag_eq = n "datum_tag_eq" in
+      let* datum_snd_k = n "datum_snd_k" in
+      let datum_fields = raw_fields in
+      let* exact_datum =
+        validate_exact_list b site ~label:"datum" ~from_var:datum_fields
+          ~expected:constr_arity ~reject ~body:callback.body
+      in
+          let datum_shape =
+            Cps_builder.letcont sp datum_tag_k [ datum_tag ]
+              (Cps_builder.letcont sp datum_tag_eq_k [ datum_tag_eq ]
+                 (Cps_builder.if_ sp (v sp datum_tag_eq)
+                    (Cps_builder.letcont sp datum_snd_k [ datum_fields ]
+                       exact_datum
+                       (Cps_builder.prim sp C.PSndPair [ v sp datum_pair ]
+                          datum_snd_k))
+                    (Cps_builder.error sp reject))
+                 (Cps_builder.prim sp C.PEq
+                    [ v sp datum_tag; i sp constr_tag ] datum_tag_eq_k))
+              (Cps_builder.prim sp C.PFstPair [ v sp datum_pair ] datum_tag_k)
+          in
+          let decode_datum =
+            Cps_builder.letcont sp datum_k [ datum ]
+              (Cps_builder.letcont sp datum_uc_k [ datum_pair ] datum_shape
+                 (Cps_builder.prim sp C.PUnConstrData [ v sp datum ] datum_uc_k))
+              (Cps_builder.prim sp C.PHeadList [ v sp maybe_fields ] datum_k)
+          in
+          let* exact_just =
+            validate_exact_list b site ~label:"maybe_datum"
+              ~from_var:maybe_fields ~expected:1 ~reject ~body:decode_datum
+          in
+          (* The old per-field walks each rejected an explicit [Nothing]
+             datum; the shared wrapper retains that predicate once, shared
+             across every projected field, next to the [Just] test above. *)
+          let maybe_shape =
+            Cps_builder.letcont sp maybe_tag_k [ maybe_tag ]
+              (Cps_builder.letcont sp maybe_tag_eq_k [ maybe_tag_eq ]
+                 (Cps_builder.if_ sp (v sp maybe_tag_eq)
+                    (Cps_builder.letcont sp maybe_nothing_k [ maybe_nothing ]
+                       (Cps_builder.if_ sp (v sp maybe_nothing)
+                          (Cps_builder.error sp reject)
+                          (Cps_builder.letcont sp maybe_snd_k [ maybe_fields ]
+                             exact_just
+                             (Cps_builder.prim sp C.PSndPair
+                                [ v sp maybe_pair ] maybe_snd_k)))
+                       (Cps_builder.prim sp C.PEq
+                          [ v sp maybe_tag; i sp P.Maybe.nothing_tag ]
+                          maybe_nothing_k))
+                    (Cps_builder.error sp reject))
+                 (Cps_builder.prim sp C.PEq
+                    [ v sp maybe_tag; i sp P.Maybe.just_tag ]
+                    maybe_tag_eq_k))
+              (Cps_builder.prim sp C.PFstPair [ v sp maybe_pair ] maybe_tag_k)
+          in
+          let project =
+            Cps_builder.letcont sp si_tail1_k [ si_tail1 ]
+              (Cps_builder.letcont sp si_tail2_k [ si_tail2 ]
+                 (Cps_builder.letcont sp si_k [ si ]
+                    (Cps_builder.letcont sp si_uc_k [ si_pair ]
+                       (Cps_builder.letcont sp si_snd_k [ si_fields ]
+                          (Cps_builder.letcont sp maybe_tail_k [ maybe_tail ]
+                             (Cps_builder.letcont sp maybe_k [ maybe_datum ]
+                                (Cps_builder.letcont sp maybe_uc_k
+                                   [ maybe_pair ] maybe_shape
+                                   (Cps_builder.prim sp C.PUnConstrData
+                                      [ v sp maybe_datum ] maybe_uc_k))
+                                (Cps_builder.prim sp C.PHeadList
+                                   [ v sp maybe_tail ] maybe_k))
+                             (Cps_builder.prim sp C.PTailList
+                                [ v sp si_fields ] maybe_tail_k))
+                          (Cps_builder.prim sp C.PSndPair [ v sp si_pair ]
+                             si_snd_k))
+                       (Cps_builder.prim sp C.PUnConstrData [ v sp si ]
+                          si_uc_k))
+                    (Cps_builder.prim sp C.PHeadList [ v sp si_tail2 ] si_k))
+                 (Cps_builder.prim sp C.PTailList [ v sp si_tail1 ] si_tail2_k))
+              (Cps_builder.prim sp C.PTailList [ v sp sc_fields ] si_tail1_k)
+          in
+          let body_term =
+            Cps_builder.letcont sp sc_uc_k [ sc_pair ]
+              (Cps_builder.letcont sp sc_snd_k [ sc_fields ] project
+                 (Cps_builder.prim sp C.PSndPair [ v sp sc_pair ] sc_snd_k))
+              (Cps_builder.prim sp C.PUnConstrData
+                 [ v sp context_var ] sc_uc_k)
+          in
+          Ok
+            (finish b body_term
+               ~spending_guard:
+                 { guard_context_var = context_var; guard_site = site;
+                   guard_reject = reject; guard_purpose = Guard_spending;
+                   map_generated_names = false })
+
+(** Build the checked Spending datum envelope together with the decoded
+    context nested inside it, and hand [body] the envelope's own datum
+    handle already adopted for that context.
+
+    This is the only route from a {!with_spending_datum_checked} envelope
+    into {!dispatch_redeemer_constr_in_context} arms: the re-stamping above
+    is private to this module, so a caller can never adopt a datum handle
+    captured from any other envelope. The envelope constructed here
+    dominates the context by construction — the context decoder runs inside
+    the envelope body — over the same scope and context variable.
+
+    A datum handle from any other envelope still fails inside this context
+    with [A4G-E-OWNERSHIP]: projecting through it yields a fragment owned
+    by that envelope, which the inner context callback refuses.
+
+    Emitted order is unchanged: purpose gate -> one Maybe/datum envelope
+    -> context/TxInfo decode -> dispatch. *)
+let with_spending_datum_checked_in_context ~scope ~context_var ~constr_tag
+    ~constr_arity ~envelope_site ~envelope_reject ~decoder_use_site
+    ~stable_projection_site ~context_reject ~body =
+  with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
+    ~site:envelope_site ~reject:envelope_reject
+    ~body:(fun envelope ->
+      with_decoded_context ~purpose:Guard_spending ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject:context_reject
+        ~body:(fun context ->
+          let* datum =
+            adopt_spending_datum_for_context ~datum:envelope ~context
+          in
+          body datum context))
+
+(** Decode the Spending datum walk once, without checking its constructor
+    envelope, and project every field from the shared decoded pair.
+
+    This is the entry walk of {!with_datum_field} — ScriptContext to
+    ScriptInfo to Maybe Datum to datum, failing closed with [reject] on a
+    [Nothing] datum — run once for all of [body]'s
+    {!with_datum_field_in_decoded} projections. Like {!with_datum_field} it
+    deliberately checks no datum constructor tag or arity: routes that never
+    constrained the envelope keep accepting exactly what they accepted, and a
+    datum with fewer fields than a projection reads still fails closed on the
+    projection itself.
+
+    [arity] feeds only the {!decoded_datum} bounds check in
+    {!with_datum_field_in_decoded}; pass one more than the highest projected
+    index (for instance the declared field count). Like {!with_datum_field},
+    the resulting fragment carries the S-02 Spending purpose gate.
+
+    Hygiene: the field-list binder is computed before [body] runs and
+    reserved with [bind_downstream_name]; every other binder is allocated
+    with [fresh] against the callback term, so an unintended capture fails
+    with the duplicate-name diagnostic. Evidence: [body]'s fragment is the
+    downstream, so [finish] retains outer evidence then callback evidence
+    (and likewise for generated names), preserving order, uniqueness and
+    ownership. *)
+let with_spending_datum_unchecked ~scope ~context_var ~arity ~site ~reject
+    ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if arity < 0 then
+    error ~code:"A4G-E-DATUM-ARITY"
+      (Printf.sprintf "datum constructor arity must not be negative, got %d"
+         arity)
+  else
+    (* The field-list binder the callback's projections refer to, computed
+       before [body] runs: [body] needs the name to build its fragment, and
+       the builder below needs that fragment before it can reserve any name.
+       Every other binder is allocated after [body] returns, against the
+       callback term, so a callback leaf that happens to use an outer
+       temporary name fails with the normal duplicate-name diagnostic
+       instead of being captured. *)
+    let raw_fields =
+      binder_name ~scope ~site ~role:"datum_scope_datum_fields" ~index:0
+    in
+    (* The Maybe-wrapper tag binder below is named here too: a projecting
+       callback may mention it, so it is reserved like [raw_fields]. *)
+    let maybe_tag =
+      binder_name ~scope ~site ~role:"datum_scope_maybe_tag" ~index:0
+    in
+    let owner = ref () in
+    let datum_scope =
+      { owner; scope; context_var; raw_fields; maybe_tag;
+        constr_arity = arity }
+    in
+    let* callback = body datum_scope in
+    let* () = accept_callback ~owner callback in
+    let* () = validate_fragment_metadata callback in
+    let* () = validate_no_fields_term callback.body in
+    if callback.scope.stable_name <> scope.stable_name then
+      scope_mismatch scope callback.scope
+    else
+      (* The callback is the downstream: [finish] then retains its evidence
+         and generated names (outer entries first), and every [fresh] below
+         refuses a name the callback term already uses. Only the
+         deliberately exposed [raw_fields] and [maybe_tag] bindings are
+         reserved with [bind_downstream_name]. *)
+      let* b =
+        builder ~expected_owner:(Some owner) ~scope ~context_var
+          ~success:callback [ site ]
+      in
+      let sp = span site in
+      let* () =
+        let* bound =
+          bind_downstream_name b ~role:"datum_scope_datum_fields" ~index:0
+            site
+        in
+        if String.equal bound raw_fields then Ok ()
+        else
+          error ~code:"A4G-E-DATUM-BINDER"
+            "datum field-list binder name disagreed with the reserved name"
+      in
+      let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 site in
+      let* uc_k = n "ctx_uc_k" in
+      let* pair = n "ctx_pair" in
+      let* snd_k = n "ctx_snd_k" in
+      let* fields = n "ctx_fields" in
+      let* s1_k = n "si_tail1_k" in
+      let* s1 = n "si_tail1" in
+      let* s2_k = n "si_tail2_k" in
+      let* s2 = n "si_tail2" in
+      let* si_k = n "si_k" in
+      let* si = n "si" in
+      let* si_uc_k = n "si_uc_k" in
+      let* si_pair = n "si_pair" in
+      let* si_snd_k = n "si_snd_k" in
+      let* si_fields = n "si_fields" in
+      let* mb_tail_k = n "maybe_tail_k" in
+      let* mb_tail = n "maybe_tail" in
+      let* mb_k = n "maybe_k" in
+      let* maybe_datum = n "maybe" in
+      let* mb_uc_k = n "maybe_uc_k" in
+      let* mb_pair = n "maybe_pair" in
+      let* mb_snd_k = n "maybe_snd_k" in
+      let* mb_fields = n "maybe_fields" in
+      let* mb_tag_k = n "maybe_tag_k" in
+      let* () =
+        let* bound =
+          bind_downstream_name b ~role:"datum_scope_maybe_tag" ~index:0 site
+        in
+        if String.equal bound maybe_tag then Ok ()
+        else
+          error ~code:"A4G-E-DATUM-BINDER"
+            "datum Maybe-tag binder name disagreed with the reserved name"
+      in
+      let* mb_nothing_k = n "maybe_is_nothing_k" in
+      let* mb_nothing = n "maybe_is_nothing" in
+      let* datum_k = n "datum_k" in
+      let* datum = n "datum" in
+      let* d_uc_k = n "datum_uc_k" in
+      let* d_pair = n "datum_pair" in
+      let* d_snd_k = n "datum_snd_k" in
+      let d_fields = raw_fields in
+      let project =
+            Cps_builder.letcont sp s1_k [ s1 ]
+              (Cps_builder.letcont sp s2_k [ s2 ]
+                 (Cps_builder.letcont sp si_k [ si ]
+                    (Cps_builder.letcont sp si_uc_k [ si_pair ]
+                       (Cps_builder.letcont sp si_snd_k [ si_fields ]
+                           (Cps_builder.letcont sp mb_tail_k [ mb_tail ]
+                              (Cps_builder.letcont sp mb_k [ maybe_datum ]
+                                 (Cps_builder.letcont sp mb_uc_k [ mb_pair ]
+                                    (Cps_builder.letcont sp mb_tag_k [ maybe_tag ]
+                                       (Cps_builder.letcont sp mb_nothing_k
+                                          [ mb_nothing ]
+                                          (Cps_builder.if_ sp
+                                             (v sp mb_nothing)
+                                             (Cps_builder.error sp reject)
+                                             (Cps_builder.letcont sp mb_snd_k
+                                                [ mb_fields ]
+                                                (Cps_builder.letcont sp
+                                                   datum_k [ datum ]
+                                                   (Cps_builder.letcont sp
+                                                      d_uc_k [ d_pair ]
+                                                      (Cps_builder.letcont sp
+                                                         d_snd_k [ d_fields ]
+                                                         callback.body
+                                                         (Cps_builder.prim sp
+                                                            C.PSndPair
+                                                            [ v sp d_pair ]
+                                                            d_snd_k))
+                                                      (Cps_builder.prim sp
+                                                         C.PUnConstrData
+                                                         [ v sp datum ]
+                                                         d_uc_k))
+                                                (Cps_builder.prim sp
+                                                   C.PHeadList
+                                                   [ v sp mb_fields ]
+                                                   datum_k))
+                                             (Cps_builder.prim sp C.PSndPair
+                                                [ v sp mb_pair ] mb_snd_k)))
+                                       (Cps_builder.prim sp C.PEq
+                                          [ v sp maybe_tag;
+                                            i sp P.Maybe.nothing_tag ]
+                                          mb_nothing_k))
+                                    (Cps_builder.prim sp C.PFstPair
+                                       [ v sp mb_pair ] mb_tag_k))
+                                 (Cps_builder.prim sp C.PUnConstrData
+                                    [ v sp maybe_datum ] mb_uc_k))
+                              (Cps_builder.prim sp C.PHeadList
+                                 [ v sp mb_tail ] mb_k))
+                             (Cps_builder.prim sp C.PTailList
+                                [ v sp si_fields ] mb_tail_k))
+                          (Cps_builder.prim sp C.PSndPair [ v sp si_pair ]
+                             si_snd_k))
+                       (Cps_builder.prim sp C.PUnConstrData [ v sp si ]
+                          si_uc_k))
+                    (Cps_builder.prim sp C.PHeadList [ v sp s2 ] si_k))
+                 (Cps_builder.prim sp C.PTailList [ v sp s1 ] s2_k))
+              (Cps_builder.prim sp C.PTailList [ v sp fields ] s1_k)
+          in
+          let body_term =
+            Cps_builder.letcont sp uc_k [ pair ]
+              (Cps_builder.letcont sp snd_k [ fields ] project
+                 (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
+              (Cps_builder.prim sp C.PUnConstrData
+                 [ v sp context_var ] uc_k)
+          in
+          Ok
+            (finish b body_term
+               ~spending_guard:
+                 { guard_context_var = context_var; guard_site = site;
+                   guard_reject = reject; guard_purpose = Guard_spending;
+                   map_generated_names = false })
 
 (** Declare the script's purpose without reading anything else.
 
@@ -3405,30 +3900,39 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
     constructor tag and exact arity, so like {!with_redeemer_field} this
     only projects [index] and decodes it at [element]. The bound name is
     {!redeemer_field_binder}, identical to {!with_redeemer_field}'s at the
-    same scope/site/index. *)
+    same scope/site/index.
+
+    This is the redeemer analogue of {!with_datum_field_in_decoded}: only
+    the redeemer constructor itself is decoded here. Every step decodes
+    rather than assumes — a non-Constr redeemer fails closed at
+    UnConstrData — and the element decode is the same
+    [Datum_int]/[Datum_bytes] projection {!with_redeemer_field} performs,
+    so moving a read to this entry point changes cost, not checks. *)
 let with_redeemer_field_in_context ~(context : decoded_context) ~index
     ~element ~site ~reject ~body =
   let* () = validate_site site in
   let* () = validate_message "reject" reject in
   if index < 0 then
     error ~code:"A4G-E-REDEEMER-INDEX"
-      (Printf.sprintf "redeemer field index must not be negative, got %d"
-         index)
+      (Printf.sprintf "redeemer field index must not be negative, got %d" index)
   else
     let bound = redeemer_field_binder ~scope:context.scope ~site ~index in
     let* success = body bound in
-    let* b = in_context_builder context ~success [ site ] in
+    let* b =
+      builder ~expected_owner:(Some context.owner) ~scope:context.scope
+        ~context_var:context.context_var ~success [ site ]
+    in
     let sp = span site in
-    let n role = fresh b ~role:("redeemer_field_ctx_" ^ role) ~index site in
-    let* r_uc_k = n "uc_k" in
-    let* r_pair = n "pair" in
-    let* r_snd_k = n "snd_k" in
-    let* r_fields = n "fields" in
-    let* field_list_k = n "list_k" in
-    let* field_list = n "list" in
-    let* field_data_k = n "data_k" in
-    let* field_data = n "data" in
-    let* value_k = n "value_k" in
+    let n role = fresh b ~role:("redeemer_field_" ^ role) ~index site in
+    let* r_uc_k = n "rd_uc_k" in
+    let* r_pair = n "rd_pair" in
+    let* r_snd_k = n "rd_snd_k" in
+    let* r_fields = n "rd_fields" in
+    let* field_list_k = n "rd_field_list_k" in
+    let* field_list = n "rd_field_list" in
+    let* field_data_k = n "rd_field_data_k" in
+    let* field_data = n "rd_field_data" in
+    let* value_k = n "rd_value_k" in
     let* value_name =
       bind_downstream_name b ~role:redeemer_binder_role ~index site
     in
@@ -3438,10 +3942,10 @@ let with_redeemer_field_in_context ~(context : decoded_context) ~index
         error ~code:"A4G-E-REDEEMER-BINDER"
           "redeemer binder name disagreed with the reserved name"
     in
-    (* Walk [index] tails, then take the head: field 0 is the head of the
-       redeemer field list, field n is the head after n tails. *)
     let* to_field = tails b site ~from_var:r_fields ~n:index ~k:field_list_k in
-    let decode = match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData in
+    let decode =
+      match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
+    in
     let project =
       Cps_builder.letcont sp r_uc_k [ r_pair ]
         (Cps_builder.letcont sp r_snd_k [ r_fields ]

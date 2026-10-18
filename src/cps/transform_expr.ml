@@ -2358,9 +2358,8 @@ and transform_arith_expr_body ctx expr =
     type-agnostically — works for List of B (bytestrings),
     List of I (integers), List of Constr (records), etc. *)
 let cond_contains_walker ctx list_id item_data =
-  (* DEF-B-09: freshen the self binder and the zero constant binder. *)
+  (* DEF-B-09: freshen the self binder. *)
   let self_v = fresh_var "self" in
-  let zero_v = fresh_var "zero" in
   let check_fn = fresh_var "check_contains" in
   let lst_param = fresh_var "lst" in
   let item_param = fresh_var "item" in
@@ -2373,15 +2372,19 @@ let cond_contains_walker ctx list_id item_data =
   let head_val = fresh_var "head" in
   let is_eq = fresh_var "is_eq" in
   let tail_val = fresh_var "tail" in
-  (* k_null is shared between the PListLength primop and the
-     inner PEq comparison of length to zero — wrapping once
-     with an identity continuation keeps both PrimApps bound. *)
+  (* The emptiness probe is a single [PNullList] test on the current
+     spine cell — O(1) per recursion level, so each chain is descended
+     exactly once by the search walk below. Probing via [PListLength]
+     here would re-descend the whole remaining chain at every level:
+     the length primop codegens to a full null/tail/addInteger walk
+     ([List_helpers.generate_list_length]), so every authorized chain
+     was measured once to decide emptiness and then searched again.
+     The check itself is unchanged: empty ⟺ length zero, and head/tail
+     stay guarded by this explicit null test (no builtin-fault path). *)
   let check_body =
     TLetCont (k_null, [null_result], TVar null_result,
-      TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
-        TIf (
-          TLet (zero_v, mk_value (VInt 0),
-            TPrimApp (PEq, [TVar is_null; TVar zero_v], k_null)),
+      TLet (is_null, TPrimApp (PNullList, [TVar lst_param], k_null),
+        TIf (TVar is_null,
           mk_value (VBool false),
           TLetCont (k_head, [head_val],
             TLetCont (k_eq, [is_eq],

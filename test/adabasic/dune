@@ -1060,3 +1060,13 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
   (setenv ADABASIC_WORKSPACE_ROOT %{workspace_root}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; Cost review round 1 (F3): the public CONTEXT route retains nested field,
+; redeemer and business-leg sites in the shipped source map.
+(test
+ (name test_adabasic_context_evidence)
+ (modules test_adabasic_context_evidence)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
