@@ -786,6 +786,12 @@ let share_forced_builtins term =
     ) body' !bindings
   end
 
+(** Term size for the default-off pass timer (counts every node). *)
+let rec node_count = function
+  | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
+  | Apply (f, x) -> 1 + node_count f + node_count x
+  | Var _ | Constant _ | Error | Builtin _ -> 1
+
 (** Apply optimizations based on level *)
 let optimize_at_level level term =
   match level with
@@ -805,25 +811,31 @@ let optimize_at_level level term =
       |> constant_fold
       |> eliminate_dead_bindings_fixpoint  (* Re-run after beta reduction *)
   | Cabol_common.Optimization_level.O3 ->
-      (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE *)
-      let rec fixpoint term =
+      (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE.
+         [timed] is the default-off per-pass timer (CABOL_PHASE_TIMINGS=1);
+         round 0 is outside the fixpoint loop. *)
+      let module PT = Cabol_common.Phase_timings in
+      let timed ~round name pass term = PT.with_pass ~round name (fun () -> pass term) in
+      let rec fixpoint round term =
+        if PT.enabled () then PT.note_size ~round "fixpoint-in" (node_count term);
         let term' =
           term
-          |> optimize_identity_applications
-          |> gate "forcedelay" eliminate_force_delay_fixpoint
-          |> eliminate_dead_bindings_fixpoint
-          |> beta_reduce
-          |> constant_fold
-          |> gate "eta" eta_reduce_fixpoint
-          |> gate "float" float_lets_inward_fixpoint
-          |> eliminate_dead_bindings_fixpoint
+          |> timed ~round "identity" optimize_identity_applications
+          |> timed ~round "forcedelay" (gate "forcedelay" eliminate_force_delay_fixpoint)
+          |> timed ~round "deadbind" eliminate_dead_bindings_fixpoint
+          |> timed ~round "beta" beta_reduce
+          |> timed ~round "constfold" constant_fold
+          |> timed ~round "eta" (gate "eta" eta_reduce_fixpoint)
+          |> timed ~round "float" (gate "float" float_lets_inward_fixpoint)
+          |> timed ~round "deadbind2" eliminate_dead_bindings_fixpoint
         in
-        if term = term' then term else fixpoint term'
+        if PT.with_pass ~round "fixpoint-compare" (fun () -> term = term') then term
+        else fixpoint (round + 1) term'
       in
       term
-      |> gate "zshare" share_z_combinator (* Share Z combinator before other passes *)
-      |> fixpoint                 (* Run standard passes to fixpoint *)
-      |> gate "cse" Cse.apply_cse (* CSE on the fully reduced term *)
-      |> eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
-      |> gate "fbprelude" share_forced_builtins (* Hoist forced builtins last — must be *)
+      |> timed ~round:0 "zshare" (gate "zshare" share_z_combinator) (* Share Z combinator before other passes *)
+      |> fixpoint 1               (* Run standard passes to fixpoint *)
+      |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
+      |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
+      |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
                                   (* outermost to avoid scope issues with CSE *)
