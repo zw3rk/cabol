@@ -25,4 +25,6 @@ let may_fail = function
   | Uplc_ast.HeadList | Uplc_ast.TailList
   | Uplc_ast.UnConstrData | Uplc_ast.UnMapData | Uplc_ast.UnListData
   | Uplc_ast.UnIData | Uplc_ast.UnBData -> true
+  (* PV11: dropList never fails — a short list yields [], so it is total. *)
+  | Uplc_ast.DropList -> false
   | _ -> false

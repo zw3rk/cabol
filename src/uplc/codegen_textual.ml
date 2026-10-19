@@ -82,6 +82,8 @@ let alpha_freshen term =
     | Apply (f, x) -> Apply (go bindings f, go bindings x)
     | Delay body -> Delay (go bindings body)
     | Force body -> Force (go bindings body)
+    | Case (scrutinee, branches) ->
+        Case (go bindings scrutinee, List.map (go bindings) branches)
     | (Constant _ | Error | Builtin _) as leaf -> leaf
   in
   go [] term
@@ -94,7 +96,7 @@ let builtin_force_count = function
   | FstPair | SndPair | ChooseList -> 2
   (* Polymorphic: ∀a. ... → 1 force *)
   | HeadList | TailList | NullList | MkCons | IfThenElse
-  | Trace | ChooseData | ChooseUnit -> 1
+  | Trace | ChooseData | ChooseUnit | DropList -> 1
   (* Monomorphic → 0 forces *)
   | _ -> 0
 

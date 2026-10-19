@@ -446,6 +446,22 @@ let rec pp_term ctx term =
       end_span ctx span;
       span
       
+  | Case (scrutinee, branches) ->
+      (* PV11: the source-mapped text IS the artifact — a case must print
+         exactly what [Uplc_pp] prints, never fall into [other]. *)
+      let span = start_span ctx (Expression "case") in
+      emit ctx "(case ";
+      let _ = pp_term ctx scrutinee in
+      List.iter
+        (fun branch ->
+          emit ctx " ";
+          let _ = pp_term ctx branch in
+          ())
+        branches;
+      emit ctx ")";
+      end_span ctx span;
+      span
+
   | _ ->
       let span = start_span ctx (Expression "other") in
       (match term with

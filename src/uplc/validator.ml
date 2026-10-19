@@ -50,6 +50,16 @@ let validate_binder_uniques term =
         let seen, f_errors = walk seen f in
         let seen, x_errors = walk seen x in
         (seen, f_errors @ x_errors)
+    | Case (scrutinee, branches) ->
+        let seen, scrutinee_errors = walk seen scrutinee in
+        let seen, branch_errors =
+          List.fold_left
+            (fun (seen, acc) branch ->
+              let seen, errors = walk seen branch in
+              (seen, acc @ errors))
+            (seen, []) branches
+        in
+        (seen, scrutinee_errors @ branch_errors)
     | Var _ | Constant _ | Error | Builtin _ -> (seen, [])
   in
   snd (walk UniqueMap.empty term)
@@ -103,6 +113,8 @@ let builtin_arity = function
   | ChooseList -> 3
   | MkCons -> 2
   | HeadList | TailList | NullList -> 1
+  (* PV11 / CIP-132: dropList takes the count plus the list. *)
+  | DropList -> 2
   
   (* Data operations *)
   (* DEF-A-02: chooseData is applied to the scrutinee plus six branch
@@ -205,6 +217,9 @@ let rec validate_term env depth term =
         | Apply (Apply (Builtin ChooseUnit, _), _) -> true
         | Apply (Builtin ChooseData, _) -> true
         | Apply (f, _) -> is_valid_force_target f
+        (* PV11: the O3 ifThenElse->case rewrite keeps the outer force,
+           so Force (Case (...)) is a generated shape. *)
+        | Case _ -> true
         | _ -> false
       in
       if is_valid_force_target t then
@@ -219,6 +234,10 @@ let rec validate_term env depth term =
   | Error -> []
   
   | Builtin _ -> []  (* Builtins are always valid on their own *)
+
+  | Case (scrutinee, branches) ->
+      validate_term env depth scrutinee
+      @ List.concat_map (validate_term env depth) branches
 
 and validate_constant = function
   | Integer _ -> []
@@ -265,6 +284,9 @@ let rec validate_builtin_apps term =
   | Lambda (_, body) -> validate_builtin_apps body
   | Delay t -> validate_builtin_apps t
   | Force t -> validate_builtin_apps t
+  | Case (scrutinee, branches) ->
+      validate_builtin_apps scrutinee
+      @ List.concat_map validate_builtin_apps branches
   | _ -> []
 
 and count_builtin_args term acc =
@@ -317,6 +339,8 @@ let validate_constant_types term =
     | Lambda (_, body) -> check body
     | Delay t -> check t
     | Force t -> check t
+    | Case (scrutinee, branches) ->
+        check scrutinee @ List.concat_map check branches
     | _ -> []
   in
   check term

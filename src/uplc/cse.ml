@@ -37,6 +37,10 @@ let rec free_vars = function
   | Apply (f, x) -> NameSet.union (free_vars f) (free_vars x)
   | Delay t -> free_vars t
   | Force t -> free_vars t
+  | Case (scrutinee, branches) ->
+      List.fold_left
+        (fun acc branch -> NameSet.union acc (free_vars branch))
+        (free_vars scrutinee) branches
   | Constant _ | Error | Builtin _ -> NameSet.empty
 
 (** Structural comparison for UPLC terms — used as Map key.
@@ -75,6 +79,19 @@ let rec compare_term a b =
   | Delay t1, Delay t2 -> compare_term t1 t2
   | Delay _, _ -> -1 | _, Delay _ -> 1
   | Force t1, Force t2 -> compare_term t1 t2
+  | Force _, _ -> -1 | _, Force _ -> 1
+  | Case (c1, bs1), Case (c2, bs2) ->
+      let c = compare_term c1 c2 in
+      if c <> 0 then c else compare_branch_lists bs1 bs2
+
+and compare_branch_lists bs1 bs2 =
+  match (bs1, bs2) with
+  | [], [] -> 0
+  | [], _ -> -1
+  | _, [] -> 1
+  | b1 :: rest1, b2 :: rest2 ->
+      let c = compare_term b1 b2 in
+      if c <> 0 then c else compare_branch_lists rest1 rest2
 
 module TermMap = Map.Make(struct
   type t = term
@@ -98,6 +115,8 @@ let rec is_pure = function
   | Lambda (_, body) -> is_pure body
   | Delay t -> is_pure t
   | Force t -> is_pure t
+  | Case (scrutinee, branches) ->
+      is_pure scrutinee && List.for_all is_pure branches
   | Var _ | Constant _ | Builtin _ -> true
 
 (* DEF-A-04: the may-fail table used to be duplicated here byte-for-byte,
@@ -119,6 +138,8 @@ let rec is_total = function
   | Lambda (_, body) -> is_total body
   | Delay t -> is_total t
   | Force t -> is_total t
+  | Case (scrutinee, branches) ->
+      is_total scrutinee && List.for_all is_total branches
   | Var _ | Constant _ -> true
 
 module TermSet = Set.Make (struct
@@ -137,6 +158,9 @@ let rec weight = function
   | Apply (f, x) -> 1 + weight f + weight x
   | Delay t -> 1 + weight t
   | Force t -> 1 + weight t
+  | Case (scrutinee, branches) ->
+      1 + weight scrutinee
+      + List.fold_left (fun acc branch -> acc + weight branch) 0 branches
 
 (** Minimum weight for a subterm to be a CSE candidate.
     Below this, the let-binding overhead outweighs the sharing benefit. *)
@@ -151,6 +175,9 @@ let rec has_subterm haystack needle =
   | Lambda (_, body) -> has_subterm body needle
   | Delay t -> has_subterm t needle
   | Force t -> has_subterm t needle
+  | Case (scrutinee, branches) ->
+      has_subterm scrutinee needle
+      || List.exists (fun branch -> has_subterm branch needle) branches
   | Var _ | Constant _ | Builtin _ | Error -> false
 
 (** Normalize a term by renaming all lambda-bound variables to canonical
@@ -174,6 +201,8 @@ let normalize_term term =
     | Apply (f, x) -> Apply (go env f, go env x)
     | Delay t -> Delay (go env t)
     | Force t -> Force (go env t)
+    | Case (scrutinee, branches) ->
+        Case (go env scrutinee, List.map (go env) branches)
     | t -> t
   in
   go [] term
@@ -204,6 +233,9 @@ let spine_norms term =
         walk body; walk x
     | Apply (f, x) -> walk f; walk x
     | Force t -> walk t
+    (* PV11: a case scrutinee is always evaluated; branches are
+       conditional like Delay/Lambda bodies, so they stay off the spine. *)
+    | Case (scrutinee, _) -> walk scrutinee
     | Delay _ | Lambda _ | Var _ | Constant _ | Error | Builtin _ -> ()
   in
   walk (strip term);
@@ -237,6 +269,9 @@ let apply_cse term =
     | Lambda (_, body) -> walk body
     | Delay t -> walk t
     | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
   walk term;
@@ -310,6 +345,8 @@ let apply_cse term =
       | Lambda (n, body) -> Lambda (n, replace body)
       | Delay t -> Delay (replace t)
       | Force t -> Force (replace t)
+      | Case (scrutinee, branches) ->
+          Case (replace scrutinee, List.map replace branches)
       | t -> t
     in
     let body = replace term in
