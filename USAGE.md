@@ -526,6 +526,12 @@ CABOL_DEBUG_PERFORM_SIZES=1 cabol compile mycontract.cabol -o out.uplc
 # test-only: replace the hybrid-PERFORM size budget S (n=0 forces every
 # paragraph reached from 2+ sites into a shared function)
 CABOL_DEBUG_PERFORM_CALL_BUDGET=0 cabol compile mycontract.cabol -o out.uplc
+# opt-in only: one stderr line per punted paragraph (reason it stayed
+# pasted); successful compiles are otherwise silent (ruling 25)
+CABOL_DEBUG_PERFORM_PUNTS=1 cabol compile mycontract.cabol -o out.uplc
+# opt-in only: one stderr line per resolved shared call (paragraph,
+# parameters, argument shapes)
+CABOL_DEBUG_PERFORM_CALLS=1 cabol compile mycontract.cabol -o out.uplc
 ```
 
 ### Integration with pluc
