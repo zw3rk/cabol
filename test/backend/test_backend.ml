@@ -614,6 +614,77 @@ let test_eval_case_non_bool_fails _ =
         (Printf.sprintf "case on integer → Failure; got %s"
            (Eval_reference.string_of_outcome other))
 
+(** PV11 F2: Bool case cardinality follows pluc — [False] takes
+    branch 0 with 1 or 2 branches, [True] takes branch 1 with exactly
+    2 branches, and 0 or 3+ branches fail for either value. *)
+let test_eval_case_bool_arity _ =
+  let open Cabol_uplc.Uplc_ast in
+  let branches n =
+    List.init n (fun i -> Constant (Integer (Z.of_int ((i + 1) * 10))))
+  in
+  let run b n = Eval_reference.run (mk_program (Case (Constant (Bool b), branches n))) in
+  let expect_int label b n expected =
+    match run b n with
+    | Eval_reference.Success (Eval_reference.VConst (Integer z))
+      when Z.equal z (Z.of_int expected) -> ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s; got %s" label
+             (Eval_reference.string_of_outcome other))
+  in
+  let expect_failure label b n =
+    match run b n with
+    | Eval_reference.Failure _ -> ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s: expected Failure; got %s" label
+             (Eval_reference.string_of_outcome other))
+  in
+  expect_int "case false [10] → 10" false 1 10;
+  expect_int "case false [10;20] → 10" false 2 10;
+  expect_int "case true [10;20] → 20" true 2 20;
+  expect_failure "case false [] fails" false 0;
+  expect_failure "case true [] fails" true 0;
+  expect_failure "case true [10] fails" true 1;
+  expect_failure "case false [10;20;30] fails" false 3;
+  expect_failure "case true [10;20;30] fails" true 3
+
+(** PV11 F2: the cost tracer records the same work for the
+    newly-accepted [False]-with-1-branch shape as for the 2-branch
+    shape (one [case] step, no builtin calls, [value] outcome), so the
+    priced total cannot differ; failing arities still record the
+    [case] step with a [check:] outcome. *)
+let test_eval_cost_case_bool_arity _ =
+  let open Cabol_uplc.Uplc_ast in
+  let branches n =
+    List.init n (fun i -> Constant (Integer (Z.of_int ((i + 1) * 10))))
+  in
+  let trace_of b n =
+    Eval_cost.run_program
+      (mk_program (Case (Constant (Bool b), branches n)))
+      []
+  in
+  let one = trace_of false 1 and two = trace_of false 2 in
+  assert_equal ~msg:"False/1-branch outcome is value" "value" one.Eval_cost.outcome;
+  assert_equal ~msg:"False/2-branch outcome is value" "value" two.Eval_cost.outcome;
+  assert_equal ~msg:"False/1 and False/2 record identical steps" two.Eval_cost.steps
+    one.Eval_cost.steps;
+  assert_equal ~msg:"False/1 records one case step" 1 (List.assoc "case" one.Eval_cost.steps);
+  assert_equal ~msg:"False/1 makes no builtin calls" [] one.Eval_cost.calls;
+  let true_two = trace_of true 2 in
+  assert_equal ~msg:"True/2-branch outcome is value" "value" true_two.Eval_cost.outcome;
+  assert_equal ~msg:"True/2 records one case step" 1
+    (List.assoc "case" true_two.Eval_cost.steps);
+  List.iter
+    (fun (b, n) ->
+      let trace = trace_of b n in
+      assert_bool
+        (Printf.sprintf "case %b/%d-branch: outcome is check:, got %s" b n
+           trace.Eval_cost.outcome)
+        (String.length trace.Eval_cost.outcome >= 6
+        && String.sub trace.Eval_cost.outcome 0 6 = "check:"))
+    [ (false, 0); (true, 0); (true, 1); (false, 3); (true, 3) ]
+
 (** PV11 / CIP-132: dropList drops the first n elements, returns []
     on a short list without failing, and treats a negative count as
     zero. *)
@@ -2618,6 +2689,8 @@ let suite =
          "eval: saturated equalsInteger" >:: test_eval_equals_integer_saturated;
          "eval: saturated ifThenElse" >:: test_eval_if_then_else;
         "eval: PV11 case on Bool" >:: test_eval_case_bool;
+        "eval: PV11 case Bool branch-count arity (F2)" >:: test_eval_case_bool_arity;
+        "eval: PV11 cost trace Bool case arity (F2)" >:: test_eval_cost_case_bool_arity;
         "eval: PV11 case on non-Bool fails" >:: test_eval_case_non_bool_fails;
         "eval: PV11 dropList" >:: test_eval_drop_list;
         "eval: PV11 cost trace case+dropList" >:: test_eval_cost_trace_case_drop_list;

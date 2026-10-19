@@ -177,7 +177,14 @@
 (test
  (name reg_PV11_rewrite_guards)
  (modules reg_PV11_rewrite_guards)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith ounit2))
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith unix ounit2))
+
+; PV11 round 3 (review F2): Bool case cardinality through the real pluc —
+; both Bool values with 0, 1, 2 and 3 branches, values and costs.
+(test
+ (name test_pluc_case_arity)
+ (modules test_pluc_case_arity)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
 
 ; S-C gap01: value-level tests for the additive substrate combinators
 ; (leaf_term / bound_int_at_least / bound_int_greater_than /
