@@ -907,12 +907,18 @@ let test_source_mutation_changes_public_artifact _ =
          Default O3, 2026-10-15: baseline cbeb170d74077c1af9da14da877cd2d0 ->
          eddc7d3f7fbeb1794d06dec2c6a70ab7. Mutant
          279b99595824fcad9b5f5d029086a83e ->
-         58faeda1d5b82d62f0406fc7c32304ed. *)
+         58faeda1d5b82d62f0406fc7c32304ed.
+         karda-fc01-context-once-no-new-check, 2026-10-19: the shared
+         decode/context-once walk moved the FC01 artifacts by design.
+         Baseline eddc7d3f7fbeb1794d06dec2c6a70ab7 ->
+         a13c23c920e74f97350cac3c2803916a. Mutant
+         58faeda1d5b82d62f0406fc7c32304ed ->
+         18c6e02279727d4a3a7b55f7dcccd17c. *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "eddc7d3f7fbeb1794d06dec2c6a70ab7"
+        ~printer:(fun s -> s) "a13c23c920e74f97350cac3c2803916a"
         (read baseline.fingerprint);
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "58faeda1d5b82d62f0406fc7c32304ed"
+        ~printer:(fun s -> s) "18c6e02279727d4a3a7b55f7dcccd17c"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
