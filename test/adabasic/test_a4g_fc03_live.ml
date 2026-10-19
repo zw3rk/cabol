@@ -757,15 +757,17 @@ let test_measurement_same_artifact _ =
            validation descent (eight tailList calls fewer, the same
            -861,304 CPU as on every other program using the helper);
            measured CPU 26,402,720 -> 25,541,416, memory 91,760 -> 90,204.
-           PV11 MERGE PROVISIONAL (round 2, re-measure pending): asserts
-           below are the batch-9 values; final merged numbers come from
-           the merged build (PV11 rewrites apply on top of batch 9). *)
+           PV11 merged with run-3 keeps (round 2, 2026-10-19): batch-9
+           checked-core+fused-walk 25,541,416/90,204 -> 19,846,685/75,072
+           under O3 ifThenElse->case plus tailList-chain->dropList; verdict
+           unchanged, proved by the baseline-r5/final-r2 measure+guard
+           equality over all 201 rows. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 25541416"
-          25_541_416 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 19846685"
+          19_846_685 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 90204"
-          90_204 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 75072"
+          75_072 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);
