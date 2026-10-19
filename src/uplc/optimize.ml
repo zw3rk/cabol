@@ -4,7 +4,8 @@ open Uplc_ast
 
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
-    fbprelude, pv11case, pv11drop. Unset (or empty) disables nothing;
+    fbprelude, pv11case, pv11drop, pv11pair, pv11list. Unset (or empty)
+    disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one
     pass. *)
 let disabled_passes =
@@ -1045,38 +1046,263 @@ let bool_returning_builtin = function
       true
   | _ -> false
 
-let bool_builtin_arity = function
-  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
-  | VerifySchnorrSecp256k1Signature ->
-      3
-  | NullList -> 1
-  | _ -> 2
+(** PV11b: conservative scoped static types for UPLC terms.
 
-(** A condition known to evaluate to a Bool: a bool constant, or a
-    saturated application (exactly arity arguments — a partial
-    application is a builtin VALUE, not a Bool) of a Bool-returning
-    builtin. Anything else (notably a variable or an Integer) must not
-    be rewritten: case on a non-Bool scrutinee picks a branch where
-    ifThenElse fails. *)
-let is_known_bool_condition term =
-  match snd (strip_outer_loc term) with
-  | Constant (Bool _) -> true
-  | Apply _ -> (
-      let head, args = apply_spine term in
-      let head_builtin =
-        match strip_outer_loc head with
-        | (_, Builtin b) -> Some b
-        | (_, Force inner) -> (
-            match strip_outer_loc inner with
-            | (_, Builtin b) -> Some b
-            | _ -> None)
-        | _ -> None
-      in
-      (match head_builtin with
-      | Some b ->
-          bool_returning_builtin b && List.length args = bool_builtin_arity b
-      | None -> false))
-  | _ -> false
+    SOUNDNESS (probed against pluc 0.2.0 — see the PV11b probe
+    matrix): [case] on a value of the wrong type can pick a branch
+    where the corresponding builtin would fail ([case False] with a
+    list's two branches takes the first; [case 1] with two branches
+    takes the second), turning a reject into an accept. A rewrite is
+    allowed ONLY where the scrutinee is proven to have the required
+    type by [typeof_env]. The judgement is conservative: anything it
+    cannot prove is unknown ([None]) and never rewritten.
+
+    The environment maps variable name strings to types and comes only
+    from single-argument beta redexes [[(lam x B) E]] with [E] of known
+    type. A lambda parameter with no such binding is unknown; entering
+    a [Lambda] drops the bound name, so shadowing is respected. The
+    judgement looks through [TLocated] everywhere. Saturated builtin
+    applications (exactly [builtin_type_vars] forces and exactly
+    [static_arity] term arguments — anything else fails in pluc) get
+    their result types, including through known component and element
+    types. *)
+
+type static_ty =
+  | SBool
+  | SInt
+  | SBS
+  | SStr
+  | SUnit
+  | SData
+  | SPair of static_ty * static_ty
+  | SList of static_ty option
+
+let rec sty_of_ty = function
+  | TyInteger -> SInt
+  | TyByteString -> SBS
+  | TyString -> SStr
+  | TyUnit -> SUnit
+  | TyBool -> SBool
+  | TyData -> SData
+  | TyList t -> SList (Some (sty_of_ty t))
+  | TyPair (a, b) -> SPair (sty_of_ty a, sty_of_ty b)
+
+let sty_of_const = function
+  | Integer _ -> SInt
+  | ByteString _ -> SBS
+  | String _ -> SStr
+  | Unit -> SUnit
+  | Bool _ -> SBool
+  | Data _ -> SData
+  | List (ty, _) -> SList (Some (sty_of_ty ty))
+  | Pair (t1, t2, _, _) -> SPair (sty_of_ty t1, sty_of_ty t2)
+
+(** Arity table for exactly the builtins [static_builtin_result]
+    judges: [Some n] is the term-argument count, [None] means the
+    builtin is not judged. The authority is
+    [Eval_reference.builtin_arity] (cabol.backend depends on cabol.uplc,
+    so the table is mirrored here); a builtin missing here, or applied
+    to any other argument count, is unknown. *)
+let static_arity = function
+  | LengthOfByteString | ComplementByteString | Sha2_256 | Sha3_256
+  | Blake2b_256 | Blake2b_224 | Keccak_256 | EncodeUtf8 | DecodeUtf8
+  | FstPair | SndPair | HeadList | TailList | NullList | MapData
+  | ListData | IData | BData | UnConstrData | UnMapData | UnListData
+  | UnIData | UnBData | MkNilData | MkNilPairData | SerialiseData
+  | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
+  | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress ->
+      Some 1
+  | AddInteger | SubtractInteger | MultiplyInteger | DivideInteger
+  | QuotientInteger | RemainderInteger | ModInteger | EqualsInteger
+  | LessThanInteger | LessThanEqualsInteger | TestBitByteString
+  | AppendByteString | ConsByteString | IndexByteString | EqualsByteString
+  | LessThanByteString | LessThanEqualsByteString | ByteStringToInteger
+  | ShiftByteString | RotateByteString | ReplicateByte | AppendString
+  | EqualsString | ChooseUnit | Trace | MkCons | DropList | ConstrData
+  | EqualsData | MkPairData | Bls12_381_G1_add | Bls12_381_G1_scalarMul
+  | Bls12_381_G1_equal | Bls12_381_G1_hashToGroup | Bls12_381_G2_add
+  | Bls12_381_G2_scalarMul | Bls12_381_G2_equal | Bls12_381_G2_hashToGroup
+  | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify ->
+      Some 2
+  | SliceByteString | VerifyEd25519Signature
+  | VerifyEcdsaSecp256k1Signature | VerifySchnorrSecp256k1Signature
+  | AndByteString | OrByteString | XorByteString | WriteBitByteString
+  | IntegerToByteString ->
+      Some 3
+  | _ -> None
+
+(** Result type of a saturated application of [b] to arguments of the
+    given (possibly unknown) types. [None] means unknown — never
+    rewritten. *)
+let static_builtin_result b arg_tys =
+  if bool_returning_builtin b then Some SBool
+  else
+    match b with
+    | AddInteger | SubtractInteger | MultiplyInteger | DivideInteger
+    | QuotientInteger | RemainderInteger | ModInteger
+    | LengthOfByteString | IndexByteString | ByteStringToInteger
+    | UnIData ->
+        Some SInt
+    | AppendByteString | ConsByteString | SliceByteString | Sha2_256
+    | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256
+    | ComplementByteString | ShiftByteString | RotateByteString
+    | ReplicateByte | IntegerToByteString | EncodeUtf8 | SerialiseData
+    | Bls12_381_G1_compress | Bls12_381_G2_compress | UnBData ->
+        Some SBS
+    | AppendString | DecodeUtf8 -> Some SStr
+    | ConstrData | MapData | ListData | IData | BData -> Some SData
+    | MkNilData -> Some (SList (Some SData))
+    | MkNilPairData -> Some (SList (Some (SPair (SData, SData))))
+    | UnListData -> Some (SList (Some SData))
+    | UnMapData -> Some (SList (Some (SPair (SData, SData))))
+    | UnConstrData -> Some (SPair (SInt, SList (Some SData)))
+    | MkPairData -> Some (SPair (SData, SData))
+    | FstPair -> (
+        match arg_tys with [ Some (SPair (a, _)) ] -> Some a | _ -> None)
+    | SndPair -> (
+        match arg_tys with [ Some (SPair (_, b)) ] -> Some b | _ -> None)
+    | HeadList -> (
+        match arg_tys with
+        | [ Some (SList (Some e)) ] -> Some e
+        | _ -> None)
+    | TailList -> (
+        match arg_tys with
+        | [ Some (SList e) ] -> Some (SList e)
+        | _ -> None)
+    | DropList -> (
+        match arg_tys with
+        | [ _; Some (SList e) ] -> Some (SList e)
+        | _ -> None)
+    | MkCons -> (
+        match arg_tys with
+        | [ h_ty; Some (SList _) ] -> Some (SList h_ty)
+        | _ -> None)
+        (* A cons onto a known list is a known list even when the head
+           type is unknown ([h_ty] may be [None], giving [SList None]). *)
+    | Trace -> (
+        match arg_tys with [ _; x_ty ] -> x_ty | _ -> None)
+    | ChooseUnit -> (
+        match arg_tys with
+        | [ Some SUnit; x_ty ] -> x_ty
+        | _ -> None)
+    | _ -> None
+
+(** Scoped static type judgement (see the block comment on
+    [static_ty]). A [Case] yields its branches' type when they are all
+    known and equal — a case returns exactly one of its branches. *)
+let rec typeof_env env term =
+  match strip_outer_loc term with
+  | _, Constant c -> Some (sty_of_const c)
+  | _, Var (Name (s, _)) -> List.assoc_opt s env
+  | _, Var (DeBruijn _) -> None
+  | _, (Lambda _ | Delay _ | Error | Builtin _) -> None
+  | _, Force t -> (
+      match strip_outer_loc t with
+      | _, Delay x -> typeof_env env x
+      | _ -> None)
+  | _, Apply _ -> (
+      match apply_spine term with
+      | head, [ arg ] -> (
+          match strip_outer_loc head with
+          | _, Lambda (Name (x, _), body) -> (
+              match typeof_env env arg with
+              | Some t -> typeof_env ((x, t) :: List.remove_assoc x env) body
+              | None -> None)
+          | _ -> saturated_builtin_result env head [ arg ])
+      | head, args -> saturated_builtin_result env head args)
+  | _, Case (_, branches) -> (
+      match List.map (typeof_env env) branches with
+      | [] -> None
+      | Some first :: rest
+        when List.for_all (fun ty -> ty = Some first) rest ->
+          Some first
+      | _ -> None)
+  | _ -> None
+      (* Unreachable [TLocated]: [strip_outer_loc] removes every wrapper;
+         [None] stays conservative for anything unforeseen. *)
+
+(** Saturated builtin application result (see [static_arity]). *)
+and saturated_builtin_result env head args =
+  match forced_builtin_head head with
+  | Some (b, n) when n = builtin_type_vars b -> (
+      match static_arity b with
+      | Some ar when ar = List.length args ->
+          static_builtin_result b (List.map (typeof_env env) args)
+      | _ -> None)
+  | _ -> None
+
+(** Rebuild a (possibly [TLocated]-wrapped) lambda with a new body. *)
+let rec relambda f body' =
+  match f with
+  | TLocated (loc, inner) -> TLocated (loc, relambda inner body')
+  | Lambda (n, _) -> Lambda (n, body')
+  | _ -> f (* unreachable: only called on lambdas *)
+
+(** Bottom-up traversal threading the beta-redex environment of
+    [typeof_env]: entering a [Lambda] drops the bound name
+    (shadowing), while the body of a single-argument beta redex is
+    traversed with the parameter bound when the argument has a known
+    type. Physical identity is preserved when nothing changes. No
+    catch-all: the compiler enforces that new constructors are
+    handled. *)
+let rec map_with_env env try_node term =
+  let rebuilt =
+    match term with
+    | TLocated (loc, inner) ->
+        let inner' = map_with_env env try_node inner in
+        if inner' == inner then term else TLocated (loc, inner')
+    | Apply (f, x) -> (
+        let x' = map_with_env env try_node x in
+        match strip_outer_loc f with
+        | _, Lambda (Name (xn, _), body) ->
+            (* Beta redex: the body sees the parameter bound when the
+               argument has a known type. The body is traversed
+               directly — going through the [Lambda] case below would
+               drop the just-bound name. Wrappers around the lambda
+               are preserved on rebuild. *)
+            let env_body =
+              match typeof_env env x with
+              | Some t -> (xn, t) :: List.remove_assoc xn env
+              | None -> List.remove_assoc xn env
+            in
+            let body' = map_with_env env_body try_node body in
+            let f' =
+              if body' == body then f else relambda f body'
+            in
+            if f' == f && x' == x then term else Apply (f', x')
+        | _ ->
+            let f' = map_with_env env try_node f in
+            if f' == f && x' == x then term else Apply (f', x'))
+    | Lambda (n, body) ->
+        let env' =
+          match n with
+          | Name (xn, _) -> List.remove_assoc xn env
+          | DeBruijn _ -> env
+        in
+        let body' = map_with_env env' try_node body in
+        if body' == body then term else Lambda (n, body')
+    | Delay t ->
+        let t' = map_with_env env try_node t in
+        if t' == t then term else Delay t'
+    | Force t ->
+        let t' = map_with_env env try_node t in
+        if t' == t then term else Force t'
+    | Case (c, bs) ->
+        let c' = map_with_env env try_node c in
+        let bs' = List.map (map_with_env env try_node) bs in
+        if c' == c && List.for_all2 ( == ) bs' bs then term
+        else Case (c', bs')
+    | (Var _ | Constant _ | Error | Builtin _) as leaf -> leaf
+  in
+  match try_node env rebuilt with Some r -> r | None -> rebuilt
+
+(** A condition known to evaluate to a Bool: bool constants and
+    saturated Bool-returning builtin applications as before, plus
+    variables bound (through beta redexes) to known-Bool expressions.
+    Anything else (notably a variable of unknown type or an Integer)
+    must not be rewritten: case on a non-Bool scrutinee picks a branch
+    where ifThenElse fails. *)
+let is_known_bool_condition env term = typeof_env env term = Some SBool
 
 (** Try the ifThenElse -> case rewrite at one node:
     [[(force (builtin ifThenElse)) c t e]] (possibly under an outer
@@ -1084,28 +1310,25 @@ let is_known_bool_condition term =
     branch first). The outer force is kept verbatim: forcing the case
     result behaves exactly like forcing the ifThenElse result because
     both yield the same chosen-branch value. *)
-let try_ifthenelse_to_case node =
+let try_ifthenelse_to_case env node =
   let outer_loc, bare = strip_outer_loc node in
   let has_outer_force, app =
     match bare with Force t -> (true, t) | t -> (false, t)
   in
   match apply_spine app with
   | head, [ c; t; e ]
-    when is_ifthenelse_head head && is_known_bool_condition c
+    when is_ifthenelse_head head && is_known_bool_condition env c
          && is_safe_case_branch t && is_safe_case_branch e ->
       let body = Case (c, [ e; t ]) in
       let body = if has_outer_force then Force body else body in
       Some (with_outer_loc outer_loc body)
   | _ -> None
 
-(** Bottom-up: children first (so nested ifThenElses rewrite too —
-    rewriting an inner one cannot break an outer one's conditions),
-    then try this node. *)
-let rec ifthenelse_to_case term =
-  let term' = map_opt_children ifthenelse_to_case term in
-  (match try_ifthenelse_to_case term' with
-  | Some rebuilt -> rebuilt
-  | None -> term')
+(** Bottom-up with the beta-redex environment (see [map_with_env]):
+    children first (so nested ifThenElses rewrite too — rewriting an
+    inner one cannot break an outer one's conditions), then try this
+    node. *)
+let ifthenelse_to_case term = map_with_env [] try_ifthenelse_to_case term
 
 (** Head of a tailList application: exactly [(force (builtin
     tailList))] (the generated shape), looking through [TLocated]
@@ -1144,6 +1367,129 @@ let rec taillist_chain_to_droplist term =
     in
     with_outer_loc outer_loc (Apply (Force (Builtin TailList), drop))
   else map_opt_children taillist_chain_to_droplist term
+
+(** Head of a pair-projection application: exactly [(force (force
+    (builtin fstPair)))] or the [sndPair] shape (two type variables).
+    Under- or over-forced heads fail in pluc while the rewritten case
+    could succeed — so they must not be rewritten. *)
+let is_pair_proj_head proj term =
+  match forced_builtin_head term with
+  | Some (b, 2) -> b = proj
+  | _ -> false
+
+(** Try the pair-projection rewrite at one node:
+    [[(force (force (builtin fstPair))) p]] becomes
+    [(case p (lam a (lam b a)))] ([sndPair] selects [b]) when [p] is a
+    known [Pair]. Both sides evaluate [p] first and fail exactly when
+    [p] is not a pair; the case then applies its single branch to the
+    two components, skipping the whole builtin call. The scrutinee
+    keeps its wrappers and the rebuilt node keeps the outer location
+    so the source map stays consistent; the branch binders are fresh,
+    hygienic names. *)
+let try_pair_proj env node =
+  let outer_loc, _ = strip_outer_loc node in
+  match apply_spine node with
+  | head, [ p ]
+    when is_pair_proj_head FstPair head || is_pair_proj_head SndPair head
+    -> (
+      match typeof_env env p with
+      | Some (SPair _) ->
+          let select_fst = is_pair_proj_head FstPair head in
+          let a = fresh_name "pv11_pair_a"
+          and b = fresh_name "pv11_pair_b" in
+          let branch =
+            Lambda (a, Lambda (b, Var (if select_fst then a else b)))
+          in
+          Some (with_outer_loc outer_loc (Case (p, [ branch ])))
+      | _ -> None)
+  | _ -> None
+
+(** Bottom-up with the beta-redex environment (see [map_with_env]). *)
+let pair_proj_to_case term = map_with_env [] try_pair_proj term
+
+(** Head of a nullList application: exactly [(force (builtin
+    nullList))] (one type variable), looking through [TLocated]
+    wrappers. Any other force count fails in pluc while the rewritten
+    list case could succeed. *)
+let is_nulllist_head term =
+  match forced_builtin_head term with
+  | Some (b, 1) -> b = NullList
+  | _ -> false
+
+(** A [headList]/[tailList] application on the variable [xn] (exactly
+    one force — the generated shape): [Some (is_head, outer_loc)]. *)
+let head_tail_on_var xn term =
+  let outer_loc, bare = strip_outer_loc term in
+  match bare with
+  | Apply (head, arg) -> (
+      let is_head =
+        match forced_builtin_head head with
+        | Some (HeadList, 1) -> Some true
+        | Some (TailList, 1) -> Some false
+        | _ -> None
+      in
+      match is_head with
+      | None -> None
+      | Some is_head -> (
+          match strip_outer_loc arg with
+          | _, Var (Name (s, _)) when s = xn -> Some (is_head, outer_loc)
+          | _ -> None))
+  | _ -> None
+
+(** Replace every [headList xs]/[tailList xs] on the same unshadowed
+    [xs] by the cons-binder variables [h]/[t]. Stops at lambdas that
+    rebind [xs]; everything else — including under [Delay] — is a
+    value position where the calls cannot fail (the list is nonempty
+    there and UPLC values are immutable), so replacing them by the
+    already-evaluated components changes neither the verdict nor the
+    result. The fresh [h]/[t] cannot be captured; replaced nodes keep
+    their outer location. *)
+let rec subst_list_binders xn h t term =
+  match strip_outer_loc term with
+  | _, Lambda (Name (yn, _), _) when yn = xn -> term
+  | _ -> (
+      match head_tail_on_var xn term with
+      | Some (is_head, outer) ->
+          with_outer_loc outer (Var (if is_head then h else t))
+      | None -> map_opt_children (subst_list_binders xn h t) term)
+
+(** Try the nullList-test rewrite at one node: a [Bool] case on
+    [[(force (builtin nullList)) xs]] (the shape the PV11 pass produces
+    from [ifThenElse]; an outer force is preserved) with [xs] a
+    variable of known [List] type becomes a list case on [xs]. Branch 0
+    is the [False] branch — the nonempty one, since [nullList] returns
+    [False] there — and becomes [(lam h (lam t BODY))] with the
+    [headList]/[tailList] reads replaced; the empty branch stays
+    untouched. No evaluation moves: both sides evaluate [xs] first and
+    select the same branch; the replaced reads cannot fail on the
+    nonempty list. *)
+let try_nulltest_to_list env node =
+  let outer_loc, bare = strip_outer_loc node in
+  let has_outer_force, app =
+    match bare with Force t -> (true, t) | t -> (false, t)
+  in
+  match strip_outer_loc app with
+  | _, Case (null_app, [ nonempty; empty ]) -> (
+      match apply_spine null_app with
+      | head, [ var_node ] when is_nulllist_head head -> (
+          match strip_outer_loc var_node with
+          | _, Var (Name (xn, _)) -> (
+              match typeof_env env var_node with
+              | Some (SList _) ->
+                  let h = fresh_name "pv11_list_h"
+                  and t = fresh_name "pv11_list_t" in
+                  let nonempty' = subst_list_binders xn h t nonempty in
+                  let cons_branch = Lambda (h, Lambda (t, nonempty')) in
+                  let body = Case (var_node, [ cons_branch; empty ]) in
+                  let body = if has_outer_force then Force body else body in
+                  Some (with_outer_loc outer_loc body)
+              | _ -> None)
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+(** Bottom-up with the beta-redex environment (see [map_with_env]). *)
+let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
 
 (** Term size for the default-off pass timer (counts every node). *)
 let rec node_count = function
@@ -1201,6 +1547,8 @@ let optimize_at_level level term =
          before CSE + share_forced_builtins (builtins still inline). *)
       |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
       |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
+      |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_proj_to_case)
+      |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
       |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
       |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
       |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)

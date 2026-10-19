@@ -194,6 +194,14 @@
  (modules test_pluc_case_pair_list)
  (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
 
+; PV11b: optimizer pair/list rewrites and the extended ifThenElse
+; guard — rewrite occurrence, no-rewrite guards, equal verdicts
+; through pluc and the reference evaluator, O3 end to end.
+(test
+ (name reg_PV11b_rewrites)
+ (modules reg_PV11b_rewrites)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith unix ounit2))
+
 ; S-C gap01: value-level tests for the additive substrate combinators
 ; (leaf_term / bound_int_at_least / bound_int_greater_than /
 ; bounded_authorized_signer_count_at_least_bound{,_in_context}).

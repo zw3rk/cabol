@@ -61,11 +61,42 @@ val ifthenelse_to_case : Uplc_ast.term -> Uplc_ast.term
 (** PV11 O3-only: [(force (builtin ifThenElse)) c t e] (possibly under
     an outer force) becomes [(case c e t)] when the branches are values
     whose evaluation cannot fail or diverge and [c] is known to
-    evaluate to a Bool. *)
+    evaluate to a Bool — a bool constant, a saturated Bool-returning
+    builtin application, or (PV11b) a variable bound through beta
+    redexes to such an expression. *)
 
 val taillist_chain_to_droplist : Uplc_ast.term -> Uplc_ast.term
 (** PV11 O3-only: k >= 3 directly nested tailList applications become
     one dropList plus the failure-preserving final tailList. *)
+
+type static_ty =
+  | SBool
+  | SInt
+  | SBS
+  | SStr
+  | SUnit
+  | SData
+  | SPair of static_ty * static_ty
+  | SList of static_ty option
+(** PV11b conservative scoped static types: [SList None] is a list of
+    unknown element type. *)
+
+val typeof_env : (string * static_ty) list -> Uplc_ast.term -> static_ty option
+(** PV11b scoped static type judgement: [None] is unknown and never
+    rewritten. The environment maps variable name strings to types
+    and comes only from single-argument beta redexes with arguments
+    of known type. *)
+
+val pair_proj_to_case : Uplc_ast.term -> Uplc_ast.term
+(** PV11b O3-only: [(force (force (builtin fstPair))) p] becomes
+    [(case p (lam a (lam b a)))] ([sndPair] selects [b]) when [p] is a
+    known [Pair]. *)
+
+val nulltest_to_list_case : Uplc_ast.term -> Uplc_ast.term
+(** PV11b O3-only: a Bool case on [(force (builtin nullList)) xs] with
+    [xs] a variable of known [List] type becomes a list case on [xs];
+    the nonempty branch binds head and tail with [headList]/[tailList]
+    reads on [xs] replaced. *)
 
 val optimize_at_level :
   Cabol_common.Optimization_level.t ->
