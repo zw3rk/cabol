@@ -455,6 +455,115 @@ class WalkReconstructionTest(unittest.TestCase):
         self.assertEqual(analysis["walks"][0]["tails"], 1)
         self.assertEqual(analysis["repeat_walk_cpu"], 0)
 
+    def test_equal_value_rewalk_of_fresh_copy(self) -> None:
+        # (a) Two fresh copies of one two-element list, each walked
+        # fully: every nonempty operation of the second walk re-walks
+        # an equal value on a different spine, so it lands in the new
+        # category with exact walk-builtin costs, while the exact
+        # identity totals stay zero.
+        calls = [
+            wcall("nullList", "w", spine=10, tail=11, oid=1, h="hA"),
+            wcall("tailList", "w", spine=10, tail=11, oid=1, h="hA"),
+            wcall("nullList", "w", spine=11, tail=8, oid=2, h="hB"),
+            wcall("tailList", "w", spine=11, tail=8, oid=2, h="hB"),
+            wcall("nullList", "w", spine=8, tail=None, oid=3, h="hT"),
+            wcall("nullList", "v", spine=20, tail=21, oid=4, h="hA"),
+            wcall("tailList", "v", spine=20, tail=21, oid=4, h="hA"),
+            wcall("nullList", "v", spine=21, tail=8, oid=5, h="hB"),
+            wcall("tailList", "v", spine=21, tail=8, oid=5, h="hB"),
+            wcall("nullList", "v", spine=8, tail=None, oid=6, h="hT"),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["n_walks"], 2)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+        self.assertEqual(analysis["repeat_walk_mem"], 0)
+        self.assertEqual(analysis["repeat_calls"], [])
+        self.assertEqual(
+            [c["index"] for c in analysis["equal_value_calls"]],
+            [5, 6, 7, 8],
+        )
+        self.assertEqual(
+            analysis["equal_value_walk_cpu"], 2 * 74433 + 2 * 81663
+        )
+        self.assertEqual(analysis["equal_value_walk_mem"], 4 * 32)
+        self.assertEqual(
+            analysis["value_reuse_bound_cpu"],
+            analysis["equal_value_walk_cpu"],
+        )
+        self.assertEqual(
+            analysis["value_reuse_bound_mem"],
+            analysis["equal_value_walk_mem"],
+        )
+
+    def test_same_spine_rewalk_stays_exact_only(self) -> None:
+        # (b) The same spine walked twice is an exact identity repeat
+        # and is not double-counted in the new category, even though
+        # the (op class, hash) pairs match.
+        calls = [
+            wcall("nullList", "s", spine=7, tail=5, oid=1, h="hA"),
+            wcall("tailList", "s", spine=7, tail=5, oid=1, h="hA"),
+            wcall("nullList", "t", spine=7, tail=5, oid=3, h="hA"),
+            wcall("tailList", "t", spine=7, tail=5, oid=3, h="hA"),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["repeat_walk_cpu"], 74433 + 81663)
+        self.assertEqual(
+            [c["index"] for c in analysis["repeat_calls"]], [2, 3]
+        )
+        self.assertEqual(analysis["equal_value_walk_cpu"], 0)
+        self.assertEqual(analysis["equal_value_walk_mem"], 0)
+        self.assertEqual(analysis["equal_value_calls"], [])
+        self.assertEqual(
+            analysis["value_reuse_bound_cpu"],
+            analysis["repeat_walk_cpu"],
+        )
+
+    def test_terminal_operations_never_count_as_equal_value(self) -> None:
+        # (c) The terminal empty spine has one shared hash across all
+        # empty lists: terminal operations never enter the new
+        # category, even with equal hashes and different wrappers.
+        calls = [
+            wcall("nullList", "a", spine=8, tail=None, oid=1, h="hT"),
+            wcall("nullList", "b", spine=8, tail=None, oid=2, h="hT"),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+        self.assertEqual(analysis["equal_value_walk_cpu"], 0)
+        self.assertEqual(analysis["equal_value_calls"], [])
+        self.assertEqual(
+            [t["status"] for t in analysis["terminal_context"]],
+            ["first-visit", "first-visit"],
+        )
+
+    def test_independently_built_equal_lists_count(self) -> None:
+        # (d) Documented value-level behaviour: two independently
+        # built equal lists (distinct spines, equal hashes) count as
+        # an equal value re-read.
+        calls = [
+            wcall("tailList", "a", spine=10, tail=11, oid=1, h="hA"),
+            wcall("tailList", "b", spine=20, tail=21, oid=2, h="hA"),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+        self.assertEqual(analysis["repeat_calls"], [])
+        self.assertEqual(
+            [c["index"] for c in analysis["equal_value_calls"]], [1]
+        )
+        self.assertEqual(analysis["equal_value_walk_cpu"], 81663)
+        self.assertEqual(analysis["equal_value_walk_mem"], 32)
+
+    def test_unequal_lists_do_not_count(self) -> None:
+        # (e) Different structural hashes: no equal-value re-walk.
+        calls = [
+            wcall("tailList", "a", spine=10, tail=11, oid=1, h="hA"),
+            wcall("tailList", "b", spine=20, tail=21, oid=2, h="hB"),
+            wcall("nullList", "b", spine=20, tail=21, oid=2, h="hB"),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["repeat_walk_cpu"], 0)
+        self.assertEqual(analysis["equal_value_walk_cpu"], 0)
+        self.assertEqual(analysis["equal_value_calls"], [])
+
 
 # Hand-built probe programs from the round-1 review dossier, embedded
 # so the regressions run without the review scratch directory. Each

@@ -12,7 +12,20 @@ list ``spine``/``tail`` numbers) and reconstructs:
   exactly (walk builtins only);
 - repeated decodes: ``unConstrData`` calls on the same Data object
   beyond the first, plus ``fstPair``/``sndPair`` re-projections of
-  same-valued pairs beyond the first call per (builtin, pair-hash).
+  same-valued pairs beyond the first call per (builtin, pair-hash);
+- equal-value re-walks: a walk operation (same op classes) on a
+  NONEMPTY spine whose (op class, list structural hash) already ran
+  on a DIFFERENT spine earlier in the trace, and which is not
+  already an exact identity repeat. Costed exactly with the same
+  walk-builtin cost model, kept separate from the exact-repeat
+  totals.
+
+The equal-value category is value-level, not identity: independently
+built equal lists match (an equal value re-read), and the terminal
+empty list's one shared hash never counts (terminal operations are
+excluded). It is an upper bound on what sharing one decode can
+remove, since equal values reached through genuinely separate reads
+need not share one decode.
 
 Op classes: ``empty`` (``nullList``/``chooseList``), ``head``
 (``headList``), ``tail`` (``tailList``). A ``nullList`` followed by a
@@ -159,6 +172,17 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
     # provenance (whether a fresh-wrapper terminal was reached over
     # already explored chain ground).
     seen_spines: set[int] = set()
+    # (op-class, list structural hash) -> nonempty spine ids executed
+    # so far, in trace order. A later walk operation with an already
+    # seen (op class, hash) on a different spine re-walks an equal
+    # value: value-level, not identity (independently built equal
+    # lists share hashes with distinct spines). Terminal operations
+    # never enter this map: the terminal empty list has one shared
+    # hash across every empty list.
+    seen_value: dict[tuple[str, str], set[int]] = {}
+    # Nonempty walk-op indexes that re-walk an equal value on a
+    # different spine without being an exact identity repeat.
+    equal_value_indices: set[int] = set()
 
     def close_walk() -> None:
         nonlocal cur
@@ -266,9 +290,16 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
             if wid is not None:
                 cur["local_empty_wrap"].add(wid)
         else:
+            hval = (call.get("ident") or [{}])[0].get("hash")
             if (cls, sid) in cur["local"] or (cls, sid) in seen_op:
                 indexed_repeat.add(index)
+            elif hval is not None and any(
+                s != sid for s in seen_value.get((cls, hval), ())
+            ):
+                equal_value_indices.add(index)
             cur["local"].add((cls, sid))
+            if hval is not None:
+                seen_value.setdefault((cls, hval), set()).add(sid)
     close_walk()
 
     for walk in walks:
@@ -334,6 +365,31 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
                 "name": call["name"],
                 "scope": (call.get("scope") or ["<top>"])[0],
                 "kind": "walk-repeat",
+                "spine": spine["id"] if spine else None,
+                "cpu": cpu,
+                "mem": mem,
+            }
+        )
+
+    # Equal-value re-walk cost: walk builtins only, same cost model
+    # as exact repeats. Disjoint from indexed_repeat by construction
+    # (exact repeats take the first branch above and never enter
+    # equal_value_indices), so exact totals are unchanged.
+    equal_value_walk_cpu = 0
+    equal_value_walk_mem = 0
+    equal_value_calls: list[dict] = []
+    for index in sorted(equal_value_indices):
+        call = calls[index]
+        cpu, mem = call_cost(model, call)
+        equal_value_walk_cpu += cpu
+        equal_value_walk_mem += mem
+        spine = spine_of(call)
+        equal_value_calls.append(
+            {
+                "index": index,
+                "name": call["name"],
+                "scope": (call.get("scope") or ["<top>"])[0],
+                "kind": "equal-value-walk",
                 "spine": spine["id"] if spine else None,
                 "cpu": cpu,
                 "mem": mem,
@@ -527,6 +583,23 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
             }
         )
 
+    # Value-level reuse bound: exact repeated walks plus repeated
+    # decodes and re-projections plus equal-value re-walks. An upper
+    # bound on what sharing one decode can remove, not an identity
+    # measurement.
+    value_reuse_bound_cpu = (
+        repeat_walk_cpu
+        + decode_repeat_cpu
+        + reproject_cpu
+        + equal_value_walk_cpu
+    )
+    value_reuse_bound_mem = (
+        repeat_walk_mem
+        + decode_repeat_mem
+        + reproject_mem
+        + equal_value_walk_mem
+    )
+
     return {
         "outcome": trace.get("outcome"),
         "n_walks": len(walks),
@@ -535,6 +608,11 @@ def analyze_trace(trace: dict, model, uplc_map: dict | None = None) -> dict:
         "lists": lists,
         "repeat_walk_cpu": repeat_walk_cpu,
         "repeat_walk_mem": repeat_walk_mem,
+        "equal_value_walk_cpu": equal_value_walk_cpu,
+        "equal_value_walk_mem": equal_value_walk_mem,
+        "equal_value_calls": equal_value_calls,
+        "value_reuse_bound_cpu": value_reuse_bound_cpu,
+        "value_reuse_bound_mem": value_reuse_bound_mem,
         "repeat_scope_step_cpu": repeat_scope_step_cpu,
         "repeat_scope_step_mem": repeat_scope_step_mem,
         "repeat_calls": repeat_calls,
@@ -573,7 +651,8 @@ def render_table(analysis: dict) -> str:
     lines.append(
         "outcome=%s walks=%d lists=%d repeat_walk cpu=%d mem=%d "
         "(context: terminal=%d ambiguous=%d branch=%d scope-fa=%d) "
-        "decode_repeat cpu=%d mem=%d reproject cpu=%d mem=%d"
+        "decode_repeat cpu=%d mem=%d reproject cpu=%d mem=%d "
+        "equal_value cpu=%d mem=%d value_bound cpu=%d mem=%d"
         % (
             analysis["outcome"],
             analysis["n_walks"],
@@ -591,6 +670,10 @@ def render_table(analysis: dict) -> str:
             analysis["decode_repeat_mem"],
             analysis["reproject_cpu"],
             analysis["reproject_mem"],
+            analysis["equal_value_walk_cpu"],
+            analysis["equal_value_walk_mem"],
+            analysis["value_reuse_bound_cpu"],
+            analysis["value_reuse_bound_mem"],
         )
     )
     lines.append("repeated lists (walks, max tail depth, scope, region):")
@@ -624,6 +707,14 @@ def render_table(analysis: dict) -> str:
                 dec["region"],
             )
         )
+    lines.append(
+        "value-level reuse bound (exact repeats + repeated decodes + "
+        "equal-value re-walks): cpu=%d mem=%d"
+        % (
+            analysis["value_reuse_bound_cpu"],
+            analysis["value_reuse_bound_mem"],
+        )
+    )
     return "\n".join(lines)
 
 
