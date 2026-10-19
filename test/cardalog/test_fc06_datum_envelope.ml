@@ -230,17 +230,18 @@ let test_shared_nothing_prefix _ =
              "f1/envelope keeps one Nothing test on the shared tag: found %d"
              (List.length found))
   in
-  (* The TxInfo tag check keeps the inline fstPair form: [(builtin
-     equalsInteger) [f_fstPair_NNN <txinfo pair var>] (con integer 0)] where
-     the pair var is the decoder's txinfo_pair binder at the dispatch
-     projection site. Later arm-local context re-walks use different sites,
-     so the site filter admits exactly the shared decode. *)
+  (* The TxInfo tag check keeps the single-site form, now an O3 pair
+     case (PV11b): [(builtin equalsInteger) (case <txinfo pair var>
+     (lam pv11_pair_a_NNN ...)) (con integer 0)] where the pair var is
+     the decoder's txinfo_pair binder at the dispatch projection site.
+     Later arm-local context re-walks use different sites, so the site
+     filter admits exactly the shared decode. *)
   let txinfo_pair =
     "_" ^ encode_token "fc06_dispatch_projection" ^ "_"
     ^ encode_token "txinfo_pair" ^ "_0_"
   in
-  let txinfo_head = "[(builtin equalsInteger) [f_fstPair_" in
-  let txinfo_tail = " (con integer 0)]" in
+  let txinfo_head = "[(builtin equalsInteger) (case " in
+  let txinfo_branch = " (lam pv11_pair_a_" in
   let rec txinfo_go i acc =
     let h = String.length txinfo_head in
     if i + h > String.length uplc then List.rev acc
@@ -249,17 +250,17 @@ let test_shared_nothing_prefix _ =
         String.sub uplc (i + h) (String.length uplc - i - h)
       in
       let var_end =
-        try String.index rest ']' with Not_found -> -1
+        try String.index rest ' ' with Not_found -> -1
       in
       let acc =
         if var_end < 0 then acc
         else
           let var = String.sub rest 0 var_end in
-          let after = var_end + 1 in
+          let after = var_end in
           if contains var txinfo_pair
-             && after + String.length txinfo_tail <= String.length rest
-             && String.sub rest after (String.length txinfo_tail)
-                = txinfo_tail then
+             && after + String.length txinfo_branch <= String.length rest
+             && String.sub rest after (String.length txinfo_branch)
+                = txinfo_branch then
             (i, var) :: acc
           else acc
       in
