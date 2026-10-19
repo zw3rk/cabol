@@ -171,6 +171,14 @@
  (modules reg_D4_tails_to_guard residual_sc_fragment_testable)
  (libraries cabol.backend cabol.cps cabol.common ounit2))
 
+; PV11 round 2: safety guards of the O3-only ifThenElse->case and
+; tailList-chain->dropList rewrites (failing branch, unknown/non-Bool
+; condition, short/long tailList chains).
+(test
+ (name reg_PV11_rewrite_guards)
+ (modules reg_PV11_rewrite_guards)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith ounit2))
+
 ; S-C gap01: value-level tests for the additive substrate combinators
 ; (leaf_term / bound_int_at_least / bound_int_greater_than /
 ; bounded_authorized_signer_count_at_least_bound{,_in_context}).
