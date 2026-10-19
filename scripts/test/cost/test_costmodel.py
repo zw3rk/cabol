@@ -20,9 +20,11 @@ from cost.costmodel import (  # noqa: E402
     CostModel,
     CostModelError,
     apply_formula,
+    builtin_sizes,
     bytestring_words,
     data_size,
     int_words,
+    step_cost,
     string_units,
 )
 from cost.contexts import Bytes, Constr, Integer, List, Map  # noqa: E402
@@ -236,6 +238,71 @@ class ObservedVectorTest(unittest.TestCase):
     def test_choose_unit_is_strict(self) -> None:
         steps = {"cekApply": 2, "cekBuiltin": 1, "cekForce": 1, "cekConst": 2}
         self.check(steps, [("chooseUnit", 0, 0, 0)], 157562, 704)
+
+
+class PV11VectorTest(unittest.TestCase):
+    """PV11 (protocol version 11): UPLC 1.1.0 ``case`` and ``dropList``.
+
+    Every expectation below was observed from the fixed evaluator
+    (``pluc --costs-stdout``, version 0.2.0) on the program named in
+    the test. ``case`` enters only the chosen branch (the unchosen
+    branch costs zero); ``dropList`` on a short list returns [] and
+    never fails.
+    """
+
+    def check(self, steps, calls, cpu, mem):
+        self.assertEqual(total(CostModel(), steps, calls), (cpu, mem))
+
+    def test_case_bool_true(self) -> None:
+        # (program 1.1.0 (case (con bool True) (con integer 10) (con integer 20)))
+        self.check({"cekCase": 1, "cekConst": 2}, [], 48100, 400)
+
+    def test_case_bool_false(self) -> None:
+        # (program 1.1.0 (case (con bool False) (con integer 10) (con integer 20)))
+        self.check({"cekCase": 1, "cekConst": 2}, [], 48100, 400)
+
+    def test_case_delay_branch(self) -> None:
+        # (program 1.1.0
+        #   (force (case (con bool False)
+        #     (delay (con integer 10)) (delay (con integer 20)))))
+        steps = {
+            "cekForce": 1,
+            "cekCase": 1,
+            "cekConst": 2,
+            "cekDelay": 1,
+        }
+        self.check(steps, [], 80100, 600)
+
+    def test_case_step_maps_to_cek_case(self) -> None:
+        self.assertEqual(step_cost(CostModel(), "case"), (16000, 100))
+
+    def test_drop_list(self) -> None:
+        # [(force (builtin dropList)) (con integer N)
+        #   (con (list integer) [1,2,3,4])]
+        steps = {
+            "cekApply": 2,
+            "cekBuiltin": 1,
+            "cekForce": 1,
+            "cekConst": 2,
+        }
+        self.check(steps, [("dropList", 2, 0, 0)], 216725, 704)
+        self.check(steps, [("dropList", 9, 0, 0)], 230424, 704)
+        self.check(steps, [("dropList", 0, 0, 0)], 212811, 704)
+
+    def test_drop_list_sizes_use_integer_value(self) -> None:
+        # The CPU model scales with the count VALUE, not its limb count.
+        self.assertEqual(
+            builtin_sizes("dropList", [{"int": "2"}, None]), (2, 0, 0)
+        )
+        # Negative counts drop nothing and cost by magnitude (n = -1
+        # totals exactly like n = 1 on pluc).
+        self.assertEqual(
+            builtin_sizes("dropList", [{"int": "-3"}, None]), (3, 0, 0)
+        )
+        self.assertEqual(
+            builtin_sizes("dropList", [{"int": "1000000000000"}, None]),
+            (1000000000000, 0, 0),
+        )
 
 
 if __name__ == "__main__":
