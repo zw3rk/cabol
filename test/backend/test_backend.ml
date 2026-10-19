@@ -598,21 +598,95 @@ let test_eval_case_bool _ =
         (Printf.sprintf "case true error 7 → 7; got %s"
            (Eval_reference.string_of_outcome other))
 
-(** PV11: case on a non-Bool scrutinee fails explicitly — never a
-    silent branch pick. *)
-let test_eval_case_non_bool_fails _ =
+(** PV11b: non-Bool case follows pluc ("casing constants", probed in
+    test_pluc_case_pair_list.ml) — Integer selects by bounds-checked
+    index, Unit takes its single branch, Pair applies its single
+    branch to both components, List applies its first branch to head
+    and tail (empty takes the second as-is, failing with one branch),
+    and anything else fails. This replaces the Bool-only-era test
+    that required [case] on an integer to fail; pluc takes branch 0
+    there. *)
+let test_eval_case_non_bool _ =
   let open Cabol_uplc.Uplc_ast in
-  let term =
-    Case
-      ( Constant (Integer Z.zero),
-        [ Constant (Integer Z.one); Constant (Integer (Z.of_int 2)) ] )
+  let run term = Eval_reference.run (mk_program term) in
+  let expect_int label term expected =
+    match run term with
+    | Eval_reference.Success (Eval_reference.VConst (Integer z))
+      when Z.equal z (Z.of_int expected) ->
+        ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s; got %s" label
+             (Eval_reference.string_of_outcome other))
   in
-  match Eval_reference.run (mk_program term) with
-  | Eval_reference.Failure _ -> ()
-  | other ->
-      assert_failure
-        (Printf.sprintf "case on integer → Failure; got %s"
-           (Eval_reference.string_of_outcome other))
+  let expect_failure label term =
+    match run term with
+    | Eval_reference.Failure _ -> ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s: expected Failure; got %s" label
+             (Eval_reference.string_of_outcome other))
+  in
+  let int n = Constant (Integer (Z.of_int n)) in
+  let lam2 n1 n2 body =
+    Lambda (Name (n1, 0), Lambda (Name (n2, 0), body))
+  in
+  let var s = Var (Name (s, 0)) in
+  let pair m n =
+    Constant
+      (Pair (TyInteger, TyInteger, Integer (Z.of_int m), Integer (Z.of_int n)))
+  in
+  let ints ns =
+    Constant (List (TyInteger, List.map (fun i -> Integer (Z.of_int i)) ns))
+  in
+  (* Integer: bounds-checked index, taken as-is. *)
+  expect_int "case 0 [1;2] → 1" (Case (int 0, [ int 1; int 2 ])) 1;
+  expect_int "case 1 [10;20] → 20" (Case (int 1, [ int 10; int 20 ])) 20;
+  expect_failure "case 1 [10] fails" (Case (int 1, [ int 10 ]));
+  expect_failure "case 2 [10;20] fails" (Case (int 2, [ int 10; int 20 ]));
+  expect_failure "case -1 [10] fails"
+    (Case (Constant (Integer Z.minus_one), [ int 10 ]));
+  (* Unit: exactly one branch, taken as-is. *)
+  expect_int "case unit [10] → 10" (Case (Constant Unit, [ int 10 ])) 10;
+  expect_failure "case unit [] fails" (Case (Constant Unit, []));
+  expect_failure "case unit [10;20] fails"
+    (Case (Constant Unit, [ int 10; int 20 ]));
+  (* Pair: exactly one branch, applied to (fst, snd). *)
+  expect_int "case (3,4) [fst] → 3"
+    (Case (pair 3 4, [ lam2 "a" "b" (var "a") ]))
+    3;
+  expect_int "case (3,4) [snd] → 4"
+    (Case (pair 3 4, [ lam2 "a" "b" (var "b") ]))
+    4;
+  expect_failure "case (3,4) [] fails" (Case (pair 3 4, []));
+  expect_failure "case (3,4) with 2 branches fails"
+    (Case (pair 3 4, [ lam2 "a" "b" (var "a"); int 99 ]));
+  expect_failure "case (3,4) with a constant branch fails"
+    (Case (pair 3 4, [ int 99 ]));
+  (* List: cons applied to (head, tail); empty takes branch 1 as-is. *)
+  expect_int "case [1;2;3] [head] → 1"
+    (Case (ints [ 1; 2; 3 ], [ lam2 "h" "t" (var "h") ]))
+    1;
+  expect_int "case [] [cons;99] → 99"
+    (Case (ints [], [ lam2 "h" "t" (var "h"); int 99 ]))
+    99;
+  expect_failure "case [] [cons] fails"
+    (Case (ints [], [ lam2 "h" "t" (var "h") ]));
+  expect_failure "case [1] with 3 branches fails"
+    (Case (ints [ 1 ], [ lam2 "h" "t" (var "h"); int 99; int 100 ]));
+  (* Anything else fails, whatever the branch count. *)
+  expect_failure "case string fails"
+    (Case (Constant (String "s"), [ lam2 "a" "b" (var "a") ]));
+  expect_failure "case bytestring fails"
+    (Case (Constant (ByteString (Bytes.of_string "ab")), [ int 10 ]));
+  expect_failure "case data fails"
+    (Case (Constant (Data (I Z.zero)), [ int 10; int 20 ]));
+  expect_failure "case on a closure fails"
+    (Case (lam2 "x" "y" (var "x"), [ int 10 ]));
+  expect_failure "case on a delay fails"
+    (Case (Delay (int 10), [ int 10 ]));
+  expect_failure "case on a builtin fails"
+    (Case (Builtin AddInteger, [ int 10 ]))
 
 (** PV11 F2: Bool case cardinality follows pluc — [False] takes
     branch 0 with 1 or 2 branches, [True] takes branch 1 with exactly
@@ -1744,7 +1818,13 @@ let test_w11_cost_envelope _ =
      Strict Bool closure check (kind, empty fields, tag 0 or 1) on the
      shared lower walk: measured 15,990. The cap is that measured value.
      The growth comes from the strict Bool closure check. *)
-  let cap_vesting_claim = 15_990 in
+  (* PV11b re-pin (2026-10-19): the O3 pair-case rewrite replaces
+     [fstPair]/[sndPair] builtin calls on known pairs with one-branch
+     cases, whose branch lambdas render larger than the applications
+     they replace (measured 16,477). The cap is that measured value.
+     The growth is the honest size side of the CPU trade (accepting
+     CPU -11.5% campaign-wide); verdicts and costs are preserved. *)
+  let cap_vesting_claim = 16_477 in
   let cap_vesting_refund = 3_000 in
   (* Global binder uniques are now retained in textual UPLC. This changes
      rendered character count only; measured 6,416, cap = +10%. *)
@@ -1760,7 +1840,10 @@ let test_w11_cost_envelope _ =
      Strict Bool closure check on the shared lower walk: measured 54,482.
      The cap is that measured value. The growth comes from the strict
      Bool closure check. *)
-  let cap_vault_s3_claim = 54_482 in
+  (* PV11b re-pin (2026-10-19): same pair-case size trade as
+     vesting-claim above (measured 60,521). The cap is that measured
+     value. *)
+  let cap_vault_s3_claim = 60_521 in
   let measure name cap (out : Compile.compile_outcome) =
     match out.artifacts with
     | None -> assert_failure (name ^ ": expected compile artifacts")
@@ -2691,7 +2774,7 @@ let suite =
         "eval: PV11 case on Bool" >:: test_eval_case_bool;
         "eval: PV11 case Bool branch-count arity (F2)" >:: test_eval_case_bool_arity;
         "eval: PV11 cost trace Bool case arity (F2)" >:: test_eval_cost_case_bool_arity;
-        "eval: PV11 case on non-Bool fails" >:: test_eval_case_non_bool_fails;
+        "eval: PV11b case on non-Bool follows pluc" >:: test_eval_case_non_bool;
         "eval: PV11 dropList" >:: test_eval_drop_list;
         "eval: PV11 cost trace case+dropList" >:: test_eval_cost_trace_case_drop_list;
          "eval: list null/head/tail/cons (S3)"
