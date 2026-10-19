@@ -3501,9 +3501,13 @@ class BudgetDeadlineTest(unittest.TestCase):
                 started.append(entered)
             git_patch.start()
             try:
+                # 60 s of budget: below every standalone timeout (120/300/
+                # 600 s), so the cap is still observable, and wide enough
+                # that a loaded host cannot exhaust it (a 3 s budget made
+                # the keep decision a race under the batch gates).
                 row = loop.run_one(
                     args, baseline, harness.hypothesis("git-budget"),
-                    work, [], time.monotonic() + 3,
+                    work, [], time.monotonic() + 60,
                 )
             finally:
                 git_patch.stop()
@@ -3512,7 +3516,8 @@ class BudgetDeadlineTest(unittest.TestCase):
             self.assertTrue(timeouts, "no git operations were observed")
             # Every Git operation received the remaining budget, not the
             # 120/300/600-second standalone timeouts.
-            self.assertLessEqual(max(timeouts), 3)
+            self.assertLessEqual(max(timeouts), 60)
+            self.assertLess(max(timeouts), 120)
             self.assertEqual(row["decision"], "keep")
 
     def test_build_uses_the_capped_timeout(self) -> None:
