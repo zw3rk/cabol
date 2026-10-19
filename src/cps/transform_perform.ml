@@ -2217,6 +2217,34 @@ let resolve_function_markers ~ctx ~funcs ~top_hole term =
   let rewrap locs t =
     List.fold_right (fun loc acc -> TLocated (loc, acc)) locs t
   in
+  (* [hole_used t]: true iff resolving [t] with a hole embeds that hole
+      in the result, so the hole executes exactly when [t] does. A bare
+      selected marker becomes a call around the hole; a sequence tail
+      carries the hole rightward; both conditional branches must carry
+      it (either may run); halts and errors abandon the sibling
+      anyway. Everything else is conservative: loops and continuations
+      may run the hole zero or several times, and values drop it.
+
+      When [hole_used e] holds, the [TLet] sibling below is not a
+      fall-through — it would execute the already-embedded hole a
+      second time, in the outer scope with stale bindings, and its
+      value would win. The sibling is then dropped and the resolved
+      [e] (which already evaluates the hole once, with fresh
+      bindings) is the whole term. Otherwise the sibling is kept
+      exactly as today. *)
+  let rec hole_used t =
+    match t with
+    | TVar v -> (
+        match perform_marker_name v with
+        | Some name -> (
+            match find name with Some _ -> true | None -> false)
+        | None -> false)
+    | TLocated (_, t) -> hole_used t
+    | TLet (_, _, body) -> hole_used body
+    | TIf (_, th, el) -> hole_used th && hole_used el
+    | THalt _ | TError _ -> true
+    | _ -> false
+  in
   let rec res_tail t hole site =
     match t with
     | TLocated (loc, t) -> TLocated (loc, res_tail t hole (Some loc))
@@ -2243,6 +2271,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole term =
             | None -> TLet (x, res_nohole site e, body'))
         | None ->
             if uses_var x body' then TLet (x, res_nohole site e, body')
+            else if hole_used e then res_tail e (Some body') site
             else TLet (x, res_tail e (Some body') site, body'))
     | TVar v -> (
         match marker_func v with
