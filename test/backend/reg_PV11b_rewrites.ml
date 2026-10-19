@@ -1026,6 +1026,123 @@ let test_case_third_lambda_list_shadow _ =
   assert_failure_survives ~label:"third-lambda list shadow"
     ~needle:"Expected list constant" list_shadow_term rw
 
+(* CSE scope under nested duplicates (gate r23: test_call_cps 136-138
+   failed O3 with "[BE-UPLC-STRUCT] [post-opt] Free variable (compiler
+   bug): cse_1_6961"). Root cause in [Cabol_uplc.Cse.apply_cse], latent
+   at the base and triggered by the pv11list shapes: candidates are
+   keyed by DeBruijn-canonicalized forms whose indices are relative to
+   each candidate's own root, so subsumption misses containment
+   whenever the inner candidate sits under extra binders inside the
+   outer one (the canonical indices shift). Both nested candidates are
+   kept, the outer definition is expanded with [Var inner] inside, and
+   map-order wrapping can place the outer binding OUTSIDE the inner's.
+   Fixed by nesting the shared lets dependency-first
+   ([Cse.order_nested]); these tests pin the scope invariant, the
+   production-shaped trigger through full O3, and the spine guard that
+   keeps possibly-failing branch expressions from being hoisted into
+   eager position (which would turn an accept into a failure).
+   Fixture names use explicit uniques so the tests are deterministic. *)
+
+module Cse = Cabol_uplc.Cse
+
+let test_cse_nested_scope _ =
+  (* Minimized trigger: outer closures A1/A2 (alpha-equivalent, each
+     binding [x]) each contain the closure B (binding [k]); the extra
+     binder depth shifts B's canonical indices inside A, subsumption
+     misses, and both are shared. The [Force]/[Delay] in B makes A
+     sort first, which stranded [Var inner] outside its binder before
+     the fix. Both sides fail identically (an [AddInteger] on a
+     closure); what matters is the output stays closed. *)
+  let c0 = add_int (int 1) (int 2) in
+  let f1 = lamn "k" 11 (U.Force (U.Delay (add_int (varn "k" 11) c0))) in
+  let f2 = lamn "k" 12 (U.Force (U.Delay (add_int (varn "k" 12) c0))) in
+  let a1 = lamn "x" 21 (add_int (app f1 (varn "x" 21)) c0) in
+  let a2 = lamn "x" 22 (add_int (app f2 (varn "x" 22)) c0) in
+  let term = app a1 a2 in
+  let out = Cse.apply_cse term in
+  assert_bool "nested CSE output is closed"
+    (Cse.NameSet.is_empty (Cse.free_vars out));
+  assert_same_value ~label:"nested CSE scope" term out;
+  assert_fails ~label:"nested CSE scope: before" term;
+  assert_fails ~label:"nested CSE scope: after" out;
+  if pluc_on_path () then assert_no_flip ~label:"nested CSE scope" term out []
+  else skip_if true "pluc not on PATH"
+
+let test_cse_nested_scope_o3_case _ =
+  (* Production-shaped trigger through full O3: two alpha-equivalent
+     list-case branches (binding [h]/[t]) share the closure F (binding
+     [k]); the branch binders shift F's canonical indices, subsumption
+     misses, and both are shared. The scrutinees differ so only the
+     branches (not the whole cases) are candidates; the branch bodies
+     differ only in free-variable uniques, so they are not candidates
+     either. Branch bodies are delays, as the CPS lowering produces,
+     so the outer [Force] typechecks. The program evaluates to [False]
+     before and after. *)
+  let eq_data t = app (app (U.Builtin U.EqualsData) t) t in
+  let f1 = lamn "k" 11 (eq_data (varn "k" 11)) in
+  let f2 = lamn "k" 12 (eq_data (varn "k" 12)) in
+  (* A weighty [Data] argument (a [ConstrData] cell over the head):
+     duplicating it costs more than the let-binding overhead, so the
+     O3 fixpoint's beta reduction keeps the closure application as a
+     value for CSE to share. A small argument would be inlined before
+     CSE ever runs; applying F twice to the same argument would make
+     the enclosing application itself a candidate and subsume F. *)
+  let data_arg h =
+    app
+      (app (U.Builtin U.ConstrData) (int 0))
+      (cons h nil_data)
+  in
+  let use_once f h =
+    ite
+      (app f (data_arg h))
+      (U.Constant (U.Bool true))
+      (U.Constant (U.Bool false))
+  in
+  let branch1 =
+    lamn "h" 21
+      (lamn "t" 22 (U.Delay (use_once f1 (varn "h" 21))))
+  in
+  let branch2 =
+    lamn "h" 23
+      (lamn "t" 24 (U.Delay (use_once f2 (varn "h" 23))))
+  in
+  let false_branch = U.Delay (U.Constant (U.Bool false)) in
+  let case1 = U.Force (U.Case (nil_data, [ branch1; false_branch ])) in
+  let case2 =
+    U.Force (U.Case (cons (idata 9) nil_data, [ branch2; false_branch ]))
+  in
+  let term = ite case1 case2 (U.Constant (U.Bool false)) in
+  let out =
+    let open Cabol_common.Optimization_level in
+    Opt.optimize_at_level O3 term
+  in
+  assert_bool "O3 nested-case output is closed"
+    (Cse.NameSet.is_empty (Cse.free_vars out));
+  assert_same_value ~label:"O3 nested case scope" term out;
+  if pluc_on_path () then assert_no_flop ~label:"O3 nested case scope" term out []
+  else skip_if true "pluc not on PATH"
+
+let test_cse_branch_failure_stays _ =
+  (* A possibly-failing expression ([1/0]) duplicated inside a case
+     branch that never runs must never be hoisted into eager position:
+     it is non-total and off the program spine, so CSE must leave the
+     whole program untouched and the accept is preserved. Branch bodies
+     are delays, as the CPS lowering produces, so the outer [Force]
+     typechecks. *)
+  let div1by0 = app (app (U.Builtin U.DivideInteger) (int 1)) (int 0) in
+  let bad_branch =
+    lamn "h" 31 (lamn "t" 32 (U.Delay (add_int div1by0 div1by0)))
+  in
+  let term =
+    U.Force (U.Case (nil_data, [ bad_branch; U.Delay (idata 42) ]))
+  in
+  let out = Cse.apply_cse term in
+  assert_equal ~msg:"failing branch expression is not hoisted" 0
+    (Cse.compare_term out term);
+  assert_same_value ~label:"branch failure stays" term out;
+  if pluc_on_path () then assert_no_flop ~label:"branch failure stays" term out []
+  else skip_if true "pluc not on PATH"
+
 let suite =
   "pv11b pair and list case rewrites" >::: [
     "mixed projections destructure at the binder" >:: test_pair_mixed;
@@ -1082,6 +1199,12 @@ let suite =
     >:: test_case_beta_unknown_exact_shadow;
     "identical binders over Pair(List, Bool) keep the expected-list failure"
     >:: test_case_third_lambda_list_shadow;
+    "nested CSE duplicates stay scoped (gate r23 free variable)"
+    >:: test_cse_nested_scope;
+    "O3 keeps shared closures under list-case branches scoped"
+    >:: test_cse_nested_scope_o3_case;
+    "CSE never hoists a failing expression out of a case branch"
+    >:: test_cse_branch_failure_stays;
   ]
 
 let () = run_test_tt_main suite

@@ -147,6 +147,71 @@ module TermSet = Set.Make (struct
   let compare = compare_term
 end)
 
+(** Does the exact variable [name] occur anywhere in [term]? Shared
+    [cse_N] names are globally fresh, so no binder in the traversed
+    term can shadow them and a plain occurrence check is
+    scope-precise. *)
+let rec uses_name name = function
+  | TLocated (_, term) -> uses_name name term
+  | Var n -> n = name
+  | Lambda (_, body) -> uses_name name body
+  | Apply (f, x) -> uses_name name f || uses_name name x
+  | Delay t -> uses_name name t
+  | Force t -> uses_name name t
+  | Case (scrutinee, branches) ->
+      uses_name name scrutinee || List.exists (uses_name name) branches
+  | Constant _ | Error | Builtin _ -> false
+
+(** Order shared bindings so that a definition referencing another
+    shared variable is nested INSIDE that variable's binding.
+
+    Why this is needed (PV11b): candidates are keyed by
+    DeBruijn-canonicalized forms whose indices are relative to each
+    candidate's own root, so the subsumption check above misses
+    containment whenever the inner candidate sits under additional
+    binders inside the outer one (the canonical indices shift — case
+    branches binding [h]/[t] or [a]/[b] are one systematic source).
+    Both nested candidates are then kept, and expanding the outer
+    definition substitutes [Var inner] inside it. Wrapping the lets in
+    map order can place the outer binding OUTSIDE the inner's, leaving
+    the outer definition referencing the inner variable out of scope
+    ([post-opt] "Free variable (compiler bug): cse_N"). Nesting each
+    definition inside the bindings it references restores scope;
+    containment is acyclic (a proper subterm is strictly smaller), so
+    a dependency-free definition always exists. Tie-broken by the
+    incoming map order, so programs without nested candidates keep
+    byte-identical output. *)
+let order_nested expanded =
+  let deps_of name defn =
+    List.filter_map
+      (fun (other, _) ->
+        if other <> name && uses_name other defn then Some other else None)
+      expanded
+  in
+  let remaining =
+    ref
+      (List.map (fun (name, defn) -> (name, defn, deps_of name defn)) expanded)
+  in
+  let ordered = ref [] in
+  while !remaining <> [] do
+    match List.find_opt (fun (_, _, deps) -> deps = []) !remaining with
+    | Some (name, defn, _) ->
+        ordered := (name, defn) :: !ordered;
+        remaining :=
+          List.filter_map
+            (fun (n, d, deps) ->
+              if n = name then None
+              else Some (n, d, List.filter (fun m -> m <> name) deps))
+            !remaining
+    | None ->
+        (* Unreachable (containment is acyclic): emit the rest in
+           order rather than hang. *)
+        ordered :=
+          List.rev_map (fun (n, d, _) -> (n, d)) !remaining @ !ordered;
+        remaining := []
+  done;
+  List.rev !ordered
+
 (** Estimate the "weight" of a term (rough node count).
     Only share terms above a minimum weight threshold to avoid overhead
     from sharing tiny expressions where the let-binding costs more than
@@ -354,9 +419,16 @@ let apply_cse term =
     (* Wrap in let-bindings: Apply(Lambda(name, body), definition).
        Use replace_children on definitions to avoid self-referential bindings:
        we want to replace other CSE candidates within a definition, but NOT
-       replace the definition itself with its own variable. *)
-    List.fold_right (fun (name, defn) acc ->
-      let defn' = replace_children defn in
-      Apply (Lambda (name, acc), defn')
-    ) bindings body
+       replace the definition itself with its own variable. Each expanded
+       definition may then reference another shared variable (missed
+       subsumption across binder depths — see [order_nested]), so nest
+       the lets dependency-first: every definition lands inside the
+       bindings it references. *)
+    let expanded =
+      List.map (fun (name, defn) -> (name, replace_children defn)) bindings
+    in
+    let ordered = order_nested expanded in
+    List.fold_right
+      (fun (name, defn) acc -> Apply (Lambda (name, acc), defn))
+      ordered body
   end
