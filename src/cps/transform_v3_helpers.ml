@@ -614,15 +614,24 @@ let check_txinfo_positions ctx =
              d.name idx txinfo_field_count (txinfo_field_count - 1)))
     (txinfo_children ctx)
 
+(** Fresh CPS temporaries for the TxInfo legacy decode ([unpack_constr_fields],
+    [extract_txinfo_field]). Source identifiers must start with a letter
+    (lexer [identifier]), so a leading underscore is a reserved spelling no
+    accepted source name can have: the generated binder can neither capture a
+    source variable nor be captured by one. Underscore-leading binders pass
+    code generation through unchanged and the pinned evaluator accepts them
+    with identical costs. *)
+let fresh_decode_var prefix = fresh_var ("_" ^ prefix)
+
 (** Extract the field list of a Data Constr via UnConstrData + SndPair. *)
 let unpack_constr_fields data_var result_var body =
-  let pair_var = fresh_var "pair" in
+  let pair_var = fresh_decode_var "pair" in
   bind_primop PUnConstrData [TVar data_var] pair_var
     (bind_primop PSndPair [TVar pair_var] result_var body)
 
 (** Extract a specific field from txInfo by index. *)
 let extract_txinfo_field txinfo_var idx result_var body =
-  let fields_var = fresh_var "txfields" in
+  let fields_var = fresh_decode_var "txfields" in
   unpack_constr_fields txinfo_var fields_var
     (access_field_at fields_var idx result_var body)
 
@@ -637,8 +646,15 @@ let extract_txinfo_field txinfo_var idx result_var body =
     the preamble's binder is provably still in scope. *)
 let preamble_txinfo_fields_var = "v3_txinfo_fields"
 
-let same_txinfo_name a b =
-  String.uppercase_ascii a = String.uppercase_ascii b
+(** Exact CPS variable identity for the sharing pass below. Matching, binder
+    counting and substitution must use the exact strings the backend uses as
+    binding keys ([codegen_textual.ml]'s [Env.lookup_var] is [List.assoc_opt]):
+    source-level case-insensitivity is already resolved during lowering
+    ([Transform_context.lookup_var] maps every spelling to the declared
+    binder), so two CPS variables that differ here are different bindings —
+    e.g. a WS integer [TXFIELDS_28] and a generated field list [txfields_28].
+    Comparing case-insensitively rewrites one into the other. *)
+let same_cps_var = String.equal
 
 (** Strip leading source-location wrappers for shape matching.
     Rewrites below preserve wrappers by recursing through them. *)
@@ -684,20 +700,22 @@ let lambda_param fn args =
     the legacy decode. *)
 let resolve_txinfo_sharing ~txinfo_name body =
   let fields_name = preamble_txinfo_fields_var in
-  (* Does [t] bind [name] anywhere (any binder form)? COBOL names
-     compare case-insensitively. *)
+  (* Does [t] bind [name] anywhere (any binder form)? Compared by exact
+     CPS string identity (see [same_cps_var]): a binder that merely matches
+     case-insensitively is a different binding and must not block promotion
+     or be substituted. *)
   let rec binds_name name t =
     match t with
     | TLocated (_, inner) -> binds_name name inner
     | TValue _ | TVar _ | TError _ -> false
     | TLet (x, v, b) ->
-        same_txinfo_name x name || binds_name name v || binds_name name b
+        same_cps_var x name || binds_name name v || binds_name name b
     | TLetCont (_, params, kb, ib) ->
-        List.exists (fun p -> same_txinfo_name p name) params
+        List.exists (fun p -> same_cps_var p name) params
         || binds_name name kb || binds_name name ib
     | TApp (fn, args) -> (
         match lambda_param fn args with
-        | Some (_, p, b) -> same_txinfo_name p name || binds_name name b
+        | Some (_, p, b) -> same_cps_var p name || binds_name name b
         | None -> binds_name name fn || List.exists (binds_name name) args)
     | TContApp (_, args) | TPrimApp (_, args, _) ->
         List.exists (binds_name name) args
@@ -715,11 +733,11 @@ let resolve_txinfo_sharing ~txinfo_name body =
     match t with
     | TLocated (loc, inner) ->
         TLocated (loc, subst_var ~old_var ~repl ~repl_root inner)
-    | TVar x -> if same_txinfo_name x old_var then repl else t
+    | TVar x -> if same_cps_var x old_var then repl else t
     | TValue _ | TError _ -> t
     | TLet (x, v, b) ->
         let v = subst_var ~old_var ~repl ~repl_root v in
-        if same_txinfo_name x old_var || same_txinfo_name x repl_root then
+        if same_cps_var x old_var || same_cps_var x repl_root then
           TLet (x, v, b)
         else TLet (x, v, subst_var ~old_var ~repl ~repl_root b)
     | TLetCont (k, params, kb, ib) ->
@@ -727,14 +745,14 @@ let resolve_txinfo_sharing ~txinfo_name body =
         if
           List.exists
             (fun p ->
-              same_txinfo_name p old_var || same_txinfo_name p repl_root)
+              same_cps_var p old_var || same_cps_var p repl_root)
             params
         then TLetCont (k, params, kb, ib)
         else TLetCont (k, params, subst_var ~old_var ~repl ~repl_root kb, ib)
     | TApp (fn, args) -> (
         match lambda_param fn args with
         | Some (_, p, _)
-          when same_txinfo_name p old_var || same_txinfo_name p repl_root ->
+          when same_cps_var p old_var || same_cps_var p repl_root ->
             t
         | _ ->
             TApp
@@ -762,7 +780,7 @@ let resolve_txinfo_sharing ~txinfo_name body =
         | TPrimApp (PUnConstrData, [ arg ], k1')
           when k1' = k1 -> (
             match strip_loc_term arg with
-            | TVar root when same_txinfo_name root txinfo_name -> (
+            | TVar root when same_cps_var root txinfo_name -> (
                 match strip_loc_term kb with
                 | TLetCont (k2, [ fields_var ], mid, snd) -> (
                     match strip_loc_term snd with
@@ -784,10 +802,10 @@ let resolve_txinfo_sharing ~txinfo_name body =
     | TLet (x, v, b) ->
         let v = go ~nbinds ~fbinds v in
         let nbinds_b =
-          if same_txinfo_name x txinfo_name then nbinds + 1 else nbinds
+          if same_cps_var x txinfo_name then nbinds + 1 else nbinds
         in
         let fbinds_b =
-          if same_txinfo_name x fields_name then fbinds + 1 else fbinds
+          if same_cps_var x fields_name then fbinds + 1 else fbinds
         in
         TLet (x, v, go ~nbinds:nbinds_b ~fbinds:fbinds_b b)
     | TLetCont (k, params, kb, ib) -> (
@@ -805,8 +823,8 @@ let resolve_txinfo_sharing ~txinfo_name body =
             let nbinds_kb, fbinds_kb =
               List.fold_left
                 (fun (n, f) p ->
-                  ( (if same_txinfo_name p txinfo_name then n + 1 else n),
-                    (if same_txinfo_name p fields_name then f + 1 else f) ))
+                  ( (if same_cps_var p txinfo_name then n + 1 else n),
+                    (if same_cps_var p fields_name then f + 1 else f) ))
                 (nbinds, fbinds) params
             in
             TLetCont
@@ -820,11 +838,11 @@ let resolve_txinfo_sharing ~txinfo_name body =
             match strip_loc_term param with
             | TVar pname ->
                 let nbinds_b =
-                  if same_txinfo_name pname txinfo_name then nbinds + 1
+                  if same_cps_var pname txinfo_name then nbinds + 1
                   else nbinds
                 in
                 let fbinds_b =
-                  if same_txinfo_name pname fields_name then fbinds + 1
+                  if same_cps_var pname fields_name then fbinds + 1
                   else fbinds
                 in
                 TApp
