@@ -962,6 +962,80 @@ let rec eval (obs : observer option) (steps : int) (env : env)
   if steps <= 0 then Error (Step_fail "step budget exhausted")
   else
     let steps = steps - 1 in
+    (* Apply an evaluated function to an evaluated argument: the
+       machine application shared by explicit [Apply] nodes (after
+       their own function/argument evaluation) and [Case] branch
+       application (whose components are already values). No syntax is
+       visited here, so no step is charged: the caller charges its own
+       node ([KApply] for an application, [KCase] for a case). Closure
+       scopes, partial builtins, saturation charging, and
+       invalid-function failures mirror each other on both paths. *)
+    let apply_value fv xv =
+      match fv with
+      | VClosure (env', n, body) ->
+          with_scope obs (scope_name n) (fun () ->
+              eval obs steps (extend env' n xv) body)
+      | VBuiltin (b, acc) -> (
+          let acc' = acc @ [ xv ] in
+          let ar = builtin_arity b in
+          if List.length acc' < ar then Ok (VBuiltin (b, acc'))
+          else if List.length acc' = ar then (
+            (match obs with
+            | None -> ()
+            | Some o -> o.on_saturate b acc');
+            (* Arity is total; unsupported builtins (crypto / BLS /
+               serialiseData) are named with their reason at
+               saturation — a saturated application can never be
+               reduced, so refuse it instead of reducing wrongly. *)
+            match unsupported_reason b with
+            | Some reason -> Error (Step_unsup reason)
+            | None -> (
+                match b with
+                | Uplc_ast.IfThenElse -> (
+                    match obs with
+                    | None -> reduce_builtin b acc'
+                    | Some o -> (
+                        (* Instrumented mode only: the fixed evaluator
+                           skips both branch arguments, charges one
+                           force for applying the chosen branch thunk
+                           to unit, and enters the chosen branch term
+                           once here; the surrounding force then
+                           enters its body. Totals match pluc
+                           exactly (every step costs the same). *)
+                        let force_branch = function
+                          | VDelay (e, t) ->
+                              o.on_step KForce;
+                              eval (Some o) steps e t
+                          | v -> Ok v
+                        in
+                        match acc' with
+                        | [ cond; th; el ] -> (
+                            match as_bool cond with
+                            | Some true -> force_branch th
+                            | Some false -> force_branch el
+                            | None ->
+                                Error
+                                  (Step_fail
+                                     "ifThenElse: non-bool condition"))
+                        | _ -> Error (Step_fail "ifThenElse: bad arity")))
+                | Uplc_ast.ChooseData -> (
+                    (* Plutus chooseData applies the selected
+                       branch thunk to unit itself; the reducer
+                       yields the branch closure, so bind the
+                       unit argument here. *)
+                    match reduce_builtin b acc' with
+                    | Error e -> Error e
+                    | Ok (VClosure (env', n, body)) ->
+                        with_scope obs (scope_name n) (fun () ->
+                            eval obs steps
+                              (extend env' n (VConst Uplc_ast.Unit))
+                              body)
+                    | Ok v -> Ok v)
+                | _ -> reduce_builtin b acc'))
+          else Error (Step_fail "builtin: over-applied"))
+      | VConst _ -> Error (Step_fail "applied non-function (constant)")
+      | VDelay _ -> Error (Step_fail "applied non-function (delay)")
+    in
     match term with
     | Uplc_ast.TLocated (_, term) -> eval obs steps env term
     | Uplc_ast.Constant c ->
@@ -982,87 +1056,27 @@ let rec eval (obs : observer option) (steps : int) (env : env)
         note_step obs KApply;
         match eval obs steps env f with
         | Error e -> Error e
-        | Ok (VClosure (env', n, body)) -> (
-            match eval obs steps env x with
-            | Error e -> Error e
-            | Ok xv ->
-                with_scope obs (scope_name n) (fun () ->
-                    eval obs steps (extend env' n xv) body))
-        | Ok (VBuiltin (b, acc)) -> (
+        | Ok ((VClosure _ as fv) | (VBuiltin _ as fv)) -> (
             (* Instrumented mode only: the fixed evaluator never visits
                [ifThenElse] branch arguments, so carry them as delays
                instead of evaluating them. Legacy mode ([None]) keeps the
-               historical strict walk. *)
+               historical strict walk. The machine application itself is
+               [apply_value]. *)
             let is_lazy_branch =
-              match obs with
-              | None -> false
-              | Some _ ->
-                  b = Uplc_ast.IfThenElse && List.length acc >= 1
+              match fv with
+              | VBuiltin (b, acc) -> (
+                  match obs with
+                  | None -> false
+                  | Some _ ->
+                      b = Uplc_ast.IfThenElse && List.length acc >= 1)
+              | _ -> false
             in
             match
               ( if is_lazy_branch then Ok (VDelay (env, x))
                 else eval obs steps env x )
             with
             | Error e -> Error e
-            | Ok xv ->
-                let acc' = acc @ [ xv ] in
-                let ar = builtin_arity b in
-                if List.length acc' < ar then Ok (VBuiltin (b, acc'))
-                else if List.length acc' = ar then (
-                  (match obs with
-                  | None -> ()
-                  | Some o -> o.on_saturate b acc');
-                  (* Arity is total; unsupported builtins (crypto / BLS /
-                     serialiseData) are named with their reason at
-                     saturation — a saturated application can never be
-                     reduced, so refuse it instead of reducing wrongly. *)
-                  match unsupported_reason b with
-                  | Some reason -> Error (Step_unsup reason)
-                  | None -> (
-                      match b with
-                      | Uplc_ast.IfThenElse -> (
-                          match obs with
-                          | None -> reduce_builtin b acc'
-                          | Some o -> (
-                              (* Instrumented mode only: the fixed evaluator
-                                 skips both branch arguments, charges one
-                                 force for applying the chosen branch thunk
-                                 to unit, and enters the chosen branch term
-                                 once here; the surrounding force then
-                                 enters its body. Totals match pluc
-                                 exactly (every step costs the same). *)
-                              let force_branch = function
-                                | VDelay (e, t) ->
-                                    o.on_step KForce;
-                                    eval (Some o) steps e t
-                                | v -> Ok v
-                              in
-                              match acc' with
-                              | [ cond; th; el ] -> (
-                                  match as_bool cond with
-                                  | Some true -> force_branch th
-                                  | Some false -> force_branch el
-                                  | None ->
-                                      Error
-                                        (Step_fail
-                                           "ifThenElse: non-bool condition"))
-                              | _ ->
-                                  Error (Step_fail "ifThenElse: bad arity")))
-                      | Uplc_ast.ChooseData -> (
-                          (* Plutus chooseData applies the selected
-                             branch thunk to unit itself; the reducer
-                             yields the branch closure, so bind the
-                             unit argument here. *)
-                          match reduce_builtin b acc' with
-                          | Error e -> Error e
-                          | Ok (VClosure (env', n, body)) ->
-                              with_scope obs (scope_name n) (fun () ->
-                                  eval obs steps
-                                    (extend env' n (VConst Uplc_ast.Unit))
-                                    body)
-                          | Ok v -> Ok v)
-                      | _ -> reduce_builtin b acc'))
-                else Error (Step_fail "builtin: over-applied"))
+            | Ok xv -> apply_value fv xv)
         | Ok (VConst _) ->
             Error (Step_fail "applied non-function (constant)")
         | Ok (VDelay _) ->
@@ -1111,33 +1125,22 @@ let rec eval (obs : observer option) (steps : int) (env : env)
         let nth i = eval obs steps env (List.nth branches i) in
         (* Apply a case branch to two component values with exactly
            pluc's accounting (probed on case-vs-explicit micro
-           programs: a case application costs neither): the components
-           are already evaluated values, not nodes (no [KConst]), and
-           the machine application itself is folded into [KCase] (no
-           [KApply]). Only two-argument closures take this path — the
-           only shape the optimizer produces. Anything else (a
-           constant, delay, or builtin branch) goes through explicit
-           application nodes, which is verdict-correct but charges the
-           plumbing; such branches never occur in compiler output.
-           Scopes mirror [Apply] so regions attribute identically. *)
+           programs: a case application costs neither): the branch is
+           evaluated once, each closure body is evaluated once, and
+           the already-evaluated components go through [apply_value],
+           so no synthetic [Apply]/[Constant] syntax is visited (no
+           [KApply]/[KConst]) and no work is repeated. Bare builtins,
+           closures returning builtins, and traced branches take this
+           same path — as do invalid functions, which fail exactly as
+           applying them does. Scopes mirror [Apply] so regions
+           attribute identically. *)
         let apply2 branch c1 c2 =
-          let explicit () =
-            eval obs steps env
-              (Uplc_ast.Apply
-                 ( Uplc_ast.Apply (branch, Uplc_ast.Constant c1),
-                   Uplc_ast.Constant c2 ))
-          in
           match eval obs steps env branch with
           | Error e -> Error e
-          | Ok (VClosure (env1, n1, body1)) -> (
-              with_scope obs (scope_name n1) (fun () ->
-                  match eval obs steps (extend env1 n1 (VConst c1)) body1 with
-                  | Error e -> Error e
-                  | Ok (VClosure (env2, n2, body2)) ->
-                      with_scope obs (scope_name n2) (fun () ->
-                          eval obs steps (extend env2 n2 (VConst c2)) body2)
-                  | Ok _ -> explicit ()))
-          | Ok _ -> explicit ()
+          | Ok fv -> (
+              match apply_value fv (VConst c1) with
+              | Error e -> Error e
+              | Ok fv2 -> apply_value fv2 (VConst c2))
         in
         match eval obs steps env scrutinee with
         | Error e -> Error e
