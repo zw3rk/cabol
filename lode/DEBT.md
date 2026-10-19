@@ -541,12 +541,56 @@ and -O 3 (428,468 B), both `pluc --parse-only` clean.
 `reg_M14_sourcemap_provenance` (3),
 `reg_H4_perform_until_mutations` (2, 1 skip), `test_call_cps`
 (286). Every new regression fails on the round-1 binary
-(`311a4477a` worktree build) at the documented point.
+(`311a4477a` worktree build) at the documented point — except, per
+the REVIEW-R2 discrimination check, the read-only F7 assertions,
+which also pass the retained round-1 artifacts (they pin parity, not
+a bug capture).
 Left as-is (pre-existing pasted-form defects, recorded not fixed):
 EXIT PERFORM as a loop-body tail, non-terminal paragraphs losing
 writes, and `if_loop_reject_rest` bypass (forced behavior matches the
 round-1 table; pinned by `left-exit` / `left-tail-loop`
 characterizations); VARYING/UNTIL pasted loop tails in default mode.
+
+Round-2 independent review (REVISE; F5, F7, F10 remain open —
+dossier `lode/critical-review/perform-calls/REVIEW-R2.md`) addressed
+2026-10-19 (`6ea46c579`, `42e0101f8`, `e374060f2`, `caf3e1e6f`). F5:
+the THalt guard now applies through the source-level callee closure —
+a paragraph whose resolved body can reach THalt through pasted
+callees stays pasted — closing the transitive mutating-GOBACK bypass
+in forced and default (shipping-budget) modes; regressions pin
+byte-identity plus reject/no-37 for the transitive and 1,200-ADD
+shipping shapes. F10: candidates whose largest single top-level
+statement alone exceeds the body-chunk budget (pro-rata own-size by
+leaf count) or nests past the parser-safe depth stay pasted,
+cascading to their callers; generated binders are minted only for the
+final selection, so fully-punted programs are byte-exact pasted
+output (`nested_if_1600`, both F5-transitive probes byte-identical to
+the reference in all modes at both levels). F7: contract clarified —
+the function form equals the pasted form including LINKAGE (writes
+invisible; reference agrees 666); regressions pin 666/866 on
+verified function paths; write visibility is a pre-existing language
+question outside this change (see the F7 note above).
+Evidence (fixed `pluc`): reviewer round-1 table 56 rows, 168/168
+compiles, 168/168 parse-only, default == reference verdicts
+everywhere, forced differing only on the 14 known left-as-is rows,
+52/56 default == reference bytes (the 2 intentionally-shared large
+programs); round-2 F5-transitive, F5-shipping, F7-observe and large
+probes all match the reference (flat_3200 and cascade_halt_1600
+verdicts kept); corpus 246/246 byte-identical UPLC at -O 3 with
+CU-229 the sole candidate-only file; cost manifest 66/66 identical.
+CU-229 compiles at -O 1 (2,788,243 B, 5.3 s) and -O 3 (1,822,463 B,
+22.4 s), both `pluc --parse-only` clean — an A/B against `bb6f2f8d7`
+gives identical sizes on both trees, superseding the round-1 sizes,
+which reproduce on neither. `test/reg_D9_perform_calls.ml`: 27 green
+(`OUNIT_RUNNER=sequential`, real `pluc`); also green:
+`reg_WOB_perform_rest` (2), `reg_WOB_optimizer_parity` (5),
+`reg_M14_sourcemap_provenance` (3),
+`reg_H4_perform_until_mutations` (2, 1 skip), `test_call_cps`
+(286). The new F5-transitive (forced, shipping) and F10-nested
+regressions fail on `bb6f2f8d7` at the documented point (forced
+`(con integer 37)`; 645,697 B `Term nesting too deep`, both recorded
+against pre-fix binaries); the F7-observe parity pins pass before
+and after by design. USAGE unchanged (no flags or commands changed).
 
 ---
 
