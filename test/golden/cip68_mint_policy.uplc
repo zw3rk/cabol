@@ -1,9 +1,9 @@
 (program 1.1.0
-[(lam f_headList_10222
-   [(lam f_tailList_10223
-      [(lam f_nullList_10224
-         [(lam f_fstPair_10225
-            [(lam f_sndPair_10226
+[(lam f_headList_10236
+   [(lam f_tailList_10237
+      [(lam f_nullList_10238
+         [(lam f_fstPair_10239
+            [(lam f_sndPair_10240
                [(lam Z_10216
                   (lam ctx_0
                     (force
@@ -24,35 +24,39 @@
                              (force
                                (case
                                  [(builtin equalsInteger)
-                                   [f_fstPair_10225 v3_ctx_pair_10039]
+                                   (case
+                                     v3_ctx_pair_10039
+                                     (lam pv11_pair_a_10222
+                                       (lam pv11_pair_b_10223
+                                         pv11_pair_a_10222)))
                                    (con integer 0)]
                                  (delay (error))
                                  (delay
                                    [(lam v3_ctx_fields_10042
                                       (force
                                         (case
-                                          [f_nullList_10224
+                                          [f_nullList_10238
                                             v3_ctx_fields_10042]
                                           (delay
                                             [(lam v3_shape_tail_231_10044
                                                [(lam CIP68_TRANSACTION_10045
                                                   (force
                                                     (case
-                                                      [f_nullList_10224
+                                                      [f_nullList_10238
                                                         v3_shape_tail_231_10044]
                                                       (delay
                                                         [(lam v3_shape_tail_233_10047
                                                            [(lam CIP68_REDEEMER_10048
                                                               (force
                                                                 (case
-                                                                  [f_nullList_10224
+                                                                  [f_nullList_10238
                                                                     v3_shape_tail_233_10047]
                                                                   (delay
                                                                     [(lam v3_shape_tail_235_10050
                                                                     [(lam SCRIPT_INFO_10051
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_235_10050]
                                                                     (delay
                                                                     (error))
@@ -83,8 +87,11 @@
                                                                     (force
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    [f_fstPair_10225
-                                                                    v3_txinfo_pair_10061]
+                                                                    (case
+                                                                    v3_txinfo_pair_10061
+                                                                    (lam pv11_pair_a_10226
+                                                                    (lam pv11_pair_b_10227
+                                                                    pv11_pair_a_10226)))
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (error))
@@ -92,103 +99,103 @@
                                                                     [(lam v3_txinfo_fields_10064
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_txinfo_fields_10064]
                                                                     (delay
                                                                     [(lam v3_shape_tail_156_10066
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_156_10066]
                                                                     (delay
                                                                     [(lam v3_shape_tail_158_10068
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_158_10068]
                                                                     (delay
                                                                     [(lam v3_shape_tail_160_10070
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_160_10070]
                                                                     (delay
                                                                     [(lam v3_shape_tail_162_10072
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_162_10072]
                                                                     (delay
                                                                     [(lam v3_shape_tail_164_10074
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_164_10074]
                                                                     (delay
                                                                     [(lam v3_shape_tail_166_10076
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_166_10076]
                                                                     (delay
                                                                     [(lam v3_shape_tail_168_10078
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_168_10078]
                                                                     (delay
                                                                     [(lam v3_shape_tail_170_10080
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_170_10080]
                                                                     (delay
                                                                     [(lam v3_shape_tail_172_10082
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_172_10082]
                                                                     (delay
                                                                     [(lam v3_shape_tail_174_10084
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_174_10084]
                                                                     (delay
                                                                     [(lam v3_shape_tail_176_10086
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_176_10086]
                                                                     (delay
                                                                     [(lam v3_shape_tail_178_10088
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_178_10088]
                                                                     (delay
                                                                     [(lam v3_shape_tail_180_10090
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_180_10090]
                                                                     (delay
                                                                     [(lam v3_shape_tail_182_10092
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_182_10092]
                                                                     (delay
                                                                     [(lam v3_shape_tail_184_10094
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_184_10094]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
-                                                                    [f_tailList_10223
+                                                                    [f_nullList_10238
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_184_10094]]
                                                                     (delay
                                                                     (error))
@@ -219,8 +226,11 @@
                                                                     (force
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    [f_fstPair_10225
-                                                                    v3_mint_pair_10106]
+                                                                    (case
+                                                                    v3_mint_pair_10106
+                                                                    (lam pv11_pair_a_10230
+                                                                    (lam pv11_pair_b_10231
+                                                                    pv11_pair_a_10230)))
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (error))
@@ -228,14 +238,14 @@
                                                                     [(lam v3_mint_fields_10109
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_mint_fields_10109]
                                                                     (delay
                                                                     [(lam v3_shape_tail_140_10111
                                                                     [(lam v3_mint_currency_data_10112
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     v3_shape_tail_140_10111]
                                                                     (delay
                                                                     (error))
@@ -282,19 +292,19 @@
                                                                     (lam lookup_lst_59_10144
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     lookup_lst_59_10144]
                                                                     (delay
                                                                     [(lam lookup_head_p_61_10146
                                                                     (force
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_10225
+                                                                    [f_fstPair_10239
                                                                     lookup_head_p_61_10146]
                                                                     v3_mint_currency_roundtrip_10123]
                                                                     (delay
                                                                     [lookup_self_58_10143
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     lookup_lst_59_10144]])
                                                                     (delay
                                                                     [Z_10216
@@ -302,39 +312,39 @@
                                                                     (lam lookup_lst_44_10153
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     lookup_lst_44_10153]
                                                                     (delay
                                                                     [(lam lookup_head_p_46_10155
                                                                     (force
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_10225
+                                                                    [f_fstPair_10239
                                                                     lookup_head_p_46_10155]
                                                                     [(builtin bData)
                                                                     WS_REF_NAME_10131]]
                                                                     (delay
                                                                     [lookup_self_43_10152
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     lookup_lst_44_10153]])
                                                                     (delay
                                                                     [(builtin unIData)
-                                                                    [f_sndPair_10226
+                                                                    [f_sndPair_10240
                                                                     lookup_head_p_46_10155]]))))
-                                                                    [f_headList_10222
+                                                                    [f_headList_10236
                                                                     lookup_lst_44_10153]])
                                                                     (delay
                                                                     (con integer 0))))))
                                                                     [(builtin unMapData)
-                                                                    [f_sndPair_10226
+                                                                    [f_sndPair_10240
                                                                     lookup_head_p_61_10146]]]))))
-                                                                    [f_headList_10222
+                                                                    [f_headList_10236
                                                                     lookup_lst_59_10144]])
                                                                     (delay
                                                                     (con integer 0))))))
                                                                     [(builtin unMapData)
-                                                                    [f_headList_10222
-                                                                    [f_tailList_10223
+                                                                    [f_headList_10236
+                                                                    [f_tailList_10237
                                                                     [(force
                                                                     (builtin dropList))
                                                                     (con integer 3)
@@ -351,19 +361,19 @@
                                                                     (lam lookup_lst_116_10183
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     lookup_lst_116_10183]
                                                                     (delay
                                                                     [(lam lookup_head_p_118_10185
                                                                     (force
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_10225
+                                                                    [f_fstPair_10239
                                                                     lookup_head_p_118_10185]
                                                                     v3_mint_currency_roundtrip_10123]
                                                                     (delay
                                                                     [lookup_self_115_10182
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     lookup_lst_116_10183]])
                                                                     (delay
                                                                     [Z_10216
@@ -371,39 +381,39 @@
                                                                     (lam lookup_lst_101_10192
                                                                     (force
                                                                     (case
-                                                                    [f_nullList_10224
+                                                                    [f_nullList_10238
                                                                     lookup_lst_101_10192]
                                                                     (delay
                                                                     [(lam lookup_head_p_103_10194
                                                                     (force
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_10225
+                                                                    [f_fstPair_10239
                                                                     lookup_head_p_103_10194]
                                                                     [(builtin bData)
                                                                     WS_USER_NAME_10135]]
                                                                     (delay
                                                                     [lookup_self_100_10191
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     lookup_lst_101_10192]])
                                                                     (delay
                                                                     [(builtin unIData)
-                                                                    [f_sndPair_10226
+                                                                    [f_sndPair_10240
                                                                     lookup_head_p_103_10194]]))))
-                                                                    [f_headList_10222
+                                                                    [f_headList_10236
                                                                     lookup_lst_101_10192]])
                                                                     (delay
                                                                     (con integer 0))))))
                                                                     [(builtin unMapData)
-                                                                    [f_sndPair_10226
+                                                                    [f_sndPair_10240
                                                                     lookup_head_p_118_10185]]]))))
-                                                                    [f_headList_10222
+                                                                    [f_headList_10236
                                                                     lookup_lst_116_10183]])
                                                                     (delay
                                                                     (con integer 0))))))
                                                                     [(builtin unMapData)
-                                                                    [f_headList_10222
-                                                                    [f_tailList_10223
+                                                                    [f_headList_10236
+                                                                    [f_tailList_10237
                                                                     [(force
                                                                     (builtin dropList))
                                                                     (con integer 3)
@@ -416,112 +426,125 @@
                                                                     [(builtin appendByteString)
                                                                     (con bytestring #000de140)
                                                                     [(builtin unBData)
-                                                                    [f_headList_10222
+                                                                    [f_headList_10236
                                                                     link_fields_cached_cip68_redeemer_1_10127]]]])
                                                                     [(builtin appendByteString)
                                                                     (con bytestring #000643b0)
                                                                     [(builtin unBData)
-                                                                    [f_headList_10222
+                                                                    [f_headList_10236
                                                                     link_fields_cached_cip68_redeemer_1_10127]]]])
-                                                                    [f_sndPair_10226
+                                                                    (case
                                                                     [(builtin unConstrData)
-                                                                    CIP68_REDEEMER_10048]]]))))
+                                                                    CIP68_REDEEMER_10048]
+                                                                    (lam pv11_pair_a_10234
+                                                                    (lam pv11_pair_b_10235
+                                                                    pv11_pair_b_10235)))]))))
                                                                     [(builtin bData)
                                                                     [(builtin unBData)
                                                                     v3_mint_currency_data_10112]]])))))))
-                                                                    [f_headList_10222
+                                                                    [f_headList_10236
                                                                     v3_mint_fields_10109]])
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_mint_fields_10109]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_sndPair_10226
-                                                                    v3_mint_pair_10106]]))))
+                                                                    (case
+                                                                    v3_mint_pair_10106
+                                                                    (lam pv11_pair_a_10232
+                                                                    (lam pv11_pair_b_10233
+                                                                    pv11_pair_b_10233)))]))))
                                                                     [(builtin unConstrData)
                                                                     SCRIPT_INFO_10051]])))))))
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_182_10092]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_180_10090]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_178_10088]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_176_10086]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_174_10084]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_172_10082]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_170_10080]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_168_10078]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_166_10076]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_164_10074]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_162_10072]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_160_10070]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_158_10068]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_156_10066]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_txinfo_fields_10064]])
                                                                     (delay
                                                                     (error)))))
-                                                                    [f_sndPair_10226
-                                                                    v3_txinfo_pair_10061]]))))
+                                                                    (case
+                                                                    v3_txinfo_pair_10061
+                                                                    (lam pv11_pair_a_10228
+                                                                    (lam pv11_pair_b_10229
+                                                                    pv11_pair_b_10229)))]))))
                                                                     [(builtin unConstrData)
                                                                     CIP68_TRANSACTION_10045]])))))))
-                                                                    [f_headList_10222
+                                                                    [f_headList_10236
                                                                     v3_shape_tail_233_10047]])
-                                                                    [f_tailList_10223
+                                                                    [f_tailList_10237
                                                                     v3_shape_tail_233_10047]])
                                                                   (delay
                                                                     (error)))))
-                                                             [f_headList_10222
+                                                             [f_headList_10236
                                                                v3_shape_tail_231_10044]])
-                                                          [f_tailList_10223
+                                                          [f_tailList_10237
                                                             v3_shape_tail_231_10044]])
                                                       (delay (error)))))
-                                                 [f_headList_10222
+                                                 [f_headList_10236
                                                    v3_ctx_fields_10042]])
-                                              [f_tailList_10223
+                                              [f_tailList_10237
                                                 v3_ctx_fields_10042]])
                                           (delay (error)))))
-                                     [f_sndPair_10226 v3_ctx_pair_10039]]))))
+                                     (case
+                                       v3_ctx_pair_10039
+                                       (lam pv11_pair_a_10224
+                                         (lam pv11_pair_b_10225
+                                           pv11_pair_b_10225)))]))))
                             [(builtin unConstrData) ctx_0]])))))
                  (lam f_10217
                    [(lam x_10218
