@@ -573,6 +573,37 @@ Harness changes in this run: `loop.py` saves every worker change as a
 git-free archive before any decision (`loop.py restore` applies one), and
 the PC-03 install test no longer writes objects into the tree.
 
+## Run 2b results
+
+Run 2b (baseline `6b4acb99d`; author muse) reran the run-2 candidates lost
+to test leftovers and the two not kept, with narrowed orders. Two runs
+lost experiments to ignored receipts under `test/family`; the controller
+restored each saved worker archive and re-judged it with `loop.py judge`.
+
+| Experiment | Effect (fee, CPU) | Review rounds | Landed |
+| --- | --- | --- | --- |
+| pascard-fc01-context-once | PasCard -4.79 %; fc01 claim/port cheaper | 1 | batch 7, `f67d7a539` |
+| adabasic-context-once-no-fc07 | AdaBasic -15.29 % before the fix; fc01 29.8M to 25.0M, fc05 vault claim 53.8M to 38.8M, cancel 26.4M to 21.7M, fc06 refund 37.9M to 27.8M; fc06 claim and fc07 unchanged | 2 | batch 7 |
+| karda-fc01-context-once-no-new-check | Karda -3.71 %; fc01 claim/port 24.5M to 17.7M | 1 | batch 8 |
+
+Not kept: karda-constr-case.
+
+What the reviews and gates found:
+- adabasic first validated the context before the datum unwraps the
+  baseline performs (48 rejection-kind changes) and moved the FC06 claim
+  signer test before the hashlock (4). The fix keeps the baseline order;
+  FC06 claim goes back to its baseline cost.
+- The batch-7 gate found a duplicate generated site name on Karda's
+  empty-legs datum route (the installed-API client test crashed) and a
+  moved FC01 fingerprint; the site was renamed and the pin updated.
+- Source maps: the PERFORM change moved two example maps to the PERFORM
+  lines; the AdaBasic keep added a test stanza the registration guard had
+  to list.
+
+Harness changes in this run: slot preparation removes ignored files under
+the protected roots, so a worker's test leftovers no longer get the next
+experiment refused.
+
 ## Open decisions
 
 1. **Default level.** Ruled on 2026-10-14 (ruling 6): O3 for all five.
