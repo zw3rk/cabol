@@ -575,6 +575,16 @@
    ounit2 str)
  (modules test_txinfo_rebound_sharing))
 
+(test
+ (name test_txinfo_indirect_sharing)
+ ; cabol-context-once round 2: the reviewer's indirect-rebinding
+ ; probes (SEARCH/SEARCH ALL indices, MOVE CORRESPONDING targets,
+ ; REDEFINES bases, preamble datum shadowing) as value-level cells
+ ; at checked/unchecked x O0/O3. Evaluates through the reference CEK.
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
+   ounit2 str)
+ (modules test_txinfo_indirect_sharing))
+
 ; G-B gap-closure lane (WO-GB-cabol): CC-0100 bitwise FUNCTION carrier
 ; — fail-closed BYTESTRING-AND/OR/XOR + INTEGER-TO-BYTESTRING literal
 ; width/value checks, value-level through the full pipeline.

@@ -184,22 +184,6 @@ type context = {
   check_policy : Cabol_common.Check_policy.t;
   (** Run-time check classes. Default [all_on]. The preamble drops a
       class only when it is off. *)
-  v3_preamble_binds_txinfo_fields : bool;
-  (** Explicit evidence that this caller's scope binds the shared
-      decoded-TxInfo field list ([v3_txinfo_fields], bound by
-      CABOL's [generate_v3_preamble]). Only the CABOL
-      preamble-producing path sets this; every other caller
-      (Karda value_view, generic helper callers) keeps the default
-      [false] and gets the legacy per-read decode. *)
-  txinfo_root_reassigned : bool;
-  (** True when the TxInfo root (or any name the preamble sharing
-      uses) can be assigned anywhere in this program — any MOVE,
-      SET, COMPUTE, CALL result, paragraph or loop write targeting
-      it, through every mutation path the transform has. Computed
-      by the CABOL program entry from a whole-program write scan;
-      default [true] (fail closed: sharing only when the entry
-      proved immutability). While true, TxInfo field reads decode
-      at their original read location. *)
 }
 
 (** Empty context for initialization *)
@@ -236,8 +220,6 @@ let empty_context =
     current_loop_exit_flag = None;
     in_scriptinfo_match = false;
     check_policy = Cabol_common.Check_policy.all_on;
-    v3_preamble_binds_txinfo_fields = false;
-    txinfo_root_reassigned = true;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

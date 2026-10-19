@@ -110,14 +110,9 @@ val extract_txinfo_field_cached :
   Cps_ast.var ->
   int ->
   Cps_ast.var -> Cps_ast.term -> Cps_ast.term
-val extract_txinfo_field_shared :
-  Transform_context.context ->
-  Cps_ast.var ->
-  int ->
-  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val preamble_txinfo_fields_var : Cps_ast.var
-val preamble_shares_txinfo :
-  Transform_context.context -> Cps_ast.var -> bool
+val resolve_txinfo_sharing :
+  txinfo_name:Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val cached_indexed_value_pair_list :
   Transform_context.context ->
   int -> int -> Transform_context.indexed_value_pair_cache option

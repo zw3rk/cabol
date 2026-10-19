@@ -399,7 +399,7 @@ let transform_validate ctx = function
               ~bound_fields:iv.iv_lb_fields ~prefix:"time_lb"
               ~value_var:"time_range_start" ~dir:1 start_k))
       else
-      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+      Transform_v3_helpers.extract_txinfo_field context_param
         vr_idx "time_vr_data" (
           bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
             bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
@@ -429,7 +429,7 @@ let transform_validate ctx = function
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
 
-      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+      Transform_v3_helpers.extract_txinfo_field context_param
         vr_idx "time_vr_data" (
           bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
             bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
@@ -472,7 +472,7 @@ let transform_validate ctx = function
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
 
-      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+      Transform_v3_helpers.extract_txinfo_field context_param
         vr_idx "time_vr_data" (
             bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
               bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
@@ -584,7 +584,7 @@ let validate_time_at_or_before_fence ctx bound_op =
       (* txInfo.valid_range → UpperBound → Extended → its constructor
          tag. The tag gates the whole fence: only Finite (tag 1)
          admits a comparison. *)
-      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+      Transform_v3_helpers.extract_txinfo_field context_param
         vr_idx vr_data (
           bind_primop PUnConstrData [TVar vr_data] vr_pair (
             bind_primop PSndPair [TVar vr_pair] vr_fields (
@@ -727,7 +727,7 @@ let validate_time_at_or_after_fence ctx bound_op =
                 ~lb_fields:iv.iv_lb_fields ~closure_tag:iv.iv_clos_tag (),
               TError "Transaction not valid yet")))
       else
-      Transform_v3_helpers.extract_txinfo_field_shared ctx context_param
+      Transform_v3_helpers.extract_txinfo_field context_param
         vr_idx vr_data (
           bind_primop PUnConstrData [TVar vr_data] vr_pair (
             bind_primop PSndPair [TVar vr_pair] vr_fields (
