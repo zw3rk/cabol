@@ -305,6 +305,26 @@ let leg_context_info (expression : Core.expr) : (string * bool) option =
       Some ("AdaBasic CONTEXT hashlock REQUIRE failed", false)
   | _ -> None
 
+(* A standalone hashlock composes only outside owned fragments (its builder
+   takes an ownerless continuation), so sharing legs across a decoded
+   context would run every context leg before every hashlock. The baseline
+   runs legs in written order, hence an arm whose hashlock precedes a
+   context-reading leg (FC06 Claim: hashlock, then signer) must stay on the
+   legacy lowering, where each leg keeps its own walk and source order.
+   Trailing hashlocks keep the shared legs: the partition below already
+   emits them last, matching source order. *)
+let hashlock_before_context_leg (statements : Core.statement list) : bool =
+  let rec aux seen_hashlock = function
+    | [] -> false
+    | { Core.node = Core.Require expression; _ } :: rest -> (
+        match leg_context_info expression with
+        | Some (_, true) -> seen_hashlock || aux false rest
+        | Some (_, false) -> aux true rest
+        | None -> aux seen_hashlock rest)
+    | _ :: _ -> false
+  in
+  aux false statements
+
 (* Resolve one leg eagerly (name resolution errors keep their located
    Syntax diagnostics and evaluation order), returning the Fragment build
    parameterized by the decoded context and the inner success fragment.
@@ -440,10 +460,12 @@ let lower_require_step operands scope binders ~leg_prefix span
    the same order as [lower_requires] (deepest leg first), so Syntax
    diagnostics keep their precedence. Context-reading legs wrap the
    standalone hashlock leg: a standalone builder only consumes ownerless
-   fragments, while an in-context builder consumes owned or ownerless ones,
-   so the hashlock check runs after the context legs (both explicit checks
-   stay on the path; verdicts are unchanged). Relative order within each
-   class is source order. *)
+   fragments, while an in-context builder consumes owned or ownerless ones.
+   Callers must therefore keep arms whose hashlock precedes a context leg
+   (see [hashlock_before_context_leg]) on the legacy lowering; only arms
+   whose hashlocks trail every context leg reach this composition, where
+   the partition preserves written order. Relative order within each class
+   is source order. *)
 let lower_requires_in_context operands scope binders ~leg_prefix success
     statements =
   let role (expression : Core.expr) =
@@ -498,8 +520,12 @@ let lower_requires_in_context operands scope binders ~leg_prefix success
    baseline ran first: the first written leg must already read context, so
    the shared decode performs exactly the decode the baseline's first leg
    performed, failing with that leg's reject. A hashlock-first (or unknown)
-   body keeps the legacy walks. Returns that first leg's reject. *)
+   body keeps the legacy walks, as does any body whose hashlock precedes a
+   context leg (the shared composition would run that leg first). Returns
+   that first leg's reject. *)
 let direct_context_plan (statements : Core.statement list) : string option =
+  if hashlock_before_context_leg statements then None
+  else
   match statements with
   | { Core.node = Core.Require first; _ } :: rest -> (
       match leg_context_info first with
@@ -585,6 +611,14 @@ let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
    not checks. *)
 let lower_arm_in_context operands ~scope ~datum_binders (arm : Core.match_arm) =
   let* prefix = arm_prefix arm.body arm.span in
+  if hashlock_before_context_leg prefix then
+    (* The written order (hashlock before a context leg) cannot nest a
+       standalone check outside an owned one, so this arm keeps the legacy
+       per-leg walks and source order. The ownerless arm stays a valid
+       branch of the shared dispatch; datum projections stay shared. *)
+    let* legacy = lower_arm operands ~scope ~datum_binders arm in
+    Ok (fun _context -> Ok legacy)
+  else
   let leg_prefix = arm.constr.constr_name in
   let* success =
     fragment_result arm.span
@@ -823,13 +857,17 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
 (* One envelope and one context decode per path: the checked Spending datum
    envelope (purpose gate, Maybe Just/Nothing, tag, exact arity — the same
    [with_spending_datum_checked] the legacy walk uses, at the same envelope
-   site) runs once, then ScriptContext/TxInfo decode once, then [build]'s
-   legs and dispatch read the adopted datum and the decoded context. Emitted
-   order stays purpose gate -> envelope -> context decode -> dispatch/field
-   reads, so a malformed datum still rejects with the envelope error before
-   any TxInfo decode. [context_reject] is the reject the baseline's first
-   context decode used on that path (the WHEN OTHER message for a MATCH,
-   the first leg's reject for a direct body). *)
+   site) runs once, then every declared datum field projects in declaration
+   order (including fields the selected arm never reads, as the baseline
+   unwraps them), then ScriptContext/TxInfo decode once, then [build]'s
+   dispatch and legs read the decoded context. Emitted order stays purpose
+   gate -> envelope -> datum field unwraps -> context decode ->
+   dispatch/legs, exactly the baseline order: a wrong-kind datum field
+   faults before any TxInfo tag/arity check runs. [context_reject] is the
+   reject the baseline's first context decode used on that path (the WHEN
+   OTHER message for a MATCH, the first leg's reject for a direct body).
+   The context decode returns an ownerless fragment, so the envelope-owned
+   projections may wrap it; the legs keep their context-owned dispatch. *)
 let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
     ~envelope_site ~envelope_reject ~decoder_use_site ~stable_projection_site
     ~context_reject build =
@@ -866,7 +904,7 @@ let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
           ~reject:(field_reject field) ~body:(fun _ -> Ok rest_fragment)
   in
   let* specs, binders = collect 0 [] [] record.fields in
-  let* inner = build binders in
+  let* legs_of_context = build binders in
   let arity = List.length record.fields in
   match specs with
   | [] ->
@@ -877,20 +915,29 @@ let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
            Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
              ~scope ~context_var:"ctx" ~decoder_use_site
              ~stable_projection_site ~reject:context_reject
-             ~body:(fun context -> inner context)
+             ~body:(fun context -> legs_of_context context)
          in
          Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
            ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
            ~reject:envelope_reject ~success:decoded)
   | _ :: _ ->
+      (* Baseline order: the datum field projections wrap the context
+         decode, so every unwrap runs before any ScriptContext/TxInfo
+         check. The decode returns an ownerless fragment, which the
+         envelope-owned projections accept as their continuation. *)
       fragment_result record.span
-        (Fragment.with_spending_datum_checked_in_context ~scope
-           ~context_var:"ctx" ~constr_tag:0 ~constr_arity:arity ~envelope_site
-           ~envelope_reject ~decoder_use_site ~stable_projection_site
-           ~context_reject
-           ~body:(fun datum context ->
-             let* arm_body = inner context in
-             bind_fields datum arm_body specs))
+        (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
+           ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
+           ~reject:envelope_reject
+           ~body:(fun envelope ->
+             let* decoded =
+               Fragment.with_decoded_context
+                 ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+                 ~decoder_use_site ~stable_projection_site
+                 ~reject:context_reject
+                 ~body:(fun context -> legs_of_context context)
+             in
+             bind_fields envelope decoded specs))
 
 (* R4-P1 lane A (ABA-35): one decode step per declared script parameter.
    The program's leading binder holds the sidecar's raw Plutus Data
