@@ -118,8 +118,14 @@ let suite =
          f_tailList (unneeded shared preludes) and fstPair, sndPair
          (removed projection leaves); all spans survive. The
          elaborator temporary ep_pure_hd_95 keeps its span via the
-         scrutinee read-arg carry. *)
-      ~map_args:source_map ~min_names:106;
+         scrutinee read-arg carry.
+         O3 code factoring, 2026-10-20: 106 -> 104. Vanished:
+         ep_pure_mem_callback_233, ep_pure_mem_self_231,
+         ep_pure_mem_xs_232 (elaborator-generated temporaries whose
+         memoized reads the shared definition absorbs); every vanished
+         span still maps under other names (zero dead spans). The new
+         factor binder adds one named entry. *)
+      ~map_args:source_map ~min_names:104;
     "karda" >:: test_fixture ~lang:"karda"
       ~exe:"_build/default/src/karda/karda_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.karda"
