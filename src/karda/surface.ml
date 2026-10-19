@@ -1659,70 +1659,134 @@ let compile_family_datum_bound_impl ?requested_optimization
           ((index_of name, Fragment.Datum_int, name) :: acc)
     | None -> acc
   in
-  let rec nest binders_rev remaining =
+  (* One datum walk and one context decode per path. [with_datum_field]
+     re-walked ScriptContext/ScriptInfo/Maybe per field and the signer and
+     validity legs each re-decoded ScriptContext/TxInfo, so the vesting paths
+     paid one unConstrData per envelope level and one fstPair/sndPair per
+     pair value per read. [with_spending_datum_unchecked] runs that walk
+     once -- like [with_datum_field] it rejects a [Nothing] datum (once,
+     shared, with the first field's reject) and checks no constructor tag or
+     arity, so a datum with extra fields still accepts exactly as before --
+     and every stated field projects from the one decoded field list. The
+     signer and validity legs then read the one [with_decoded_context]
+     instead of decoding again. Binder names, sites, rejects, order
+     (envelope, then context decode, then legs) and the non-strict validity
+     comparison are unchanged. *)
+  let envelope_site = site "datum-vesting-envelope" 1 in
+  let context_site = site "datum-vesting-context" 1 in
+  let envelope_reject =
+    match needed with
+    | (_, _, name) :: _ -> Printf.sprintf "karda: datum %s unreadable" name
+    | [] -> "karda: datum field unreadable"
+  in
+  let arity =
+    List.fold_left (fun acc (index, _, _) -> max acc (index + 1)) 1 needed
+  in
+  let context_reject =
+    match validity_name with
+    | Some name ->
+        Printf.sprintf "karda: validity lower bound is before the datum %s"
+          name
+    | None -> (
+        match legs.Family_policy.deadline with
+        | Some _ -> "karda: validity lower bound is before the deadline"
+        | None -> (
+            match signer_name with
+            | Some name -> Printf.sprintf "karda: the datum %s did not sign" name
+            | None -> "karda: datum field unreadable"))
+  in
+  let rec project_fields datum remaining binders_rev cont =
     match remaining with
-    | [] ->
-        let binders = List.rev binders_rev in
-        let lookup name = List.assoc name binders in
-        let after_validity =
-          match validity_name with
-          | Some name ->
-              get
-                (Fragment.validity_starts_at_or_after_bound ~scope
-                   ~context_var:"ctx" ~deadline_var:(lookup name)
-                   ~site:(site ("datum-vesting-validity-" ^ name) 1)
-                   ~reject:
-                     (Printf.sprintf
-                        "karda: validity lower bound is before the datum %s"
-                        name)
-                   ~success)
-          | None -> (
-              match legs.Family_policy.deadline with
-              | None -> success
-              | Some deadline ->
-                  get
-                    (Fragment.validity_starts_at_or_after ~scope
-                       ~context_var:"ctx" ~deadline
-                       ~site:(site "datum-vesting-validity" 1)
-                       ~reject:
-                         "karda: validity lower bound is before the deadline"
-                       ~success))
-        in
-        (match signer_name with
-         | Some name ->
-             Enrolled.signer_present_bound ~bounds:Enrolled.bounds
-               ~overflow_site:(site "datum-vesting-signers-overflow" 1)
-               ~overflow_reject:
-                 "tx.signatories length exceeds the enrolled bound"
-               ~scope ~context_var:"ctx" ~pkh_var:(lookup name)
-               ~site:(site ("datum-vesting-signer-" ^ name) 1)
-               ~reject:
-                 (Printf.sprintf "karda: the datum %s did not sign" name)
-               ~success:after_validity
-         | None -> Ok after_validity)
+    | [] -> cont (List.rev binders_rev)
     | (index, element, name) :: rest ->
-        Fragment.with_datum_field ~scope ~context_var:"ctx" ~index ~element
+        Fragment.with_datum_field_in_decoded ~datum ~index ~element
           ~site:(site ("datum-" ^ name) 1)
           ~reject:(Printf.sprintf "karda: datum %s unreadable" name)
-          ~body:(fun var -> nest ((name, var) :: binders_rev) rest)
+          ~body:(fun var ->
+            project_fields datum rest ((name, var) :: binders_rev) cont)
+  in
+  let legs_in_context context lookup =
+    let after_validity =
+      match validity_name with
+      | Some name ->
+          get
+            (Fragment.validity_starts_at_or_after_bound_in_context ~context
+               ~deadline_var:(lookup name)
+               ~site:(site ("datum-vesting-validity-" ^ name) 1)
+               ~reject:
+                 (Printf.sprintf
+                    "karda: validity lower bound is before the datum %s" name)
+               ~success)
+      | None -> (
+          match legs.Family_policy.deadline with
+          | None -> success
+          | Some deadline ->
+              get
+                (Fragment.validity_starts_at_or_after_in_context ~context
+                   ~deadline
+                   ~site:(site "datum-vesting-validity" 1)
+                   ~reject:
+                     "karda: validity lower bound is before the deadline"
+                   ~success))
+    in
+    (match signer_name with
+     | Some name ->
+         Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+           ~overflow_site:(site "datum-vesting-signers-overflow" 1)
+           ~overflow_reject:
+             "tx.signatories length exceeds the enrolled bound"
+           ~context ~pkh_var:(lookup name)
+           ~site:(site ("datum-vesting-signer-" ^ name) 1)
+           ~reject:(Printf.sprintf "karda: the datum %s did not sign" name)
+           ~success:after_validity ()
+     | None -> Ok after_validity)
+  in
+  let vesting_legs =
+    get
+      (Fragment.with_spending_datum_unchecked ~scope ~context_var:"ctx" ~arity
+         ~site:envelope_site ~reject:envelope_reject
+         ~body:(fun datum ->
+           project_fields datum needed [] (fun binders ->
+             let lookup name = List.assoc name binders in
+             Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+               ~scope ~context_var:"ctx" ~decoder_use_site:context_site
+               ~stable_projection_site:None ~reject:context_reject
+               ~body:(fun context -> legs_in_context context lookup))))
   in
   let fragment =
     match (signer_name, validity_name, needed) with
     | None, None, [] ->
-        (* Public empty-legs compile: still a datum-bytes field-0 residual. *)
+        (* Public empty-legs compile: still a datum-bytes field-0 residual.
+           The envelope walk and the field-0 projection need distinct sites:
+           both feed generated/source-map names, which must be unique per
+           program (the vesting route already splits them as
+           "datum-vesting-envelope" vs "datum-<name>"). *)
         get
-          (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:0
-             ~element:Fragment.Datum_bytes ~site:(site "datum-field" 1)
+          (Fragment.with_spending_datum_unchecked ~scope ~context_var:"ctx"
+             ~arity:1 ~site:(site "datum-field-envelope" 1)
              ~reject:"karda: datum field unreadable"
-             ~body:(fun pkh ->
-               Enrolled.signer_present_bound ~bounds:Enrolled.bounds
-                 ~overflow_site:(site "datum-vesting-signers-overflow" 1)
-                 ~overflow_reject:
-                   "tx.signatories length exceeds the enrolled bound"
-                 ~scope ~context_var:"ctx" ~pkh_var:pkh
-                 ~site:(site "datum-vesting-signer" 1)
-                 ~reject:"karda: the datum field did not sign" ~success))
-    | _ -> get (nest [] needed)
+             ~body:(fun datum ->
+               Fragment.with_datum_field_in_decoded ~datum ~index:0
+                 ~element:Fragment.Datum_bytes ~site:(site "datum-field" 1)
+                 ~reject:"karda: datum field unreadable"
+                 ~body:(fun pkh ->
+                   Fragment.with_decoded_context
+                     ~purpose:Fragment.Guard_spending ~scope
+                     ~context_var:"ctx" ~decoder_use_site:context_site
+                     ~stable_projection_site:None
+                     ~reject:"karda: the datum field did not sign"
+                     ~body:(fun context ->
+                       Enrolled.signer_present_bound_in_context
+                         ~bounds:Enrolled.bounds
+                         ~overflow_site:
+                           (site "datum-vesting-signers-overflow" 1)
+                         ~overflow_reject:
+                           "tx.signatories length exceeds the enrolled bound"
+                         ~context ~pkh_var:pkh
+                         ~site:(site "datum-vesting-signer" 1)
+                         ~reject:"karda: the datum field did not sign"
+                         ~success ()))))
+    | _ -> vesting_legs
   in
   compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-datum-vesting"
