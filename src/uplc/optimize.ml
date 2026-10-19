@@ -977,35 +977,60 @@ let map_opt_children f term =
       else Case (c', bs')
   | (Var _ | Constant _ | Error | Builtin _) as leaf -> leaf
 
-(** Head of a saturated ifThenElse application: [(force (builtin
-    ifThenElse))] (the generated shape) or a bare [(builtin
-    ifThenElse)], looking through [TLocated] wrappers. *)
-let is_ifthenelse_head term =
-  let head_builtin t =
+(** Number of explicitly instantiated type variables of a builtin:
+    the number of [force]s that may legally precede its arguments.
+    Forcing beyond this count fails in pluc ("Cannot force
+    non-polymorphic builtin"), and applying a polymorphic builtin with
+    fewer forces fails ("expects N force(s) ... (got M)"). Counts
+    follow the ∀-binders on [Uplc_ast.default_fun]: two for the pair
+    projections and [chooseList], one for the other polymorphic
+    builtins, zero for monomorphic builtins. *)
+let builtin_type_vars = function
+  | FstPair | SndPair | ChooseList -> 2
+  | IfThenElse | ChooseUnit | Trace | MkCons | HeadList | TailList
+  | NullList | DropList | ChooseData ->
+      1
+  | _ -> 0
+
+(** [force]^n [(builtin b)] heads, counting [Force] nodes and looking
+    through [TLocated] wrappers at every level: [Some (b, n)] for a
+    bare builtin ([n = 0]) or forces around one, [None] otherwise
+    (notably a force of a non-builtin such as [Delay], whose force can
+    fail or diverge). *)
+let forced_builtin_head term =
+  let rec go n t =
     match strip_outer_loc t with
-    | (_, Builtin b) -> Some b
+    | (_, Force inner) -> go (n + 1) inner
+    | (_, Builtin b) -> Some (b, n)
     | _ -> None
   in
-  match strip_outer_loc term with
-  | (_, Builtin IfThenElse) -> true
-  | (_, Force inner) -> head_builtin inner = Some IfThenElse
-  | _ -> false
+  go 0 term
+
+(** Head of a saturated ifThenElse application: exactly
+    [(force (builtin ifThenElse))] (the generated shape), looking
+    through [TLocated] wrappers. A bare [(builtin ifThenElse)] fails
+    for its missing type instantiation, while the rewritten [case]
+    would succeed — so it must not be rewritten. Over-forced heads
+    fail the same way and are likewise refused. *)
+let is_ifthenelse_head term =
+  match forced_builtin_head term with Some (b, 1) -> b = IfThenElse | _ -> false
 
 (** Branch arguments whose evaluation cannot fail or diverge: entering
     them only suspends (Delay), yields a value (Lambda, Constant, Var,
-    Builtin) or instantiates a polymorphic builtin (forced builtin). In
+    a bare Builtin) or legally instantiates a polymorphic builtin (a
+    [force] count within the builtin's number of type variables —
+    forcing a monomorphic builtin fails, so it is unsafe). In
     particular a branch that IS an application (or Error, or a
-    force-of-delay) can abort, and strict ifThenElse evaluates both
-    branch arguments while case evaluates only the chosen one — such a
-    branch must not be rewritten. *)
+    force-of-delay, or an over-forced builtin) can abort, and strict
+    ifThenElse evaluates both branch arguments while case evaluates
+    only the chosen one — such a branch must not be rewritten. *)
 let is_safe_case_branch term =
   match strip_outer_loc term with
   | (_, (Delay _ | Lambda _ | Constant _ | Var _ | Builtin _)) -> true
-  | (_, Force inner) -> (
-      match strip_outer_loc inner with
-      | (_, Builtin _) -> true
-      | _ -> false)
-  | _ -> false
+  | _ -> (
+      match forced_builtin_head term with
+      | Some (b, n) -> n >= 1 && n <= builtin_type_vars b
+      | None -> false)
 
 (** Builtins statically known to return Bool. Every other builtin
     either returns a non-Bool value or is polymorphic (its result type
@@ -1082,17 +1107,13 @@ let rec ifthenelse_to_case term =
   | Some rebuilt -> rebuilt
   | None -> term')
 
-(** Head of a tailList application: [(force (builtin tailList))] (the
-    generated shape) or a bare [(builtin tailList)], looking through
-    [TLocated] wrappers. *)
+(** Head of a tailList application: exactly [(force (builtin
+    tailList))] (the generated shape), looking through [TLocated]
+    wrappers. Bare [(builtin tailList)] heads fail for their missing
+    type instantiation while the rewritten dropList chain would
+    succeed — so they must not be rewritten. *)
 let is_taillist_head term =
-  match strip_outer_loc term with
-  | (_, Builtin TailList) -> true
-  | (_, Force inner) -> (
-      match strip_outer_loc inner with
-      | (_, Builtin TailList) -> true
-      | _ -> false)
-  | _ -> false
+  match forced_builtin_head term with Some (b, 1) -> b = TailList | _ -> false
 
 (** Count directly nested tailList applications: [k] links on one
     argument [x], looking through [TLocated] wrappers. The innermost

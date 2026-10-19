@@ -627,5 +627,8 @@ experiment refused.
 - Optimization levels other than the default for the four languages without
   a flag.
 - The time of one incremental build and of one re-baseline.
-- Whether `pluc` and the protocol accept `case` on builtin types and
-  `dropList`.
+- (Decided and checked 2026-10-19: the compilers target Plutus V3 at
+  protocol version 11 by default; the fixed `pluc` (0.2.0) accepts
+  `case` on builtin types and `dropList`, and the reference
+  evaluator/cost tracer accept them with pluc-exact costs. See "3.
+  Protocol version 11" under Open decisions.)

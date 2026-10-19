@@ -541,8 +541,9 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | Some (_, []) -> Error (Step_fail "tailList: empty list")
       | Some (ty, _ :: t) -> Ok (VConst (Uplc_ast.List (ty, t)))
       | None -> Error (Step_fail "tailList: non-list arg"))
-  (* PV11 / CIP-132: drop the first [n] elements; a short list (or a
-     non-positive count) yields [] — never a failure. The result shares
+  (* PV11 / CIP-132: drop the first [n] elements; a short list
+     yields [] — never a failure — while a non-positive count returns
+     the list unchanged. The result shares
      the physical tail cells of the input, exactly like [tailList], so
      the reuse instrument observes the same sharing. The count loop is
      iterative: counts are unbounded integers (probed up to 10^12) and
@@ -1084,24 +1085,29 @@ let rec eval (obs : observer option) (steps : int) (env : env)
         | Ok (VConst _ as v) -> Ok v
         | Ok (VClosure _ as v) -> Ok v)
     (* PV11 UPLC 1.1.0 case. Only a Bool scrutinee is implemented:
-       branches are [false-branch; true-branch] and only the chosen one
-       is evaluated. Any other scrutinee fails explicitly here — never a
-       silent branch pick. *)
+       [False] accepts one or two branches and takes branch 0; [True]
+       needs two branches and takes branch 1. Zero or more than two
+       branches fail. Only the chosen branch is evaluated. Any other
+       scrutinee fails explicitly here — never a silent branch pick.
+       Cardinality follows pluc (probed: [case False] with one branch
+       succeeds; [True] with one, and either value with zero or three,
+       fail). *)
     | Uplc_ast.Case (scrutinee, branches) -> (
         note_step obs KCase;
         match eval obs steps env scrutinee with
         | Error e -> Error e
         | Ok (VConst (Uplc_ast.Bool b)) -> (
-            match branches with
-            | [ false_branch; true_branch ] ->
-                eval obs steps env (if b then true_branch else false_branch)
-            | _ ->
-                Error
-                  (Step_fail
-                     (Printf.sprintf
-                        "case: Bool scrutinee needs exactly 2 branches, got \
-                         %d"
-                        (List.length branches))))
+            let n = List.length branches in
+            if (not b && (n = 1 || n = 2)) || (b && n = 2) then
+              eval obs steps env (List.nth branches (if b then 1 else 0))
+            else
+              Error
+                (Step_fail
+                   (Printf.sprintf
+                      "case: Bool %s needs %s, got %d"
+                      (if b then "True" else "False")
+                      (if b then "exactly 2 branches" else "1 or 2 branches")
+                      n)))
         | Ok _ ->
             Error
               (Step_fail
