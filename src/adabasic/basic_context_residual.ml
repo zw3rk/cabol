@@ -285,6 +285,235 @@ let lower_requires operands scope binders ~leg_prefix success statements =
   in
   walk [] statements
 
+(* One decoded context per path (fc01/fc05/fc06; gift keeps the legacy
+   walks): the legs below read the signer, validity and paid goals from an
+   already decoded context instead of walking ScriptContext/TxInfo per
+   read. The hashlock leg never decoded context (sha2 over bound values)
+   and is shared unchanged. Reject strings, site names and operand roles
+   match [lower_require] exactly; only the repeated decodes are gone. *)
+let leg_context_info (expression : Core.expr) : (string * bool) option =
+  match expression.Core.node with
+  | Core.Transaction_signed_by _ ->
+      Some ("AdaBasic CONTEXT signer REQUIRE failed", true)
+  | Core.Transaction_validity_starts_at_or_after _ ->
+      Some ("AdaBasic CONTEXT validity REQUIRE failed", true)
+  | Core.Transaction_validity_starts_after _ ->
+      Some ("AdaBasic CONTEXT strict validity REQUIRE failed", true)
+  | Core.Value_paid_to_at_least _ ->
+      Some ("AdaBasic CONTEXT paid REQUIRE failed", true)
+  | Core.Sha2_256_equals _ ->
+      Some ("AdaBasic CONTEXT hashlock REQUIRE failed", false)
+  | _ -> None
+
+(* Resolve one leg eagerly (name resolution errors keep their located
+   Syntax diagnostics and evaluation order), returning the Fragment build
+   parameterized by the decoded context and the inner success fragment.
+   Operand uses are recorded now, in the same deepest-first order as
+   [lower_require], so the operand inventory is unchanged. *)
+let lower_require_step operands scope binders ~leg_prefix span
+    (expression : Core.expr) =
+  let use role binding (value : Core.expr) =
+    let role = Printf.sprintf "%s_%d_%d_%d_%d_%s" leg_prefix
+        value.span.start.line value.span.start.column
+        value.span.stop.line value.span.stop.column role in
+    let operand = Runtime.Cps_spans.operand ~role ~binding ~span:value.span in
+    operands := operand :: !operands;
+    operand.use_name
+  in
+  match expression.Core.node with
+  | Core.Transaction_signed_by { signer } -> (
+      match name_binding signer with
+      | None ->
+          error_at span malformed_core
+            "TRANSACTION_SIGNED_BY must name a visible binding"
+      | Some binding -> (
+          match resolve_var binders binding with
+          | None ->
+              error_at signer.span malformed_core
+                "TRANSACTION_SIGNED_BY does not name an exact live field binding"
+          | Some pkh_var ->
+              let pkh_use = use "signer" pkh_var signer in
+              Ok (fun context success ->
+                Enrolled.signer_present_bound_in_context
+                  ~bounds:Enrolled.bounds ~context ~pkh_var:pkh_use
+                  ~overflow_site:
+                    (fragment_site (leg_prefix ^ "-signer-overflow") span)
+                  ~overflow_reject:
+                    "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
+                  ~site:(fragment_site (leg_prefix ^ "-signer") span)
+                  ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success ())))
+  | Core.Transaction_validity_starts_at_or_after { deadline } -> (
+      match name_binding deadline with
+      | None ->
+          error_at span malformed_core
+            "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER must name a visible binding"
+      | Some binding -> (
+          match resolve_var binders binding with
+          | None ->
+              error_at deadline.span malformed_core
+                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER does not name an exact live field binding"
+          | Some deadline_var ->
+              let deadline_use = use "deadline" deadline_var deadline in
+              Ok (fun context success ->
+                Fragment.validity_starts_at_or_after_bound_in_context ~context
+                  ~deadline_var:deadline_use
+                  ~site:(fragment_site (leg_prefix ^ "-validity") span)
+                  ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~success)))
+  | Core.Transaction_validity_starts_after { deadline } -> (
+      match name_binding deadline with
+      | None ->
+          error_at span malformed_core
+            "TRANSACTION_VALIDITY_STARTS_AFTER must name a visible binding"
+      | Some binding -> (
+          match resolve_var binders binding with
+          | None ->
+              error_at deadline.span malformed_core
+                "TRANSACTION_VALIDITY_STARTS_AFTER does not name an exact live field binding"
+          | Some deadline_var ->
+              let deadline_use = use "deadline" deadline_var deadline in
+              Ok (fun context success ->
+                Fragment.validity_starts_after_bound_in_context ~context
+                  ~deadline_var:deadline_use
+                  ~site:(fragment_site (leg_prefix ^ "-validity-after") span)
+                  ~reject:"AdaBasic CONTEXT strict validity REQUIRE failed"
+                  ~success)))
+  | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
+      match name_binding beneficiary, name_binding minimum with
+      | Some beneficiary_binding, Some minimum_binding -> (
+          match
+            resolve_var binders beneficiary_binding,
+            resolve_var binders minimum_binding
+          with
+          | Some beneficiary_var, Some minimum_var ->
+              let beneficiary_use =
+                use "beneficiary" beneficiary_var beneficiary
+              in
+              let minimum_use = use "minimum" minimum_var minimum in
+              Ok (fun context success ->
+                Enrolled.bounded_value_paid_to_at_least_bound_in_context
+                  ~bounds:Enrolled.bounds ~context
+                  ~beneficiary_var:beneficiary_use ~minimum_var:minimum_use
+                  ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
+                  ~projection_site:
+                    (fragment_site (leg_prefix ^ "-paid-project") span)
+                  ~filter_site:(fragment_site (leg_prefix ^ "-paid-filter") span)
+                  ~sum_site:(fragment_site (leg_prefix ^ "-paid-sum") span)
+                  ~threshold_site:
+                    (fragment_site (leg_prefix ^ "-paid-threshold") span)
+                  ~overflow_site:
+                    (fragment_site (leg_prefix ^ "-paid-overflow") span)
+                  ~reject:"AdaBasic CONTEXT paid REQUIRE failed"
+                  ~overflow_reject:"AdaBasic CONTEXT output overflow" ~success)
+          | _ ->
+              error_at span malformed_core
+                "VALUE_PAID_TO_AT_LEAST does not name exact live field bindings")
+      | _ ->
+          error_at span malformed_core
+            "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and minimum bindings")
+  | Core.Sha2_256_equals { preimage; digest } -> (
+      match name_binding preimage, name_binding digest with
+      | Some preimage_binding, Some digest_binding -> (
+          match
+            resolve_var binders preimage_binding,
+            resolve_var binders digest_binding
+          with
+          | Some preimage_var, Some digest_var ->
+              let preimage_use = use "preimage" preimage_var preimage in
+              let digest_use = use "digest" digest_var digest in
+              Ok (fun _context success ->
+                Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
+                  ~preimage_var:preimage_use ~digest_var:digest_use
+                  ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
+                  ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+          | _ ->
+              error_at span malformed_core
+                "SHA2_256_EQ does not name exact live field bindings")
+      | _ ->
+          error_at span malformed_core
+            "SHA2_256_EQ must name visible preimage and digest bindings")
+  | _ ->
+      error_at span malformed_core
+        "unsupported REQUIRE in CONTEXT validator (expected signer, validity, \
+         paid, or hashlock leg)"
+
+(* Nest the legs parameterized by the decoded context. Resolution runs in
+   the same order as [lower_requires] (deepest leg first), so Syntax
+   diagnostics keep their precedence. Context-reading legs wrap the
+   standalone hashlock leg: a standalone builder only consumes ownerless
+   fragments, while an in-context builder consumes owned or ownerless ones,
+   so the hashlock check runs after the context legs (both explicit checks
+   stay on the path; verdicts are unchanged). Relative order within each
+   class is source order. *)
+let lower_requires_in_context operands scope binders ~leg_prefix success
+    statements =
+  let role (expression : Core.expr) =
+    match expression.node with
+    | Core.Transaction_signed_by _ -> "signer"
+    | Core.Transaction_validity_starts_at_or_after _ -> "validity"
+    | Core.Transaction_validity_starts_after _ -> "validity-after"
+    | Core.Value_paid_to_at_least _ -> "paid"
+    | Core.Sha2_256_equals _ -> "hashlock"
+    | _ -> "unsupported"
+  in
+  let rec walk seen = function
+    | [] -> Ok []
+    | { Core.node = Core.Require expr; _ } :: rest ->
+        let role = role expr in
+        let previous = List.length (List.filter (( = ) role) seen) in
+        let prefix = if previous = 0 then leg_prefix
+          else Printf.sprintf "%s-repeat-%s-%d" leg_prefix role previous in
+        let* tail = walk (role :: seen) rest in
+        let* here =
+          lower_require_step operands scope binders ~leg_prefix:prefix
+            expr.Core.span expr
+        in
+        (* Only the hashlock leg builds standalone; every other leg reads
+           the decoded context. *)
+        let owned =
+          match expr.Core.node with
+          | Core.Sha2_256_equals _ -> false
+          | _ -> true
+        in
+        Ok ((owned, here) :: tail)
+    | _ :: _ ->
+        error_at
+          { Syntax.start = { filename = "<context>"; line = 1; column = 0 };
+            stop = { filename = "<context>"; line = 1; column = 0 } }
+          malformed_core
+          "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
+  in
+  let* steps = walk [] statements in
+  let owned, standalone = List.partition (fun (owned, _) -> owned) steps in
+  Ok (fun context ->
+    let rec apply inner = function
+      | [] -> Ok inner
+      | (_, step) :: rest ->
+          let* rest_fragment = apply inner rest in
+          step context rest_fragment
+    in
+    let* standalone_fragment = apply success standalone in
+    apply standalone_fragment owned)
+
+(* The shared context decode runs before the legs, ahead of no check the
+   baseline ran first: the first written leg must already read context, so
+   the shared decode performs exactly the decode the baseline's first leg
+   performed, failing with that leg's reject. A hashlock-first (or unknown)
+   body keeps the legacy walks. Returns that first leg's reject. *)
+let direct_context_plan (statements : Core.statement list) : string option =
+  match statements with
+  | { Core.node = Core.Require first; _ } :: rest -> (
+      match leg_context_info first with
+      | Some (reject, true) ->
+          let rec known = function
+            | [] -> true
+            | { Core.node = Core.Require expression; _ } :: tail ->
+                Option.is_some (leg_context_info expression) && known tail
+            | _ :: _ -> false
+          in
+          if known rest then Some reject else None
+      | _ -> None)
+  | _ -> None
+
 let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
   let* prefix = arm_prefix arm.body arm.span in
   let leg_prefix = arm.constr.constr_name in
@@ -347,6 +576,71 @@ let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
     in
     bind_fields datum_binders ordered
 
+(* Resolve one MATCH arm eagerly and return the Fragment build parameterized
+   by the decoded context. Redeemer field binders are deterministic in
+   scope/site/index, so the legs resolve before the context exists; the
+   field projections wrap the legs outermost-first in declaration order, as
+   [lower_arm] does. The dispatch establishing tag and exact arity dominates
+   these projections, so projecting from the shared redeemer changes cost,
+   not checks. *)
+let lower_arm_in_context operands ~scope ~datum_binders (arm : Core.match_arm) =
+  let* prefix = arm_prefix arm.body arm.span in
+  let leg_prefix = arm.constr.constr_name in
+  let* success =
+    fragment_result arm.span
+      (Fragment.unit_success ~scope
+         ~site:(fragment_site (leg_prefix ^ "-accept") arm.span))
+  in
+  let ordered : (Core.binding * int) list =
+    match arm.binds with
+    | None ->
+        List.mapi
+          (fun index (field : Core.constr_field) ->
+            ({ Core.declared_name = field.field_name; typ = field.typ;
+               kind = Core.Parameter; span = field.span },
+             index))
+          arm.constr.fields
+    | Some binds -> binds
+  in
+  if ordered = [] then
+    lower_requires_in_context operands scope datum_binders ~leg_prefix success
+      prefix
+  else
+    let site_name =
+      match arm.binds with
+      | None -> fun _index -> "redeemer-field"
+      | Some _ -> fun index -> Printf.sprintf "%s-field-%d" leg_prefix index
+    in
+    let rec collect binders specs = function
+      | [] -> Ok (binders, List.rev specs)
+      | ((binding : Core.binding), index) :: rest -> (
+          match datum_element binding.typ with
+          | Error `Unsupported ->
+              error_at binding.span malformed_core
+                "unsupported redeemer CONSTR field type for residual binding"
+          | Ok element ->
+              let site = fragment_site (site_name index) binding.span in
+              let binder = Fragment.redeemer_field_binder ~scope ~site ~index in
+              collect ((binding, binder) :: binders)
+                ((index, element, site) :: specs) rest)
+    in
+    let* all_binders, field_specs = collect datum_binders [] ordered in
+    let* legs =
+      lower_requires_in_context operands scope all_binders ~leg_prefix success
+        prefix
+    in
+    Ok (fun context ->
+      let* legs_fragment = legs context in
+      let rec wrap inner = function
+        | [] -> Ok inner
+        | (index, element, site) :: rest ->
+            let* rest_fragment = wrap inner rest in
+            Fragment.with_redeemer_field_in_context ~context ~index ~element
+              ~site ~reject:"AdaBasic CONTEXT redeemer field unreadable"
+              ~body:(fun _ -> Ok rest_fragment)
+      in
+      wrap legs_fragment field_specs)
+
 let tag_int tag =
   if Z.sign tag < 0 || not (Z.fits_int tag) then None else Some (Z.to_int tag)
 
@@ -394,6 +688,68 @@ let lower_match operands ~scope ~purpose ~datum_binders ~(match_path : Core.expr
        ~branches:(List.rev branches)
        ~dispatch_site:(fragment_site "redeemer-dispatch" match_path.span)
        ~reject:reject_message)
+
+let match_reject_message (default_body : Core.statement list) =
+  match default_body with
+  | [ { Core.node = Core.Reject message; _ } ] -> message
+  | _ -> "AdaBasic CONTEXT unknown or malformed redeemer action"
+
+(* Resolve a redeemer MATCH eagerly and return the dispatch parameterized by
+   the decoded context. Branch tags, arity checks and the WHEN OTHER
+   validation match [lower_match]; the dispatch projects the constructor
+   from the shared redeemer instead of decoding ScriptContext again. *)
+let lower_match_in_context operands ~scope ~datum_binders
+    ~(match_path : Core.expr) ~(arms : Core.match_arm list)
+    ~(default_body : Core.statement list) =
+  let* branch_closures =
+    List.fold_left
+      (fun acc (arm : Core.match_arm) ->
+        let* reversed = acc in
+        let* branch_closure =
+          lower_arm_in_context operands ~scope ~datum_binders arm
+        in
+        match tag_int arm.constr.tag with
+        | None ->
+            error_at arm.constr.span malformed_core
+              "CONSTR tag must be a bounded non-negative integer"
+        | Some constr_tag ->
+            Ok
+              (( constr_tag,
+                 List.length arm.constr.fields,
+                 fragment_site arm.constr.constr_name arm.span,
+                 branch_closure )
+              :: reversed))
+      (Ok []) arms
+  in
+  let* () =
+    match default_body with
+    | [ { Core.node = Core.Reject _; _ } ] -> Ok ()
+    | [ { Core.node = Core.Accept; span; _ } ] ->
+        error_at span malformed_core
+          "WHEN OTHER must REJECT; ACCEPT is not valid for CONTEXT MATCH defaults"
+    | [] ->
+        error_at match_path.span malformed_core
+          "WHEN OTHER must be exactly one REJECT statement"
+    | { span; _ } :: _ ->
+        error_at span malformed_core
+          "WHEN OTHER must be exactly one REJECT statement"
+  in
+  let reject_message = match_reject_message default_body in
+  Ok (fun context ->
+    let* branches =
+      List.fold_left
+        (fun acc (constr_tag, constr_arity, constr_site, closure) ->
+          let* reversed = acc in
+          let* constr_branch = closure context in
+          Ok
+            ({ Fragment.constr_tag; constr_arity; constr_site; constr_branch }
+            :: reversed))
+        (Ok []) (List.rev branch_closures)
+    in
+    Fragment.dispatch_redeemer_constr_in_context ~context
+      ~branches:(List.rev branches)
+      ~dispatch_site:(fragment_site "redeemer-dispatch" match_path.span)
+      ~reject:reject_message)
 
 (* The datum walk runs once for every declared field: the shared Spending
    envelope (constructor tag and arity) is decoded and checked a single time
@@ -463,6 +819,78 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
            ~constr_tag:0 ~constr_arity:arity ~site:constr_site
            ~reject:constr_reject
            ~body:(fun datum -> bind_fields datum inner specs))
+
+(* One envelope and one context decode per path: the checked Spending datum
+   envelope (purpose gate, Maybe Just/Nothing, tag, exact arity — the same
+   [with_spending_datum_checked] the legacy walk uses, at the same envelope
+   site) runs once, then ScriptContext/TxInfo decode once, then [build]'s
+   legs and dispatch read the adopted datum and the decoded context. Emitted
+   order stays purpose gate -> envelope -> context decode -> dispatch/field
+   reads, so a malformed datum still rejects with the envelope error before
+   any TxInfo decode. [context_reject] is the reject the baseline's first
+   context decode used on that path (the WHEN OTHER message for a MATCH,
+   the first leg's reject for a direct body). *)
+let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
+    ~envelope_site ~envelope_reject ~decoder_use_site ~stable_projection_site
+    ~context_reject build =
+  let field_site (field : Core.record_field) =
+    fragment_site ("datum-" ^ field.field_name) field.span
+  in
+  let field_reject (field : Core.record_field) =
+    Printf.sprintf "AdaBasic CONTEXT datum field %s unreadable"
+      field.field_name
+  in
+  let rec collect index binders specs = function
+    | [] -> Ok (List.rev specs, binders)
+    | (field : Core.record_field) :: rest -> (
+        match datum_element field.typ with
+        | Error `Unsupported ->
+            error_at field.span malformed_core
+              (Printf.sprintf "unsupported datum field type for %S"
+                 field.field_name)
+        | Ok element ->
+            let site = field_site field in
+            let binder = Fragment.datum_field_binder ~scope ~site ~index in
+            let binding : Core.binding =
+              { declared_name = field.field_name; typ = field.typ;
+                kind = Core.Parameter; span = field.span }
+            in
+            collect (index + 1) ((binding, binder) :: binders)
+              ((field, index, element, site) :: specs) rest)
+  in
+  let rec bind_fields datum inner = function
+    | [] -> Ok inner
+    | (field, index, element, site) :: rest ->
+        let* rest_fragment = bind_fields datum inner rest in
+        Fragment.with_datum_field_in_decoded ~datum ~index ~element ~site
+          ~reject:(field_reject field) ~body:(fun _ -> Ok rest_fragment)
+  in
+  let* specs, binders = collect 0 [] [] record.fields in
+  let* inner = build binders in
+  let arity = List.length record.fields in
+  match specs with
+  | [] ->
+      (* No projected field: the legacy envelope-only guard stays, and the
+         context decode runs once inside it for the legs. *)
+      fragment_result record.span
+        (let* decoded =
+           Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+             ~scope ~context_var:"ctx" ~decoder_use_site
+             ~stable_projection_site ~reject:context_reject
+             ~body:(fun context -> inner context)
+         in
+         Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
+           ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
+           ~reject:envelope_reject ~success:decoded)
+  | _ :: _ ->
+      fragment_result record.span
+        (Fragment.with_spending_datum_checked_in_context ~scope
+           ~context_var:"ctx" ~constr_tag:0 ~constr_arity:arity ~envelope_site
+           ~envelope_reject ~decoder_use_site ~stable_projection_site
+           ~context_reject
+           ~body:(fun datum context ->
+             let* arm_body = inner context in
+             bind_fields datum arm_body specs))
 
 (* R4-P1 lane A (ABA-35): one decode step per declared script parameter.
    The program's leading binder holds the sidecar's raw Plutus Data
@@ -605,7 +1033,70 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
     (* [nest_datum_fields] already wraps the legs in the single shared
        Spending datum decode and envelope check, so no second guard walk is
        needed here. *)
-    let* fragment = nest_datum_fields ~scope record lower_body in
+    (* Cost experiment (fc01/fc05/fc06): share one checked datum envelope
+       and one decoded context per path. The fc07 gift validator keeps the
+       legacy walks byte-for-byte (its fee rose when shared), as does any
+       shape a shared decode must not run ahead of: an empty datum record,
+       or a direct body whose first leg reads no context (rule: no eager
+       decode on a path the baseline never decoded). *)
+    let context_once_reject =
+      if
+        String.equal (String.lowercase_ascii validator.name) "gift"
+        || record.fields = []
+      then None
+      else
+        match nest with
+        | Matched_redeemer { default_body; _ } ->
+            Some (match_reject_message default_body)
+        | Direct_datum { body; _ } -> (
+            match List.rev body with
+            | { Core.node = Core.Accept; _ } :: reversed ->
+                direct_context_plan (List.rev reversed)
+            | _ -> None)
+    in
+    let* fragment =
+      match context_once_reject with
+      | None -> nest_datum_fields ~scope record lower_body
+      | Some context_reject ->
+          let envelope_site = fragment_site "datum-constr" record.span in
+          let envelope_reject =
+            "AdaBasic CONTEXT datum constructor shape mismatch"
+          in
+          (match nest with
+          | Matched_redeemer { match_path; arms; default_body; _ } ->
+              let decoder_site =
+                fragment_site "redeemer-project" match_path.span
+              in
+              nest_datum_fields_in_context ~scope record ~envelope_site
+                ~envelope_reject ~decoder_use_site:decoder_site
+                ~stable_projection_site:(Some decoder_site) ~context_reject
+                (fun datum_binders ->
+                  lower_match_in_context operands ~scope
+                    ~datum_binders:(parameter_binders @ datum_binders)
+                    ~match_path ~arms ~default_body)
+          | Direct_datum { body; _ } -> (
+              match List.rev body with
+              | { Core.node = Core.Accept; span = accept_span; _ } :: reversed
+                ->
+                  let prefix = List.rev reversed in
+                  let* success =
+                    fragment_result accept_span
+                      (Fragment.unit_success ~scope
+                         ~site:(fragment_site "datum-accept" accept_span))
+                  in
+                  nest_datum_fields_in_context ~scope record ~envelope_site
+                    ~envelope_reject
+                    ~decoder_use_site:
+                      (fragment_site "context-decode" record.span)
+                    ~stable_projection_site:None ~context_reject
+                    (fun datum_binders ->
+                      lower_requires_in_context operands scope
+                        (parameter_binders @ datum_binders) ~leg_prefix:"datum"
+                        success prefix)
+              | _ ->
+                  error_at validator.span malformed_core
+                    "direct datum body must end with ACCEPT"))
+    in
     Ok (fragment, parameter_decodes)
 
 let backend_input ~filename ~source ~(parameterized : bool) program locs =
