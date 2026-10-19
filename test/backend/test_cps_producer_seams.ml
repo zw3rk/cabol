@@ -23,6 +23,22 @@ let statements ast =
   List.concat_map (fun (p : A.paragraph A.node) -> List.concat p.node.sentences)
     ast.A.procedure.node.paragraphs
 
+(* The source map of the most recent [compile], for the on-disk map check. *)
+let last_source_map : string option ref = ref None
+
+(* A V3 map's JSON text without its "file" member (the output path differs
+   between the checked-in fixture and an in-memory compile). *)
+let map_without_file text =
+  let key = "\"file\":" in
+  match Str.search_forward (Str.regexp_string key) text 0 with
+  | exception Not_found -> text
+  | start ->
+      let value_start = start + String.length key in
+      let quote = String.index_from text value_start '"' in
+      let close = String.index_from text (quote + 1) '"' in
+      let stop = if close + 1 < String.length text && text.[close + 1] = ',' then close + 2 else close + 1 in
+      String.sub text 0 start ^ String.sub text stop (String.length text - stop)
+
 let compile ?(pretty=false) filename source =
   let ast = parse filename source in
   let cps, _ = Cabol_cps.Transform.transform_program_with_locations ast in
@@ -47,6 +63,7 @@ let compile ?(pretty=false) filename source =
       let text, mappings = Cabol_uplc.Span_final_complete.generate_complete ~pretty
         ~loc_map ~synthetic_names:(Hashtbl.create 1) artifact.uplc_program.term in
       assert_equal ~msg:"inspect the exact emitted UPLC" artifact.uplc_text text;
+      last_source_map := artifact.source_map_v3;
       ast, text, mappings
 
 let at_offset text mappings offset =
@@ -138,8 +155,25 @@ let test_range_fixture _ =
     (* The pinned executable is the O1 lowering (ruling 25), not the CLI
        default: regenerating via update_all_sourcemaps.sh (now O3) breaks
        this pin — re-pin this one fixture at O1 instead. *)
-    if not pretty then assert_equal ~msg:"range fixture executable is unchanged"
-      (read (fixture "evaluate_range_test" ".uplc")) text;
+    if not pretty then begin
+      assert_equal ~msg:"range fixture executable is unchanged"
+        (read (fixture "evaluate_range_test" ".uplc")) text;
+      (* The working map must describe this O1 executable: the base had
+         paired it with the O3 default map (pv11-case-pair-list review
+         round 3, R3-F1), which a bounds check alone accepts. *)
+      match !last_source_map with
+      | None -> assert_failure "the O1 compile emitted no source map"
+      | Some fresh ->
+          (* The in-memory compile names the source relative to the dune
+             test directory; the fixture names it from the repository root. *)
+          let fresh =
+            Str.global_replace (Str.regexp_string "\"../golden/sourcemaps/")
+              "\"test/golden/sourcemaps/" fresh in
+          assert_equal ~printer:(fun s -> s)
+            ~msg:"range fixture working map equals the fresh O1 map"
+            (map_without_file (String.trim fresh))
+            (map_without_file (String.trim (read (fixture "evaluate_range_test" ".uplc.map"))))
+    end;
     let clauses = List.concat_map (fun (s : A.statement A.node) -> match s.node with
       | A.EvaluateStmt {when_clauses; _} -> List.map fst when_clauses | _ -> []) (statements ast) in
     let bounds = List.concat_map (fun (c : A.value_or_condition A.node) -> match c.node with
