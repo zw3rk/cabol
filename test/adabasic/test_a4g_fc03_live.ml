@@ -751,13 +751,18 @@ let test_measurement_same_artifact _ =
            a remaining-counter. Measured CPU 36,609,055 -> 35,286,867,
            memory 151,371 -> 145,863.
            Default O3, 2026-10-15: measured CPU 35,286,867 -> 26,402,720,
-           memory 145,863 -> 91,760. *)
+           memory 145,863 -> 91,760.
+           karda-fc03-live-fused-walk-once (run 3, 2026-10-19): the shared
+           signer-count helper reads the signatories in the single TxInfo
+           validation descent (eight tailList calls fewer, the same
+           -861,304 CPU as on every other program using the helper);
+           measured CPU 26,402,720 -> 25,541,416, memory 91,760 -> 90,204. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 26402720"
-          26_402_720 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 25541416"
+          25_541_416 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 91760"
-          91_760 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 90204"
+          90_204 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

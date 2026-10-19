@@ -422,8 +422,13 @@ let test_representative_evidence _ =
        (77 -> 79) from the 2026-09-12 compose-era changes. Re-pinned from
        the live canonical plan output, never silently regenerated.
        Limit removal, 2026-10-14: the signer walk no longer emits the
-       cap counter sites. Mapped 84 -> 81. Retained 79 -> 77. *)
-    assert_source_map_counts json ~mapped:81 ~retained:77;
+       cap counter sites. Mapped 84 -> 81. Retained 79 -> 77.
+       karda-fc03-live-fused-walk-once (run 3, 2026-10-19): the shared
+       signer-count helper no longer walks TxInfo a second time to reach
+       the signatories, so nine generated sites of that walk are gone from
+       both counts (none moved from mapped to retained). Mapped 81 -> 72.
+       Retained 77 -> 68. *)
+    assert_source_map_counts json ~mapped:72 ~retained:68;
     assert_unavailable_reason json
   in
   let check_fc05 json =
