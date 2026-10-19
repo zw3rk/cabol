@@ -41,6 +41,159 @@ type transform_stmts_fn = context -> statement node list -> term
 let has_terminal_unit = Utils.has_terminal_unit
 let replace_terminal_unit = Utils.replace_terminal_unit
 
+(** Expand a PERFORM THRU range to paragraph names, mirroring
+    [transform_perform_thru]'s index logic (including its
+    case-sensitive comparison). Invalid ranges yield no sites here;
+    the real transform raises on them as today. *)
+let thru_range_names paragraph_names from_para to_para =
+  let find_index name =
+    let rec aux i = function
+      | [] -> None
+      | n :: _ when n = name -> Some i
+      | _ :: rest -> aux (i + 1) rest
+    in
+    aux 0 paragraph_names
+  in
+  match (find_index from_para, find_index to_para) with
+  | Some start_idx, Some end_idx when start_idx <= end_idx ->
+      List.filteri (fun i _ -> i >= start_idx && i <= end_idx) paragraph_names
+  | _ -> []
+
+(** Count direct PERFORM sites per paragraph in a statement list
+    (entry paragraph or error-handler bodies). Covers every statement
+    form that can nest statements or PERFORMs. *)
+let direct_sites_in_stmts paragraph_names stmts =
+  let counts = Hashtbl.create 16 in
+  let bump name =
+    Hashtbl.replace counts name
+      (1 + (match Hashtbl.find_opt counts name with Some n -> n | None -> 0))
+  in
+  let rec stmts_walk ss = List.iter stmt_walk ss
+  and opt_walk = function Some ss -> stmts_walk ss | None -> ()
+  and stmt_walk (s : statement node) =
+    match s.node with
+    | PerformStmt (PerformParagraph name) -> bump name
+    | PerformStmt (PerformThru { from_para; to_para }) ->
+        List.iter bump (thru_range_names paragraph_names from_para to_para)
+    | PerformStmt
+        (PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ }) ->
+        stmts_walk body
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        stmts_walk then_stmts;
+        opt_walk else_stmts
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.iter (fun (_, ss) -> stmts_walk ss) when_clauses;
+        opt_walk when_other
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.iter (fun arm -> stmts_walk arm.arm_stmts) arms;
+        opt_walk when_other
+    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+        stmts_walk at_end;
+        List.iter (fun (_, ss) -> stmts_walk ss) when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+        stmts_walk at_end;
+        stmts_walk ss
+    | AddStmt { on_size_error; not_on_size_error; _ }
+    | SubtractStmt { on_size_error; not_on_size_error; _ }
+    | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+        opt_walk on_size_error;
+        opt_walk not_on_size_error
+    | _ -> ()
+  in
+  stmts_walk stmts;
+  counts
+
+(** Direct callees of a statement list: PERFORM targets and THRU
+    expansions at any depth. Derived from [direct_sites_in_stmts] so
+    nesting coverage matches the site counter by construction. *)
+let direct_callees paragraph_names stmts =
+  let tbl = direct_sites_in_stmts paragraph_names stmts in
+  Hashtbl.fold (fun name _ acc -> name :: acc) tbl []
+
+(** All LINKAGE-declared names: every field at every level of every
+    LINKAGE record plus the record binders. Used for parameter
+    exclusion and LINKAGE classification throughout. *)
+let linkage_declared_names ctx =
+  let rec entry_names acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.Cabol_common.Ast.node with
+        | Cabol_common.Ast.DataDescription desc ->
+            entry_names (desc.name :: acc) desc.subordinates
+        | Cabol_common.Ast.ConditionName cn -> cn.cn_name :: acc)
+      acc entries
+  in
+  let fields =
+    List.concat_map
+      (fun (_, _, entries) -> entry_names [] entries)
+      ctx.Transform_context.linkage_records
+  in
+  fields @ ctx.Transform_context.linkage_param_names
+
+(** 88 condition-name spellings (mapped to their parent variable by
+    the transform, so the spelling itself must never become a
+    parameter). *)
+let condition_spellings ctx =
+  List.concat_map
+    (fun (_, conds) -> List.map fst conds)
+    ctx.Transform_context.condition_values
+
+(** Extra loop accumulators for function paragraphs PERFORMed in the
+    loop body (transitively — through pasted paragraphs as well as
+    directly): every WS variable those paragraphs write must be
+    threaded, or updates are lost between iterations and UNTIL
+    conditions read stale values. Only function paragraphs contribute
+    — pasted paragraphs splice inline, so their TLets already scope
+    over the recursive call. Empty on the default path, where the
+    accumulator list is exactly [collect_body_mutations] as today. *)
+let function_writes_in_body ctx body =
+  let funcs = ctx.Transform_context.paragraph_function_writes in
+  if funcs = [] then []
+  else
+    let paragraph_names = ctx.Transform_context.paragraph_names in
+    let direct = direct_callees paragraph_names body in
+    (* Transitive closure through pasted paragraphs: a loop that
+       PERFORMs a pasted paragraph which PERFORMs a function must
+       still thread the function's writes. *)
+    let callees_of name =
+      match
+        List.assoc_opt name ctx.Transform_context.paragraph_callees
+      with
+      | Some cs -> cs
+      | None -> []
+    in
+    let seen = Hashtbl.create 16 in
+    let rec close names =
+      List.iter
+        (fun n ->
+          if not (Hashtbl.mem seen n) then begin
+            Hashtbl.replace seen n ();
+            close (callees_of n)
+          end)
+        names
+    in
+    close direct;
+    let reached =
+      Hashtbl.fold (fun n _ acc -> n :: acc) seen []
+    in
+    (* LINKAGE writes are invisible to reads (both forms resolve
+       LINKAGE reads through field chains over the immutable
+       context), so threading them as accumulators would only
+       mistype post-loop reads: exclude them here. *)
+    let linkage = linkage_declared_names ctx in
+    let is_linkage w =
+      List.exists (fun u -> Transform_expr.same_ident u w) linkage
+    in
+    List.concat_map
+      (fun n ->
+        match List.assoc_opt n funcs with
+        | Some w -> w
+        | None -> [])
+      reached
+    |> List.filter (fun w -> not (is_linkage w))
+    |> List.sort_uniq String.compare
+
 (** Extend a loop body with the recursive call by replacing its
     terminal VUnit. Falls back to TLet wrapping if no terminal VUnit
     exists (e.g., body ends with THalt or a paragraph call). *)
@@ -288,7 +441,17 @@ let collect_body_mutations ?(condition_values = []) stmts =
 
 (** Transform PERFORM para1 THRU para2: execute all paragraphs in
     declaration order from [from_para] through [to_para] inclusive. *)
-let transform_perform_thru ctx from_para to_para =
+(* Wrap a paragraph marker in its PERFORM statement's source location
+   when known, so call resolution (F9) attributes generated calls and
+   continuations to the call site instead of the enclosing paragraph
+   label. Transparent to codegen, budgets, substitution, and the
+   resolver, which all see through [TLocated]. *)
+let locate_marker site name =
+  match site with
+  | Some loc -> TLocated (loc, perform_marker name)
+  | None -> perform_marker name
+
+let transform_perform_thru ctx ?site from_para to_para =
   let names = ctx.paragraph_names in
   let find_index name =
     let rec aux i = function
@@ -303,7 +466,7 @@ let transform_perform_thru ctx from_para to_para =
       let range_names =
         List.filteri (fun i _ -> i >= start_idx && i <= end_idx) names
       in
-      Utils.CpsPatterns.sequence (List.map perform_marker range_names)
+      Utils.CpsPatterns.sequence (List.map (locate_marker site) range_names)
   | Some _, Some _ ->
       Error.raise (UnsupportedPattern
         (Printf.sprintf "PERFORM %s THRU %s: start paragraph must come before end paragraph"
@@ -399,7 +562,11 @@ let prepare_exit_flag ~on_exit body =
     matches COBOL semantics; for code that places work after EXIT
     PERFORM, the user should restructure with an outer IF. *)
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
-    ctx ~rest_stmts varying from by until body =
+    ?(tail_stmts : transform_stmts_fn option)
+    ctx ~rest_stmts ?cps_rest varying from by until body =
+  let rest_stmts_fn =
+    match tail_stmts with Some f -> f | None -> transform_stmts
+  in
   let loop_var = fresh_var "loop" in
   (* DEF-B-09: fix-combinator self-applications used the literal binder
      "self", capturable by an exact-case user variable of that name. *)
@@ -410,6 +577,12 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values body
+  in
+  (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
+     in the body write (transitively). Empty on the default path. *)
+  let mutated =
+    List.sort_uniq String.compare
+      (mutated @ function_writes_in_body ctx body)
   in
   (* DEF-B-10: COBOL names are case-insensitive; the lexer preserves
      case, so `PERFORM VARYING ws-i` must still exclude the `WS-I`
@@ -430,9 +603,14 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      names resolve via the override to the lambda parameter. Empty
      list yields VUnit, matching the pre-#157 behaviour for PERFORMs
      that are the last statement of their enclosing list. *)
+  (* DEBT-D9 hybrid: a function-body tail loop exits through the
+     caller's return application instead of VUnit. Only the top tail
+     loop of a function body passes [cps_rest]; every nested list
+     uses the default, so mid-function exits keep sequencing. *)
   let rest_term =
-    if rest_stmts = [] then mk_value VUnit
-    else transform_stmts body_ctx_pre rest_stmts
+    if rest_stmts = [] then
+      match cps_rest with Some t -> t | None -> mk_value VUnit
+    else rest_stmts_fn body_ctx_pre rest_stmts
   in
 
   let (exit_flag_opt, wrap_with_exit_check) =
@@ -493,13 +671,23 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     shadow outer WS / LINKAGE bindings for any reference in
     [rest_stmts]. (#157) *)
 let transform_perform_until (transform_stmts : transform_stmts_fn)
-    ctx ~rest_stmts until body =
+    ?(tail_stmts : transform_stmts_fn option)
+    ctx ~rest_stmts ?cps_rest until body =
+  let rest_stmts_fn =
+    match tail_stmts with Some f -> f | None -> transform_stmts
+  in
   let loop_var = fresh_var "loop" in
   (* DEF-B-09: freshen the fix-combinator self binder (see above). *)
   let self_v = fresh_var "self" in
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values body
+  in
+  (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
+     in the body write (transitively). Empty on the default path. *)
+  let mutated =
+    List.sort_uniq String.compare
+      (mutated @ function_writes_in_body ctx body)
   in
   let inner_overrides =
     List.map (fun acc -> (acc, acc)) mutated @ ctx.local_overrides
@@ -509,9 +697,11 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     local_overrides = inner_overrides;
     current_loop_exit_flag = None;
   } in
+  (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
   let rest_term =
-    if rest_stmts = [] then mk_value VUnit
-    else transform_stmts body_ctx_pre rest_stmts
+    if rest_stmts = [] then
+      match cps_rest with Some t -> t | None -> mk_value VUnit
+    else rest_stmts_fn body_ctx_pre rest_stmts
   in
 
   let (exit_flag_opt, wrap_with_exit_check) =
@@ -590,7 +780,11 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     threaded through the fix combinator as additional lambda
     parameters so updates persist across iterations. *)
 let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
-    ctx ~rest_stmts ~key_var ~value_var ~map_name body =
+    ?(tail_stmts : transform_stmts_fn option)
+    ctx ~rest_stmts ?cps_rest ~key_var ~value_var ~map_name body =
+  let rest_stmts_fn =
+    match tail_stmts with Some f -> f | None -> transform_stmts
+  in
   let map_decl =
     match List.assoc_opt map_name ctx.map_fields with
     | Some md -> md
@@ -609,6 +803,12 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values body
+  in
+  (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
+     in the body write (transitively). Empty on the default path. *)
+  let mutated =
+    List.sort_uniq String.compare
+      (mutated @ function_writes_in_body ctx body)
   in
   let accumulators =
     List.filter
@@ -638,9 +838,11 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     local_overrides = inner_overrides;
     current_loop_exit_flag = None;  (* EXIT PERFORM unsupported in v1 *)
   } in
+  (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
   let rest_term =
-    if rest_stmts = [] then mk_value VUnit
-    else transform_stmts body_ctx rest_stmts
+    if rest_stmts = [] then
+      match cps_rest with Some t -> t | None -> mk_value VUnit
+    else rest_stmts_fn body_ctx rest_stmts
   in
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
@@ -717,11 +919,11 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
 (** Top-level PERFORM dispatcher (no rest threading — used when the
     PERFORM is the only / final statement of its enclosing list). *)
 let transform_perform_stmt (transform_stmts : transform_stmts_fn)
-    ctx = function
+    ?site ctx = function
   | PerformParagraph para ->
-      perform_marker para
+      locate_marker site para
   | PerformThru { from_para; to_para } ->
-      transform_perform_thru ctx from_para to_para
+      transform_perform_thru ctx ?site from_para to_para
   | PerformVarying { varying; from; by; until; body } ->
       transform_perform_varying transform_stmts ctx ~rest_stmts:[] varying from by until body
   | PerformUntil { until; body } ->
@@ -730,6 +932,217 @@ let transform_perform_stmt (transform_stmts : transform_stmts_fn)
       transform_perform_varying_map transform_stmts ctx ~rest_stmts:[]
         ~key_var ~value_var ~map_name body
 
+(* {1 Pasted-size measurement (DEBT-D9 step 1)}
+
+    Default-off diagnostic ([CABOL_DEBUG_PERFORM_SIZES=1] prints one
+    line per paragraph to stderr). For every non-entry paragraph it
+    reports:
+
+    - [sites]: how many PERFORM sites reach it. The entry paragraph
+      counts as one site; a site inside paragraph B counts
+      [sites(B)] times, since B itself is pasted at each of its own
+      sites. So [sites] is the number of copies of the paragraph in
+      the fully pasted program.
+    - [own_size]: CPS node count of its own body (markers count 1).
+    - [pasted_size]: own body plus the pasted sizes of everything it
+      PERFORMs, transitively — the number of CPS nodes this paragraph
+      contributes to the final program when fully pasted.
+
+    Pure arithmetic over the stage-1 bodies: it mints no fresh names
+    and reorders nothing, so default output is unchanged. Runs before
+    the substitution fixed point, so it also reports on programs
+    whose expansion never finishes. Call graphs with PERFORM cycles
+    do not converge; their numbers saturate and are flagged cyclic
+    (the main pipeline still rejects them as today). *)
+
+(** CPS node count. [TLocated] is transparent so source maps do not
+    move the budget; every other node counts 1 plus its children. *)
+let rec cps_node_count term =
+  let sum counts = List.fold_left ( + ) 0 counts in
+  match term with
+  | TLocated (_, t) -> cps_node_count t
+  | TValue _ | TVar _ | TError _ -> 1
+  | TLet (_, e, b) -> 1 + cps_node_count e + cps_node_count b
+  | TLetCont (_, _, c, a) -> 1 + cps_node_count c + cps_node_count a
+  | TApp (f, args) -> 1 + cps_node_count f + sum (List.map cps_node_count args)
+  | TContApp (_, args) -> 1 + sum (List.map cps_node_count args)
+  | TPrimApp (_, args, _) -> 1 + sum (List.map cps_node_count args)
+  | TIf (c, t, e) -> 1 + cps_node_count c + cps_node_count t + cps_node_count e
+  | TSelect (e, _) -> 1 + cps_node_count e
+  | THalt t -> 1 + cps_node_count t
+
+(** Count paragraph-marker occurrences in a stage-1 body. Counts in
+    every position, matching [substitute_paragraph_markers] which
+    resolves markers wherever they occur. *)
+let marker_occurrences term =
+  let counts = Hashtbl.create 16 in
+  let bump name =
+    Hashtbl.replace counts name
+      (1 + (match Hashtbl.find_opt counts name with Some n -> n | None -> 0))
+  in
+  let rec walk t =
+    match t with
+    | TLocated (_, t) -> walk t
+    | TVar v -> (
+        match perform_marker_name v with
+        | Some name -> bump name
+        | None -> ())
+    | TValue _ | TError _ -> ()
+    | TLet (_, e, b) ->
+        walk e;
+        walk b
+    | TLetCont (_, _, c, a) ->
+        walk c;
+        walk a
+    | TApp (f, args) ->
+        walk f;
+        List.iter walk args
+    | TContApp (_, args) -> List.iter walk args
+    | TPrimApp (_, args, _) -> List.iter walk args
+    | TIf (c, t, e) ->
+        walk c;
+        walk t;
+        walk e
+    | TSelect (e, _) -> walk e
+    | THalt t -> walk t
+  in
+  walk term;
+  counts
+
+(** Saturating arithmetic: expansions routinely exceed [max_int]
+    terms, and the diagnostic must never raise. *)
+let sat_cap = 1_000_000_000
+
+let sat_add a b = min sat_cap (a + b)
+
+let sat_mul a b = if a = 0 || b = 0 then 0 else min sat_cap (a * b)
+
+type para_stat = { sites : int; own_size : int; pasted_size : int }
+
+(** [paragraph_stats paragraph_names raw_bodies entry_stmts] computes
+    per-paragraph [sites] and [pasted_size] over the stage-1 bodies.
+    Returns the stats in paragraph order plus a [converged] flag
+    (false when a PERFORM cycle kept the fixed point moving past its
+    iteration cap — the pipeline still rejects such programs). *)
+let paragraph_stats paragraph_names raw_bodies entry_stmts =
+  let names = List.map fst raw_bodies in
+  let n = List.length names in
+  let occ_of name =
+    match List.assoc_opt name raw_bodies with
+    | Some body -> marker_occurrences body
+    | None -> Hashtbl.create 0
+  in
+  let occ_tables = List.map (fun name -> (name, occ_of name)) names in
+  let occ_in name target =
+    match Hashtbl.find_opt (List.assoc name occ_tables) target with
+    | Some c -> c
+    | None -> 0
+  in
+  let entry_occs = direct_sites_in_stmts paragraph_names entry_stmts in
+  let entry_occ target =
+    match Hashtbl.find_opt entry_occs target with
+    | Some c -> c
+    | None -> 0
+  in
+  let own name =
+    match List.assoc_opt name raw_bodies with
+    | Some body -> cps_node_count body
+    | None -> 0
+  in
+  (* Fixed point over both equations at once. DAG call graphs converge
+     to the exact counts; cycles keep growing and are cut off by the
+     same iteration budget shape the substitution loop uses. *)
+  let max_iters = max 4 (4 * n) in
+  let sites = Hashtbl.create (max 16 n) in
+  let pasted = Hashtbl.create (max 16 n) in
+  List.iter
+    (fun name ->
+      Hashtbl.replace sites name 0;
+      Hashtbl.replace pasted name (own name))
+    names;
+  let converged = ref true in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let s =
+          List.fold_left
+            (fun acc caller ->
+              sat_add acc
+                (sat_mul
+                   (Hashtbl.find sites caller)
+                   (occ_in caller name)))
+            (entry_occ name) names
+        in
+        if s <> Hashtbl.find sites name then begin
+          Hashtbl.replace sites name s;
+          changed := true
+        end;
+        let p =
+          List.fold_left
+            (fun acc callee ->
+              sat_add acc
+                (sat_mul (occ_in name callee) (Hashtbl.find pasted callee)))
+            (own name) names
+        in
+        if p <> Hashtbl.find pasted name then begin
+          Hashtbl.replace pasted name p;
+          changed := true
+        end)
+      names
+  done;
+  if !changed then converged := false;
+  let stats =
+    List.map
+      (fun name ->
+        ( name,
+          {
+            sites = Hashtbl.find sites name;
+            own_size = own name;
+            pasted_size = Hashtbl.find pasted name;
+          } ))
+      names
+  in
+  (stats, !converged)
+
+(** Print one stderr line per punted paragraph when
+    [CABOL_DEBUG_PERFORM_PUNTS=1]. No output otherwise — successful
+    compiles stay silent (user ruling 25), so the shipping-budget
+    fallback to pasting never leaks a diagnostic. *)
+let maybe_report_punts punts =
+  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_PUNTS" with
+  | Some "1" -> (
+      try
+        List.iter
+          (fun (name, reason) ->
+            Printf.eprintf "cabol-perform-punt para=%s reason=%s\n%!" name
+              reason)
+          punts
+      with _ -> ())
+  | _ -> ()
+
+(** Print one stderr line per paragraph when
+    [CABOL_DEBUG_PERFORM_SIZES=1]. No output otherwise. *)
+let maybe_report_paragraph_sizes ~paragraph_names ~raw_bodies ~entry_stmts =
+  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_SIZES" with
+  | Some "1" -> (
+      try
+        let stats, converged =
+          paragraph_stats paragraph_names raw_bodies entry_stmts
+        in
+        List.iter
+          (fun (name, st) ->
+            Printf.eprintf
+              "cabol-perform-size para=%s sites=%d own=%d pasted=%d%s\n%!"
+              name st.sites st.own_size st.pasted_size
+              (if converged then "" else " cyclic"))
+          stats
+      with _ -> ())
+  | _ -> ()
+
 (** PERFORM dispatcher WITH rest threading (#157). [rest_stmts] are
     the statements that follow the PERFORM in the enclosing list.
     PerformVarying / PerformUntil splice [rest_stmts] inside their
@@ -737,30 +1150,1466 @@ let transform_perform_stmt (transform_stmts : transform_stmts_fn)
     bindings. PerformParagraph / PerformThru fall back to the
     no-rest path — paragraph splicing already preserves mutations
     via [substitute_paragraph_markers]'s use of
-    [replace_terminal_unit]. *)
+    [replace_terminal_unit].
+
+    [tail_stmts]/[cps_rest] carry a function body's tail continuation
+    (its return application) through the rest: a loop that ends the
+    rest exits through the caller continuation instead of VUnit, so a
+    rejecting continuation still runs after a loop-ending function.
+    Loop bodies keep [transform_stmts] (mid-function exits keep
+    sequencing); only the rest is tail-transformed. *)
 let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
-    ctx ~rest_stmts = function
+    ?(tail_stmts : transform_stmts_fn option) ?(cps_rest : term option)
+    ?site ctx ~rest_stmts = function
   | PerformParagraph para ->
       (* Mutations inside the paragraph splice through
          [replace_terminal_unit] when the marker is resolved. So
          sequencing the marker with the rest preserves persistence. *)
       let rest_term =
         if rest_stmts = [] then mk_value VUnit
-        else transform_stmts ctx rest_stmts
+        else
+          (match tail_stmts with Some f -> f | None -> transform_stmts)
+            ctx rest_stmts
       in
-      Utils.CpsPatterns.sequence [perform_marker para; rest_term]
+      Utils.CpsPatterns.sequence [locate_marker site para; rest_term]
   | PerformThru { from_para; to_para } ->
-      let thru_term = transform_perform_thru ctx from_para to_para in
+      let thru_term = transform_perform_thru ctx ?site from_para to_para in
       let rest_term =
         if rest_stmts = [] then mk_value VUnit
-        else transform_stmts ctx rest_stmts
+        else
+          (match tail_stmts with Some f -> f | None -> transform_stmts)
+            ctx rest_stmts
       in
       Utils.CpsPatterns.sequence [thru_term; rest_term]
   | PerformVarying { varying; from; by; until; body } ->
-      transform_perform_varying transform_stmts ctx ~rest_stmts
-        varying from by until body
+      transform_perform_varying transform_stmts ?tail_stmts ctx
+        ~rest_stmts ?cps_rest varying from by until body
   | PerformUntil { until; body } ->
-      transform_perform_until transform_stmts ctx ~rest_stmts until body
+      transform_perform_until transform_stmts ?tail_stmts ctx ~rest_stmts
+        ?cps_rest until body
   | PerformVaryingMap { key_var; value_var; map_name; body } ->
-      transform_perform_varying_map transform_stmts ctx ~rest_stmts
-        ~key_var ~value_var ~map_name body
+      transform_perform_varying_map transform_stmts ?tail_stmts ctx
+        ~rest_stmts ?cps_rest ~key_var ~value_var ~map_name body
+
+(* {1 Shared-function hybrid (DEBT-D9 step 2)}
+
+    A paragraph becomes ONE shared function iff it is reached from at
+    least two PERFORM sites AND its fully pasted size exceeds
+    [default_call_budget] CPS nodes. Every other paragraph is pasted
+    exactly as today, through the same code path, so programs under
+    the budget keep byte-identical UPLC.
+
+    A function paragraph takes every WORKING-STORAGE variable it reads
+    or writes (transitively) as value parameters — same-name lambda
+    binders, so the proven loop-accumulator shadowing applies — and
+    returns every variable it writes (transitively) through its return
+    continuation, rebound at the call site to the same names. A
+    closure never reads a WS variable from its definition site:
+    references that would resolve to outer bindings are shadowed by
+    the parameters.
+
+    Test-only override [CABOL_DEBUG_PERFORM_CALL_BUDGET=<n>] replaces
+    the budget (n=0: every paragraph reached from two or more sites
+    becomes a function). Like [CABOL_DEBUG_UPLC_DISABLE]
+    (src/uplc/optimize.ml) it is default-off and must not change
+    default output. *)
+
+(** Hybrid PERFORM budget in CPS nodes (measurement: lode/DEBT.md
+    DEBT-D9; S=7000 sits 35% above the largest multi-site pasted
+    paragraph of any program that compiles today (CU-044, 5185 nodes)
+    and 26% below the smallest CU-229 paragraph that must be shared
+    (FOLD-SPARSE-16, 9413 nodes)). *)
+let default_call_budget = 7000
+
+(** Maximum CPS nodes in one shared-function body. Sequential
+    statements nest about one UPLC level each, and the fixed
+    evaluator's parser refuses terms deeper than 1024 — a limit the
+    pasted form also hits on long unfoldable sequences (a
+    pre-existing backend property), but which function sharing must
+    not introduce on sources the old form compiled (constant folding
+    used to erase them; function parameters are opaque to the
+    folder). Bodies above this size are split into sequential helper
+    functions with the same parameters and results, so no single
+    lambda exceeds the depth limit. 1500 nodes is roughly 250
+    statements — about a quarter of the limit, leaving headroom for
+    the preamble, call nesting, and denser-than-average statements. *)
+let function_body_chunk_nodes = 1500
+
+(** Maximum control nesting depth allowed inside one top-level
+    statement of a shared-function candidate (F10). The fixed
+    evaluator's parser refuses terms deeper than 1024; half of that
+    leaves headroom for the function/call wrapping around the
+    statement. A paragraph with deeper nesting in one statement stays
+    pasted. *)
+let single_statement_depth_limit = 512
+
+(** Bulk and control depth of CABOL statements (F10). A function body
+    splits only across top-level statements — one statement's chunk is
+    emitted as-is — so [stmt_bulk] counts the leaf statements nested
+    inside one statement and the deepest control nesting below it.
+    PERFORM expansions are excluded from the leaf count: the repair
+    fixpoint in [select_functions] promotes or punts those (a call
+    shrinks them to site size). Coverage mirrors
+    [direct_sites_in_stmts] so every statement form that can nest
+    statements is counted. *)
+let rec stmt_bulk (s : statement node) : int * int =
+  let opt o =
+    match o with Some ss -> stmts_bulk ss | None -> (0, 0)
+  in
+  let deeper (l, d) = (l + 1, d + 1) in
+  let join a b =
+    let la, da = a in
+    let lb, db = b in
+    (la + lb, max da db)
+  in
+  match s.node with
+  | PerformStmt (PerformParagraph _ | PerformThru _) -> (1, 0)
+  | PerformStmt
+      (PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ }) ->
+      deeper (stmts_bulk body)
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      deeper (join (stmts_bulk then_stmts) (opt else_stmts))
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      deeper
+        (List.fold_left
+           (fun acc (_, ss) -> join acc (stmts_bulk ss))
+           (opt when_other) when_clauses)
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      deeper
+        (List.fold_left
+           (fun acc arm -> join acc (stmts_bulk arm.arm_stmts))
+           (opt when_other) arms)
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      deeper
+        (List.fold_left
+           (fun acc (_, ss) -> join acc (stmts_bulk ss))
+           (stmts_bulk at_end) when_clauses)
+  | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+      deeper (join (stmts_bulk at_end) (stmts_bulk ss))
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ }
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      deeper (join (opt on_size_error) (opt not_on_size_error))
+  | _ -> (1, 0)
+
+and stmts_bulk ss =
+  List.fold_left
+    (fun acc s ->
+      let l, d = stmt_bulk s in
+      let la, da = acc in
+      (la + l, max da d))
+    (0, 0) ss
+
+let call_budget () =
+  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALL_BUDGET" with
+  | None -> default_call_budget
+  | Some s -> (
+      match int_of_string_opt (String.trim s) with
+      | Some n when n >= 0 -> n
+      | _ -> default_call_budget)
+
+(** Transitive WORKING-STORAGE writes per paragraph: direct writes
+    ([collect_body_mutations], which already maps SET 88 names to
+    their parents) plus everything the paragraph's callees write.
+    Iterated to a fixpoint; cyclic paragraphs are excluded from
+    function compilation before this map is consulted. *)
+let transitive_writes paragraph_names para_stmts condition_values =
+  let direct name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> collect_body_mutations ~condition_values stmts
+    | None -> []
+  in
+  let names = List.map fst para_stmts in
+  let callees name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let writes = Hashtbl.create (max 16 (List.length names)) in
+  List.iter (fun n -> Hashtbl.replace writes n (direct n)) names;
+  let max_iters = max 4 (4 * List.length names) in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let cur = Hashtbl.find writes name in
+        let add =
+          List.concat_map
+            (fun c ->
+              match Hashtbl.find_opt writes c with
+              | Some w -> w
+              | None -> [])
+            (callees name)
+        in
+        let merged = List.sort_uniq String.compare (cur @ add) in
+        if merged <> cur then begin
+          Hashtbl.replace writes name merged;
+          changed := true
+        end)
+      names
+  done;
+  writes
+
+(** Paragraphs that can reach themselves through PERFORM edges. These
+    keep today's behaviour: pasted, so the substitution fixed point
+    still rejects true cycles exactly as today. *)
+let cyclic_paragraphs paragraph_names para_stmts =
+  let callees name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let reaches_self start =
+    let rec visit seen name =
+      if name = start && seen <> [] then true
+      else if List.mem name seen then false
+      else
+        List.exists (visit (name :: seen)) (callees name)
+    in
+    List.exists (visit []) (callees start)
+  in
+  List.filter reaches_self (List.map fst para_stmts)
+
+(** Lambda-aware free variables of a body. Binder handling mirrors
+    [Cps_validator.free_vars]: [TApp (VBuiltin "lambda", [TVar p; b])]
+    binds [p], as do [TLet] and [TLetCont]. *)
+let body_free_vars term =
+  let module S = Set.Make (String) in
+  let rec fv bound = function
+    | TLocated (_, t) -> fv bound t
+    | TValue _ -> S.empty
+    | TVar x -> if S.mem x bound then S.empty else S.singleton x
+    | TLet (x, e, b) -> S.union (fv bound e) (fv (S.add x bound) b)
+    | TLetCont (_, ps, c, a) ->
+        let inner = List.fold_left (fun s p -> S.add p s) bound ps in
+        S.union (fv inner c) (fv bound a)
+    | TApp (TValue (VBuiltin "lambda"), [ TVar p; b ]) ->
+        fv (S.add p bound) b
+    | TApp (f, args) ->
+        List.fold_left
+          (fun s t -> S.union s (fv bound t))
+          (fv bound f) args
+    | TContApp (_, args) ->
+        List.fold_left (fun s t -> S.union s (fv bound t)) S.empty args
+    | TPrimApp (_, args, _) ->
+        List.fold_left (fun s t -> S.union s (fv bound t)) S.empty args
+    | TIf (c, t, e) ->
+        S.union (fv bound c) (S.union (fv bound t) (fv bound e))
+    | TSelect (e, _) -> fv bound e
+    | THalt t -> fv bound t
+    | TError _ -> S.empty
+  in
+  fv S.empty term
+
+(** Sorted free-variable list (for the interface; sets do not cross
+    it). *)
+let body_free_vars_list term =
+  let module S = Set.Make (String) in
+  S.elements (body_free_vars term)
+
+(** True iff [v] occurs free in [term] (binder-aware, as above). *)
+let uses_var v term =
+  let module S = Set.Make (String) in
+  S.mem v (body_free_vars term)
+
+(** Direct reads of a stage-1 body: free variables minus perform
+    markers (not values) minus the excluded names (LINKAGE field-chain
+    roots, REDEFINES spellings, 88 spellings — same exclusions as
+    [function_params]). These are the paragraph's own reads; reads of
+    its callees are invisible here (a marker carries none of them) and
+    join through [transitive_reads]. *)
+let direct_body_reads ~ctx raw_body =
+  let module S = Set.Make (String) in
+  let free = body_free_vars raw_body in
+  let free = S.filter (fun v -> perform_marker_name v = None) free in
+  let linkage = linkage_declared_names ctx in
+  let conds = condition_spellings ctx in
+  let redefs = List.map fst ctx.Transform_context.redefines in
+  let mem_ident v vs =
+    List.exists (fun u -> Transform_expr.same_ident u v) vs
+  in
+  let excluded v =
+    mem_ident v linkage || mem_ident v conds || mem_ident v redefs
+  in
+  S.elements (S.filter (fun v -> not (excluded v)) free)
+
+(** Transitive reads per paragraph: its own direct reads plus
+    everything its callees read — through pasted callees (whose bodies
+    splice inline) and selected callees (whose reads must arrive as
+    call-site values) alike. Iterated to a fixpoint exactly like
+    [transitive_writes]; cyclic paragraphs are excluded from function
+    compilation before this map is consulted. *)
+let transitive_reads paragraph_names para_stmts raw_bodies ctx =
+  let direct name =
+    match List.assoc_opt name raw_bodies with
+    | Some body -> direct_body_reads ~ctx body
+    | None -> []
+  in
+  let names = List.map fst para_stmts in
+  let callees name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let reads = Hashtbl.create (max 16 (List.length names)) in
+  List.iter (fun n -> Hashtbl.replace reads n (direct n)) names;
+  let max_iters = max 4 (4 * List.length names) in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let cur = Hashtbl.find reads name in
+        let add =
+          List.concat_map
+            (fun c ->
+              match Hashtbl.find_opt reads c with
+              | Some r -> r
+              | None -> [])
+            (callees name)
+        in
+        let merged = List.sort_uniq String.compare (cur @ add) in
+        if merged <> cur then begin
+          Hashtbl.replace reads name merged;
+          changed := true
+        end)
+      names
+  done;
+  reads
+
+(** Every identifier mentioned anywhere in a statement list: operands
+    (either side), conditions, destinations, counters, keys, call
+    arguments, and every other identifier position — a superset of
+    true reads. PERFORM targets are paragraph names, not values, and
+    are excluded structurally; locally-bound names (loop counters,
+    arm binds, SEARCH indexes) are included — harmless, since inner
+    binders still shadow parameters structurally. Used to compute
+    transitive LINKAGE reads, where the CPS level only shows
+    preamble-rooted field chains that name no leaf. *)
+let mentioned_identifiers statements =
+  let rec operands acc = function
+    | [] -> acc
+    | op :: rest -> operands (one_op acc op) rest
+  and one_op acc = function
+    | OpIdentifier id -> id :: acc
+    | OpQualified (f, r) -> f :: r :: acc
+    | OpQualifiedMulti (f, rs) -> f :: rs @ acc
+    | OpLiteral _ | OpInteger _ | OpBool _ -> acc
+    | OpArrayAccess (arr, idxs) -> operands (arr :: acc) idxs
+    | OpQualifiedArray (f, r, idxs) -> operands (f :: r :: acc) idxs
+    | OpFunctionCall (_, args) -> operands acc args
+  and arith acc = function
+    | AEOperand o -> one_op acc o
+    | AEBinary (l, _, r) -> arith (arith acc l.node) r.node
+    | AELengthOf id -> id :: acc
+  and cond acc = function
+    | CondCompare (l, _, r) -> arith (arith acc l.node) r.node
+    | CondIdentifier (id, _) -> id :: acc
+    | CondQualified (cn, f, r) -> cn :: f :: r :: acc
+    | CondContains (a, b) -> a :: b :: acc
+    | CondContainsOp (a, o) -> one_op (a :: acc) o
+    | CondIn (o, a) -> one_op (a :: acc) o
+    | CondNot c -> cond acc c.node
+    | CondAnd (a, b) -> cond (cond acc a.node) b.node
+    | CondOr (a, b) -> cond (cond acc a.node) b.node
+    | CondTrue | CondFalse -> acc
+  and voc acc = function
+    | ValueCond o -> one_op acc o
+    | Condition c -> cond acc c.node
+    | RangeCond (a, b) -> one_op (one_op acc a) b
+  and validate acc = function
+    | ValidateSignature id -> id :: acc
+    | ValidateSignatureThreshold t ->
+        let acc = t.threshold_signers @ acc in
+        let acc =
+          match t.threshold_present_flags with
+          | Some ids -> ids @ acc
+          | None -> acc
+        in
+        one_op acc t.threshold_at_least
+    | ValidateTimeAfter id -> id :: acc
+    | ValidateTimeBefore id -> id :: acc
+    | ValidateRangeEndAfter id -> id :: acc
+  and assrt acc = function
+    | AssertWithReason (a, _) -> assrt acc a
+    | AssertOutputHasValue (_, id) -> id :: acc
+    | AssertOutputAtScriptHash (_, id) -> id :: acc
+    | AssertOutputDatumConstr (_, _, args) -> operands acc args
+    | AssertOutputHasDatum (_, id) -> id :: acc
+    | AssertOutputDatumFrom (_, id, repls) ->
+        List.fold_left
+          (fun a r -> one_op (r.replace_field :: a) r.replace_value)
+          (id :: acc) repls
+    | AssertOutputMatches (_, id) -> id :: acc
+    | AssertMintedValue id -> id :: acc
+    | AssertTxInputAtScriptHash id -> id :: acc
+    | AssertContinuingOutput (_, id, clauses) ->
+        List.fold_left continuing (id :: acc) clauses
+  and continuing acc = function
+    | ContinuingCount o -> one_op acc o
+    | ContinuingDatumConstr (_, args) -> operands acc args
+    | ContinuingDatumFrom (id, repls) ->
+        List.fold_left
+          (fun a r -> one_op (r.replace_field :: a) r.replace_value)
+          (id :: acc) repls
+    | ContinuingValue (a, b, c) -> one_op (one_op (one_op acc a) b) c
+  and stmt acc s =
+    match s.node with
+    | IfStmt { condition; then_stmts; else_stmts } ->
+        let acc = cond acc condition.node in
+        let acc = stmts acc then_stmts in
+        (match else_stmts with
+        | Some ss -> stmts acc ss
+        | None -> acc)
+    | EvaluateStmt { expr; when_clauses; when_other } ->
+        let acc =
+          List.fold_left
+            (fun a (v, ss) -> stmts (voc a v.node) ss)
+            (expr :: acc) when_clauses
+        in
+        (match when_other with Some ss -> stmts acc ss | None -> acc)
+    | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+        let acc =
+          List.fold_left
+            (fun a arm -> stmts (arm.arm_binds @ a) arm.arm_stmts)
+            (scrutinee :: acc) arms
+        in
+        (match when_other with Some ss -> stmts acc ss | None -> acc)
+    | PerformStmt (PerformParagraph _) -> acc
+    | PerformStmt (PerformThru _) -> acc
+    | PerformStmt (PerformVarying { varying; from; by; until; body }) ->
+        stmts
+          (cond (one_op (one_op (varying :: acc) from.node) by.node) until.node)
+          body
+    | PerformStmt (PerformUntil { until; body }) ->
+        stmts (cond acc until.node) body
+    | PerformStmt
+        (PerformVaryingMap { key_var; value_var; map_name; body }) ->
+        stmts (map_name :: key_var :: value_var :: acc) body
+    | MoveStmt (s, d) -> one_op (one_op acc s.node) d
+    | MoveDisclosureStmt (s, d) -> one_op (one_op acc s.node) d
+    | MoveCorresponding (src, dst, _) -> src :: dst :: acc
+    | AddStmt { source; dest; on_size_error; not_on_size_error; _ } ->
+        opt_stmts
+          (opt_stmts (one_op (one_op acc source.node) dest) on_size_error)
+          not_on_size_error
+    | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
+        opt_stmts
+          (opt_stmts (one_op (one_op acc source.node) dest) on_size_error)
+          not_on_size_error
+    | ComputeStmt { dest; extra_dests; expr; on_size_error;
+                    not_on_size_error; _ } ->
+        opt_stmts
+          (opt_stmts
+             (arith (dest :: extra_dests @ acc) expr.node)
+             on_size_error)
+          not_on_size_error
+    | InspectStmt { target; tallying; for_what } ->
+        (match for_what with
+        | InspectIdentifier id | InspectAnyAsset id | InspectAll id ->
+            id :: target :: tallying :: acc)
+    | InspectReplacingStmt { target; replacing = _; search; replacement } ->
+        one_op (one_op (target :: acc) search) replacement
+    | ValidateStmt v -> validate acc v
+    | AssertStmt a -> assrt acc a
+    | RejectStmt _ -> acc
+    | RejectTransactionStmt _ -> acc
+    | GobackStmt ret -> (match ret with Some o -> one_op acc o | None -> acc)
+    | AcceptStmt -> acc
+    | DisplayStmt o -> one_op acc o
+    | StringStmt s ->
+        let acc =
+          List.fold_left
+            (fun a (o, d) ->
+              match d with
+              | Some (DelimitedBy o2) -> one_op (one_op a o) o2
+              | _ -> one_op a o)
+            acc s.sources
+        in
+        let acc = s.target :: acc in
+        (match s.string_pointer with Some p -> p :: acc | None -> acc)
+    | UnstringStmt u ->
+        let acc = one_op acc u.source in
+        let acc = operands acc u.delimiters in
+        let acc = u.targets @ acc in
+        let acc =
+          match u.unstring_pointer with Some p -> p :: acc | None -> acc
+        in
+        (match u.tallying with Some t -> t :: acc | None -> acc)
+    | SetStmt (SetIndex (id, o)) -> one_op (id :: acc) o
+    | SetStmt (SetCondition (id, _)) -> id :: acc
+    | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses }) ->
+        let acc =
+          match varying with Some v -> v :: acc | None -> acc
+        in
+        List.fold_left
+          (fun a (c, ss) -> stmts (cond a c.node) ss)
+          (stmts (table_name :: acc) at_end)
+          when_clauses
+    | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
+        let c, ss = when_clause in
+        stmts (stmts (cond (table_name :: acc) c.node) ss) at_end
+    | CallStmt c ->
+        let acc =
+          match c.call_target with
+          | CallLiteral _ -> acc
+          | CallIdentifier id -> id :: acc
+        in
+        let acc = operands acc c.using_params in
+        (match c.returning with Some id -> id :: acc | None -> acc)
+    | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> acc
+  and stmts acc = function
+    | [] -> acc
+    | s :: rest -> stmts (stmt acc s) rest
+  and opt_stmts acc = function
+    | Some ss -> stmts acc ss
+    | None -> acc
+  in
+  List.sort_uniq String.compare (stmts [] statements)
+
+(** Transitive mentions per paragraph (authored spellings): its own
+    mentioned identifiers plus everything its callees mention,
+    through pasted and selected callees alike. Iterated to a fixpoint
+    exactly like [transitive_writes]. *)
+let transitive_mentions paragraph_names para_stmts =
+  let direct name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> mentioned_identifiers stmts
+    | None -> []
+  in
+  let names = List.map fst para_stmts in
+  let callees name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let mentions = Hashtbl.create (max 16 (List.length names)) in
+  List.iter (fun n -> Hashtbl.replace mentions n (direct n)) names;
+  let max_iters = max 4 (4 * List.length names) in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let cur = Hashtbl.find mentions name in
+        let add =
+          List.concat_map
+            (fun c ->
+              match Hashtbl.find_opt mentions c with
+              | Some r -> r
+              | None -> [])
+            (callees name)
+        in
+        let merged = List.sort_uniq String.compare (cur @ add) in
+        if merged <> cur then begin
+          Hashtbl.replace mentions name merged;
+          changed := true
+        end)
+      names
+  done;
+  mentions
+
+(** Parameters of a function paragraph: every name its raw body reads
+    free (these resolve to definition-site or outer bindings, so they
+    must be shadowed by parameters bound to call-site values), every
+    name it reads transitively through its callees (a marker carries
+    none of its callee's reads, so the caller's parameters must supply
+    them), plus every variable it writes transitively (written names
+    are bound inside the body, so a pure free-variables pass would
+    miss write-only names — yet the call must pass their current
+    values and the continuation must return them).
+
+    Excluded: perform markers (not values), LINKAGE names (field
+    chains stay valid inside the function), REDEFINES spellings
+    (computed by extraction over their base, which is a parameter),
+    and 88 spellings (mapped to their parent). Locally-bound names —
+    fresh temporaries, match binds, SEARCH indexes bound inside the
+    paragraph — are not free in the raw body, so they never enter;
+    names bound at a call site but outside the paragraph (a caller's
+    SEARCH index) are free and correctly become parameters. *)
+let function_params ~ctx ~trans_writes ~trans_reads ~raw_body =
+  let module S = Set.Make (String) in
+  let free = body_free_vars raw_body in
+  let free =
+    S.filter (fun v -> perform_marker_name v = None) free
+  in
+  let linkage = linkage_declared_names ctx in
+  let conds = condition_spellings ctx in
+  let redefs = List.map fst ctx.Transform_context.redefines in
+  (* COBOL names are case-insensitive: exclude by spelling-insensitive
+     match, so a lowercase LINKAGE mention cannot leak into the
+     value-parameter set (its call-site TVar would be unbound). *)
+  let mem_ident v vs =
+    List.exists
+      (fun u -> Transform_expr.same_ident u v)
+      vs
+  in
+  let excluded v =
+    mem_ident v linkage || mem_ident v conds || mem_ident v redefs
+  in
+  let from_free = S.filter (fun v -> not (excluded v)) free in
+  let from_reads =
+    List.filter (fun v -> not (excluded v)) trans_reads
+  in
+  let from_writes =
+    List.filter (fun v -> not (excluded v)) trans_writes
+  in
+  List.sort_uniq String.compare
+    (S.elements from_free @ from_reads @ from_writes)
+
+(** True iff the (stage-1, pasted-callees-unresolved) body can halt
+    the program: [THalt] comes from GOBACK (with or without RETURNING),
+    ACCEPT, or EXIT CIRCUIT. A halted paragraph must keep the pasted
+    verdict, error kind, and returned value: pasted, a [THalt] value in
+    sequencing position is discarded and the caller continues, while in
+    tail position it becomes the program result. A shared function
+    cannot reproduce both through one return continuation (it would
+    either bypass the caller's rest or drop a tail value), so these
+    bodies stay pasted. [TError] (REJECT) needs no guard: it aborts the
+    whole program identically pasted or shared. *)
+let rec body_has_thalt term =
+  match term with
+  | TLocated (_, t) -> body_has_thalt t
+  | THalt _ -> true
+  | TValue _ | TVar _ | TError _ -> false
+  | TLet (_, e, b) -> body_has_thalt e || body_has_thalt b
+  | TLetCont (_, _, c, a) -> body_has_thalt c || body_has_thalt a
+  | TApp (f, args) -> body_has_thalt f || List.exists body_has_thalt args
+  | TContApp (_, args) -> List.exists body_has_thalt args
+  | TPrimApp (_, args, _) -> List.exists body_has_thalt args
+  | TIf (c, t, e) -> body_has_thalt c || body_has_thalt t || body_has_thalt e
+  | TSelect (e, _) -> body_has_thalt e
+
+(** A shared-function candidate that passed every guard. *)
+type func_spec = {
+  pname : string;  (** source paragraph name *)
+  fname : string;  (** TLet-bound shared function name *)
+  kname : string;  (** return-continuation binder *)
+  params : string list;  (** value parameters (WS + LINKAGE names) *)
+  overrides : string list;
+  (** names getting identity overrides in the function context:
+      every parameter except directly-written LINKAGE leaves, whose
+      reads keep field chains exactly as pasted. *)
+  linkage_params : string list;
+  (** LINKAGE value parameters (authored spellings). *)
+  linkage_unwrap : string list;
+  (** subset of [linkage_params] arriving unwrapped (value-flavored);
+      the rest pass raw chains (written-only). *)
+  results : string list;  (** variables returned through [kname] *)
+}
+
+(** Selection result: function specs in topological order (callees
+    before callers) plus paste reasons for candidates that failed a
+    guard. *)
+type selection = {
+  funcs : func_spec list;
+  punts : (string * string) list;
+}
+
+(** Select function paragraphs: reached from at least two PERFORM
+    sites AND fully pasted size above the budget, minus the guards
+    below. Paragraphs that fail a guard are pasted exactly as today.
+    Guards: PERFORM cycles (today's rejection preserved); bodies that
+    can halt — GOBACK (with or without RETURNING), ACCEPT, EXIT
+    CIRCUIT — directly or through pasted transitive callees, whose
+    pasted verdict, error kind, and returned value a single return
+    continuation cannot reproduce; paragraphs whose largest single
+    top-level statement alone exceeds the body-chunk budget (or nests
+    past the parser-safe depth) and so cannot split; callers that directly
+    write a LINKAGE leaf a selected transitive callee takes as an
+    unwrapped value parameter (the caller's chain-typed rebinding
+    would not match); mixed-case spellings of one WORKING-STORAGE
+    variable in the parameter set (shadowing would split by spelling).
+
+    LINKAGE reads and writes follow the decided contract: every
+    scalar LINKAGE leaf read or written (transitively) is a value
+    parameter. Read parameters arrive unwrapped (PIC-directed, as
+    for loop accumulators) and shadow the paragraph's reads through
+    identity overrides; the script context is immutable, so this
+    matches the pasted field chains exactly. Directly-written leaves
+    take no override — body-internal and post-call reads keep the
+    field chains, so the established pasted verdict holds (LINKAGE
+    writes are invisible to reads in both forms). Written leaves are
+    still returned through the continuation and rebound at the call
+    site, as decided — observably a no-op, structurally uniform. *)
+let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
+  let paragraph_names = ctx.Transform_context.paragraph_names in
+  let budget = call_budget () in
+  let stats, _ = paragraph_stats paragraph_names raw_bodies entry_stmts in
+  let trans = transitive_writes paragraph_names para_stmts
+      ctx.Transform_context.condition_values in
+  let trans_writes_of name =
+    match Hashtbl.find_opt trans name with Some w -> w | None -> []
+  in
+  let trans_r = transitive_reads paragraph_names para_stmts raw_bodies ctx in
+  let trans_reads_of name =
+    match Hashtbl.find_opt trans_r name with Some r -> r | None -> []
+  in
+  let trans_m = transitive_mentions paragraph_names para_stmts in
+  let trans_mentions_of name =
+    match Hashtbl.find_opt trans_m name with Some m -> m | None -> []
+  in
+  let cyclic = cyclic_paragraphs paragraph_names para_stmts in
+  let linkage = linkage_declared_names ctx in
+  let mem_ident v vs =
+    List.exists (fun u -> Transform_expr.same_ident u v) vs
+  in
+  let is_linkage m = mem_ident m linkage in
+  let has_scalar_pic m =
+    match Transform_expr.find_pic ctx m with Some _ -> true | None -> false
+  in
+  let direct_linkage_writes_of name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts ->
+        List.filter is_linkage
+          (collect_body_mutations
+             ~condition_values:ctx.Transform_context.condition_values
+             stmts)
+    | None -> []
+  in
+  let punts = ref [] in
+  let punt name reason = punts := (name, reason) :: !punts in
+  let upper s = String.uppercase_ascii s in
+  let rejected = Hashtbl.create 16 in
+  let reject name reason =
+    punt name reason;
+    Hashtbl.replace rejected (upper name) ()
+  in
+  (* One paragraph's function candidacy: every guard except the
+     call-count/budget thresholds (the initial selection applies those;
+     chunk promotion below calls this directly). Each punt records the
+     truthful reason and marks the name so promotion never retries it. *)
+  (* Transitive halt closure (F5): a paragraph whose resolved body can
+     reach THalt through pasted callees must stay pasted, even when its
+     own raw body only carries markers. Halting paragraphs can never
+     become functions (guard below), so the closure over source-level
+     callees is exact and independent of selection. Names are matched
+     case-insensitively: COBOL paragraph names are. *)
+  let halt_direct = Hashtbl.create 16 in
+  List.iter
+    (fun (n, body) ->
+      if body_has_thalt body then Hashtbl.replace halt_direct (upper n) ())
+    raw_bodies;
+  let halt_callees n =
+    match
+      List.find_opt
+        (fun (p, _) -> upper p = upper n)
+        para_stmts
+    with
+    | Some (_, stmts) -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let reaches_halt name =
+    let seen = Hashtbl.create 16 in
+    let rec go n =
+      Hashtbl.mem halt_direct (upper n)
+      || (not (Hashtbl.mem seen (upper n))
+         && (Hashtbl.replace seen (upper n) ();
+             List.exists go (halt_callees n)))
+    in
+    go name
+  in
+  (* F10 single-statement guard: the pro-rata own-size of the largest
+     single top-level statement (own CPS nodes shared by leaf count),
+     and the deepest control nesting inside one statement. A function
+     body splits only across top-level statements, so a chunk that
+     alone exceeds [function_body_chunk_nodes] — or nests past
+     [single_statement_depth_limit] — would be emitted as-is,
+     reintroducing backend nesting the fixed evaluator cannot parse
+     on sources the pasted form compiled. Such paragraphs stay
+     pasted; the repair fixpoint then cascades to their callers. *)
+  let single_statement_punt name =
+    match List.assoc_opt name para_stmts with
+    | None -> None
+    | Some stmts -> (
+        match List.assoc_opt name stats with
+        | None -> None
+        | Some st ->
+            let bulks = List.map stmt_bulk stmts in
+            let total =
+              List.fold_left (fun acc (l, _) -> acc + l) 0 bulks
+            in
+            if total = 0 then None
+            else
+              let max_depth =
+                List.fold_left (fun acc (_, d) -> max acc d) 0 bulks
+              in
+              if max_depth > single_statement_depth_limit then
+                Some
+                  (Printf.sprintf
+                     "one statement nests %d deep past the %d-deep \
+                      parser-safe limit; pasted form preserved"
+                     max_depth single_statement_depth_limit)
+              else
+                let max_est =
+                  List.fold_left
+                    (fun acc (l, _) -> max acc (st.own_size * l / total))
+                    0 bulks
+                in
+                if max_est > function_body_chunk_nodes then
+                  Some
+                    (Printf.sprintf
+                       "one statement holds ~%d nodes above the %d-node \
+                        chunk budget and cannot split; pasted form \
+                        preserved"
+                       max_est function_body_chunk_nodes)
+                else None)
+  in
+  let try_candidate name =
+    if List.mem name cyclic then begin
+      reject name "PERFORM cycle reaches itself (rejected as today)";
+      None
+    end
+    else
+      let single_punt = single_statement_punt name in
+      match List.assoc_opt name raw_bodies with
+      | None -> None
+      | Some _ when single_punt <> None ->
+          reject name (Option.get single_punt);
+          None
+      | Some raw_body when body_has_thalt raw_body ->
+          reject name
+            "body can halt (GOBACK/ACCEPT); pasted verdict preserved";
+          None
+      | Some _ when reaches_halt name ->
+          reject name
+            "transitively reaches a halting body (GOBACK/ACCEPT); \
+             pasted verdict preserved";
+          None
+      | Some raw_body -> (
+              let writes = trans_writes_of name in
+              let mentions = trans_mentions_of name in
+              let link_mentions =
+                List.filter
+                  (fun m -> is_linkage m && has_scalar_pic m)
+                  mentions
+              in
+              let link_writes = List.filter is_linkage writes in
+              let direct_link_writes = direct_linkage_writes_of name in
+              let is_direct_write m =
+                List.exists
+                  (fun w -> Transform_expr.same_ident w m)
+                  direct_link_writes
+              in
+              let linkage_params =
+                List.sort_uniq String.compare
+                  (link_mentions @ link_writes)
+              in
+              let linkage_unwrap =
+                List.filter
+                  (fun m -> not (is_direct_write m))
+                  link_mentions
+              in
+              let ws_params =
+                function_params ~ctx ~trans_writes:writes
+                  ~trans_reads:(trans_reads_of name) ~raw_body
+              in
+              let params =
+                List.sort_uniq String.compare
+                  (ws_params @ linkage_params)
+              in
+              let overrides =
+                List.filter
+                  (fun v -> not (is_linkage v && is_direct_write v))
+                  params
+              in
+              let ws_uppers =
+                List.map String.uppercase_ascii
+                  (List.filter (fun v -> not (is_linkage v)) params)
+              in
+              let ws_uniq = List.sort_uniq String.compare ws_uppers in
+              if List.length ws_uniq <> List.length ws_uppers then begin
+                reject name
+                  "mixed-case spellings of one variable in parameters";
+                None
+              end
+              else
+                Some
+                  {
+                    pname = name;
+                    (* Generated binders are minted below, once the
+                       selection is final: minting here would advance
+                       the fresh-name counter for paragraphs the
+                       repair fixpoint later punts, renumbering
+                       downstream binders of programs that end up
+                       fully pasted. *)
+                    fname = "";
+                    kname = "";
+                    params;
+                    overrides;
+                    linkage_params;
+                    linkage_unwrap;
+                    results =
+                      List.sort_uniq String.compare writes;
+                  })
+  in
+  let selected =
+    ref
+      (List.filter_map
+         (fun (name, st) ->
+           if st.sites < 2 then None
+           else if st.pasted_size <= budget then None
+           else try_candidate name)
+         stats)
+  in
+  let stat_of name = List.assoc_opt name stats in
+  let pasted_of name =
+    match stat_of name with Some st -> st.pasted_size | None -> 0
+  in
+  (* One PERFORM statement's pasted callee names: a single target, or
+     a THRU range. Selected members shrink to calls; the rest paste.
+     Mirrors [direct_sites_in_stmts] so nesting coverage matches the
+     site counter by construction. *)
+  let perform_positions stmts =
+    let acc = ref [] in
+    let rec walk ss = List.iter walk_stmt ss
+    and walk_stmt (s : statement node) =
+      match s.node with
+      | PerformStmt (PerformParagraph name) -> acc := [ name ] :: !acc
+      | PerformStmt (PerformThru { from_para; to_para }) ->
+          acc := thru_range_names paragraph_names from_para to_para :: !acc
+      | PerformStmt
+          (PerformVarying { body; _ } | PerformUntil { body; _ }
+          | PerformVaryingMap { body; _ }) ->
+          walk body
+      | IfStmt { then_stmts; else_stmts; _ } ->
+          walk then_stmts;
+          (match else_stmts with Some es -> walk es | None -> ())
+      | EvaluateStmt { when_clauses; when_other; _ } ->
+          List.iter (fun (_, ss) -> walk ss) when_clauses;
+          (match when_other with Some ss -> walk ss | None -> ())
+      | EvaluateMatchingStmt { arms; when_other; _ } ->
+          List.iter (fun arm -> walk arm.arm_stmts) arms;
+          (match when_other with Some ss -> walk ss | None -> ())
+      | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+          walk at_end;
+          List.iter (fun (_, ss) -> walk ss) when_clauses
+      | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+          walk at_end;
+          walk ss
+      | AddStmt { on_size_error; not_on_size_error; _ }
+      | SubtractStmt { on_size_error; not_on_size_error; _ }
+      | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+          let opt = function Some ss -> walk ss | None -> () in
+          opt on_size_error;
+          opt not_on_size_error
+      | _ -> ()
+    in
+    walk stmts;
+    List.rev !acc
+  in
+  let closes_all name =
+    let seen = Hashtbl.create 16 in
+    let rec go n =
+      if not (Hashtbl.mem seen n) then begin
+        Hashtbl.replace seen n ();
+        (match List.assoc_opt n para_stmts with
+        | Some stmts ->
+            List.iter go (direct_callees paragraph_names stmts)
+        | None -> ())
+      end
+    in
+    go name;
+    Hashtbl.remove seen name;
+    Hashtbl.fold (fun n () acc -> n :: acc) seen []
+  in
+  (* Repair fixpoint (F10). One shared-function body is split into
+     sequential chunks of at most [function_body_chunk_nodes] CPS
+     nodes, but a single CABOL statement is never split: a PERFORM
+     statement whose pasted expansion alone exceeds the chunk budget
+     would reintroduce backend nesting the fixed evaluator cannot
+     parse. Repair by sharing: promote such callees to functions
+     (when eligible) so the statement becomes calls, or punt the
+     caller back to the pasted form (which compiled before). A caller
+     that directly writes a LINKAGE leaf a selected transitive callee
+     takes as a value parameter likewise stays pasted. Promotions can
+     require further promotions and punts cascade to callers, so
+     iterate to a fixpoint; every name moves absent -> selected ->
+     rejected at most once, so this terminates. With no selected
+     function the loop is a no-op, so programs under the budget keep
+     byte-identical output. *)
+  let is_selected name =
+    List.exists (fun (c : func_spec) -> c.pname = name) !selected
+  in
+  let find_selected uname =
+    List.find_opt (fun (c : func_spec) -> upper c.pname = uname) !selected
+  in
+  let drop_selected name =
+    selected :=
+      List.filter (fun (c : func_spec) -> c.pname <> name) !selected
+  in
+  let progress = ref true in
+  while !progress do
+    progress := false;
+    List.iter
+      (fun spec ->
+        if not (is_selected spec.pname) then ()
+        else
+          match List.assoc_opt spec.pname para_stmts with
+          | None -> ()
+          | Some stmts ->
+              List.iter
+                (fun members ->
+                  let needed =
+                    List.filter (fun m -> not (is_selected m)) members
+                  in
+                  if needed = [] then ()
+                  else
+                    let expansion =
+                      List.fold_left
+                        (fun acc m -> sat_add acc (pasted_of m))
+                        0 needed
+                    in
+                    if expansion <= function_body_chunk_nodes then ()
+                    else if
+                      List.exists
+                        (fun m -> Hashtbl.mem rejected (upper m))
+                        needed
+                    then (
+                      reject spec.pname
+                        (Printf.sprintf
+                           "pastes %d nodes in one statement above the %d-node chunk budget for a paragraph that cannot become a function"
+                           expansion function_body_chunk_nodes);
+                      drop_selected spec.pname;
+                      progress := true)
+                    else
+                      let specs =
+                        List.filter_map
+                          (fun m ->
+                            match stat_of m with
+                            | Some _st -> try_candidate m
+                            | None -> None)
+                          needed
+                      in
+                      if List.length specs = List.length needed then (
+                        selected := specs @ !selected;
+                        progress := true)
+                      else (
+                        reject spec.pname
+                          (Printf.sprintf
+                             "pastes %d nodes in one statement above the %d-node chunk budget for a paragraph that cannot become a function"
+                             expansion function_body_chunk_nodes);
+                        drop_selected spec.pname;
+                        progress := true))
+                (perform_positions stmts))
+      (List.sort
+         (fun (a : func_spec) (b : func_spec) ->
+           String.compare a.pname b.pname)
+         !selected);
+    List.iter
+      (fun spec ->
+        if not (is_selected spec.pname) then ()
+        else
+          let callee_overrides =
+            List.concat_map
+              (fun g ->
+                match find_selected (upper g) with
+                | Some gs -> List.filter is_linkage gs.overrides
+                | None -> [])
+              (closes_all spec.pname)
+          in
+          let viol =
+            List.filter
+              (fun w ->
+                List.exists
+                  (fun o -> Transform_expr.same_ident o w)
+                  callee_overrides)
+              (direct_linkage_writes_of spec.pname)
+          in
+          match viol with
+          | [] -> ()
+          | w :: _ ->
+              reject spec.pname
+                (Printf.sprintf
+                   "directly writes LINKAGE variable %s taken as a value parameter by a selected callee"
+                   w);
+              drop_selected spec.pname;
+              progress := true)
+      (List.sort
+         (fun (a : func_spec) (b : func_spec) ->
+           String.compare a.pname b.pname)
+         !selected)
+  done;
+  (* Topological order, callees before callers; names sorted for
+     determinism. Cycles were punted above, so this terminates. *)
+  let cand_names = List.map (fun (c : func_spec) -> c.pname) !selected in
+  let callees_of name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts ->
+        List.filter
+          (fun c -> List.mem c cand_names)
+          (direct_callees paragraph_names stmts)
+    | None -> []
+  in
+  let ordered = ref [] in
+  let visited = Hashtbl.create 16 in
+  let rec visit name =
+    if not (Hashtbl.mem visited name) then begin
+      Hashtbl.replace visited name ();
+      List.iter visit
+        (List.sort String.compare (callees_of name));
+      ordered := name :: !ordered
+    end
+  in
+  List.iter visit (List.sort String.compare cand_names);
+  (* [ordered] is callers-before-callees (post-order cons); reverse
+     so callees define first (outermost TLet). Generated binders are
+     minted here, once, in deterministic order: nothing before this
+     point mints, so a fully-punted program leaves the fresh-name
+     counter exactly as the pasted pipeline does. *)
+  let by_name n =
+    let c = List.find (fun (c : func_spec) -> c.pname = n) !selected in
+    (* Emitted names start with a double underscore. CABOL identifiers
+       must start with a letter ([src/parser/lexer.mll]'s [identifier]
+       rule), so no source binding — however spelled, in any case —
+       can name these binders, and capture is impossible by
+       construction. Leading underscores are legal UPLC text names
+       ([pluc --parse-only] accepts them); the backend sanitizer
+       preserves them. *)
+    {
+      c with
+      fname = fresh_var ("__cabol_perf_fn_" ^ c.pname);
+      kname = fresh_var "__cabol_perf_ret";
+    }
+  in
+  let funcs = List.map by_name (List.rev !ordered) in
+  { funcs; punts = List.rev !punts }
+
+(* {2 Call construction and resolution} *)
+
+(** Nest single-param value lambdas: [lambda v1 (lambda v2 ... body)],
+    the same encoding the fix-combinator loops use. *)
+let nest_lambdas vars body =
+  List.fold_right
+    (fun v inner -> TApp (mk_value (VBuiltin "lambda"), [ mk_var v; inner ]))
+    vars body
+
+(** The return application: [k result1 ... resultN]. A zero-result
+    function still takes its return continuation as a one-shot
+    unit-parameter lambda (see [build_call]), so it is invoked with
+    unit. *)
+let return_app k results =
+  match results with
+  | [] -> TApp (mk_var k, [ mk_value VUnit ])
+  | _ -> TApp (mk_var k, List.map mk_var results)
+
+(** Build a call site for [spec] with continuation [rest]: [TLet (kc,
+    \results.rest, f params kc)] — and [TLet (kc, \u.rest, f kc)] when
+    the paragraph writes nothing. The outer TLet that held the marker
+    is dropped as dead: the call never falls through to it (the
+    function returns through [kc], aborts, or diverges — exactly the
+    conditions under which the pasted body would not reach it
+    either). [results] rebound to the same names shadows outer
+    bindings for [rest], so statements after the PERFORM see the new
+    values exactly as the pasted form does.
+
+    The zero-result case sits under a fresh unit parameter (invoked
+    with unit by [return_app]) so call-by-value never evaluates the
+    caller's continuation before the paragraph runs. Without the
+    delay, [nest_lambdas [] rest] is just [rest], and binding [kc]
+    would run [rest] — and any error it raises — first, reordering
+    errors against the paragraph body.
+
+    Call arguments: WORKING-STORAGE parameters pass the current
+    binding. LINKAGE parameters are extracted from the immutable
+    script context at the call site — never through the caller's
+    names, which may be unbound or chain-typed there. Value-flavored
+    names arrive unwrapped (PIC-directed, as for loop accumulators);
+    written-only names pass the raw chain (never consumed through a
+    name, so no unwrap is needed or valid). *)
+let build_call ~ctx ?site spec rest =
+  (match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
+  | Some "1" ->
+      Printf.eprintf "PERFORM-CALL %s params=[%s]\n%!" spec.pname
+        (String.concat ";" spec.params)
+  | _ -> ());
+  let kc = fresh_var "__cabol_perf_ret" in
+  let rhs =
+    match spec.results with
+    | [] ->
+        let unit = fresh_var "__cabol_perf_unit" in
+        (match site with
+        | Some loc -> Hashtbl.replace Utils.fresh_var_locs unit loc
+        | None -> ());
+        TApp (mk_value (VBuiltin "lambda"), [ mk_var unit; rest ])
+    | _ -> nest_lambdas spec.results rest
+  in
+  (* The call continuation belongs to the PERFORM site (not to
+     wherever the resolver happens to run): tag it so source maps
+     attribute the generated application and its continuation to the
+     call instead of the enclosing paragraph label. *)
+  (match site with
+  | Some loc -> Hashtbl.replace Utils.fresh_var_locs kc loc
+  | None -> ());
+  let tag loc name =
+    match loc with
+    | Some l -> Hashtbl.replace Utils.fresh_var_locs name l
+    | None -> ()
+  in
+  let linkage_chain p =
+    match
+      Field_resolver.find_field_hierarchical ctx.linkage_records
+        ctx.linkage_param_names p
+    with
+    | Some result -> Transform_expr.field_access_from_result ctx result
+    | None -> mk_var p
+  in
+  let is_linkage_param p =
+    List.exists
+      (fun u -> Transform_expr.same_ident u p)
+      spec.linkage_params
+  in
+  let needs_unwrap p =
+    List.exists
+      (fun u -> Transform_expr.same_ident u p)
+      spec.linkage_unwrap
+  in
+  let unwrap_arg p chain k =
+    let pic = Transform_expr.find_pic ctx p in
+    let is_bytestring =
+      match pic with
+      | Some s ->
+          let has c = String.contains s c in
+          has 'X' || has 'x' || has 'A' || has 'a'
+      | None -> false
+    in
+    let primop = if is_bytestring then PUnBData else PUnIData in
+    let kk = fresh_cont "__cabol_perf_uw" in
+    let v = fresh_var "__cabol_perf_uw" in
+    tag site kk;
+    tag site v;
+    TLetCont (kk, [ v ], k (mk_var v), TPrimApp (primop, [ chain ], kk))
+  in
+  let rec build_args params k =
+    match params with
+    | [] -> k []
+    | p :: ps ->
+        if not (is_linkage_param p) then
+          build_args ps (fun args -> k (mk_var p :: args))
+        else
+          let chain = linkage_chain p in
+          if needs_unwrap p then
+            unwrap_arg p chain (fun v ->
+                build_args ps (fun args -> k (v :: args)))
+          else build_args ps (fun args -> k (chain :: args))
+  in
+  build_args spec.params (fun arg_terms ->
+      (match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
+      | Some "1" ->
+          let show_arg = function
+            | TVar v -> "var:" ^ v
+            | TValue _ -> "value"
+            | TApp _ -> "app"
+            | TPrimApp _ -> "primapp"
+            | TLocated _ -> "located"
+            | _ -> "other"
+          in
+          Printf.eprintf "PERFORM-CALL %s args=[%s]\n%!" spec.pname
+            (String.concat ";" (List.map show_arg arg_terms))
+      | _ -> ());
+      TLet
+        (kc, rhs, TApp (mk_var spec.fname, arg_terms @ [ mk_var kc ])))
+
+(** True iff some loop in [stmts] (at any depth) has a function
+    paragraph in its transitive callee set. Such paragraphs must be
+    re-transformed with the function-write map so their loops thread
+    function writes; all other pasted paragraphs keep their stage-1
+    bodies byte-identical. *)
+let paragraph_needs_retransform ~paragraph_names ~func_names ~para_callees
+    stmts =
+  let callees_of name =
+    match List.assoc_opt name para_callees with
+    | Some cs -> cs
+    | None -> []
+  in
+  let rec closes seen names =
+    List.exists
+      (fun n ->
+        List.mem n func_names
+        || (not (List.mem n seen) && closes (n :: seen) (callees_of n)))
+      names
+  in
+  let rec walk_loops ss =
+    List.exists
+      (fun (s : statement node) ->
+        match s.node with
+        | PerformStmt
+            (PerformVarying { body; _ } | PerformUntil { body; _ }
+            | PerformVaryingMap { body; _ }) ->
+            closes [] (direct_callees paragraph_names body)
+            || walk_loops body
+        | IfStmt { then_stmts; else_stmts; _ } ->
+            walk_loops then_stmts
+            || (match else_stmts with
+               | Some es -> walk_loops es
+               | None -> false)
+        | EvaluateStmt { when_clauses; when_other; _ } ->
+            List.exists (fun (_, ss) -> walk_loops ss) when_clauses
+            || (match when_other with
+               | Some ss -> walk_loops ss
+               | None -> false)
+        | EvaluateMatchingStmt { arms; when_other; _ } ->
+            List.exists (fun arm -> walk_loops arm.arm_stmts) arms
+            || (match when_other with
+               | Some ss -> walk_loops ss
+               | None -> false)
+        | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+            walk_loops at_end
+            || List.exists (fun (_, ss) -> walk_loops ss) when_clauses
+        | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+            walk_loops at_end || walk_loops ss
+        | AddStmt { on_size_error; not_on_size_error; _ }
+        | SubtractStmt { on_size_error; not_on_size_error; _ }
+        | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+            let opt = function
+              | Some ss -> walk_loops ss
+              | None -> false
+            in
+            opt on_size_error || opt not_on_size_error
+        | _ -> false)
+      ss
+  in
+  walk_loops stmts
+
+(** A function entry for resolution: the spec plus its fully pasted
+    expansion (raw body with pasted paragraphs spliced) used to
+    splice per-site where a call cannot be built (bare markers in
+    branch/arm positions, whose continuations cannot join). *)
+type func_entry = {
+  spec : func_spec;
+  splice_body : term;
+}
+
+(** Resolve markers targeting [funcs] to calls. Markers to pasted
+    paragraphs must already be gone (Phase A); unknown markers are
+    left alone (today's validator error).
+
+    [top_hole] is the continuation for markers in tail position of the
+    top-level term: [VUnit] for the entry paragraph (program end —
+    results discarded), the function's own return application for a
+    function body. A marker in [TLet] RHS position — bare or wrapped
+    in source locations — carries its explicit rest and becomes a
+    call, as does a marker nested in a compound RHS (a THRU range's
+    inner sequence, a loop-tail [TLet] wrapper): the nested rest
+    threads outward, so every selected paragraph actually uses its
+    shared function at these sites. Only a marker whose [TLet] value
+    is used downstream keeps the per-site pasted splice (a call never
+    returns, so there is nothing to bind), with today's exact splice
+    semantics. *)
+let resolve_function_markers ~ctx ~funcs ~top_hole term =
+  let find name =
+    List.find_opt (fun e -> e.spec.pname = name) funcs
+  in
+  let marker_func v =
+    match perform_marker_name v with
+    | Some name -> find name
+    | None -> None
+  in
+  (* A marker through source-location wrappers: [Some (locs, name)]
+     with the stripped locations outermost-first, or [None]. *)
+  let rec marker_at t =
+    match t with
+    | TVar v -> (
+        match perform_marker_name v with
+        | Some name -> Some ([], name)
+        | None -> None)
+    | TLocated (loc, t) -> (
+        match marker_at t with
+        | Some (locs, name) -> Some (loc :: locs, name)
+        | None -> None)
+    | _ -> None
+  in
+  let rewrap locs t =
+    List.fold_right (fun loc acc -> TLocated (loc, acc)) locs t
+  in
+  (* [hole_used t]: true iff resolving [t] with a hole embeds that hole
+      in the result, so the hole executes exactly when [t] does. A bare
+      selected marker becomes a call around the hole; a sequence tail
+      carries the hole rightward; both conditional branches must carry
+      it (either may run); halts and errors abandon the sibling
+      anyway. Everything else is conservative: loops and continuations
+      may run the hole zero or several times, and values drop it.
+
+      When [hole_used e] holds, the [TLet] sibling below is not a
+      fall-through — it would execute the already-embedded hole a
+      second time, in the outer scope with stale bindings, and its
+      value would win. The sibling is then dropped and the resolved
+      [e] (which already evaluates the hole once, with fresh
+      bindings) is the whole term. Otherwise the sibling is kept
+      exactly as today. *)
+  let rec hole_used t =
+    match t with
+    | TVar v -> (
+        match perform_marker_name v with
+        | Some name -> (
+            match find name with Some _ -> true | None -> false)
+        | None -> false)
+    | TLocated (_, t) -> hole_used t
+    | TLet (_, _, body) -> hole_used body
+    | TIf (_, th, el) -> hole_used th && hole_used el
+    | THalt _ | TError _ -> true
+    | _ -> false
+  in
+  let rec res_tail t hole site =
+    match t with
+    | TLocated (loc, t) -> TLocated (loc, res_tail t hole (Some loc))
+    | TLet (x, e, body) ->
+        let body' = res_tail body hole site in
+        (match marker_at e with
+        | Some (locs, name) -> (
+            let call_site =
+              match locs with loc :: _ -> Some loc | [] -> site
+            in
+            match find name with
+            | Some f when not (uses_var x body') ->
+                rewrap locs (build_call ~ctx ?site:call_site f.spec body')
+            | Some f ->
+                (* [x] is used: splice the pasted expansion with
+                   today's exact splice semantics, then resolve
+                   nested function markers inside it. *)
+                let s', _ =
+                  substitute_paragraph_markers
+                    [ (f.spec.pname, f.splice_body) ]
+                    (TLet (x, e, body'))
+                in
+                res_nohole site s'
+            | None -> TLet (x, res_nohole site e, body'))
+        | None ->
+            if uses_var x body' then TLet (x, res_nohole site e, body')
+            else if hole_used e then res_tail e (Some body') site
+            else TLet (x, res_tail e (Some body') site, body'))
+    | TVar v -> (
+        match marker_func v with
+        | Some f -> (
+            match hole with
+            | Some h -> build_call ~ctx ?site f.spec h
+            | None ->
+                let s', _ =
+                  substitute_paragraph_markers
+                    [ (f.spec.pname, f.splice_body) ]
+                    (TVar v)
+                in
+                res_nohole site s')
+        | None -> t)
+    | TIf (c, th, el) ->
+        TIf (res_nohole site c, res_tail th hole site, res_tail el hole site)
+    | TLetCont (k, ps, c, a) ->
+        TLetCont (k, ps, res_tail c hole site, res_tail a hole site)
+    | TApp (f, args) -> TApp (res_tail f hole site, List.map (fun a -> res_tail a hole site) args)
+    | TContApp (k, args) ->
+        TContApp (k, List.map (res_nohole site) args)
+    | TPrimApp (op, args, k) ->
+        TPrimApp (op, List.map (res_nohole site) args, k)
+    | TSelect (e, fld) -> TSelect (res_nohole site e, fld)
+    | THalt t -> THalt (res_nohole site t)
+    | (TValue _ | TError _) -> t
+  and res_nohole site t = res_tail t None site in
+  res_tail term top_hole None

@@ -73,6 +73,10 @@ type context = {
     (Cabol_common.Ast.identifier * Cps_ast.var) list;
   paragraph_bodies :
     (Cabol_common.Ast.identifier * Cps_ast.term) list;
+  paragraph_function_writes :
+    (Cabol_common.Ast.identifier * Cps_ast.var list) list;
+  paragraph_callees :
+    (Cabol_common.Ast.identifier * Cabol_common.Ast.identifier list) list;
   map_fields : (Cabol_common.Ast.identifier * Cabol_common.Ast.map_decl) list;
   txinfo_field_caches : txinfo_field_cache list;
   txinfo_list_caches : txinfo_list_cache list;

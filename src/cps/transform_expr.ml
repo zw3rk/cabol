@@ -22,6 +22,24 @@ let is_empty_literal_operand = function
 let same_ident a b =
   String.uppercase_ascii a = String.uppercase_ascii b
 
+(** True iff [id] is bound by an identity local override: the entry
+    maps the name to itself, so the binder holds a native value, not
+    a Data chain. That is the loop-accumulator contract
+    ([Transform_perform.make_accumulator_init] unwraps LINKAGE leaves
+    before the loop) and the shared-function parameter contract (call
+    sites pass unwrapped values): use sites must not unwrap the
+    binder again, but Data positions must re-wrap it. Non-identity
+    overrides (LINKAGE leaf caches, which hold Data chains) are
+    unaffected and keep the old paths. *)
+let is_value_override ctx id =
+  match
+    List.find_opt
+      (fun (name, _) -> same_ident name id)
+      ctx.local_overrides
+  with
+  | Some (_, v) -> same_ident v id
+  | None -> false
+
 (** Bind a primop result to a variable via a fresh continuation *)
 (* L11: shared implementation; the prefix preserves this module's historical fresh-name hints. *)
 let bind_primop op args result_var body =
@@ -505,6 +523,7 @@ and transform_operand ctx = function
                 || List.mem id ctx.linkage_param_names
                 || Field_resolver.find_field_hierarchical
                      ctx.linkage_records ctx.linkage_param_names id <> None
+                   && not (is_value_override ctx id)
             | Cabol_common.Ast.OpQualified (field, record) ->
                 Field_resolver.resolve_qualified_field
                   ctx.linkage_records ctx.linkage_param_names field [record]
@@ -1166,6 +1185,7 @@ and transform_operand ctx = function
                 | OpIdentifier id ->
                     Field_resolver.find_field_hierarchical
                       ctx.linkage_records ctx.linkage_param_names id <> None
+                    && not (is_value_override ctx id)
                 | OpQualified (field, record) ->
                     Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
@@ -1237,6 +1257,7 @@ and transform_operand ctx = function
               || List.mem id ctx.select_script_names
               || Field_resolver.find_field_hierarchical
                    ctx.linkage_records ctx.linkage_param_names id <> None
+                 && not (is_value_override ctx id)
           | Cabol_common.Ast.OpQualified (field, record) ->
               Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field [record] <> None
@@ -1333,6 +1354,7 @@ and transform_operand ctx = function
           | Cabol_common.Ast.OpIdentifier id ->
               Field_resolver.find_field_hierarchical
                 ctx.linkage_records ctx.linkage_param_names id <> None
+              && not (is_value_override ctx id)
           | Cabol_common.Ast.OpQualified (field, record) ->
               Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field [record]
@@ -1952,6 +1974,7 @@ and transform_operand ctx = function
                    || List.mem id ctx.select_script_names
                    || Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
+                     && not (is_value_override ctx id)
                | _ -> false
              in
              if already_data then raw
@@ -1985,6 +2008,7 @@ and transform_operand ctx = function
                    || List.mem id ctx.select_script_names
                    || Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
+                     && not (is_value_override ctx id)
                | _ -> false
              in
              if already_data then raw
@@ -2018,6 +2042,7 @@ and transform_operand ctx = function
                    || List.mem id ctx.select_script_names
                    || Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
+                     && not (is_value_override ctx id)
                | _ -> false
              in
              if already_data then raw
@@ -2196,6 +2221,7 @@ let lift_operand_to_data ctx op =
         || List.mem id ctx.select_script_names
         || Field_resolver.find_field_hierarchical
              ctx.linkage_records ctx.linkage_param_names id <> None
+           && not (is_value_override ctx id)
     | Cabol_common.Ast.OpQualified (field, record) ->
         Field_resolver.resolve_qualified_field
           ctx.linkage_records ctx.linkage_param_names field [record] <> None
@@ -2684,6 +2710,7 @@ and transform_condition_identifier ctx cond_name var_name =
            Field_resolver.find_field_hierarchical
              ctx.linkage_records ctx.linkage_param_names var_for_conditions
            <> None
+           && not (is_value_override ctx var_for_conditions)
          in
          let value_is_bytestring =
            match value_term with
