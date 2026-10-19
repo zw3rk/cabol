@@ -43,7 +43,12 @@
   Bool-known condition becomes `case` and 3+ nested `tailList` become
   `dropList` plus the failure-preserving final `tailList`. Measured
   against the run-3 baseline: verdicts unchanged on all 201 rows, total
-  CPU -22% (-20% to -25% per language).
+  CPU -22% (-20% to -25% per language). PV11b-r2 (2026-10-20): pair
+  destructuring at the binder (2+ total projections, 1+ unconditional;
+  lone projections stay builtins) plus the unblocked list-case rewrite;
+  measured against pv11/final-r2 on all 201 rows with identical
+  verdicts: accepting fees -3.5% to -13.2% per language, no program
+  rises, tracer exact on 84/84 accepting rows.
 - **Interval semantics are Plutus-correct (2026-08-21):** upper bounds are
   exclusive in `before`, and the Interval closure booleans are honored
   end-to-end (kernel, CPS, residual walks).
