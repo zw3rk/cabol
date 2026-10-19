@@ -665,6 +665,90 @@ let test_f5_goback_write _ =
         (not (contains_inf "con integer 37" o2)))
     [ 1; 2 ]
 
+(* F5-transitive (round 2): OUTER only pastes a mutating GOBACK
+   paragraph, so its raw body carries no THalt — but its resolved body
+   halts. Round-2 forced mode shared OUTER and succeeded with
+   (con integer 37), bypassing the caller's REJECT. *)
+let f5_transitive_source =
+  probe_source "PERFORM OUTER.\nPERFORM OUTER.\nREJECT."
+    [
+      ("OUTER", "PERFORM CHECK-IT.");
+      ( "CHECK-IT",
+        "ADD 1 TO WS-X.\nIF INPUT-N = 1\nGOBACK RETURNING 37\nELSE\nREJECT\nEND-IF." );
+    ]
+
+(** A paragraph whose resolved body can reach THalt through pasted
+    callees stays pasted (byte-identical guard), so this pins verdict,
+    error kind, and returned value parity instead of a function path. *)
+let test_f5_goback_transitive _ =
+  require_pluc ();
+  let pasted =
+    compile_isolated ~label:"f5-transitive-default" ~source:f5_transitive_source
+      ~budget:None Opt.O1
+  in
+  let forced =
+    compile_isolated ~label:"f5-transitive-forced" ~source:f5_transitive_source
+      ~budget:(Some 0) Opt.O1
+  in
+  assert_equal ~msg:"transitive halting caller stays pasted (byte-identical)"
+    pasted forced;
+  List.iter
+    (fun limit ->
+      let s1, o1 = eval_uplc pasted (spending_arg limit) in
+      let s2, o2 = eval_uplc forced (spending_arg limit) in
+      assert_bool
+        (Printf.sprintf "f5-transitive limit %d both reject" limit)
+        (s1 <> 0 && s2 <> 0);
+      assert_equal ~msg:"f5-transitive same payload" (first_line o1)
+        (first_line o2);
+      assert_bool "f5-transitive error term, not a returned value"
+        (contains_inf "Encountered error term" o2);
+      assert_bool "f5-transitive no leaked GOBACK value"
+        (not (contains_inf "con integer 37" o2)))
+    [ 1; 2 ]
+
+(* F5-transitive at the shipping budget (round 2): 1,200 neutral ADDs
+   push OUTER over the default sharing budget, so round-2 default mode
+   also shared it and returned 37 where the reference rejects — a new
+   default verdict/value regression on an over-budget source. *)
+let f5_transitive_shipping_source =
+  let filler =
+    String.concat "" (List.init 1200 (fun _ -> "ADD 0 TO WS-Z.\n"))
+  in
+  probe_source "PERFORM OUTER.\nPERFORM OUTER.\nREJECT."
+    [
+      ("OUTER", "PERFORM CHECK-IT.\n" ^ filler);
+      ( "CHECK-IT",
+        "ADD 1 TO WS-X.\nIF INPUT-N = 1\nGOBACK RETURNING 37\nELSE\nREJECT\nEND-IF." );
+    ]
+
+let test_f5_goback_transitive_shipping _ =
+  require_pluc ();
+  let pasted =
+    compile_isolated ~label:"f5-shipping-default"
+      ~source:f5_transitive_shipping_source ~budget:None Opt.O1
+  in
+  let forced =
+    compile_isolated ~label:"f5-shipping-forced"
+      ~source:f5_transitive_shipping_source ~budget:(Some 0) Opt.O1
+  in
+  assert_equal ~msg:"shipping-budget halting caller stays pasted (byte-identical)"
+    pasted forced;
+  List.iter
+    (fun limit ->
+      let s1, o1 = eval_uplc pasted (spending_arg limit) in
+      let s2, o2 = eval_uplc forced (spending_arg limit) in
+      assert_bool
+        (Printf.sprintf "f5-shipping limit %d both reject" limit)
+        (s1 <> 0 && s2 <> 0);
+      assert_equal ~msg:"f5-shipping same payload" (first_line o1)
+        (first_line o2);
+      assert_bool "f5-shipping error term, not a returned value"
+        (contains_inf "Encountered error term" o2);
+      assert_bool "f5-shipping no leaked GOBACK value"
+        (not (contains_inf "con integer 37" o2)))
+    [ 1; 2 ]
+
 (* F6: generated function/return/continuation binders cannot collide
    with any source identifier: every binder containing the generator
    infix starts with a double underscore, which the lexer
@@ -1132,6 +1216,9 @@ let suite =
          "f3 call then tail loop" >:: test_f3_call_then_tail_loop;
          "f4 zero-result error order" >:: test_f4_error_order;
          "f5 goback write verdict" >:: test_f5_goback_write;
+         "f5 transitive goback verdict" >:: test_f5_goback_transitive;
+         "f5 shipping transitive goback verdict"
+         >:: test_f5_goback_transitive_shipping;
          "f6 generated names cannot collide" >:: test_f6_names;
          "f7 linkage read as value parameter" >:: test_f7_linkage_read;
          "f7 linkage write as value parameter" >:: test_f7_linkage_write;

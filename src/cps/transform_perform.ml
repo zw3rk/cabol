@@ -1753,8 +1753,9 @@ type selection = {
     below. Paragraphs that fail a guard are pasted exactly as today.
     Guards: PERFORM cycles (today's rejection preserved); bodies that
     can halt — GOBACK (with or without RETURNING), ACCEPT, EXIT
-    CIRCUIT — whose pasted verdict, error kind, and returned value a
-    single return continuation cannot reproduce; callers that directly
+    CIRCUIT — directly or through pasted transitive callees, whose
+    pasted verdict, error kind, and returned value a single return
+    continuation cannot reproduce; callers that directly
     write a LINKAGE leaf a selected transitive callee takes as an
     unwrapped value parameter (the caller's chain-typed rebinding
     would not match); mixed-case spellings of one WORKING-STORAGE
@@ -1818,6 +1819,36 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
      call-count/budget thresholds (the initial selection applies those;
      chunk promotion below calls this directly). Each punt records the
      truthful reason and marks the name so promotion never retries it. *)
+  (* Transitive halt closure (F5): a paragraph whose resolved body can
+     reach THalt through pasted callees must stay pasted, even when its
+     own raw body only carries markers. Halting paragraphs can never
+     become functions (guard below), so the closure over source-level
+     callees is exact and independent of selection. Names are matched
+     case-insensitively: COBOL paragraph names are. *)
+  let halt_direct = Hashtbl.create 16 in
+  List.iter
+    (fun (n, body) ->
+      if body_has_thalt body then Hashtbl.replace halt_direct (upper n) ())
+    raw_bodies;
+  let halt_callees n =
+    match
+      List.find_opt
+        (fun (p, _) -> upper p = upper n)
+        para_stmts
+    with
+    | Some (_, stmts) -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let reaches_halt name =
+    let seen = Hashtbl.create 16 in
+    let rec go n =
+      Hashtbl.mem halt_direct (upper n)
+      || (not (Hashtbl.mem seen (upper n))
+         && (Hashtbl.replace seen (upper n) ();
+             List.exists go (halt_callees n)))
+    in
+    go name
+  in
   let try_candidate name =
     if List.mem name cyclic then begin
       reject name "PERFORM cycle reaches itself (rejected as today)";
@@ -1829,6 +1860,11 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
       | Some raw_body when body_has_thalt raw_body ->
           reject name
             "body can halt (GOBACK/ACCEPT); pasted verdict preserved";
+          None
+      | Some _ when reaches_halt name ->
+          reject name
+            "transitively reaches a halting body (GOBACK/ACCEPT); \
+             pasted verdict preserved";
           None
       | Some raw_body -> (
               let writes = trans_writes_of name in
