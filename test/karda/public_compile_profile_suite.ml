@@ -919,18 +919,24 @@ let test_source_mutation_changes_public_artifact _ =
          tailList-chain->dropList; verdict unchanged per measure+guard
          equality).
          PV11b pair-case, 2026-10-19: baseline 760d8ed919ad17c25f8489876437bacf ->
-         3939bd704ad33fc2960fe31edd53eb7a. *)
+         3939bd704ad33fc2960fe31edd53eb7a.
+         PV11b-r2 destructuring, 2026-10-20: baseline
+         3939bd704ad33fc2960fe31edd53eb7a ->
+         558760441457cdd6144b8bdffc686440. *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "3939bd704ad33fc2960fe31edd53eb7a"
+        ~printer:(fun s -> s) "558760441457cdd6144b8bdffc686440"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
          28fb1d7b9e29ec202792f375a97f23f6.
          PV11b pair-case, 2026-10-19: mutant
          28fb1d7b9e29ec202792f375a97f23f6 ->
-         f0b78371e0454541f1ed1883faaf3678. *)
+         f0b78371e0454541f1ed1883faaf3678.
+         PV11b-r2 destructuring, 2026-10-20: mutant
+         f0b78371e0454541f1ed1883faaf3678 ->
+         68b32d77a59a38f2eea0976ba83064b9. *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "f0b78371e0454541f1ed1883faaf3678"
+        ~printer:(fun s -> s) "68b32d77a59a38f2eea0976ba83064b9"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1252,11 +1258,14 @@ let unwrap_double_cbor_compiled_code hex =
     unchanged per measure+guard equality).
     PV11b pair-case, 2026-10-19: the identity grew to 167 bytes (O3
     fstPair/sndPair on known pairs become one-branch cases; verdict
-    unchanged per campaign equality). *)
-let fc00_aiken_flat_byte_length = 167
+    unchanged per campaign equality).
+    PV11b-r2 destructuring, 2026-10-20: the identity shrank to 157
+    bytes (binder cases replace whole call sites; verdict unchanged
+    per campaign equality). *)
+let fc00_aiken_flat_byte_length = 157
 
 let fc00_aiken_flat_sha256 =
-  "0c23cee9376d770c1245da8c1b80c4efe99b91205be8dfa6ee0dc3acf8be1fd8"
+  "ca0d2aa2b6527a967e63afdf9a0b37b4b4c4545f9d4a700052cc967a3f6b4ffa"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
