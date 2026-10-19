@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "file": "test/golden/sourcemaps/tiny/tiny.uplc",
+  "file": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-sourcemap-golden.dRyd1Z/tiny.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/tiny/tiny.cabol"],
   "names": ["PROGRAM", "ctx"],
