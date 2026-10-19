@@ -35,6 +35,15 @@
   and `--checked=CLASS|all`, plus one in-source form per language, turn
   classes of run-time checks off on the locked route (rulings 17 to 20;
   registers CBL-56, PAS-35, ABA-48, KRD-43, CLG-39). Default: every check on.
+- **Protocol version 11 (2026-10-19):** all five compilers target Plutus V3
+  at PV11 by default (user decision in
+  `lode/language-family/cost-autoresearch-2026-10-13/PLAN.md`, Open
+  decisions). The UPLC AST carries the 1.1.0 `case` term and the
+  `dropList` builtin (CIP-132); at O3 only, `ifThenElse` with a
+  Bool-known condition becomes `case` and 3+ nested `tailList` become
+  `dropList` plus the failure-preserving final `tailList`. Measured
+  against the run-3 baseline: verdicts unchanged on all 201 rows, total
+  CPU -22% (-20% to -25% per language).
 - **Interval semantics are Plutus-correct (2026-08-21):** upper bounds are
   exclusive in `before`, and the Interval closure booleans are honored
   end-to-end (kernel, CPS, residual walks).

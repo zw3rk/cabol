@@ -82,6 +82,15 @@ corpus, excluding CU-229; worst cases CU-132 32.3 s -> 490.4 s and CU-181
 tracked as a follow-up item in lode/DEBT.md. Successful default/O3 compiles
 omit optimizer statistics: no statistics note is printed (diagnostics still
 go to stderr as before).
+All five compilers target Plutus V3 at protocol version 11: the emitted
+UPLC 1.1.0 program uses the `case` term and the `dropList` builtin, so it
+needs a PV11 evaluator (the fixed `pluc` accepts both). At O3 only (the
+default for every language), after the optimizer fixpoint and before CSE
+and builtin sharing, two rewrites run: an `ifThenElse` whose condition is
+known to evaluate to a Bool and whose branches are total values becomes a
+`case` (False branch first, outer `force` kept), and 3 or more directly
+nested `tailList` applications become one `dropList` plus the
+failure-preserving final `tailList`. O0/O1/O2 output is unchanged.
 
 ## Run-time check classes
 
