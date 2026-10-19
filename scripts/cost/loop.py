@@ -826,6 +826,17 @@ def branch_ref_exists(
     return proc.returncode == 0
 
 
+def _clean_ignored_protected(slot: Path, deadline: float | None = None) -> None:
+    """Remove ignored files (only) under the protected roots of the slot.
+
+    ``git clean -X`` touches ignored entries only, and the pathspecs keep it
+    inside REFUSED_DIR_ROOTS, so the warm ``_build`` cache stays.
+    """
+    git_ok(
+        slot, "clean", "-fdqX", "--", *REFUSED_DIR_ROOTS, deadline=deadline,
+    )
+
+
 def ensure_slot(
     repo: Path,
     slot: Path,
@@ -838,7 +849,10 @@ def ensure_slot(
 
     Reuse keeps the build cache warm: tracked changes are reset and
     untracked worker droppings are removed, while ignored build output
-    stays. Ownership is checked before any reset, clean, or checkout:
+    stays. Ignored files under the protected roots (REFUSED_DIR_ROOTS)
+    are removed too: the baseline never contains them, and a previous
+    worker's test run may have left some (receipts, objects), which the
+    diff refusal would otherwise charge to the next experiment. Ownership is checked before any reset, clean, or checkout:
     the slot must be absent (created outside the controller checkout
     with a fresh branch) or a registered worktree root already on
     this or another loop branch. Another experiment's branch is never
@@ -872,6 +886,7 @@ def ensure_slot(
         if current == want_ref:
             git_ok(slot, "reset", "--hard", "-q", baseline, deadline=deadline)
             git_ok(slot, "clean", "-fdq", deadline=deadline)
+            _clean_ignored_protected(slot, deadline=deadline)
         else:
             if current is None or not current.startswith(f"refs/heads/{branch_prefix}/"):
                 describe = current or "a detached HEAD"
@@ -886,6 +901,7 @@ def ensure_slot(
                 )
             git_ok(slot, "reset", "--hard", "-q", "HEAD", deadline=deadline)
             git_ok(slot, "clean", "-fdq", deadline=deadline)
+            _clean_ignored_protected(slot, deadline=deadline)
             git_ok(slot, "checkout", "-q", "-b", branch, baseline, deadline=deadline)
     head = git_ok(slot, "rev-parse", "HEAD", deadline=deadline)
     want = git_ok(repo, "rev-parse", f"{baseline}^{{commit}}", deadline=deadline)

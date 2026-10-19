@@ -2073,6 +2073,50 @@ class RunOneHarness:
 
 
 
+
+class SlotIgnoredCleanTest(unittest.TestCase):
+    """ensure_slot removes ignored leftovers under protected roots only."""
+
+    def test_reuse_removes_protected_ignored_files_and_keeps_build(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            (repo / ".gitignore").write_text("_build/\n*.o\nreceipt.json\n", encoding="utf-8")
+            harness.git(repo, "add", ".gitignore")
+            harness.git(repo, "commit", "-qm", "ignore rules")
+            oid = harness.git(repo, "rev-parse", "HEAD")
+            slot = harness.make_slot(repo, oid, "family/cost-exp/clean-a")
+            (slot / "test").mkdir()
+            (slot / "test/receipt.json").write_text("{}", encoding="utf-8")
+            (slot / "test/sub").mkdir()
+            (slot / "test/sub/leftover.o").write_bytes(b"obj")
+            (slot / "_build").mkdir()
+            (slot / "_build/cache.o").write_bytes(b"warm")
+            (slot / "src/kept.o").write_bytes(b"outside protected roots")
+            loop.ensure_slot(repo, slot, "family/cost-exp/clean-a", oid)
+            self.assertFalse((slot / "test/receipt.json").exists())
+            self.assertFalse((slot / "test/sub/leftover.o").exists())
+            self.assertTrue((slot / "_build/cache.o").exists())
+            self.assertTrue((slot / "src/kept.o").exists())
+
+    def test_switching_branch_also_cleans_protected_ignored_files(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            harness = RunOneHarness(self, root)
+            repo, oid = harness.make_controller()
+            (repo / ".gitignore").write_text("receipt.json\n", encoding="utf-8")
+            harness.git(repo, "add", ".gitignore")
+            harness.git(repo, "commit", "-qm", "ignore rules")
+            oid = harness.git(repo, "rev-parse", "HEAD")
+            slot = harness.make_slot(repo, oid, "family/cost-exp/clean-b")
+            (slot / "scripts").mkdir()
+            (slot / "scripts/receipt.json").write_text("{}", encoding="utf-8")
+            loop.ensure_slot(repo, slot, "family/cost-exp/clean-c", oid)
+            self.assertFalse((slot / "scripts/receipt.json").exists())
+            self.assertEqual(loop.diff_paths(slot, oid), [])
+
+
 class WorkerArchiveTest(unittest.TestCase):
     """save_worker_archive keeps a discarded worker change restorable."""
 
