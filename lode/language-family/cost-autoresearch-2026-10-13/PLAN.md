@@ -641,6 +641,21 @@ rejection-kind change; accepting CPU -19.5 % (AdaBasic) to -23.0 %
 (`family/pv11-case-pair-list`): after PV11, pair projections are
 7.7-16.6 % and list builtins 22-24 % of accepting CPU.
 
+`family/pv11-case-pair-list` (author muse; reviews gpt-6.1-sol in three
+rounds; landed in batch 11, `85352d76f`) adds at O3: a known pair
+projected at least twice (one unconditionally) is destructured once at
+its binder, and a Bool case on `nullList` of a known-list variable
+becomes a list case with its head/tail reads bound. A scoped static type
+judgement on complete name identity proves the scrutinee types. Against
+the PV11 output: accepting fee CABOL -12.3 %, AdaBasic -4.1 %, CardaLog
+-4.1 %, Karda -4.0 %, PasCard -3.5 %; all 84 accepting fees lower;
+verdicts and matrices identical. Lessons: a first version replaced each
+`fstPair`/`sndPair` by its own `case`, which cut CPU 11.5 % but raised
+every fee (script bytes cost 44 lovelace each), so orders now state the
+fee rule; the batch gate found a latent CSE scoping bug (an outer shared
+definition bound outside a nested one it uses) that the new code
+exposed, now fixed.
+
 ## Open decisions
 
 1. **Default level.** Ruled on 2026-10-14 (ruling 6): O3 for all five.
