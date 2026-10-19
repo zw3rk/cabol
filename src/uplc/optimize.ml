@@ -1187,6 +1187,13 @@ let static_builtin_result b arg_tys =
         | _ -> None)
     | _ -> None
 
+(** Drop every entry for the complete name [n] (text and unique): a
+    binder hides all earlier type information for its exact parameter.
+    Every environment threaded below holds at most one entry per
+    complete name; sequential replacement (never consing two entries
+    for one identity) preserves that invariant. *)
+let remove_name n env = List.filter (fun (k, _) -> k <> n) env
+
 (** Scoped static type judgement (see the block comment on
     [static_ty]). A [Case] yields its branches' type when they are all
     known and equal — a case returns exactly one of its branches. *)
@@ -1205,7 +1212,7 @@ let rec typeof_env env term =
           match strip_outer_loc head with
           | _, Lambda ((Name _ as pn), body) -> (
               match typeof_env env arg with
-              | Some t -> typeof_env ((pn, t) :: List.remove_assoc pn env) body
+              | Some t -> typeof_env ((pn, t) :: remove_name pn env) body
               | None -> None)
           | _ -> saturated_builtin_result env head [ arg ])
       | head, args -> saturated_builtin_result env head args)
@@ -1266,8 +1273,8 @@ let rec map_with_env env try_node term =
                preserved on rebuild. *)
             let env_body =
               match typeof_env env x with
-              | Some t -> (pn, t) :: List.remove_assoc pn env
-              | None -> List.remove_assoc pn env
+              | Some t -> (pn, t) :: remove_name pn env
+              | None -> remove_name pn env
             in
             let body' = map_with_env env_body try_node body in
             let f' =
@@ -1278,10 +1285,12 @@ let rec map_with_env env try_node term =
             let f' = map_with_env env try_node f in
             if f' == f && x' == x then term else Apply (f', x'))
     | Lambda (n, body) ->
-        (* Drop only the exact bound name: same-text variables with
-           different uniques stay bound. ([remove_assoc] on a
-           [DeBruijn] binder finds no such key, as before.) *)
-        let env' = List.remove_assoc n env in
+        (* Drop every entry for the exact bound name: same-text
+           variables with different uniques stay bound, while a
+           shadowing binder hides all earlier type information for
+           its own identity. ([remove_name] on a [DeBruijn] binder
+           finds no such key, as before.) *)
+        let env' = remove_name n env in
         let body' = map_with_env env' try_node body in
         if body' == body then term else Lambda (n, body')
     | Delay t ->
@@ -1323,11 +1332,12 @@ and map_case_branch env scrut try_node branch =
           match typeof_env env scrut with
           | Some (SPair (ta, tb)) ->
               (* Component binders are complete names: same-text
-                 variables with different uniques stay distinct. *)
-              let env' =
-                (bn, tb) :: (an, ta)
-                :: List.remove_assoc an (List.remove_assoc bn env)
-              in
+                 variables with different uniques stay distinct, while
+                 identical binders shadow sequentially — the second
+                 component replaces the first, so no hidden duplicate
+                 survives for a later binder to expose. *)
+              let env_a = (an, ta) :: remove_name an env in
+              let env' = (bn, tb) :: remove_name bn env_a in
               let inner' = map_with_env env' try_node inner in
               let rest' =
                 if inner' == inner then rest else relambda rest inner'
