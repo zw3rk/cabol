@@ -191,9 +191,13 @@ let prepare fixture =
   | Error value ->
       assert_failure (D1.error_code value ^ ": " ^ D1.error_message value)
 
+(* No D3 case tests the route timeout (test_driver_d2 does); the wall limit
+   only has to exceed a fixture route's run time. It was 2 s, and under a
+   loaded batch gate the positive route of "precommit faults clean staging"
+   exceeded it (route-timeout), so the limit is 30 s. *)
 let policy =
   Driver_d2_core_testable.
-    { wall_seconds=2.0; output_bytes=4096; term_grace_seconds=0.05;
+    { wall_seconds=30.0; output_bytes=4096; term_grace_seconds=0.05;
       group_settle_seconds=0.5; descendant_settle_seconds=0.03 }
 
 let execute ?(jobs=1) fixture =
