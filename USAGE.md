@@ -108,6 +108,27 @@ traversed with both components bound, so a `case` never runs on a value
 of the wrong type and later passes still see through an introduced
 case. O0/O1/O2 output is unchanged.
 
+At O3 only, last after CSE and builtin sharing, one size-driven code
+factoring pass runs over the shared UPLC optimizer seam, so all five
+languages get it. Repeated alpha-equivalent subtrees (bound variables
+up to renaming, free variables by complete name identity, source spans
+transparent) become one shared definition bound just inside the
+forced-builtin prelude, applied at each occurrence site with the
+occurrence's own variables; a closed body takes a dummy unit parameter
+so the definition stays a value. The fee basis is the flat bit model
+(term tag 4 bits, variables 4 bits plus the de Bruijn index, builtins
+11 bits): a candidate is abstracted only when the estimated bit saving
+(the removed copies minus the definition's lambdas and let plus each
+call's application and arguments) clears a margin and the saved script
+bytes beat the added call steps through the fee formula (one script
+byte costs 44 lovelace, one CEK step about 6.9, so the bytes usually
+win). Candidates are taken greedily, largest saving first, with counts
+recomputed after each choice. Each call evaluates exactly where its
+occurrence was — under a `delay`, a lambda, or a case branch — and
+`delay`/`lambda`-headed subterms are never abstracted, so laziness is
+preserved bit-for-bit and an unselected failing branch stays
+unevaluated. O0/O1/O2 output is unchanged.
+
 ## Run-time check classes
 
 Every check is on unless the source or the command line turns a class off.
