@@ -10,8 +10,9 @@ capture without updating this guard, so its exact-union check failed in
 `make test`. They were captured from fdc86a5dd:test/adabasic/dune on
 2026-10-15 (the guard-flags lane added test_check_policy and
 test_guard_flags_eval on 2026-10-17, the adabasic-decode-reuse keep added
-test_adabasic_context_evidence the same day); a new registration must be
-added there too.
+test_adabasic_context_evidence the same day, and the
+adabasic-context-once-no-fc07 keep added test_a4o_context_once_order on
+2026-10-19); a new registration must be added there too.
 """
 
 from collections import Counter
@@ -112,6 +113,7 @@ LATER_REGISTRATIONS = {
     '14ca5583c4b76f40cadc0953465d0e139d2fb24e4a19c6e24ca65cf6e887828b': 'test name test_check_policy',
     '89123173f0a9871735b092ffd5c5926dba20d49a841cbb8fbbf8f16b4e8cb921': 'test name test_guard_flags_eval',
     'afadd0e714c1fa7a0352ae3ee8c9ee9a028c83e82c80a1476f8fcbe2a0b8976a': 'test name test_adabasic_context_evidence',
+    'b1db52b9dcdadfbc0074e7adf2624ff70db208f46b3d11beec6a6019f4a655a0': 'test name test_a4o_context_once_order',
 }
 
 
@@ -158,8 +160,8 @@ class CaptureMergeTest(unittest.TestCase):
     def test_complete_union_is_accepted(self):
         self.assertEqual(capture_merge_errors(self.source), [])
         self.assertEqual(len(EXPECTED), 76)
-        self.assertEqual(len(LATER_REGISTRATIONS), 20)
-        self.assertEqual(len(stanzas(self.source)), 98)
+        self.assertEqual(len(LATER_REGISTRATIONS), 21)
+        self.assertEqual(len(stanzas(self.source)), 99)
 
     def test_omitted_ia_is_rejected(self):
         source = render(s for s in stanzas(self.source) if s != IA_STANZA)
