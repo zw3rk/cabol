@@ -7,11 +7,13 @@
     [Cabol_backend.Residual_sc_fragment]:
 
     {v
-    with_datum_field (field i, bytes)      -- beneficiary PubKeyHash
-      with_datum_field (field j, integer)  -- deadline PosixTime
-        validity_starts_at_or_after_bound  -- tx validity ≥ datum deadline
-          signer_present_bound            -- datum beneficiary signed
-            unit_success
+    with_spending_datum_unchecked          -- one datum walk (Nothing test once)
+      with_datum_field_in_decoded (i)      -- beneficiary PubKeyHash
+        with_datum_field_in_decoded (j)    -- deadline PosixTime
+          with_decoded_context             -- one ScriptContext/TxInfo decode
+            validity_starts_at_or_after_bound_in_context
+              signer_present_bound_in_context
+                unit_success
     v}
 
     Datum-field bindings go outermost (ascending field index), legs
@@ -21,6 +23,8 @@
     so a Minting context fails closed without a datum walk. *)
 
 open Cabol_backend
+
+let ( let* ) = Result.bind
 
 let language_id = "pascard"
 
@@ -48,27 +52,25 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
   let scope = get (F.scope "pascard-datum-bound") in
   let done_f = get (F.unit_success ~scope ~site:(site "accept" 5)) in
   (* Legs: validity inner, signer outer — the fragment convention keeps
-     the signer gate outermost so the cheapest reject fires first. *)
-  let legs ~(ben_var : string option) ~(ddl_var : string option) : F.fragment
-      =
-    let valid =
+     the signer gate outermost so the cheapest reject fires first. Both legs
+     read the one decoded context, so no ScriptContext/TxInfo walk repeats. *)
+  let legs context ~(ben_var : string option) ~(ddl_var : string option) :
+      (F.fragment, F.error) result =
+    let* valid =
       match ddl_var with
-      | None -> done_f
+      | None -> Ok done_f
       | Some var ->
-          get
-            (F.validity_starts_at_or_after_bound ~scope ~context_var:"ctx"
-               ~deadline_var:var ~site:(site "validity-bound" 3)
-               ~reject:
-                 "pascard: validity lower bound is before the datum deadline"
-               ~success:done_f)
+          F.validity_starts_at_or_after_bound_in_context ~context
+            ~deadline_var:var ~site:(site "validity-bound" 3)
+            ~reject:"pascard: validity lower bound is before the datum deadline"
+            ~success:done_f
     in
     match ben_var with
-    | None -> valid
+    | None -> Ok valid
     | Some var ->
-        get
-          (F.signer_present_bound ~scope ~context_var:"ctx" ~pkh_var:var
-             ~site:(site "signer-bound" 4)
-             ~reject:"pascard: datum beneficiary did not sign" ~success:valid)
+        F.signer_present_bound_in_context ~context ~pkh_var:var
+          ~site:(site "signer-bound" 4)
+          ~reject:"pascard: datum beneficiary did not sign" ~success:valid ()
   in
   (* Bindings outermost-first in ascending field index: field 0 is wrapped
      first and stays in scope for every inner binding and leg. *)
@@ -81,25 +83,54 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
        | None -> [])
     |> List.stable_sort (fun (_, i, _) (_, j, _) -> compare i j)
   in
-  let rec bind_fields (rest : (string * int * F.datum_element) list)
-      ~(ben_var : string option) ~(ddl_var : string option) :
+  (* One shared datum walk, then one decoded context. The unchecked envelope
+     runs exactly the old per-field checks (the Maybe Nothing test, then the
+     element decodes) once: no datum tag or arity check is added, so datums
+     the baseline accepted with a foreign tag or extra fields decide the
+     same. Field projections stay outside the context decode, matching the
+     baseline order of bindings before legs. *)
+  let arity =
+    List.fold_left (fun acc (_, index, _) -> max acc (index + 1)) 1 specs
+  in
+  let envelope_site, envelope_reject =
+    match specs with
+    | (name, index, _) :: _ ->
+        (* A site of its own: reusing the first field's site would record
+           the same evidence name twice (envelope and projection). *)
+        ( site "datum-envelope" (10 + index),
+          "pascard: datum field " ^ name ^ " unreadable" )
+    | [] -> fail "plan needs at least one datum-bound leg"
+  in
+  let rec project_fields datum (rest : (string * int * F.datum_element) list)
+      ~(ben_var : string option) ~(ddl_var : string option) ~leaf :
       (F.fragment, F.error) result =
     match rest with
-    | [] -> Ok (legs ~ben_var ~ddl_var)
+    | [] -> leaf ~ben_var ~ddl_var
     | (name, index, element) :: remaining ->
-        F.with_datum_field ~scope ~context_var:"ctx" ~index ~element
+        F.with_datum_field_in_decoded ~datum ~index ~element
           ~site:(site ("datum-" ^ name) (10 + index))
           ~reject:("pascard: datum field " ^ name ^ " unreadable")
           ~body:(fun binder ->
-            let ben_var' =
-              if element = F.Datum_bytes then Some binder else ben_var
-            in
-            let ddl_var' =
-              if element = F.Datum_int then Some binder else ddl_var
-            in
-            bind_fields remaining ~ben_var:ben_var' ~ddl_var:ddl_var')
+            project_fields datum remaining
+              ~ben_var:
+                (if element = F.Datum_bytes then Some binder else ben_var)
+              ~ddl_var:
+                (if element = F.Datum_int then Some binder else ddl_var)
+              ~leaf)
   in
-  let fragment = get (bind_fields specs ~ben_var:None ~ddl_var:None) in
+  let fragment =
+    get
+      (F.with_spending_datum_unchecked ~scope ~context_var:"ctx" ~arity
+         ~site:envelope_site ~reject:envelope_reject
+         ~body:(fun datum ->
+           project_fields datum specs ~ben_var:None ~ddl_var:None
+             ~leaf:(fun ~ben_var ~ddl_var ->
+               F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                 ~context_var:"ctx" ~decoder_use_site:envelope_site
+                 ~stable_projection_site:None
+                 ~reject:"pascard: script context unreadable"
+                 ~body:(fun context -> legs context ~ben_var ~ddl_var))))
+  in
   let program =
     Cabol_backend.Cps_builder.program ~name:"pascard-datum-bound"
       ~params:[ "ctx" ] ~body:(F.term fragment) ()
