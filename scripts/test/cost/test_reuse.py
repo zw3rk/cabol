@@ -564,6 +564,41 @@ class WalkReconstructionTest(unittest.TestCase):
         self.assertEqual(analysis["equal_value_walk_cpu"], 0)
         self.assertEqual(analysis["equal_value_calls"], [])
 
+    def test_identity_repeat_on_second_copy_stays_exact_only(self) -> None:
+        # (f) From the round-1 review probes: once a second equal copy
+        # has been walked, repeating an operation on that same copy is
+        # an exact identity repeat only; it is not also an equal-value
+        # re-walk (the exact branch takes precedence).
+        calls = [
+            wcall("tailList", "a", spine=10, tail=11, oid=1, h="hA"),
+            wcall("tailList", "b", spine=20, tail=21, oid=2, h="hA"),
+            wcall("tailList", "c", spine=20, tail=21, oid=3, h="hA"),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(
+            [c["index"] for c in analysis["repeat_calls"]], [2]
+        )
+        self.assertEqual(
+            [c["index"] for c in analysis["equal_value_calls"]], [1]
+        )
+        self.assertEqual(analysis["equal_value_walk_cpu"], 81663)
+        self.assertEqual(analysis["repeat_walk_cpu"], 81663)
+
+    def test_different_op_class_on_equal_value_does_not_count(self) -> None:
+        # (g) From the round-1 review probes: the value history is
+        # keyed by op class, so a head read or emptiness test on an
+        # equal copy whose value was only advanced over before is a
+        # first visit of that operation.
+        calls = [
+            wcall("tailList", "a", spine=10, tail=11, oid=1, h="hA"),
+            wcall("headList", "b", spine=20, tail=21, oid=2, h="hA"),
+            wcall("nullList", "c", spine=30, tail=31, oid=3, h="hA"),
+        ]
+        analysis = self.analyze(trace_of(calls), self.model)
+        self.assertEqual(analysis["equal_value_calls"], [])
+        self.assertEqual(analysis["equal_value_walk_cpu"], 0)
+        self.assertEqual(analysis["repeat_calls"], [])
+
 
 # Hand-built probe programs from the round-1 review dossier, embedded
 # so the regressions run without the review scratch directory. Each
