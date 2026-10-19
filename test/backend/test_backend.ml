@@ -562,6 +562,116 @@ let test_eval_if_then_else _ =
         (Printf.sprintf "ifThenElse true unit false → unit; got %s"
            (Eval_reference.string_of_outcome other))
 
+(** PV11: UPLC 1.1.0 case on Bool — False branch first, only the
+    chosen branch is evaluated. *)
+let test_eval_case_bool _ =
+  let open Cabol_uplc.Uplc_ast in
+  let case_of cond =
+    Case
+      ( Constant (Bool cond),
+        [ Constant (Integer (Z.of_int 10)); Constant (Integer (Z.of_int 20)) ] )
+  in
+  (match Eval_reference.run (mk_program (case_of true)) with
+  | Eval_reference.Success (Eval_reference.VConst (Integer z))
+    when Z.equal z (Z.of_int 20) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "case true 10 20 → 20; got %s"
+           (Eval_reference.string_of_outcome other)));
+  (match Eval_reference.run (mk_program (case_of false)) with
+  | Eval_reference.Success (Eval_reference.VConst (Integer z))
+    when Z.equal z (Z.of_int 10) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "case false 10 20 → 10; got %s"
+           (Eval_reference.string_of_outcome other)));
+  (* The unchosen branch is never evaluated: error there must not fire. *)
+  let with_error_branch =
+    Case
+      (Constant (Bool true), [ Error; Constant (Integer (Z.of_int 7)) ])
+  in
+  match Eval_reference.run (mk_program with_error_branch) with
+  | Eval_reference.Success (Eval_reference.VConst (Integer z))
+    when Z.equal z (Z.of_int 7) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "case true error 7 → 7; got %s"
+           (Eval_reference.string_of_outcome other))
+
+(** PV11: case on a non-Bool scrutinee fails explicitly — never a
+    silent branch pick. *)
+let test_eval_case_non_bool_fails _ =
+  let open Cabol_uplc.Uplc_ast in
+  let term =
+    Case
+      ( Constant (Integer Z.zero),
+        [ Constant (Integer Z.one); Constant (Integer (Z.of_int 2)) ] )
+  in
+  match Eval_reference.run (mk_program term) with
+  | Eval_reference.Failure _ -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "case on integer → Failure; got %s"
+           (Eval_reference.string_of_outcome other))
+
+(** PV11 / CIP-132: dropList drops the first n elements, returns []
+    on a short list without failing, and treats a negative count as
+    zero. *)
+let test_eval_drop_list _ =
+  let open Cabol_uplc.Uplc_ast in
+  let ints ns = List (TyInteger, List.map (fun n -> Integer (Z.of_int n)) ns) in
+  let drop n xs =
+    Apply
+      ( Apply
+          ( Force (Builtin DropList),
+            Constant (Integer (Z.of_int n)) ),
+        Constant (ints xs) )
+  in
+  let expect_ints label term expected =
+    match Eval_reference.run (mk_program term) with
+    | Eval_reference.Success (Eval_reference.VConst (List (_, got))) ->
+        let got = List.map (function Integer z -> Z.to_int z | _ -> -1) got in
+        assert_equal ~printer:(fun ns -> String.concat "," (List.map string_of_int ns))
+          expected got ~msg:label
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s; got %s" label
+             (Eval_reference.string_of_outcome other))
+  in
+  expect_ints "dropList 2 [1;2;3;4] → [3;4]" (drop 2 [ 1; 2; 3; 4 ]) [ 3; 4 ];
+  expect_ints "dropList 9 [1;2] → []" (drop 9 [ 1; 2 ]) [];
+  expect_ints "dropList 0 [1;2] → [1;2]" (drop 0 [ 1; 2 ]) [ 1; 2 ];
+  expect_ints "dropList -3 [1;2] → [1;2]" (drop (-3) [ 1; 2 ]) [ 1; 2 ]
+
+(** PV11: the cost tracer counts a "case" step and records the
+    dropList count by its integer value. *)
+let test_eval_cost_trace_case_drop_list _ =
+  let open Cabol_uplc.Uplc_ast in
+  let term =
+    Apply
+      ( Apply
+          ( Force (Builtin DropList),
+            Constant (Integer (Z.of_int 2)) ),
+        Constant (List (TyInteger, [ Integer Z.one; Integer (Z.of_int 2) ])) )
+  in
+  let prog =
+    mk_program
+      (Case (Constant (Bool true), [ Constant Unit; term ]))
+  in
+  let trace = Eval_cost.run_program prog [] in
+  assert_equal ~msg:"case step counted once" 1 (List.assoc "case" trace.Eval_cost.steps);
+  match trace.Eval_cost.calls with
+  | [ call ] ->
+      assert_equal ~msg:"dropList call recorded" "dropList" call.Eval_cost.name;
+      (match call.Eval_cost.sizes with
+      | Eval_cost.MInt n :: _ ->
+          assert_equal ~msg:"dropList count by value" "2" n
+      | _ -> assert_failure "dropList count must carry its integer value")
+  | _ ->
+      assert_failure
+        (Printf.sprintf "expected exactly one builtin call, got %d"
+           (List.length trace.Eval_cost.calls))
+
 (** S3: residual list builtins for bounded folds. *)
 let test_eval_list_null_head_tail_cons _ =
   let open Cabol_uplc.Uplc_ast in
@@ -2507,6 +2617,10 @@ let suite =
          >:: test_eval_builtin_unsaturated_unsupported_family;
          "eval: saturated equalsInteger" >:: test_eval_equals_integer_saturated;
          "eval: saturated ifThenElse" >:: test_eval_if_then_else;
+        "eval: PV11 case on Bool" >:: test_eval_case_bool;
+        "eval: PV11 case on non-Bool fails" >:: test_eval_case_non_bool_fails;
+        "eval: PV11 dropList" >:: test_eval_drop_list;
+        "eval: PV11 cost trace case+dropList" >:: test_eval_cost_trace_case_drop_list;
          "eval: list null/head/tail/cons (S3)"
          >:: test_eval_list_null_head_tail_cons;
          "eval: iData/mkNilData/unIData"

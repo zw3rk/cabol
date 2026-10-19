@@ -149,6 +149,7 @@ let rec strip_uplc =
   | Apply (a,b) -> Apply (strip_uplc a,strip_uplc b)
   | Delay t -> Delay (strip_uplc t)
   | Force t -> Force (strip_uplc t)
+  | Case (c, bs) -> Case (strip_uplc c, List.map strip_uplc bs)
   | (Var _ | Constant _ | Builtin _ | Error) as t -> t
 let identity make _ =
   let _,input = make () in
@@ -168,6 +169,7 @@ let rec uplc_nodes origin term =
   | t -> (origin,t) :: List.concat_map (uplc_nodes origin) (match t with
     | Lambda (_,t) | Delay t | Force t -> [t]
     | Apply (a,b) -> [a;b]
+    | Case (c, bs) -> c :: bs
     | Var _ | Constant _ | Builtin _ | Error -> []
     | TLocated _ -> assert false)
 let surviving make signer_roles _ =

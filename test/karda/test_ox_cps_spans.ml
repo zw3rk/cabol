@@ -531,6 +531,7 @@ let uplc_origins name term =
         [Option.get origin]
     | U.Lambda (_, body) | U.Delay body | U.Force body -> walk origin body
     | U.Apply (fn, arg) -> walk origin fn @ walk origin arg
+    | U.Case (c, bs) -> walk origin c @ List.concat_map (walk origin) bs
     | U.Var _ | U.Constant _ | U.Builtin _ | U.Error -> []
   in
   walk None term

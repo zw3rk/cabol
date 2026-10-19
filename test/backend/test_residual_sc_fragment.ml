@@ -2153,6 +2153,7 @@ let uplc_nodes term =
     | U.Delay t | U.Force t -> 1 + go t
     | U.Lambda (_, t) -> 1 + go t
     | U.Apply (a, b) -> 1 + go a + go b
+    | U.Case (c, bs) -> 1 + go c + List.fold_left (fun n b -> n + go b) 0 bs
   in
   go term
 

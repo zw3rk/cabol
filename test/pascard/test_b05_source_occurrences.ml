@@ -16,6 +16,7 @@ let origins term =
         Option.to_list inherited
     | U.Apply (f, x) -> walk inherited f @ walk inherited x
     | U.Lambda (_, body) | U.Delay body | U.Force body -> walk inherited body
+    | U.Case (c, bs) -> walk inherited c @ List.concat_map (walk inherited) bs
     | U.Var _ | U.Constant _ | U.Error | U.Builtin _ -> []
   in walk None term
 let artifact outcome =
@@ -44,6 +45,7 @@ let rec erase = function
   | U.Lambda (name, body) -> U.Lambda (name, erase body)
   | U.Delay body -> U.Delay (erase body)
   | U.Force body -> U.Force (erase body)
+  | U.Case (c, bs) -> U.Case (erase c, List.map erase bs)
   | (U.Var _ | U.Constant _ | U.Error | U.Builtin _) as term -> term
 
 let mapped_context_positions ?(use_locs = []) term =

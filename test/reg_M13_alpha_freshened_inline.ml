@@ -45,6 +45,9 @@ let collect_binders term =
     | U.Apply (f, x) -> walk f; walk x
     | U.Delay t -> walk t
     | U.Force t -> walk t
+    | U.Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
     | U.Var _ | U.Constant _ | U.Builtin _ | U.Error -> ()
   in
   walk term;
