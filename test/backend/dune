@@ -202,6 +202,16 @@
  (modules reg_PV11b_rewrites)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith unix ounit2))
 
+; O3 code factoring: repeated alpha-equivalent subtrees become one
+; shared definition just inside the forced-builtin prelude — positive
+; closed/open cases, laziness under delay/lambda/case, equal failures,
+; shadowing and same-text/different-unique guards, unprofitable
+; no-change, prelude placement, and O-level gating.
+(test
+ (name reg_factor_code_sharing)
+ (modules reg_factor_code_sharing)
+ (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
+
 ; S-C gap01: value-level tests for the additive substrate combinators
 ; (leaf_term / bound_int_at_least / bound_int_greater_than /
 ; bounded_authorized_signer_count_at_least_bound{,_in_context}).
