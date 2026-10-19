@@ -418,12 +418,14 @@ let test_forgery_matrix _ =
 
 let test_cps_shape_and_attribution _ =
   let text = String.lowercase_ascii (Cps.artifacts compiled).uplc_text in
+  (* PV11: residual conditionals compile to UPLC 1.1.0 case ("(case", not
+     bare "case", which also occurs in choose_data_case binders). *)
   List.iter
     (fun operation -> assert_bool ("missing live operation " ^ operation)
        (contains text operation))
     [ "unconstrdata"; "unlistdata"; "unbdata"; "headlist"; "taillist";
       "nulllist"; "equalsbytestring"; "addinteger"; "lessthanequalsinteger";
-      "ifthenelse" ];
+      "(case" ];
   assert_bool "no hierarchical TSelect" (not (contains (Cps.program_text compiled) "TSelect"));
   let locs = match Cps.source_map_locs compiled with
     | Some locs -> locs

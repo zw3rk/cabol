@@ -708,8 +708,10 @@ let test_anti_theater_maps_and_metadata _ =
   let uplc = String.lowercase_ascii artifacts.uplc_text in
   List.iter
     (fun needle -> assert_bool ("missing live operation " ^ needle) (contains uplc needle))
+    (* PV11: residual conditionals compile to UPLC 1.1.0 case ("(case", not
+       bare "case", which also occurs in choose_data_case binders). *)
     [ "equalsbytestring"; "addinteger"; "lessthanequalsinteger"; "headlist";
-      "taillist"; "nulllist"; "ifthenelse"; "unconstrdata"; "unlistdata";
+      "taillist"; "nulllist"; "(case"; "unconstrdata"; "unlistdata";
       "unbdata"; "unidata" ];
   assert_bool "fixture other is not embedded" (not (contains uplc "#6f74686572"));
   assert_bool "beneficiary is embedded" (contains uplc "#62656e");

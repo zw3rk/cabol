@@ -48,7 +48,7 @@ let parse text =
 let builtins = [AddInteger; SubtractInteger; MultiplyInteger; EqualsInteger;
   LessThanInteger; LessThanEqualsInteger; EqualsByteString; LengthOfByteString;
   Sha2_256; IfThenElse; ChooseUnit; Trace; FstPair; SndPair; ChooseList;
-  MkCons; HeadList; TailList; NullList; ChooseData; ConstrData; MapData;
+  MkCons; HeadList; TailList; NullList; DropList; ChooseData; ConstrData; MapData;
   ListData; IData; BData; UnConstrData; UnMapData; UnListData; UnIData;
   UnBData; EqualsData; MkPairData; MkNilData; MkNilPairData]
 
@@ -76,6 +76,9 @@ let rec term = function
   | Form [Atom "con"; Atom "unit"; Form []] -> Constant Unit
   | Form [Atom "con"; Atom "bool"; Atom "True"] -> Constant (Bool true)
   | Form [Atom "con"; Atom "bool"; Atom "False"] -> Constant (Bool false)
+  (* PV11 UPLC 1.1.0: (case scrutinee branch ...) *)
+  | Form (Atom "case" :: scrutinee :: branches) ->
+      Case (term scrutinee, List.map term branches)
   | _ -> failwith "unsupported retained UPLC term"
 
 let program text =
