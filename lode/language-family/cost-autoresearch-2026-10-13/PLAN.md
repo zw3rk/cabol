@@ -604,6 +604,43 @@ Harness changes in this run: slot preparation removes ignored files under
 the protected roots, so a worker's test leftovers no longer get the next
 experiment refused.
 
+## Run 3 results
+
+Run 3 (baseline r4 `587fdcaeb`; author muse; five experiments in about
+three hours) started from a new measurement: `reuse.py` with the
+equal-value re-walks (walks over a fresh copy of a re-decoded list now
+count) and `attribute.py`, 84/84 rows exact. The measurement also showed
+that half of the accepting CPU is CEK steps and that `ifThenElse` and
+`tailList` chains dominate; that led to the PV11 lane below.
+
+| Experiment | Effect (fee, CPU) | Review rounds | Landed |
+| --- | --- | --- | --- |
+| karda-constr-case-context-once-3 | Karda -14.43 %; fc05 vault claim 48.0M to 33.0M, fc06 refund 31.7M to 21.6M | 1 | batch 9, `5bdc7d498` |
+| adabasic-checked-core-context-once | AdaBasic -1.01 %; fc02 hello 19.4M to 14.0M | 1 | batch 9 |
+| karda-fc03-live-fused-walk-once | shared signer-count helper: -0.86M CPU on fc02 AdaBasic, fc03 Karda and fc05 Karda cancel | 1 | batch 9 |
+
+karda-constr-case-context-once-3 started from the run-2b attempt (Karda
+-13.72 %, discarded because the single-leg fc01 refund route got more
+expensive) and keeps that route's direct read. Not kept:
+adabasic-fc06-claim-context-reuse (worker timeout) and
+narrowing-fc07-project-once (re-judged from its commit after a bytecode
+refusal: fc07 gift 14.05M to 12.99M CPU, but the program fee fell only
+1.43 %, below the 2 % rule).
+
+## PV11 results
+
+Per decision 3 below, `family/pv11-case-droplist` (author muse; reviews
+gpt-6.1-sol: round 1 REVISE, round 2 ACCEPT; landed in batch 10,
+`35cbb9287`) rewrites at O3 `(force [ifThenElse c (delay a) (delay b)])`
+to `(case c b a)` when both branches are failure-free values and `c` is a
+known Bool, and k >= 3 nested `tailList` calls to `tailList (dropList
+(k-1) x)`. Against baseline r5: 201 rows with no verdict, status or
+rejection-kind change; accepting CPU -19.5 % (AdaBasic) to -23.0 %
+(CABOL), total CPU -21.4 %, fee -12.0 %. 95 % of the accepting
+`ifThenElse` calls became `case`. Next: `case` on pairs and lists
+(`family/pv11-case-pair-list`): after PV11, pair projections are
+7.7-16.6 % and list builtins 22-24 % of accepting CPU.
+
 ## Open decisions
 
 1. **Default level.** Ruled on 2026-10-14 (ruling 6): O3 for all five.
@@ -618,7 +655,7 @@ experiment refused.
    to UPLC and the `dropList` builtin (CIP-132); the fixed `pluc`
    (0.2.0) accepts both. The `family/pv11-case-droplist` lane implements
    them as one shared seam with O3-only `ifThenElse`->`case` and
-   `tailList`-chain->`dropList` rewrites.
+   `tailList`-chain->`dropList` rewrites (landed, see PV11 results).
 
 ## Not checked
 
