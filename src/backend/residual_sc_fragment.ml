@@ -3663,6 +3663,27 @@ let bound_bytes_equal ~scope ~context_var ~left_var ~right ~site ~reject
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
           ~equal ~reject ~success C.PEqualsByteString))
 
+(** {!bound_bytes_equal} over an already decoded context. Both operands are
+    already bound variables, so no ScriptContext/TxInfo decode is emitted;
+    the builder only records evidence. Runs inside the decoded context so a
+    comparison may sit outside the signer, validity or paid legs on the same
+    path — a standalone comparison cannot wrap their owned fragments. *)
+let bound_bytes_equal_in_context ~context ~left_var ~right ~site ~reject
+    ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context left_var in
+  let* b = in_context_builder context ~success [ site ] in
+  let sp = span site in
+  let* equal_k = fresh b ~role:"bound_bytes_equal_k" ~index:0 site in
+  let* equal = fresh b ~role:"bound_bytes_equal" ~index:0 site in
+  let right_term =
+    match right with `Literal value -> bytes sp value | `Bound name -> v sp name
+  in
+  Ok
+    (finish ~owner:(Some context.owner) b
+       (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
+          ~equal ~reject ~success C.PEqualsByteString))
+
 (** Accept iff two bound integers are equal. *)
 let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success =
   let* () = validate_message "reject" reject in
@@ -3676,6 +3697,27 @@ let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success 
   in
   Ok
     (finish b
+       (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
+          ~equal ~reject ~success C.PEq))
+
+(** {!bound_int_equal} over an already decoded context. Both operands are
+    already bound variables, so no ScriptContext/TxInfo decode is emitted;
+    the builder only records evidence. Runs inside the decoded context so a
+    comparison may sit outside the signer, validity or paid legs on the same
+    path — a standalone comparison cannot wrap their owned fragments. *)
+let bound_int_equal_in_context ~context ~left_var ~right ~site ~reject ~success
+    =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context left_var in
+  let* b = in_context_builder context ~success [ site ] in
+  let sp = span site in
+  let* equal_k = fresh b ~role:"bound_int_equal_k" ~index:0 site in
+  let* equal = fresh b ~role:"bound_int_equal" ~index:0 site in
+  let right_term =
+    match right with `Literal n -> i sp n | `Bound name -> v sp name
+  in
+  Ok
+    (finish ~owner:(Some context.owner) b
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
           ~equal ~reject ~success C.PEq))
 
@@ -3790,6 +3832,33 @@ let sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var ~site
       (Cps_builder.prim sp C.PSha256 [ v sp preimage_var ] hash_k)
   in
   Ok (finish b body)
+
+(** {!sha2_256_bound_equals} over an already decoded context. Both operands
+    are already bound variables, so no ScriptContext/TxInfo decode is
+    emitted; the builder only records evidence. Runs inside the decoded
+    context so the comparison may sit outside the signer, validity or paid
+    legs on the same path — a standalone comparison cannot wrap their owned
+    fragments. *)
+let sha2_256_bound_equals_in_context ~context ~preimage_var ~digest_var ~site
+    ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context preimage_var in
+  let* () = validate_context digest_var in
+  let* b = in_context_builder context ~success [ site ] in
+  let sp = span site in
+  let* hash_k = fresh b ~role:"bound_sha2_256_k" ~index:0 site in
+  let* computed = fresh b ~role:"bound_sha2_256" ~index:0 site in
+  let* equal_k = fresh b ~role:"bound_sha2_256_equal_k" ~index:0 site in
+  let* equal = fresh b ~role:"bound_sha2_256_equal" ~index:0 site in
+  let decision =
+    compare_bound_core ~sp ~left:(v sp computed) ~right:(v sp digest_var)
+      ~equal_k ~equal ~reject ~success C.PEqualsByteString
+  in
+  let body =
+    Cps_builder.letcont sp hash_k [ computed ] decision
+      (Cps_builder.prim sp C.PSha256 [ v sp preimage_var ] hash_k)
+  in
+  Ok (finish ~owner:(Some context.owner) b body)
 
 (** {1 Binding the other ScriptInfo variant fields}
 
