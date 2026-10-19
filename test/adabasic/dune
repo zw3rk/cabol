@@ -302,6 +302,24 @@
          (setenv OUNIT_RUNNER sequential
           (run %{test}))))))))))
 
+(test
+ (name test_a4o_context_once_order)
+ (modules test_a4o_context_once_order)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2)
+ (deps ../../examples/family/contracts/FC01-vesting/adabasic/claim.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+       ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas)
+ (action
+  (setenv ADABASIC_A4O_FC01_CLAIM
+   %{dep:../../examples/family/contracts/FC01-vesting/adabasic/claim.abas}
+   (setenv ADABASIC_A4O_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+    (setenv ADABASIC_A4O_FC06_PORT
+     %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
 (executable
  (name test_a4n_family_evidence_route)
  (modules test_a4n_family_evidence_route)
