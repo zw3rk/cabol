@@ -1084,22 +1084,42 @@ let rec eval (obs : observer option) (steps : int) (env : env)
             Ok v
         | Ok (VConst _ as v) -> Ok v
         | Ok (VClosure _ as v) -> Ok v)
-    (* PV11 UPLC 1.1.0 case. Only a Bool scrutinee is implemented:
-       [False] accepts one or two branches and takes branch 0; [True]
-       needs two branches and takes branch 1. Zero or more than two
-       branches fail. Only the chosen branch is evaluated. Any other
-       scrutinee fails explicitly here — never a silent branch pick.
-       Cardinality follows pluc (probed: [case False] with one branch
-       succeeds; [True] with one, and either value with zero or three,
-       fail). *)
+    (* PV11 UPLC 1.1.0 case ("casing constants", probed against pluc
+       0.2.0 — see the PV11b probe matrix; only the chosen branch is
+       ever evaluated):
+       - Bool: [False] accepts one or two branches and takes branch 0;
+         [True] needs two branches and takes branch 1; anything else
+         fails.
+       - Integer: the value is a branch index (bounds-checked;
+         negative or huge indices fail); the selected branch is taken
+         as-is, never applied.
+       - Unit: exactly one branch, taken as-is.
+       - Pair: exactly one branch, applied to both components
+         ([((branch fst) snd)], evaluated like an explicit
+         application — a constant branch fails exactly as applying a
+         constant does).
+       - List: one or two branches. A nonempty list applies the first
+         branch to head and tail; an empty list takes the second branch
+         as-is and fails when there is only one branch. Zero or more
+         than two branches fail.
+       Any other scrutinee (String, ByteString, Data, closures,
+       builtins, delays) fails explicitly here — never a silent branch
+       pick. *)
     | Uplc_ast.Case (scrutinee, branches) -> (
         note_step obs KCase;
+        let n = List.length branches in
+        let nth i = eval obs steps env (List.nth branches i) in
+        let apply2 branch c1 c2 =
+          eval obs steps env
+            (Uplc_ast.Apply
+               ( Uplc_ast.Apply (branch, Uplc_ast.Constant c1),
+                 Uplc_ast.Constant c2 ))
+        in
         match eval obs steps env scrutinee with
         | Error e -> Error e
         | Ok (VConst (Uplc_ast.Bool b)) -> (
-            let n = List.length branches in
             if (not b && (n = 1 || n = 2)) || (b && n = 2) then
-              eval obs steps env (List.nth branches (if b then 1 else 0))
+              nth (if b then 1 else 0)
             else
               Error
                 (Step_fail
@@ -1108,10 +1128,51 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                       (if b then "True" else "False")
                       (if b then "exactly 2 branches" else "1 or 2 branches")
                       n)))
+        | Ok (VConst (Uplc_ast.Integer z)) -> (
+            (* pluc selects by index: bounds-checked, negatives fail. *)
+            if Z.sign z >= 0 && Z.fits_int z then
+              let i = Z.to_int z in
+              if i < n then nth i
+              else
+                Error
+                  (Step_fail
+                     (Printf.sprintf "case: Integer index %d out of %d" i n))
+            else
+              Error (Step_fail "case: Integer index out of bounds"))
+        | Ok (VConst Uplc_ast.Unit) -> (
+            match branches with
+            | [ branch ] -> eval obs steps env branch
+            | _ ->
+                Error
+                  (Step_fail
+                     (Printf.sprintf "case: Unit needs exactly 1 branch, got %d"
+                        n)))
+        | Ok (VConst (Uplc_ast.Pair (_, _, first, second))) -> (
+            match branches with
+            | [ branch ] -> apply2 branch first second
+            | _ ->
+                Error
+                  (Step_fail
+                     (Printf.sprintf "case: Pair needs exactly 1 branch, got %d"
+                        n)))
+        | Ok (VConst (Uplc_ast.List (ty, items))) -> (
+            match (items, branches) with
+            | [], [ _ ] ->
+                Error (Step_fail "case: empty list with 1 branch")
+            | [], [ _; empty_branch ] -> eval obs steps env empty_branch
+            | head :: tail, ([ cons_branch ] | [ cons_branch; _ ]) ->
+                apply2 cons_branch head
+                  (Uplc_ast.List (ty, tail))
+            | _, _ ->
+                Error
+                  (Step_fail
+                     (Printf.sprintf "case: List needs 1 or 2 branches, got %d"
+                        n)))
         | Ok _ ->
             Error
               (Step_fail
-                 "case: non-Bool scrutinee (only Bool is implemented)"))
+                 "case: scrutinee must be a Bool, Integer, Unit, Pair or List \
+                  constant"))
 
 let of_step = function
   | Ok v -> Success v
