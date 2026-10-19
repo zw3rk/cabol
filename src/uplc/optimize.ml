@@ -1845,10 +1845,13 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     bytes win everywhere the pass fires). A candidate whose added CEK
     fee exceeds its byte saving is declined.
 
-    Source maps: the call keeps the occurrence's outermost location;
-    the shared body keeps the first occurrence's term with all its
-    locations, so the map stays valid V3. Only [Lambda]/[Apply] nodes
-    are introduced, so the evaluator and tracer need no change. *)
+    Source maps: the call keeps the occurrence's outermost location,
+    and each argument variable keeps its occurrence-site span when the
+    occurrence locates it (the shared body keeps only the first
+    occurrence's spans, so without this every other occurrence's
+    variable uses would vanish from the map); the map stays valid V3.
+    Only [Lambda]/[Apply] nodes are introduced, so the evaluator and
+    tracer need no change. *)
 
 (** 7-bit-group natural width from the flat model (one byte minimum). *)
 let factor_nat_bits n =
@@ -2095,26 +2098,64 @@ let best_factor_candidate prelude_names core =
     !counts;
   !best
 
-(** Replace every occurrence of [key] by a call to [f] with
-    [call_args] (the occurrence's own free variables in parameter
-    order, or the unit constant for the dummy parameter of a closed
-    candidate), keeping each occurrence's outermost location on its
-    call. Same-key occurrences cannot nest (a proper subterm is
-    strictly smaller, so it has a different key), hence every match is
-    outermost and no occurrence is skipped or double-counted. *)
-let replace_factor_occurrences key f call_args term =
-  (* The head keeps the occurrence's outermost location, so its
-     source-map entry survives on the call. *)
-  let call outer_loc =
+(** First free-occurrence span of each parameter inside one matched
+    occurrence, by complete name identity (a binder that is exactly the
+    parameter shadows it; same-text/different-unique binders do not, so
+    uses under those still resolve to the free variable). *)
+let occurrence_var_locs params term =
+  let table = ref [] in
+  let rec go shadowed = function
+    | TLocated (loc, Var p)
+      when List.mem p params && not (List.mem p shadowed) ->
+        if not (List.mem_assoc p !table) then table := (p, loc) :: !table
+    | TLocated (_, inner) -> go shadowed inner
+    | Var _ -> ()
+    | Lambda (name, body) -> go (name :: shadowed) body
+    | Apply (f, x) ->
+        go shadowed f;
+        go shadowed x
+    | Delay t -> go shadowed t
+    | Force t -> go shadowed t
+    | Case (scrutinee, branches) ->
+        go shadowed scrutinee;
+        List.iter (go shadowed) branches
+    | Constant _ | Builtin _ | Error -> ()
+  in
+  go [] term;
+  !table
+
+(** Replace every occurrence of [key] by a call to [f]: the
+    occurrence's own free variables in parameter order (plus trailing
+    extra arguments such as a closed candidate's dummy unit), each
+    wrapped in its occurrence-site span when located. Same-key
+    occurrences cannot nest (a proper subterm is strictly smaller, so
+    it has a different key), hence every match is outermost and no
+    occurrence is skipped or double-counted. *)
+let replace_factor_occurrences key f loc_params call_args term =
+  (* Each call keeps the occurrence's outermost location on its head
+     and each argument's occurrence-site span on the argument, so no
+     source occurrence loses its map entries to the shared body
+     (which keeps only the first occurrence's spans); a closed
+     candidate's dummy unit argument carries no span. *)
+  let call occurrence =
+    let outer_loc, _ = strip_outer_loc occurrence in
+    let var_locs = occurrence_var_locs loc_params occurrence in
+    let located =
+      List.map
+        (fun p ->
+          match List.assoc_opt p var_locs with
+          | Some loc -> TLocated (loc, Var p)
+          | None -> Var p)
+        loc_params
+    in
+    let args = located @ call_args in
     let applied =
-      List.fold_left (fun acc arg -> Apply (acc, arg)) (Var f) call_args
+      List.fold_left (fun acc arg -> Apply (acc, arg)) (Var f) args
     in
     with_outer_loc outer_loc applied
   in
   let rec go term =
-    if Cse.compare_term (Cse.normalize_term term) key = 0 then
-      let outer_loc, _ = strip_outer_loc term in
-      call outer_loc
+    if Cse.compare_term (Cse.normalize_term term) key = 0 then call term
     else
       match term with
       | TLocated (loc, inner) ->
@@ -2147,7 +2188,8 @@ let replace_factor_occurrences key f call_args term =
     with its free variables replaced by fresh parameters (complete
     names, so same-text/different-unique binders inside stay bound).
     The body keeps the first occurrence's locations; each call keeps
-    its own occurrence's location. *)
+    its own occurrence's outermost location on the head and each
+    argument's occurrence-site span on the argument. *)
 let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
     core =
   let f = fresh_name "factor" in
@@ -2167,12 +2209,12 @@ let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
      unconditional one. [f = (lam _ body)] is a value, so the let
      binds without evaluating; each [f unit] call evaluates the body
      exactly where the occurrence was. *)
-  let param_names, call_args =
+  let param_names, extra_args =
     match param_names with
     | [] ->
         let dummy = fresh_name "factor_arg" in
         ([ dummy ], [ Constant Unit ])
-    | _ -> (param_names, List.map (fun p -> Var p) params)
+    | _ -> (param_names, [])
   in
   (* With no free variables there is nothing to substitute; the
      dummy parameter only keeps the definition a value. *)
@@ -2183,7 +2225,7 @@ let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
       (if params = [] then [] else param_names)
   in
   let defn = List.fold_right (fun p acc -> Lambda (p, acc)) param_names body in
-  let core' = replace_factor_occurrences key f call_args core in
+  let core' = replace_factor_occurrences key f params extra_args core in
   Apply (Lambda (f, core'), defn)
 
 (** Size-driven code factoring over the core inside the forced-builtin
