@@ -503,10 +503,24 @@ A(8)/R(9)). F4 zero-result functions delay the caller continuation
 halting paragraphs stay pasted (byte-identical; never
 `(con integer 37)`). F6 generated names use `__cabol_perf_*`
 prefixes, unspellable under `identifier = letter alphanumeric*`
-(structural binder test plus old-prefix parity). F7 LINKAGE reads
-arrive as unwrapped value parameters and LINKAGE writes as value
-parameters returned and rebound (so LINKAGE-writing paragraphs are
-now shared, not punted, with identical verdicts). F8 every
+(structural binder test plus old-prefix parity). F7 (contract
+clarified by the controller 2026-10-19): the function form is a size
+optimization of the pasted form, so its behaviour equals the pasted
+form's for every program, including LINKAGE. In the pasted form (and
+the reference compiler) a MOVE to a LINKAGE item is not seen by later
+reads — they read the script-context field chain again — so LINKAGE
+reads arrive as unwrapped value parameters while directly-written
+leaves keep field chains in both forms, and LINKAGE-writing
+paragraphs are shared, not punted, with identical verdicts. Audited:
+no code exists solely to make LINKAGE writes visible that changes
+behaviour — returned/rebound LINKAGE leaves are structurally uniform
+but observably a no-op, since no read resolves through the rebound
+names. LINKAGE write visibility itself is a pre-existing language
+question outside this change. Regressions pin forced == default ==
+reference on the f7-observe programs (two calls, transitive
+OUTER/CHANGE, VARYING loop: 666 for input 6, 866 for input 9) on a
+verified function path (forced artifacts contain
+`__cabol_perf_fn_` bindings). F8 every
 `cabol-perform-*` stderr line is gated behind
 `CABOL_DEBUG_PERFORM_PUNTS=1` / `CABOL_DEBUG_PERFORM_CALLS=1`
 (silent otherwise). F9 each PERFORM's source location rides its
