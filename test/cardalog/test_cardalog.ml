@@ -3177,7 +3177,10 @@ let test_l2_sc_residual_uplc_no_host_constant _ =
       let u = String.lowercase_ascii a.uplc_text in
       assert_bool "L2 SC: unConstrData in UPLC"
         (contains_substr u "unconstrdata");
-      assert_bool "L2 SC: pair-case in UPLC" (contains_substr u "pv11_pair_a_");
+      (* PV11b-r2: destructuring needs two total projections with one
+         unconditional; this residual reads its pair once, so the read
+         stays a sndPair builtin call. *)
+      assert_bool "L2 SC: sndPair in UPLC" (contains_substr u "sndpair");
       assert_bool "L2 SC: headList in UPLC" (contains_substr u "headlist");
       assert_bool "L2 SC: tailList in UPLC" (contains_substr u "taillist");
       assert_bool "L2 SC: unIData in UPLC" (contains_substr u "unidata");

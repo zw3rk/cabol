@@ -230,18 +230,28 @@ let test_shared_nothing_prefix _ =
              "f1/envelope keeps one Nothing test on the shared tag: found %d"
              (List.length found))
   in
-  (* The TxInfo tag check keeps the single-site form, now an O3 pair
-     case (PV11b): [(builtin equalsInteger) (case <txinfo pair var>
-     (lam pv11_pair_a_NNN ...)) (con integer 0)] where the pair var is
-     the decoder's txinfo_pair binder at the dispatch projection site.
-     Later arm-local context re-walks use different sites, so the site
-     filter admits exactly the shared decode. *)
+  (* The TxInfo tag check keeps the single-site form, now a binder
+     case (PV11b-r2): (case <txinfo pair var> (lam pv11_pair_a_NNN
+     ...)) where the pair var is the decoder's txinfo_pair binder at
+     the dispatch projection site and the tag comparison reads the
+     case binder downstream. Later arm-local context re-walks use
+     different sites, so the site filter admits exactly the shared
+     decode. *)
   let txinfo_pair =
     "_" ^ encode_token "fc06_dispatch_projection" ^ "_"
     ^ encode_token "txinfo_pair" ^ "_0_"
   in
-  let txinfo_head = "[(builtin equalsInteger) (case " in
-  let txinfo_branch = " (lam pv11_pair_a_" in
+  let txinfo_head = "(case " in
+  let txinfo_branch = "(lam pv11_pair_a_" in
+  (* The pretty printer may break the line between the scrutinee and
+     the branch, so skip whitespace (spaces and newlines) after the
+     variable before matching the branch head. *)
+  let rec skip_ws j =
+    if j < String.length uplc
+       && (uplc.[j] = ' ' || uplc.[j] = '\n' || uplc.[j] = '\t')
+    then skip_ws (j + 1)
+    else j
+  in
   let rec txinfo_go i acc =
     let h = String.length txinfo_head in
     if i + h > String.length uplc then List.rev acc
@@ -249,14 +259,20 @@ let test_shared_nothing_prefix _ =
       let rest =
         String.sub uplc (i + h) (String.length uplc - i - h)
       in
+      let is_ws c = c = ' ' || c = '\n' || c = '\t' in
       let var_end =
-        try String.index rest ' ' with Not_found -> -1
+        let rec scan j =
+          if j >= String.length rest then -1
+          else if is_ws rest.[j] then j
+          else scan (j + 1)
+        in
+        scan 0
       in
       let acc =
         if var_end < 0 then acc
         else
           let var = String.sub rest 0 var_end in
-          let after = var_end in
+          let after = skip_ws (i + h + var_end) - (i + h) in
           if contains var txinfo_pair
              && after + String.length txinfo_branch <= String.length rest
              && String.sub rest after (String.length txinfo_branch)
