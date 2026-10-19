@@ -4367,9 +4367,11 @@ let test_bulk_table_row_sum_residual_accept_build _ =
       assert_bool
         "table-row ok: uplc_text contains unConstrData (row walk)"
         (contains_sub ~sub:"unConstrData" arts.uplc_text);
+      (* PV11b: O3 rewrites the field-list sndPair selects on known
+         pairs into one-branch cases (fresh "pv11_pair_a_" binders). *)
       assert_bool
-        "table-row ok: uplc_text contains sndPair (field-list select)"
-        (contains_sub ~sub:"sndPair" arts.uplc_text);
+        "table-row ok: uplc_text contains pair-case (field-list select)"
+        (contains_sub ~sub:"pv11_pair_a_" arts.uplc_text);
       assert_bool
         "table-row ok: uplc_text contains headList (row/field peel)"
         (contains_sub ~sub:"headList" arts.uplc_text));

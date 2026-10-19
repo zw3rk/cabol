@@ -917,15 +917,20 @@ let test_source_mutation_changes_public_artifact _ =
          PV11 case+dropList, 2026-10-19: baseline a13c23c920e74f97350cac3c2803916a ->
          760d8ed919ad17c25f8489876437bacf (O3 ifThenElse->case plus
          tailList-chain->dropList; verdict unchanged per measure+guard
-         equality). *)
+         equality).
+         PV11b pair-case, 2026-10-19: baseline 760d8ed919ad17c25f8489876437bacf ->
+         3939bd704ad33fc2960fe31edd53eb7a. *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "760d8ed919ad17c25f8489876437bacf"
+        ~printer:(fun s -> s) "3939bd704ad33fc2960fe31edd53eb7a"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
-         28fb1d7b9e29ec202792f375a97f23f6. *)
+         28fb1d7b9e29ec202792f375a97f23f6.
+         PV11b pair-case, 2026-10-19: mutant
+         28fb1d7b9e29ec202792f375a97f23f6 ->
+         f0b78371e0454541f1ed1883faaf3678. *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "28fb1d7b9e29ec202792f375a97f23f6"
+        ~printer:(fun s -> s) "f0b78371e0454541f1ed1883faaf3678"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1244,11 +1249,14 @@ let unwrap_double_cbor_compiled_code hex =
     independent Aiken encode of the corrected program is a follow-up.
     PV11 case+dropList, 2026-10-19: the identity shrank to 165 bytes
     (O3 ifThenElse->case plus tailList-chain->dropList; verdict
-    unchanged per measure+guard equality). *)
-let fc00_aiken_flat_byte_length = 165
+    unchanged per measure+guard equality).
+    PV11b pair-case, 2026-10-19: the identity grew to 167 bytes (O3
+    fstPair/sndPair on known pairs become one-branch cases; verdict
+    unchanged per campaign equality). *)
+let fc00_aiken_flat_byte_length = 167
 
 let fc00_aiken_flat_sha256 =
-  "6d6e16cf07acadbb0404c46f3945d008fe35d5c88756a4719a5fd010d9a5cd3e"
+  "0c23cee9376d770c1245da8c1b80c4efe99b91205be8dfa6ee0dc3acf8be1fd8"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
