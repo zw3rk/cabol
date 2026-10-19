@@ -495,9 +495,31 @@ val bound_bytes_equal :
   success:fragment ->
   (fragment, error) result
 
+(** {!bound_bytes_equal} over an already decoded context. Both operands are
+    already bound variables, so no ScriptContext/TxInfo decode is emitted. *)
+val bound_bytes_equal_in_context :
+  context:decoded_context ->
+  left_var:string ->
+  right:[ `Literal of bytes | `Bound of string ] ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 val bound_int_equal :
   scope:scope ->
   context_var:string ->
+  left_var:string ->
+  right:[ `Literal of int | `Bound of string ] ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!bound_int_equal} over an already decoded context. Both operands are
+    already bound variables, so no ScriptContext/TxInfo decode is emitted. *)
+val bound_int_equal_in_context :
+  context:decoded_context ->
   left_var:string ->
   right:[ `Literal of int | `Bound of string ] ->
   site:site ->
@@ -553,6 +575,18 @@ val bound_int_inclusive_range :
 val sha2_256_bound_equals :
   scope:scope ->
   context_var:string ->
+  preimage_var:string ->
+  digest_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!sha2_256_bound_equals} over an already decoded context. Both operands
+    are already bound variables, so no ScriptContext/TxInfo decode is
+    emitted. *)
+val sha2_256_bound_equals_in_context :
+  context:decoded_context ->
   preimage_var:string ->
   digest_var:string ->
   site:site ->

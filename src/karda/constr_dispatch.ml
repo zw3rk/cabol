@@ -100,43 +100,58 @@ let binder_of ~role ~index binders =
             arm does not bind (internal plan invariant broken)"
            role index)
 
-let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
+(** Every op reads the already decoded context.
+
+    The previous shape called the scope/context-var readers once per leg,
+    and each decoding leg re-decoded ScriptContext on its way to TxInfo. The
+    arms are now built inside the decoded context nested in
+    {!F.with_spending_datum_checked_in_context}, so the signer, validity and
+    paid legs project from the decoded signatories, validity range and
+    outputs instead. The bound comparisons ([Sha256_eq], [Payload_eq]) only
+    compare already bound values and emit no decode; they run inside the
+    same context so op order — and which check fires first — is unchanged.
+    The shared envelope already performs the purpose gate and the
+    ScriptContext/TxInfo shape checks once before dispatch, so no check is
+    lost and no decode is added on any path. Sites, rejects, op order and
+    binder names are unchanged. *)
+let rec lower_ops ~context ~redeemer_binders ~datum_binders
+    success =
   function
   | [] -> Ok success
   | Signer_bound { field; site; reject } :: rest ->
       let* inner =
-        lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
-          rest
+        lower_ops ~context ~redeemer_binders ~datum_binders
+          success rest
       in
       let pkh_var = binder_of ~role:"datum" ~index:field.index datum_binders in
-      E.signer_present_bound ~bounds:E.bounds
+      E.signer_present_bound_in_context ~bounds:E.bounds
         ~overflow_site:{ site with stable_name = site.stable_name ^ "-overflow" }
-        ~overflow_reject:"tx.signatories length exceeds the enrolled bound" ~scope ~context_var ~pkh_var ~site ~reject
-        ~success:inner
+        ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
+        ~context ~pkh_var ~site ~reject ~success:inner ()
   | Validity_ge { field; site; reject } :: rest ->
       let* inner =
-        lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
-          rest
+        lower_ops ~context ~redeemer_binders ~datum_binders
+          success rest
       in
       let deadline_var =
         binder_of ~role:"datum" ~index:field.index datum_binders
       in
-      F.validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var
+      F.validity_starts_at_or_after_bound_in_context ~context ~deadline_var
         ~site ~reject ~success:inner
   | Validity_gt { field; site; reject } :: rest ->
       let* inner =
-        lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
-          rest
+        lower_ops ~context ~redeemer_binders ~datum_binders
+          success rest
       in
       let deadline_var =
         binder_of ~role:"datum" ~index:field.index datum_binders
       in
-      F.validity_starts_after_bound ~scope ~context_var ~deadline_var ~site
+      F.validity_starts_after_bound_in_context ~context ~deadline_var ~site
         ~reject ~success:inner
   | Paid_bound { beneficiary; minimum; site; reject } :: rest ->
       let* inner =
-        lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
-          rest
+        lower_ops ~context ~redeemer_binders ~datum_binders
+          success rest
       in
       let beneficiary_var =
         binder_of ~role:"datum" ~index:beneficiary.index datum_binders
@@ -147,7 +162,7 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
       let role suffix : F.site =
         { site with stable_name = site.stable_name ^ "-" ^ suffix }
       in
-      E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope ~context_var
+      E.bounded_value_paid_to_at_least_bound_in_context ~bounds:E.bounds ~context
         ~beneficiary_var ~minimum_var
         ~loop_site:(role "loop") ~projection_site:(role "projection")
         ~filter_site:(role "filter") ~sum_site:(role "sum")
@@ -157,8 +172,8 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
         ~success:inner
   | Sha256_eq { preimage; digest; site; reject } :: rest ->
       let* inner =
-        lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
-          rest
+        lower_ops ~context ~redeemer_binders ~datum_binders
+          success rest
       in
       let preimage_var =
         binder_of ~role:"redeemer" ~index:preimage.index redeemer_binders
@@ -166,12 +181,12 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
       let digest_var =
         binder_of ~role:"datum" ~index:digest.index datum_binders
       in
-      F.sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var
+      F.sha2_256_bound_equals_in_context ~context ~preimage_var ~digest_var
         ~site ~reject ~success:inner
   | Payload_eq { redeemer; operand; site; reject } :: rest ->
       let* inner =
-        lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
-          rest
+        lower_ops ~context ~redeemer_binders ~datum_binders
+          success rest
       in
       let left_var =
         binder_of ~role:"redeemer" ~index:redeemer.index redeemer_binders
@@ -185,19 +200,19 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
           let right_var =
             binder_of ~role:"datum" ~index:other.index datum_binders
           in
-          F.bound_int_equal ~scope ~context_var ~left_var
+          F.bound_int_equal_in_context ~context ~left_var
             ~right:(`Bound right_var) ~site ~reject ~success:inner
       | Datum_int, Int_literal n ->
-          F.bound_int_equal ~scope ~context_var ~left_var ~right:(`Literal n)
+          F.bound_int_equal_in_context ~context ~left_var ~right:(`Literal n)
             ~site ~reject ~success:inner
       | Datum_bytes, Datum_field other ->
           let right_var =
             binder_of ~role:"datum" ~index:other.index datum_binders
           in
-          F.bound_bytes_equal ~scope ~context_var ~left_var
+          F.bound_bytes_equal_in_context ~context ~left_var
             ~right:(`Bound right_var) ~site ~reject ~success:inner
       | Datum_bytes, Bytes_literal b ->
-          F.bound_bytes_equal ~scope ~context_var ~left_var
+          F.bound_bytes_equal_in_context ~context ~left_var
             ~right:(`Literal b) ~site ~reject ~success:inner
       | (Datum_int, Bytes_literal _ | Datum_bytes, Int_literal _) ->
           invalid_arg
@@ -260,7 +275,7 @@ let datum_fields_used (arm : arm) =
     [] arm.ops
   |> List.sort (fun (a : field) b -> compare a.index b.index)
 
-let lower_arm ~scope ~context_var ~context ~datum (arm : arm) =
+let lower_arm ~scope ~context ~datum (arm : arm) =
   let* done_ =
     unit_success ~scope ~site:arm.terminal_site
   in
@@ -268,7 +283,8 @@ let lower_arm ~scope ~context_var ~context ~datum (arm : arm) =
   bind_datum_fields ~datum datum_fields (fun datum_binders ->
       bind_redeemer_fields ~context arm.redeemer_fields
         (fun redeemer_binders ->
-          lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders done_
+          lower_ops ~context ~redeemer_binders ~datum_binders
+            done_
             arm.ops))
 
 let build_fragment (plan : plan) : (F.fragment, F.error) result =
@@ -296,7 +312,7 @@ let build_fragment (plan : plan) : (F.fragment, F.error) result =
           (fun acc (arm : arm) ->
             let* reversed = acc in
             let* branch =
-              lower_arm ~scope ~context_var:plan.context_var ~context ~datum
+              lower_arm ~scope ~context ~datum
                 arm
             in
             Ok
