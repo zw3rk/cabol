@@ -441,7 +441,17 @@ let collect_body_mutations ?(condition_values = []) stmts =
 
 (** Transform PERFORM para1 THRU para2: execute all paragraphs in
     declaration order from [from_para] through [to_para] inclusive. *)
-let transform_perform_thru ctx from_para to_para =
+(* Wrap a paragraph marker in its PERFORM statement's source location
+   when known, so call resolution (F9) attributes generated calls and
+   continuations to the call site instead of the enclosing paragraph
+   label. Transparent to codegen, budgets, substitution, and the
+   resolver, which all see through [TLocated]. *)
+let locate_marker site name =
+  match site with
+  | Some loc -> TLocated (loc, perform_marker name)
+  | None -> perform_marker name
+
+let transform_perform_thru ctx ?site from_para to_para =
   let names = ctx.paragraph_names in
   let find_index name =
     let rec aux i = function
@@ -456,7 +466,7 @@ let transform_perform_thru ctx from_para to_para =
       let range_names =
         List.filteri (fun i _ -> i >= start_idx && i <= end_idx) names
       in
-      Utils.CpsPatterns.sequence (List.map perform_marker range_names)
+      Utils.CpsPatterns.sequence (List.map (locate_marker site) range_names)
   | Some _, Some _ ->
       Error.raise (UnsupportedPattern
         (Printf.sprintf "PERFORM %s THRU %s: start paragraph must come before end paragraph"
@@ -909,11 +919,11 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
 (** Top-level PERFORM dispatcher (no rest threading — used when the
     PERFORM is the only / final statement of its enclosing list). *)
 let transform_perform_stmt (transform_stmts : transform_stmts_fn)
-    ctx = function
+    ?site ctx = function
   | PerformParagraph para ->
-      perform_marker para
+      locate_marker site para
   | PerformThru { from_para; to_para } ->
-      transform_perform_thru ctx from_para to_para
+      transform_perform_thru ctx ?site from_para to_para
   | PerformVarying { varying; from; by; until; body } ->
       transform_perform_varying transform_stmts ctx ~rest_stmts:[] varying from by until body
   | PerformUntil { until; body } ->
@@ -1150,7 +1160,7 @@ let maybe_report_paragraph_sizes ~paragraph_names ~raw_bodies ~entry_stmts =
     sequencing); only the rest is tail-transformed. *)
 let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option) ?(cps_rest : term option)
-    ctx ~rest_stmts = function
+    ?site ctx ~rest_stmts = function
   | PerformParagraph para ->
       (* Mutations inside the paragraph splice through
          [replace_terminal_unit] when the marker is resolved. So
@@ -1161,9 +1171,9 @@ let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
           (match tail_stmts with Some f -> f | None -> transform_stmts)
             ctx rest_stmts
       in
-      Utils.CpsPatterns.sequence [perform_marker para; rest_term]
+      Utils.CpsPatterns.sequence [locate_marker site para; rest_term]
   | PerformThru { from_para; to_para } ->
-      let thru_term = transform_perform_thru ctx from_para to_para in
+      let thru_term = transform_perform_thru ctx ?site from_para to_para in
       let rest_term =
         if rest_stmts = [] then mk_value VUnit
         else

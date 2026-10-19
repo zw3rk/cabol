@@ -51,6 +51,7 @@ val collect_body_mutations :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> String.t list
 val transform_perform_thru :
   Transform_context.context ->
+  ?site:Cabol_common.Ast.loc ->
   string -> string -> Cps_ast.term
 val make_accumulator_init :
   Transform_context.context ->
@@ -94,12 +95,14 @@ val transform_perform_varying_map :
   Cps_ast.term
 val transform_perform_stmt :
   transform_stmts_fn ->
+  ?site:Cabol_common.Ast.loc ->
   Transform_context.context ->
   Cabol_common.Ast.perform_stmt -> Cps_ast.term
 val transform_perform_stmt_with_rest :
   transform_stmts_fn ->
   ?tail_stmts:transform_stmts_fn ->
   ?cps_rest:Cps_ast.term ->
+  ?site:Cabol_common.Ast.loc ->
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
   Cabol_common.Ast.perform_stmt -> Cps_ast.term

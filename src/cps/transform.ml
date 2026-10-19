@@ -2320,7 +2320,7 @@ and transform_stmt_body ctx stmt =
   | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
       transform_evaluate_matching ctx scrutinee arms when_other
   | PerformStmt perform ->
-      transform_perform_stmt ctx perform
+      transform_perform_stmt ~site:stmt.loc ctx perform
   | InspectStmt { target; tallying; for_what } ->
       Transform_validate.transform_inspect ctx target tallying for_what
   | InspectReplacingStmt { target; replacing; search; replacement } ->
@@ -4778,8 +4778,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                     transform_stmts_with_tail ?cps_tail ctx' ss
                   in
                   Transform_perform.transform_perform_stmt_with_rest
-                    transform_stmts ~tail_stmts ?cps_rest:cps_tail ctx
-                    ~rest_stmts:rest p
+                    transform_stmts ~tail_stmts ?cps_rest:cps_tail
+                    ~site:s.loc ctx ~rest_stmts:rest p
               | _ ->
                   let s_term = transform_stmt ctx s in
                   let rest_term = go ctx rest in
@@ -4984,8 +4984,8 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
         arm_chain))
 
 (** Transform PERFORM statement — see {!Transform_perform}. *)
-and transform_perform_stmt ctx pstmt =
-  Transform_perform.transform_perform_stmt transform_stmts ctx pstmt
+and transform_perform_stmt ?site ctx pstmt =
+  Transform_perform.transform_perform_stmt transform_stmts ?site ctx pstmt
 
 (** Transform MOVE CORRESPONDING src TO dest: move fields with matching names
     between two group items. Looks up both records in WORKING-STORAGE and
