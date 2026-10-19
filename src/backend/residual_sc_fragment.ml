@@ -3201,14 +3201,20 @@ let with_spending_datum_checked_in_context ~scope ~context_var ~constr_tag
     the downstream, so the result retains outer evidence then callback
     evidence (and likewise for generated names), preserving order,
     uniqueness and ownership. *)
-let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
-    ~constr_tag ~constr_arity ~envelope_site ~envelope_reject
-    ~decoder_use_site ~stable_projection_site ~context_reject ~body =
+let[@warning "-16"] with_context_then_checked_spending_datum ~purpose ~scope
+    ~context_var ~constr_tag ~constr_arity ~envelope_site ~envelope_reject
+    ~decoder_use_site ~stable_projection_site ~context_reject
+    ?tx_ownership_site ~body =
   with_decoded_context ~purpose ~scope ~context_var
     ~decoder_use_site ~stable_projection_site ~reject:context_reject
     ~body:(fun context ->
       let* () = validate_site envelope_site in
       let* () = validate_message "reject" envelope_reject in
+      let* () =
+        match tx_ownership_site with
+        | None -> Ok ()
+        | Some site -> validate_site site
+      in
       if context.purpose <> Guard_spending then
         error ~code:"A4G-E-DATUM-PURPOSE"
           "a Spending datum scope requires a Spending decoded context"
@@ -3278,6 +3284,24 @@ let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
         let* datum_tag_equal = n "datum_tag_equals" in
         let* datum_fields_k = n "datum_fields_k" in
         let* datum_fields = n "datum_fields" in
+        (* Optional ownership anchor for the tx goal (see
+           [tx_ownership_site]): two binders for one total Data
+           self-equality over the context. Allocated only when requested,
+           so the envelope keeps byte-identical evidence without it. *)
+        let* tx_ownership =
+          match tx_ownership_site with
+          | None -> Ok None
+          | Some ownership_site ->
+              let* ownership_k =
+                fresh b ~role:"datum_scope_tx_ownership_k" ~index:0
+                  ownership_site
+              in
+              let* ownership =
+                fresh b ~role:"datum_scope_tx_ownership" ~index:0
+                  ownership_site
+              in
+              Ok (Some (ownership_site, ownership_k, ownership))
+        in
         let* maybe_shape =
           allocate_exact_shape_names b envelope_site ~label:"maybe_datum"
             ~expected:1
@@ -3338,6 +3362,28 @@ let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
                   ~fields:[ (0, datum_k, datum) ] ~reject:envelope_reject
                   ~body:decode_datum
               in
+              (* The outermost envelope rejection: without [tx_ownership] it
+                 is the plain error. With it, the tx goal's occurrence is
+                 anchored here — sharing one decoded context erased the
+                 per-leg walks whose emitted context uses that occurrence
+                 owned. The anchor is a Data self-equality over the
+                 context, total on every input, so it cannot fault and
+                 cannot change the rejection kind; it runs only on this
+                 rejection path, so no accepting path evaluates it. *)
+              let envelope_tag_reject =
+                match tx_ownership with
+                | None -> Cps_builder.error sp envelope_reject
+                | Some (ownership_site, ownership_k, ownership) ->
+                    let osp = span ownership_site in
+                    Cps_builder.letcont osp ownership_k [ ownership ]
+                      (Cps_builder.if_ osp (v osp ownership)
+                         (Cps_builder.error osp envelope_reject)
+                         (Cps_builder.error osp envelope_reject))
+                      (Cps_builder.prim osp C.PEqualsData
+                         [ v osp context.context_var;
+                           v osp context.context_var ]
+                         ownership_k)
+              in
               let maybe_shape_body =
                 Cps_builder.letcont sp maybe_tag_k [ maybe_tag ]
                   (Cps_builder.letcont sp maybe_tag_equal_k
@@ -3354,7 +3400,7 @@ let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
                            (Cps_builder.prim sp C.PEq
                               [ v sp maybe_tag; i sp P.Maybe.nothing_tag ]
                               maybe_nothing_k))
-                        (Cps_builder.error sp envelope_reject))
+                        envelope_tag_reject)
                      (Cps_builder.prim sp C.PEq
                         [ v sp maybe_tag; i sp P.Maybe.just_tag ]
                         maybe_tag_equal_k))
