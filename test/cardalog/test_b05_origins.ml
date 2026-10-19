@@ -36,12 +36,14 @@ let test_narrowing_occurrences _ =
       (fun (m : Reader.named_mapping) -> if m.name = "Ctx" then
          Some (m.source, m.original_line, m.original_column) else None)
       |> List.sort_uniq compare in
-    (* These are the three actual Ctx tokens in the original source. Datum,
-       member and validity goals do not contain a Ctx occurrence. *)
-    assert_equal ~msg:"declaration, script use, and tx use remain distinct"
+    (* The declaration and the script use are actual Ctx tokens in the
+       original source; the tx use shares the script's decode (see the note
+       above origin_sequence). Datum, member and validity goals do not contain
+       a Ctx occurrence. *)
+    assert_equal ~msg:"declaration and script use remain distinct; tx shares the script decode"
       ~printer:(fun xs -> String.concat "; " (List.map
         (fun (f,l,c) -> Printf.sprintf "%s:%d:%d" f l c) xs))
-      [input,1,11; input,3,7; input,5,3] points)
+      [input,1,11; input,3,7] points)
 
 let test_no_map_compatibility _ =
   let outcome = Surface.compile source in
@@ -67,8 +69,8 @@ let test_narrowing_optimization_levels _ =
           (fun (m : Reader.named_mapping) -> if m.name = "Ctx" then
              Some (m.source, m.original_line, m.original_column) else None)
           |> List.sort_uniq compare in
-        assert_equal ~msg:"all levels retain exactly the three original Ctx tokens"
-          [filename,1,11; filename,3,7; filename,5,3] points)
+        assert_equal ~msg:"all levels retain exactly the declaration and script Ctx tokens"
+          [filename,1,11; filename,3,7] points)
     Cabol_common.Optimization_level.[O0; O1; O2; O3]
 
 let test_fc03_signatory_origin _ =
@@ -103,6 +105,13 @@ let all_goals_one_line =
 let layouts = [source, (5, 3); tx_after_datum, (4, 51);
                all_goals_one_line, (3, 89)]
 
+(* Since cardalog-fc01-context-once (user decision 2026-10-19: update this test
+   rather than add code only for the map) the vesting narrowing decodes
+   ScriptContext once, inside the script goal's checked datum envelope, and the
+   tx(Ctx, Tx) goal's TxInfo projection reuses that shared decode. The tx
+   occurrence therefore owns no separate emitted Ctx use: the map attributes
+   the shared decode to the script occurrence. The assertions below pin that
+   exact attribution, so a change in either direction is noticed. *)
 let origin_sequence ~filename ~output ~text ~map ~tx_point =
   let json = Yojson.Safe.from_string map in
   assert_equal (Some (`String output))
@@ -120,10 +129,12 @@ let origin_sequence ~filename ~output ~text ~map ~tx_point =
     else if point = tx_point then `Tx
     else assert_failure (Printf.sprintf "unexpected Ctx owner %d:%d"
                            m.original_line m.original_column)) uses in
-  List.iter (fun role -> assert_bool "each parsed occurrence owns emitted uses"
-    (List.mem role roles)) [`Declaration; `Script; `Tx];
-  List.iter (fun role -> assert_bool "repeated projections retain their owner"
-    (List.length (List.filter ((=) role) roles) >= 2)) [`Script; `Tx];
+  List.iter (fun role -> assert_bool "each owning occurrence owns emitted uses"
+    (List.mem role roles)) [`Declaration; `Script];
+  assert_bool "repeated projections retain their owner"
+    (List.length (List.filter ((=) `Script) roles) >= 2);
+  assert_bool "the tx occurrence shares the script decode and owns no Ctx use"
+    (not (List.mem `Tx roles));
   roles
 
 let test_same_line_public _ =
