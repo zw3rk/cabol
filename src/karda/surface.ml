@@ -1756,10 +1756,14 @@ let compile_family_datum_bound_impl ?requested_optimization
   let fragment =
     match (signer_name, validity_name, needed) with
     | None, None, [] ->
-        (* Public empty-legs compile: still a datum-bytes field-0 residual. *)
+        (* Public empty-legs compile: still a datum-bytes field-0 residual.
+           The envelope walk and the field-0 projection need distinct sites:
+           both feed generated/source-map names, which must be unique per
+           program (the vesting route already splits them as
+           "datum-vesting-envelope" vs "datum-<name>"). *)
         get
           (Fragment.with_spending_datum_unchecked ~scope ~context_var:"ctx"
-             ~arity:1 ~site:(site "datum-field" 1)
+             ~arity:1 ~site:(site "datum-field-envelope" 1)
              ~reject:"karda: datum field unreadable"
              ~body:(fun datum ->
                Fragment.with_datum_field_in_decoded ~datum ~index:0
