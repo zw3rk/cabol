@@ -87,10 +87,13 @@ val typeof_env : (string * static_ty) list -> Uplc_ast.term -> static_ty option
     and comes only from single-argument beta redexes with arguments
     of known type. *)
 
-val pair_proj_to_case : Uplc_ast.term -> Uplc_ast.term
-(** PV11b O3-only: [(force (force (builtin fstPair))) p] becomes
-    [(case p (lam a (lam b a)))] ([sndPair] selects [b]) when [p] is a
-    known [Pair]. *)
+val pair_destructure_to_case : Uplc_ast.term -> Uplc_ast.term
+(** PV11b round 2, O3-only: a beta redex [[(lam p B) E]] with [E] of
+    known [Pair] type becomes [[(lam p (case p (lam a (lam b B')))) E]]
+    with every [fstPair]/[sndPair] projection of the same unshadowed
+    [p] replaced by [a]/[b], when [B] projects [p] at least twice at
+    positions that run unconditionally whenever [B] runs (not inside a
+    case branch, a delay, or a lambda body). *)
 
 val nulltest_to_list_case : Uplc_ast.term -> Uplc_ast.term
 (** PV11b O3-only: a Bool case on [(force (builtin nullList)) xs] with

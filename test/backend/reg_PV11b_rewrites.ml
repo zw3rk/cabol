@@ -1,17 +1,20 @@
 (** PV11b rewrite regressions (pluc-backed, not only the reference
     evaluator).
 
-    The O3-only rewrites in [Cabol_uplc.Optimize] ([pair_proj_to_case],
-    [nulltest_to_list_case], plus the type-judgement extension of the
-    [ifthenelse_to_case] guard) must preserve every program's verdict:
+    The O3-only rewrites in [Cabol_uplc.Optimize]
+    ([pair_destructure_to_case], [nulltest_to_list_case], plus the
+    type-judgement extension of the [ifthenelse_to_case] guard) must
+    preserve every program's verdict:
 
-    - positive: the rewrite fires (the builtin disappears, a [Case]
-      appears), the reference evaluator returns the same value before
-      and after, and pluc exits 0 before and after;
-    - negative: no rewrite for an unknown-type variable, a shadowed
-      binding, a bare lambda parameter, a known non-pair/non-list
-      scrutinee, wrong force counts, a non-variable list scrutinee, or
-      a wrong branch count; equal failures before/after (empty list,
+    - positive: the rewrite fires (both projection builtins disappear,
+      a [Case] appears at the binder), the reference evaluator returns
+      the same value before and after, and pluc exits 0 before and
+      after;
+    - negative: no rewrite for a single unconditional projection, for
+      conditional-only projections, for an unknown-type argument, a
+      shadowed binding, a bare lambda parameter, a known non-pair
+      argument, wrong force counts, a non-variable list scrutinee, or a
+      wrong branch count; equal failures before/after (empty list,
       wrong types) are checked through pluc and the reference
       evaluator.
 
@@ -169,71 +172,199 @@ let nil_data = app (U.Builtin U.MkNilData) (U.Constant U.Unit)
 let cons h t = app (app (force1 U.MkCons) h) t
 let ite cond t e = app (app (app (force1 U.IfThenElse) cond) t) e
 
-(* Pair positives: projections of a known pair through a beta redex. *)
+(* Pair positives: a beta redex over a known pair whose body projects
+   the variable at least twice at unconditional positions. The bodies
+   below cons both components onto [nil_data], so every projection
+   reads [Data] from a [(Data, Data)] pair and both sides evaluate to
+   a proper [List Data]. *)
 
-let test_pair_fst _ =
-  let term = app (lam "p" (fst_of (var "p"))) (pair_of (idata 3) (idata 4)) in
-  let rw = Opt.pair_proj_to_case term in
-  assert_bool "fstPair rewrites to case" (has_case rw);
+let cons_fst_snd p = cons (fst_of (var p)) (cons (snd_of (var p)) nil_data)
+
+let test_pair_mixed _ =
+  let term =
+    app (lam "p" (cons_fst_snd "p")) (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "mixed projections rewrite to a binder case" (has_case rw);
   assert_bool "fstPair builtin is gone" (not (has_builtin U.FstPair rw));
-  assert_same_value ~label:"fstPair" term rw;
-  assert_no_flop ~label:"fstPair" term rw []
-
-let test_pair_snd _ =
-  let term = app (lam "p" (snd_of (var "p"))) (pair_of (idata 3) (idata 4)) in
-  let rw = Opt.pair_proj_to_case term in
-  assert_bool "sndPair rewrites to case" (has_case rw);
   assert_bool "sndPair builtin is gone" (not (has_builtin U.SndPair rw));
-  assert_same_value ~label:"sndPair" term rw;
-  assert_no_flop ~label:"sndPair" term rw []
+  (match rw with
+  | U.Apply (U.Lambda _, _) -> ()
+  | _ -> assert_failure "destructured redex keeps its redex shape");
+  assert_same_value ~label:"mixed projections" term rw;
+  assert_no_flop ~label:"mixed projections" term rw []
 
-(* Pair negatives: unknown, shadowed, parameter, wrong type, forces. *)
+let test_pair_two_fst _ =
+  let term =
+    app
+      (lam "p" (cons (fst_of (var "p")) (cons (fst_of (var "p")) nil_data)))
+      (pair_of (idata 7) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "two fstPair projections rewrite" (has_case rw);
+  assert_bool "fstPair builtin is gone" (not (has_builtin U.FstPair rw));
+  assert_same_value ~label:"two fstPair" term rw;
+  assert_no_flop ~label:"two fstPair" term rw []
 
-let test_pair_unknown_variable _ =
-  let term = fst_of (var "q") in
-  let rw = Opt.pair_proj_to_case term in
-  assert_bool "unknown variable: no case may appear" (not (has_case rw));
-  assert_bool "unknown variable: builtin stays" (has_builtin U.FstPair rw)
+(* Pair negatives: threshold, positions, unknown, shadowed, parameter,
+   wrong type, forces. *)
+
+let test_pair_single_projection _ =
+  (* One inline case per call site loses on size: a lone projection
+     must stay a builtin call. *)
+  let term =
+    app (lam "p" (fst_of (var "p"))) (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "single projection: no case may appear" (not (has_case rw));
+  assert_bool "single projection: builtin stays" (has_builtin U.FstPair rw);
+  assert_same_value ~label:"single projection" term rw;
+  assert_no_flop ~label:"single projection" term rw []
+
+let test_pair_delayed_projections _ =
+  (* Both projections sit under delays that never run: hoisting a case
+     to the binder would run it on paths that never projected. The
+     body still evaluates to 0 on both sides. *)
+  let term =
+    app
+      (lam "p"
+         (app
+            (lam "u"
+               (app (lam "v" (int 0)) (U.Delay (snd_of (var "p")))))
+            (U.Delay (fst_of (var "p")))))
+      (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "delayed projections: no case may appear" (not (has_case rw));
+  assert_same_value ~label:"delayed projections" term rw;
+  assert_no_flop ~label:"delayed projections" term rw []
+
+let test_pair_lambda_projections _ =
+  (* Both projections sit under a lambda body: the position may not
+     run, even though this instance does (the lambda is applied), so
+     the threshold stays dark. Both sides evaluate to [3, 4]. *)
+  let term =
+    app
+      (lam "p" (app (lam "q" (cons_fst_snd "p")) (int 0)))
+      (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "lambda projections: no case may appear" (not (has_case rw));
+  assert_same_value ~label:"lambda projections" term rw;
+  assert_no_flop ~label:"lambda projections" term rw []
+
+let test_pair_one_uncond_one_cond _ =
+  (* One unconditional projection plus one under an unforced delay:
+     the threshold counts unconditional positions only. Both sides
+     evaluate to [3]. *)
+  let term =
+    app
+      (lam "p"
+         (app (lam "u" (cons (fst_of (var "p")) nil_data))
+            (U.Delay (snd_of (var "p")))))
+      (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "1 uncond + 1 cond: no case may appear" (not (has_case rw));
+  assert_same_value ~label:"1 uncond + 1 cond" term rw;
+  assert_no_flop ~label:"1 uncond + 1 cond" term rw []
+
+let test_pair_both_branches _ =
+  (* One projection in each branch of a case: the extension the order
+     leaves to measurement, pinned dark. The condition holds, so both
+     sides force the second delay to the [sndPair] value. *)
+  let cond = app (app (U.Builtin U.LessThanInteger) (int 1)) (int 2) in
+  let term =
+    app
+      (lam "p"
+         (U.Force
+            (U.Case
+               ( cond,
+                 [ U.Delay (fst_of (var "p")); U.Delay (snd_of (var "p")) ] ))))
+      (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  (* The [Case] node predates the rewrite: keeping both projection
+     builtins proves nothing fired. *)
+  assert_bool "branch projections: fstPair stays" (has_builtin U.FstPair rw);
+  assert_bool "branch projections: sndPair stays" (has_builtin U.SndPair rw);
+  assert_same_value ~label:"branch projections" term rw;
+  assert_no_flop ~label:"branch projections" term rw []
+
+let test_pair_unknown_argument _ =
+  let term = app (lam "p" (cons_fst_snd "p")) (var "q") in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "unknown argument: no case may appear" (not (has_case rw));
+  assert_bool "unknown argument: builtins stay"
+    (has_builtin U.FstPair rw && has_builtin U.SndPair rw)
 
 let test_pair_lambda_parameter _ =
   let term = lam "p" (fst_of (var "p")) in
-  let rw = Opt.pair_proj_to_case term in
+  let rw = Opt.pair_destructure_to_case term in
   assert_bool "bare parameter: no case may appear" (not (has_case rw))
 
 let test_pair_shadowed_binding _ =
+  (* Both projections sit under the rebinding inner [p]: the outer
+     binder sees zero projections of its own variable. *)
   let term =
     app
-      (lam "p" (lam "p" (fst_of (var "p"))))
+      (lam "p" (lam "p" (cons_fst_snd "p")))
       (pair_of (idata 3) (idata 4))
   in
-  let rw = Opt.pair_proj_to_case term in
+  let rw = Opt.pair_destructure_to_case term in
   assert_bool "shadowed binding: no case may appear" (not (has_case rw))
 
+let test_pair_shadowed_read_kept _ =
+  (* Two unconditional outer projections fire the rewrite; the read
+     under the rebinding inner [p] still refers to the inner binder
+     and must be kept. The inner redex fails its projection on both
+     sides, so the failure is kept too. *)
+  let inner = app (lam "p" (fst_of (var "p"))) (int 0) in
+  let term =
+    app
+      (lam "p" (cons (fst_of (var "p")) (cons (snd_of (var "p")) inner)))
+      (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "outer projections rewrite" (has_case rw);
+  assert_bool "shadowed fstPair read is kept" (has_builtin U.FstPair rw);
+  assert_fails ~label:"shadowed read: original fails" term;
+  assert_fails ~label:"shadowed read: rewritten fails" rw;
+  assert_no_flip ~label:"shadowed read" term rw []
+
 let test_pair_known_non_pair _ =
-  (* [fstPair] on a known Integer: the case would succeed where the
-     builtin fails. No rewrite, and the failure is kept. *)
-  let term = app (lam "i" (fst_of (var "i"))) (int 5) in
-  let rw = Opt.pair_proj_to_case term in
-  assert_bool "integer scrutinee: no case may appear" (not (has_case rw));
-  assert_fails ~label:"integer scrutinee: original fails" term;
-  assert_fails ~label:"integer scrutinee: rewritten fails" rw;
-  assert_no_flip ~label:"integer scrutinee" term rw []
+  (* Two projections of a known Integer: the case would succeed where
+     the builtins fail. No rewrite, and the failure is kept. *)
+  let term = app (lam "i" (cons_fst_snd "i")) (int 5) in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "integer argument: no case may appear" (not (has_case rw));
+  assert_fails ~label:"integer argument: original fails" term;
+  assert_fails ~label:"integer argument: rewritten fails" rw;
+  assert_no_flip ~label:"integer argument" term rw []
 
 let test_pair_force_counts _ =
+  (* Two projections with the wrong force count each: pluc fails the
+     heads, so they are not projections and the threshold sees zero. *)
   let pair = pair_of (idata 3) (idata 4) in
-  let bare = app (lam "p" (app (U.Builtin U.FstPair) (var "p"))) pair in
-  let bare_rw = Opt.pair_proj_to_case bare in
-  assert_bool "bare fstPair head: no case may appear" (not (has_case bare_rw));
-  assert_no_flip ~label:"bare fstPair head" bare bare_rw [];
-  let over =
-    app
-      (lam "p" (app (U.Force (force2 U.FstPair)) (var "p")))
-      pair
+  let bare_body =
+    cons
+      (app (U.Builtin U.FstPair) (var "p"))
+      (cons (app (U.Builtin U.SndPair) (var "p")) nil_data)
   in
-  let over_rw = Opt.pair_proj_to_case over in
-  assert_bool "thrice-forced head: no case may appear"
+  let bare = app (lam "p" bare_body) pair in
+  let bare_rw = Opt.pair_destructure_to_case bare in
+  assert_bool "bare heads: no case may appear" (not (has_case bare_rw));
+  assert_no_flip ~label:"bare projection heads" bare bare_rw [];
+  let over_body =
+    cons
+      (app (U.Force (force2 U.FstPair)) (var "p"))
+      (cons (app (U.Force (force2 U.SndPair)) (var "p")) nil_data)
+  in
+  let over = app (lam "p" over_body) pair in
+  let over_rw = Opt.pair_destructure_to_case over in
+  assert_bool "thrice-forced heads: no case may appear"
     (not (has_case over_rw));
-  assert_no_flip ~label:"thrice-forced fstPair head" over over_rw []
+  assert_no_flip ~label:"thrice-forced projection heads" over over_rw []
 
 let probe_loc : Cabol_common.Ast.loc =
   {
@@ -250,10 +381,11 @@ let test_pair_located _ =
   let pair =
     U.TLocated (probe_loc, pair_of (idata 3) (idata 4))
   in
-  let term = app (lam "p" (fst_of (var "p"))) pair in
-  let rw = Opt.pair_proj_to_case term in
-  assert_bool "located pair scrutinee rewrites" (has_case rw);
-  assert_bool "fstPair builtin is gone" (not (has_builtin U.FstPair rw));
+  let term = app (lam "p" (cons_fst_snd "p")) pair in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "located pair argument destructures" (has_case rw);
+  assert_bool "both projection builtins are gone"
+    (not (has_builtin U.FstPair rw || has_builtin U.SndPair rw));
   (match rw with
   | U.Apply (U.Lambda _, U.TLocated _) -> ()
   | _ ->
@@ -427,14 +559,21 @@ let test_o3_end_to_end _ =
 
 let suite =
   "pv11b pair and list case rewrites" >::: [
-    "fstPair on a known pair becomes a case" >:: test_pair_fst;
-    "sndPair on a known pair becomes a case" >:: test_pair_snd;
-    "fstPair on an unknown variable stays" >:: test_pair_unknown_variable;
+    "mixed projections destructure at the binder" >:: test_pair_mixed;
+    "two fstPair projections destructure" >:: test_pair_two_fst;
+    "a single projection stays a builtin call" >:: test_pair_single_projection;
+    "delayed projections stay" >:: test_pair_delayed_projections;
+    "lambda-nested projections stay" >:: test_pair_lambda_projections;
+    "one unconditional plus one delayed projection stays"
+    >:: test_pair_one_uncond_one_cond;
+    "one projection per case branch stays" >:: test_pair_both_branches;
+    "projections of an unknown argument stay" >:: test_pair_unknown_argument;
     "fstPair on a bare lambda parameter stays" >:: test_pair_lambda_parameter;
-    "fstPair under a shadowed binding stays" >:: test_pair_shadowed_binding;
-    "fstPair on a known integer stays and still fails"
+    "projections under a shadowed binding stay" >:: test_pair_shadowed_binding;
+    "shadowed reads survive destructuring" >:: test_pair_shadowed_read_kept;
+    "projections of a known integer stay and still fail"
     >:: test_pair_known_non_pair;
-    "fstPair with wrong force counts stays and still fails"
+    "projections with wrong force counts stay and still fail"
     >:: test_pair_force_counts;
     "located scrutinees rewrite through wrappers" >:: test_pair_located;
     "nullList test on a known list becomes a list case"

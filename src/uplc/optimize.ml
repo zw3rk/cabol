@@ -1368,44 +1368,112 @@ let rec taillist_chain_to_droplist term =
     with_outer_loc outer_loc (Apply (Force (Builtin TailList), drop))
   else map_opt_children taillist_chain_to_droplist term
 
-(** Head of a pair-projection application: exactly [(force (force
-    (builtin fstPair)))] or the [sndPair] shape (two type variables).
-    Under- or over-forced heads fail in pluc while the rewritten case
-    could succeed — so they must not be rewritten. *)
-let is_pair_proj_head proj term =
-  match forced_builtin_head term with
-  | Some (b, 2) -> b = proj
-  | _ -> false
+(** A [fstPair]/[sndPair] application on the variable [xn]:
+    exactly two forces (the generated shape — under- or over-forced
+    heads fail in pluc while the rewritten case could succeed, so they
+    must not be rewritten) applied to [xn]: [Some (is_fst,
+    outer_loc)]. *)
+let proj_on_var xn term =
+  let outer_loc, bare = strip_outer_loc term in
+  match bare with
+  | Apply (head, arg) -> (
+      let is_fst =
+        match forced_builtin_head head with
+        | Some (FstPair, 2) -> Some true
+        | Some (SndPair, 2) -> Some false
+        | _ -> None
+      in
+      match is_fst with
+      | None -> None
+      | Some is_fst -> (
+          match strip_outer_loc arg with
+          | _, Var (Name (s, _)) when s = xn -> Some (is_fst, outer_loc)
+          | _ -> None))
+  | _ -> None
 
-(** Try the pair-projection rewrite at one node:
-    [[(force (force (builtin fstPair))) p]] becomes
-    [(case p (lam a (lam b a)))] ([sndPair] selects [b]) when [p] is a
-    known [Pair]. Both sides evaluate [p] first and fail exactly when
-    [p] is not a pair; the case then applies its single branch to the
-    two components, skipping the whole builtin call. The scrutinee
-    keeps its wrappers and the rebuilt node keeps the outer location
-    so the source map stays consistent; the branch binders are fresh,
+(** Count the [fstPair]/[sndPair] projections of the unshadowed
+    variable [xn] at positions that run unconditionally whenever
+    [body] runs: under [Apply] (function and argument both evaluate),
+    [Force], and case scrutinees — but NOT inside a branch of a
+    [Case], a [Delay], or a [Lambda] body, each of which may not run.
+    A projection hoisted to the binder would run on paths that never
+    ran it there, so only unconditional positions count toward the
+    threshold (conditional ones are still replaced once the case
+    exists — they can only get cheaper). [DeBruijn] binders cannot
+    shadow a [Name] variable but their bodies still may not run. *)
+let rec count_uncond_projs xn shadowed guaranteed term =
+  (match proj_on_var xn term with
+  | Some _ when (not shadowed) && guaranteed -> 1
+  | _ -> 0)
+  +
+  match strip_outer_loc term with
+  | _, Apply (f, x) ->
+      count_uncond_projs xn shadowed guaranteed f
+      + count_uncond_projs xn shadowed guaranteed x
+  | _, Lambda (Name (yn, _), body) ->
+      count_uncond_projs xn (shadowed || yn = xn) false body
+  | _, Lambda (DeBruijn _, body) ->
+      count_uncond_projs xn shadowed false body
+  | _, Delay t -> count_uncond_projs xn shadowed false t
+  | _, Force t -> count_uncond_projs xn shadowed guaranteed t
+  | _, Case (c, bs) ->
+      count_uncond_projs xn shadowed guaranteed c
+      + List.fold_left
+          (fun acc b -> acc + count_uncond_projs xn shadowed false b)
+          0 bs
+  | _ -> 0
+
+(** Replace every [fstPair]/[sndPair] projection of the unshadowed
+    [xn] by the case-binder variables [a]/[b], at any position: once
+    the binder case has run, [xn] IS a pair everywhere below it, so a
+    projection that runs cannot fail and equals the component. Stops
+    at lambdas rebinding [xn]; replaced nodes keep their outer
+    location. The fresh [a]/[b] cannot be captured. *)
+let rec subst_pair_binders xn a b term =
+  match strip_outer_loc term with
+  | _, Lambda (Name (yn, _), _) when yn = xn -> term
+  | _ -> (
+      match proj_on_var xn term with
+      | Some (is_fst, outer) ->
+          with_outer_loc outer (Var (if is_fst then a else b))
+      | None -> map_opt_children (subst_pair_binders xn a b) term)
+
+(** Try pair destructuring at one beta redex: [[(lam p B) E]] with [E]
+    of known [Pair] type becomes [[(lam p (case p (lam a (lam b
+    B')))) E]] with every projection of the same unshadowed [p] in
+    [B] replaced by [a]/[b], when [B] projects [p] at least twice at
+    unconditional positions (any fst/snd mix). One case replaces two
+    or more builtin call sites: the script shrinks (each call site is
+    two applies, two forces, a builtin and a variable) while the whole
+    builtin costs disappear, so the fee falls where a single inline
+    case per call site lost on size. The case on a known pair cannot
+    fail and [p] is a variable, so running it at the binder moves no
+    failure; conditional projections replaced by variables only get
+    cheaper. The scrutinee reuses the binder name and the rebuilt
+    redex keeps its outer location; the branch binders are fresh,
     hygienic names. *)
-let try_pair_proj env node =
-  let outer_loc, _ = strip_outer_loc node in
-  match apply_spine node with
-  | head, [ p ]
-    when is_pair_proj_head FstPair head || is_pair_proj_head SndPair head
-    -> (
-      match typeof_env env p with
-      | Some (SPair _) ->
-          let select_fst = is_pair_proj_head FstPair head in
-          let a = fresh_name "pv11_pair_a"
-          and b = fresh_name "pv11_pair_b" in
-          let branch =
-            Lambda (a, Lambda (b, Var (if select_fst then a else b)))
-          in
-          Some (with_outer_loc outer_loc (Case (p, [ branch ])))
+let try_pair_destructure env node =
+  let outer_loc, bare = strip_outer_loc node in
+  match bare with
+  | Apply (f, e) -> (
+      match strip_outer_loc f with
+      | _, Lambda ((Name (xn, _) as pn), body) -> (
+          match typeof_env env e with
+          | Some (SPair _) when count_uncond_projs xn false true body >= 2 ->
+              let a = fresh_name "pv11_pair_a"
+              and b = fresh_name "pv11_pair_b" in
+              let body' = subst_pair_binders xn a b body in
+              let branch = Lambda (a, Lambda (b, body')) in
+              let f' = relambda f (Case (Var pn, [ branch ])) in
+              Some (with_outer_loc outer_loc (Apply (f', e)))
+          | _ -> None)
       | _ -> None)
   | _ -> None
 
-(** Bottom-up with the beta-redex environment (see [map_with_env]). *)
-let pair_proj_to_case term = map_with_env [] try_pair_proj term
+(** Bottom-up with the beta-redex environment (see [map_with_env]):
+    children first, so a nested redex destructures before its body is
+    counted by an outer one. *)
+let pair_destructure_to_case term = map_with_env [] try_pair_destructure term
 
 (** Head of a nullList application: exactly [(force (builtin
     nullList))] (one type variable), looking through [TLocated]
@@ -1547,7 +1615,7 @@ let optimize_at_level level term =
          before CSE + share_forced_builtins (builtins still inline). *)
       |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
       |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
-      |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_proj_to_case)
+      |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
       |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
       |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
       |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
