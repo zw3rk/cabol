@@ -1,54 +1,55 @@
 (program 1.1.0
 [(lam f_headList_5853
-   (lam ctx_0
-     (force
-       (case
-         [(builtin equalsInteger)
-           [(force (builtin chooseData))
-             ctx_0
-             (lam choose_data_case_5676 (con integer 0))
-             (lam choose_data_case_5675 (con integer 1))
-             (lam choose_data_case_5674 (con integer 2))
-             (lam choose_data_case_5673 (con integer 3))
-             (lam choose_data_case_5672 (con integer 4))
-             (lam choose_data_case_5671 (con integer 5))]
-           (con integer 0)]
-         (delay (error))
-         (delay
-           [(lam v3_ctx_pair_5679
-              (case
-                v3_ctx_pair_5679
-                (lam pv11_pair_a_5801
-                  (lam pv11_pair_b_5802
-                    (force
-                      (case
-                        [(builtin equalsInteger)
-                          pv11_pair_a_5801
-                          (con integer 0)]
-                        (delay (error))
-                        (delay
-                          [(lam v3_ctx_fields_5682
-                             (force
-                               (case
-                                 v3_ctx_fields_5682
-                                 (lam pv11_list_h_5851
-                                   (lam pv11_list_t_5852
-                                     (delay
-                                       [(lam v3_shape_tail_156_5684
-                                          [(lam D_TRANSACTION_5685
-                                             (force
-                                               (case
-                                                 v3_shape_tail_156_5684
-                                                 (lam pv11_list_h_5849
-                                                   (lam pv11_list_t_5850
-                                                     (delay
-                                                       [(lam v3_shape_tail_158_5687
-                                                          [(lam D_REDEEMER_5688
-                                                             (force
-                                                               (case
-                                                                 v3_shape_tail_158_5687
-                                                                 (lam pv11_list_h_5847
-                                                                   (lam pv11_list_t_5848
+   [(lam factor_5854
+      (lam ctx_0
+        (force
+          (case
+            [(builtin equalsInteger)
+              [(force (builtin chooseData))
+                ctx_0
+                (lam choose_data_case_5676 (con integer 0))
+                (lam choose_data_case_5675 (con integer 1))
+                (lam choose_data_case_5674 (con integer 2))
+                (lam choose_data_case_5673 (con integer 3))
+                (lam choose_data_case_5672 (con integer 4))
+                (lam choose_data_case_5671 (con integer 5))]
+              (con integer 0)]
+            (delay (error))
+            (delay
+              [(lam v3_ctx_pair_5679
+                 (case
+                   v3_ctx_pair_5679
+                   (lam pv11_pair_a_5801
+                     (lam pv11_pair_b_5802
+                       (force
+                         (case
+                           [(builtin equalsInteger)
+                             pv11_pair_a_5801
+                             (con integer 0)]
+                           (delay (error))
+                           (delay
+                             [(lam v3_ctx_fields_5682
+                                (force
+                                  (case
+                                    v3_ctx_fields_5682
+                                    (lam pv11_list_h_5851
+                                      (lam pv11_list_t_5852
+                                        (delay
+                                          [(lam v3_shape_tail_156_5684
+                                             [(lam D_TRANSACTION_5685
+                                                (force
+                                                  (case
+                                                    v3_shape_tail_156_5684
+                                                    (lam pv11_list_h_5849
+                                                      (lam pv11_list_t_5850
+                                                        (delay
+                                                          [(lam v3_shape_tail_158_5687
+                                                             [(lam D_REDEEMER_5688
+                                                                (force
+                                                                  (case
+                                                                    v3_shape_tail_158_5687
+                                                                    (lam pv11_list_h_5847
+                                                                    (lam pv11_list_t_5848
                                                                     (delay
                                                                     [(lam v3_shape_tail_160_5690
                                                                     [(lam SCRIPT_INFO_5691
@@ -330,31 +331,15 @@
                                                                     [(lam link_fields_cached_d_redeemer_1_5775
                                                                     (force
                                                                     (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    (con bytestring #677a74d964e4a84ffa5025a8b5537b5c4a37ad6d146e854783ac734684a207c4)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_5853
-                                                                    link_fields_cached_d_redeemer_1_5775]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_5853
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    link_fields_cached_d_redeemer_1_5775]]]]
+                                                                    [factor_5854
+                                                                    link_fields_cached_d_redeemer_1_5775]
                                                                     (delay
                                                                     (error))
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    (con bytestring #677a74d964e4a84ffa5025a8b5537b5c4a37ad6d146e854783ac734684a207c4)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_5853
-                                                                    link_fields_cached_d_redeemer_1_5775]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_5853
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    link_fields_cached_d_redeemer_1_5775]]]]
+                                                                    [factor_5854
+                                                                    link_fields_cached_d_redeemer_1_5775]
                                                                     (delay
                                                                     (error))
                                                                     (delay
@@ -363,16 +348,8 @@
                                                                     (builtin ifThenElse))
                                                                     (force
                                                                     (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    (con bytestring #677a74d964e4a84ffa5025a8b5537b5c4a37ad6d146e854783ac734684a207c4)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_5853
-                                                                    link_fields_cached_d_redeemer_1_5775]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_5853
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    link_fields_cached_d_redeemer_1_5775]]]]
+                                                                    [factor_5854
+                                                                    link_fields_cached_d_redeemer_1_5775]
                                                                     (delay
                                                                     (con bool True))
                                                                     (delay
@@ -458,14 +435,22 @@
                                                                     D_TRANSACTION_5685]])))))))
                                                                     pv11_list_h_5847])
                                                                     pv11_list_t_5848])))
-                                                                 (delay
-                                                                   (error)))))
-                                                            pv11_list_h_5849])
-                                                         pv11_list_t_5850])))
-                                                 (delay (error)))))
-                                            pv11_list_h_5851])
-                                         pv11_list_t_5852])))
-                                 (delay (error)))))
-                            pv11_pair_b_5802])))))))
-             [(builtin unConstrData) ctx_0]])))))
+                                                                    (delay
+                                                                    (error)))))
+                                                               pv11_list_h_5849])
+                                                            pv11_list_t_5850])))
+                                                    (delay (error)))))
+                                               pv11_list_h_5851])
+                                            pv11_list_t_5852])))
+                                    (delay (error)))))
+                               pv11_pair_b_5802])))))))
+                [(builtin unConstrData) ctx_0]])))))
+     (lam link_fields_cached_d_redeemer_1_5855
+       [(builtin verifyEd25519Signature)
+         (con bytestring #677a74d964e4a84ffa5025a8b5537b5c4a37ad6d146e854783ac734684a207c4)
+         [(builtin unBData)
+           [f_headList_5853 link_fields_cached_d_redeemer_1_5855]]
+         [(builtin unBData)
+           [f_headList_5853
+             [(force (builtin tailList)) link_fields_cached_d_redeemer_1_5855]]]])])
   (force (builtin headList))])

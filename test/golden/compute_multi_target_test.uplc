@@ -1,52 +1,55 @@
 (program 1.1.0
-(lam ctx_0
-  (force
-    (case
-      [(builtin equalsInteger)
-        [(force (builtin chooseData))
-          ctx_0
-          (lam choose_data_case_5106 (con integer 0))
-          (lam choose_data_case_5105 (con integer 1))
-          (lam choose_data_case_5104 (con integer 2))
-          (lam choose_data_case_5103 (con integer 3))
-          (lam choose_data_case_5102 (con integer 4))
-          (lam choose_data_case_5101 (con integer 5))]
-        (con integer 0)]
-      (delay (error))
-      (delay
-        [(lam v3_ctx_pair_5109
-           (case
-             v3_ctx_pair_5109
-             (lam pv11_pair_a_5224
-               (lam pv11_pair_b_5225
-                 (force
-                   (case
-                     [(builtin equalsInteger) pv11_pair_a_5224 (con integer 0)]
-                     (delay (error))
-                     (delay
-                       [(lam v3_ctx_fields_5112
-                          (force
-                            (case
-                              v3_ctx_fields_5112
-                              (lam pv11_list_h_5274
-                                (lam pv11_list_t_5275
-                                  (delay
-                                    [(lam v3_shape_tail_147_5114
-                                       [(lam D_TRANSACTION_5115
-                                          (force
-                                            (case
-                                              v3_shape_tail_147_5114
-                                              (lam pv11_list_h_5272
-                                                (lam pv11_list_t_5273
-                                                  (delay
-                                                    [(lam v3_shape_tail_149_5117
-                                                       [(lam D_REDEEMER_5118
-                                                          (force
-                                                            (case
-                                                              v3_shape_tail_149_5117
-                                                              (lam pv11_list_h_5270
-                                                                (lam pv11_list_t_5271
-                                                                  (delay
+[(lam factor_5276
+   (lam ctx_0
+     (force
+       (case
+         [(builtin equalsInteger)
+           [(force (builtin chooseData))
+             ctx_0
+             (lam choose_data_case_5106 (con integer 0))
+             (lam choose_data_case_5105 (con integer 1))
+             (lam choose_data_case_5104 (con integer 2))
+             (lam choose_data_case_5103 (con integer 3))
+             (lam choose_data_case_5102 (con integer 4))
+             (lam choose_data_case_5101 (con integer 5))]
+           (con integer 0)]
+         (delay (error))
+         (delay
+           [(lam v3_ctx_pair_5109
+              (case
+                v3_ctx_pair_5109
+                (lam pv11_pair_a_5224
+                  (lam pv11_pair_b_5225
+                    (force
+                      (case
+                        [(builtin equalsInteger)
+                          pv11_pair_a_5224
+                          (con integer 0)]
+                        (delay (error))
+                        (delay
+                          [(lam v3_ctx_fields_5112
+                             (force
+                               (case
+                                 v3_ctx_fields_5112
+                                 (lam pv11_list_h_5274
+                                   (lam pv11_list_t_5275
+                                     (delay
+                                       [(lam v3_shape_tail_147_5114
+                                          [(lam D_TRANSACTION_5115
+                                             (force
+                                               (case
+                                                 v3_shape_tail_147_5114
+                                                 (lam pv11_list_h_5272
+                                                   (lam pv11_list_t_5273
+                                                     (delay
+                                                       [(lam v3_shape_tail_149_5117
+                                                          [(lam D_REDEEMER_5118
+                                                             (force
+                                                               (case
+                                                                 v3_shape_tail_149_5117
+                                                                 (lam pv11_list_h_5270
+                                                                   (lam pv11_list_t_5271
+                                                                    (delay
                                                                     [(lam v3_shape_tail_151_5120
                                                                     [(lam SCRIPT_INFO_5121
                                                                     (force
@@ -327,34 +330,22 @@
                                                                     [(lam link_fields_cached_d_datum_5_5205
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    (con integer 42)
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    link_fields_cached_d_datum_5_5205]]]
+                                                                    [factor_5276
+                                                                    link_fields_cached_d_datum_5_5205]
                                                                     (delay
                                                                     (error))
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    (con integer 42)
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    link_fields_cached_d_datum_5_5205]]]
+                                                                    [factor_5276
+                                                                    link_fields_cached_d_datum_5_5205]
                                                                     (delay
                                                                     (error))
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    (con integer 42)
-                                                                    [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    link_fields_cached_d_datum_5_5205]]]
+                                                                    [factor_5276
+                                                                    link_fields_cached_d_datum_5_5205]
                                                                     (delay
                                                                     (error))
                                                                     (delay
@@ -436,14 +427,20 @@
                                                                     D_TRANSACTION_5115]])))))))
                                                                     pv11_list_h_5270])
                                                                     pv11_list_t_5271])))
-                                                              (delay (error)))))
-                                                         [(force
-                                                            (builtin headList))
-                                                           v3_shape_tail_147_5114]])
-                                                      pv11_list_t_5273])))
-                                              (delay (error)))))
-                                         pv11_list_h_5274])
-                                      pv11_list_t_5275])))
-                              (delay (error)))))
-                         pv11_pair_b_5225])))))))
-          [(builtin unConstrData) ctx_0]])))))
+                                                                 (delay
+                                                                   (error)))))
+                                                            [(force
+                                                               (builtin headList))
+                                                              v3_shape_tail_147_5114]])
+                                                         pv11_list_t_5273])))
+                                                 (delay (error)))))
+                                            pv11_list_h_5274])
+                                         pv11_list_t_5275])))
+                                 (delay (error)))))
+                            pv11_pair_b_5225])))))))
+             [(builtin unConstrData) ctx_0]])))))
+  (lam link_fields_cached_d_datum_5_5277
+    [(builtin equalsInteger)
+      (con integer 42)
+      [(builtin unIData)
+        [(force (builtin headList)) link_fields_cached_d_datum_5_5277]]])])

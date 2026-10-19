@@ -3,50 +3,51 @@
    [(lam f_tailList_22092
       [(lam f_nullList_22093
          [(lam f_sndPair_22094
-            [(lam Z_22017
-               (lam ctx_0
-                 (force
-                   (case
-                     [(builtin equalsInteger)
-                       [(force (builtin chooseData))
-                         ctx_0
-                         (lam choose_data_case_21731 (con integer 0))
-                         (lam choose_data_case_21730 (con integer 1))
-                         (lam choose_data_case_21729 (con integer 2))
-                         (lam choose_data_case_21728 (con integer 3))
-                         (lam choose_data_case_21727 (con integer 4))
-                         (lam choose_data_case_21726 (con integer 5))]
-                       (con integer 0)]
-                     (delay (error))
-                     (delay
-                       [(lam v3_ctx_pair_21734
-                          (case
-                            v3_ctx_pair_21734
-                            (lam pv11_pair_a_22039
-                              (lam pv11_pair_b_22040
-                                (force
-                                  (case
-                                    [(builtin equalsInteger)
-                                      pv11_pair_a_22039
-                                      (con integer 0)]
-                                    (delay (error))
-                                    (delay
-                                      [(lam v3_ctx_fields_21737
-                                         (force
-                                           (case
-                                             v3_ctx_fields_21737
-                                             (lam pv11_list_h_22089
-                                               (lam pv11_list_t_22090
-                                                 (delay
-                                                   [(lam v3_shape_tail_430_21739
-                                                      [(lam TREASURY_TRANSACTION_21740
-                                                         (force
-                                                           (case
-                                                             v3_shape_tail_430_21739
-                                                             (lam pv11_list_h_22087
-                                                               (lam pv11_list_t_22088
-                                                                 (delay
-                                                                   [(lam v3_shape_tail_432_21742
+            [(lam factor_22095
+               [(lam Z_22017
+                  (lam ctx_0
+                    (force
+                      (case
+                        [(builtin equalsInteger)
+                          [(force (builtin chooseData))
+                            ctx_0
+                            (lam choose_data_case_21731 (con integer 0))
+                            (lam choose_data_case_21730 (con integer 1))
+                            (lam choose_data_case_21729 (con integer 2))
+                            (lam choose_data_case_21728 (con integer 3))
+                            (lam choose_data_case_21727 (con integer 4))
+                            (lam choose_data_case_21726 (con integer 5))]
+                          (con integer 0)]
+                        (delay (error))
+                        (delay
+                          [(lam v3_ctx_pair_21734
+                             (case
+                               v3_ctx_pair_21734
+                               (lam pv11_pair_a_22039
+                                 (lam pv11_pair_b_22040
+                                   (force
+                                     (case
+                                       [(builtin equalsInteger)
+                                         pv11_pair_a_22039
+                                         (con integer 0)]
+                                       (delay (error))
+                                       (delay
+                                         [(lam v3_ctx_fields_21737
+                                            (force
+                                              (case
+                                                v3_ctx_fields_21737
+                                                (lam pv11_list_h_22089
+                                                  (lam pv11_list_t_22090
+                                                    (delay
+                                                      [(lam v3_shape_tail_430_21739
+                                                         [(lam TREASURY_TRANSACTION_21740
+                                                            (force
+                                                              (case
+                                                                v3_shape_tail_430_21739
+                                                                (lam pv11_list_h_22087
+                                                                  (lam pv11_list_t_22088
+                                                                    (delay
+                                                                    [(lam v3_shape_tail_432_21742
                                                                     [(lam TREASURY_REDEEMER_21743
                                                                     (force
                                                                     (case
@@ -362,8 +363,8 @@
                                                                     [(builtin equalsData)
                                                                     [f_headList_22091
                                                                     pv11_pair_b_22026]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #babababababababababababababababababababababababababababa)]]
+                                                                    [factor_22095
+                                                                    (con unit ())]]
                                                                     (delay
                                                                     [rid_self_4_21830
                                                                     [f_tailList_22092
@@ -608,8 +609,8 @@
                                                                     [(builtin equalsData)
                                                                     [f_headList_22091
                                                                     pv11_pair_b_22030]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #babababababababababababababababababababababababababababa)]]
+                                                                    [factor_22095
+                                                                    (con unit ())]]
                                                                     (delay
                                                                     [rid_self_88_21875
                                                                     [f_tailList_22092
@@ -737,17 +738,20 @@
                                                                     [f_headList_22091
                                                                     v3_shape_tail_430_21739]])
                                                                     pv11_list_t_22088])))
-                                                             (delay (error)))))
-                                                        pv11_list_h_22089])
-                                                     pv11_list_t_22090])))
-                                             (delay (error)))))
-                                        pv11_pair_b_22040])))))))
-                         [(builtin unConstrData) ctx_0]])))))
-              (lam f_22018
-                [(lam x_22019
-                   [f_22018 (lam v_22020 [x_22019 x_22019 v_22020])])
-                  (lam x_22021
-                    [f_22018 (lam v_22022 [x_22021 x_22021 v_22022])])])])
+                                                                (delay (error)))))
+                                                           pv11_list_h_22089])
+                                                        pv11_list_t_22090])))
+                                                (delay (error)))))
+                                           pv11_pair_b_22040])))))))
+                            [(builtin unConstrData) ctx_0]])))))
+                 (lam f_22018
+                   [(lam x_22019
+                      [f_22018 (lam v_22020 [x_22019 x_22019 v_22020])])
+                     (lam x_22021
+                       [f_22018 (lam v_22022 [x_22021 x_22021 v_22022])])])])
+              (lam factor_arg_22096
+                [(builtin bData)
+                  (con bytestring #babababababababababababababababababababababababababababa)])])
            (force (force (builtin sndPair)))])
         (force (builtin nullList))])
      (force (builtin tailList))])

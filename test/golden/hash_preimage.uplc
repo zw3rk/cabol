@@ -3,50 +3,52 @@
    [(lam f_tailList_17329
       [(lam f_dropList_17330
          [(lam f_sndPair_17331
-            [(lam Z_17260
-               (lam ctx_0
-                 (force
-                   (case
-                     [(builtin equalsInteger)
-                       [(force (builtin chooseData))
-                         ctx_0
-                         (lam choose_data_case_17030 (con integer 0))
-                         (lam choose_data_case_17029 (con integer 1))
-                         (lam choose_data_case_17028 (con integer 2))
-                         (lam choose_data_case_17027 (con integer 3))
-                         (lam choose_data_case_17026 (con integer 4))
-                         (lam choose_data_case_17025 (con integer 5))]
-                       (con integer 0)]
-                     (delay (error))
-                     (delay
-                       [(lam v3_ctx_pair_17033
-                          (case
-                            v3_ctx_pair_17033
-                            (lam pv11_pair_a_17274
-                              (lam pv11_pair_b_17275
-                                (force
-                                  (case
-                                    [(builtin equalsInteger)
-                                      pv11_pair_a_17274
-                                      (con integer 0)]
-                                    (delay (error))
-                                    (delay
-                                      [(lam v3_ctx_fields_17036
-                                         (force
-                                           (case
-                                             v3_ctx_fields_17036
-                                             (lam pv11_list_h_17326
-                                               (lam pv11_list_t_17327
-                                                 (delay
-                                                   [(lam v3_shape_tail_263_17038
-                                                      [(lam SCRIPT_TRANSACTION_17039
-                                                         (force
-                                                           (case
-                                                             v3_shape_tail_263_17038
-                                                             (lam pv11_list_h_17324
-                                                               (lam pv11_list_t_17325
-                                                                 (delay
-                                                                   [(lam v3_shape_tail_265_17041
+            [(lam factor_17334
+               [(lam factor_17332
+                  [(lam Z_17260
+                     (lam ctx_0
+                       (force
+                         (case
+                           [(builtin equalsInteger)
+                             [(force (builtin chooseData))
+                               ctx_0
+                               (lam choose_data_case_17030 (con integer 0))
+                               (lam choose_data_case_17029 (con integer 1))
+                               (lam choose_data_case_17028 (con integer 2))
+                               (lam choose_data_case_17027 (con integer 3))
+                               (lam choose_data_case_17026 (con integer 4))
+                               (lam choose_data_case_17025 (con integer 5))]
+                             (con integer 0)]
+                           (delay (error))
+                           (delay
+                             [(lam v3_ctx_pair_17033
+                                (case
+                                  v3_ctx_pair_17033
+                                  (lam pv11_pair_a_17274
+                                    (lam pv11_pair_b_17275
+                                      (force
+                                        (case
+                                          [(builtin equalsInteger)
+                                            pv11_pair_a_17274
+                                            (con integer 0)]
+                                          (delay (error))
+                                          (delay
+                                            [(lam v3_ctx_fields_17036
+                                               (force
+                                                 (case
+                                                   v3_ctx_fields_17036
+                                                   (lam pv11_list_h_17326
+                                                     (lam pv11_list_t_17327
+                                                       (delay
+                                                         [(lam v3_shape_tail_263_17038
+                                                            [(lam SCRIPT_TRANSACTION_17039
+                                                               (force
+                                                                 (case
+                                                                   v3_shape_tail_263_17038
+                                                                   (lam pv11_list_h_17324
+                                                                    (lam pv11_list_t_17325
+                                                                    (delay
+                                                                    [(lam v3_shape_tail_265_17041
                                                                     [(lam HTLC_REDEEMER_17042
                                                                     (force
                                                                     (case
@@ -422,40 +424,13 @@
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    [Z_17260
-                                                                    (lam contains_rec_17184
-                                                                    (lam elem_17185
-                                                                    (lam lst_17186
-                                                                    (force
-                                                                    (case
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lst_17186]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_17185
-                                                                    [f_headList_17328
-                                                                    lst_17186]]
-                                                                    (delay
-                                                                    [contains_rec_17184
-                                                                    elem_17185
-                                                                    [f_tailList_17329
-                                                                    lst_17186]])
-                                                                    (delay
-                                                                    (con bool True)))))
-                                                                    (delay
-                                                                    (con bool False)))))))
+                                                                    [factor_17332
+                                                                    Z_17260
                                                                     [f_headList_17328
                                                                     [f_tailList_17329
                                                                     link_fields_cached_htlc_datum_1_17129]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_17328
-                                                                    [f_tailList_17329
-                                                                    [f_dropList_17330
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_17058]]]]]
+                                                                    [factor_17334
+                                                                    v3_txinfo_fields_17058]]
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
@@ -477,40 +452,13 @@
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    [Z_17260
-                                                                    (lam contains_rec_17213
-                                                                    (lam elem_17214
-                                                                    (lam lst_17215
-                                                                    (force
-                                                                    (case
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lst_17215]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_17214
-                                                                    [f_headList_17328
-                                                                    lst_17215]]
-                                                                    (delay
-                                                                    [contains_rec_17213
-                                                                    elem_17214
-                                                                    [f_tailList_17329
-                                                                    lst_17215]])
-                                                                    (delay
-                                                                    (con bool True)))))
-                                                                    (delay
-                                                                    (con bool False)))))))
+                                                                    [factor_17332
+                                                                    Z_17260
                                                                     [f_headList_17328
                                                                     [f_tailList_17329
                                                                     link_fields_cached_htlc_datum_1_17129]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_17328
-                                                                    [f_tailList_17329
-                                                                    [f_dropList_17330
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_17058]]]]]
+                                                                    [factor_17334
+                                                                    v3_txinfo_fields_17058]]
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
@@ -561,39 +509,12 @@
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    [Z_17260
-                                                                    (lam contains_rec_17242
-                                                                    (lam elem_17243
-                                                                    (lam lst_17244
-                                                                    (force
-                                                                    (case
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lst_17244]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_17243
-                                                                    [f_headList_17328
-                                                                    lst_17244]]
-                                                                    (delay
-                                                                    [contains_rec_17242
-                                                                    elem_17243
-                                                                    [f_tailList_17329
-                                                                    lst_17244]])
-                                                                    (delay
-                                                                    (con bool True)))))
-                                                                    (delay
-                                                                    (con bool False)))))))
+                                                                    [factor_17332
+                                                                    Z_17260
                                                                     [f_headList_17328
                                                                     link_fields_cached_htlc_datum_101_17229]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_17328
-                                                                    [f_tailList_17329
-                                                                    [f_dropList_17330
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_17058]]]]]
+                                                                    [factor_17334
+                                                                    v3_txinfo_fields_17058]]
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
@@ -682,17 +603,43 @@
                                                                     (error)))))
                                                                     pv11_list_h_17324])
                                                                     pv11_list_t_17325])))
-                                                             (delay (error)))))
-                                                        pv11_list_h_17326])
-                                                     pv11_list_t_17327])))
-                                             (delay (error)))))
-                                        pv11_pair_b_17275])))))))
-                         [(builtin unConstrData) ctx_0]])))))
-              (lam f_17261
-                [(lam x_17262
-                   [f_17261 (lam v_17263 [x_17262 x_17262 v_17263])])
-                  (lam x_17264
-                    [f_17261 (lam v_17265 [x_17264 x_17264 v_17265])])])])
+                                                                   (delay
+                                                                    (error)))))
+                                                              pv11_list_h_17326])
+                                                           pv11_list_t_17327])))
+                                                   (delay (error)))))
+                                              pv11_pair_b_17275])))))))
+                               [(builtin unConstrData) ctx_0]])))))
+                    (lam f_17261
+                      [(lam x_17262
+                         [f_17261 (lam v_17263 [x_17262 x_17262 v_17263])])
+                        (lam x_17264
+                          [f_17261 (lam v_17265 [x_17264 x_17264 v_17265])])])])
+                 (lam Z_17333
+                   [Z_17333
+                     (lam contains_rec_17184
+                       (lam elem_17185
+                         (lam lst_17186
+                           (force
+                             (case
+                               [(force (builtin nullList)) lst_17186]
+                               (delay
+                                 (force
+                                   (case
+                                     [(builtin equalsData)
+                                       elem_17185
+                                       [f_headList_17328 lst_17186]]
+                                     (delay
+                                       [contains_rec_17184
+                                         elem_17185
+                                         [f_tailList_17329 lst_17186]])
+                                     (delay (con bool True)))))
+                               (delay (con bool False)))))))])])
+              (lam v3_txinfo_fields_17335
+                [(builtin unListData)
+                  [f_headList_17328
+                    [f_tailList_17329
+                      [f_dropList_17330 (con integer 7) v3_txinfo_fields_17335]]]])])
            (force (force (builtin sndPair)))])
         (force (builtin dropList))])
      (force (builtin tailList))])

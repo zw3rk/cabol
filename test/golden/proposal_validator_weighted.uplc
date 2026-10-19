@@ -8,47 +8,59 @@
                   [(lam f_chooseData_232578
                      [(lam f_fstPair_232579
                         [(lam f_sndPair_232580
-                           [(lam cse_0_232571
-                              [(lam Z_232483
-                                 (lam ctx_0
-                                   (force
-                                     (case
-                                       [(builtin equalsInteger)
-                                         [f_chooseData_232578
-                                           ctx_0
-                                           (lam choose_data_case_230641
-                                             (con integer 0))
-                                           (lam choose_data_case_230640
-                                             (con integer 1))
-                                           (lam choose_data_case_230639
-                                             (con integer 2))
-                                           (lam choose_data_case_230638
-                                             (con integer 3))
-                                           (lam choose_data_case_230637
-                                             (con integer 4))
-                                           (lam choose_data_case_230636
-                                             (con integer 5))]
-                                         (con integer 0)]
-                                       (delay (error))
-                                       (delay
-                                         [(lam selected_script_cred_1_230634
-                                            [(lam v3_ctx_pair_230644
-                                               (case
-                                                 v3_ctx_pair_230644
-                                                 (lam pv11_pair_a_232507
-                                                   (lam pv11_pair_b_232508
-                                                     (force
-                                                       (case
-                                                         [(builtin equalsInteger)
-                                                           pv11_pair_a_232507
-                                                           (con integer 0)]
-                                                         (delay (error))
-                                                         (delay
-                                                           [(lam v3_ctx_fields_230647
-                                                              (force
-                                                                (case
-                                                                  v3_ctx_fields_230647
-                                                                  (lam pv11_list_h_232569
+                           [(lam factor_232617
+                              [(lam factor_232615
+                                 [(lam factor_232613
+                                    [(lam factor_232611
+                                       [(lam factor_232609
+                                          [(lam factor_232603
+                                             [(lam factor_232599
+                                                [(lam factor_232595
+                                                   [(lam factor_232591
+                                                      [(lam factor_232581
+                                                         [(lam cse_0_232571
+                                                            [(lam Z_232483
+                                                               (lam ctx_0
+                                                                 (force
+                                                                   (case
+                                                                    [(builtin equalsInteger)
+                                                                    [f_chooseData_232578
+                                                                    ctx_0
+                                                                    (lam choose_data_case_230641
+                                                                    (con integer 0))
+                                                                    (lam choose_data_case_230640
+                                                                    (con integer 1))
+                                                                    (lam choose_data_case_230639
+                                                                    (con integer 2))
+                                                                    (lam choose_data_case_230638
+                                                                    (con integer 3))
+                                                                    (lam choose_data_case_230637
+                                                                    (con integer 4))
+                                                                    (lam choose_data_case_230636
+                                                                    (con integer 5))]
+                                                                    (con integer 0)]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [(lam selected_script_cred_1_230634
+                                                                    [(lam v3_ctx_pair_230644
+                                                                    (case
+                                                                    v3_ctx_pair_230644
+                                                                    (lam pv11_pair_a_232507
+                                                                    (lam pv11_pair_b_232508
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    pv11_pair_a_232507
+                                                                    (con integer 0)]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [(lam v3_ctx_fields_230647
+                                                                    (force
+                                                                    (case
+                                                                    v3_ctx_fields_230647
+                                                                    (lam pv11_list_h_232569
                                                                     (lam pv11_list_t_232570
                                                                     (delay
                                                                     [(lam v3_shape_tail_1572_230649
@@ -345,42 +357,26 @@
                                                                     [(lam WS_NEW_AGAINST_uw_1436_230751
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_230653]]]]
+                                                                    [factor_232617
+                                                                    PROP_REDEEMER_230653
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_230653]]]]
+                                                                    [factor_232617
+                                                                    PROP_REDEEMER_230653
                                                                     (con integer 1)]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_230653]]]]
+                                                                    [factor_232617
+                                                                    PROP_REDEEMER_230653
                                                                     (con integer 2)]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_230653]]]]
+                                                                    [factor_232617
+                                                                    PROP_REDEEMER_230653
                                                                     (con integer 3)]
                                                                     (delay
                                                                     (error))
@@ -389,14 +385,8 @@
                                                                     [f_ifThenElse_232572
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_DATUM_230736]]]]]]
+                                                                    [factor_232613
+                                                                    PROP_DATUM_230736
                                                                     (con integer 1)]
                                                                     (delay
                                                                     (con bool True))
@@ -469,90 +459,10 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam voa_cached_toflds_1238_230807
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_1238_230807]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_1238_230807]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_1168_230754]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_1168_230754]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 4)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])))))))
+                                                                    [factor_232599
+                                                                    link_fields_cached_prop_datum_1168_230754
+                                                                    pv11_list_t_232562
+                                                                    selected_script_cred_1_230634])))))))
                                                                     (delay
                                                                     (force
                                                                     (case
@@ -567,90 +477,10 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam voa_cached_toflds_1238_230900
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_1238_230900]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_1238_230900]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_1168_230754]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_1168_230754]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 4)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_1168_230754]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])))))))
+                                                                    [factor_232599
+                                                                    link_fields_cached_prop_datum_1168_230754
+                                                                    pv11_list_t_232562
+                                                                    selected_script_cred_1_230634])))))))
                                                                     pv11_pair_a_232489])))))))
                                                                     [(builtin unConstrData)
                                                                     time_lb_cl_data_230774]])
@@ -665,16 +495,8 @@
                                                                     [(builtin unConstrData)
                                                                     [f_headList_232574
                                                                     time_lb_fields_230767]]]]]])
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_230669]]]]]]]]])
+                                                                    [factor_232615
+                                                                    v3_txinfo_fields_230669]])
                                                                     [f_sndPair_232580
                                                                     [(builtin unConstrData)
                                                                     PROP_DATUM_230736]]])])))))
@@ -683,14 +505,8 @@
                                                                     [f_ifThenElse_232572
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_DATUM_230736]]]]]]
+                                                                    [factor_232613
+                                                                    PROP_DATUM_230736
                                                                     (con integer 1)]
                                                                     (delay
                                                                     (con bool True))
@@ -763,276 +579,12 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam time_ub_fields_231042
-                                                                    [(lam time_range_end_231047
-                                                                    [(lam time_ub_cl_data_231049
-                                                                    (force
-                                                                    [f_ifThenElse_232572
-                                                                    [f_chooseData_232578
-                                                                    time_ub_cl_data_231049
-                                                                    (lam choose_data_case_231055
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_231054
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_231053
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_231052
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_231051
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_231050
-                                                                    (con bool False))]
-                                                                    (delay
-                                                                    [(lam time_ub_cl_pair_231057
-                                                                    (case
-                                                                    time_ub_cl_pair_231057
-                                                                    (lam pv11_pair_a_232491
-                                                                    (lam pv11_pair_b_232492
-                                                                    (force
-                                                                    (case
-                                                                    pv11_pair_b_232492
-                                                                    (lam pv11_list_h_232511
-                                                                    (lam pv11_list_t_232512
-                                                                    (delay
-                                                                    (error))))
-                                                                    (delay
-                                                                    [(lam time_ub_cl_tag_231058
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    time_ub_cl_tag_231058
-                                                                    (con integer 1)]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    time_ub_cl_tag_231058
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin subtractInteger)
-                                                                    time_range_end_231047
-                                                                    (con integer 1)]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_855_230984]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_989_231082
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_989_231082]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_989_231082]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_855_230984]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_855_230984]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 2)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])))))))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    time_range_end_231047
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_855_230984]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_989_231175
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_989_231175]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_989_231175]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_855_230984]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_855_230984]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 2)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])))))))
-                                                                    pv11_pair_a_232491])))))))
-                                                                    [(builtin unConstrData)
-                                                                    time_ub_cl_data_231049]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    time_ub_fields_231042]]])
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    time_ub_fields_231042]]]]]])
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_230669]]]]]]]]]])))))))
+                                                                    [factor_232603
+                                                                    factor_232591
+                                                                    link_fields_cached_prop_datum_855_230984
+                                                                    pv11_list_t_232562
+                                                                    selected_script_cred_1_230634
+                                                                    v3_txinfo_fields_230669])))))))
                                                                     (delay
                                                                     (force
                                                                     (case
@@ -1047,276 +599,12 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam time_ub_fields_231273
-                                                                    [(lam time_range_end_231278
-                                                                    [(lam time_ub_cl_data_231280
-                                                                    (force
-                                                                    [f_ifThenElse_232572
-                                                                    [f_chooseData_232578
-                                                                    time_ub_cl_data_231280
-                                                                    (lam choose_data_case_231286
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_231285
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_231284
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_231283
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_231282
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_231281
-                                                                    (con bool False))]
-                                                                    (delay
-                                                                    [(lam time_ub_cl_pair_231288
-                                                                    (case
-                                                                    time_ub_cl_pair_231288
-                                                                    (lam pv11_pair_a_232493
-                                                                    (lam pv11_pair_b_232494
-                                                                    (force
-                                                                    (case
-                                                                    pv11_pair_b_232494
-                                                                    (lam pv11_list_h_232513
-                                                                    (lam pv11_list_t_232514
-                                                                    (delay
-                                                                    (error))))
-                                                                    (delay
-                                                                    [(lam time_ub_cl_tag_231289
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    time_ub_cl_tag_231289
-                                                                    (con integer 1)]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    time_ub_cl_tag_231289
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin subtractInteger)
-                                                                    time_range_end_231278
-                                                                    (con integer 1)]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_855_230984]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_989_231313
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_989_231313]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_989_231313]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_855_230984]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_855_230984]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 2)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])))))))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    time_range_end_231278
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_855_230984]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_989_231406
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_989_231406]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_989_231406]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_855_230984]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_855_230984]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 2)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_855_230984]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])))))))
-                                                                    pv11_pair_a_232493])))))))
-                                                                    [(builtin unConstrData)
-                                                                    time_ub_cl_data_231280]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    time_ub_fields_231273]]])
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    time_ub_fields_231273]]]]]])
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_230669]]]]]]]]]])))))))
+                                                                    [factor_232603
+                                                                    factor_232591
+                                                                    link_fields_cached_prop_datum_855_230984
+                                                                    pv11_list_t_232562
+                                                                    selected_script_cred_1_230634
+                                                                    v3_txinfo_fields_230669])))))))
                                                                     pv11_pair_a_232495])))))))
                                                                     [(builtin unConstrData)
                                                                     time_lb_cl_data_231004]])
@@ -1331,16 +619,8 @@
                                                                     [(builtin unConstrData)
                                                                     [f_headList_232574
                                                                     time_lb_fields_230997]]]]]])
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_230669]]]]]]]]])
+                                                                    [factor_232615
+                                                                    v3_txinfo_fields_230669]])
                                                                     [f_sndPair_232580
                                                                     [(builtin unConstrData)
                                                                     PROP_DATUM_230736]]])])))))
@@ -1349,14 +629,8 @@
                                                                     [f_ifThenElse_232572
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_DATUM_230736]]]]]]
+                                                                    [factor_232613
+                                                                    PROP_DATUM_230736
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (con bool True))
@@ -1429,191 +703,10 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_411_231490]]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_411_231490]]]]]
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_676_231541
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_676_231541]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_676_231541]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_411_231490]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_411_231490]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 3)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_503_231623
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_503_231623]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_503_231623]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_411_231490]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_411_231490]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 1)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]]))))))))))
+                                                                    [factor_232595
+                                                                    link_fields_cached_prop_datum_411_231490
+                                                                    pv11_list_t_232562
+                                                                    selected_script_cred_1_230634])))))))
                                                                     (delay
                                                                     (force
                                                                     (case
@@ -1628,191 +721,10 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_411_231490]]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_411_231490]]]]]
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_676_231728
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_676_231728]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_676_231728]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_411_231490]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_411_231490]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 3)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_503_231810
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_503_231810]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_503_231810]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_411_231490]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_411_231490]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    (con integer 1)]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_411_231490]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]]))))))))))
+                                                                    [factor_232595
+                                                                    link_fields_cached_prop_datum_411_231490
+                                                                    pv11_list_t_232562
+                                                                    selected_script_cred_1_230634])))))))
                                                                     pv11_pair_a_232497])))))))
                                                                     [(builtin unConstrData)
                                                                     time_lb_cl_data_231510]])
@@ -1827,16 +739,8 @@
                                                                     [(builtin unConstrData)
                                                                     [f_headList_232574
                                                                     time_lb_fields_231503]]]]]])
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_230669]]]]]]]]])
+                                                                    [factor_232615
+                                                                    v3_txinfo_fields_230669]])
                                                                     [f_sndPair_232580
                                                                     [(builtin unConstrData)
                                                                     PROP_DATUM_230736]]])])))))
@@ -1845,14 +749,8 @@
                                                                     [f_ifThenElse_232572
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_DATUM_230736]]]]]]
+                                                                    [factor_232613
+                                                                    PROP_DATUM_230736
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (con bool True))
@@ -1925,344 +823,16 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam link_fields_cached_prop_redeemer_75_231955
-                                                                    (force
-                                                                    [f_ifThenElse_232572
-                                                                    [Z_232483
-                                                                    (lam contains_rec_231970
-                                                                    (lam elem_231971
-                                                                    (lam lst_231972
-                                                                    (force
-                                                                    (case
-                                                                    [f_nullList_232576
-                                                                    lst_231972]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_231971
-                                                                    [f_headList_232574
-                                                                    lst_231972]]
-                                                                    (delay
-                                                                    [contains_rec_231970
-                                                                    elem_231971
-                                                                    [f_tailList_232575
-                                                                    lst_231972]])
-                                                                    (delay
-                                                                    (con bool True)))))
-                                                                    (delay
-                                                                    (con bool False)))))))
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_redeemer_75_231955]]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_230669]]]]]
-                                                                    (delay
-                                                                    [(lam WS_NFT_CONCAT_231986
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_232483
-                                                                    (lam lookup_self_167_231996
-                                                                    (lam lookup_lst_168_231997
-                                                                    (force
-                                                                    (case
-                                                                    [f_nullList_232576
-                                                                    lookup_lst_168_231997]
-                                                                    (delay
-                                                                    [(lam lookup_head_p_170_231999
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_232579
-                                                                    lookup_head_p_170_231999]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd)]]
-                                                                    (delay
-                                                                    [lookup_self_167_231996
-                                                                    [f_tailList_232575
-                                                                    lookup_lst_168_231997]])
-                                                                    (delay
-                                                                    [Z_232483
-                                                                    (lam lookup_self_152_232005
-                                                                    (lam lookup_lst_153_232006
-                                                                    (force
-                                                                    (case
-                                                                    [f_nullList_232576
-                                                                    lookup_lst_153_232006]
-                                                                    (delay
-                                                                    [(lam lookup_head_p_155_232008
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_232579
-                                                                    lookup_head_p_155_232008]
-                                                                    [(builtin bData)
-                                                                    [(builtin sha2_256)
-                                                                    WS_NFT_CONCAT_231986]]]
-                                                                    (delay
-                                                                    [lookup_self_152_232005
-                                                                    [f_tailList_232575
-                                                                    lookup_lst_153_232006]])
-                                                                    (delay
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_232580
-                                                                    lookup_head_p_155_232008]]))))
-                                                                    [f_headList_232574
-                                                                    lookup_lst_153_232006]])
-                                                                    (delay
-                                                                    (con integer 0))))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_232580
-                                                                    lookup_head_p_170_231999]]]))))
-                                                                    [f_headList_232574
-                                                                    lookup_lst_168_231997]])
-                                                                    (delay
-                                                                    (con integer 0))))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_230669]]]]]
-                                                                    (con integer 1)]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_STAKE_CACHE_uw_192_232032
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    (con integer 0)
-                                                                    WS_STAKE_CACHE_uw_192_232032]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    [f_ifThenElse_232572
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    (con bytestring #c853ad0f0cd2b619aea92ceec4fd56a24d6499d584ce79257e45cfd8139b60a7)
-                                                                    [(builtin sha2_256)
-                                                                    [(builtin appendByteString)
-                                                                    [(builtin appendByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_8_231908]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_redeemer_75_231955]]]]]
-                                                                    [(builtin integerToByteString)
-                                                                    (con bool True)
-                                                                    (con integer 8)
-                                                                    WS_STAKE_CACHE_uw_192_232032]]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_redeemer_75_231955]]]]]
-                                                                    (delay
-                                                                    (con bool True))
-                                                                    (delay
-                                                                    (con bool False))))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_redeemer_75_231955]]]
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_248_232055
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_248_232055]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_248_232055]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_8_231908]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_8_231908]]
-                                                                    [cse_0_232571
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    WS_NEW_FOR_uw_1424_230745]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    [(builtin addInteger)
+                                                                    [factor_232581
+                                                                    PROP_REDEEMER_230653
                                                                     WS_NEW_AGAINST_uw_1436_230751
-                                                                    WS_STAKE_CACHE_uw_192_232032]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_248_232129
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_248_232129]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_248_232129]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_8_231908]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_8_231908]]
-                                                                    [cse_0_232571
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    [(builtin addInteger)
                                                                     WS_NEW_FOR_uw_1424_230745
-                                                                    WS_STAKE_CACHE_uw_192_232032]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    WS_NEW_AGAINST_uw_1436_230751]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]]))))])))))
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_redeemer_75_231955]]]]]))))
-                                                                    [(builtin appendByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_8_231908]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_redeemer_75_231955]]]]]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_230653]]])))))))
+                                                                    Z_232483
+                                                                    cse_0_232571
+                                                                    link_fields_cached_prop_datum_8_231908
+                                                                    pv11_list_t_232562
+                                                                    selected_script_cred_1_230634
+                                                                    v3_txinfo_fields_230669])))))))
                                                                     (delay
                                                                     (force
                                                                     (case
@@ -2277,344 +847,16 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam link_fields_cached_prop_redeemer_75_232221
-                                                                    (force
-                                                                    [f_ifThenElse_232572
-                                                                    [Z_232483
-                                                                    (lam contains_rec_232236
-                                                                    (lam elem_232237
-                                                                    (lam lst_232238
-                                                                    (force
-                                                                    (case
-                                                                    [f_nullList_232576
-                                                                    lst_232238]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_232237
-                                                                    [f_headList_232574
-                                                                    lst_232238]]
-                                                                    (delay
-                                                                    [contains_rec_232236
-                                                                    elem_232237
-                                                                    [f_tailList_232575
-                                                                    lst_232238]])
-                                                                    (delay
-                                                                    (con bool True)))))
-                                                                    (delay
-                                                                    (con bool False)))))))
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_redeemer_75_232221]]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_230669]]]]]
-                                                                    (delay
-                                                                    [(lam WS_NFT_CONCAT_232252
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_232483
-                                                                    (lam lookup_self_167_232262
-                                                                    (lam lookup_lst_168_232263
-                                                                    (force
-                                                                    (case
-                                                                    [f_nullList_232576
-                                                                    lookup_lst_168_232263]
-                                                                    (delay
-                                                                    [(lam lookup_head_p_170_232265
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_232579
-                                                                    lookup_head_p_170_232265]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd)]]
-                                                                    (delay
-                                                                    [lookup_self_167_232262
-                                                                    [f_tailList_232575
-                                                                    lookup_lst_168_232263]])
-                                                                    (delay
-                                                                    [Z_232483
-                                                                    (lam lookup_self_152_232271
-                                                                    (lam lookup_lst_153_232272
-                                                                    (force
-                                                                    (case
-                                                                    [f_nullList_232576
-                                                                    lookup_lst_153_232272]
-                                                                    (delay
-                                                                    [(lam lookup_head_p_155_232274
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_232579
-                                                                    lookup_head_p_155_232274]
-                                                                    [(builtin bData)
-                                                                    [(builtin sha2_256)
-                                                                    WS_NFT_CONCAT_232252]]]
-                                                                    (delay
-                                                                    [lookup_self_152_232271
-                                                                    [f_tailList_232575
-                                                                    lookup_lst_153_232272]])
-                                                                    (delay
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_232580
-                                                                    lookup_head_p_155_232274]]))))
-                                                                    [f_headList_232574
-                                                                    lookup_lst_153_232272]])
-                                                                    (delay
-                                                                    (con integer 0))))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_232580
-                                                                    lookup_head_p_170_232265]]]))))
-                                                                    [f_headList_232574
-                                                                    lookup_lst_168_232263]])
-                                                                    (delay
-                                                                    (con integer 0))))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_230669]]]]]
-                                                                    (con integer 1)]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_STAKE_CACHE_uw_192_232298
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    (con integer 0)
-                                                                    WS_STAKE_CACHE_uw_192_232298]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    [f_ifThenElse_232572
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    (con bytestring #c853ad0f0cd2b619aea92ceec4fd56a24d6499d584ce79257e45cfd8139b60a7)
-                                                                    [(builtin sha2_256)
-                                                                    [(builtin appendByteString)
-                                                                    [(builtin appendByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_8_231908]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_redeemer_75_232221]]]]]
-                                                                    [(builtin integerToByteString)
-                                                                    (con bool True)
-                                                                    (con integer 8)
-                                                                    WS_STAKE_CACHE_uw_192_232298]]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 3)
-                                                                    link_fields_cached_prop_redeemer_75_232221]]]]]
-                                                                    (delay
-                                                                    (con bool True))
-                                                                    (delay
-                                                                    (con bool False))))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_redeemer_75_232221]]]
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_248_232321
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_248_232321]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_248_232321]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_8_231908]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_8_231908]]
-                                                                    [cse_0_232571
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    WS_NEW_FOR_uw_1424_230745]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    [(builtin addInteger)
+                                                                    [factor_232581
+                                                                    PROP_REDEEMER_230653
                                                                     WS_NEW_AGAINST_uw_1436_230751
-                                                                    WS_STAKE_CACHE_uw_192_232298]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]])
-                                                                    (delay
-                                                                    [(lam voa_cached_toflds_248_232395
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    voa_cached_toflds_248_232395]]]]
-                                                                    selected_script_cred_1_230634]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_232574
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    voa_cached_toflds_248_232395]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_8_231908]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_datum_8_231908]]
-                                                                    [cse_0_232571
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    [(builtin addInteger)
                                                                     WS_NEW_FOR_uw_1424_230745
-                                                                    WS_STAKE_CACHE_uw_192_232298]]
-                                                                    [f_mkCons_232573
-                                                                    [(builtin iData)
-                                                                    WS_NEW_AGAINST_uw_1436_230751]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 4)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 5)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 6)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [f_mkCons_232573
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 7)
-                                                                    link_fields_cached_prop_datum_8_231908]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]]]]]]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_232574
-                                                                    [(builtin unListData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    pv11_list_t_232562]]]]]]]))))])))))
-                                                                    [(builtin unIData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_dropList_232577
-                                                                    (con integer 2)
-                                                                    link_fields_cached_prop_redeemer_75_232221]]]]]))))
-                                                                    [(builtin appendByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    link_fields_cached_prop_datum_8_231908]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_232574
-                                                                    [f_tailList_232575
-                                                                    [f_tailList_232575
-                                                                    link_fields_cached_prop_redeemer_75_232221]]]]]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_sndPair_232580
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_230653]]])))))))
+                                                                    Z_232483
+                                                                    cse_0_232571
+                                                                    link_fields_cached_prop_datum_8_231908
+                                                                    pv11_list_t_232562
+                                                                    selected_script_cred_1_230634
+                                                                    v3_txinfo_fields_230669])))))))
                                                                     pv11_pair_a_232499])))))))
                                                                     [(builtin unConstrData)
                                                                     time_ub_cl_data_231929]])
@@ -2737,28 +979,830 @@
                                                                     (error)))))
                                                                     pv11_list_h_232569])
                                                                     pv11_list_t_232570])))
-                                                                  (delay
+                                                                    (delay
                                                                     (error)))))
-                                                             pv11_pair_b_232508])))))))
-                                              [(builtin unConstrData) ctx_0]])
-                                           [(builtin constrData)
-                                             (con integer 1)
+                                                                    pv11_pair_b_232508])))))))
+                                                                    [(builtin unConstrData)
+                                                                    ctx_0]])
+                                                                    [(builtin constrData)
+                                                                    (con integer 1)
+                                                                    [f_mkCons_232573
+                                                                    [(builtin bData)
+                                                                    (con bytestring #babababababababababababababababababababababababababababa)]
+                                                                    [(builtin mkNilData)
+                                                                    (con unit ())]]]])))))
+                                                              (lam f_232484
+                                                                [(lam x_232485
+                                                                   [f_232484
+                                                                    (lam v_232486
+                                                                    [x_232485
+                                                                    x_232485
+                                                                    v_232486])])
+                                                                  (lam x_232487
+                                                                    [f_232484
+                                                                    (lam v_232488
+                                                                    [x_232487
+                                                                    x_232487
+                                                                    v_232488])])])])
+                                                           [f_mkCons_232573
+                                                             [(builtin iData)
+                                                               (con integer 0)]]])
+                                                        (lam PROP_REDEEMER_232582
+                                                          (lam WS_NEW_AGAINST_uw_1436_232583
+                                                            (lam WS_NEW_FOR_uw_1424_232584
+                                                              (lam Z_232585
+                                                                (lam cse_0_232586
+                                                                  (lam link_fields_cached_prop_datum_8_232587
+                                                                    (lam pv11_list_t_232588
+                                                                    (lam selected_script_cred_1_232589
+                                                                    (lam v3_txinfo_fields_232590
+                                                                    [(lam link_fields_cached_prop_redeemer_75_231955
+                                                                    (force
+                                                                    [f_ifThenElse_232572
+                                                                    [Z_232585
+                                                                    (lam contains_rec_231970
+                                                                    (lam elem_231971
+                                                                    (lam lst_231972
+                                                                    (force
+                                                                    (case
+                                                                    [f_nullList_232576
+                                                                    lst_231972]
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    elem_231971
+                                                                    [f_headList_232574
+                                                                    lst_231972]]
+                                                                    (delay
+                                                                    [contains_rec_231970
+                                                                    elem_231971
+                                                                    [f_tailList_232575
+                                                                    lst_231972]])
+                                                                    (delay
+                                                                    (con bool True)))))
+                                                                    (delay
+                                                                    (con bool False)))))))
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_redeemer_75_231955]]]
+                                                                    [(builtin unListData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 7)
+                                                                    v3_txinfo_fields_232590]]]]]
+                                                                    (delay
+                                                                    [(lam WS_NFT_CONCAT_231986
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    [Z_232585
+                                                                    (lam lookup_self_167_231996
+                                                                    (lam lookup_lst_168_231997
+                                                                    (force
+                                                                    (case
+                                                                    [f_nullList_232576
+                                                                    lookup_lst_168_231997]
+                                                                    (delay
+                                                                    [(lam lookup_head_p_170_231999
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_232579
+                                                                    lookup_head_p_170_231999]
+                                                                    [(builtin bData)
+                                                                    (con bytestring #aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd)]]
+                                                                    (delay
+                                                                    [lookup_self_167_231996
+                                                                    [f_tailList_232575
+                                                                    lookup_lst_168_231997]])
+                                                                    (delay
+                                                                    [Z_232585
+                                                                    (lam lookup_self_152_232005
+                                                                    (lam lookup_lst_153_232006
+                                                                    (force
+                                                                    (case
+                                                                    [f_nullList_232576
+                                                                    lookup_lst_153_232006]
+                                                                    (delay
+                                                                    [(lam lookup_head_p_155_232008
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_232579
+                                                                    lookup_head_p_155_232008]
+                                                                    [(builtin bData)
+                                                                    [(builtin sha2_256)
+                                                                    WS_NFT_CONCAT_231986]]]
+                                                                    (delay
+                                                                    [lookup_self_152_232005
+                                                                    [f_tailList_232575
+                                                                    lookup_lst_153_232006]])
+                                                                    (delay
+                                                                    [(builtin unIData)
+                                                                    [f_sndPair_232580
+                                                                    lookup_head_p_155_232008]]))))
+                                                                    [f_headList_232574
+                                                                    lookup_lst_153_232006]])
+                                                                    (delay
+                                                                    (con integer 0))))))
+                                                                    [(builtin unMapData)
+                                                                    [f_sndPair_232580
+                                                                    lookup_head_p_170_231999]]]))))
+                                                                    [f_headList_232574
+                                                                    lookup_lst_168_231997]])
+                                                                    (delay
+                                                                    (con integer 0))))))
+                                                                    [(builtin unMapData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 3)
+                                                                    v3_txinfo_fields_232590]]]]]
+                                                                    (con integer 1)]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [(lam WS_STAKE_CACHE_uw_192_232032
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    (con integer 0)
+                                                                    WS_STAKE_CACHE_uw_192_232032]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (force
+                                                                    [f_ifThenElse_232572
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #c853ad0f0cd2b619aea92ceec4fd56a24d6499d584ce79257e45cfd8139b60a7)
+                                                                    [(builtin sha2_256)
+                                                                    [(builtin appendByteString)
+                                                                    [(builtin appendByteString)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_232574
+                                                                    link_fields_cached_prop_datum_8_232587]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_redeemer_75_231955]]]]]
+                                                                    [(builtin integerToByteString)
+                                                                    (con bool True)
+                                                                    (con integer 8)
+                                                                    WS_STAKE_CACHE_uw_192_232032]]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 3)
+                                                                    link_fields_cached_prop_redeemer_75_231955]]]]]
+                                                                    (delay
+                                                                    (con bool True))
+                                                                    (delay
+                                                                    (con bool False))))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    [(builtin unIData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_redeemer_75_231955]]]
+                                                                    (con integer 0)]
+                                                                    (delay
+                                                                    [(lam voa_cached_toflds_248_232055
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    voa_cached_toflds_248_232055]]]]
+                                                                    selected_script_cred_1_232589]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    voa_cached_toflds_248_232055]]]]]]
+                                                                    [(builtin constrData)
+                                                                    (con integer 0)
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    link_fields_cached_prop_datum_8_232587]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_datum_8_232587]]
+                                                                    [cse_0_232586
+                                                                    [f_mkCons_232573
+                                                                    [(builtin iData)
+                                                                    WS_NEW_FOR_uw_1424_232584]
+                                                                    [f_mkCons_232573
+                                                                    [(builtin iData)
+                                                                    [(builtin addInteger)
+                                                                    WS_NEW_AGAINST_uw_1436_232583
+                                                                    WS_STAKE_CACHE_uw_192_232032]]
+                                                                    [factor_232611
+                                                                    link_fields_cached_prop_datum_8_232587]]]]]]]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (con unit ()))))))))
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [(builtin unListData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    pv11_list_t_232588]]]]]]])
+                                                                    (delay
+                                                                    [(lam voa_cached_toflds_248_232129
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    voa_cached_toflds_248_232129]]]]
+                                                                    selected_script_cred_1_232589]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    voa_cached_toflds_248_232129]]]]]]
+                                                                    [(builtin constrData)
+                                                                    (con integer 0)
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    link_fields_cached_prop_datum_8_232587]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_datum_8_232587]]
+                                                                    [cse_0_232586
+                                                                    [f_mkCons_232573
+                                                                    [(builtin iData)
+                                                                    [(builtin addInteger)
+                                                                    WS_NEW_FOR_uw_1424_232584
+                                                                    WS_STAKE_CACHE_uw_192_232032]]
+                                                                    [f_mkCons_232573
+                                                                    [(builtin iData)
+                                                                    WS_NEW_AGAINST_uw_1436_232583]
+                                                                    [factor_232611
+                                                                    link_fields_cached_prop_datum_8_232587]]]]]]]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (con unit ()))))))))
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [(builtin unListData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    pv11_list_t_232588]]]]]]]))))])))))
+                                                                    [(builtin unIData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 2)
+                                                                    link_fields_cached_prop_redeemer_75_231955]]]]]))))
+                                                                    [(builtin appendByteString)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_232574
+                                                                    link_fields_cached_prop_datum_8_232587]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_redeemer_75_231955]]]]]])
+                                                                    (delay
+                                                                    (error))]))
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    PROP_REDEEMER_232582]]])))))))))])
+                                                     (lam link_fields_cached_prop_datum_855_232592
+                                                       (lam pv11_list_t_232593
+                                                         (lam selected_script_cred_1_232594
+                                                           [(lam voa_cached_toflds_989_231082
+                                                              (force
+                                                                (case
+                                                                  [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    voa_cached_toflds_989_231082]]]]
+                                                                    selected_script_cred_1_232594]
+                                                                  (delay
+                                                                    (error))
+                                                                  (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    voa_cached_toflds_989_231082]]]]]]
+                                                                    [(builtin constrData)
+                                                                    (con integer 0)
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    link_fields_cached_prop_datum_855_232592]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_datum_855_232592]]
+                                                                    [f_mkCons_232573
+                                                                    [(builtin iData)
+                                                                    (con integer 2)]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 2)
+                                                                    link_fields_cached_prop_datum_855_232592]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 3)
+                                                                    link_fields_cached_prop_datum_855_232592]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 4)
+                                                                    link_fields_cached_prop_datum_855_232592]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 5)
+                                                                    link_fields_cached_prop_datum_855_232592]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 6)
+                                                                    link_fields_cached_prop_datum_855_232592]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 7)
+                                                                    link_fields_cached_prop_datum_855_232592]]]
+                                                                    [(builtin mkNilData)
+                                                                    (con unit ())]]]]]]]]]]]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (con unit ()))))))))
+                                                             [f_sndPair_232580
+                                                               [(builtin unConstrData)
+                                                                 [f_headList_232574
+                                                                   [(builtin unListData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    pv11_list_t_232593]]]]]]])))])
+                                                  (lam link_fields_cached_prop_datum_411_232596
+                                                    (lam pv11_list_t_232597
+                                                      (lam selected_script_cred_1_232598
+                                                        (force
+                                                          (case
+                                                            [(builtin lessThanInteger)
+                                                              [(builtin unIData)
+                                                                [f_headList_232574
+                                                                  [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 3)
+                                                                    link_fields_cached_prop_datum_411_232596]]]]
+                                                              [(builtin unIData)
+                                                                [f_headList_232574
+                                                                  [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 2)
+                                                                    link_fields_cached_prop_datum_411_232596]]]]]
+                                                            (delay
+                                                              [(lam voa_cached_toflds_676_231541
+                                                                 (force
+                                                                   (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    voa_cached_toflds_676_231541]]]]
+                                                                    selected_script_cred_1_232598]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    voa_cached_toflds_676_231541]]]]]]
+                                                                    [(builtin constrData)
+                                                                    (con integer 0)
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    link_fields_cached_prop_datum_411_232596]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_datum_411_232596]]
+                                                                    [f_mkCons_232573
+                                                                    [(builtin iData)
+                                                                    (con integer 3)]
+                                                                    [factor_232609
+                                                                    link_fields_cached_prop_datum_411_232596]]]]]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (con unit ()))))))))
+                                                                [f_sndPair_232580
+                                                                  [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [(builtin unListData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    pv11_list_t_232597]]]]]]])
+                                                            (delay
+                                                              [(lam voa_cached_toflds_503_231623
+                                                                 (force
+                                                                   (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    voa_cached_toflds_503_231623]]]]
+                                                                    selected_script_cred_1_232598]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    voa_cached_toflds_503_231623]]]]]]
+                                                                    [(builtin constrData)
+                                                                    (con integer 0)
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    link_fields_cached_prop_datum_411_232596]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_datum_411_232596]]
+                                                                    [f_mkCons_232573
+                                                                    [(builtin iData)
+                                                                    (con integer 1)]
+                                                                    [factor_232609
+                                                                    link_fields_cached_prop_datum_411_232596]]]]]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (con unit ()))))))))
+                                                                [f_sndPair_232580
+                                                                  [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [(builtin unListData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    pv11_list_t_232597]]]]]]]))))))])
+                                               (lam link_fields_cached_prop_datum_1168_232600
+                                                 (lam pv11_list_t_232601
+                                                   (lam selected_script_cred_1_232602
+                                                     [(lam voa_cached_toflds_1238_230807
+                                                        (force
+                                                          (case
+                                                            [(builtin equalsData)
+                                                              [f_headList_232574
+                                                                [f_sndPair_232580
+                                                                  [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    voa_cached_toflds_1238_230807]]]]
+                                                              selected_script_cred_1_232602]
+                                                            (delay (error))
+                                                            (delay
+                                                              (force
+                                                                (case
+                                                                  [(builtin equalsData)
+                                                                    [f_headList_232574
+                                                                    [f_sndPair_232580
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_tailList_232575
+                                                                    voa_cached_toflds_1238_230807]]]]]]
+                                                                    [(builtin constrData)
+                                                                    (con integer 0)
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    link_fields_cached_prop_datum_1168_232600]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    link_fields_cached_prop_datum_1168_232600]]
+                                                                    [f_mkCons_232573
+                                                                    [(builtin iData)
+                                                                    (con integer 4)]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 2)
+                                                                    link_fields_cached_prop_datum_1168_232600]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 3)
+                                                                    link_fields_cached_prop_datum_1168_232600]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 4)
+                                                                    link_fields_cached_prop_datum_1168_232600]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 5)
+                                                                    link_fields_cached_prop_datum_1168_232600]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 6)
+                                                                    link_fields_cached_prop_datum_1168_232600]]]
+                                                                    [f_mkCons_232573
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 7)
+                                                                    link_fields_cached_prop_datum_1168_232600]]]
+                                                                    [(builtin mkNilData)
+                                                                    (con unit ())]]]]]]]]]]]]
+                                                                  (delay
+                                                                    (error))
+                                                                  (delay
+                                                                    (con unit ()))))))))
+                                                       [f_sndPair_232580
+                                                         [(builtin unConstrData)
+                                                           [f_headList_232574
+                                                             [(builtin unListData)
+                                                               [f_headList_232574
+                                                                 [f_tailList_232575
+                                                                   pv11_list_t_232601]]]]]]])))])
+                                            (lam factor_232604
+                                              (lam link_fields_cached_prop_datum_855_232605
+                                                (lam pv11_list_t_232606
+                                                  (lam selected_script_cred_1_232607
+                                                    (lam v3_txinfo_fields_232608
+                                                      [(lam time_ub_fields_231042
+                                                         [(lam time_range_end_231047
+                                                            [(lam time_ub_cl_data_231049
+                                                               (force
+                                                                 [f_ifThenElse_232572
+                                                                   [f_chooseData_232578
+                                                                    time_ub_cl_data_231049
+                                                                    (lam choose_data_case_231055
+                                                                    (con bool True))
+                                                                    (lam choose_data_case_231054
+                                                                    (con bool False))
+                                                                    (lam choose_data_case_231053
+                                                                    (con bool False))
+                                                                    (lam choose_data_case_231052
+                                                                    (con bool False))
+                                                                    (lam choose_data_case_231051
+                                                                    (con bool False))
+                                                                    (lam choose_data_case_231050
+                                                                    (con bool False))]
+                                                                   (delay
+                                                                    [(lam time_ub_cl_pair_231057
+                                                                    (case
+                                                                    time_ub_cl_pair_231057
+                                                                    (lam pv11_pair_a_232491
+                                                                    (lam pv11_pair_b_232492
+                                                                    (force
+                                                                    (case
+                                                                    pv11_pair_b_232492
+                                                                    (lam pv11_list_h_232511
+                                                                    (lam pv11_list_t_232512
+                                                                    (delay
+                                                                    (error))))
+                                                                    (delay
+                                                                    [(lam time_ub_cl_tag_231058
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    time_ub_cl_tag_231058
+                                                                    (con integer 1)]
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    time_ub_cl_tag_231058
+                                                                    (con integer 0)]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    [(builtin subtractInteger)
+                                                                    time_range_end_231047
+                                                                    (con integer 1)]
+                                                                    [(builtin unIData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 6)
+                                                                    link_fields_cached_prop_datum_855_232605]]]]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [factor_232604
+                                                                    link_fields_cached_prop_datum_855_232605
+                                                                    pv11_list_t_232606
+                                                                    selected_script_cred_1_232607])))))))
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    time_range_end_231047
+                                                                    [(builtin unIData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 6)
+                                                                    link_fields_cached_prop_datum_855_232605]]]]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [factor_232604
+                                                                    link_fields_cached_prop_datum_855_232605
+                                                                    pv11_list_t_232606
+                                                                    selected_script_cred_1_232607])))))))
+                                                                    pv11_pair_a_232491])))))))
+                                                                    [(builtin unConstrData)
+                                                                    time_ub_cl_data_231049]])
+                                                                   (delay
+                                                                    (error))]))
+                                                              [f_headList_232574
+                                                                [f_tailList_232575
+                                                                  time_ub_fields_231042]]])
+                                                           [(builtin unIData)
+                                                             [f_headList_232574
+                                                               [f_sndPair_232580
+                                                                 [(builtin unConstrData)
+                                                                   [f_headList_232574
+                                                                    time_ub_fields_231042]]]]]])
+                                                        [f_sndPair_232580
+                                                          [(builtin unConstrData)
+                                                            [f_headList_232574
+                                                              [f_tailList_232575
+                                                                [f_sndPair_232580
+                                                                  [(builtin unConstrData)
+                                                                    [f_headList_232574
+                                                                    [f_tailList_232575
+                                                                    [f_dropList_232577
+                                                                    (con integer 6)
+                                                                    v3_txinfo_fields_232608]]]]]]]]]])))))])
+                                         (lam link_fields_cached_prop_datum_411_232610
+                                           [f_mkCons_232573
+                                             [f_headList_232574
+                                               [f_tailList_232575
+                                                 [f_dropList_232577
+                                                   (con integer 2)
+                                                   link_fields_cached_prop_datum_411_232610]]]
                                              [f_mkCons_232573
-                                               [(builtin bData)
-                                                 (con bytestring #babababababababababababababababababababababababababababa)]
-                                               [(builtin mkNilData)
-                                                 (con unit ())]]]])))))
-                                (lam f_232484
-                                  [(lam x_232485
-                                     [f_232484
-                                       (lam v_232486
-                                         [x_232485 x_232485 v_232486])])
-                                    (lam x_232487
-                                      [f_232484
-                                        (lam v_232488
-                                          [x_232487 x_232487 v_232488])])])])
-                             [f_mkCons_232573
-                               [(builtin iData) (con integer 0)]]])
+                                               [f_headList_232574
+                                                 [f_tailList_232575
+                                                   [f_dropList_232577
+                                                     (con integer 3)
+                                                     link_fields_cached_prop_datum_411_232610]]]
+                                               [f_mkCons_232573
+                                                 [f_headList_232574
+                                                   [f_tailList_232575
+                                                     [f_dropList_232577
+                                                       (con integer 4)
+                                                       link_fields_cached_prop_datum_411_232610]]]
+                                                 [f_mkCons_232573
+                                                   [f_headList_232574
+                                                     [f_tailList_232575
+                                                       [f_dropList_232577
+                                                         (con integer 5)
+                                                         link_fields_cached_prop_datum_411_232610]]]
+                                                   [f_mkCons_232573
+                                                     [f_headList_232574
+                                                       [f_tailList_232575
+                                                         [f_dropList_232577
+                                                           (con integer 6)
+                                                           link_fields_cached_prop_datum_411_232610]]]
+                                                     [f_mkCons_232573
+                                                       [f_headList_232574
+                                                         [f_tailList_232575
+                                                           [f_dropList_232577
+                                                             (con integer 7)
+                                                             link_fields_cached_prop_datum_411_232610]]]
+                                                       [(builtin mkNilData)
+                                                         (con unit ())]]]]]]])])
+                                      (lam link_fields_cached_prop_datum_8_232612
+                                        [f_mkCons_232573
+                                          [f_headList_232574
+                                            [f_tailList_232575
+                                              [f_dropList_232577
+                                                (con integer 4)
+                                                link_fields_cached_prop_datum_8_232612]]]
+                                          [f_mkCons_232573
+                                            [f_headList_232574
+                                              [f_tailList_232575
+                                                [f_dropList_232577
+                                                  (con integer 5)
+                                                  link_fields_cached_prop_datum_8_232612]]]
+                                            [f_mkCons_232573
+                                              [f_headList_232574
+                                                [f_tailList_232575
+                                                  [f_dropList_232577
+                                                    (con integer 6)
+                                                    link_fields_cached_prop_datum_8_232612]]]
+                                              [f_mkCons_232573
+                                                [f_headList_232574
+                                                  [f_tailList_232575
+                                                    [f_dropList_232577
+                                                      (con integer 7)
+                                                      link_fields_cached_prop_datum_8_232612]]]
+                                                [(builtin mkNilData)
+                                                  (con unit ())]]]]])])
+                                   (lam PROP_DATUM_232614
+                                     [(builtin equalsInteger)
+                                       [(builtin unIData)
+                                         [f_headList_232574
+                                           [f_tailList_232575
+                                             [f_tailList_232575
+                                               [f_sndPair_232580
+                                                 [(builtin unConstrData)
+                                                   PROP_DATUM_232614]]]]]]])])
+                                (lam v3_txinfo_fields_232616
+                                  [f_sndPair_232580
+                                    [(builtin unConstrData)
+                                      [f_headList_232574
+                                        [f_sndPair_232580
+                                          [(builtin unConstrData)
+                                            [f_headList_232574
+                                              [f_tailList_232575
+                                                [f_dropList_232577
+                                                  (con integer 6)
+                                                  v3_txinfo_fields_232616]]]]]]]])])
+                             (lam PROP_REDEEMER_232618
+                               [(builtin equalsInteger)
+                                 [(builtin unIData)
+                                   [f_headList_232574
+                                     [f_sndPair_232580
+                                       [(builtin unConstrData)
+                                         PROP_REDEEMER_232618]]]]])])
                           (force (force (builtin sndPair)))])
                        (force (force (builtin fstPair)))])
                     (force (builtin chooseData))])

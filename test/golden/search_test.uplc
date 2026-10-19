@@ -2,51 +2,52 @@
 [(lam f_mkCons_14543
    [(lam f_headList_14544
       [(lam f_tailList_14545
-         [(lam Z_14479
-            (lam ctx_0
-              (force
-                (case
-                  [(builtin equalsInteger)
-                    [(force (builtin chooseData))
-                      ctx_0
-                      (lam choose_data_case_14283 (con integer 0))
-                      (lam choose_data_case_14282 (con integer 1))
-                      (lam choose_data_case_14281 (con integer 2))
-                      (lam choose_data_case_14280 (con integer 3))
-                      (lam choose_data_case_14279 (con integer 4))
-                      (lam choose_data_case_14278 (con integer 5))]
-                    (con integer 0)]
-                  (delay (error))
-                  (delay
-                    [(lam v3_ctx_pair_14286
-                       (case
-                         v3_ctx_pair_14286
-                         (lam pv11_pair_a_14491
-                           (lam pv11_pair_b_14492
-                             (force
-                               (case
-                                 [(builtin equalsInteger)
-                                   pv11_pair_a_14491
-                                   (con integer 0)]
-                                 (delay (error))
-                                 (delay
-                                   [(lam v3_ctx_fields_14289
-                                      (force
-                                        (case
-                                          v3_ctx_fields_14289
-                                          (lam pv11_list_h_14541
-                                            (lam pv11_list_t_14542
-                                              (delay
-                                                [(lam v3_shape_tail_298_14291
-                                                   [(lam D_TRANSACTION_14292
-                                                      (force
-                                                        (case
-                                                          v3_shape_tail_298_14291
-                                                          (lam pv11_list_h_14539
-                                                            (lam pv11_list_t_14540
-                                                              (delay
-                                                                [(lam v3_shape_tail_300_14294
-                                                                   [(lam D_REDEEMER_14295
+         [(lam factor_14546
+            [(lam Z_14479
+               (lam ctx_0
+                 (force
+                   (case
+                     [(builtin equalsInteger)
+                       [(force (builtin chooseData))
+                         ctx_0
+                         (lam choose_data_case_14283 (con integer 0))
+                         (lam choose_data_case_14282 (con integer 1))
+                         (lam choose_data_case_14281 (con integer 2))
+                         (lam choose_data_case_14280 (con integer 3))
+                         (lam choose_data_case_14279 (con integer 4))
+                         (lam choose_data_case_14278 (con integer 5))]
+                       (con integer 0)]
+                     (delay (error))
+                     (delay
+                       [(lam v3_ctx_pair_14286
+                          (case
+                            v3_ctx_pair_14286
+                            (lam pv11_pair_a_14491
+                              (lam pv11_pair_b_14492
+                                (force
+                                  (case
+                                    [(builtin equalsInteger)
+                                      pv11_pair_a_14491
+                                      (con integer 0)]
+                                    (delay (error))
+                                    (delay
+                                      [(lam v3_ctx_fields_14289
+                                         (force
+                                           (case
+                                             v3_ctx_fields_14289
+                                             (lam pv11_list_h_14541
+                                               (lam pv11_list_t_14542
+                                                 (delay
+                                                   [(lam v3_shape_tail_298_14291
+                                                      [(lam D_TRANSACTION_14292
+                                                         (force
+                                                           (case
+                                                             v3_shape_tail_298_14291
+                                                             (lam pv11_list_h_14539
+                                                               (lam pv11_list_t_14540
+                                                                 (delay
+                                                                   [(lam v3_shape_tail_300_14294
+                                                                    [(lam D_REDEEMER_14295
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_300_14294
@@ -344,25 +345,8 @@
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [Z_14479
-                                                                    (lam self_165_14463
-                                                                    (lam fnd_lst_166_14464
-                                                                    (lam fnd_idx_167_14465
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    fnd_idx_167_14465
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    [self_165_14463
-                                                                    [f_tailList_14545
-                                                                    fnd_lst_166_14464]
-                                                                    [(builtin subtractInteger)
-                                                                    fnd_idx_167_14465
-                                                                    (con integer 1)]])
-                                                                    (delay
-                                                                    [f_headList_14544
-                                                                    fnd_lst_166_14464]))))))
+                                                                    [factor_14546
+                                                                    Z_14479
                                                                     lu_acc_76_14409
                                                                     (con integer 0)]]
                                                                     (con integer 13)]
@@ -371,25 +355,8 @@
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [Z_14479
-                                                                    (lam self_142_14446
-                                                                    (lam fnd_lst_143_14447
-                                                                    (lam fnd_idx_144_14448
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    fnd_idx_144_14448
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    [self_142_14446
-                                                                    [f_tailList_14545
-                                                                    fnd_lst_143_14447]
-                                                                    [(builtin subtractInteger)
-                                                                    fnd_idx_144_14448
-                                                                    (con integer 1)]])
-                                                                    (delay
-                                                                    [f_headList_14544
-                                                                    fnd_lst_143_14447]))))))
+                                                                    [factor_14546
+                                                                    Z_14479
                                                                     lu_acc_76_14409
                                                                     (con integer 1)]]
                                                                     (con integer 13)]
@@ -398,25 +365,8 @@
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [Z_14479
-                                                                    (lam self_119_14429
-                                                                    (lam fnd_lst_120_14430
-                                                                    (lam fnd_idx_121_14431
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    fnd_idx_121_14431
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    [self_119_14429
-                                                                    [f_tailList_14545
-                                                                    fnd_lst_120_14430]
-                                                                    [(builtin subtractInteger)
-                                                                    fnd_idx_121_14431
-                                                                    (con integer 1)]])
-                                                                    (delay
-                                                                    [f_headList_14544
-                                                                    fnd_lst_120_14430]))))))
+                                                                    [factor_14546
+                                                                    Z_14479
                                                                     lu_acc_76_14409
                                                                     (con integer 2)]]
                                                                     (con integer 13)]
@@ -425,25 +375,8 @@
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [Z_14479
-                                                                    (lam self_96_14412
-                                                                    (lam fnd_lst_97_14413
-                                                                    (lam fnd_idx_98_14414
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    fnd_idx_98_14414
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    [self_96_14412
-                                                                    [f_tailList_14545
-                                                                    fnd_lst_97_14413]
-                                                                    [(builtin subtractInteger)
-                                                                    fnd_idx_98_14414
-                                                                    (con integer 1)]])
-                                                                    (delay
-                                                                    [f_headList_14544
-                                                                    fnd_lst_97_14413]))))))
+                                                                    [factor_14546
+                                                                    Z_14479
                                                                     lu_acc_76_14409
                                                                     (con integer 3)]]
                                                                     (con integer 13)]
@@ -595,16 +528,35 @@
                                                                     (error)))))
                                                                     [f_headList_14544
                                                                     v3_shape_tail_298_14291]])
-                                                                  pv11_list_t_14540])))
-                                                          (delay (error)))))
-                                                     pv11_list_h_14541])
-                                                  pv11_list_t_14542])))
-                                          (delay (error)))))
-                                     pv11_pair_b_14492])))))))
-                      [(builtin unConstrData) ctx_0]])))))
-           (lam f_14480
-             [(lam x_14481 [f_14480 (lam v_14482 [x_14481 x_14481 v_14482])])
-               (lam x_14483 [f_14480 (lam v_14484 [x_14483 x_14483 v_14484])])])])
+                                                                    pv11_list_t_14540])))
+                                                             (delay (error)))))
+                                                        pv11_list_h_14541])
+                                                     pv11_list_t_14542])))
+                                             (delay (error)))))
+                                        pv11_pair_b_14492])))))))
+                         [(builtin unConstrData) ctx_0]])))))
+              (lam f_14480
+                [(lam x_14481
+                   [f_14480 (lam v_14482 [x_14481 x_14481 v_14482])])
+                  (lam x_14483
+                    [f_14480 (lam v_14484 [x_14483 x_14483 v_14484])])])])
+           (lam Z_14547
+             [Z_14547
+               (lam self_165_14463
+                 (lam fnd_lst_166_14464
+                   (lam fnd_idx_167_14465
+                     (force
+                       (case
+                         [(builtin equalsInteger)
+                           fnd_idx_167_14465
+                           (con integer 0)]
+                         (delay
+                           [self_165_14463
+                             [f_tailList_14545 fnd_lst_166_14464]
+                             [(builtin subtractInteger)
+                               fnd_idx_167_14465
+                               (con integer 1)]])
+                         (delay [f_headList_14544 fnd_lst_166_14464]))))))])])
         (force (builtin tailList))])
      (force (builtin headList))])
   (force (builtin mkCons))])

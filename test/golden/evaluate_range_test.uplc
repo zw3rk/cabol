@@ -2,51 +2,52 @@
 [(lam f_ifThenElse_6233
    [(lam f_headList_6234
       [(lam f_sndPair_6235
-         (lam ctx_0
-           (force
-             (case
-               [(builtin equalsInteger)
-                 [(force (builtin chooseData))
-                   ctx_0
-                   (lam choose_data_case_6051 (con integer 0))
-                   (lam choose_data_case_6050 (con integer 1))
-                   (lam choose_data_case_6049 (con integer 2))
-                   (lam choose_data_case_6048 (con integer 3))
-                   (lam choose_data_case_6047 (con integer 4))
-                   (lam choose_data_case_6046 (con integer 5))]
-                 (con integer 0)]
-               (delay (error))
-               (delay
-                 [(lam v3_ctx_pair_6054
-                    (case
-                      v3_ctx_pair_6054
-                      (lam pv11_pair_a_6181
-                        (lam pv11_pair_b_6182
-                          (force
-                            (case
-                              [(builtin equalsInteger)
-                                pv11_pair_a_6181
-                                (con integer 0)]
-                              (delay (error))
-                              (delay
-                                [(lam v3_ctx_fields_6057
-                                   (force
-                                     (case
-                                       v3_ctx_fields_6057
-                                       (lam pv11_list_h_6231
-                                         (lam pv11_list_t_6232
-                                           (delay
-                                             [(lam v3_shape_tail_159_6059
-                                                [(lam v3txInfo_6060
-                                                   (force
-                                                     (case
-                                                       v3_shape_tail_159_6059
-                                                       (lam pv11_list_h_6229
-                                                         (lam pv11_list_t_6230
-                                                           (delay
-                                                             [(lam v3_shape_tail_161_6062
-                                                                [(lam v3redeemer_6063
-                                                                   (force
+         [(lam factor_6236
+            (lam ctx_0
+              (force
+                (case
+                  [(builtin equalsInteger)
+                    [(force (builtin chooseData))
+                      ctx_0
+                      (lam choose_data_case_6051 (con integer 0))
+                      (lam choose_data_case_6050 (con integer 1))
+                      (lam choose_data_case_6049 (con integer 2))
+                      (lam choose_data_case_6048 (con integer 3))
+                      (lam choose_data_case_6047 (con integer 4))
+                      (lam choose_data_case_6046 (con integer 5))]
+                    (con integer 0)]
+                  (delay (error))
+                  (delay
+                    [(lam v3_ctx_pair_6054
+                       (case
+                         v3_ctx_pair_6054
+                         (lam pv11_pair_a_6181
+                           (lam pv11_pair_b_6182
+                             (force
+                               (case
+                                 [(builtin equalsInteger)
+                                   pv11_pair_a_6181
+                                   (con integer 0)]
+                                 (delay (error))
+                                 (delay
+                                   [(lam v3_ctx_fields_6057
+                                      (force
+                                        (case
+                                          v3_ctx_fields_6057
+                                          (lam pv11_list_h_6231
+                                            (lam pv11_list_t_6232
+                                              (delay
+                                                [(lam v3_shape_tail_159_6059
+                                                   [(lam v3txInfo_6060
+                                                      (force
+                                                        (case
+                                                          v3_shape_tail_159_6059
+                                                          (lam pv11_list_h_6229
+                                                            (lam pv11_list_t_6230
+                                                              (delay
+                                                                [(lam v3_shape_tail_161_6062
+                                                                   [(lam v3redeemer_6063
+                                                                    (force
                                                                     (case
                                                                     v3_shape_tail_161_6062
                                                                     (lam pv11_list_h_6227
@@ -336,11 +337,8 @@
                                                                     (force
                                                                     (case
                                                                     [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_6234
-                                                                    [f_sndPair_6235
-                                                                    [(builtin unConstrData)
-                                                                    TEST_DATUM_6146]]]]
+                                                                    [factor_6236
+                                                                    TEST_DATUM_6146]
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (con bool True))
@@ -351,11 +349,8 @@
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 49)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_6234
-                                                                    [f_sndPair_6235
-                                                                    [(builtin unConstrData)
-                                                                    TEST_DATUM_6146]]]]]
+                                                                    [factor_6236
+                                                                    TEST_DATUM_6146]]
                                                                     (delay
                                                                     (con bool True))
                                                                     (delay
@@ -372,11 +367,8 @@
                                                                     (force
                                                                     (case
                                                                     [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_6234
-                                                                    [f_sndPair_6235
-                                                                    [(builtin unConstrData)
-                                                                    TEST_DATUM_6146]]]]
+                                                                    [factor_6236
+                                                                    TEST_DATUM_6146]
                                                                     (con integer 50)]
                                                                     (delay
                                                                     (con bool True))
@@ -387,11 +379,8 @@
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 79)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_6234
-                                                                    [f_sndPair_6235
-                                                                    [(builtin unConstrData)
-                                                                    TEST_DATUM_6146]]]]]
+                                                                    [factor_6236
+                                                                    TEST_DATUM_6146]]
                                                                     (delay
                                                                     (con bool True))
                                                                     (delay
@@ -408,11 +397,8 @@
                                                                     (force
                                                                     (case
                                                                     [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_6234
-                                                                    [f_sndPair_6235
-                                                                    [(builtin unConstrData)
-                                                                    TEST_DATUM_6146]]]]
+                                                                    [factor_6236
+                                                                    TEST_DATUM_6146]
                                                                     (con integer 80)]
                                                                     (delay
                                                                     (con bool True))
@@ -423,11 +409,8 @@
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 100)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_6234
-                                                                    [f_sndPair_6235
-                                                                    [(builtin unConstrData)
-                                                                    TEST_DATUM_6146]]]]]
+                                                                    [factor_6236
+                                                                    TEST_DATUM_6146]]
                                                                     (delay
                                                                     (con bool True))
                                                                     (delay
@@ -511,15 +494,19 @@
                                                                     pv11_list_t_6228])))
                                                                     (delay
                                                                     (error)))))
-                                                                  [f_headList_6234
+                                                                    [f_headList_6234
                                                                     v3_shape_tail_159_6059]])
-                                                               pv11_list_t_6230])))
-                                                       (delay (error)))))
-                                                  pv11_list_h_6231])
-                                               pv11_list_t_6232])))
-                                       (delay (error)))))
-                                  pv11_pair_b_6182])))))))
-                   [(builtin unConstrData) ctx_0]])))))
+                                                                  pv11_list_t_6230])))
+                                                          (delay (error)))))
+                                                     pv11_list_h_6231])
+                                                  pv11_list_t_6232])))
+                                          (delay (error)))))
+                                     pv11_pair_b_6182])))))))
+                      [(builtin unConstrData) ctx_0]])))))
+           (lam TEST_DATUM_6237
+             [(builtin unIData)
+               [f_headList_6234
+                 [f_sndPair_6235 [(builtin unConstrData) TEST_DATUM_6237]]]])])
         (force (force (builtin sndPair)))])
      (force (builtin headList))])
   (force (builtin ifThenElse))])
