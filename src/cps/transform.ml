@@ -815,7 +815,15 @@ let linkage_record_cache_already_bound ctx param_name =
     (fun cache -> same_ident cache.linkage_record_param_name param_name)
     ctx.linkage_record_fields_caches
 
-let linkage_record_fields_term param_name =
+(** First-use field-list term for a LINKAGE record parameter. Always
+    decodes here, at the first read; when the parameter is the TxInfo
+    root and the preamble's binder is provably still in scope,
+    [resolve_txinfo_sharing] (run on the preamble in
+    [transform_program_unlocked]) promotes this decode to project
+    from the preamble's field list instead. Same value, and the
+    dominating preamble decode already faulted-or-reconstructed it
+    identically, so no path gains or loses a fault. *)
+let linkage_record_fields_term _ctx param_name =
   let pair_var = fresh_var "link_record_pair" in
   let fields_var = fresh_var "link_record_fields" in
   bind_primop PUnConstrData [TVar param_name] pair_var
@@ -4811,7 +4819,7 @@ and transform_stmts ctx stmts =
                        (linkage_record_fields_cache_prefix param_name)
                    in
                    (param_name, cache_var,
-                    linkage_record_fields_term param_name))
+                    linkage_record_fields_term ctx param_name))
                 linkage_record_candidates
             in
             let cached_ctx =
@@ -6942,6 +6950,23 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       | _ -> None)
       prog.environment.node.reference_inputs
   in
+  let linkage_pieces =
+    Cabol_common.Linkage_role.of_records ~skip:reference_input_names
+      ctx.linkage_records
+  in
+  (* TxInfo sharing evidence (cabol-context-once): the preamble binds
+     the shared decoded field list on every path except R1 (no
+     paragraph and no context record — no preamble at all, mirroring
+     [generate_v3_preamble]'s own skip). Only on that path does
+     [transform_program_unlocked] run [resolve_txinfo_sharing] below;
+     Karda and generic callers keep the legacy decode. *)
+  let v3_preamble_binds_txinfo_fields =
+    not
+      (Transform_context.is_r1
+         { ctx with
+           script_purpose = prog.identification.node.script_purpose;
+           linkage_pieces })
+  in
   let ctx =
     {
       ctx with
@@ -6955,9 +6980,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       script_purpose = prog.identification.node.script_purpose;
       check_policy;
       reference_input_names;
-      linkage_pieces =
-        Cabol_common.Linkage_role.of_records ~skip:reference_input_names
-          ctx.linkage_records;
+      linkage_pieces;
     }
   in
   (* M4: allocate the omitted-flag variables now — the body (IS
@@ -7036,8 +7059,21 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      via the iterate-and-match walker, not as Constr fields of ctx. *)
   let v3_body =
     TLocated (preamble_loc, Utils.with_stmt_loc preamble_loc (fun () ->
-      generate_v3_preamble ctx purpose
-        ~ref_input_bindings body))
+      let preamble =
+        generate_v3_preamble ctx purpose
+          ~ref_input_bindings body
+      in
+      (* Sound-by-construction TxInfo sharing (cabol-context-once):
+         promote a legacy TxInfo-root decode to the preamble's field
+         list only where the lowered CPS proves the preamble's binder
+         is still in scope at the read. Runs on the preamble before
+         the SELECT/WS wrappers, which bind outside it. Only on the
+         CABOL preamble-producing path (F3); R1 has no preamble and
+         Karda/generic callers keep the legacy decode. *)
+      if v3_preamble_binds_txinfo_fields then
+        H.resolve_txinfo_sharing ~txinfo_name:(H.find_txinfo_var ctx)
+          preamble
+      else preamble))
   in
 
   (* Wrap with SELECT constants and working storage after generating
@@ -7127,7 +7163,19 @@ let transform_program_with_locations ?(check_cli = Cabol_common.Check_policy.emp
                ( Some issue.w_loc,
                  Printf.sprintf "error: [%s] %s" issue.w_code
                    issue.w_message )));
-      let program = transform_program_unlocked ~check_cli prog in
+      (* Round-3 F1b: fresh TxInfo-decode temporaries mint the reserved
+         underscore spelling for this compilation, so no generated binder
+         can capture an accepted source name. Restored afterwards, so
+         other callers sharing this process (notably Karda) keep the
+         historical spellings and byte-identical output. *)
+      let program =
+        Fun.protect
+          ~finally:(fun () ->
+            Utils.decode_temporaries_legacy_names := true)
+          (fun () ->
+            Utils.decode_temporaries_legacy_names := false;
+            transform_program_unlocked ~check_cli prog)
+      in
       let locations = Add_locations_enhanced.cps_binding_locations program.body in
       (program, locations))
 

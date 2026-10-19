@@ -614,17 +614,270 @@ let check_txinfo_positions ctx =
              d.name idx txinfo_field_count (txinfo_field_count - 1)))
     (txinfo_children ctx)
 
-(** Extract the field list of a Data Constr via UnConstrData + SndPair. *)
+(** Fresh CPS temporaries for the TxInfo legacy decode ([unpack_constr_fields],
+    [extract_txinfo_field]). Source identifiers must start with a letter
+    (lexer [identifier]), so a leading underscore is a reserved spelling no
+    accepted source name can have: the generated binder can neither capture a
+    source variable nor be captured by one. Underscore-leading binders pass
+    code generation through unchanged and the pinned evaluator accepts them
+    with identical costs. *)
+let fresh_decode_var prefix = fresh_var ("_" ^ prefix)
+
+(** Extract the field list of a Data Constr via UnConstrData + SndPair.
+    The intermediate binder uses the reserved spelling while CABOL is
+    lowering ([Utils.decode_temporaries_legacy_names] cleared by its
+    transform entry) and the historical ["pair"] spelling otherwise, so
+    Karda's emitted programs stay byte-identical. *)
 let unpack_constr_fields data_var result_var body =
-  let pair_var = fresh_var "pair" in
+  let pair_var =
+    if !Utils.decode_temporaries_legacy_names then fresh_var "pair"
+    else fresh_decode_var "pair"
+  in
   bind_primop PUnConstrData [TVar data_var] pair_var
     (bind_primop PSndPair [TVar pair_var] result_var body)
 
-(** Extract a specific field from txInfo by index. *)
+(** Extract a specific field from txInfo by index. Same spelling rule as
+    [unpack_constr_fields]: reserved under CABOL lowering, historical
+    otherwise. *)
 let extract_txinfo_field txinfo_var idx result_var body =
-  let fields_var = fresh_var "txfields" in
+  let fields_var =
+    if !Utils.decode_temporaries_legacy_names then fresh_var "txfields"
+    else fresh_decode_var "txfields"
+  in
   unpack_constr_fields txinfo_var fields_var
     (access_field_at fields_var idx result_var body)
+
+(** Fixed binder the V3 preamble gives the decoded TxInfo field list
+    ([generate_v3_preamble]: [UnConstrData] + [SndPair] of the TxInfo
+    root, bound unconditionally on every path the preamble wraps, in
+    every check mode). A later read that decodes the same root can
+    project from this binding instead of decoding again: same object
+    and same operations, so the same value and the same faults — the
+    dominating decode already ran. See {!resolve_txinfo_sharing},
+    which promotes such reads on the lowered CPS when (and only when)
+    the preamble's binder is provably still in scope. *)
+let preamble_txinfo_fields_var = "v3_txinfo_fields"
+
+(** Exact CPS variable identity for the sharing pass below. Matching, binder
+    counting and substitution must use the exact strings the backend uses as
+    binding keys ([codegen_textual.ml]'s [Env.lookup_var] is [List.assoc_opt]):
+    source-level case-insensitivity is already resolved during lowering
+    ([Transform_context.lookup_var] maps every spelling to the declared
+    binder), so two CPS variables that differ here are different bindings —
+    e.g. a WS integer [TXFIELDS_28] and a generated field list [txfields_28].
+    Comparing case-insensitively rewrites one into the other. *)
+let same_cps_var = String.equal
+
+(** Strip leading source-location wrappers for shape matching.
+    Rewrites below preserve wrappers by recursing through them. *)
+let strip_loc_term t =
+  let rec go = function TLocated (_, inner) -> go inner | t -> t in
+  go t
+
+(** The [lambda]-builtin parameter when [fn args] is a function
+    abstraction (mirrors [Optimize.lambda_parts]). *)
+let lambda_param fn args =
+  match strip_loc_term fn, args with
+  | TValue (VBuiltin "lambda"), [ param; body ] -> (
+      match strip_loc_term param with
+      | TVar name -> Some (param, name, body)
+      | _ -> None)
+  | _ -> None
+
+(** Sound-by-construction TxInfo sharing (cabol-context-once).
+
+    Every TxInfo field read lowers to the legacy decode of the TxInfo
+    root at its original location ([extract_txinfo_field]). After the
+    V3 preamble wraps the body, [resolve_txinfo_sharing] rewrites a
+    read to project from the preamble's decoded field list
+    ([v3_txinfo_fields]) only when the read provably still denotes
+    the preamble's value: on the CPS path from the preamble to the
+    read, both the TxInfo root name and the field-list name were
+    bound exactly once — so the binder of the TxInfo name in scope
+    at the read IS the preamble's own binder, and the field list in
+    scope IS the preamble's. Any rebinding in between ([TLet],
+    [lambda] or continuation parameters, any generated name) keeps
+    the legacy decode: implicit SEARCH / SEARCH ALL indices
+    ([<table>_IDX]), MOVE CORRESPONDING qualified targets
+    ([<record>_q_<field>]), REDEFINES bases, paragraph and loop
+    writes, CALL results, branch-local binds, and a preamble datum
+    binding shadowing the root. Reads are never hoisted across
+    purpose, envelope or branch checks: promotion only drops the
+    reader's duplicate [UnConstrData]/[SndPair] of an object the
+    dominating preamble decode already reconstructed-or-faulted on
+    identically, at the read's original location.
+
+    Karda and other non-preamble callers never run this pass (it is
+    invoked only on CABOL's preamble-producing path), so they keep
+    the legacy decode. *)
+let resolve_txinfo_sharing ~txinfo_name body =
+  let fields_name = preamble_txinfo_fields_var in
+  (* Does [t] bind [name] anywhere (any binder form)? Compared by exact
+     CPS string identity (see [same_cps_var]): a binder that merely matches
+     case-insensitively is a different binding and must not block promotion
+     or be substituted. *)
+  let rec binds_name name t =
+    match t with
+    | TLocated (_, inner) -> binds_name name inner
+    | TValue _ | TVar _ | TError _ -> false
+    | TLet (x, v, b) ->
+        same_cps_var x name || binds_name name v || binds_name name b
+    | TLetCont (_, params, kb, ib) ->
+        List.exists (fun p -> same_cps_var p name) params
+        || binds_name name kb || binds_name name ib
+    | TApp (fn, args) -> (
+        match lambda_param fn args with
+        | Some (_, p, b) -> same_cps_var p name || binds_name name b
+        | None -> binds_name name fn || List.exists (binds_name name) args)
+    | TContApp (_, args) | TPrimApp (_, args, _) ->
+        List.exists (binds_name name) args
+    | TIf (c, a, b) ->
+        binds_name name c || binds_name name a || binds_name name b
+    | TSelect (r, _) -> binds_name name r
+    | THalt v -> binds_name name v
+  in
+  (* Replace free [old_var] by [repl] in [t]. Stops at binders of
+     [old_var] or [repl_root] (capture); callers prove both absent
+     from the rewritten middle, so the stops never trigger — they
+     keep a pathological collision fail-closed instead of
+     miscompiling. *)
+  let rec subst_var ~old_var ~repl ~repl_root t =
+    match t with
+    | TLocated (loc, inner) ->
+        TLocated (loc, subst_var ~old_var ~repl ~repl_root inner)
+    | TVar x -> if same_cps_var x old_var then repl else t
+    | TValue _ | TError _ -> t
+    | TLet (x, v, b) ->
+        let v = subst_var ~old_var ~repl ~repl_root v in
+        if same_cps_var x old_var || same_cps_var x repl_root then
+          TLet (x, v, b)
+        else TLet (x, v, subst_var ~old_var ~repl ~repl_root b)
+    | TLetCont (k, params, kb, ib) ->
+        let ib = subst_var ~old_var ~repl ~repl_root ib in
+        if
+          List.exists
+            (fun p ->
+              same_cps_var p old_var || same_cps_var p repl_root)
+            params
+        then TLetCont (k, params, kb, ib)
+        else TLetCont (k, params, subst_var ~old_var ~repl ~repl_root kb, ib)
+    | TApp (fn, args) -> (
+        match lambda_param fn args with
+        | Some (_, p, _)
+          when same_cps_var p old_var || same_cps_var p repl_root ->
+            t
+        | _ ->
+            TApp
+              ( subst_var ~old_var ~repl ~repl_root fn,
+                List.map (subst_var ~old_var ~repl ~repl_root) args ))
+    | TContApp (k, args) ->
+        TContApp (k, List.map (subst_var ~old_var ~repl ~repl_root) args)
+    | TPrimApp (op, args, k) ->
+        TPrimApp (op, List.map (subst_var ~old_var ~repl ~repl_root) args, k)
+    | TIf (c, a, b) ->
+        TIf
+          ( subst_var ~old_var ~repl ~repl_root c,
+            subst_var ~old_var ~repl ~repl_root a,
+            subst_var ~old_var ~repl ~repl_root b )
+    | TSelect (r, field) -> TSelect (subst_var ~old_var ~repl ~repl_root r, field)
+    | THalt v -> THalt (subst_var ~old_var ~repl ~repl_root v)
+  in
+  (* A legacy decode of the entry root: [UnConstrData] of the root
+     directly feeding [SndPair]. Returns the field variable and the
+     middle (the [SndPair] continuation body) for promotion. *)
+  let match_entry_decode t =
+    match strip_loc_term t with
+    | TLetCont (k1, [ pair_var ], kb, ib) -> (
+        match strip_loc_term ib with
+        | TPrimApp (PUnConstrData, [ arg ], k1')
+          when k1' = k1 -> (
+            match strip_loc_term arg with
+            | TVar root when same_cps_var root txinfo_name -> (
+                match strip_loc_term kb with
+                | TLetCont (k2, [ fields_var ], mid, snd) -> (
+                    match strip_loc_term snd with
+                    | TPrimApp (PSndPair, [ parg ], k2')
+                      when k2' = k2 -> (
+                        match strip_loc_term parg with
+                        | TVar p when p = pair_var -> Some (fields_var, mid)
+                        | _ -> None)
+                    | _ -> None)
+                | _ -> None)
+            | _ -> None)
+        | _ -> None)
+    | _ -> None
+  in
+  let rec go ~nbinds ~fbinds t =
+    match t with
+    | TLocated (loc, inner) -> TLocated (loc, go ~nbinds ~fbinds inner)
+    | TValue _ | TVar _ | TError _ -> t
+    | TLet (x, v, b) ->
+        let v = go ~nbinds ~fbinds v in
+        let nbinds_b =
+          if same_cps_var x txinfo_name then nbinds + 1 else nbinds
+        in
+        let fbinds_b =
+          if same_cps_var x fields_name then fbinds + 1 else fbinds
+        in
+        TLet (x, v, go ~nbinds:nbinds_b ~fbinds:fbinds_b b)
+    | TLetCont (k, params, kb, ib) -> (
+        match match_entry_decode t with
+        | Some (fields_var, mid)
+          when nbinds = 1 && fbinds = 1
+               && not (binds_name fields_name mid)
+               && not (binds_name fields_var mid) ->
+            (* The in-scope root binder is the preamble's own: project
+               from its field list instead of decoding again. *)
+            go ~nbinds ~fbinds
+              (subst_var ~old_var:fields_var ~repl:(TVar fields_name)
+                 ~repl_root:fields_name mid)
+        | _ ->
+            let nbinds_kb, fbinds_kb =
+              List.fold_left
+                (fun (n, f) p ->
+                  ( (if same_cps_var p txinfo_name then n + 1 else n),
+                    (if same_cps_var p fields_name then f + 1 else f) ))
+                (nbinds, fbinds) params
+            in
+            TLetCont
+              ( k,
+                params,
+                go ~nbinds:nbinds_kb ~fbinds:fbinds_kb kb,
+                go ~nbinds ~fbinds ib ))
+    | TApp (fn, args) -> (
+        match strip_loc_term fn, args with
+        | TValue (VBuiltin "lambda"), [ param; b ] -> (
+            match strip_loc_term param with
+            | TVar pname ->
+                let nbinds_b =
+                  if same_cps_var pname txinfo_name then nbinds + 1
+                  else nbinds
+                in
+                let fbinds_b =
+                  if same_cps_var pname fields_name then fbinds + 1
+                  else fbinds
+                in
+                TApp
+                  ( go ~nbinds ~fbinds fn,
+                    [ param; go ~nbinds:nbinds_b ~fbinds:fbinds_b b ] )
+            | _ ->
+                TApp
+                  ( go ~nbinds ~fbinds fn,
+                    List.map (go ~nbinds ~fbinds) args ))
+        | _ ->
+            TApp
+              ( go ~nbinds ~fbinds fn,
+                List.map (go ~nbinds ~fbinds) args ))
+    | TContApp (k, args) ->
+        TContApp (k, List.map (go ~nbinds ~fbinds) args)
+    | TPrimApp (op, args, k) ->
+        TPrimApp (op, List.map (go ~nbinds ~fbinds) args, k)
+    | TIf (c, a, b) ->
+        TIf (go ~nbinds ~fbinds c, go ~nbinds ~fbinds a, go ~nbinds ~fbinds b)
+    | TSelect (r, field) -> TSelect (go ~nbinds ~fbinds r, field)
+    | THalt v -> THalt (go ~nbinds ~fbinds v)
+  in
+  go ~nbinds:0 ~fbinds:0 body
 
 let txinfo_field_data_cache_var idx =
   Printf.sprintf "v3_txinfo_field_%d_data" idx
@@ -2927,8 +3180,6 @@ let bound_effective_endpoint ~bound_fields ~prefix ~value_var ~dir inner =
           ~reject:"validity closure is not a Bool" inner))
 
 let valid_from_lookup ctx =  (* DEF-B-09: freshen the internal vf_* binders. *)
-  let vf_ctx_fields = fresh_var "vf_ctx_fields" in
-  let vf_ctx_pair = fresh_var "vf_ctx_pair" in
   let vf_ext_data = fresh_var "vf_ext_data" in
   let vf_ext_fields = fresh_var "vf_ext_fields" in
   let vf_ext_pair = fresh_var "vf_ext_pair" in
@@ -2943,9 +3194,7 @@ let valid_from_lookup ctx =  (* DEF-B-09: freshen the internal vf_* binders. *)
   let vf_vr_pair = fresh_var "vf_vr_pair" in
   let txinfo = find_txinfo_var ctx in
   let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
-  bind_primop PUnConstrData [TVar txinfo] vf_ctx_pair (
-    bind_primop PSndPair [TVar vf_ctx_pair] vf_ctx_fields (
-      access_field_at vf_ctx_fields vr_idx vf_vr_data (
+  extract_txinfo_field txinfo vr_idx vf_vr_data (
         bind_primop PUnConstrData [TVar vf_vr_data] vf_vr_pair (
           bind_primop PSndPair [TVar vf_vr_pair] vf_vr_fields (
             bind_primop PHeadList [TVar vf_vr_fields] vf_lb_data (
@@ -2959,11 +3208,9 @@ let valid_from_lookup ctx =  (* DEF-B-09: freshen the internal vf_* binders. *)
                             bound_effective_endpoint
                               ~bound_fields:vf_lb_fields ~prefix:vf_lb
                               ~value_var:vf_lb_value ~dir:1
-                              (fun vf_eff -> TVar vf_eff))))))))))))))
+                              (fun vf_eff -> TVar vf_eff))))))))))))
 
 let valid_to_lookup ctx =  (* DEF-B-09: freshen the internal vt_* binders. *)
-  let vt_ctx_fields = fresh_var "vt_ctx_fields" in
-  let vt_ctx_pair = fresh_var "vt_ctx_pair" in
   let vt_ext_data = fresh_var "vt_ext_data" in
   let vt_ext_fields = fresh_var "vt_ext_fields" in
   let vt_ext_pair = fresh_var "vt_ext_pair" in
@@ -2979,9 +3226,7 @@ let valid_to_lookup ctx =  (* DEF-B-09: freshen the internal vt_* binders. *)
   let vt_vr_pair = fresh_var "vt_vr_pair" in
   let txinfo = find_txinfo_var ctx in
   let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
-  bind_primop PUnConstrData [TVar txinfo] vt_ctx_pair (
-    bind_primop PSndPair [TVar vt_ctx_pair] vt_ctx_fields (
-      access_field_at vt_ctx_fields vr_idx vt_vr_data (
+  extract_txinfo_field txinfo vr_idx vt_vr_data (
         bind_primop PUnConstrData [TVar vt_vr_data] vt_vr_pair (
           bind_primop PSndPair [TVar vt_vr_pair] vt_vr_fields (
             bind_primop PTailList [TVar vt_vr_fields] vt_ub_tail (
@@ -2996,7 +3241,7 @@ let valid_to_lookup ctx =  (* DEF-B-09: freshen the internal vt_* binders. *)
                               bound_effective_endpoint
                                 ~bound_fields:vt_ub_fields ~prefix:vt_ub
                                 ~value_var:vt_ub_value ~dir:(-1)
-                                (fun vt_eff -> TVar vt_eff)))))))))))))))
+                                (fun vt_eff -> TVar vt_eff)))))))))))))
 
 (** {2 value-spent-of-asset lookup}
 
