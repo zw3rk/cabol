@@ -86,11 +86,27 @@ All five compilers target Plutus V3 at protocol version 11: the emitted
 UPLC 1.1.0 program uses the `case` term and the `dropList` builtin, so it
 needs a PV11 evaluator (the fixed `pluc` accepts both). At O3 only (the
 default for every language), after the optimizer fixpoint and before CSE
-and builtin sharing, two rewrites run: an `ifThenElse` whose condition is
-known to evaluate to a Bool and whose branches are total values becomes a
-`case` (False branch first, outer `force` kept), and 3 or more directly
-nested `tailList` applications become one `dropList` plus the
-failure-preserving final `tailList`. O0/O1/O2 output is unchanged.
+and builtin sharing, four rewrites run. An `ifThenElse` whose condition is
+known to evaluate to a Bool (constant, Bool-returning builtin, or variable
+bound by a beta redex to a known-Bool expression) and whose branches are
+total values becomes a `case` (False branch first, outer `force` kept);
+3 or more directly nested `tailList` applications become one `dropList`
+plus the failure-preserving final `tailList`; a beta redex binding a
+variable of known `Pair` type whose body projects that variable at least
+twice in total, at least once unconditionally (not under a case branch, a
+delay, or a lambda body), becomes a one-branch pair `case` at the binder
+with every projection of the variable replaced by the bound components;
+and a `case`-shaped `nullList` test on a variable of known `List` type
+becomes a list `case` on that variable, with `headList`/`tailList` reads
+of the same variable in the nonempty branch replaced by the bound head
+and tail. A lone projection stays a builtin call: one inline case per
+call site costs more in script bytes than the builtin it removes. The
+Pair/List judgements are conservative and scoped (constants, saturated
+builtin results, and beta-redex bindings with shadowing respected; a
+bare lambda parameter is unknown), and pair-`case` branches are
+traversed with both components bound, so a `case` never runs on a value
+of the wrong type and later passes still see through an introduced
+case. O0/O1/O2 output is unchanged.
 
 ## Run-time check classes
 

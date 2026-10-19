@@ -4367,6 +4367,9 @@ let test_bulk_table_row_sum_residual_accept_build _ =
       assert_bool
         "table-row ok: uplc_text contains unConstrData (row walk)"
         (contains_sub ~sub:"unConstrData" arts.uplc_text);
+      (* PV11b-r2: destructuring needs two total projections with one
+         unconditional; this residual reads its row pair once, so the
+         field-list select stays a sndPair builtin call. *)
       assert_bool
         "table-row ok: uplc_text contains sndPair (field-list select)"
         (contains_sub ~sub:"sndPair" arts.uplc_text);

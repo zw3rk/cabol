@@ -212,6 +212,12 @@ let test_branch_accept_stays_accept _ =
      datum reuse also removes re-walks here. PV11 case+dropList,
      2026-10-19: 8768878 / 31143 -> 7024290 / 25931 (O3
      ifThenElse->case plus tailList-chain->dropList; verdict Accept
+     unchanged).
+     PV11b pair-case, 2026-10-19: 7024290 / 25931 -> 6078637 / 26007 (O3
+     fstPair/sndPair on known pairs become one-branch cases; verdict
+     Accept unchanged).
+     PV11b-r2 destructuring, 2026-10-20: 6078637 / 26007 -> 5170041 /
+     23183 (binder cases plus unblocked list cases; verdict Accept
      unchanged). *)
   let src = branch_accept_src (read fixture) in
   let _, (code, stdout, stderr) =
@@ -221,9 +227,9 @@ let test_branch_accept_stays_accept _ =
     (classify "branch-accept/short-txinfo" (code, stdout, stderr));
   let cpu, mem = parse_costs "branch-accept/short-txinfo" stdout in
   assert_equal ~msg:"branch-accept/short-txinfo cpu" ~printer:string_of_int
-    7024290 cpu;
+    5170041 cpu;
   assert_equal ~msg:"branch-accept/short-txinfo mem" ~printer:string_of_int
-    25931 mem
+    23183 mem
 
 let test_empty_signers_reject_check _ =
   let src = read fixture in
@@ -241,12 +247,15 @@ let test_empty_signers_no_extra_tails _ =
      experiment executed 21). PV11 dropList, 2026-10-19: 25 -> 12
      static occurrences (tailList chains of 3+ collapse into one
      dropList plus the failure-preserving final tailList; the verdict
-     and failure behavior are unchanged per measure+guard equality). *)
+     and failure behavior are unchanged per measure+guard equality).
+     PV11b-r2 list cases, 2026-10-20: 12 -> 9 static occurrences
+     (three tailList reads in nonempty branches become cons-binder
+     variables; verdicts unchanged per campaign equality). *)
   let uplc =
     compile_uplc "empty-signers/tails" (read fixture) policy_ledger_off
   in
   assert_equal ~msg:"unchecked empty-signer tailList occurrences"
-    ~printer:string_of_int 12 (count_occurrences uplc "tailList")
+    ~printer:string_of_int 9 (count_occurrences uplc "tailList")
 
 let suite =
   "ep unchecked ledger context"

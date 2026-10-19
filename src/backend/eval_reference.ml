@@ -962,6 +962,80 @@ let rec eval (obs : observer option) (steps : int) (env : env)
   if steps <= 0 then Error (Step_fail "step budget exhausted")
   else
     let steps = steps - 1 in
+    (* Apply an evaluated function to an evaluated argument: the
+       machine application shared by explicit [Apply] nodes (after
+       their own function/argument evaluation) and [Case] branch
+       application (whose components are already values). No syntax is
+       visited here, so no step is charged: the caller charges its own
+       node ([KApply] for an application, [KCase] for a case). Closure
+       scopes, partial builtins, saturation charging, and
+       invalid-function failures mirror each other on both paths. *)
+    let apply_value fv xv =
+      match fv with
+      | VClosure (env', n, body) ->
+          with_scope obs (scope_name n) (fun () ->
+              eval obs steps (extend env' n xv) body)
+      | VBuiltin (b, acc) -> (
+          let acc' = acc @ [ xv ] in
+          let ar = builtin_arity b in
+          if List.length acc' < ar then Ok (VBuiltin (b, acc'))
+          else if List.length acc' = ar then (
+            (match obs with
+            | None -> ()
+            | Some o -> o.on_saturate b acc');
+            (* Arity is total; unsupported builtins (crypto / BLS /
+               serialiseData) are named with their reason at
+               saturation — a saturated application can never be
+               reduced, so refuse it instead of reducing wrongly. *)
+            match unsupported_reason b with
+            | Some reason -> Error (Step_unsup reason)
+            | None -> (
+                match b with
+                | Uplc_ast.IfThenElse -> (
+                    match obs with
+                    | None -> reduce_builtin b acc'
+                    | Some o -> (
+                        (* Instrumented mode only: the fixed evaluator
+                           skips both branch arguments, charges one
+                           force for applying the chosen branch thunk
+                           to unit, and enters the chosen branch term
+                           once here; the surrounding force then
+                           enters its body. Totals match pluc
+                           exactly (every step costs the same). *)
+                        let force_branch = function
+                          | VDelay (e, t) ->
+                              o.on_step KForce;
+                              eval (Some o) steps e t
+                          | v -> Ok v
+                        in
+                        match acc' with
+                        | [ cond; th; el ] -> (
+                            match as_bool cond with
+                            | Some true -> force_branch th
+                            | Some false -> force_branch el
+                            | None ->
+                                Error
+                                  (Step_fail
+                                     "ifThenElse: non-bool condition"))
+                        | _ -> Error (Step_fail "ifThenElse: bad arity")))
+                | Uplc_ast.ChooseData -> (
+                    (* Plutus chooseData applies the selected
+                       branch thunk to unit itself; the reducer
+                       yields the branch closure, so bind the
+                       unit argument here. *)
+                    match reduce_builtin b acc' with
+                    | Error e -> Error e
+                    | Ok (VClosure (env', n, body)) ->
+                        with_scope obs (scope_name n) (fun () ->
+                            eval obs steps
+                              (extend env' n (VConst Uplc_ast.Unit))
+                              body)
+                    | Ok v -> Ok v)
+                | _ -> reduce_builtin b acc'))
+          else Error (Step_fail "builtin: over-applied"))
+      | VConst _ -> Error (Step_fail "applied non-function (constant)")
+      | VDelay _ -> Error (Step_fail "applied non-function (delay)")
+    in
     match term with
     | Uplc_ast.TLocated (_, term) -> eval obs steps env term
     | Uplc_ast.Constant c ->
@@ -982,87 +1056,27 @@ let rec eval (obs : observer option) (steps : int) (env : env)
         note_step obs KApply;
         match eval obs steps env f with
         | Error e -> Error e
-        | Ok (VClosure (env', n, body)) -> (
-            match eval obs steps env x with
-            | Error e -> Error e
-            | Ok xv ->
-                with_scope obs (scope_name n) (fun () ->
-                    eval obs steps (extend env' n xv) body))
-        | Ok (VBuiltin (b, acc)) -> (
+        | Ok ((VClosure _ as fv) | (VBuiltin _ as fv)) -> (
             (* Instrumented mode only: the fixed evaluator never visits
                [ifThenElse] branch arguments, so carry them as delays
                instead of evaluating them. Legacy mode ([None]) keeps the
-               historical strict walk. *)
+               historical strict walk. The machine application itself is
+               [apply_value]. *)
             let is_lazy_branch =
-              match obs with
-              | None -> false
-              | Some _ ->
-                  b = Uplc_ast.IfThenElse && List.length acc >= 1
+              match fv with
+              | VBuiltin (b, acc) -> (
+                  match obs with
+                  | None -> false
+                  | Some _ ->
+                      b = Uplc_ast.IfThenElse && List.length acc >= 1)
+              | _ -> false
             in
             match
               ( if is_lazy_branch then Ok (VDelay (env, x))
                 else eval obs steps env x )
             with
             | Error e -> Error e
-            | Ok xv ->
-                let acc' = acc @ [ xv ] in
-                let ar = builtin_arity b in
-                if List.length acc' < ar then Ok (VBuiltin (b, acc'))
-                else if List.length acc' = ar then (
-                  (match obs with
-                  | None -> ()
-                  | Some o -> o.on_saturate b acc');
-                  (* Arity is total; unsupported builtins (crypto / BLS /
-                     serialiseData) are named with their reason at
-                     saturation — a saturated application can never be
-                     reduced, so refuse it instead of reducing wrongly. *)
-                  match unsupported_reason b with
-                  | Some reason -> Error (Step_unsup reason)
-                  | None -> (
-                      match b with
-                      | Uplc_ast.IfThenElse -> (
-                          match obs with
-                          | None -> reduce_builtin b acc'
-                          | Some o -> (
-                              (* Instrumented mode only: the fixed evaluator
-                                 skips both branch arguments, charges one
-                                 force for applying the chosen branch thunk
-                                 to unit, and enters the chosen branch term
-                                 once here; the surrounding force then
-                                 enters its body. Totals match pluc
-                                 exactly (every step costs the same). *)
-                              let force_branch = function
-                                | VDelay (e, t) ->
-                                    o.on_step KForce;
-                                    eval (Some o) steps e t
-                                | v -> Ok v
-                              in
-                              match acc' with
-                              | [ cond; th; el ] -> (
-                                  match as_bool cond with
-                                  | Some true -> force_branch th
-                                  | Some false -> force_branch el
-                                  | None ->
-                                      Error
-                                        (Step_fail
-                                           "ifThenElse: non-bool condition"))
-                              | _ ->
-                                  Error (Step_fail "ifThenElse: bad arity")))
-                      | Uplc_ast.ChooseData -> (
-                          (* Plutus chooseData applies the selected
-                             branch thunk to unit itself; the reducer
-                             yields the branch closure, so bind the
-                             unit argument here. *)
-                          match reduce_builtin b acc' with
-                          | Error e -> Error e
-                          | Ok (VClosure (env', n, body)) ->
-                              with_scope obs (scope_name n) (fun () ->
-                                  eval obs steps
-                                    (extend env' n (VConst Uplc_ast.Unit))
-                                    body)
-                          | Ok v -> Ok v)
-                      | _ -> reduce_builtin b acc'))
-                else Error (Step_fail "builtin: over-applied"))
+            | Ok xv -> apply_value fv xv)
         | Ok (VConst _) ->
             Error (Step_fail "applied non-function (constant)")
         | Ok (VDelay _) ->
@@ -1084,22 +1098,55 @@ let rec eval (obs : observer option) (steps : int) (env : env)
             Ok v
         | Ok (VConst _ as v) -> Ok v
         | Ok (VClosure _ as v) -> Ok v)
-    (* PV11 UPLC 1.1.0 case. Only a Bool scrutinee is implemented:
-       [False] accepts one or two branches and takes branch 0; [True]
-       needs two branches and takes branch 1. Zero or more than two
-       branches fail. Only the chosen branch is evaluated. Any other
-       scrutinee fails explicitly here — never a silent branch pick.
-       Cardinality follows pluc (probed: [case False] with one branch
-       succeeds; [True] with one, and either value with zero or three,
-       fail). *)
+    (* PV11 UPLC 1.1.0 case ("casing constants", probed against pluc
+       0.2.0 — see the PV11b probe matrix; only the chosen branch is
+       ever evaluated):
+       - Bool: [False] accepts one or two branches and takes branch 0;
+         [True] needs two branches and takes branch 1; anything else
+         fails.
+       - Integer: the value is a branch index (bounds-checked;
+         negative or huge indices fail); the selected branch is taken
+         as-is, never applied.
+       - Unit: exactly one branch, taken as-is.
+       - Pair: exactly one branch, applied to both components
+         ([((branch fst) snd)], evaluated like an explicit
+         application — a constant branch fails exactly as applying a
+         constant does).
+       - List: one or two branches. A nonempty list applies the first
+         branch to head and tail; an empty list takes the second branch
+         as-is and fails when there is only one branch. Zero or more
+         than two branches fail.
+       Any other scrutinee (String, ByteString, Data, closures,
+       builtins, delays) fails explicitly here — never a silent branch
+       pick. *)
     | Uplc_ast.Case (scrutinee, branches) -> (
         note_step obs KCase;
+        let n = List.length branches in
+        let nth i = eval obs steps env (List.nth branches i) in
+        (* Apply a case branch to two component values with exactly
+           pluc's accounting (probed on case-vs-explicit micro
+           programs: a case application costs neither): the branch is
+           evaluated once, each closure body is evaluated once, and
+           the already-evaluated components go through [apply_value],
+           so no synthetic [Apply]/[Constant] syntax is visited (no
+           [KApply]/[KConst]) and no work is repeated. Bare builtins,
+           closures returning builtins, and traced branches take this
+           same path — as do invalid functions, which fail exactly as
+           applying them does. Scopes mirror [Apply] so regions
+           attribute identically. *)
+        let apply2 branch c1 c2 =
+          match eval obs steps env branch with
+          | Error e -> Error e
+          | Ok fv -> (
+              match apply_value fv (VConst c1) with
+              | Error e -> Error e
+              | Ok fv2 -> apply_value fv2 (VConst c2))
+        in
         match eval obs steps env scrutinee with
         | Error e -> Error e
         | Ok (VConst (Uplc_ast.Bool b)) -> (
-            let n = List.length branches in
             if (not b && (n = 1 || n = 2)) || (b && n = 2) then
-              eval obs steps env (List.nth branches (if b then 1 else 0))
+              nth (if b then 1 else 0)
             else
               Error
                 (Step_fail
@@ -1108,10 +1155,51 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                       (if b then "True" else "False")
                       (if b then "exactly 2 branches" else "1 or 2 branches")
                       n)))
+        | Ok (VConst (Uplc_ast.Integer z)) -> (
+            (* pluc selects by index: bounds-checked, negatives fail. *)
+            if Z.sign z >= 0 && Z.fits_int z then
+              let i = Z.to_int z in
+              if i < n then nth i
+              else
+                Error
+                  (Step_fail
+                     (Printf.sprintf "case: Integer index %d out of %d" i n))
+            else
+              Error (Step_fail "case: Integer index out of bounds"))
+        | Ok (VConst Uplc_ast.Unit) -> (
+            match branches with
+            | [ branch ] -> eval obs steps env branch
+            | _ ->
+                Error
+                  (Step_fail
+                     (Printf.sprintf "case: Unit needs exactly 1 branch, got %d"
+                        n)))
+        | Ok (VConst (Uplc_ast.Pair (_, _, first, second))) -> (
+            match branches with
+            | [ branch ] -> apply2 branch first second
+            | _ ->
+                Error
+                  (Step_fail
+                     (Printf.sprintf "case: Pair needs exactly 1 branch, got %d"
+                        n)))
+        | Ok (VConst (Uplc_ast.List (ty, items))) -> (
+            match (items, branches) with
+            | [], [ _ ] ->
+                Error (Step_fail "case: empty list with 1 branch")
+            | [], [ _; empty_branch ] -> eval obs steps env empty_branch
+            | head :: tail, ([ cons_branch ] | [ cons_branch; _ ]) ->
+                apply2 cons_branch head
+                  (Uplc_ast.List (ty, tail))
+            | _, _ ->
+                Error
+                  (Step_fail
+                     (Printf.sprintf "case: List needs 1 or 2 branches, got %d"
+                        n)))
         | Ok _ ->
             Error
               (Step_fail
-                 "case: non-Bool scrutinee (only Bool is implemented)"))
+                 "case: scrutinee must be a Bool, Integer, Unit, Pair or List \
+                  constant"))
 
 let of_step = function
   | Ok v -> Success v

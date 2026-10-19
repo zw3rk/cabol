@@ -86,15 +86,40 @@ let source_map _ _ _ = [ "--source-map" ]
 
 let karda_map _ _ map_path = [ "--map-output"; map_path ]
 
+(** PV11b pair/list cases (gate r23 analysis, 2026-10-20): per-language
+    vanished-name accounting below. Method: O3 maps at base 9484c7c8a
+    vs this branch, decoded to (source span, name) pairs. Every
+    vanished pair's span still maps under another name (mostly the
+    pv11_pair_a/b and pv11_list_h/t uses, which keep the replaced
+    projection's/read's location) except where noted; the floors are
+    re-pinned only for names of removed builtin calls or generated
+    temporaries, and no source occurrence loses all its map entries
+    (zero dead spans in all five maps). *)
+
 let suite =
   "o3-sourcemap-coverage" >::: [
     "cabol" >:: test_fixture ~lang:"cabol" ~exe:"_build/default/src/cabol.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.cabol"
-      ~map_args:source_map ~min_names:120;
+      (* PV11b: 120 -> 119. Vanished: f_fstPair, f_nullList, f_sndPair,
+         f_tailList (shared prelude bindings with no remaining call
+         sites) and fstPair (the removed projection builtin leaf);
+         all their spans survive under pv11_pair_a/b and pv11_list_h/t
+         uses. Kept by attribution fixes: REDEEMER (a read justifying
+         an otherwise-unused binder is no longer replaced, so
+         dead-binding elimination keeps the binder and its declaration
+         span) and CURRENT_SPENDING_UTXO / v3_maybeDatum (the list-case
+         scrutinee takes the first replaced read's argument location
+         when the null-test argument node is unlocated). *)
+      ~map_args:source_map ~min_names:119;
     "adabasic" >:: test_fixture ~lang:"adabasic"
       ~exe:"_build/default/src/adabasic/adabasic_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.abas"
-      ~map_args:source_map ~min_names:108;
+      (* PV11b: 108 -> 106. Vanished: f_fstPair, f_headList, f_sndPair,
+         f_tailList (unneeded shared preludes) and fstPair, sndPair
+         (removed projection leaves); all spans survive. The
+         elaborator temporary ep_pure_hd_95 keeps its span via the
+         scrutinee read-arg carry. *)
+      ~map_args:source_map ~min_names:106;
     "karda" >:: test_fixture ~lang:"karda"
       ~exe:"_build/default/src/karda/karda_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.karda"
@@ -103,17 +128,32 @@ let suite =
          binding, so its one named map span is gone. Map still
          validates as V3 and names the fixture; verdicts unchanged
          per measure+guard equality. *)
-      ~map_args:karda_map ~min_names:103;
+      (* PV11b: 103 -> 101. Vanished: f_fstPair, f_headList, f_sndPair,
+         f_tailList, fstPair, sndPair (unneeded preludes and removed
+         projection leaves); all spans survive. The elaborator
+         temporary lk_shape_head_9 keeps its span via the scrutinee
+         read-arg carry. *)
+      ~map_args:karda_map ~min_names:101;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.pascard"
       (* PV11 case+dropList, 2026-10-19: 108 -> 107, same removed
          prelude span as karda above. *)
-      ~map_args:source_map ~min_names:107;
+      (* PV11b: 107 -> 105. Vanished: f_fstPair, f_headList, f_sndPair,
+         f_tailList, fstPair, sndPair (unneeded preludes and removed
+         projection leaves); the single (generated 0:0) span survives. *)
+      ~map_args:source_map ~min_names:105;
     "cardalog" >:: test_fixture ~lang:"cardalog"
       ~exe:"_build/default/src/cardalog/cardalog_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.clog"
-      ~map_args:source_map ~min_names:119;
+      (* PV11b: 119 -> 118. Vanished: f_fstPair, f_sndPair, f_tailList,
+         fstPair, sndPair (unneeded preludes and removed projection
+         leaves); all spans survive. Restored by attribution fixes:
+         f_headList (kept justifying reads keep the builtin alive, so
+         its prelude is still hoisted) and the sixteen ll_r_*
+         lowering temporaries (their spans re-lit via the scrutinee
+         read-arg carry). *)
+      ~map_args:source_map ~min_names:118;
   ]
 
 let () = run_test_tt_main suite

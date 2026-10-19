@@ -3158,8 +3158,10 @@ let test_l2_sc_residual_flip_on_redeemer _ =
     (Eval_reference.is_unit_success ev_accept)
 
 (** The SC-redeemer residual UPLC carries the BE-009 projection builtins
-    (no host-folded redeemer constant): unConstrData/sndPair/headList/
-    tailList/unIData/lessThanEqualsInteger + an error term. *)
+    (no host-folded redeemer constant): unConstrData/headList/
+    tailList/unIData/lessThanEqualsInteger + an error term. The pair
+    projections arrive as one-branch cases (PV11b: "pv11_pair_a_"
+    binders), not sndPair calls. *)
 let test_l2_sc_residual_uplc_no_host_constant _ =
   let out =
     Relcore.compile_residual_sc_sum_threshold ~name:"CardaLog-L2-uplc"
@@ -3175,6 +3177,9 @@ let test_l2_sc_residual_uplc_no_host_constant _ =
       let u = String.lowercase_ascii a.uplc_text in
       assert_bool "L2 SC: unConstrData in UPLC"
         (contains_substr u "unconstrdata");
+      (* PV11b-r2: destructuring needs two total projections with one
+         unconditional; this residual reads its pair once, so the read
+         stays a sndPair builtin call. *)
       assert_bool "L2 SC: sndPair in UPLC" (contains_substr u "sndpair");
       assert_bool "L2 SC: headList in UPLC" (contains_substr u "headlist");
       assert_bool "L2 SC: tailList in UPLC" (contains_substr u "taillist");

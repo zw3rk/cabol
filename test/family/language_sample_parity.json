@@ -281,7 +281,7 @@
       },
       "stderr": {
        "mode": "exact",
-       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22872\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22871\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22870\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22869\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22868\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22867\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_22810\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 141 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 234 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22872\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22871\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22870\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22869\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22868\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22867\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_22810\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 58 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 77 (consider optimizing)\n"
+       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22872\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22871\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22870\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22869\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22868\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22867\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_22810\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 141 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 234 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_t_23125\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_23124\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22872\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22871\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22870\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22869\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22868\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22867\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_22810\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 78 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 77 (consider optimizing)\n"
       },
       "expected_files": [
        "{artifact}"
@@ -289,8 +289,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 57333,
-      "sha256": "29f76f64386aa926902185f7d5c5427be42b758b077a474a8e57da832485c818"
+      "length": 62260,
+      "sha256": "617d226ddc3b19b1c32ce86b4f5211c708b0aecadef51c5e848948b51368e81e"
      },
      "version_command": {
       "argv": [
@@ -472,11 +472,11 @@
       "expected_exit": 0,
       "stdout": {
        "mode": "exact",
-       "value": "uplc_text length: 9276 mode=residual stamp=[RESIDUAL-SC] ok\n"
+       "value": "uplc_text length: 9390 mode=residual stamp=[RESIDUAL-SC] ok\n"
       },
       "stderr": {
        "mode": "exact",
-       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_2485\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_2479\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_2469\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 60 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 67 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_2485\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_2479\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_2469\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 23 levels (recommended max: 20)\n"
+       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_2485\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_2479\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_2469\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 60 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 67 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_2485\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_2479\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_2469\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 28 levels (recommended max: 20)\n"
       },
       "expected_files": [
        "{artifact}"
@@ -484,8 +484,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 9277,
-      "sha256": "5319781da111e78d34e08acd231a45bc578a90828a378b13ee802f86a50a0ece"
+      "length": 9391,
+      "sha256": "256cb48aa9ba80659d5fbb299b593dce336904d11d1dfa04a5ffbaacc03742b5"
      },
      "version_command": {
       "argv": [
@@ -507,7 +507,7 @@
       }
      },
      "route_evidence": {
-      "compile_stdout": "uplc_text length: 9276 mode=residual stamp=[RESIDUAL-SC] ok\n"
+      "compile_stdout": "uplc_text length: 9390 mode=residual stamp=[RESIDUAL-SC] ok\n"
      }
     },
     {
@@ -676,8 +676,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 15582,
-      "sha256": "019be545c456756fcdb81720c224b543896e13ec09721e1bb07f079283bddeb0"
+      "length": 15700,
+      "sha256": "b76cc582c006ae9b4c522124eb7c134f5cfab88fc9d3b892b4109f253867c44c"
      },
      "version_command": {
       "argv": [
@@ -789,8 +789,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 5494,
-      "sha256": "828f6e96db92a96b514a51bb53b8a7cd5661f3266c34671d5478d391a171b213"
+      "length": 5480,
+      "sha256": "abcd0daf9ff5a29997653ced6119fc0b4b007143dc7f2e8a79f9e98b7a9cc5c2"
      },
      "version_command": {
       "argv": [

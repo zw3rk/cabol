@@ -3845,9 +3845,10 @@ let test_w11_c01_residual_minting_accept _ =
     (Eval_reference.is_unit_success ev)
 
 (** W11: emitted UPLC carries the product SC-Data projection builtins. The C01
-    residual must mention unConstrData/sndPair/headList/tailList/unIData/
+    residual must mention unConstrData/headList/tailList/unIData/
     lessThanEqualsInteger (lovelace axis) **and** equalsInteger (redeemer axis)
-    — i.e. the on-chain program really walks both SC-Data axes. *)
+    — i.e. the on-chain program really walks both SC-Data axes. The pair
+    projections arrive as one-branch cases (PV11b), not sndPair calls. *)
 let test_w11_c01_residual_uplc_has_builtins _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let out =
@@ -3867,10 +3868,14 @@ let test_w11_c01_residual_uplc_has_builtins _ =
            assert_bool
              (Printf.sprintf "uplc mentions %s" b)
              (contains ~affix:b arts.uplc_text))
-         ["unConstrData"; "sndPair"; "headList"; "tailList"; "unIData";
+         ["unConstrData"; "headList"; "tailList"; "unIData";
           (* PV11: the residual conditionals compile to UPLC 1.1.0 case
              ("(case", not the bare "case" also found in choose_data_case
              binder names). *)
+          (* PV11b-r2: destructuring needs two total projections with
+             one unconditional; this residual projects each pair once,
+             so the reads stay sndPair builtin calls. *)
+          "sndPair";
           "lessThanEqualsInteger"; "equalsInteger"; "(case"])
 
 (** W11: CPS program carries both the redeemer and lovelace primop chains. The
@@ -5101,9 +5106,12 @@ let test_w9_residual_lovelace_minting_reject _ =
 
 (** W9: emitted UPLC carries the SC-Data projection builtins (residual
     evidence). The host-folded path emits none of these; the lovelace
-    residual must mention unConstrData/sndPair/headList/tailList/unIData
+    residual must mention unConstrData/headList/tailList/unIData
     plus lessThanEqualsInteger — i.e. the on-chain program really walks the
-    ScriptContext Data blob down to the TxInfo fee field. *)
+    ScriptContext Data blob down to the TxInfo fee field. The pair
+    projections stay sndPair calls: destructuring (PV11b-r2) needs two
+    total projections with one unconditional, and this residual reads
+    each pair once. *)
 let test_w9_residual_lovelace_uplc_has_sc_builtins _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let out =
@@ -5123,8 +5131,11 @@ let test_w9_residual_lovelace_uplc_has_sc_builtins _ =
            assert_bool
              (Printf.sprintf "uplc mentions %s" b)
              (contains ~affix:b arts.uplc_text))
-         ["unConstrData"; "sndPair"; "headList"; "tailList"; "unIData";
-          "lessThanEqualsInteger"])
+         ["unConstrData"; "headList"; "tailList"; "unIData";
+          (* PV11b-r2: destructuring needs two total projections with
+             one unconditional; this residual projects each pair once,
+             so the reads stay sndPair builtin calls. *)
+          "sndPair"; "lessThanEqualsInteger"])
 
 (** W9: CPS program carries the SC-Data primop chain (compile-time evidence
     before backend lowering). Mirrors the ABAS-5 list-walk evidence at the
