@@ -5122,8 +5122,6 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
           Some { remaining; remaining2; decrement_k; bound_k; over_bound }
       | _ -> None
     in
-    let* at8_k = fresh b ~role:"signers_at8_k" ~index:0 loop_site in
-    let* at8 = fresh b ~role:"signers_at8" ~index:0 loop_site in
     let* sig_data_k =
       fresh b ~role:"signers_data_k" ~index:0 loop_site
     in
@@ -5132,9 +5130,6 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
       fresh b ~role:"signers_list_k" ~index:0 loop_site
     in
     let* cn = context_names b loop_site in
-    let* after_field =
-      tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.signatories ~k:at8_k
-    in
     let names =
       { signatories; threshold_k; final_count; threshold_result_k;
         threshold_result; auth_loop; auth_self; auth_xs; count; auth_null_k;
@@ -5156,20 +5151,24 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
         ~bound ~reject ~overflow_reject ~success
         ~signatories_data:sig_data names
     in
-    let projected_core =
-      Cps_builder.letcont loop_sp at8_k [ at8 ]
-        (Cps_builder.letcont loop_sp sig_data_k [ sig_data ]
-           core_terms.validation
-           (Cps_builder.prim loop_sp C.PHeadList
-              [ v loop_sp at8 ] sig_data_k))
-        after_field
+    (* The signatories field is read during the single TxInfo validation
+       descent (like {!signer_present}), not re-descended afterwards: the
+       baseline validated every TxInfo field and then walked the first
+       {!P.TxInfo.signatories} fields a second time to reach it. Every
+       constructor tag and arity test still runs, in the same order. *)
+    let txinfo_validation ~from_var ~body =
+      validate_exact_list_with_field b loop_site ~from_var
+        ~expected:(P.TxInfo.treasury_donation + 1)
+        ~field_index:P.TxInfo.signatories ~field_k:sig_data_k
+        ~field_var:sig_data ~reject ~body
     in
     let core =
       Cps_builder.letcont threshold_sp threshold_k [ final_count ]
-        core_terms.threshold_body projected_core
+        core_terms.threshold_body core_terms.validation
     in
     let* body =
-      wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
+      wrap_context b loop_site cn ~reject
+        ~txinfo_validation:(Some txinfo_validation) ~body:core
     in
     Ok
     (finish b body
