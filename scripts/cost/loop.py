@@ -1394,7 +1394,12 @@ def run_worker(template: str, slot: Path, order_path: Path, timeout: int) -> dic
         raise LoopError(2, f"cannot parse the worker template: {exc}")
     if not argv:
         raise LoopError(2, "the worker template is empty")
-    result = run_process_group(argv, slot, timeout, what="the worker")
+    # No Python bytecode from the worker's own runs of the repository tools:
+    # bytecode under a protected root is refused like any other change
+    # there (run 3 lost narrowing-fc07-project-once to scripts/cost/__pycache__).
+    result = run_process_group(
+        argv, slot, timeout, env={"PYTHONDONTWRITEBYTECODE": "1"}, what="the worker"
+    )
     if result["timeout"]:
         return {"exit": "timeout", "timeout": True, "tail": result["tail"]}
     return {"exit": result["returncode"], "timeout": False, "tail": result["tail"]}

@@ -752,16 +752,20 @@ let test_measurement_same_artifact _ =
            memory 151,371 -> 145,863.
            Default O3, 2026-10-15: measured CPU 35,286,867 -> 26,402,720,
            memory 145,863 -> 91,760.
-           PV11 case+dropList, 2026-10-19: measured CPU 26,402,720 ->
-           19,814,341, memory 91,760 -> 74,772 (O3 ifThenElse->case plus
-           tailList-chain->dropList; verdict unchanged, proved by the
-           baseline/final measure+guard equality over all 201 rows). *)
+           karda-fc03-live-fused-walk-once (run 3, 2026-10-19): the shared
+           signer-count helper reads the signatories in the single TxInfo
+           validation descent (eight tailList calls fewer, the same
+           -861,304 CPU as on every other program using the helper);
+           measured CPU 26,402,720 -> 25,541,416, memory 91,760 -> 90,204.
+           PV11 MERGE PROVISIONAL (round 2, re-measure pending): asserts
+           below are the batch-9 values; final merged numbers come from
+           the merged build (PV11 rewrites apply on top of batch 9). *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 19814341"
-          19_814_341 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 25541416"
+          25_541_416 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 74772"
-          74_772 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 90204"
+          90_204 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

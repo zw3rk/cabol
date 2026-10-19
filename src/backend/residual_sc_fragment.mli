@@ -246,6 +246,17 @@ val redeemer_message_is :
   success:fragment ->
   (fragment, error) result
 
+(** {!redeemer_message_is} against an already decoded context: the same
+    byte-string comparison runs over the context's own redeemer field, so no
+    ScriptContext walk repeats on paths that already hold one. *)
+val redeemer_message_is_in_context :
+  context:decoded_context ->
+  message:bytes ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** W10-D004 / FC06: accept iff [sha256(redeemer)] equals [digest].
 
     The redeemer carries the preimage and [digest] is the frozen hashlock, so
@@ -495,9 +506,31 @@ val bound_bytes_equal :
   success:fragment ->
   (fragment, error) result
 
+(** {!bound_bytes_equal} over an already decoded context. Both operands are
+    already bound variables, so no ScriptContext/TxInfo decode is emitted. *)
+val bound_bytes_equal_in_context :
+  context:decoded_context ->
+  left_var:string ->
+  right:[ `Literal of bytes | `Bound of string ] ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 val bound_int_equal :
   scope:scope ->
   context_var:string ->
+  left_var:string ->
+  right:[ `Literal of int | `Bound of string ] ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!bound_int_equal} over an already decoded context. Both operands are
+    already bound variables, so no ScriptContext/TxInfo decode is emitted. *)
+val bound_int_equal_in_context :
+  context:decoded_context ->
   left_var:string ->
   right:[ `Literal of int | `Bound of string ] ->
   site:site ->
@@ -553,6 +586,18 @@ val bound_int_inclusive_range :
 val sha2_256_bound_equals :
   scope:scope ->
   context_var:string ->
+  preimage_var:string ->
+  digest_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!sha2_256_bound_equals} over an already decoded context. Both operands
+    are already bound variables, so no ScriptContext/TxInfo decode is
+    emitted. *)
+val sha2_256_bound_equals_in_context :
+  context:decoded_context ->
   preimage_var:string ->
   digest_var:string ->
   site:site ->

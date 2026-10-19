@@ -2042,29 +2042,32 @@ let test_signer_count_shape_size_and_determinism _ =
   let fragment = signer_count_fragment () in
   let term = F.term fragment in
   (* S-02: +4 PTailList and +1 PNullList come from the Spending ScriptInfo
-     gate on this finalized route; the business-logic counts are unchanged. *)
-  assert_equal 0 (count_prim C.PListLength term);
-  assert_equal 34 (count_prim C.PTailList term);
-  assert_equal 6 (count_prim C.PNullList term);
-  assert_equal 19
+     gate on this finalized route; the business-logic counts are unchanged.
+     karda-fc03-live-fused-walk-once (run 3, 2026-10-19): the signatories
+     field is read during the single TxInfo validation descent instead of a
+     second walk of eight fields: PTailList 34 -> 26. *)
+  assert_equal ~printer:string_of_int 0 (count_prim C.PListLength term);
+  assert_equal ~printer:string_of_int 26 (count_prim C.PTailList term);
+  assert_equal ~printer:string_of_int 6 (count_prim C.PNullList term);
+  assert_equal ~printer:string_of_int 19
     (count_prim_containing C.PTailList
        (encoded_name "shape_script_context_tail_k") term
      + count_prim_containing C.PTailList (encoded_name "shape_txinfo_tail_k")
          term);
-  assert_equal 1
+  assert_equal ~printer:string_of_int 1
     (count_prim_containing C.PNullList
        (encoded_name "shape_script_context_null_k") term);
-  assert_equal 1
+  assert_equal ~printer:string_of_int 1
     (count_prim_containing C.PNullList (encoded_name "shape_txinfo_null_k")
        term);
-  assert_equal 3 (count_prim C.PUnBData term);
-  assert_equal 2 (count_prim C.PEqualsByteString term);
-  assert_equal 1 (count_prim C.PAdd term);
-  assert_equal 1 (count_prim C.PSub term);
-  assert_equal 2 (count_prim C.PLte term);
-  assert_equal 1 (count_prim C.PMkNilData term);
-  assert_equal 3 (count_prim C.PBData term);
-  assert_equal 3 (count_prim C.PMkCons term);
+  assert_equal ~printer:string_of_int 3 (count_prim C.PUnBData term);
+  assert_equal ~printer:string_of_int 2 (count_prim C.PEqualsByteString term);
+  assert_equal ~printer:string_of_int 1 (count_prim C.PAdd term);
+  assert_equal ~printer:string_of_int 1 (count_prim C.PSub term);
+  assert_equal ~printer:string_of_int 2 (count_prim C.PLte term);
+  assert_equal ~printer:string_of_int 1 (count_prim C.PMkNilData term);
+  assert_equal ~printer:string_of_int 3 (count_prim C.PBData term);
+  assert_equal ~printer:string_of_int 3 (count_prim C.PMkCons term);
   let arts, locs = assert_artifacts fragment "authorized-count-shape.uplc" in
   let overflow_bound_k =
     let needle = encoded_name "signer_overflow_bound_k" in

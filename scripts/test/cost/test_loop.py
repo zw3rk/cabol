@@ -15,6 +15,7 @@ import struct
 import subprocess
 import sys
 import tarfile
+import shlex
 import tempfile
 import time
 import unittest
@@ -2074,6 +2075,29 @@ class RunOneHarness:
 
 
 
+
+class WorkerEnvironmentTest(unittest.TestCase):
+    """The worker runs without writing Python bytecode into the slot."""
+
+    def test_worker_runs_with_pythondontwritebytecode(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            slot = Path(raw)
+            order = slot / "order.md"
+            order.write_text("order\n", encoding="utf-8")
+            script = (
+                "import os, pathlib; "
+                "pathlib.Path('env.txt').write_text("
+                "os.environ.get('PYTHONDONTWRITEBYTECODE', ''))"
+            )
+            template = f"{shlex.quote(sys.executable)} -c {shlex.quote(script)} {{order}}"
+            # The controller's own environment must not decide the result.
+            environ = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+            with patch.dict(os.environ, environ, clear=True):
+                result = loop.run_worker(template, slot, order, 60)
+            self.assertEqual(result["exit"], 0)
+            self.assertEqual((slot / "env.txt").read_text(encoding="utf-8"), "1")
+
+
 class SlotIgnoredCleanTest(unittest.TestCase):
     """ensure_slot removes ignored leftovers under protected roots only."""
 
@@ -3501,9 +3525,13 @@ class BudgetDeadlineTest(unittest.TestCase):
                 started.append(entered)
             git_patch.start()
             try:
+                # 60 s of budget: below every standalone timeout (120/300/
+                # 600 s), so the cap is still observable, and wide enough
+                # that a loaded host cannot exhaust it (a 3 s budget made
+                # the keep decision a race under the batch gates).
                 row = loop.run_one(
                     args, baseline, harness.hypothesis("git-budget"),
-                    work, [], time.monotonic() + 3,
+                    work, [], time.monotonic() + 60,
                 )
             finally:
                 git_patch.stop()
@@ -3512,7 +3540,8 @@ class BudgetDeadlineTest(unittest.TestCase):
             self.assertTrue(timeouts, "no git operations were observed")
             # Every Git operation received the remaining budget, not the
             # 120/300/600-second standalone timeouts.
-            self.assertLessEqual(max(timeouts), 3)
+            self.assertLessEqual(max(timeouts), 60)
+            self.assertLess(max(timeouts), 120)
             self.assertEqual(row["decision"], "keep")
 
     def test_build_uses_the_capped_timeout(self) -> None:

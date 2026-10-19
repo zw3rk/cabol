@@ -1385,7 +1385,82 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
   let success =
     get (Fragment.unit_success ~scope ~site:(site "family-sc-accept" 1))
   in
-  let with_paid inner =
+  (* One decoded context per multi-leg conjunction: the baseline called the
+     scope/context-var readers once per leg, and each call re-decoded
+     ScriptContext on its way to TxInfo. The legs now read the decoded
+     signatories, validity range and outputs instead of re-walking
+     ScriptContext per read. Order is unchanged — the purpose gate and the
+     ScriptContext/TxInfo shape checks run once up front, then signers,
+     then validity, then paid, then accept — and every leg's own check stays
+     on the path. The shared decode rejects with the outermost leg's message,
+     so a malformed context reports exactly what the baseline reported.
+     A single context read keeps the baseline's direct per-leg readers: the
+     full decode costs more than one direct read (fc01 refund_custodian). *)
+  let leg_count =
+    List.length signers
+    + (match deadline with None -> 0 | Some _ -> 1)
+    + (match paid with None -> 0 | Some _ -> 1)
+  in
+  let shared_reject =
+    if signers <> [] then "karda: required signer is absent"
+    else
+      match deadline with
+      | Some _ -> "karda: validity lower bound is before the deadline"
+      | None -> "karda: value paid to beneficiary is below the required minimum"
+  in
+  let projection_site = site "family-sc-projection" 1 in
+  let with_paid_shared context inner =
+    match paid with
+    | None -> inner
+    | Some (addr, need) ->
+        (* Owning Fragment map path for value-paid-to ≥ need (same builder as
+           FC05 claim / family ports). [need] remains [int] on the family-policy
+           surface; the Fragment fold still walks arbitrary-precision lovelace.
+           56-hex payment credentials decode like SIGNER; teaching labels stay. *)
+        let addr = decode_paid_address addr in
+        get
+          (Enrolled.bounded_value_paid_to_at_least_in_context ~bounds:Enrolled.bounds ~context
+             ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
+
+             ~loop_site:(site "family-sc-paid-loop" 1)
+             ~projection_site:(site "family-sc-paid-projection" 1)
+             ~filter_site:(site "family-sc-paid-filter" 1)
+             ~sum_site:(site "family-sc-paid-sum" 1)
+             ~threshold_site:(site "family-sc-paid-threshold" 1)
+             ~overflow_site:(site "family-sc-paid-overflow" 1)
+             ~reject:
+               "karda: value paid to beneficiary is below the required minimum"
+             ~overflow_reject:"tx.outputs length exceeds the checked bound"
+             ~success:inner)
+  in
+  let with_valid_shared context inner =
+    match deadline with
+    | None -> inner
+    | Some deadline ->
+        get
+          (Fragment.validity_starts_at_or_after_in_context ~context
+             ~deadline ~site:(site "family-sc-validity" 1)
+             ~reject:"karda: validity lower bound is before the deadline"
+             ~success:inner)
+  in
+  let with_signers_shared context inner =
+    List.fold_left
+      (fun (acc, index) pkh ->
+        ( get
+            (Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context
+               ~overflow_site:(site (Printf.sprintf "family-sc-signer-overflow-%d" index) (index + 1))
+               ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
+               ~pkh:(Bytes.of_string pkh)
+               ~site:(site (Printf.sprintf "family-sc-signer-%d" index) (index + 1))
+               ~reject:"karda: required signer is absent" ~success:acc ()),
+          index + 1 ))
+      (inner, 0) signers
+    |> fst
+  in
+  (* Baseline direct per-leg readers, kept byte-identical for the single-leg
+     route. Only reached when [leg_count <= 1]; multi-leg conjunctions use
+     the shared decoded context below. *)
+  let with_paid_direct inner =
     match paid with
     | None -> inner
     | Some (addr, need) ->
@@ -1409,7 +1484,7 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
              ~overflow_reject:"tx.outputs length exceeds the checked bound"
              ~success:inner)
   in
-  let with_valid inner =
+  let with_valid_direct inner =
     match deadline with
     | None -> inner
     | Some deadline ->
@@ -1419,7 +1494,7 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
              ~reject:"karda: validity lower bound is before the deadline"
              ~success:inner)
   in
-  let with_signers inner =
+  let with_signers_direct inner =
     List.fold_left
       (fun (acc, index) pkh ->
         ( get
@@ -1433,7 +1508,19 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
       (inner, 0) signers
     |> fst
   in
-  let fragment = with_signers (with_valid (with_paid success)) in
+  let fragment =
+    if leg_count <= 1 then
+      with_signers_direct (with_valid_direct (with_paid_direct success))
+    else
+      get
+        (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+           ~context_var:"ctx" ~decoder_use_site:projection_site
+           ~stable_projection_site:(Some projection_site) ~reject:shared_reject
+           ~body:(fun context ->
+             Ok
+               (with_signers_shared context
+                  (with_valid_shared context (with_paid_shared context success)))))
+  in
   compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-family-sc-legs"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
