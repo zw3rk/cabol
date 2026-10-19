@@ -1,2 +1,2 @@
 (program 1.1.0 (lam ctx_0
-  (force [(force (builtin ifThenElse)) [(builtin equalsByteString) (con bytestring #59) (con bytestring #59)] (delay (force [(force (builtin ifThenElse)) [(builtin equalsByteString) (con bytestring #4e) (con bytestring #4e)] (delay (con unit ())) (delay (con unit ()))])) (delay (force [(force (builtin ifThenElse)) [(builtin equalsByteString) (con bytestring #4e) (con bytestring #4e)] (delay (con unit ())) (delay (con unit ()))]))])))
+  (con unit ())))
