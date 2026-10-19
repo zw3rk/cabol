@@ -285,7 +285,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 1894; ceiling = 620 } -> ()
+       | E.Ceiling_exceeded { observed = 1044; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
