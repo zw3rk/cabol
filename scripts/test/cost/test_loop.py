@@ -15,6 +15,7 @@ import struct
 import subprocess
 import sys
 import tarfile
+import shlex
 import tempfile
 import time
 import unittest
@@ -2072,6 +2073,29 @@ class RunOneHarness:
 
 
 
+
+
+
+class WorkerEnvironmentTest(unittest.TestCase):
+    """The worker runs without writing Python bytecode into the slot."""
+
+    def test_worker_runs_with_pythondontwritebytecode(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            slot = Path(raw)
+            order = slot / "order.md"
+            order.write_text("order\n", encoding="utf-8")
+            script = (
+                "import os, pathlib; "
+                "pathlib.Path('env.txt').write_text("
+                "os.environ.get('PYTHONDONTWRITEBYTECODE', ''))"
+            )
+            template = f"{shlex.quote(sys.executable)} -c {shlex.quote(script)} {{order}}"
+            # The controller's own environment must not decide the result.
+            environ = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+            with patch.dict(os.environ, environ, clear=True):
+                result = loop.run_worker(template, slot, order, 60)
+            self.assertEqual(result["exit"], 0)
+            self.assertEqual((slot / "env.txt").read_text(encoding="utf-8"), "1")
 
 
 class SlotIgnoredCleanTest(unittest.TestCase):
