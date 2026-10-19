@@ -201,6 +201,7 @@ let builtin_of_string = function
   | "headList" -> Uplc_ast.HeadList
   | "tailList" -> Uplc_ast.TailList
   | "nullList" -> Uplc_ast.NullList
+  | "dropList" -> Uplc_ast.DropList
   | "chooseData" -> Uplc_ast.ChooseData
   | "constrData" -> Uplc_ast.ConstrData
   | "mapData" -> Uplc_ast.MapData
@@ -450,6 +451,21 @@ let rec parse_term p =
           let t = parse_term p in
           expect_rparen p;
           Uplc_ast.Force t
+      | "case" ->
+          (* PV11 UPLC 1.1.0: (case scrutinee branch ...), at least
+             the scrutinee is required. *)
+          let scrutinee = parse_term p in
+          let rec branches acc =
+            match peek p with
+            | Some RParen ->
+                ignore (next p);
+                Uplc_ast.Case (scrutinee, List.rev acc)
+            | None -> raise (Parse_error "unterminated case")
+            | _ ->
+                let b = parse_term p in
+                branches (b :: acc)
+          in
+          branches []
       | "error" ->
           expect_rparen p;
           Uplc_ast.Error

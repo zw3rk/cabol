@@ -55,6 +55,7 @@ type step_kind =
   | KDelay
   | KConst
   | KBuiltin
+  | KCase
   | KError
 
 (** Default-off observer for the cost-attribution instrument. [None]
@@ -81,6 +82,7 @@ let step_name = function
   | KDelay -> "delay"
   | KConst -> "const"
   | KBuiltin -> "builtin"
+  | KCase -> "case"
   | KError -> "error"
 
 let scope_name = function
@@ -189,6 +191,8 @@ let builtin_arity = function
   | Uplc_ast.ChooseList -> 3
   | Uplc_ast.MkCons -> 2
   | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList -> 1
+  (* PV11 / CIP-132: dropList takes the count plus the list. *)
+  | Uplc_ast.DropList -> 2
   (* Data *)
   (* H5: the on-chain Plutus builtin is chooseData :: Data -> a -> a -> a ->
      a -> a — the scrutinee plus FIVE branch thunks (constr, map, list,
@@ -537,6 +541,30 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | Some (_, []) -> Error (Step_fail "tailList: empty list")
       | Some (ty, _ :: t) -> Ok (VConst (Uplc_ast.List (ty, t)))
       | None -> Error (Step_fail "tailList: non-list arg"))
+  (* PV11 / CIP-132: drop the first [n] elements; a short list (or a
+     non-positive count) yields [] — never a failure. The result shares
+     the physical tail cells of the input, exactly like [tailList], so
+     the reuse instrument observes the same sharing. The count loop is
+     iterative: counts are unbounded integers (probed up to 10^12) and
+     must not consume stack. *)
+  | Uplc_ast.DropList, [ n_v; xs_v ] -> (
+      match (as_integer n_v, as_const_list xs_v) with
+      | Some z, Some (ty, items) ->
+          let k = ref z in
+          let tail = ref items in
+          let running = ref true in
+          while !running do
+            if Z.sign !k <= 0 then running := false
+            else
+              match !tail with
+              | [] -> running := false
+              | _ :: t ->
+                  tail := t;
+                  k := Z.pred !k
+          done;
+          Ok (VConst (Uplc_ast.List (ty, !tail)))
+      | None, _ -> Error (Step_fail "dropList: non-integer count")
+      | _, None -> Error (Step_fail "dropList: non-list arg"))
   | Uplc_ast.MkCons, [ h; t ] -> (
       match (h, as_const_list t) with
       | VConst hc, Some (ty, xs) ->
@@ -1055,6 +1083,29 @@ let rec eval (obs : observer option) (steps : int) (env : env)
             Ok v
         | Ok (VConst _ as v) -> Ok v
         | Ok (VClosure _ as v) -> Ok v)
+    (* PV11 UPLC 1.1.0 case. Only a Bool scrutinee is implemented:
+       branches are [false-branch; true-branch] and only the chosen one
+       is evaluated. Any other scrutinee fails explicitly here — never a
+       silent branch pick. *)
+    | Uplc_ast.Case (scrutinee, branches) -> (
+        note_step obs KCase;
+        match eval obs steps env scrutinee with
+        | Error e -> Error e
+        | Ok (VConst (Uplc_ast.Bool b)) -> (
+            match branches with
+            | [ false_branch; true_branch ] ->
+                eval obs steps env (if b then true_branch else false_branch)
+            | _ ->
+                Error
+                  (Step_fail
+                     (Printf.sprintf
+                        "case: Bool scrutinee needs exactly 2 branches, got \
+                         %d"
+                        (List.length branches))))
+        | Ok _ ->
+            Error
+              (Step_fail
+                 "case: non-Bool scrutinee (only Bool is implemented)"))
 
 let of_step = function
   | Ok v -> Success v

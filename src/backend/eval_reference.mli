@@ -34,6 +34,7 @@ type step_kind =
   | KDelay
   | KConst
   | KBuiltin
+  | KCase
   | KError
 
 (** Default-off observer. [None] in [eval] preserves legacy behavior. *)
