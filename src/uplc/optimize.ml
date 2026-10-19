@@ -1193,8 +1193,7 @@ let static_builtin_result b arg_tys =
 let rec typeof_env env term =
   match strip_outer_loc term with
   | _, Constant c -> Some (sty_of_const c)
-  | _, Var (Name (s, _)) -> List.assoc_opt s env
-  | _, Var (DeBruijn _) -> None
+  | _, Var name -> List.assoc_opt name env
   | _, (Lambda _ | Delay _ | Error | Builtin _) -> None
   | _, Force t -> (
       match strip_outer_loc t with
@@ -1204,9 +1203,9 @@ let rec typeof_env env term =
       match apply_spine term with
       | head, [ arg ] -> (
           match strip_outer_loc head with
-          | _, Lambda (Name (x, _), body) -> (
+          | _, Lambda ((Name _ as pn), body) -> (
               match typeof_env env arg with
-              | Some t -> typeof_env ((x, t) :: List.remove_assoc x env) body
+              | Some t -> typeof_env ((pn, t) :: List.remove_assoc pn env) body
               | None -> None)
           | _ -> saturated_builtin_result env head [ arg ])
       | head, args -> saturated_builtin_result env head args)
@@ -1256,16 +1255,19 @@ let rec map_with_env env try_node term =
     | Apply (f, x) -> (
         let x' = map_with_env env try_node x in
         match strip_outer_loc f with
-        | _, Lambda (Name (xn, _), body) ->
+        | _, Lambda ((Name _ as pn), body) ->
             (* Beta redex: the body sees the parameter bound when the
-               argument has a known type. The body is traversed
-               directly — going through the [Lambda] case below would
-               drop the just-bound name. Wrappers around the lambda
-               are preserved on rebuild. *)
+               argument has a known type. The binding is keyed by the
+               complete name (text and unique): a different variable
+               that merely shares the display text must not inherit
+               the type. The body is traversed directly — going
+               through the [Lambda] case below would drop the
+               just-bound name. Wrappers around the lambda are
+               preserved on rebuild. *)
             let env_body =
               match typeof_env env x with
-              | Some t -> (xn, t) :: List.remove_assoc xn env
-              | None -> List.remove_assoc xn env
+              | Some t -> (pn, t) :: List.remove_assoc pn env
+              | None -> List.remove_assoc pn env
             in
             let body' = map_with_env env_body try_node body in
             let f' =
@@ -1276,11 +1278,10 @@ let rec map_with_env env try_node term =
             let f' = map_with_env env try_node f in
             if f' == f && x' == x then term else Apply (f', x'))
     | Lambda (n, body) ->
-        let env' =
-          match n with
-          | Name (xn, _) -> List.remove_assoc xn env
-          | DeBruijn _ -> env
-        in
+        (* Drop only the exact bound name: same-text variables with
+           different uniques stay bound. ([remove_assoc] on a
+           [DeBruijn] binder finds no such key, as before.) *)
+        let env' = List.remove_assoc n env in
         let body' = map_with_env env' try_node body in
         if body' == body then term else Lambda (n, body')
     | Delay t ->
@@ -1316,11 +1317,13 @@ let rec map_with_env env try_node term =
 and map_case_branch env scrut try_node branch =
   let _, bare = strip_outer_loc branch in
   match bare with
-  | Lambda (Name (an, _), rest) -> (
+  | Lambda ((Name _ as an), rest) -> (
       match strip_outer_loc rest with
-      | _, Lambda (Name (bn, _), inner) -> (
+      | _, Lambda ((Name _ as bn), inner) -> (
           match typeof_env env scrut with
           | Some (SPair (ta, tb)) ->
+              (* Component binders are complete names: same-text
+                 variables with different uniques stay distinct. *)
               let env' =
                 (bn, tb) :: (an, ta)
                 :: List.remove_assoc an (List.remove_assoc bn env)
@@ -1416,12 +1419,14 @@ let rec taillist_chain_to_droplist term =
     with_outer_loc outer_loc (Apply (Force (Builtin TailList), drop))
   else map_opt_children taillist_chain_to_droplist term
 
-(** A [fstPair]/[sndPair] application on the variable [xn]:
+(** A [fstPair]/[sndPair] application on the exact variable [target]:
     exactly two forces (the generated shape — under- or over-forced
     heads fail in pluc while the rewritten case could succeed, so they
-    must not be rewritten) applied to [xn]: [Some (is_fst,
-    outer_loc)]. *)
-let proj_on_var xn term =
+    must not be rewritten) applied to [target]: [Some (is_fst,
+    outer_loc)]. The comparison is on the complete name: a different
+    variable that merely shares the display text is never the target's
+    projection. *)
+let proj_on_var target term =
   let outer_loc, bare = strip_outer_loc term in
   match bare with
   | Apply (head, arg) -> (
@@ -1435,75 +1440,76 @@ let proj_on_var xn term =
       | None -> None
       | Some is_fst -> (
           match strip_outer_loc arg with
-          | _, Var (Name (s, _)) when s = xn -> Some (is_fst, outer_loc)
+          | _, Var name when name = target -> Some (is_fst, outer_loc)
           | _ -> None))
   | _ -> None
 
 (** Count the [fstPair]/[sndPair] projections of the unshadowed
-    variable [xn] at positions that run unconditionally whenever
+    variable [target] at positions that run unconditionally whenever
     [body] runs: under [Apply] (function and argument both evaluate),
     [Force], and case scrutinees — but NOT inside a branch of a
     [Case], a [Delay], or a [Lambda] body, each of which may not run.
     A projection hoisted to the binder would run on paths that never
     ran it there, so only unconditional positions count toward the
     threshold (conditional ones are still replaced once the case
-    exists — they can only get cheaper). [DeBruijn] binders cannot
-    shadow a [Name] variable but their bodies still may not run. *)
-let rec count_uncond_projs xn shadowed guaranteed term =
-  (match proj_on_var xn term with
+    exists — they can only get cheaper). Shadowing stops only at a
+    lambda binding that exact name; a [DeBruijn] binder (never equal
+    to a [Name] target) keeps [shadowed] but still may not run. *)
+let rec count_uncond_projs target shadowed guaranteed term =
+  (match proj_on_var target term with
   | Some _ when (not shadowed) && guaranteed -> 1
   | _ -> 0)
   +
   match strip_outer_loc term with
   | _, Apply (f, x) ->
-      count_uncond_projs xn shadowed guaranteed f
-      + count_uncond_projs xn shadowed guaranteed x
-  | _, Lambda (Name (yn, _), body) ->
-      count_uncond_projs xn (shadowed || yn = xn) false body
-  | _, Lambda (DeBruijn _, body) ->
-      count_uncond_projs xn shadowed false body
-  | _, Delay t -> count_uncond_projs xn shadowed false t
-  | _, Force t -> count_uncond_projs xn shadowed guaranteed t
+      count_uncond_projs target shadowed guaranteed f
+      + count_uncond_projs target shadowed guaranteed x
+  | _, Lambda (n, body) ->
+      count_uncond_projs target (shadowed || n = target) false body
+  | _, Delay t -> count_uncond_projs target shadowed false t
+  | _, Force t -> count_uncond_projs target shadowed guaranteed t
   | _, Case (c, bs) ->
-      count_uncond_projs xn shadowed guaranteed c
+      count_uncond_projs target shadowed guaranteed c
       + List.fold_left
-          (fun acc b -> acc + count_uncond_projs xn shadowed false b)
+          (fun acc b -> acc + count_uncond_projs target shadowed false b)
           0 bs
   | _ -> 0
 
 (** Count every [fstPair]/[sndPair] projection of the unshadowed
-    [xn] at any position (the conditional-position counterpart of
+    [target] at any position (the conditional-position counterpart of
     [count_uncond_projs]). *)
-let rec count_all_projs xn shadowed term =
-  (match proj_on_var xn term with Some _ when not shadowed -> 1 | _ -> 0)
+let rec count_all_projs target shadowed term =
+  (match proj_on_var target term with Some _ when not shadowed -> 1 | _ -> 0)
   +
   match strip_outer_loc term with
   | _, Apply (f, x) ->
-      count_all_projs xn shadowed f + count_all_projs xn shadowed x
-  | _, Lambda (Name (yn, _), body) ->
-      count_all_projs xn (shadowed || yn = xn) body
-  | _, Lambda (DeBruijn _, body) -> count_all_projs xn shadowed body
-  | _, Delay t -> count_all_projs xn shadowed t
-  | _, Force t -> count_all_projs xn shadowed t
+      count_all_projs target shadowed f + count_all_projs target shadowed x
+  | _, Lambda (n, body) ->
+      count_all_projs target (shadowed || n = target) body
+  | _, Delay t -> count_all_projs target shadowed t
+  | _, Force t -> count_all_projs target shadowed t
   | _, Case (c, bs) ->
-      count_all_projs xn shadowed c
-      + List.fold_left (fun acc b -> acc + count_all_projs xn shadowed b) 0 bs
+      count_all_projs target shadowed c
+      + List.fold_left
+            (fun acc b -> acc + count_all_projs target shadowed b)
+            0 bs
   | _ -> 0
 
 (** Replace every [fstPair]/[sndPair] projection of the unshadowed
-    [xn] by the case-binder variables [a]/[b], at any position: once
-    the binder case has run, [xn] IS a pair everywhere below it, so a
-    projection that runs cannot fail and equals the component. Stops
-    at lambdas rebinding [xn]; replaced nodes keep their outer
-    location. The fresh [a]/[b] cannot be captured. *)
-let rec subst_pair_binders xn a b term =
+    [target] by the case-binder variables [a]/[b], at any position:
+    once the binder case has run, [target] IS a pair everywhere below
+    it, so a projection that runs cannot fail and equals the
+    component. Stops at lambdas rebinding that exact name; replaced
+    nodes keep their outer location. The fresh [a]/[b] cannot be
+    captured. *)
+let rec subst_pair_binders target a b term =
   match strip_outer_loc term with
-  | _, Lambda (Name (yn, _), _) when yn = xn -> term
+  | _, Lambda (n, _) when n = target -> term
   | _ -> (
-      match proj_on_var xn term with
+      match proj_on_var target term with
       | Some (is_fst, outer) ->
           with_outer_loc outer (Var (if is_fst then a else b))
-      | None -> map_opt_children (subst_pair_binders xn a b) term)
+      | None -> map_opt_children (subst_pair_binders target a b) term)
 
 (** Try pair destructuring at one beta redex: [[(lam p B) E]] with [E]
     of known [Pair] type becomes [[(lam p (case p (lam a (lam b
@@ -1530,14 +1536,14 @@ let try_pair_destructure env node =
   match bare with
   | Apply (f, e) -> (
       match strip_outer_loc f with
-      | _, Lambda ((Name (xn, _) as pn), body) -> (
+      | _, Lambda ((Name _ as pn), body) -> (
           match typeof_env env e with
           | Some (SPair _)
-            when count_all_projs xn false body >= 2
-                 && count_uncond_projs xn false true body >= 1 ->
+            when count_all_projs pn false body >= 2
+                 && count_uncond_projs pn false true body >= 1 ->
               let a = fresh_name "pv11_pair_a"
               and b = fresh_name "pv11_pair_b" in
-              let body' = subst_pair_binders xn a b body in
+              let body' = subst_pair_binders pn a b body in
               let branch = Lambda (a, Lambda (b, body')) in
               let f' = relambda f (Case (Var pn, [ branch ])) in
               Some (with_outer_loc outer_loc (Apply (f', e)))
@@ -1559,9 +1565,10 @@ let is_nulllist_head term =
   | Some (b, 1) -> b = NullList
   | _ -> false
 
-(** A [headList]/[tailList] application on the variable [xn] (exactly
-    one force — the generated shape): [Some (is_head, outer_loc)]. *)
-let head_tail_on_var xn term =
+(** A [headList]/[tailList] application on the exact variable
+    [target] (exactly one force — the generated shape): [Some
+    (is_head, outer_loc)]. The comparison is on the complete name. *)
+let head_tail_on_var target term =
   let outer_loc, bare = strip_outer_loc term in
   match bare with
   | Apply (head, arg) -> (
@@ -1575,26 +1582,26 @@ let head_tail_on_var xn term =
       | None -> None
       | Some is_head -> (
           match strip_outer_loc arg with
-          | _, Var (Name (s, _)) when s = xn -> Some (is_head, outer_loc)
+          | _, Var name when name = target -> Some (is_head, outer_loc)
           | _ -> None))
   | _ -> None
 
-(** Replace every [headList xs]/[tailList xs] on the same unshadowed
-    [xs] by the cons-binder variables [h]/[t]. Stops at lambdas that
-    rebind [xs]; everything else — including under [Delay] — is a
-    value position where the calls cannot fail (the list is nonempty
-    there and UPLC values are immutable), so replacing them by the
-    already-evaluated components changes neither the verdict nor the
-    result. The fresh [h]/[t] cannot be captured; replaced nodes keep
-    their outer location. *)
-let rec subst_list_binders xn h t term =
+(** Replace every [headList]/[tailList] read of the same unshadowed
+    [target] by the cons-binder variables [h]/[t]. Stops at lambdas
+    that rebind that exact name; everything else — including under
+    [Delay] — is a value position where the calls cannot fail (the
+    list is nonempty there and UPLC values are immutable), so
+    replacing them by the already-evaluated components changes neither
+    the verdict nor the result. The fresh [h]/[t] cannot be captured;
+    replaced nodes keep their outer location. *)
+let rec subst_list_binders target h t term =
   match strip_outer_loc term with
-  | _, Lambda (Name (yn, _), _) when yn = xn -> term
+  | _, Lambda (n, _) when n = target -> term
   | _ -> (
-      match head_tail_on_var xn term with
+      match head_tail_on_var target term with
       | Some (is_head, outer) ->
           with_outer_loc outer (Var (if is_head then h else t))
-      | None -> map_opt_children (subst_list_binders xn h t) term)
+      | None -> map_opt_children (subst_list_binders target h t) term)
 
 (** Try the nullList-test rewrite at one node: a [Bool] case on
     [[(force (builtin nullList)) xs]] (the shape the PV11 pass produces
@@ -1616,7 +1623,7 @@ let try_nulltest_to_list env node =
       match apply_spine null_app with
       | head, [ var_node ] when is_nulllist_head head -> (
           match strip_outer_loc var_node with
-          | _, Var (Name (xn, _)) -> (
+          | _, Var xn -> (
               match typeof_env env var_node with
               | Some (SList _) ->
                   let h = fresh_name "pv11_list_h"

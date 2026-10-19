@@ -81,11 +81,12 @@ type static_ty =
 (** PV11b conservative scoped static types: [SList None] is a list of
     unknown element type. *)
 
-val typeof_env : (string * static_ty) list -> Uplc_ast.term -> static_ty option
+val typeof_env : (Uplc_ast.name * static_ty) list -> Uplc_ast.term -> static_ty option
 (** PV11b scoped static type judgement: [None] is unknown and never
-    rewritten. The environment maps variable name strings to types
-    and comes only from single-argument beta redexes with arguments
-    of known type. *)
+    rewritten. The environment maps complete variable names (text and
+    unique) to types and comes only from single-argument beta redexes
+    with arguments of known type: same-text variables with different
+    uniques stay distinct. *)
 
 val pair_destructure_to_case : Uplc_ast.term -> Uplc_ast.term
 (** PV11b round 2, O3-only: a beta redex [[(lam p B) E]] with [E] of
