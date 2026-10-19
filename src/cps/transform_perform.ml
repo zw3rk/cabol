@@ -2035,18 +2035,14 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                 Some
                   {
                     pname = name;
-                    (* Emitted names start with a double underscore.
-                       CABOL identifiers must start with a letter
-                       ([src/parser/lexer.mll]'s [identifier] rule),
-                       so no source binding — however spelled, in any
-                       case — can name these binders, and capture is
-                       impossible by construction. Leading underscores
-                       are legal UPLC text names ([pluc --parse-only]
-                       accepts them); the backend sanitizer preserves
-                       them. *)
-                    fname =
-                      fresh_var ("__cabol_perf_fn_" ^ name);
-                    kname = fresh_var "__cabol_perf_ret";
+                    (* Generated binders are minted below, once the
+                       selection is final: minting here would advance
+                       the fresh-name counter for paragraphs the
+                       repair fixpoint later punts, renumbering
+                       downstream binders of programs that end up
+                       fully pasted. *)
+                    fname = "";
+                    kname = "";
                     params;
                     overrides;
                     linkage_params;
@@ -2265,9 +2261,24 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   in
   List.iter visit (List.sort String.compare cand_names);
   (* [ordered] is callers-before-callees (post-order cons); reverse
-     so callees define first (outermost TLet). *)
+     so callees define first (outermost TLet). Generated binders are
+     minted here, once, in deterministic order: nothing before this
+     point mints, so a fully-punted program leaves the fresh-name
+     counter exactly as the pasted pipeline does. *)
   let by_name n =
-    List.find (fun (c : func_spec) -> c.pname = n) !selected
+    let c = List.find (fun (c : func_spec) -> c.pname = n) !selected in
+    (* Emitted names start with a double underscore. CABOL identifiers
+       must start with a letter ([src/parser/lexer.mll]'s [identifier]
+       rule), so no source binding — however spelled, in any case —
+       can name these binders, and capture is impossible by
+       construction. Leading underscores are legal UPLC text names
+       ([pluc --parse-only] accepts them); the backend sanitizer
+       preserves them. *)
+    {
+      c with
+      fname = fresh_var ("__cabol_perf_fn_" ^ c.pname);
+      kname = fresh_var "__cabol_perf_ret";
+    }
   in
   let funcs = List.map by_name (List.rev !ordered) in
   { funcs; punts = List.rev !punts }
