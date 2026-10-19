@@ -3872,10 +3872,10 @@ let test_w11_c01_residual_uplc_has_builtins _ =
           (* PV11: the residual conditionals compile to UPLC 1.1.0 case
              ("(case", not the bare "case" also found in choose_data_case
              binder names). *)
-          (* PV11b: O3 rewrites the sndPair projections on known pairs
-             into one-branch cases (fresh "pv11_pair_a_" binders — the
-             numeric uniques vary, the prefix is the marker). *)
-          "pv11_pair_a_";
+          (* PV11b-r2: destructuring needs two total projections with
+             one unconditional; this residual projects each pair once,
+             so the reads stay sndPair builtin calls. *)
+          "sndPair";
           "lessThanEqualsInteger"; "equalsInteger"; "(case"])
 
 (** W11: CPS program carries both the redeemer and lovelace primop chains. The
@@ -5109,7 +5109,9 @@ let test_w9_residual_lovelace_minting_reject _ =
     residual must mention unConstrData/headList/tailList/unIData
     plus lessThanEqualsInteger — i.e. the on-chain program really walks the
     ScriptContext Data blob down to the TxInfo fee field. The pair
-    projections arrive as one-branch cases (PV11b), not sndPair calls. *)
+    projections stay sndPair calls: destructuring (PV11b-r2) needs two
+    total projections with one unconditional, and this residual reads
+    each pair once. *)
 let test_w9_residual_lovelace_uplc_has_sc_builtins _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let out =
@@ -5130,10 +5132,10 @@ let test_w9_residual_lovelace_uplc_has_sc_builtins _ =
              (Printf.sprintf "uplc mentions %s" b)
              (contains ~affix:b arts.uplc_text))
          ["unConstrData"; "headList"; "tailList"; "unIData";
-          (* PV11b: O3 rewrites the sndPair projections on known pairs
-             into one-branch cases (fresh "pv11_pair_a_" binders — the
-             numeric uniques vary, the prefix is the marker). *)
-          "pv11_pair_a_"; "lessThanEqualsInteger"])
+          (* PV11b-r2: destructuring needs two total projections with
+             one unconditional; this residual projects each pair once,
+             so the reads stay sndPair builtin calls. *)
+          "sndPair"; "lessThanEqualsInteger"])
 
 (** W9: CPS program carries the SC-Data primop chain (compile-time evidence
     before backend lowering). Mirrors the ABAS-5 list-walk evidence at the

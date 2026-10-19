@@ -189,9 +189,13 @@ let test_claim_uplc_identity _ =
      PV11b pair-case, 2026-10-19: pretty 0cbce05adac8d5a5491167ab0d84f89f
      -> eecae773b0901e65a3951fb2be80f3b4. Compact
      36f6da5259de34b0a5c87fe229d22495 ->
-     948d0e71e3e22ce202ca0ce3243add20. *)
-  assert_uplc_identity "claim" artifacts "eecae773b0901e65a3951fb2be80f3b4"
-    "948d0e71e3e22ce202ca0ce3243add20"
+     948d0e71e3e22ce202ca0ce3243add20.
+     PV11b-r2 destructuring, 2026-10-20: pretty
+     eecae773b0901e65a3951fb2be80f3b4 ->
+     b66ae44dc94ff5cdb568f0d9203610e7. Compact 948d0e71e3e22ce202ca0ce3243add20 ->
+     e1a2c53a875100a021418607782d8aa1. *)
+  assert_uplc_identity "claim" artifacts "b66ae44dc94ff5cdb568f0d9203610e7"
+    "e1a2c53a875100a021418607782d8aa1"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -274,8 +278,8 @@ let test_cancel_parameter_truth _ =
      -> faa9b928240f6a78779c0e423cd09e94. Compact
      0bfe05c0e90e2abd4bd5298fe3fed31b ->
      439e26d6ba85d5e264675cc10add6374. *)
-  assert_uplc_identity "cancel" artifacts "faa9b928240f6a78779c0e423cd09e94"
-    "439e26d6ba85d5e264675cc10add6374"
+  assert_uplc_identity "cancel" artifacts "a4a605d925cb3a7ef9ff9edabf9dc8ef"
+    "7310ffd5e8dee9f6170af10d9f49944e"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -308,8 +312,8 @@ let test_refund_parameter_truth _ =
      -> 0923a586a28d547b4180f25d26db65cd. Compact
      4a1fe35069b6d094dba2af5fade23afe ->
      77d0e83971ab37120d96da35ff38a1f8. *)
-  assert_uplc_identity "refund" artifacts "0923a586a28d547b4180f25d26db65cd"
-    "77d0e83971ab37120d96da35ff38a1f8"
+  assert_uplc_identity "refund" artifacts "710850d5f131aba7dfd22831f6cf6fa5"
+    "9e8294a114b650e6164b128a7b605a58"
 
 let suite =
   "b05-source-coordinates"
