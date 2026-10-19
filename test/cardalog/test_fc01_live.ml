@@ -613,12 +613,14 @@ let test_anti_theater_and_source_map _ =
   let metadata = Cps.metadata compiled in
   let plan = Cps.plan compiled in
   let uplc = String.lowercase_ascii artifacts.uplc_text in
+  (* PV11: residual conditionals compile to UPLC 1.1.0 case ("(case", not
+     bare "case", which also occurs in choose_data_case binders). *)
   List.iter
     (fun needle -> assert_bool ("missing live residual operation " ^ needle)
        (contains uplc needle))
     [ "unconstrdata"; "unlistdata"; "unbdata"; "headlist"; "taillist";
       "nulllist"; "equalsbytestring"; "addinteger";
-      "lessthanequalsinteger"; "ifthenelse" ];
+      "lessthanequalsinteger"; "(case" ];
   assert_equal "CardaLog-C4i-FC01-live" metadata.program_name;
   assert_equal [ "ctx" ] metadata.program_params;
   assert_equal [ (Plan.canonical_filename, Some Plan.canonical_source) ]

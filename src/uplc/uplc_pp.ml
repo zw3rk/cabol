@@ -132,6 +132,7 @@ let pp_default_fun ppf = function
   | HeadList -> fprintf ppf "headList"
   | TailList -> fprintf ppf "tailList"
   | NullList -> fprintf ppf "nullList"
+  | DropList -> fprintf ppf "dropList"
   | ChooseData -> fprintf ppf "chooseData"
   | ConstrData -> fprintf ppf "constrData"
   | MapData -> fprintf ppf "mapData"
@@ -214,6 +215,10 @@ let rec pp_term ppf term =
   | Force t -> fprintf ppf "@[<hv 2>(force@ %a)@]" pp_term t
   | Error -> fprintf ppf "(error)"
   | Builtin b -> fprintf ppf "(builtin %a)" pp_default_fun b
+  | Case (scrutinee, branches) ->
+      fprintf ppf "@[<hv 2>(case@ %a" pp_term scrutinee;
+      List.iter (fprintf ppf "@ %a" pp_term) branches;
+      fprintf ppf ")@]"
   (* M59: defensive, unreachable — [view] above strips [TLocated] wrappers
      recursively, so this match cannot observe one; kept for exhaustiveness. *)
   | TLocated _ -> assert false

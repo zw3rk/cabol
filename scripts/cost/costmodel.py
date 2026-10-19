@@ -248,6 +248,7 @@ TRACE_STEP_TO_CEK = {
     "delay": "cekDelay",
     "const": "cekConst",
     "builtin": "cekBuiltin",
+    "case": "cekCase",
     "error": None,
 }
 
@@ -500,6 +501,14 @@ def builtin_sizes(name: str, measures: list) -> tuple[int, int, int]:
         return (0, bytestring_words(_need_len(measures, 1, name)), 0)
     if name == "serialiseData":
         return (_need_size(measures, 0, name), 0, 0)
+    if name == "dropList":
+        # PV11/CIP-132: the CPU model is linear in the integer VALUE
+        # (116711 + 1957 * n, probed on pluc), not its limb count, so
+        # x carries the raw value while apply_formula's linear_x scales
+        # it directly. Negative counts cost by magnitude (|n|: n = -1
+        # totals 214768 exactly like n = 1) and drop nothing, so take
+        # the absolute value.
+        return (abs(_need_int(measures, 0, name)), 0, 0)
     if name == "equalsData":
         return (_need_size(measures, 0, name),
                 _need_size(measures, 1, name), 0)

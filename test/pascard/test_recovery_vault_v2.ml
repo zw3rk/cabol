@@ -313,12 +313,17 @@ let test_v2_fc05_retained_artifact_evidence _ =
        Default O3, 2026-10-15: re-pinned fingerprint
        ce12836d0928ce060e97797b09fa09ad -> 53b17934b37f1f26cacfdf8707532795,
        pretty 231,802 -> 62,372, compact 101,772 -> 47,108,
-       map 40,965 -> 17,767. *)
-    { fingerprint = "53b17934b37f1f26cacfdf8707532795";
+       map 40,965 -> 17,767.
+       PV11 case+dropList, 2026-10-19: re-pinned fingerprint
+       53b17934b37f1f26cacfdf8707532795 -> 5ea02c2777d6238a815e11fe1ce7454b,
+       pretty 62,372 -> 56,931, compact 47,108 -> 46,261,
+       map 17,767 -> 17,132 (verdict unchanged per measure+guard
+       equality). *)
+    { fingerprint = "5ea02c2777d6238a815e11fe1ce7454b";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 62372;
-      compact_chars = 47108;
-      map_chars = 17767 }
+      pretty_chars = 56931;
+      compact_chars = 46261;
+      map_chars = 17132 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -510,11 +515,12 @@ let test_v2_fc05_retained_artifact_evidence _ =
      re-measured below.
      Strict Bool closure: flat candidate 2,107 -> 2,176.
      Limit removal, 2026-10-14: flat candidate 2,176 -> 1,920.
-     Default O3, 2026-10-17: flat candidate 1,920 -> 1,241. *)
-  assert_equal ~printer:string_of_int 1241
+     Default O3, 2026-10-17: flat candidate 1,920 -> 1,241.
+     PV11 case+dropList, 2026-10-19: flat candidate 1,241 -> 1,127. *)
+  assert_equal ~printer:string_of_int 1127
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "716a1f8eb1410391677e73e8a337472feac74d1ef998383e47ba67cb12d371b1"
+    "7d820fc751f6833d240d26034a79afb0e1692f26e3ef46ac03773466823d0118"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -583,15 +589,18 @@ let test_v2_fc05_retained_artifact_evidence _ =
      Default O3, 2026-10-17 (masked by the pinned-site failure until the
      O1 split): Claim CPU 33,324,937 -> 26,364,937, memory 132,209 ->
      88,709; Cancel CPU 11,992,015 -> 9,624,015, memory 45,552 ->
-     30,752. *)
+     30,752.
+     PV11 case+dropList, 2026-10-19: Claim CPU 26,364,937 -> 20,984,025,
+     memory 88,709 -> 73,933; Cancel CPU 9,624,015 -> 7,324,181,
+     memory 30,752 -> 24,798. *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    26364937 claim_cpu;
+    20984025 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    88709 claim_memory;
+    73933 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    9624015 cancel_cpu;
+    7324181 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
-    30752 cancel_memory;
+    24798 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
      use strict (<). No rounding or allowance for unmeasured growth is added;
      the unchanged limits retain their existing headroom. *)

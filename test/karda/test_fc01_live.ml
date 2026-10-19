@@ -679,7 +679,7 @@ let test_artifact_metadata_and_structure _ctx =
         (contains ~needle:primitive artifact.uplc_text))
     [ "unConstrData"; "unListData"; "unBData"; "unIData"; "headList";
       "tailList"; "nullList"; "equalsByteString"; "addInteger";
-      "subtractInteger"; "lessThanEqualsInteger"; "ifThenElse" ];
+      "subtractInteger"; "lessThanEqualsInteger"; "(case" ];
   assert_bool "non-specialization wrong recipient is absent"
     (not (contains ~needle:wrong_name artifact.uplc_text));
   Printf.printf

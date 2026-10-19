@@ -120,6 +120,7 @@ let rec strip_u = function
   | U.Lambda (n,t) -> U.Lambda (n,strip_u t)
   | U.Apply (a,b) -> U.Apply (strip_u a,strip_u b)
   | U.Delay t -> U.Delay (strip_u t) | U.Force t -> U.Force (strip_u t)
+  | U.Case (c, bs) -> U.Case (strip_u c, List.map strip_u bs)
   | t -> t
 let levels = Cabol_common.Optimization_level.[O0; O1; O2; O3]
 let check_maps_identity kind _ =

@@ -98,11 +98,18 @@ let suite =
     "karda" >:: test_fixture ~lang:"karda"
       ~exe:"_build/default/src/karda/karda_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.karda"
-      ~map_args:karda_map ~min_names:104;
+      (* PV11 case+dropList, 2026-10-19: 104 -> 103; the rewritten
+         programs no longer emit the shared f_ifThenElse prelude
+         binding, so its one named map span is gone. Map still
+         validates as V3 and names the fixture; verdicts unchanged
+         per measure+guard equality. *)
+      ~map_args:karda_map ~min_names:103;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.pascard"
-      ~map_args:source_map ~min_names:108;
+      (* PV11 case+dropList, 2026-10-19: 108 -> 107, same removed
+         prelude span as karda above. *)
+      ~map_args:source_map ~min_names:107;
     "cardalog" >:: test_fixture ~lang:"cardalog"
       ~exe:"_build/default/src/cardalog/cardalog_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.clog"

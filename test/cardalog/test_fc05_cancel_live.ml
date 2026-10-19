@@ -286,9 +286,11 @@ let test_anti_theater_map_and_sizes _ =
   let plan = Cps.plan compiled in
   let artifacts = Cps.artifacts compiled in
   let lower = String.lowercase_ascii artifacts.uplc_text in
+  (* PV11: residual conditionals compile to UPLC 1.1.0 case ("(case", not
+     bare "case", which also occurs in choose_data_case binders). *)
   List.iter (fun needle -> assert_bool ("missing " ^ needle) (contains lower needle))
     [ "unconstrdata"; "headlist"; "taillist"; "nulllist"; "unlistdata";
-      "unbdata"; "equalsbytestring"; "ifthenelse" ];
+      "unbdata"; "equalsbytestring"; "(case" ];
   assert_bool "other fixture is not embedded" (not (contains lower "#6f74686572"));
   assert_bool "another fixture is not embedded" (not (contains lower "#616e6f74686572"));
   assert_bool "cust credential is embedded" (contains lower "#63757374");

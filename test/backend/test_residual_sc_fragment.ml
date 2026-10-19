@@ -1754,8 +1754,12 @@ let test_dispatch_shape_and_determinism _ =
     (contains ~needle:"unConstrData" arts_a.uplc_text);
   assert_bool "compiled dispatcher compares integers"
     (contains ~needle:"equalsInteger" arts_a.uplc_text);
+  (* PV11: the O3 ifThenElse->case rewrite turns the dispatcher's
+     tag-comparison conditionals (Bool-known, Delay branches) into
+     UPLC 1.1.0 case terms — still lazy (only the chosen branch is
+     evaluated). *)
   assert_bool "compiled dispatcher has lazy conditionals"
-    (contains ~needle:"ifThenElse" arts_a.uplc_text);
+    (contains ~needle:"(case" arts_a.uplc_text);
   assert_equal locs_a.loc_map locs_b.loc_map;
   assert_equal locs_a.use_locs locs_b.use_locs;
   assert_equal locs_a.use_site_names locs_b.use_site_names;
@@ -2156,6 +2160,7 @@ let uplc_nodes term =
     | U.Delay t | U.Force t -> 1 + go t
     | U.Lambda (_, t) -> 1 + go t
     | U.Apply (a, b) -> 1 + go a + go b
+    | U.Case (c, bs) -> 1 + go c + List.fold_left (fun n b -> n + go b) 0 bs
   in
   go term
 

@@ -82,6 +82,8 @@ let rec without_source_locations : Cabol_uplc.Uplc_ast.term -> Cabol_uplc.Uplc_a
   | Lambda (name, body) -> Lambda (name, without_source_locations body)
   | Delay body -> Delay (without_source_locations body)
   | Force body -> Force (without_source_locations body)
+  | Case (c, bs) ->
+      Case (without_source_locations c, List.map without_source_locations bs)
   | (Var _ | Constant _ | Error | Builtin _) as term -> term
 
 let plan_program (artifact : Arts.t) =

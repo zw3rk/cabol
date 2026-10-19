@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "file": "/tmp/epcabol/sm_tiny.pretty.uplc",
+  "file": "test/golden/sourcemaps/tiny/tiny.pretty.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/tiny/tiny.cabol"],
   "names": ["PROGRAM", "ctx"],

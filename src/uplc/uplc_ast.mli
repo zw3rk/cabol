@@ -128,6 +128,7 @@ type default_fun =
   | HeadList (* ∀a. List a -> a *)
   | TailList (* ∀a. List a -> List a *)
   | NullList (* ∀a. List a -> Bool *)
+  | DropList (* ∀a. Integer -> List a -> List a (PV11 / CIP-132) *)
   (* Data *)
   | ChooseData (* ∀a. Data -> a -> a -> a -> a -> a -> a *)
   | ConstrData (* Integer -> List Data -> Data *)
@@ -160,6 +161,10 @@ type term =
   | Force of term (* Force delayed computation *)
   | Error (* Error term *)
   | Builtin of default_fun (* Built-in function *)
+  | Case of term * term list
+      (** UPLC 1.1.0 case (PV11): scrutinee plus branches. For a Bool
+          scrutinee the branches are [false-branch; true-branch], in that
+          order; only the chosen branch is evaluated. *)
 
 type program = {
   version : int * int * int; (* Major, minor, patch *)

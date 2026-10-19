@@ -1,63 +1,62 @@
 (program 1.1.0
-[(lam f_ifThenElse_4098
-   [(lam f_headList_4099
-      [(lam f_tailList_4100
-         [(lam f_nullList_4101
-            [(lam f_fstPair_4102
-               [(lam f_sndPair_4103
-                  (lam ctx_0
-                    (force
-                      [f_ifThenElse_4098
-                        [(builtin equalsInteger)
-                          [(force (builtin chooseData))
-                            ctx_0
-                            (lam choose_data_case_4000 (con integer 0))
-                            (lam choose_data_case_3999 (con integer 1))
-                            (lam choose_data_case_3998 (con integer 2))
-                            (lam choose_data_case_3997 (con integer 3))
-                            (lam choose_data_case_3996 (con integer 4))
-                            (lam choose_data_case_3995 (con integer 5))]
-                          (con integer 0)]
-                        (delay
-                          [(lam v3_ctx_pair_4003
-                             (force
-                               [f_ifThenElse_4098
-                                 [(builtin equalsInteger)
-                                   [f_fstPair_4102 v3_ctx_pair_4003]
-                                   (con integer 0)]
-                                 (delay
-                                   [(lam v3_ctx_fields_4006
-                                      (force
-                                        [f_ifThenElse_4098
-                                          [f_nullList_4101 v3_ctx_fields_4006]
-                                          (delay (error))
-                                          (delay
-                                            [(lam v3_shape_tail_120_4008
-                                               [(lam D_TRANSACTION_4009
-                                                  (force
-                                                    [f_ifThenElse_4098
-                                                      [f_nullList_4101
-                                                        v3_shape_tail_120_4008]
-                                                      (delay (error))
-                                                      (delay
-                                                        [(lam v3_shape_tail_122_4011
-                                                           [(lam D_REDEEMER_4012
-                                                              (force
-                                                                [f_ifThenElse_4098
-                                                                  [f_nullList_4101
-                                                                    v3_shape_tail_122_4011]
-                                                                  (delay
-                                                                    (error))
-                                                                  (delay
-                                                                    [(lam v3_shape_tail_124_4014
+[(lam f_headList_4098
+   [(lam f_tailList_4099
+      [(lam f_nullList_4100
+         [(lam f_fstPair_4101
+            [(lam f_sndPair_4102
+               (lam ctx_0
+                 (force
+                   (case
+                     [(builtin equalsInteger)
+                       [(force (builtin chooseData))
+                         ctx_0
+                         (lam choose_data_case_4000 (con integer 0))
+                         (lam choose_data_case_3999 (con integer 1))
+                         (lam choose_data_case_3998 (con integer 2))
+                         (lam choose_data_case_3997 (con integer 3))
+                         (lam choose_data_case_3996 (con integer 4))
+                         (lam choose_data_case_3995 (con integer 5))]
+                       (con integer 0)]
+                     (delay (error))
+                     (delay
+                       [(lam v3_ctx_pair_4003
+                          (force
+                            (case
+                              [(builtin equalsInteger)
+                                [f_fstPair_4101 v3_ctx_pair_4003]
+                                (con integer 0)]
+                              (delay (error))
+                              (delay
+                                [(lam v3_ctx_fields_4006
+                                   (force
+                                     (case
+                                       [f_nullList_4100 v3_ctx_fields_4006]
+                                       (delay
+                                         [(lam v3_shape_tail_120_4008
+                                            [(lam D_TRANSACTION_4009
+                                               (force
+                                                 (case
+                                                   [f_nullList_4100
+                                                     v3_shape_tail_120_4008]
+                                                   (delay
+                                                     [(lam v3_shape_tail_122_4011
+                                                        [(lam D_REDEEMER_4012
+                                                           (force
+                                                             (case
+                                                               [f_nullList_4100
+                                                                 v3_shape_tail_122_4011]
+                                                               (delay
+                                                                 [(lam v3_shape_tail_124_4014
                                                                     [(lam SCRIPT_INFO_4015
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_124_4014]
                                                                     (delay
+                                                                    (error))
+                                                                    (delay
                                                                     (force
-                                                                    [f_ifThenElse_4098
+                                                                    (case
                                                                     [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
@@ -76,150 +75,124 @@
                                                                     (con integer 5))]
                                                                     (con integer 0)]
                                                                     (delay
+                                                                    (error))
+                                                                    (delay
                                                                     [(lam v3_txinfo_pair_4025
                                                                     (force
-                                                                    [f_ifThenElse_4098
+                                                                    (case
                                                                     [(builtin equalsInteger)
-                                                                    [f_fstPair_4102
+                                                                    [f_fstPair_4101
                                                                     v3_txinfo_pair_4025]
                                                                     (con integer 0)]
                                                                     (delay
+                                                                    (error))
+                                                                    (delay
                                                                     [(lam v3_txinfo_fields_4028
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_txinfo_fields_4028]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_45_4030
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_45_4030]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_47_4032
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_47_4032]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_49_4034
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_49_4034]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_51_4036
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_51_4036]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_53_4038
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_53_4038]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_55_4040
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_55_4040]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_57_4042
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_57_4042]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_59_4044
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_59_4044]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_61_4046
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_61_4046]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_63_4048
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_63_4048]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_65_4050
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_65_4050]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_67_4052
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_67_4052]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_69_4054
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_69_4054]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_71_4056
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_71_4056]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_73_4058
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_73_4058]
+                                                                    (delay
+                                                                    (force
+                                                                    (case
+                                                                    [f_nullList_4100
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_73_4058]]
                                                                     (delay
                                                                     (error))
                                                                     (delay
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_73_4058]]
-                                                                    (delay
-                                                                    (force
-                                                                    [f_ifThenElse_4098
+                                                                    (case
                                                                     [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
@@ -238,40 +211,42 @@
                                                                     (con integer 5))]
                                                                     (con integer 0)]
                                                                     (delay
+                                                                    (error))
+                                                                    (delay
                                                                     [(lam v3_si_pair_4070
                                                                     (force
-                                                                    [f_ifThenElse_4098
+                                                                    (case
                                                                     [(builtin equalsInteger)
-                                                                    [f_fstPair_4102
+                                                                    [f_fstPair_4101
                                                                     v3_si_pair_4070]
                                                                     (con integer 1)]
                                                                     (delay
+                                                                    (error))
+                                                                    (delay
                                                                     [(lam v3_si_fields_4073
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_si_fields_4073]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_24_4075
                                                                     [(lam CURRENT_SPENDING_UTXO_4076
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_24_4075]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_26_4078
                                                                     [(lam v3_maybeDatum_4079
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_26_4078]
                                                                     (delay
+                                                                    (error))
+                                                                    (delay
                                                                     (force
-                                                                    [f_ifThenElse_4098
+                                                                    (case
                                                                     [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
@@ -290,123 +265,144 @@
                                                                     (con integer 5))]
                                                                     (con integer 0)]
                                                                     (delay
+                                                                    (error))
+                                                                    (delay
                                                                     [(lam v3_md_pair_4089
                                                                     (force
-                                                                    [f_ifThenElse_4098
+                                                                    (case
                                                                     [(builtin equalsInteger)
-                                                                    [f_fstPair_4102
+                                                                    [f_fstPair_4101
                                                                     v3_md_pair_4089]
                                                                     (con integer 0)]
                                                                     (delay
+                                                                    (error))
+                                                                    (delay
                                                                     [(lam v3_md_fields_4092
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_md_fields_4092]
-                                                                    (delay
-                                                                    (error))
                                                                     (delay
                                                                     [(lam v3_shape_tail_8_4094
                                                                     [(lam D_DATUM_4095
                                                                     (force
-                                                                    [f_ifThenElse_4098
-                                                                    [f_nullList_4101
+                                                                    (case
+                                                                    [f_nullList_4100
                                                                     v3_shape_tail_8_4094]
                                                                     (delay
-                                                                    (con unit ()))
+                                                                    (error))
                                                                     (delay
-                                                                    (error))]))
-                                                                    [f_headList_4099
+                                                                    (con unit ())))))
+                                                                    [f_headList_4098
                                                                     v3_md_fields_4092]])
-                                                                    [f_tailList_4100
-                                                                    v3_md_fields_4092]])]))
-                                                                    [f_sndPair_4103
-                                                                    v3_md_pair_4089]])
+                                                                    [f_tailList_4099
+                                                                    v3_md_fields_4092]])
                                                                     (delay
-                                                                    (error))]))
+                                                                    (error)))))
+                                                                    [f_sndPair_4102
+                                                                    v3_md_pair_4089]]))))
                                                                     [(builtin unConstrData)
-                                                                    v3_maybeDatum_4079]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_headList_4099
+                                                                    v3_maybeDatum_4079]])))))))
+                                                                    [f_headList_4098
                                                                     v3_shape_tail_24_4075]])
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_24_4075]])]))
-                                                                    [f_headList_4099
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_24_4075]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_headList_4098
                                                                     v3_si_fields_4073]])
-                                                                    [f_tailList_4100
-                                                                    v3_si_fields_4073]])]))
-                                                                    [f_sndPair_4103
-                                                                    v3_si_pair_4070]])
+                                                                    [f_tailList_4099
+                                                                    v3_si_fields_4073]])
                                                                     (delay
-                                                                    (error))]))
+                                                                    (error)))))
+                                                                    [f_sndPair_4102
+                                                                    v3_si_pair_4070]]))))
                                                                     [(builtin unConstrData)
-                                                                    SCRIPT_INFO_4015]])
+                                                                    SCRIPT_INFO_4015]])))))))
                                                                     (delay
-                                                                    (error))]))
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_71_4056]])
                                                                     (delay
-                                                                    (error))]))]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_71_4056]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_69_4054]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_67_4052]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_65_4050]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_63_4048]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_61_4046]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_59_4044]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_57_4042]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_55_4040]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_53_4038]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_51_4036]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_49_4034]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_47_4032]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_45_4030]])]))
-                                                                    [f_tailList_4100
-                                                                    v3_txinfo_fields_4028]])]))
-                                                                    [f_sndPair_4103
-                                                                    v3_txinfo_pair_4025]])
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_69_4054]])
                                                                     (delay
-                                                                    (error))]))
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_67_4052]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_65_4050]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_63_4048]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_61_4046]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_59_4044]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_57_4042]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_55_4040]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_53_4038]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_51_4036]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_49_4034]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_47_4032]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_shape_tail_45_4030]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_tailList_4099
+                                                                    v3_txinfo_fields_4028]])
+                                                                    (delay
+                                                                    (error)))))
+                                                                    [f_sndPair_4102
+                                                                    v3_txinfo_pair_4025]]))))
                                                                     [(builtin unConstrData)
-                                                                    D_TRANSACTION_4009]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_headList_4099
+                                                                    D_TRANSACTION_4009]])))))))
+                                                                    [f_headList_4098
                                                                     v3_shape_tail_122_4011]])
-                                                                    [f_tailList_4100
-                                                                    v3_shape_tail_122_4011]])]))
-                                                             [f_headList_4099
-                                                               v3_shape_tail_120_4008]])
-                                                          [f_tailList_4100
-                                                            v3_shape_tail_120_4008]])]))
-                                                 [f_headList_4099
-                                                   v3_ctx_fields_4006]])
-                                              [f_tailList_4100
-                                                v3_ctx_fields_4006]])]))
-                                     [f_sndPair_4103 v3_ctx_pair_4003]])
-                                 (delay (error))]))
-                            [(builtin unConstrData) ctx_0]])
-                        (delay (error))])))
-                 (force (force (builtin sndPair)))])
-              (force (force (builtin fstPair)))])
-           (force (builtin nullList))])
-        (force (builtin tailList))])
-     (force (builtin headList))])
-  (force (builtin ifThenElse))])
+                                                                   [f_tailList_4099
+                                                                    v3_shape_tail_122_4011]])
+                                                               (delay (error)))))
+                                                          [f_headList_4098
+                                                            v3_shape_tail_120_4008]])
+                                                       [f_tailList_4099
+                                                         v3_shape_tail_120_4008]])
+                                                   (delay (error)))))
+                                              [f_headList_4098
+                                                v3_ctx_fields_4006]])
+                                           [f_tailList_4099 v3_ctx_fields_4006]])
+                                       (delay (error)))))
+                                  [f_sndPair_4102 v3_ctx_pair_4003]]))))
+                         [(builtin unConstrData) ctx_0]])))))
+              (force (force (builtin sndPair)))])
+           (force (force (builtin fstPair)))])
+        (force (builtin nullList))])
+     (force (builtin tailList))])
+  (force (builtin headList))])

@@ -459,7 +459,7 @@ let test_anti_theater _ =
     (contains ~needle:"headList" artifacts.uplc_text
      && contains ~needle:"tailList" artifacts.uplc_text
      && contains ~needle:"equalsInteger" artifacts.uplc_text
-     && contains ~needle:"ifThenElse" artifacts.uplc_text
+     && contains ~needle:"(case" artifacts.uplc_text
      && contains ~needle:"addInteger" artifacts.uplc_text
      && contains ~needle:"lessThanEqualsInteger" artifacts.uplc_text);
   let changed =

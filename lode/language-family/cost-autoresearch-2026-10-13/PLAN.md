@@ -612,6 +612,13 @@ experiment refused.
    as reviewer. The budget per run is not ruled; the plan's proposal
    (8 hours, 40 experiments, or eight experiments without a keep) stands
    until changed.
+3. **Protocol version 11.** User decision of 2026-10-19: the compilers
+   target Plutus V3 at protocol version 11 by default (van Rossem hard
+   fork, mainnet since 2026-07-18). PV11 adds `case` on built-in values
+   to UPLC and the `dropList` builtin (CIP-132); the fixed `pluc`
+   (0.2.0) accepts both. The `family/pv11-case-droplist` lane implements
+   them as one shared seam with O3-only `ifThenElse`->`case` and
+   `tailList`-chain->`dropList` rewrites.
 
 ## Not checked
 
@@ -620,5 +627,8 @@ experiment refused.
 - Optimization levels other than the default for the four languages without
   a flag.
 - The time of one incremental build and of one re-baseline.
-- Whether `pluc` and the protocol accept `case` on builtin types and
-  `dropList`.
+- (Decided and checked 2026-10-19: the compilers target Plutus V3 at
+  protocol version 11 by default; the fixed `pluc` (0.2.0) accepts
+  `case` on builtin types and `dropList`, and the reference
+  evaluator/cost tracer accept them with pluc-exact costs. See "3.
+  Protocol version 11" under Open decisions.)

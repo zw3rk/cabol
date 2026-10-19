@@ -98,6 +98,11 @@ let rec count_uplc_builtin target =
   | Builtin _ | Var _ | Constant _ | Error -> 0
   | Delay t | Force t | Lambda (_, t) -> count_uplc_builtin target t
   | Apply (f, x) -> count_uplc_builtin target f + count_uplc_builtin target x
+  | Case (c, bs) ->
+      count_uplc_builtin target c
+      + List.fold_left
+          (fun n b -> n + count_uplc_builtin target b)
+          0 bs
 
 let rec has_lambda_named expected =
   let open Cabol_uplc.Uplc_ast in
@@ -108,6 +113,9 @@ let rec has_lambda_named expected =
   | Lambda (DeBruijn _, body) | Delay body | Force body ->
       has_lambda_named expected body
   | Apply (f, x) -> has_lambda_named expected f || has_lambda_named expected x
+  | Case (c, bs) ->
+      has_lambda_named expected c
+      || List.exists (has_lambda_named expected) bs
   | Builtin _ | Var _ | Constant _ | Error -> false
 
 let test_optimizer_shares_multi_use_non_total_bindings _ =

@@ -232,6 +232,8 @@ let normalized_uplc_program (program : Uplc.program) : Uplc.program =
         Uplc.Apply (normalize_term function_term, normalize_term argument)
     | Uplc.Constant constant -> Uplc.Constant (normalize_constant constant)
     | Uplc.Force term -> Uplc.Force (normalize_term term)
+    | Uplc.Case (c, bs) ->
+        Uplc.Case (normalize_term c, List.map normalize_term bs)
     | (Uplc.Error | Uplc.Builtin _) as term -> term
   in
   { program with term = normalize_term program.term }

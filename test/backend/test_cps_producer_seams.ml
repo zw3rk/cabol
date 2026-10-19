@@ -135,6 +135,9 @@ let test_range_fixture _ =
   let filename = fixture "evaluate_range_test" ".cabol" in
   List.iter (fun pretty ->
     let ast, text, mappings = compile ~pretty filename (read filename) in
+    (* The pinned executable is the O1 lowering (ruling 25), not the CLI
+       default: regenerating via update_all_sourcemaps.sh (now O3) breaks
+       this pin — re-pin this one fixture at O1 instead. *)
     if not pretty then assert_equal ~msg:"range fixture executable is unchanged"
       (read (fixture "evaluate_range_test" ".uplc")) text;
     let clauses = List.concat_map (fun (s : A.statement A.node) -> match s.node with

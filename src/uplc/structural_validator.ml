@@ -51,6 +51,16 @@ let find_duplicate_binder_uniques term =
         let seen, f_issues = walk seen f in
         let seen, x_issues = walk seen x in
         (seen, f_issues @ x_issues)
+    | Case (scrutinee, branches) ->
+        let seen, scrutinee_issues = walk seen scrutinee in
+        let seen, branch_issues =
+          List.fold_left
+            (fun (seen, acc) branch ->
+              let seen, issues = walk seen branch in
+              (seen, acc @ issues))
+            (seen, []) branches
+        in
+        (seen, scrutinee_issues @ branch_issues)
     | Var _ | Constant _ | Error | Builtin _ -> (seen, [])
   in
   snd (walk UniqueMap.empty term)
@@ -68,6 +78,9 @@ let find_unused_bindings term =
         collect_bindings f (collect_bindings x acc)
     | Delay t -> collect_bindings t acc
     | Force t -> collect_bindings t acc
+    | Case (scrutinee, branches) ->
+        List.fold_left (fun acc branch -> collect_bindings branch acc)
+          (collect_bindings scrutinee acc) branches
     | _ -> acc
   
   and is_used_in name term =
@@ -80,6 +93,9 @@ let find_unused_bindings term =
     | Apply (f, x) -> is_used_in name f || is_used_in name x
     | Delay t -> is_used_in name t
     | Force t -> is_used_in name t
+    | Case (scrutinee, branches) ->
+        is_used_in name scrutinee
+        || List.exists (is_used_in name) branches
     | _ -> false
   in
   collect_bindings term []
@@ -97,6 +113,9 @@ let find_free_variables term =
     | Apply (f, x) -> check env f @ check env x
     | Delay t -> check env t
     | Force t -> check env t
+    | Case (scrutinee, branches) ->
+        check env scrutinee
+        @ List.concat_map (check env) branches
     | _ -> []  (* Constant, Error, Builtin — no variables *)
   in
   check [] term
@@ -112,6 +131,8 @@ let find_redundant_force_delay term =
     | Apply (f, x) -> check f @ check x
     | Delay t -> check t
     | Force t -> check t
+    | Case (scrutinee, branches) ->
+        check scrutinee @ List.concat_map check branches
     | _ -> []
   in
   check term
@@ -126,6 +147,10 @@ let check_nesting_depth term =
         max (measure_depth f current_depth) (measure_depth x current_depth)
     | Delay t -> measure_depth t current_depth
     | Force t -> measure_depth t current_depth
+    | Case (scrutinee, branches) ->
+        List.fold_left
+          (fun acc branch -> max acc (measure_depth branch current_depth))
+          (measure_depth scrutinee current_depth) branches
     | _ -> current_depth
   in
   let depth = measure_depth term 0 in
@@ -141,6 +166,8 @@ let check_large_constants term =
     | Apply (f, x) -> check f @ check x
     | Delay t -> check t
     | Force t -> check t
+    | Case (scrutinee, branches) ->
+        check scrutinee @ List.concat_map check branches
     | _ -> []
   
   and check_constant_size = function
@@ -181,6 +208,8 @@ let validate_recursion_patterns term =
     | Lambda (_, body) -> check body
     | Delay t -> check t
     | Force t -> check t
+    | Case (scrutinee, branches) ->
+        check scrutinee @ List.concat_map check branches
     | _ -> []
   in
   check term
@@ -196,6 +225,9 @@ let count_builtin_applications term =
     | Lambda (_, body) -> count body
     | Delay t -> count t
     | Force t -> count t
+    | Case (scrutinee, branches) ->
+        count scrutinee
+        + List.fold_left (fun acc branch -> acc + count branch) 0 branches
     | _ -> 0
   in
   let total = count term in
@@ -219,12 +251,16 @@ let find_unreachable_code term =
         else check f @ check x
     | Delay t -> check t
     | Force t -> check t
+    | Case (scrutinee, branches) ->
+        check scrutinee @ List.concat_map check branches
     | _ -> []
   
   and has_error = function
     | TLocated (_, term) -> has_error term
     | Error -> true
     | Lambda (_, Error) -> true
+    | Case (scrutinee, branches) ->
+        has_error scrutinee || List.exists has_error branches
     | _ -> false
   in
   check term
@@ -239,6 +275,10 @@ let check_error_handling term =
        never match. *)
     | Apply (Force (Builtin IfThenElse), _) -> true
     | Apply (Builtin IfThenElse, _) -> true
+    (* PV11: a case is the O3 successor of an ifThenElse — keep the same
+       conditional-presence treatment so the rewrite does not invent a
+       MissingErrorHandler warning. *)
+    | Case _ -> true
     | Apply (f, x) -> has_error_path f || has_error_path x
     | Lambda (_, body) -> has_error_path body
     | Delay t -> has_error_path t

@@ -4,8 +4,9 @@ open Uplc_ast
 
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
-    fbprelude. Unset (or empty) disables nothing; normal builds are
-    unaffected. Used to attribute a miscompile to one pass. *)
+    fbprelude, pv11case, pv11drop. Unset (or empty) disables nothing;
+    normal builds are unaffected. Used to attribute a miscompile to one
+    pass. *)
 let disabled_passes =
   lazy
     (match Sys.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
@@ -60,6 +61,10 @@ let rec optimize_identity_applications = function
       Lambda (name, optimize_identity_applications body)
   | Delay t -> Delay (optimize_identity_applications t)
   | Force t -> Force (optimize_identity_applications t)
+  | Case (scrutinee, branches) ->
+      Case
+        ( optimize_identity_applications scrutinee,
+          List.map optimize_identity_applications branches )
   | term -> term
 
 (** Check if a name is used (free) in a UPLC term. *)
@@ -74,6 +79,9 @@ let rec is_name_used name term =
   | Apply (f, x) -> is_name_used name f || is_name_used name x
   | Delay t -> is_name_used name t
   | Force t -> is_name_used name t
+  | Case (scrutinee, branches) ->
+      is_name_used name scrutinee
+      || List.exists (is_name_used name) branches
   | _ -> false  (* Constant, Error, Builtin — no variable references *)
 
 (** Substitution for UPLC terms: replace all free occurrences of variable
@@ -90,6 +98,10 @@ let rec uplc_subst n replacement = function
   | Apply (f, a) -> Apply (uplc_subst n replacement f, uplc_subst n replacement a)
   | Delay t -> Delay (uplc_subst n replacement t)
   | Force t -> Force (uplc_subst n replacement t)
+  | Case (scrutinee, branches) ->
+      Case
+        ( uplc_subst n replacement scrutinee,
+          List.map (uplc_subst n replacement) branches )
   | t -> t  (* Constant, Error, Builtin — no variables *)
 
 (** Exact-unique substitution used by optimizer passes. The public
@@ -111,6 +123,10 @@ let rec uplc_subst_name target replacement = function
           uplc_subst_name target replacement x )
   | Delay term -> Delay (uplc_subst_name target replacement term)
   | Force term -> Force (uplc_subst_name target replacement term)
+  | Case (scrutinee, branches) ->
+      Case
+        ( uplc_subst_name target replacement scrutinee,
+          List.map (uplc_subst_name target replacement) branches )
   | term -> term
 
 (** Count name occurrences in a term (needed for safe beta reduction). *)
@@ -121,6 +137,11 @@ let rec count_name_uses name = function
   | Apply (f, x) -> count_name_uses name f + count_name_uses name x
   | Delay t -> count_name_uses name t
   | Force t -> count_name_uses name t
+  | Case (scrutinee, branches) ->
+      count_name_uses name scrutinee
+      + List.fold_left
+          (fun acc branch -> acc + count_name_uses name branch)
+          0 branches
   | _ -> 0
 
 module SSet = Set.Make (String)
@@ -136,6 +157,10 @@ let rec free_name_set = function
   | Lambda (name, body) -> ExactNameSet.remove name (free_name_set body)
   | Apply (f, x) -> ExactNameSet.union (free_name_set f) (free_name_set x)
   | Delay term | Force term -> free_name_set term
+  | Case (scrutinee, branches) ->
+      List.fold_left
+        (fun acc branch -> ExactNameSet.union acc (free_name_set branch))
+        (free_name_set scrutinee) branches
   | Constant _ | Error | Builtin _ -> ExactNameSet.empty
 
 (** Free (term) variable names of a UPLC term, by string. Substitution
@@ -150,6 +175,10 @@ let rec free_var_names = function
   | Apply (f, x) -> SSet.union (free_var_names f) (free_var_names x)
   | Delay t -> free_var_names t
   | Force t -> free_var_names t
+  | Case (scrutinee, branches) ->
+      List.fold_left
+        (fun acc branch -> SSet.union acc (free_var_names branch))
+        (free_var_names scrutinee) branches
   | Constant _ | Error | Builtin _ -> SSet.empty
 
 (** Would substituting [replacement] for [name] in [term] capture a free
@@ -173,6 +202,9 @@ let uplc_would_capture name replacement term =
       | Apply (f, x) -> walk under_fv f || walk under_fv x
       | Delay t -> walk under_fv t
       | Force t -> walk under_fv t
+      | Case (scrutinee, branches) ->
+          walk under_fv scrutinee
+          || List.exists (walk under_fv) branches
       | Constant _ | Error | Builtin _ -> false
     in
     walk false term
@@ -196,6 +228,9 @@ let uplc_would_capture_name target replacement term =
                body
       | Apply (f, x) -> walk under_free_binder f || walk under_free_binder x
       | Delay body | Force body -> walk under_free_binder body
+      | Case (scrutinee, branches) ->
+          walk under_free_binder scrutinee
+          || List.exists (walk under_free_binder) branches
       | Constant _ | Error | Builtin _ -> false
     in
     walk false term
@@ -221,6 +256,10 @@ let rec is_total = function
   | Lambda (_, body) -> is_total body
   | Delay t -> is_total t
   | Force t -> is_total t
+  (* PV11: a case evaluates its scrutinee and exactly one branch; all of
+     them must be total for the case itself to be total. *)
+  | Case (scrutinee, branches) ->
+      is_total scrutinee && List.for_all is_total branches
   | Var _ | Constant _ -> true
 
 (** Does [name] occur in a position that is always evaluated when the
@@ -235,6 +274,9 @@ let rec occurs_strict name = function
   | Var (Name (s, _)) -> s = name
   | Apply (f, x) -> occurs_strict name f || occurs_strict name x
   | Force t -> occurs_strict name t
+  (* PV11: a case scrutinee is always evaluated; branches are
+     conditional like Delay bodies, so uses inside them are not strict. *)
+  | Case (scrutinee, _) -> occurs_strict name scrutinee
   | Delay _ | Lambda _ | Var (DeBruijn _) | Constant _ | Error | Builtin _ -> false
 
 let rec occurs_strict_name target = function
@@ -242,6 +284,8 @@ let rec occurs_strict_name target = function
   | Var name -> name = target
   | Apply (f, x) -> occurs_strict_name target f || occurs_strict_name target x
   | Force term -> occurs_strict_name target term
+  (* PV11: see [occurs_strict] — only the scrutinee is strict. *)
+  | Case (scrutinee, _) -> occurs_strict_name target scrutinee
   | Delay _ | Lambda _ | Constant _ | Error | Builtin _ -> false
 
 (** Compute the weight (node count) of a UPLC term.
@@ -254,6 +298,9 @@ let rec term_weight = function
   | Apply (f, x) -> 1 + term_weight f + term_weight x
   | Delay t -> 1 + term_weight t
   | Force t -> 1 + term_weight t
+  | Case (scrutinee, branches) ->
+      1 + term_weight scrutinee
+      + List.fold_left (fun acc branch -> acc + term_weight branch) 0 branches
 
 (** Check whether inlining an argument of the given weight at the given
     number of use sites is profitable for code size.
@@ -292,6 +339,10 @@ let rec alpha_freshen_binders term =
   | Apply (f, x) -> Apply (alpha_freshen_binders f, alpha_freshen_binders x)
   | Delay t -> Delay (alpha_freshen_binders t)
   | Force t -> Force (alpha_freshen_binders t)
+  | Case (scrutinee, branches) ->
+      Case
+        ( alpha_freshen_binders scrutinee,
+          List.map alpha_freshen_binders branches )
   | other -> other
 
 (* M13: multi-use inlining splices arg' once per use site; each site gets
@@ -312,6 +363,10 @@ let rec uplc_subst_name_fresh_copies target arg = function
           uplc_subst_name_fresh_copies target arg x )
   | Delay t -> Delay (uplc_subst_name_fresh_copies target arg t)
   | Force t -> Force (uplc_subst_name_fresh_copies target arg t)
+  | Case (scrutinee, branches) ->
+      Case
+        ( uplc_subst_name_fresh_copies target arg scrutinee,
+          List.map (uplc_subst_name_fresh_copies target arg) branches )
   | term -> term
 
 let rec beta_reduce = function
@@ -353,6 +408,8 @@ let rec beta_reduce = function
       Lambda (name, beta_reduce body)
   | Delay t -> Delay (beta_reduce t)
   | Force t -> Force (beta_reduce t)
+  | Case (scrutinee, branches) ->
+      Case (beta_reduce scrutinee, List.map beta_reduce branches)
   | term -> term
 
 (** Check if a term contains an Error node anywhere.
@@ -370,6 +427,9 @@ let rec contains_error = function
   | Lambda (_, body) -> contains_error body
   | Force t -> contains_error t
   | Delay t -> contains_error t
+  | Case (scrutinee, branches) ->
+      contains_error scrutinee
+      || List.exists contains_error branches
   | Var _ | Constant _ | Builtin _ -> false
 
 let rec eliminate_dead_bindings = function
@@ -397,6 +457,10 @@ let rec eliminate_dead_bindings = function
       Lambda (name, eliminate_dead_bindings body)
   | Delay t -> Delay (eliminate_dead_bindings t)
   | Force t -> Force (eliminate_dead_bindings t)
+  | Case (scrutinee, branches) ->
+      Case
+        ( eliminate_dead_bindings scrutinee,
+          List.map eliminate_dead_bindings branches )
   | term -> term
 
 (** Run dead binding elimination to fixpoint *)
@@ -421,6 +485,10 @@ let rec eliminate_force_delay = function
       Lambda (name, eliminate_force_delay body)
   | Delay t -> Delay (eliminate_force_delay t)
   | Force t -> Force (eliminate_force_delay t)
+  | Case (scrutinee, branches) ->
+      Case
+        ( eliminate_force_delay scrutinee,
+          List.map eliminate_force_delay branches )
   | term -> term
 
 (** Run Force/Delay cancellation to fixpoint *)
@@ -533,6 +601,17 @@ and constant_fold_children term =
   | Force t ->
       let t' = constant_fold t in
       if t' == t then term else constant_fold (Force t')
+  (* PV11: recurse into case subterms but do NOT fold case itself —
+     case-shaping rewrites run at O3 only (see [rewrite_pv11]); O2
+     output must not change. *)
+  | Case (scrutinee, branches) ->
+      let scrutinee' = constant_fold scrutinee in
+      let branches' = List.map constant_fold branches in
+      (* [List.map] always allocates, so compare element-wise to keep
+         the physical-equality change test O(1) and honest. *)
+      if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+      then term
+      else Case (scrutinee', branches')
   | _ -> term
 
 (** Free variables in a UPLC term — needed for eta reduction safety check. *)
@@ -547,7 +626,8 @@ let free_vars_set = free_name_set
 let rec is_value = function
   | TLocated (_, term) -> is_value term
   | Var _ | Lambda _ | Constant _ | Builtin _ | Delay _ -> true
-  | Apply _ | Force _ | Error -> false
+  (* PV11: a case evaluates its scrutinee — it is not a value. *)
+  | Apply _ | Force _ | Error | Case _ -> false
 
 (** Eta reduction: Lambda(x, Apply(f, Var x)) → f when x ∉ FV(f) and
     f is a value. The value check is critical for strict UPLC: without it,
@@ -562,6 +642,8 @@ let rec eta_reduce = function
   | Lambda (name, body) -> Lambda (name, eta_reduce body)
   | Delay t -> Delay (eta_reduce t)
   | Force t -> Force (eta_reduce t)
+  | Case (scrutinee, branches) ->
+      Case (eta_reduce scrutinee, List.map eta_reduce branches)
   | term -> term
 
 (** Run eta reduction to fixpoint *)
@@ -614,6 +696,11 @@ let rec count_z_combinators = function
   | Lambda (_, body) -> count_z_combinators body
   | Delay t -> count_z_combinators t
   | Force t -> count_z_combinators t
+  | Case (scrutinee, branches) ->
+      count_z_combinators scrutinee
+      + List.fold_left
+          (fun acc branch -> acc + count_z_combinators branch)
+          0 branches
   | Var _ | Constant _ | Error | Builtin _ -> 0
 
 (** Replace Z combinator occurrences with a variable reference *)
@@ -625,6 +712,10 @@ let rec replace_z_combinator z_name = function
   | Lambda (n, body) -> Lambda (n, replace_z_combinator z_name body)
   | Delay t -> Delay (replace_z_combinator z_name t)
   | Force t -> Force (replace_z_combinator z_name t)
+  | Case (scrutinee, branches) ->
+      Case
+        ( replace_z_combinator z_name scrutinee,
+          List.map (replace_z_combinator z_name) branches )
   | t -> t
 
 (** Share the Z combinator: if used more than once, bind it once at
@@ -702,6 +793,8 @@ let rec float_lets_inward = function
   | Lambda (name, body) -> Lambda (name, float_lets_inward body)
   | Delay t -> Delay (float_lets_inward t)
   | Force t -> Force (float_lets_inward t)
+  | Case (scrutinee, branches) ->
+      Case (float_lets_inward scrutinee, List.map float_lets_inward branches)
   | term -> term
 
 (** Run let-floating to fixpoint *)
@@ -742,6 +835,9 @@ let collect_forced_builtins term =
     | Lambda (_, body) -> walk body
     | Delay t -> walk t
     | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
     | Var _ | Constant _ | Error | Builtin _ -> ()
   in
   walk term;
@@ -763,6 +859,10 @@ let rec replace_forced_builtins name_map = function
   | Lambda (n, body) -> Lambda (n, replace_forced_builtins name_map body)
   | Delay t -> Delay (replace_forced_builtins name_map t)
   | Force t -> Force (replace_forced_builtins name_map t)
+  | Case (scrutinee, branches) ->
+      Case
+        ( replace_forced_builtins name_map scrutinee,
+          List.map (replace_forced_builtins name_map) branches )
   | t -> t
 
 (** Build the forced builtin prelude: wrap the body in let-bindings for
@@ -809,10 +909,249 @@ let share_forced_builtins term =
     ) body' !bindings
   end
 
+(** PV11 O3-only rewrites (protocol version 11: UPLC 1.1.0 [Case] plus
+    the [DropList] builtin, CIP-132).
+
+    Both passes run once, after the O3 fixpoint and before CSE and
+    [share_forced_builtins], so polymorphic builtins are still inline as
+    [(force (builtin ...))]. O0/O1/O2 never call them, so lower levels
+    are byte-identical.
+
+    Soundness hinges on strictness: UPLC application is call-by-value,
+    so both sides of [Apply] are always evaluated, while [Delay],
+    [Lambda] bodies and [Case] branches are conditional. A rewrite that
+    moves a possibly-failing evaluation from an always-evaluated to a
+    conditionally-evaluated position (or vice versa) changes
+    accept/reject verdicts and is refused. *)
+
+(** Strip [TLocated] wrappers, keeping the outermost location for the
+    rebuilt node so source maps stay consistent. *)
+let strip_outer_loc term =
+  let rec go outer = function
+    | TLocated (loc, inner) ->
+        let outer = match outer with None -> Some loc | Some _ -> outer in
+        go outer inner
+    | t -> (outer, t)
+  in
+  go None term
+
+let with_outer_loc outer bare =
+  match outer with None -> bare | Some loc -> TLocated (loc, bare)
+
+(** Left spine of nested applications: head plus arguments left to
+    right, looking through [TLocated] wrappers at every level. The
+    arguments themselves keep their wrappers. *)
+let apply_spine term =
+  let rec go args = function
+    | TLocated (_, t) -> go args t
+    | Apply (f, x) -> go (x :: args) f
+    | head -> (head, args)
+  in
+  go [] term
+
+(** Map a rewrite over a node's children, preserving physical identity
+    when nothing changes. No catch-all: the compiler enforces that new
+    constructors are handled. *)
+let map_opt_children f term =
+  match term with
+  | TLocated (loc, inner) ->
+      let inner' = f inner in
+      if inner' == inner then term else TLocated (loc, inner')
+  | Apply (a, b) ->
+      let a' = f a and b' = f b in
+      if a' == a && b' == b then term else Apply (a', b')
+  | Lambda (n, body) ->
+      let body' = f body in
+      if body' == body then term else Lambda (n, body')
+  | Delay t ->
+      let t' = f t in
+      if t' == t then term else Delay t'
+  | Force t ->
+      let t' = f t in
+      if t' == t then term else Force t'
+  | Case (c, bs) ->
+      let c' = f c in
+      let bs' = List.map f bs in
+      (* [List.map] always allocates: compare element-wise. *)
+      if c' == c && List.for_all2 ( == ) bs' bs then term
+      else Case (c', bs')
+  | (Var _ | Constant _ | Error | Builtin _) as leaf -> leaf
+
+(** Number of explicitly instantiated type variables of a builtin:
+    the number of [force]s that may legally precede its arguments.
+    Forcing beyond this count fails in pluc ("Cannot force
+    non-polymorphic builtin"), and applying a polymorphic builtin with
+    fewer forces fails ("expects N force(s) ... (got M)"). Counts
+    follow the ∀-binders on [Uplc_ast.default_fun]: two for the pair
+    projections and [chooseList], one for the other polymorphic
+    builtins, zero for monomorphic builtins. *)
+let builtin_type_vars = function
+  | FstPair | SndPair | ChooseList -> 2
+  | IfThenElse | ChooseUnit | Trace | MkCons | HeadList | TailList
+  | NullList | DropList | ChooseData ->
+      1
+  | _ -> 0
+
+(** [force]^n [(builtin b)] heads, counting [Force] nodes and looking
+    through [TLocated] wrappers at every level: [Some (b, n)] for a
+    bare builtin ([n = 0]) or forces around one, [None] otherwise
+    (notably a force of a non-builtin such as [Delay], whose force can
+    fail or diverge). *)
+let forced_builtin_head term =
+  let rec go n t =
+    match strip_outer_loc t with
+    | (_, Force inner) -> go (n + 1) inner
+    | (_, Builtin b) -> Some (b, n)
+    | _ -> None
+  in
+  go 0 term
+
+(** Head of a saturated ifThenElse application: exactly
+    [(force (builtin ifThenElse))] (the generated shape), looking
+    through [TLocated] wrappers. A bare [(builtin ifThenElse)] fails
+    for its missing type instantiation, while the rewritten [case]
+    would succeed — so it must not be rewritten. Over-forced heads
+    fail the same way and are likewise refused. *)
+let is_ifthenelse_head term =
+  match forced_builtin_head term with Some (b, 1) -> b = IfThenElse | _ -> false
+
+(** Branch arguments whose evaluation cannot fail or diverge: entering
+    them only suspends (Delay), yields a value (Lambda, Constant, Var,
+    a bare Builtin) or legally instantiates a polymorphic builtin (a
+    [force] count within the builtin's number of type variables —
+    forcing a monomorphic builtin fails, so it is unsafe). In
+    particular a branch that IS an application (or Error, or a
+    force-of-delay, or an over-forced builtin) can abort, and strict
+    ifThenElse evaluates both branch arguments while case evaluates
+    only the chosen one — such a branch must not be rewritten. *)
+let is_safe_case_branch term =
+  match strip_outer_loc term with
+  | (_, (Delay _ | Lambda _ | Constant _ | Var _ | Builtin _)) -> true
+  | _ -> (
+      match forced_builtin_head term with
+      | Some (b, n) -> n >= 1 && n <= builtin_type_vars b
+      | None -> false)
+
+(** Builtins statically known to return Bool. Every other builtin
+    either returns a non-Bool value or is polymorphic (its result type
+    is the branch type, not Bool). *)
+let bool_returning_builtin = function
+  | EqualsInteger | LessThanInteger | LessThanEqualsInteger
+  | EqualsByteString | LessThanByteString | LessThanEqualsByteString
+  | EqualsString | EqualsData | NullList | TestBitByteString
+  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
+  | VerifySchnorrSecp256k1Signature
+  | Bls12_381_G1_equal | Bls12_381_G2_equal | Bls12_381_finalVerify ->
+      true
+  | _ -> false
+
+let bool_builtin_arity = function
+  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
+  | VerifySchnorrSecp256k1Signature ->
+      3
+  | NullList -> 1
+  | _ -> 2
+
+(** A condition known to evaluate to a Bool: a bool constant, or a
+    saturated application (exactly arity arguments — a partial
+    application is a builtin VALUE, not a Bool) of a Bool-returning
+    builtin. Anything else (notably a variable or an Integer) must not
+    be rewritten: case on a non-Bool scrutinee picks a branch where
+    ifThenElse fails. *)
+let is_known_bool_condition term =
+  match snd (strip_outer_loc term) with
+  | Constant (Bool _) -> true
+  | Apply _ -> (
+      let head, args = apply_spine term in
+      let head_builtin =
+        match strip_outer_loc head with
+        | (_, Builtin b) -> Some b
+        | (_, Force inner) -> (
+            match strip_outer_loc inner with
+            | (_, Builtin b) -> Some b
+            | _ -> None)
+        | _ -> None
+      in
+      (match head_builtin with
+      | Some b ->
+          bool_returning_builtin b && List.length args = bool_builtin_arity b
+      | None -> false))
+  | _ -> false
+
+(** Try the ifThenElse -> case rewrite at one node:
+    [[(force (builtin ifThenElse)) c t e]] (possibly under an outer
+    force) becomes [(case c e t)] (under the same outer force; False
+    branch first). The outer force is kept verbatim: forcing the case
+    result behaves exactly like forcing the ifThenElse result because
+    both yield the same chosen-branch value. *)
+let try_ifthenelse_to_case node =
+  let outer_loc, bare = strip_outer_loc node in
+  let has_outer_force, app =
+    match bare with Force t -> (true, t) | t -> (false, t)
+  in
+  match apply_spine app with
+  | head, [ c; t; e ]
+    when is_ifthenelse_head head && is_known_bool_condition c
+         && is_safe_case_branch t && is_safe_case_branch e ->
+      let body = Case (c, [ e; t ]) in
+      let body = if has_outer_force then Force body else body in
+      Some (with_outer_loc outer_loc body)
+  | _ -> None
+
+(** Bottom-up: children first (so nested ifThenElses rewrite too —
+    rewriting an inner one cannot break an outer one's conditions),
+    then try this node. *)
+let rec ifthenelse_to_case term =
+  let term' = map_opt_children ifthenelse_to_case term in
+  (match try_ifthenelse_to_case term' with
+  | Some rebuilt -> rebuilt
+  | None -> term')
+
+(** Head of a tailList application: exactly [(force (builtin
+    tailList))] (the generated shape), looking through [TLocated]
+    wrappers. Bare [(builtin tailList)] heads fail for their missing
+    type instantiation while the rewritten dropList chain would
+    succeed — so they must not be rewritten. *)
+let is_taillist_head term =
+  match forced_builtin_head term with Some (b, 1) -> b = TailList | _ -> false
+
+(** Count directly nested tailList applications: [k] links on one
+    argument [x], looking through [TLocated] wrappers. The innermost
+    argument keeps its wrappers untouched. *)
+let rec collect_taillist_chain k term =
+  match snd (strip_outer_loc term) with
+  | Apply (head, arg) when is_taillist_head head ->
+      collect_taillist_chain (k + 1) arg
+  | _ -> (k, term)
+
+(** Top-down: try this node first, so a chain of length k >= 3 becomes
+    exactly one dropList plus the failure-preserving final tailList
+    (bottom-up would rewrite an inner triple first and leave a longer
+    chain than necessary). On success the kept argument is rewritten
+    recursively; otherwise the children are. *)
+let rec taillist_chain_to_droplist term =
+  let outer_loc, _ = strip_outer_loc term in
+  let k, x = collect_taillist_chain 0 term in
+  if k >= 3 then
+    (* [tailList (dropList (k-1) x)]: dropList never fails, so the kept
+       tailList fails on a list shorter than k exactly as the chain did
+       (dropList alone would return [] and could turn a reject into an
+       accept). *)
+    let x' = taillist_chain_to_droplist x in
+    let count = Constant (Integer (Z.of_int (k - 1))) in
+    let drop =
+      Apply (Apply (Force (Builtin DropList), count), x')
+    in
+    with_outer_loc outer_loc (Apply (Force (Builtin TailList), drop))
+  else map_opt_children taillist_chain_to_droplist term
+
 (** Term size for the default-off pass timer (counts every node). *)
 let rec node_count = function
   | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
   | Apply (f, x) -> 1 + node_count f + node_count x
+  | Case (scrutinee, branches) ->
+      1 + node_count scrutinee
+      + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
   | Var _ | Constant _ | Error | Builtin _ -> 1
 
 (** Apply optimizations based on level *)
@@ -858,6 +1197,10 @@ let optimize_at_level level term =
       term
       |> timed ~round:0 "zshare" (gate "zshare" share_z_combinator) (* Share Z combinator before other passes *)
       |> fixpoint 1               (* Run standard passes to fixpoint *)
+      (* PV11: single-shot case/dropList shaping after the fixpoint and
+         before CSE + share_forced_builtins (builtins still inline). *)
+      |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
+      |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
       |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
       |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
       |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)

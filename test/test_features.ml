@@ -1324,6 +1324,7 @@ let contains_builtin target term =
     | Uplc_ast.Delay t | Uplc_ast.Force t -> walk t
     | Uplc_ast.Lambda (_, t) -> walk t
     | Uplc_ast.Apply (f, x) -> walk f || walk x
+    | Uplc_ast.Case (c, bs) -> walk c || List.exists walk bs
   in
   walk term
 

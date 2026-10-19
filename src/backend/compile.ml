@@ -201,6 +201,7 @@ let qualified_map_term input term =
     | Apply (fn, arg) -> Apply (walk fn, walk arg)
     | Delay body -> Delay (walk body)
     | Force body -> Force (walk body)
+    | Case (c, bs) -> Case (walk c, List.map walk bs)
     | (Var _ | Constant _ | Builtin _ | Error) as term -> term
   in
   walk term

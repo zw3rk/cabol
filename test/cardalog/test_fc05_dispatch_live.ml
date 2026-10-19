@@ -926,7 +926,7 @@ let test_retained_branches_and_artifact _ =
   let lower = String.lowercase_ascii artifacts.uplc_text in
   List.iter (fun needle -> assert_bool ("missing " ^ needle) (contains lower needle))
     [ "unconstrdata"; "headlist"; "taillist"; "unidata"; "equalsinteger";
-      "ifthenelse"; "equalsbytestring"; "lessthanequalsinteger" ];
+      "(case"; "equalsbytestring"; "lessthanequalsinteger" ];
   (* Shared ScriptContext shape guards add equality checks; retain the two
      dispatch-tag comparisons as a lower-bound invariant. *)
   assert_bool "dispatch has both tag comparisons"

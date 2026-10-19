@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "/tmp/epcabol/sm_set_test.uplc",
+  "file": "test/golden/sourcemaps/set_test/set_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/set_test/set_test.cabol"],
-  "names": ["PROGRAM", "ctx", "ifThenElse", "equalsByteString", "?"],
-  "mappings": "AAAOA,eA0BO,KAAAC,K,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAAC,0B,CAAAC,oB,CAAAA,oB,C,CAMA,OAAA,OAAA,CAAA,OAAAF,oB,C,CAAA,CAAAC,0B,CAAAC,oB,CAAAA,oB,C,CAQH,OAAAA,a,C,CAAA,OAAAA,a,C,C,C,C,CARG,OAAA,OAAA,CAAA,OAAAF,oB,C,CAAA,CAAAC,0B,CAAAC,oB,CAAAA,oB,C,CAQH,OAAAA,a,C,CAAA,OAAAA,a,C,C,C,C,C,C,C"
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAwCI,KAAAC,K,CAAAC,a,C"
 }

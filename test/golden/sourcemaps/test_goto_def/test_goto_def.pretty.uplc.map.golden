@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "/tmp/epcabol/sm_test_goto_def.pretty.uplc",
+  "file": "test/golden/sourcemaps/test_goto_def/test_goto_def.pretty.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/test_goto_def/test_goto_def.cabol"],
-  "names": ["PROGRAM", "ctx", "ifThenElse", "lessThanInteger", "0", "?"],
-  "mappings": "AAAOA,eAmBgD,KAAAC,K;EAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAAC,yB,CAAAC,e,CAAzCA,e,C,CAGH,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C"
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAsBI,KAAAC,K;EAAAC,a,C"
 }

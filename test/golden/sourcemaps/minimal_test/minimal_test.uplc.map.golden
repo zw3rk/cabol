@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "file": "/tmp/epcabol/sm_minimal_test.uplc",
+  "file": "test/golden/sourcemaps/minimal_test/minimal_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/minimal_test/minimal_test.cabol"],
   "names": ["PROGRAM", "ctx", "?"],
