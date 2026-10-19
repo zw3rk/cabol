@@ -359,6 +359,34 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
            ~site:require_site
            ~reject:"AdaBasic sha256 REQUIRE failed" ~success)
 
+(** The {!lower_requirement} legs that read the signatories or the redeemer
+    from a context the shared decoder already projected. Every check, message
+    and order matches the standalone legs; only the repeated ScriptContext /
+    TxInfo decodes are removed. The results stay raw fragment errors for the
+    shared decoder callback; the caller converts them once. Legs outside this
+    set keep their standalone constructor, which cannot consume an owned
+    continuation, so the shared path below only admits bodies made of these
+    two legs — anything else is a compile-time trap, as unreachable as the
+    [invalid_arg] purposes above. *)
+let lower_requirement_in_context ~context (statement : Core.statement)
+    requirement success =
+  let require_site =
+    site (Printf.sprintf "require-%d" statement.id) statement.span
+  in
+  match requirement with
+  | Signer pkh ->
+      Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context ~pkh
+        ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~success
+        ()
+  | Redeemer_message message ->
+      Fragment.redeemer_message_is_in_context ~context ~message
+        ~site:require_site
+        ~reject:"AdaBasic redeemer message REQUIRE failed" ~success
+  | Authority _ | Mints_exactly_one | Sha2_256 _ ->
+      invalid_arg
+        "basic_core_residual: shared-context legs are Signer or \
+         Redeemer_message"
+
 let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) requirements
     signer accept_span =
@@ -370,15 +398,65 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
     fragment_result accept_span
       (Fragment.unit_success ~scope ~site:(site "accept" accept_span))
   in
-  let* requirements =
-    List.fold_right
-      (fun (statement, requirement) result ->
-        let* success = result in
-        lower_requirement ~scope statement requirement success)
-      requirements (Ok success)
+  (* One decoded context per path for the signatory reads: a Spending body
+     guarded by the signatory bound whose every leg already reads from the
+     shared decode shares that single decode (one walk to the signatories)
+     instead of decoding ScriptContext and TxInfo again per leg. The checks
+     run in the baseline order — purpose gate, shared decode, bound walk,
+     then each REQUIRE in source order — with the baseline messages. Any
+     other body keeps the standalone composition byte-for-byte. *)
+  let shared_context =
+    match signer, validator.purpose with
+    | Some _, Some Core.Spending ->
+        List.for_all
+          (fun (_, requirement) ->
+            match requirement with
+            | Signer _ | Redeemer_message _ -> true
+            | Authority _ | Mints_exactly_one | Sha2_256 _ -> false)
+          requirements
+    | _ -> false
+  in
+  let* folded =
+    if shared_context then Ok success
+    else
+      List.fold_right
+        (fun (statement, requirement) result ->
+          let* success = result in
+          lower_requirement ~scope statement requirement success)
+        requirements (Ok success)
   in
   let* bounded =
     match signer, validator.purpose with
+    | Some pkh, Some Core.Spending when shared_context ->
+        fragment_result validator.span
+          (Fragment.with_decoded_context
+             ~purpose:(guard_purpose validator.purpose)
+             ~scope ~context_var:"ctx"
+             ~decoder_use_site:(site "shared-context-decoder" validator.span)
+             ~stable_projection_site:None
+             ~reject:"AdaBasic signatory-bound guard failed"
+             ~body:(fun context ->
+               let* legs =
+                 List.fold_right
+                   (fun (statement, requirement) result ->
+                     let* success = result in
+                     lower_requirement_in_context ~context statement
+                       requirement success)
+                   requirements (Ok success)
+               in
+               Enrolled.bounded_authorized_signer_count_at_least_in_context
+                 ~bounds:Enrolled.bounds ~context ~authorized:[ pkh ]
+                 ~threshold:0
+                 ~loop_site:(site "signatory-bound-loop" validator.span)
+                 ~membership_site:(site "signatory-bound-membership"
+                                     validator.span)
+                 ~sum_site:(site "signatory-bound-sum" validator.span)
+                 ~threshold_site:(site "signatory-bound-check" validator.span)
+                 ~overflow_site:(site "signatory-bound-overflow" validator.span)
+                 ~reject:"AdaBasic signatory-bound guard failed"
+                 ~overflow_reject:
+                   "AdaBasic signatory list exceeds approved MAX 8"
+                 ~success:legs))
     | Some pkh, Some Core.Spending ->
         fragment_result validator.span
           (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds ~scope
@@ -391,8 +469,8 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
              ~reject:"AdaBasic signatory-bound guard failed"
              ~overflow_reject:
                "AdaBasic signatory list exceeds approved MAX 8"
-             ~success:requirements)
-    | _ -> Ok requirements
+             ~success:folded)
+    | _ -> Ok folded
   in
   let* fragment =
     fragment_result validator.span
@@ -523,42 +601,47 @@ let rec lower_boolean supply ~contains_var ~signers_var
             (lower_boolean supply ~contains_var ~signers_var right continue))
   | _ -> invalid_arg "unsupported checked Boolean residual node"
 
-let exact_list supply span ~label ~from_var ~expected body =
+(** Validate a fixed-length Data field list and project one of its fields in a
+    single walk: the tail chain that checks the arity also carries the field
+    out, instead of walking the same list a second time to the field index.
+    The checks run in the same order — tails, then the null test, then the
+    head — with the same reject messages, so only the repeated walk is
+    removed. *)
+let checked_field supply span ~shape_label ~field_label ~from_var ~expected
+    ~index ~field_var body =
   let sp = Runtime.builder_span span in
-  let rec tails index current =
-    if index = expected then
-      let null_k = fresh supply (label ^ "_shape_null_k") span in
-      let is_null = fresh supply (label ^ "_shape_is_null") span in
-      Builder.letcont sp null_k [ is_null ]
-        (Builder.if_ sp (Builder.var sp is_null) body
-           (Builder.error sp (label ^ " has the wrong field count")))
-        (Builder.prim sp Cabol_cps.Cps_ast.PNullList
-           [ Builder.var sp current ] null_k)
-    else
-      let tail_k = fresh supply (label ^ "_shape_tail_k") span in
-      let tail = fresh supply (label ^ "_shape_tail") span in
-      Builder.letcont sp tail_k [ tail ] (tails (index + 1) tail)
-        (Builder.prim sp Cabol_cps.Cps_ast.PTailList
-           [ Builder.var sp current ] tail_k)
+  let tails_names =
+    List.init expected (fun _ ->
+        ( fresh supply (shape_label ^ "_shape_tail_k") span,
+          fresh supply (shape_label ^ "_shape_tail") span ))
   in
-  tails 0 from_var
-
-let list_field supply span ~label ~from_var ~index ~field_var body =
-  let sp = Runtime.builder_span span in
-  let rec tails remaining current =
-    if remaining = 0 then
-      let head_k = fresh supply (label ^ "_head_k") span in
-      Builder.letcont sp head_k [ field_var ] body
-        (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
-           [ Builder.var sp current ] head_k)
-    else
-      let tail_k = fresh supply (label ^ "_tail_k") span in
-      let tail = fresh supply (label ^ "_tail") span in
-      Builder.letcont sp tail_k [ tail ] (tails (remaining - 1) tail)
-        (Builder.prim sp Cabol_cps.Cps_ast.PTailList
-           [ Builder.var sp current ] tail_k)
+  let null_k = fresh supply (shape_label ^ "_shape_null_k") span in
+  let is_null = fresh supply (shape_label ^ "_shape_is_null") span in
+  let head_k = fresh supply (field_label ^ "_head_k") span in
+  let field_source =
+    if index = 0 then from_var else List.nth tails_names (index - 1) |> snd
   in
-  tails index from_var
+  let headed =
+    Builder.letcont sp head_k [ field_var ] body
+      (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+         [ Builder.var sp field_source ] head_k)
+  in
+  let null_checked current =
+    Builder.letcont sp null_k [ is_null ]
+      (Builder.if_ sp (Builder.var sp is_null) headed
+         (Builder.error sp (shape_label ^ " has the wrong field count")))
+      (Builder.prim sp Cabol_cps.Cps_ast.PNullList
+         [ Builder.var sp current ] null_k)
+  in
+  let rec walk remaining current =
+    match remaining with
+    | [] -> null_checked current
+    | (tail_k, tail) :: rest ->
+        Builder.letcont sp tail_k [ tail ] (walk rest tail)
+          (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+             [ Builder.var sp current ] tail_k)
+  in
+  walk tails_names from_var
 
 let decode_signatories supply span ~context_var ~signers_var body =
   let sp = Runtime.builder_span span in
@@ -587,11 +670,11 @@ let decode_signatories supply span ~context_var ~signers_var body =
          [ Builder.var sp signers_data ] signers_k)
   in
   let tx_fields_body =
-    exact_list supply span ~label:"TxInfo" ~from_var:tx_fields
+    checked_field supply span ~shape_label:"TxInfo" ~field_label:"signatories"
+      ~from_var:tx_fields
       ~expected:(Cabol_kernel.Script_context.Layout.TxInfo.treasury_donation + 1)
-      (list_field supply span ~label:"signatories" ~from_var:tx_fields
-         ~index:Cabol_kernel.Script_context.Layout.TxInfo.signatories
-         ~field_var:signers_data after_signers)
+      ~index:Cabol_kernel.Script_context.Layout.TxInfo.signatories
+      ~field_var:signers_data after_signers
   in
   let tx_decode =
     Builder.letcont sp tx_pair_k [ tx_pair ]
@@ -612,12 +695,12 @@ let decode_signatories supply span ~context_var ~signers_var body =
          [ Builder.var sp txinfo ] tx_pair_k)
   in
   let sc_fields_body =
-    exact_list supply span ~label:"ScriptContext" ~from_var:sc_fields
+    checked_field supply span ~shape_label:"ScriptContext"
+      ~field_label:"txinfo" ~from_var:sc_fields
       ~expected:
         (Cabol_kernel.Script_context.Layout.ScriptContext.script_info_idx + 1)
-      (list_field supply span ~label:"txinfo" ~from_var:sc_fields
-         ~index:Cabol_kernel.Script_context.Layout.ScriptContext.txinfo_idx
-         ~field_var:txinfo tx_decode)
+      ~index:Cabol_kernel.Script_context.Layout.ScriptContext.txinfo_idx
+      ~field_var:txinfo tx_decode
   in
   Builder.letcont sp sc_pair_k [ sc_pair ]
     (Builder.letcont sp sc_tag_k [ sc_tag ]

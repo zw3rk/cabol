@@ -246,6 +246,17 @@ val redeemer_message_is :
   success:fragment ->
   (fragment, error) result
 
+(** {!redeemer_message_is} against an already decoded context: the same
+    byte-string comparison runs over the context's own redeemer field, so no
+    ScriptContext walk repeats on paths that already hold one. *)
+val redeemer_message_is_in_context :
+  context:decoded_context ->
+  message:bytes ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** W10-D004 / FC06: accept iff [sha256(redeemer)] equals [digest].
 
     The redeemer carries the preimage and [digest] is the frozen hashlock, so
