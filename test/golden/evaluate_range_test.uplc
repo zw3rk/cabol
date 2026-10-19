@@ -45,8 +45,9 @@
                                                          (lam pv11_list_t_6230
                                                            (delay
                                                              [(lam v3_shape_tail_161_6062
-                                                                (force
-                                                                  (case
+                                                                [(lam v3redeemer_6063
+                                                                   (force
+                                                                    (case
                                                                     v3_shape_tail_161_6062
                                                                     (lam pv11_list_h_6227
                                                                     (lam pv11_list_t_6228
@@ -259,6 +260,7 @@
                                                                     (lam pv11_list_t_6192
                                                                     (delay
                                                                     [(lam v3_shape_tail_63_6126
+                                                                    [(lam CURRENT_SPENDING_UTXO_6127
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_63_6126
@@ -447,6 +449,8 @@
                                                                     pv11_list_t_6190])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [f_headList_6234
+                                                                    v3_si_fields_6124]])
                                                                     pv11_list_t_6192])))
                                                                     (delay
                                                                     (error)))))
@@ -507,6 +511,8 @@
                                                                     pv11_list_t_6228])))
                                                                     (delay
                                                                     (error)))))
+                                                                  [f_headList_6234
+                                                                    v3_shape_tail_159_6059]])
                                                                pv11_list_t_6230])))
                                                        (delay (error)))))
                                                   pv11_list_h_6231])

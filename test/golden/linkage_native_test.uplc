@@ -255,6 +255,7 @@
                                                                     (lam pv11_list_t_4515
                                                                     (delay
                                                                     [(lam v3_shape_tail_28_4470
+                                                                    [(lam CURRENT_SPENDING_UTXO_4471
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_28_4470
@@ -358,6 +359,9 @@
                                                                     pv11_list_t_4513])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    v3_si_fields_4468]])
                                                                     pv11_list_t_4515])))
                                                                     (delay
                                                                     (error)))))

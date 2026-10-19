@@ -43,12 +43,13 @@
                                                    (lam pv11_list_t_6472
                                                      (delay
                                                        [(lam v3_shape_tail_167_6301
-                                                          (force
-                                                            (case
-                                                              v3_shape_tail_167_6301
-                                                              (lam pv11_list_h_6469
-                                                                (lam pv11_list_t_6470
-                                                                  (delay
+                                                          [(lam v3redeemer_6302
+                                                             (force
+                                                               (case
+                                                                 v3_shape_tail_167_6301
+                                                                 (lam pv11_list_h_6469
+                                                                   (lam pv11_list_t_6470
+                                                                    (delay
                                                                     [(lam v3_shape_tail_169_6304
                                                                     [(lam SCRIPT_INFO_6305
                                                                     (force
@@ -257,6 +258,7 @@
                                                                     (lam pv11_list_t_6434
                                                                     (delay
                                                                     [(lam v3_shape_tail_69_6365
+                                                                    [(lam CURRENT_SPENDING_UTXO_6366
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_69_6365
@@ -385,6 +387,8 @@
                                                                     pv11_list_t_6432])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [f_headList_6475
+                                                                    v3_si_fields_6363]])
                                                                     pv11_list_t_6434])))
                                                                     (delay
                                                                     (error)))))
@@ -443,7 +447,10 @@
                                                                     v3txInfo_6299]])))))))
                                                                     pv11_list_h_6469])
                                                                     pv11_list_t_6470])))
-                                                              (delay (error)))))
+                                                                 (delay
+                                                                   (error)))))
+                                                            [f_headList_6475
+                                                              v3_shape_tail_165_6298]])
                                                          pv11_list_t_6472])))
                                                  (delay (error)))))
                                             pv11_list_h_6473])

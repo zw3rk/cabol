@@ -1,54 +1,55 @@
 (program 1.1.0
-[(lam f_sndPair_7264
-   (lam ctx_0
-     (force
-       (case
-         [(builtin equalsInteger)
-           [(force (builtin chooseData))
-             ctx_0
-             (lam choose_data_case_7069 (con integer 0))
-             (lam choose_data_case_7068 (con integer 1))
-             (lam choose_data_case_7067 (con integer 2))
-             (lam choose_data_case_7066 (con integer 3))
-             (lam choose_data_case_7065 (con integer 4))
-             (lam choose_data_case_7064 (con integer 5))]
-           (con integer 0)]
-         (delay (error))
-         (delay
-           [(lam v3_ctx_pair_7072
-              (case
-                v3_ctx_pair_7072
-                (lam pv11_pair_a_7212
-                  (lam pv11_pair_b_7213
-                    (force
-                      (case
-                        [(builtin equalsInteger)
-                          pv11_pair_a_7212
-                          (con integer 0)]
-                        (delay (error))
-                        (delay
-                          [(lam v3_ctx_fields_7075
-                             (force
-                               (case
-                                 v3_ctx_fields_7075
-                                 (lam pv11_list_h_7262
-                                   (lam pv11_list_t_7263
-                                     (delay
-                                       [(lam v3_shape_tail_176_7077
-                                          [(lam GROTH_TRANSACTION_7078
-                                             (force
-                                               (case
-                                                 v3_shape_tail_176_7077
-                                                 (lam pv11_list_h_7260
-                                                   (lam pv11_list_t_7261
-                                                     (delay
-                                                       [(lam v3_shape_tail_178_7080
-                                                          [(lam GROTH_REDEEMER_7081
-                                                             (force
-                                                               (case
-                                                                 v3_shape_tail_178_7080
-                                                                 (lam pv11_list_h_7258
-                                                                   (lam pv11_list_t_7259
+[(lam f_headList_7264
+   [(lam f_sndPair_7265
+      (lam ctx_0
+        (force
+          (case
+            [(builtin equalsInteger)
+              [(force (builtin chooseData))
+                ctx_0
+                (lam choose_data_case_7069 (con integer 0))
+                (lam choose_data_case_7068 (con integer 1))
+                (lam choose_data_case_7067 (con integer 2))
+                (lam choose_data_case_7066 (con integer 3))
+                (lam choose_data_case_7065 (con integer 4))
+                (lam choose_data_case_7064 (con integer 5))]
+              (con integer 0)]
+            (delay (error))
+            (delay
+              [(lam v3_ctx_pair_7072
+                 (case
+                   v3_ctx_pair_7072
+                   (lam pv11_pair_a_7212
+                     (lam pv11_pair_b_7213
+                       (force
+                         (case
+                           [(builtin equalsInteger)
+                             pv11_pair_a_7212
+                             (con integer 0)]
+                           (delay (error))
+                           (delay
+                             [(lam v3_ctx_fields_7075
+                                (force
+                                  (case
+                                    v3_ctx_fields_7075
+                                    (lam pv11_list_h_7262
+                                      (lam pv11_list_t_7263
+                                        (delay
+                                          [(lam v3_shape_tail_176_7077
+                                             [(lam GROTH_TRANSACTION_7078
+                                                (force
+                                                  (case
+                                                    v3_shape_tail_176_7077
+                                                    (lam pv11_list_h_7260
+                                                      (lam pv11_list_t_7261
+                                                        (delay
+                                                          [(lam v3_shape_tail_178_7080
+                                                             [(lam GROTH_REDEEMER_7081
+                                                                (force
+                                                                  (case
+                                                                    v3_shape_tail_178_7080
+                                                                    (lam pv11_list_h_7258
+                                                                    (lam pv11_list_t_7259
                                                                     (delay
                                                                     [(lam v3_shape_tail_180_7083
                                                                     [(lam SCRIPT_INFO_7084
@@ -258,6 +259,7 @@
                                                                     (lam pv11_list_t_7223
                                                                     (delay
                                                                     [(lam v3_shape_tail_80_7144
+                                                                    [(lam CURRENT_SPENDING_UTXO_7145
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_80_7144
@@ -317,6 +319,7 @@
                                                                     (lam pv11_list_t_7217
                                                                     (delay
                                                                     [(lam v3_shape_tail_64_7163
+                                                                    [(lam GROTH_DATUM_7164
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_64_7163
@@ -334,22 +337,20 @@
                                                                     [(builtin bls12_381_millerLoop)
                                                                     [(builtin bls12_381_G1_uncompress)
                                                                     [(builtin unBData)
-                                                                    [(force
-                                                                    (builtin headList))
+                                                                    [f_headList_7264
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    [f_sndPair_7264
+                                                                    [f_sndPair_7265
                                                                     [(builtin unConstrData)
                                                                     GROTH_REDEEMER_7081]]]]]]
                                                                     [(builtin bls12_381_G2_uncompress)
                                                                     [(builtin unBData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
+                                                                    [f_headList_7264
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    [f_sndPair_7264
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    [f_sndPair_7265
                                                                     [(builtin unConstrData)
                                                                     GROTH_REDEEMER_7081]]]]]]]]
                                                                     [(builtin bls12_381_mulMlResult)
@@ -365,9 +366,8 @@
                                                                     (con bytestring #a572cbea904d67468808c8eb50a9450c9721db309128012543902d0ac358a62ae28f75bb8f1c7c42c39a8c5529bf0f4e)]
                                                                     [(builtin bls12_381_G1_scalarMul)
                                                                     [(builtin unIData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [f_sndPair_7264
+                                                                    [f_headList_7264
+                                                                    [f_sndPair_7265
                                                                     [(builtin unConstrData)
                                                                     GROTH_REDEEMER_7081]]]]
                                                                     [(builtin bls12_381_G1_uncompress)
@@ -377,14 +377,13 @@
                                                                     [(builtin bls12_381_millerLoop)
                                                                     [(builtin bls12_381_G1_uncompress)
                                                                     [(builtin unBData)
-                                                                    [(force
-                                                                    (builtin headList))
+                                                                    [f_headList_7264
                                                                     [(force
                                                                     (builtin tailList))
                                                                     [(force
                                                                     (builtin dropList))
                                                                     (con integer 2)
-                                                                    [f_sndPair_7264
+                                                                    [f_sndPair_7265
                                                                     [(builtin unConstrData)
                                                                     GROTH_REDEEMER_7081]]]]]]]
                                                                     [(builtin bls12_381_G2_uncompress)
@@ -397,6 +396,8 @@
                                                                     (error))
                                                                     (delay
                                                                     (con unit ()))])))))
+                                                                    [f_headList_7264
+                                                                    v3_md_fields_7161]])
                                                                     pv11_list_t_7217])))
                                                                     (delay
                                                                     (error)))))
@@ -407,6 +408,8 @@
                                                                     pv11_list_t_7221])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [f_headList_7264
+                                                                    v3_si_fields_7142]])
                                                                     pv11_list_t_7223])))
                                                                     (delay
                                                                     (error)))))
@@ -465,14 +468,15 @@
                                                                     GROTH_TRANSACTION_7078]])))))))
                                                                     pv11_list_h_7258])
                                                                     pv11_list_t_7259])))
-                                                                 (delay
-                                                                   (error)))))
-                                                            pv11_list_h_7260])
-                                                         pv11_list_t_7261])))
-                                                 (delay (error)))))
-                                            pv11_list_h_7262])
-                                         pv11_list_t_7263])))
-                                 (delay (error)))))
-                            pv11_pair_b_7213])))))))
-             [(builtin unConstrData) ctx_0]])))))
-  (force (force (builtin sndPair)))])
+                                                                    (delay
+                                                                    (error)))))
+                                                               pv11_list_h_7260])
+                                                            pv11_list_t_7261])))
+                                                    (delay (error)))))
+                                               pv11_list_h_7262])
+                                            pv11_list_t_7263])))
+                                    (delay (error)))))
+                               pv11_pair_b_7213])))))))
+                [(builtin unConstrData) ctx_0]])))))
+     (force (force (builtin sndPair)))])
+  (force (builtin headList))])

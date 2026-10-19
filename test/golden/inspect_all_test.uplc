@@ -46,7 +46,8 @@
                                                             (lam pv11_list_t_10876
                                                               (delay
                                                                 [(lam v3_shape_tail_259_10673
-                                                                   (force
+                                                                   [(lam D_REDEEMER_10674
+                                                                    (force
                                                                     (case
                                                                     v3_shape_tail_259_10673
                                                                     (lam pv11_list_h_10873
@@ -260,6 +261,7 @@
                                                                     (lam pv11_list_t_10838
                                                                     (delay
                                                                     [(lam v3_shape_tail_161_10737
+                                                                    [(lam CURRENT_SPENDING_UTXO_10738
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_161_10737
@@ -319,6 +321,7 @@
                                                                     (lam pv11_list_t_10832
                                                                     (delay
                                                                     [(lam v3_shape_tail_145_10756
+                                                                    [(lam D_DATUM_10757
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_145_10756
@@ -483,6 +486,8 @@
                                                                     (con unit ())]]]]]])
                                                                     [(builtin iData)
                                                                     (con integer 0)]]]]]))))
+                                                                    [f_headList_10881
+                                                                    v3_md_fields_10754]])
                                                                     pv11_list_t_10832])))
                                                                     (delay
                                                                     (error)))))
@@ -493,6 +498,8 @@
                                                                     pv11_list_t_10836])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [f_headList_10881
+                                                                    v3_si_fields_10735]])
                                                                     pv11_list_t_10838])))
                                                                     (delay
                                                                     (error)))))
@@ -553,6 +560,8 @@
                                                                     pv11_list_t_10874])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [f_headList_10881
+                                                                    v3_shape_tail_257_10670]])
                                                                   pv11_list_t_10876])))
                                                           (delay (error)))))
                                                      pv11_list_h_10877])

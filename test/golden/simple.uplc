@@ -40,13 +40,14 @@
                                                 (lam pv11_list_t_4313
                                                   (delay
                                                     [(lam v3_shape_tail_122_4169
-                                                       (force
-                                                         (case
-                                                           v3_shape_tail_122_4169
-                                                           (lam pv11_list_h_4310
-                                                             (lam pv11_list_t_4311
-                                                               (delay
-                                                                 [(lam v3_shape_tail_124_4172
+                                                       [(lam CONTRACT_REDEEMER_4170
+                                                          (force
+                                                            (case
+                                                              v3_shape_tail_122_4169
+                                                              (lam pv11_list_h_4310
+                                                                (lam pv11_list_t_4311
+                                                                  (delay
+                                                                    [(lam v3_shape_tail_124_4172
                                                                     [(lam SCRIPT_INFO_4173
                                                                     (force
                                                                     (case
@@ -254,6 +255,7 @@
                                                                     (lam pv11_list_t_4275
                                                                     (delay
                                                                     [(lam v3_shape_tail_24_4233
+                                                                    [(lam CURRENT_SPENDING_UTXO_4234
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_24_4233
@@ -349,6 +351,9 @@
                                                                     pv11_list_t_4273])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    v3_si_fields_4231]])
                                                                     pv11_list_t_4275])))
                                                                     (delay
                                                                     (error)))))
@@ -406,8 +411,11 @@
                                                                     [(builtin unConstrData)
                                                                     CONTRACT_TRANSACTION_4167]])))))))
                                                                     pv11_list_h_4310])
-                                                                   pv11_list_t_4311])))
-                                                           (delay (error)))))
+                                                                    pv11_list_t_4311])))
+                                                              (delay (error)))))
+                                                         [(force
+                                                            (builtin headList))
+                                                           v3_shape_tail_120_4166]])
                                                       pv11_list_t_4313])))
                                               (delay (error)))))
                                          pv11_list_h_4314])

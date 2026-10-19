@@ -1,52 +1,56 @@
 (program 1.1.0
-(lam ctx_0
-  (force
-    (case
-      [(builtin equalsInteger)
-        [(force (builtin chooseData))
-          ctx_0
-          (lam choose_data_case_5869 (con integer 0))
-          (lam choose_data_case_5868 (con integer 1))
-          (lam choose_data_case_5867 (con integer 2))
-          (lam choose_data_case_5866 (con integer 3))
-          (lam choose_data_case_5865 (con integer 4))
-          (lam choose_data_case_5864 (con integer 5))]
-        (con integer 0)]
-      (delay (error))
-      (delay
-        [(lam v3_ctx_pair_5872
-           (case
-             v3_ctx_pair_5872
-             (lam pv11_pair_a_5995
-               (lam pv11_pair_b_5996
-                 (force
-                   (case
-                     [(builtin equalsInteger) pv11_pair_a_5995 (con integer 0)]
-                     (delay (error))
-                     (delay
-                       [(lam v3_ctx_fields_5875
-                          (force
-                            (case
-                              v3_ctx_fields_5875
-                              (lam pv11_list_h_6039
-                                (lam pv11_list_t_6040
-                                  (delay
-                                    [(lam v3_shape_tail_152_5877
-                                       [(lam IUSD_TRANSACTION_5878
-                                          (force
-                                            (case
-                                              v3_shape_tail_152_5877
-                                              (lam pv11_list_h_6037
-                                                (lam pv11_list_t_6038
-                                                  (delay
-                                                    [(lam v3_shape_tail_154_5880
-                                                       (force
-                                                         (case
-                                                           v3_shape_tail_154_5880
-                                                           (lam pv11_list_h_6035
-                                                             (lam pv11_list_t_6036
-                                                               (delay
-                                                                 [(lam v3_shape_tail_156_5883
+[(lam f_headList_6041
+   (lam ctx_0
+     (force
+       (case
+         [(builtin equalsInteger)
+           [(force (builtin chooseData))
+             ctx_0
+             (lam choose_data_case_5869 (con integer 0))
+             (lam choose_data_case_5868 (con integer 1))
+             (lam choose_data_case_5867 (con integer 2))
+             (lam choose_data_case_5866 (con integer 3))
+             (lam choose_data_case_5865 (con integer 4))
+             (lam choose_data_case_5864 (con integer 5))]
+           (con integer 0)]
+         (delay (error))
+         (delay
+           [(lam v3_ctx_pair_5872
+              (case
+                v3_ctx_pair_5872
+                (lam pv11_pair_a_5995
+                  (lam pv11_pair_b_5996
+                    (force
+                      (case
+                        [(builtin equalsInteger)
+                          pv11_pair_a_5995
+                          (con integer 0)]
+                        (delay (error))
+                        (delay
+                          [(lam v3_ctx_fields_5875
+                             (force
+                               (case
+                                 v3_ctx_fields_5875
+                                 (lam pv11_list_h_6039
+                                   (lam pv11_list_t_6040
+                                     (delay
+                                       [(lam v3_shape_tail_152_5877
+                                          [(lam IUSD_TRANSACTION_5878
+                                             (force
+                                               (case
+                                                 v3_shape_tail_152_5877
+                                                 (lam pv11_list_h_6037
+                                                   (lam pv11_list_t_6038
+                                                     (delay
+                                                       [(lam v3_shape_tail_154_5880
+                                                          [(lam IUSD_REDEEMER_5881
+                                                             (force
+                                                               (case
+                                                                 v3_shape_tail_154_5880
+                                                                 (lam pv11_list_h_6035
+                                                                   (lam pv11_list_t_6036
+                                                                    (delay
+                                                                    [(lam v3_shape_tail_156_5883
                                                                     [(lam SCRIPT_INFO_5884
                                                                     (force
                                                                     (case
@@ -337,8 +341,7 @@
                                                                     (force
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [(force
-                                                                    (builtin headList))
+                                                                    [f_headList_6041
                                                                     pv11_pair_b_5990]
                                                                     [(builtin bData)
                                                                     (con bytestring #deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead)]]
@@ -350,28 +353,24 @@
                                                                     (delay
                                                                     (con unit ())))))))))))
                                                                     [(builtin unConstrData)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    [(force
-                                                                    (builtin headList))
+                                                                    [f_headList_6041
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
                                                                     [(builtin unConstrData)
+                                                                    [f_headList_6041
                                                                     [(force
-                                                                    (builtin headList))
+                                                                    (force
+                                                                    (builtin sndPair)))
+                                                                    [(builtin unConstrData)
+                                                                    [f_headList_6041
                                                                     [(force
                                                                     (builtin tailList))
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
                                                                     [(builtin unConstrData)
-                                                                    [(force
-                                                                    (builtin headList))
+                                                                    [f_headList_6041
                                                                     atin_lst_6_5961]]]]]]]]]]]]])
                                                                     (delay
                                                                     (error))))))
@@ -435,12 +434,16 @@
                                                                     [(builtin unConstrData)
                                                                     IUSD_TRANSACTION_5878]])))))))
                                                                     pv11_list_h_6035])
-                                                                   pv11_list_t_6036])))
-                                                           (delay (error)))))
-                                                      pv11_list_t_6038])))
-                                              (delay (error)))))
-                                         pv11_list_h_6039])
-                                      pv11_list_t_6040])))
-                              (delay (error)))))
-                         pv11_pair_b_5996])))))))
-          [(builtin unConstrData) ctx_0]])))))
+                                                                    pv11_list_t_6036])))
+                                                                 (delay
+                                                                   (error)))))
+                                                            [f_headList_6041
+                                                              v3_shape_tail_152_5877]])
+                                                         pv11_list_t_6038])))
+                                                 (delay (error)))))
+                                            pv11_list_h_6039])
+                                         pv11_list_t_6040])))
+                                 (delay (error)))))
+                            pv11_pair_b_5996])))))))
+             [(builtin unConstrData) ctx_0]])))))
+  (force (builtin headList))])

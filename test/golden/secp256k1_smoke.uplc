@@ -255,6 +255,7 @@
                                                                     (lam pv11_list_t_4357
                                                                     (delay
                                                                     [(lam v3_shape_tail_25_4314
+                                                                    [(lam CURRENT_SPENDING_UTXO_4315
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_25_4314
@@ -314,6 +315,7 @@
                                                                     (lam pv11_list_t_4351
                                                                     (delay
                                                                     [(lam v3_shape_tail_9_4333
+                                                                    [(lam D_DATUM_4334
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_9_4333
@@ -355,6 +357,9 @@
                                                                     (error))
                                                                     (delay
                                                                     (con unit ()))])))))
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    v3_md_fields_4331]])
                                                                     pv11_list_t_4351])))
                                                                     (delay
                                                                     (error)))))
@@ -365,6 +370,9 @@
                                                                     pv11_list_t_4355])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    v3_si_fields_4312]])
                                                                     pv11_list_t_4357])))
                                                                     (delay
                                                                     (error)))))

@@ -45,8 +45,9 @@
                                                          (lam pv11_list_t_10101
                                                            (delay
                                                              [(lam v3_shape_tail_214_9899
-                                                                (force
-                                                                  (case
+                                                                [(lam MINT_REDEEMER_9900
+                                                                   (force
+                                                                    (case
                                                                     v3_shape_tail_214_9899
                                                                     (lam pv11_list_h_10098
                                                                     (lam pv11_list_t_10099
@@ -517,6 +518,8 @@
                                                                     pv11_list_t_10099])))
                                                                     (delay
                                                                     (error)))))
+                                                                  [f_headList_10104
+                                                                    v3_shape_tail_212_9896]])
                                                                pv11_list_t_10101])))
                                                        (delay (error)))))
                                                   pv11_list_h_10102])

@@ -40,13 +40,14 @@
                                                 (lam pv11_list_t_5273
                                                   (delay
                                                     [(lam v3_shape_tail_149_5117
-                                                       (force
-                                                         (case
-                                                           v3_shape_tail_149_5117
-                                                           (lam pv11_list_h_5270
-                                                             (lam pv11_list_t_5271
-                                                               (delay
-                                                                 [(lam v3_shape_tail_151_5120
+                                                       [(lam D_REDEEMER_5118
+                                                          (force
+                                                            (case
+                                                              v3_shape_tail_149_5117
+                                                              (lam pv11_list_h_5270
+                                                                (lam pv11_list_t_5271
+                                                                  (delay
+                                                                    [(lam v3_shape_tail_151_5120
                                                                     [(lam SCRIPT_INFO_5121
                                                                     (force
                                                                     (case
@@ -254,6 +255,7 @@
                                                                     (lam pv11_list_t_5235
                                                                     (delay
                                                                     [(lam v3_shape_tail_51_5181
+                                                                    [(lam CURRENT_SPENDING_UTXO_5182
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_51_5181
@@ -373,6 +375,9 @@
                                                                     pv11_list_t_5233])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    v3_si_fields_5179]])
                                                                     pv11_list_t_5235])))
                                                                     (delay
                                                                     (error)))))
@@ -430,8 +435,11 @@
                                                                     [(builtin unConstrData)
                                                                     D_TRANSACTION_5115]])))))))
                                                                     pv11_list_h_5270])
-                                                                   pv11_list_t_5271])))
-                                                           (delay (error)))))
+                                                                    pv11_list_t_5271])))
+                                                              (delay (error)))))
+                                                         [(force
+                                                            (builtin headList))
+                                                           v3_shape_tail_147_5114]])
                                                       pv11_list_t_5273])))
                                               (delay (error)))))
                                          pv11_list_h_5274])

@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "file": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-sourcemap-golden.Bqnbwg/minimal_test.uplc",
+  "file": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-sourcemap-golden.OFSVbz/minimal_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/minimal_test/minimal_test.cabol"],
   "names": ["PROGRAM", "ctx", "?"],

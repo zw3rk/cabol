@@ -40,13 +40,14 @@
                                                 (lam pv11_list_t_4073
                                                   (delay
                                                     [(lam v3_shape_tail_116_3932
-                                                       (force
-                                                         (case
-                                                           v3_shape_tail_116_3932
-                                                           (lam pv11_list_h_4070
-                                                             (lam pv11_list_t_4071
-                                                               (delay
-                                                                 [(lam v3_shape_tail_118_3935
+                                                       [(lam CONTRACT_REDEEMER_3933
+                                                          (force
+                                                            (case
+                                                              v3_shape_tail_116_3932
+                                                              (lam pv11_list_h_4070
+                                                                (lam pv11_list_t_4071
+                                                                  (delay
+                                                                    [(lam v3_shape_tail_118_3935
                                                                     [(lam SCRIPT_INFO_3936
                                                                     (force
                                                                     (case
@@ -254,6 +255,7 @@
                                                                     (lam pv11_list_t_4035
                                                                     (delay
                                                                     [(lam v3_shape_tail_18_3996
+                                                                    [(lam CURRENT_SPENDING_UTXO_3997
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_18_3996
@@ -313,6 +315,7 @@
                                                                     (lam pv11_list_t_4029
                                                                     (delay
                                                                     [(lam v3_shape_tail_2_4015
+                                                                    [(lam CONTRACT_DATUM_4016
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_2_4015
@@ -322,6 +325,9 @@
                                                                     (error))))
                                                                     (delay
                                                                     (con unit ())))))
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    v3_md_fields_4013]])
                                                                     pv11_list_t_4029])))
                                                                     (delay
                                                                     (error)))))
@@ -332,6 +338,9 @@
                                                                     pv11_list_t_4033])))
                                                                     (delay
                                                                     (error)))))
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    v3_si_fields_3994]])
                                                                     pv11_list_t_4035])))
                                                                     (delay
                                                                     (error)))))
@@ -389,8 +398,11 @@
                                                                     [(builtin unConstrData)
                                                                     CONTRACT_TRANSACTION_3930]])))))))
                                                                     pv11_list_h_4070])
-                                                                   pv11_list_t_4071])))
-                                                           (delay (error)))))
+                                                                    pv11_list_t_4071])))
+                                                              (delay (error)))))
+                                                         [(force
+                                                            (builtin headList))
+                                                           v3_shape_tail_114_3929]])
                                                       pv11_list_t_4073])))
                                               (delay (error)))))
                                          pv11_list_h_4074])
