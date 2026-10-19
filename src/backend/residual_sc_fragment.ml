@@ -3167,6 +3167,239 @@ let with_spending_datum_checked_in_context ~scope ~context_var ~constr_tag
           in
           body datum context))
 
+(** Decode the ScriptContext once, then check the inline Spending datum
+    envelope under that decoded context, and hand [body] the datum handle
+    for {!with_datum_field_in_decoded} projections together with the context
+    for the shared signer/validity legs.
+
+    This is {!with_decoded_context} around the checked envelope of
+    {!with_spending_datum_in_context}: the outer decoder proves the purpose
+    gate and the ScriptContext/TxInfo tags and shapes first, keeping the
+    outer context guard's site ([decoder_use_site]) and reject
+    ([context_reject]); only then do the Maybe [Just] test, the explicit
+    [Nothing] predicate, the exact Maybe arity, the datum tag, and the exact
+    datum arity run, walking from the already validated ScriptContext
+    fields. Emitted order is therefore purpose gate -> ScriptContext/TxInfo
+    tags and shapes -> datum envelope -> fields -> legs, the baseline order
+    that {!with_spending_datum_checked_in_context} inverts by decoding the
+    envelope first.
+
+    The envelope checks are exactly {!with_spending_datum_checked}'s — the
+    [Just] tag test, the explicit [Nothing] rejection the old per-field
+    walks each carried (retained once here, shared across every projected
+    field, next to the [Just] test), the exact Maybe arity, the datum tag,
+    and the exact datum arity — and the per-field element decodes stay in
+    {!with_datum_field_in_decoded}. The datum handle is owned by the decoded
+    context, so its projections compose with the context's signer, validity,
+    and redeemer legs. Like {!with_spending_datum_in_context} this requires
+    a Spending context and a projecting callback: an empty callback must use
+    the baseline nesting with {!guard_spending_datum_constr} instead.
+
+    Hygiene matches {!with_spending_datum_in_context}: every envelope binder
+    is allocated with [fresh] against the callback term, so an unintended
+    capture fails with the duplicate-name diagnostic; [body]'s fragment is
+    the downstream, so the result retains outer evidence then callback
+    evidence (and likewise for generated names), preserving order,
+    uniqueness and ownership. *)
+let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
+    ~constr_tag ~constr_arity ~envelope_site ~envelope_reject
+    ~decoder_use_site ~stable_projection_site ~context_reject ~body =
+  with_decoded_context ~purpose ~scope ~context_var
+    ~decoder_use_site ~stable_projection_site ~reject:context_reject
+    ~body:(fun context ->
+      let* () = validate_site envelope_site in
+      let* () = validate_message "reject" envelope_reject in
+      if context.purpose <> Guard_spending then
+        error ~code:"A4G-E-DATUM-PURPOSE"
+          "a Spending datum scope requires a Spending decoded context"
+      else if constr_tag < 0 then
+        error ~code:"A4G-E-DATUM-TAG"
+          (Printf.sprintf
+             "datum constructor tag must not be negative, got %d" constr_tag)
+      else if constr_arity < 0 then
+        error ~code:"A4G-E-DATUM-ARITY"
+          (Printf.sprintf
+             "datum constructor arity must not be negative, got %d"
+             constr_arity)
+      else
+        let dummy =
+          { scope = context.scope;
+            body =
+              Cps_builder.halt (span envelope_site)
+                (Cps_builder.unit (span envelope_site));
+            evidence = []; generated_names = []; owner = Some context.owner;
+            spending_guard = None; decoded_context = None }
+        in
+        (* Allocate every envelope binder before invoking [body].  The
+           callback can then build projections that refer to [datum_fields],
+           while the outer builder still detects any generated-name
+           collision. *)
+        let* b =
+          builder ~expected_owner:(Some context.owner) ~scope:context.scope
+            ~context_var:context.context_var ~success:dummy [ envelope_site ]
+        in
+        let sp = span envelope_site in
+        let n role = fresh b ~role:("datum_scope_" ^ role) ~index:0 envelope_site in
+        let* sc_tail1_k = n "script_info_tail1_k" in
+        let* sc_tail1 = n "script_info_tail1" in
+        let* sc_tail2_k = n "script_info_tail2_k" in
+        let* sc_tail2 = n "script_info_tail2" in
+        let* script_info_k = n "script_info_k" in
+        let* script_info = n "script_info" in
+        let* script_info_uc_k = n "script_info_unconstr_k" in
+        let* script_info_pair = n "script_info_pair" in
+        let* script_info_fields_k = n "script_info_fields_k" in
+        let* script_info_fields = n "script_info_fields" in
+        let* maybe_tail_k = n "maybe_tail_k" in
+        let* maybe_tail = n "maybe_tail" in
+        let* maybe_k = n "maybe_k" in
+        let* maybe_datum = n "maybe" in
+        let* maybe_uc_k = n "maybe_unconstr_k" in
+        let* maybe_pair = n "maybe_pair" in
+        let* maybe_tag_k = n "maybe_tag_k" in
+        let* maybe_tag = n "maybe_tag" in
+        let* maybe_tag_equal_k = n "maybe_tag_equals_k" in
+        let* maybe_tag_equal = n "maybe_tag_equals" in
+        (* The old per-field walks each rejected an explicit [Nothing]
+           datum; the shared wrapper retains that predicate once, shared
+           across every projected field, next to the [Just] test above —
+           exactly as {!with_spending_datum_checked} does. *)
+        let* maybe_nothing_k = n "maybe_nothing_k" in
+        let* maybe_nothing = n "maybe_nothing" in
+        let* maybe_fields_k = n "maybe_fields_k" in
+        let* maybe_fields = n "maybe_fields" in
+        let* datum_k = n "datum_k" in
+        let* datum = n "datum" in
+        let* datum_uc_k = n "datum_unconstr_k" in
+        let* datum_pair = n "datum_pair" in
+        let* datum_tag_k = n "datum_tag_k" in
+        let* datum_tag = n "datum_tag" in
+        let* datum_tag_equal_k = n "datum_tag_equals_k" in
+        let* datum_tag_equal = n "datum_tag_equals" in
+        let* datum_fields_k = n "datum_fields_k" in
+        let* datum_fields = n "datum_fields" in
+        let* maybe_shape =
+          allocate_exact_shape_names b envelope_site ~label:"maybe_datum"
+            ~expected:1
+        in
+        let* datum_shape =
+          allocate_exact_shape_names b envelope_site ~label:"datum"
+            ~expected:constr_arity
+        in
+        let decoded_datum =
+          { owner = context.owner; scope = context.scope;
+            context_var = context.context_var; raw_fields = datum_fields;
+            maybe_tag; constr_arity }
+        in
+        let* callback = body decoded_datum context in
+        let* () = accept_callback ~owner:context.owner callback in
+        let* () = validate_fragment_metadata callback in
+        let* () = validate_no_fields_term callback.body in
+        if callback.scope.stable_name <> context.scope.stable_name then
+          scope_mismatch context.scope callback.scope
+        else
+          let callback_collision =
+            List.find_opt
+              (fun evidence -> Hashtbl.mem b.used evidence.name)
+              callback.evidence
+          in
+          (match callback_collision with
+          | Some evidence -> duplicate_name evidence.name
+          | None ->
+              let exact_datum =
+                validate_exact_list_with_named_fields envelope_site
+                  ~from_var:datum_fields ~expected:constr_arity
+                  ~shape:datum_shape ~fields:[] ~reject:envelope_reject
+                  ~body:callback.body
+              in
+              let datum_shape_body =
+                Cps_builder.letcont sp datum_tag_k [ datum_tag ]
+                  (Cps_builder.letcont sp datum_tag_equal_k [ datum_tag_equal ]
+                     (Cps_builder.if_ sp (v sp datum_tag_equal)
+                        (Cps_builder.letcont sp datum_fields_k [ datum_fields ]
+                           exact_datum
+                           (Cps_builder.prim sp C.PSndPair
+                              [ v sp datum_pair ] datum_fields_k))
+                        (Cps_builder.error sp envelope_reject))
+                     (Cps_builder.prim sp C.PEq
+                        [ v sp datum_tag; i sp constr_tag ] datum_tag_equal_k))
+                  (Cps_builder.prim sp C.PFstPair [ v sp datum_pair ]
+                     datum_tag_k)
+              in
+              let decode_datum =
+                Cps_builder.letcont sp datum_uc_k [ datum_pair ]
+                  datum_shape_body
+                  (Cps_builder.prim sp C.PUnConstrData [ v sp datum ]
+                     datum_uc_k)
+              in
+              let exact_just =
+                validate_exact_list_with_named_fields envelope_site
+                  ~from_var:maybe_fields ~expected:1 ~shape:maybe_shape
+                  ~fields:[ (0, datum_k, datum) ] ~reject:envelope_reject
+                  ~body:decode_datum
+              in
+              let maybe_shape_body =
+                Cps_builder.letcont sp maybe_tag_k [ maybe_tag ]
+                  (Cps_builder.letcont sp maybe_tag_equal_k
+                     [ maybe_tag_equal ]
+                     (Cps_builder.if_ sp (v sp maybe_tag_equal)
+                        (Cps_builder.letcont sp maybe_nothing_k
+                           [ maybe_nothing ]
+                           (Cps_builder.if_ sp (v sp maybe_nothing)
+                              (Cps_builder.error sp envelope_reject)
+                              (Cps_builder.letcont sp maybe_fields_k
+                                 [ maybe_fields ] exact_just
+                                 (Cps_builder.prim sp C.PSndPair
+                                    [ v sp maybe_pair ] maybe_fields_k)))
+                           (Cps_builder.prim sp C.PEq
+                              [ v sp maybe_tag; i sp P.Maybe.nothing_tag ]
+                              maybe_nothing_k))
+                        (Cps_builder.error sp envelope_reject))
+                     (Cps_builder.prim sp C.PEq
+                        [ v sp maybe_tag; i sp P.Maybe.just_tag ]
+                        maybe_tag_equal_k))
+                  (Cps_builder.prim sp C.PFstPair [ v sp maybe_pair ]
+                     maybe_tag_k)
+              in
+              let project =
+                Cps_builder.letcont sp sc_tail1_k [ sc_tail1 ]
+                  (Cps_builder.letcont sp sc_tail2_k [ sc_tail2 ]
+                     (Cps_builder.letcont sp script_info_k [ script_info ]
+                        (Cps_builder.letcont sp script_info_uc_k
+                           [ script_info_pair ]
+                           (Cps_builder.letcont sp script_info_fields_k
+                              [ script_info_fields ]
+                              (Cps_builder.letcont sp maybe_tail_k
+                                 [ maybe_tail ]
+                                 (Cps_builder.letcont sp maybe_k [ maybe_datum ]
+                                    (Cps_builder.letcont sp maybe_uc_k
+                                       [ maybe_pair ] maybe_shape_body
+                                       (Cps_builder.prim sp C.PUnConstrData
+                                          [ v sp maybe_datum ] maybe_uc_k))
+                                    (Cps_builder.prim sp C.PHeadList
+                                       [ v sp maybe_tail ] maybe_k))
+                                 (Cps_builder.prim sp C.PTailList
+                                    [ v sp script_info_fields ] maybe_tail_k))
+                              (Cps_builder.prim sp C.PSndPair
+                                 [ v sp script_info_pair ]
+                                 script_info_fields_k))
+                           (Cps_builder.prim sp C.PUnConstrData
+                              [ v sp script_info ] script_info_uc_k))
+                        (Cps_builder.prim sp C.PHeadList [ v sp sc_tail2 ]
+                           script_info_k))
+                     (Cps_builder.prim sp C.PTailList [ v sp sc_tail1 ]
+                        sc_tail2_k))
+                  (Cps_builder.prim sp C.PTailList
+                     [ v sp context.raw_context_fields ] sc_tail1_k)
+              in
+              Ok
+                { scope = context.scope; body = project;
+                  evidence = b.local_evidence @ callback.evidence;
+                  generated_names =
+                    b.local_generated @ callback.generated_names;
+                  owner = Some context.owner; spending_guard = None;
+                  decoded_context = None }))
+
 (** Decode the Spending datum walk once, without checking its constructor
     envelope, and project every field from the shared decoded pair.
 

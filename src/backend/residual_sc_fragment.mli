@@ -372,6 +372,32 @@ val with_spending_datum_checked_in_context :
   body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Decode the ScriptContext once, then check the inline Spending datum
+    envelope under that decoded context, and hand [body] the datum handle
+    for {!with_datum_field_in_decoded} projections together with the context
+    for the shared signer/validity legs. The envelope checks are exactly
+    {!with_spending_datum_checked}'s — the [Just] tag test, the explicit
+    [Nothing] rejection, the exact Maybe arity, the datum tag, and the exact
+    datum arity — owned by the decoded context. Emitted order is purpose
+    gate -> ScriptContext/TxInfo tags and shapes -> datum envelope ->
+    fields -> legs, the baseline order that
+    {!with_spending_datum_checked_in_context} inverts. Call this only when
+    [body] projects at least one field; an empty callback must use the
+    baseline nesting with {!guard_spending_datum_constr} instead. *)
+val with_context_then_checked_spending_datum :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  envelope_site:site ->
+  envelope_reject:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  context_reject:string ->
+  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Decode the inline Spending datum once and project every field from the
     shared decoded pair: the {!guard_spending_datum_constr} checks run once
     and [body] receives a {!decoded_datum} for {!with_datum_field_in_decoded}

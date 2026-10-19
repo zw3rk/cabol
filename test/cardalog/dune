@@ -795,6 +795,18 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; The shared decoded context keeps the baseline rejection order: a
+; dual-invalid vector (malformed datum plus malformed TxInfo) still rejects
+; with the script error, not an evaluator fault.
+(test
+ (name test_fc01_context_order)
+ (modules test_fc01_context_order)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; A fold, a count, a sum, or a negation of user datum or redeemer Data
 ; misses on the wrong kind or a short field list. A ledger record still
 ; rejects by the explicit check.
