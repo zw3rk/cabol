@@ -4,7 +4,7 @@ open Uplc_ast
 
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
-    fbprelude, pv11case, pv11drop, pv11pair, pv11list. Unset (or empty)
+    fbprelude, factor, pv11case, pv11drop, pv11pair, pv11list. Unset (or empty)
     disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one
     pass. *)
@@ -1778,6 +1778,401 @@ let try_nulltest_to_list env node =
 (** Bottom-up with the beta-redex environment (see [map_with_env]). *)
 let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
 
+(** O3-only size-driven code factoring (runs last, after CSE and
+    [share_forced_builtins]).
+
+    Repeated alpha-equivalent subtrees (bound variables up to renaming,
+    free variables by complete name identity, [TLocated] transparent) are
+    abstracted into one shared definition applied at each occurrence
+    site: [f = (lam p1 ... (lam pn t'))] bound once just inside the
+    forced-builtin prelude, every occurrence replaced by [[f v1 ... vn]]
+    with the occurrence's own variables.
+
+    Soundness: unlike CSE (which hoists evaluation to the outermost
+    scope and must decline non-total candidates), factoring evaluates
+    the replacement exactly where the occurrence was — each call site
+    keeps its position under [Delay], [Lambda] or case branches, so
+    laziness is preserved and an unselected failing branch stays
+    unevaluated. The call arguments are variables (values: cannot fail
+    or diverge), so evaluation then proceeds into [t] with the same
+    bindings: same result, same failure, same evaluation count (each
+    occurrence evaluated exactly as often as before — no sharing
+    across sites). Hygiene is by construction: [f] and the [pi] are
+    globally fresh ([fresh_name]), so no binder in the program can
+    shadow them and the definition's name cannot be captured; every
+    comparison and substitution in this pass is on complete names
+    (text and unique), so same-text binders with different uniques
+    never conflate (a text-only comparison here once turned failures
+    into successes). A candidate whose body binds one of the chosen
+    parameter names is declined defensively.
+
+    Profitability uses the flat-bit model of the controller's
+    duplicate-byte census tooling (term tag 4 bits; [Var]
+    4 bits plus the de Bruijn index as a 7-bit-group natural; [Builtin]
+    11 bits; constants by type with the same integer/bytestring shapes;
+    [Case] tag plus branch-list spine): abstracting [n] occurrences of
+    a [B]-bit body with [k] free variables saves [(n-1)*B] bits at a
+    cost of one let ([Apply] + [Lambda], 8 bits), [k] parameter
+    lambdas (4 bits each) and, per call, the head variable (12 bits)
+    plus one [Apply] and one argument variable per parameter (16 bits
+    each). A candidate is taken only when that saving clears a 48-bit
+    margin (about 6 bytes: the flat model tracks the measured sizes
+    within ~1 %, and the margin absorbs constant/case-shape
+    approximation error). Candidates are chosen greedily, largest
+    saving first, and counts are recomputed from scratch after each
+    choice, so overlapping candidates resolve without double-counting
+    (same-key occurrences can never nest: a proper subterm is strictly
+    smaller, hence a different key).
+
+    CEK guard: each call adds [2*(k+1)] machine steps (apply plus beta
+    per level, conservative) at 16,000 CPU + 100 memory per step; both
+    sides go through the fee formula (script byte 44 lovelace, memory
+    0.0577, CPU 0.0000721: one step is about 6.9 lovelace, one byte 44
+    — a byte buys about 6.4 steps). Occurrences are counted once each
+    (validators evaluate each reached site once; the 48-bit margin
+    alone covers several re-evaluations of the added steps, so the
+    bytes win everywhere the pass fires). A candidate whose added CEK
+    fee exceeds its byte saving is declined.
+
+    Source maps: the call keeps the occurrence's outermost location;
+    the shared body keeps the first occurrence's term with all its
+    locations, so the map stays valid V3. Only [Lambda]/[Apply] nodes
+    are introduced, so the evaluator and tracer need no change. *)
+
+(** 7-bit-group natural width from the flat model (one byte minimum). *)
+let factor_nat_bits n =
+  let bits = ref 8 in
+  let m = ref n in
+  while !m >= 128 do
+    m := !m lsr 7;
+    bits := !bits + 8
+  done;
+  !bits
+
+(** Constant width in bits, following the flat model: integers as
+    [4 + 5 + nat (2*|v|)]; bytestrings and strings with the length
+    header and 255-byte chunk overhead; [Bool]/[Unit] fixed; structured
+    constants ([Data], lists, pairs) fall back to their marshalled size
+    plus tag — an estimator, covered by the factoring margin. *)
+let factor_const_bits = function
+  | Integer v -> 9 + (8 * ((Z.numbits (Z.abs v) / 7) + 1))
+  | ByteString b ->
+      let n = Bytes.length b in
+      17 + (8 * n) + (8 * ((n / 255) + 1))
+  | String s ->
+      let n = String.length s in
+      17 + (8 * n) + (8 * ((n / 255) + 1))
+  | Bool _ -> 10
+  | Unit -> 9
+  | Data d ->
+      let m = Marshal.to_string d [] in
+      9 + (8 * String.length m)
+  | List (_, cs) ->
+      let m = Marshal.to_string cs [] in
+      9 + (8 * String.length m)
+  | Pair (_, _, c1, c2) ->
+      let m = Marshal.to_string (c1, c2) [] in
+      9 + (8 * String.length m)
+
+(** Estimated flat width in bits of a term. Bound variables use their
+    de Bruijn depth (free variables count 12 bits: tag plus one index
+    byte); this is an estimator for profitability ranking, not the
+    encoder. *)
+let factor_flat_bits term =
+  let rec go env = function
+    | TLocated (_, t) -> go env t
+    | Var (DeBruijn i) -> 4 + factor_nat_bits i
+    | Var (Name _ as name) -> (
+        match index_of name env 0 with
+        | Some d -> 4 + factor_nat_bits d
+        | None -> 12)
+    | Lambda (name, body) -> 4 + go (name :: env) body
+    | Apply (f, x) -> 4 + go env f + go env x
+    | Delay t -> 4 + go env t
+    | Force t -> 4 + go env t
+    | Constant c -> factor_const_bits c
+    | Builtin _ -> 11
+    | Error -> 4
+    | Case (scrutinee, branches) ->
+        let branch_bits =
+          List.fold_left (fun acc b -> acc + go env b) 0 branches
+        in
+        5 + List.length branches + go env scrutinee + branch_bits
+  and index_of name env depth =
+    match env with
+    | [] -> None
+    | binder :: rest ->
+        if binder = name then Some depth else index_of name rest (depth + 1)
+  in
+  go [] term
+
+(** Minimum subtree width for a factoring candidate (8 bytes: the same
+    floor the duplicate-byte census uses). *)
+let min_factor_bits = 64
+
+(** Saving margin in bits (about 6 bytes): the flat model tracks
+    measured sizes within ~1 %, and the margin absorbs the
+    constant/case-shape approximation error plus several
+    re-evaluations of the added CEK steps. *)
+let factor_margin_bits = 48
+
+(** Fee prices from the pinned protocol parameters (see
+    scripts/cost/fee.py): one script byte 44 lovelace, one CEK step
+    16,000 CPU + 100 memory. *)
+let factor_lovelace_per_byte = 44.0
+
+let factor_lovelace_per_cek_step =
+  (16000.0 *. 0.0000721) +. (100.0 *. 0.0577)
+
+(** Machine steps added per call of a [k]-parameter shared definition
+    (one apply plus one beta per level, conservative). *)
+let factor_steps_per_call params = 2 * (params + 1)
+
+(** A forced-builtin prelude definition: [(force (builtin b))], possibly
+    doubly forced, looking through locations. *)
+let is_factor_prelude_defn term =
+  match strip_outer_loc term with
+  | _, Force (Builtin _) -> true
+  | _, Force t -> (match view t with Force (Builtin _) -> true | _ -> false)
+  | _ -> false
+
+(** Peel the outermost forced-builtin prelude lets, outermost first.
+    [share_forced_builtins] wraps them last before this pass, so they
+    sit outermost; the shared definitions go just inside them, where
+    the prelude names are still in scope. *)
+let split_factor_prelude term =
+  let rec go acc term =
+    match strip_outer_loc term with
+    | _, Apply (Lambda (name, body), defn) when is_factor_prelude_defn defn ->
+        go ((name, defn) :: acc) body
+    | _ -> (List.rev acc, term)
+  in
+  go [] term
+
+let wrap_factor_prelude prelude core =
+  List.fold_left
+    (fun acc (name, defn) -> Apply (Lambda (name, acc), defn))
+    core (List.rev prelude)
+
+(** Trivial leaves never pay back a let-binding. *)
+let is_factor_trivial term =
+  match view term with
+  | Var _ | Constant _ | Builtin _ | Error -> true
+  | _ -> false
+
+(** Binders occurring anywhere in a term (complete names). *)
+let factor_binders term =
+  let found = ref ExactNameSet.empty in
+  let rec walk = function
+    | TLocated (_, t) -> walk t
+    | Lambda (name, body) ->
+        found := ExactNameSet.add name !found;
+        walk body
+    | Apply (f, x) ->
+        walk f;
+        walk x
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk term;
+  !found
+
+(** Best profitable factoring candidate in [core]: the normalized key,
+    its first occurrence, occurrence count, parameter count and
+    estimated bit saving. Candidates with locally-bound free variables
+    are fine — those variables become parameters — except the prelude
+    names, which the shared definition sees directly. *)
+let best_factor_candidate prelude_names core =
+  let counts = ref Cse.TermMap.empty in
+  let rec walk term =
+    if (not (is_factor_trivial term)) && factor_flat_bits term >= min_factor_bits
+    then begin
+      let key = Cse.normalize_term term in
+      let entry =
+        match Cse.TermMap.find_opt key !counts with
+        | Some (n, first) -> (n + 1, first)
+        | None -> (1, term)
+      in
+      counts := Cse.TermMap.add key entry !counts
+    end;
+    (match view term with
+    | Apply (f, x) ->
+        walk f;
+        walk x
+    | Lambda (_, body) -> walk body
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+    (* Unreachable: [view] strips every [TLocated]; the arm is only
+       here for exhaustiveness. *)
+    | TLocated _ -> ())
+  in
+  walk core;
+  let best = ref None in
+  Cse.TermMap.iter
+    (fun key (count, first) ->
+      if count >= 2 then begin
+        let free = free_name_set first in
+        (* Free de Bruijn indices are position-dependent: the same
+           index at two occurrence sites can mean different binders,
+           yet normalization keeps them literally. Only [Name]
+           free variables (complete identity) are safe parameters. *)
+        let has_db =
+          ExactNameSet.exists
+            (function DeBruijn _ -> true | Name _ -> false)
+            free
+        in
+        if not has_db then begin
+        let params =
+          ExactNameSet.elements
+            (ExactNameSet.diff free prelude_names)
+        in
+        let k = List.length params in
+        let binders = factor_binders first in
+        let hygienic =
+          List.for_all
+            (fun p -> not (ExactNameSet.mem p binders))
+            params
+        in
+        if hygienic then begin
+          let body_bits = factor_flat_bits first in
+          let call_bits = 12 + (16 * k) in
+          let def_bits = 8 + (4 * k) + body_bits in
+          let saving =
+            (count * body_bits) - def_bits - (count * call_bits)
+          in
+          if saving >= factor_margin_bits then begin
+            let steps = count * factor_steps_per_call k in
+            let fee_saved =
+              (float_of_int saving /. 8.0) *. factor_lovelace_per_byte
+            in
+            let fee_added =
+              float_of_int steps *. factor_lovelace_per_cek_step
+            in
+            if fee_saved > fee_added then
+              match !best with
+              | None -> best := Some (key, first, count, params, saving)
+              | Some (_, _, _, _, best_saving) ->
+                  if saving > best_saving then
+                    best := Some (key, first, count, params, saving)
+          end
+        end
+        end
+      end)
+    !counts;
+  !best
+
+(** Replace every occurrence of [key] by a call to [f] with [params],
+    keeping each occurrence's outermost location on its call. Same-key
+    occurrences cannot nest (a proper subterm is strictly smaller, so
+    it has a different key), hence every match is outermost and no
+    occurrence is skipped or double-counted. *)
+let replace_factor_occurrences key f params term =
+  (* The call passes the occurrence's own free variables in parameter
+     order; the head keeps the occurrence's outermost location, so its
+     source-map entry survives on the call. *)
+  let call outer_loc =
+    let applied =
+      List.fold_left (fun acc p -> Apply (acc, Var p)) (Var f) params
+    in
+    with_outer_loc outer_loc applied
+  in
+  let rec go term =
+    if Cse.compare_term (Cse.normalize_term term) key = 0 then
+      let outer_loc, _ = strip_outer_loc term in
+      call outer_loc
+    else
+      match term with
+      | TLocated (loc, inner) ->
+          let inner' = go inner in
+          if inner' == inner then term else TLocated (loc, inner')
+      | Apply (fn, x) ->
+          let fn' = go fn and x' = go x in
+          if fn' == fn && x' == x then term else Apply (fn', x')
+      | Lambda (name, body) ->
+          let body' = go body in
+          if body' == body then term else Lambda (name, body')
+      | Delay t ->
+          let t' = go t in
+          if t' == t then term else Delay t'
+      | Force t ->
+          let t' = go t in
+          if t' == t then term else Force t'
+      | Case (scrutinee, branches) ->
+          let scrutinee' = go scrutinee in
+          let branches' = List.map go branches in
+          if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+          then term
+          else Case (scrutinee', branches')
+      | Var _ | Constant _ | Builtin _ | Error -> term
+  in
+  go term
+
+(** Abstract one candidate: [f = (lam p1 ... (lam pn body'))] wrapped
+    around the rewritten core, where [body'] is the first occurrence
+    with its free variables replaced by fresh parameters (complete
+    names, so same-text/different-unique binders inside stay bound).
+    The body keeps the first occurrence's locations; each call keeps
+    its own occurrence's location. *)
+let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
+    core =
+  let f = fresh_name "factor" in
+  (* Fresh parameters keep their stems for readable output; the uniques
+     are new, so no binder in the program can shadow them. De Bruijn
+     parameters (never produced on the codegen path) are reused as-is:
+     they cannot clash with named binders. *)
+  let param_names =
+    List.map
+      (fun v ->
+        match v with Name (s, _) -> fresh_name s | DeBruijn _ as db -> db)
+      params
+  in
+  let body =
+    List.fold_left2
+      (fun acc target param -> uplc_subst_name target (Var param) acc)
+      first params param_names
+  in
+  let defn = List.fold_right (fun p acc -> Lambda (p, acc)) param_names body in
+  let core' = replace_factor_occurrences key f params core in
+  Apply (Lambda (f, core'), defn)
+
+(** Size-driven code factoring over the core inside the forced-builtin
+    prelude. Greedy largest-saving-first with recomputation after each
+    choice; each choice strictly shrinks the estimated bits, so the
+    loop terminates (bounded defensively). *)
+let factor_core prelude_names core =
+  let bound = ref 0 in
+  let current = ref core in
+  let continue = ref true in
+  while !continue && !bound < 64 do
+    (match best_factor_candidate prelude_names !current with
+    | None -> continue := false
+    | Some candidate ->
+        current := apply_factor_candidate prelude_names candidate !current;
+        incr bound)
+  done;
+  !current
+
+(** O3-only code factoring: abstract repeated alpha-equivalent subtrees
+    into shared definitions just inside the forced-builtin prelude.
+    O0/O1/O2 never call it. *)
+let factor_repeated_subtrees term =
+  let prelude, core = split_factor_prelude term in
+  let prelude_names =
+    List.fold_left
+      (fun acc (name, _) -> ExactNameSet.add name acc)
+      ExactNameSet.empty prelude
+  in
+  let core' = factor_core prelude_names core in
+  if core' == core then term else wrap_factor_prelude prelude core'
+
 (** Term size for the default-off pass timer (counts every node). *)
 let rec node_count = function
   | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
@@ -1840,3 +2235,5 @@ let optimize_at_level level term =
       |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
       |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
                                   (* outermost to avoid scope issues with CSE *)
+      |> timed ~round:0 "factor" (gate "factor" factor_repeated_subtrees) (* Size-driven code factoring last: *)
+                                  (* O0/O1/O2 never reach it *)
