@@ -14,7 +14,10 @@
     rejections on valid datums).
 
     Every scenario runs at checked/unchecked x O0/O3 through the
-    reference CEK: 7 scenarios x 4 configurations = 28 cells. *)
+    reference CEK: 7 reviewer scenarios x 4 configurations = 28
+    cells, plus 4 branch-precision scenarios (taken-arm writes stay
+    legacy under discriminating redeemers) x 4 configurations = 16
+    cells. *)
 
 open OUnit2
 
@@ -49,6 +52,11 @@ let probe_datum = constr 0 [ U.B (Bytes.make 28 'b'); i 1000 ]
 
 let script_context_datum entry_upper datum =
   constr 0 [ txinfo entry_upper; i 0; spending_info datum ]
+
+(* Reviewer scan shape: the redeemer slot carries a TxInfo while the
+   datum is the vesting_claim inline datum. *)
+let script_context_redeemer entry_upper redeemer =
+  constr 0 [ txinfo entry_upper; redeemer; spending_info probe_datum ]
 
 let search_source = {|
        IDENTIFICATION DIVISION.
@@ -154,6 +162,56 @@ let redefines_window_source = {|
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        MAIN.
            MOVE 0 TO CORRUPT-DIGIT.
+           VALIDATE TIME-RANGE IS BEFORE EXPIRY.
+           ACCEPT.
+       END CONTRACT REBOUND-TXINFO.
+|}
+
+let branch_then_source = {|
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. REBOUND-TXINFO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 EXPIRY PIC S9(18) USAGE COMP-5 VALUE 3000.
+       77 COUNT-I PIC 9(4) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO USAGE DATA.
+          05 REDEEMER USAGE DATA.
+          05 SCRIPT-INFO USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           IF 1 = 1
+               MOVE REDEEMER TO TX-INFO
+           END-IF.
+           VALIDATE TIME-RANGE IS BEFORE EXPIRY.
+           ACCEPT.
+       END CONTRACT REBOUND-TXINFO.
+|}
+
+let ordinary_evaluate_source = {|
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. REBOUND-TXINFO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 EXPIRY PIC S9(18) USAGE COMP-5 VALUE 3000.
+       77 COUNT-I PIC 9(4) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO USAGE DATA.
+          05 REDEEMER USAGE DATA.
+          05 SCRIPT-INFO USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           EVALUATE COUNT-I WHEN 0 MOVE REDEEMER TO TX-INFO WHEN OTHER CONTINUE END-EVALUATE.
            VALIDATE TIME-RANGE IS BEFORE EXPIRY.
            ACCEPT.
        END CONTRACT REBOUND-TXINFO.
@@ -341,6 +399,22 @@ let suite =
            test_scenario ~scenario:"payload-valid-datum" payload_source
              (script_context_datum 4000 (txinfo 2000))
              (fun c -> expect_accept c);
+           (* Branch precision: the taken arm writes the root, so its
+              copy of the read stays legacy, while the clean arm
+              promotes. IF duplicates the join into each arm, so a
+              per-path binder walk is exact. *)
+           test_scenario ~scenario:"branch-taken-int" branch_then_source
+             (script_context_redeemer 2000 (i 0))
+             (fun c -> expect_evaluator_fault c ~builtin:"unConstrData");
+           test_scenario ~scenario:"branch-taken-late" branch_then_source
+             (script_context_redeemer 2000 (txinfo 4000))
+             (fun c -> expect_check_reject c);
+           test_scenario ~scenario:"evaluate-taken-int" ordinary_evaluate_source
+             (script_context_redeemer 2000 (i 0))
+             (fun c -> expect_evaluator_fault c ~builtin:"unConstrData");
+           test_scenario ~scenario:"evaluate-taken-late" ordinary_evaluate_source
+             (script_context_redeemer 2000 (txinfo 4000))
+             (fun c -> expect_check_reject c);
          ]
 
 let () = run_test_tt_main suite
