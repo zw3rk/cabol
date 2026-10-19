@@ -1786,7 +1786,9 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     abstracted into one shared definition applied at each occurrence
     site: [f = (lam p1 ... (lam pn t'))] bound once just inside the
     forced-builtin prelude, every occurrence replaced by [[f v1 ... vn]]
-    with the occurrence's own variables.
+    with the occurrence's own variables (a closed body takes one dummy
+    unit parameter, so the shared definition is always a value and the
+    let never evaluates it eagerly).
 
     Soundness: unlike CSE (which hoists evaluation to the outermost
     scope and must decline non-total candidates), factoring evaluates
@@ -1797,32 +1799,41 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     or diverge), so evaluation then proceeds into [t] with the same
     bindings: same result, same failure, same evaluation count (each
     occurrence evaluated exactly as often as before — no sharing
-    across sites). Hygiene is by construction: [f] and the [pi] are
-    globally fresh ([fresh_name]), so no binder in the program can
-    shadow them and the definition's name cannot be captured; every
-    comparison and substitution in this pass is on complete names
-    (text and unique), so same-text binders with different uniques
-    never conflate (a text-only comparison here once turned failures
-    into successes). A candidate whose body binds one of the chosen
-    parameter names is declined defensively.
+    across sites). Laziness is bit-for-bit because [Delay]- and
+    [Lambda]-headed subterms are never candidates: replacing a thunk
+    or closure occurrence by a strict call would move evaluation from
+    lazy to eager (the real evaluator applies strict arguments
+    eagerly while the instrumented reference carries unselected
+    branch arguments lazily — same verdict, since the call prefix of
+    betas over values cannot fail, but the cost tracer would go
+    inexact). Inner bodies stay candidates on their own, so the call
+    always lands exactly where the strict-headed candidate was.
+    Hygiene is by construction: [f] and the [pi] are globally fresh
+    ([fresh_name]), so no binder in the program can shadow them and
+    the definition's name cannot be captured; every comparison and
+    substitution in this pass is on complete names (text and unique),
+    so same-text binders with different uniques never conflate (a
+    text-only comparison here once turned failures into successes). A
+    candidate whose body binds one of the chosen parameter names is
+    declined defensively.
 
     Profitability uses the flat-bit model of the controller's
     duplicate-byte census tooling (term tag 4 bits; [Var]
     4 bits plus the de Bruijn index as a 7-bit-group natural; [Builtin]
     11 bits; constants by type with the same integer/bytestring shapes;
     [Case] tag plus branch-list spine): abstracting [n] occurrences of
-    a [B]-bit body with [k] free variables saves [(n-1)*B] bits at a
-    cost of one let ([Apply] + [Lambda], 8 bits), [k] parameter
-    lambdas (4 bits each) and, per call, the head variable (12 bits)
-    plus one [Apply] and one argument variable per parameter (16 bits
-    each). A candidate is taken only when that saving clears a 48-bit
-    margin (about 6 bytes: the flat model tracks the measured sizes
-    within ~1 %, and the margin absorbs constant/case-shape
-    approximation error). Candidates are chosen greedily, largest
-    saving first, and counts are recomputed from scratch after each
-    choice, so overlapping candidates resolve without double-counting
-    (same-key occurrences can never nest: a proper subterm is strictly
-    smaller, hence a different key).
+    a [B]-bit body with [k] free variables (at least one parameter: a
+    closed body takes a dummy unit) saves [(n-1)*B] bits at a cost of
+    one let ([Apply] + [Lambda], 8 bits), parameter lambdas (4 bits
+    each) and, per call, the head variable (12 bits) plus one [Apply]
+    and one argument per parameter (16 bits each). A candidate is taken
+    only when that saving clears a 48-bit margin (about 6 bytes: the
+    flat model tracks the measured sizes within ~1 %, and the margin
+    absorbs constant/case-shape approximation error). Candidates are
+    chosen greedily, largest saving first, and counts are recomputed
+    from scratch after each choice, so overlapping candidates resolve
+    without double-counting (same-key occurrences can never nest: a
+    proper subterm is strictly smaller, hence a different key).
 
     CEK guard: each call adds [2*(k+1)] machine steps (apply plus beta
     per level, conservative) at 16,000 CPU + 100 memory per step; both
@@ -1960,6 +1971,13 @@ let is_factor_trivial term =
   | Var _ | Constant _ | Builtin _ | Error -> true
   | _ -> false
 
+(** Lazy-headed subterms are never candidates (see the soundness note
+    above): abstracting a [Delay] or [Lambda] occurrence would replace
+    a thunk or closure by a strict call. Their children are still
+    walked, so inner bodies stay candidates on their own. *)
+let is_factor_lazy_head term =
+  match view term with Delay _ | Lambda _ -> true | _ -> false
+
 (** Binders occurring anywhere in a term (complete names). *)
 let factor_binders term =
   let found = ref ExactNameSet.empty in
@@ -1989,7 +2007,10 @@ let factor_binders term =
 let best_factor_candidate prelude_names core =
   let counts = ref Cse.TermMap.empty in
   let rec walk term =
-    if (not (is_factor_trivial term)) && factor_flat_bits term >= min_factor_bits
+    if
+      (not (is_factor_trivial term))
+      && (not (is_factor_lazy_head term))
+      && factor_flat_bits term >= min_factor_bits
     then begin
       let key = Cse.normalize_term term in
       let entry =
@@ -2042,14 +2063,19 @@ let best_factor_candidate prelude_names core =
             params
         in
         if hygienic then begin
+          (* A closed candidate still takes one dummy unit parameter
+             (see [apply_factor_candidate]), so cost it as one
+             parameter; the unit-constant argument is slightly cheaper
+             than a variable, which the margin absorbs. *)
+          let k_cost = max 1 k in
           let body_bits = factor_flat_bits first in
-          let call_bits = 12 + (16 * k) in
-          let def_bits = 8 + (4 * k) + body_bits in
+          let call_bits = 12 + (16 * k_cost) in
+          let def_bits = 8 + (4 * k_cost) + body_bits in
           let saving =
             (count * body_bits) - def_bits - (count * call_bits)
           in
           if saving >= factor_margin_bits then begin
-            let steps = count * factor_steps_per_call k in
+            let steps = count * factor_steps_per_call k_cost in
             let fee_saved =
               (float_of_int saving /. 8.0) *. factor_lovelace_per_byte
             in
@@ -2069,18 +2095,19 @@ let best_factor_candidate prelude_names core =
     !counts;
   !best
 
-(** Replace every occurrence of [key] by a call to [f] with [params],
-    keeping each occurrence's outermost location on its call. Same-key
-    occurrences cannot nest (a proper subterm is strictly smaller, so
-    it has a different key), hence every match is outermost and no
-    occurrence is skipped or double-counted. *)
-let replace_factor_occurrences key f params term =
-  (* The call passes the occurrence's own free variables in parameter
-     order; the head keeps the occurrence's outermost location, so its
+(** Replace every occurrence of [key] by a call to [f] with
+    [call_args] (the occurrence's own free variables in parameter
+    order, or the unit constant for the dummy parameter of a closed
+    candidate), keeping each occurrence's outermost location on its
+    call. Same-key occurrences cannot nest (a proper subterm is
+    strictly smaller, so it has a different key), hence every match is
+    outermost and no occurrence is skipped or double-counted. *)
+let replace_factor_occurrences key f call_args term =
+  (* The head keeps the occurrence's outermost location, so its
      source-map entry survives on the call. *)
   let call outer_loc =
     let applied =
-      List.fold_left (fun acc p -> Apply (acc, Var p)) (Var f) params
+      List.fold_left (fun acc arg -> Apply (acc, arg)) (Var f) call_args
     in
     with_outer_loc outer_loc applied
   in
@@ -2134,13 +2161,29 @@ let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
         match v with Name (s, _) -> fresh_name s | DeBruijn _ as db -> db)
       params
   in
+  (* A closed candidate still gets one dummy unit parameter: binding
+     its bare body in the let would evaluate it unconditionally at the
+     prelude scope, turning a conditional failure into an
+     unconditional one. [f = (lam _ body)] is a value, so the let
+     binds without evaluating; each [f unit] call evaluates the body
+     exactly where the occurrence was. *)
+  let param_names, call_args =
+    match param_names with
+    | [] ->
+        let dummy = fresh_name "factor_arg" in
+        ([ dummy ], [ Constant Unit ])
+    | _ -> (param_names, List.map (fun p -> Var p) params)
+  in
+  (* With no free variables there is nothing to substitute; the
+     dummy parameter only keeps the definition a value. *)
   let body =
     List.fold_left2
       (fun acc target param -> uplc_subst_name target (Var param) acc)
-      first params param_names
+      first params
+      (if params = [] then [] else param_names)
   in
   let defn = List.fold_right (fun p acc -> Lambda (p, acc)) param_names body in
-  let core' = replace_factor_occurrences key f params core in
+  let core' = replace_factor_occurrences key f call_args core in
   Apply (Lambda (f, core'), defn)
 
 (** Size-driven code factoring over the core inside the forced-builtin

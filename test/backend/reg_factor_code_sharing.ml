@@ -431,6 +431,77 @@ let test_pipeline_levels _ =
   assert_same_value ~label:"O3 open duplicate" term o3;
   assert_no_flop ~label:"O3 open duplicate" term o3
 
+(** Each factor call paired with whether it sits under a [Delay]. *)
+let factor_calls_delay_flag f term =
+  let rec spine_head = function
+    | U.Apply (g, _) -> spine_head g
+    | U.TLocated (_, t) -> spine_head t
+    | t -> t
+  in
+  let rec go under acc t =
+    match spine_head t with
+    | U.Var name when name = f -> (under, t) :: acc
+    | _ -> (
+        match t with
+        | U.TLocated (_, inner) -> go under acc inner
+        | U.Delay inner -> go true acc inner
+        | U.Apply (g, x) -> go under (go under acc g) x
+        | U.Lambda (_, body) -> go under acc body
+        | U.Force t -> go under acc t
+        | U.Case (s, bs) -> List.fold_left (go under) (go under acc s) bs
+        | _ -> acc)
+  in
+  go false [] term
+
+(* Closed failing duplicate in an unselected branch: the shared
+   definition is a value behind a dummy unit parameter, so the let
+   binds without evaluating and both [f unit] calls stay under the
+   unselected delay. Binding the bare body would evaluate it eagerly
+   and turn this accept into a reject. *)
+let test_closed_failing_unselected_stays _ =
+  let failing = add_int big_closed (head_of nil_int) in
+  let branches = [ U.Delay (add_int failing failing); U.Delay (int 7) ] in
+  let term = U.Force (U.Case (U.Constant (U.Bool true), branches)) in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "unselected closed failure: term must change" (rw <> term);
+  assert_bool "unselected closed failure: shared definition present"
+    (has_factor rw);
+  assert_succeeds_int ~label:"unselected closed failure" 7 term;
+  assert_succeeds_int ~label:"unselected closed failure factored" 7 rw;
+  assert_same_value ~label:"unselected closed failure" term rw;
+  assert_no_flop ~label:"unselected closed failure" term rw
+
+(* Delay-headed duplicates factor through their inner bodies only:
+   the [Delay] wrappers are never candidates, so every call stays
+   under its delay and nothing moves from lazy to eager. This mirrors
+   the fc03 multisig shape that first exposed the stripping: bare
+   [(delay S)] occurrences as strict branch arguments. Both conditions
+   select the then-branch, so the shared bodies never evaluate. *)
+let test_delay_headed_calls_stay_lazy _ =
+  let ite cond t e = app (app (app (force1 U.IfThenElse) cond) t) e in
+  (* The two branches differ outside the duplicate (0 vs 1), so only
+     the inner bodies match: value 0 + 1 = 1. *)
+  let branch n =
+    ite (U.Constant (U.Bool true)) (U.Delay (int n)) (U.Delay big_closed)
+  in
+  let term = add_int (U.Force (branch 0)) (U.Force (branch 1)) in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "delay-headed duplicate: term must change" (rw <> term);
+  assert_bool "delay-headed duplicate: shared definition present"
+    (has_factor rw);
+  let f = factor_name rw in
+  let calls = factor_calls_delay_flag f rw in
+  assert_equal ~msg:"delay-headed duplicate: two calls" 2 (List.length calls);
+  List.iter
+    (fun (under_delay, _) ->
+      assert_bool "delay-headed duplicate: call stays under its delay"
+        under_delay)
+    calls;
+  assert_succeeds_int ~label:"delay-headed duplicate" 1 term;
+  assert_succeeds_int ~label:"delay-headed duplicate factored" 1 rw;
+  assert_same_value ~label:"delay-headed duplicate" term rw;
+  assert_no_flop ~label:"delay-headed duplicate" term rw
+
 let suite =
   "reg-factor-code-sharing"
   >::: [
@@ -443,6 +514,10 @@ let suite =
          "same-text different-unique subtrees never merge" >:: test_same_text_no_merge;
          "shadowed inner variable resolves to its own binder" >:: test_shadowed_inner_resolves;
          "tiny and single-occurrence subtrees stay unchanged" >:: test_unprofitable_unchanged;
+         "closed failing duplicate in unselected branch stays unevaluated"
+         >:: test_closed_failing_unselected_stays;
+         "delay-headed duplicates factor through inner bodies only"
+         >:: test_delay_headed_calls_stay_lazy;
          "prelude stays outermost, shared definition inside" >:: test_prelude_placement;
          "O0/O1/O2 never factor; O3 keeps value and accept" >:: test_pipeline_levels;
        ]
