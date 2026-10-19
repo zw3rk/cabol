@@ -526,6 +526,53 @@ The stale-object failure (`DEBT-RC-DUNE-PRIVATE-CMI`) is fixed in batch 2c.
 Run 2 starts from a new baseline after batch 2c and from a new
 measurement of repeated walks and decodes at that baseline.
 
+## Run 2 results
+
+Run 2 (baseline `a50423328`, after run 1 landed; author muse, nine
+experiments) started from a new measurement: `scripts/cost/reuse.py` over
+all 84 accepting rows (84/84 exact against pluc) found that the remaining
+repeats were ScriptContext/TxInfo re-decodes and pair re-projections for
+each signer, validity, datum and redeemer read (5.5-6.7 % of accepting CPU
+per language, CABOL 1.4 %). Five experiments were kept and landed:
+
+| Experiment | Effect (fee, CPU) | Review rounds | Landed |
+| --- | --- | --- | --- |
+| pascard-family-context-once | PasCard -13.30 %; fc05 vault claim 56.4M to 33.2M, fc06 refund 31.7M to 21.6M | 1 | batch 3, `7c4fe6b78` |
+| cardalog-fc05-context-once | CardaLog -8.56 %; vault claim 54.1M to 33.0M | 1 | batch 3 |
+| cardalog-fc06-context-once | CardaLog -4.18 %; htlc claim 21.5M to 16.3M, refund 31.7M to 21.6M | 1 | batch 4, `6b4acb99d` |
+| cardalog-fc01-context-once | CardaLog -6.83 %; fc01 29.7M to 19.4M, fc07 17.7M to 12.8M | 2 | batch 5, `18b407348` |
+| cabol-context-once | CABOL -0.88 %; every CABOL program slightly cheaper | 3 | batch 6, `1640f56bd` |
+
+Not kept: adabasic-context-once (fc07 gift fee rose 4.8 %), karda-fc01
+(12 guard flips: it added an arity check the baseline lacks). Two more
+(karda-constr-case, pascard-fc01) were discarded only because a test run
+left objects under `test/` in the slot, and their changes were lost; they
+run again in run 2b.
+
+What the reviews and gates found:
+- The savings exceeded the orders' decode-side bounds (PasCard about four
+  times): each extra context decode also re-walked a fresh copy of the
+  field list, which `reuse.py` counts as first visits. The removed walks
+  re-read equal values, so the reviews accepted them; the measurement gap
+  is in the backlog.
+- cardalog-fc01 first ran the datum envelope before the context decode
+  (110 rejection-kind changes) and was fixed with a context-first checked
+  helper. The batch gate then found `test_b05_origins` failing: with one
+  shared decode the `tx(Ctx, Tx)` goal owns no emitted Ctx use. User
+  decision 2026-10-19: update the test rather than add code only for the
+  map.
+- cabol-context-once reused a stale TxInfo after a rebinding MOVE, then
+  missed implicit writes (SEARCH indices, MOVE CORRESPONDING targets,
+  REDEFINES bases, preamble shadowing), then captured names. User decision
+  2026-10-19: a binder-identity check on the generated CPS; the last items
+  were checked by the controller with the reviewer's probes.
+- Reviews do not check source maps; the gates do. Batch gates also caught
+  two timing flakes (`BudgetDeadlineTest`, `driver-d3`) that pass alone.
+
+Harness changes in this run: `loop.py` saves every worker change as a
+git-free archive before any decision (`loop.py restore` applies one), and
+the PC-03 install test no longer writes objects into the tree.
+
 ## Open decisions
 
 1. **Default level.** Ruled on 2026-10-14 (ruling 6): O3 for all five.
