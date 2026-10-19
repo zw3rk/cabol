@@ -181,9 +181,13 @@ let test_claim_uplc_identity _ =
      Default O3, 2026-10-15: pretty 9425726e6234b94686dc334c20ec5bc3 ->
      e578bfcd97b3a37312f9e520d7ca4471. Compact
      d8f0179638cb60579d6686e23cc6323e ->
-     40a213500e44061680d5725b9c99487c. *)
-  assert_uplc_identity "claim" artifacts "e578bfcd97b3a37312f9e520d7ca4471"
-    "40a213500e44061680d5725b9c99487c"
+     40a213500e44061680d5725b9c99487c.
+     PV11 case+dropList, 2026-10-19: pretty e578bfcd97b3a37312f9e520d7ca4471
+     -> 0cbce05adac8d5a5491167ab0d84f89f. Compact
+     40a213500e44061680d5725b9c99487c ->
+     36f6da5259de34b0a5c87fe229d22495. *)
+  assert_uplc_identity "claim" artifacts "0cbce05adac8d5a5491167ab0d84f89f"
+    "36f6da5259de34b0a5c87fe229d22495"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -257,9 +261,13 @@ let test_cancel_parameter_truth _ =
      Default O3, 2026-10-15: pretty 66d58f1ae00d06d3d7cdbb84aa9b9422 ->
      0e495091e72cf5a1c163523885dd9e4f. Compact
      250a846abed2a2817d16415b663209f3 ->
-     44ca764b6787a670be96422af52dfaf0. *)
-  assert_uplc_identity "cancel" artifacts "0e495091e72cf5a1c163523885dd9e4f"
-    "44ca764b6787a670be96422af52dfaf0"
+     44ca764b6787a670be96422af52dfaf0.
+     PV11 case+dropList, 2026-10-19: pretty 0e495091e72cf5a1c163523885dd9e4f
+     -> 6975698ecb23aaab5efd94b4ac6537c8. Compact
+     44ca764b6787a670be96422af52dfaf0 ->
+     0bfe05c0e90e2abd4bd5298fe3fed31b. *)
+  assert_uplc_identity "cancel" artifacts "6975698ecb23aaab5efd94b4ac6537c8"
+    "0bfe05c0e90e2abd4bd5298fe3fed31b"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -283,9 +291,13 @@ let test_refund_parameter_truth _ =
      Default O3, 2026-10-15: pretty ca8ffdddb7ecbac8d74b62582cfa5821 ->
      acbc7cd6a935eb6b414316329743d4c7. Compact
      a944d7a146c2af1e0883468f9f7712e5 ->
-     153c80e92d3ba5698fa206d2edf1b95d. *)
-  assert_uplc_identity "refund" artifacts "acbc7cd6a935eb6b414316329743d4c7"
-    "153c80e92d3ba5698fa206d2edf1b95d"
+     153c80e92d3ba5698fa206d2edf1b95d.
+     PV11 case+dropList, 2026-10-19: pretty acbc7cd6a935eb6b414316329743d4c7
+     -> b2a1654cc4da29feacca3d548d2e131c. Compact
+     153c80e92d3ba5698fa206d2edf1b95d ->
+     4a1fe35069b6d094dba2af5fade23afe. *)
+  assert_uplc_identity "refund" artifacts "b2a1654cc4da29feacca3d548d2e131c"
+    "4a1fe35069b6d094dba2af5fade23afe"
 
 let suite =
   "b05-source-coordinates"

@@ -3868,7 +3868,10 @@ let test_w11_c01_residual_uplc_has_builtins _ =
              (Printf.sprintf "uplc mentions %s" b)
              (contains ~affix:b arts.uplc_text))
          ["unConstrData"; "sndPair"; "headList"; "tailList"; "unIData";
-          "lessThanEqualsInteger"; "equalsInteger"; "ifThenElse"])
+          (* PV11: the residual conditionals compile to UPLC 1.1.0 case
+             ("(case", not the bare "case" also found in choose_data_case
+             binder names). *)
+          "lessThanEqualsInteger"; "equalsInteger"; "(case"])
 
 (** W11: CPS program carries both the redeemer and lovelace primop chains. The
     redeemer axis adds [PEq] (equalsInteger); the lovelace axis carries the
@@ -4240,7 +4243,7 @@ let test_t12_tx_outputs_uplc_has_builtins _ =
              (Printf.sprintf "uplc mentions %s" b)
              (contains ~affix:b arts.uplc_text))
          ["unConstrData"; "sndPair"; "headList"; "tailList"; "unListData";
-          "unIData"; "lessThanEqualsInteger"; "ifThenElse"; "unMapData";
+          "unIData"; "lessThanEqualsInteger"; "(case"; "unMapData";
           "fstPair"; "unBData"; "equalsByteString"; "nullList"; "addInteger"])
 
 (** T12: CPS program carries the full outputs-projection primop chain

@@ -751,13 +751,17 @@ let test_measurement_same_artifact _ =
            a remaining-counter. Measured CPU 36,609,055 -> 35,286,867,
            memory 151,371 -> 145,863.
            Default O3, 2026-10-15: measured CPU 35,286,867 -> 26,402,720,
-           memory 145,863 -> 91,760. *)
+           memory 145,863 -> 91,760.
+           PV11 case+dropList, 2026-10-19: measured CPU 26,402,720 ->
+           19,814,341, memory 91,760 -> 74,772 (O3 ifThenElse->case plus
+           tailList-chain->dropList; verdict unchanged, proved by the
+           baseline/final measure+guard equality over all 201 rows). *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 26402720"
-          26_402_720 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 19814341"
+          19_814_341 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 91760"
-          91_760 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 74772"
+          74_772 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

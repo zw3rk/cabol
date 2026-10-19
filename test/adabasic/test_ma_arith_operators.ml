@@ -393,8 +393,10 @@ let test_chain_additive_only_accept_only_keeps_legacy_purpose_guard () =
       in
       assert_bool "artifact is the legacy structural-accept route"
         (includes arts.uplc_text encoded_version);
+      (* PV11: the purpose guard compiles to UPLC 1.1.0 case ("(case",
+         not bare "case", which also occurs in choose_data_case binders). *)
       assert_bool "artifact carries the purpose-guard branch"
-        (includes arts.uplc_text "ifThenElse");
+        (includes arts.uplc_text "(case");
       assert_bool
         (Printf.sprintf
            "artifact must not be the degenerate unconditional unit (%d bytes)"
