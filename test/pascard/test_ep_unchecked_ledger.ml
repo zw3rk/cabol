@@ -209,7 +209,10 @@ let test_branch_accept_stays_accept _ =
      exact costs prove no eager pre-policy walk ran. Baseline costs for
      this probe are cpu 8882541 / mem 31375; the fixed lowering costs
      less (8768878 / 31143) because the retained exact-length-proof
-     datum reuse also removes re-walks here. *)
+     datum reuse also removes re-walks here. PV11 case+dropList,
+     2026-10-19: 8768878 / 31143 -> 7024290 / 25931 (O3
+     ifThenElse->case plus tailList-chain->dropList; verdict Accept
+     unchanged). *)
   let src = branch_accept_src (read fixture) in
   let _, (code, stdout, stderr) =
     check_case_raw "branch-accept/short-txinfo" src short_arg
@@ -218,9 +221,9 @@ let test_branch_accept_stays_accept _ =
     (classify "branch-accept/short-txinfo" (code, stdout, stderr));
   let cpu, mem = parse_costs "branch-accept/short-txinfo" stdout in
   assert_equal ~msg:"branch-accept/short-txinfo cpu" ~printer:string_of_int
-    8768878 cpu;
+    7024290 cpu;
   assert_equal ~msg:"branch-accept/short-txinfo mem" ~printer:string_of_int
-    31143 mem
+    25931 mem
 
 let test_empty_signers_reject_check _ =
   let src = read fixture in
@@ -235,12 +238,15 @@ let test_empty_signers_no_extra_tails _ =
      only those two hunks), which is the reuse the review keeps. The
      TxInfo per-leg walks are fully restored: the executed trace holds
      14 tailList calls, equal to the baseline trace (the eager-walk
-     experiment executed 21). *)
+     experiment executed 21). PV11 dropList, 2026-10-19: 25 -> 12
+     static occurrences (tailList chains of 3+ collapse into one
+     dropList plus the failure-preserving final tailList; the verdict
+     and failure behavior are unchanged per measure+guard equality). *)
   let uplc =
     compile_uplc "empty-signers/tails" (read fixture) policy_ledger_off
   in
   assert_equal ~msg:"unchecked empty-signer tailList occurrences"
-    ~printer:string_of_int 25 (count_occurrences uplc "tailList")
+    ~printer:string_of_int 12 (count_occurrences uplc "tailList")
 
 let suite =
   "ep unchecked ledger context"
