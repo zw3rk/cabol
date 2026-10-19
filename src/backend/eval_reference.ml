@@ -1109,11 +1109,35 @@ let rec eval (obs : observer option) (steps : int) (env : env)
         note_step obs KCase;
         let n = List.length branches in
         let nth i = eval obs steps env (List.nth branches i) in
+        (* Apply a case branch to two component values with exactly
+           pluc's accounting (probed on case-vs-explicit micro
+           programs: a case application costs neither): the components
+           are already evaluated values, not nodes (no [KConst]), and
+           the machine application itself is folded into [KCase] (no
+           [KApply]). Only two-argument closures take this path — the
+           only shape the optimizer produces. Anything else (a
+           constant, delay, or builtin branch) goes through explicit
+           application nodes, which is verdict-correct but charges the
+           plumbing; such branches never occur in compiler output.
+           Scopes mirror [Apply] so regions attribute identically. *)
         let apply2 branch c1 c2 =
-          eval obs steps env
-            (Uplc_ast.Apply
-               ( Uplc_ast.Apply (branch, Uplc_ast.Constant c1),
-                 Uplc_ast.Constant c2 ))
+          let explicit () =
+            eval obs steps env
+              (Uplc_ast.Apply
+                 ( Uplc_ast.Apply (branch, Uplc_ast.Constant c1),
+                   Uplc_ast.Constant c2 ))
+          in
+          match eval obs steps env branch with
+          | Error e -> Error e
+          | Ok (VClosure (env1, n1, body1)) -> (
+              with_scope obs (scope_name n1) (fun () ->
+                  match eval obs steps (extend env1 n1 (VConst c1)) body1 with
+                  | Error e -> Error e
+                  | Ok (VClosure (env2, n2, body2)) ->
+                      with_scope obs (scope_name n2) (fun () ->
+                          eval obs steps (extend env2 n2 (VConst c2)) body2)
+                  | Ok _ -> explicit ()))
+          | Ok _ -> explicit ()
         in
         match eval obs steps env scrutinee with
         | Error e -> Error e
