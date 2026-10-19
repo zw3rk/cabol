@@ -1242,7 +1242,9 @@ let rec relambda f body' =
     [typeof_env]: entering a [Lambda] drops the bound name
     (shadowing), while the body of a single-argument beta redex is
     traversed with the parameter bound when the argument has a known
-    type. Physical identity is preserved when nothing changes. No
+    type. Case branches binding both components of a known pair are
+    traversed with the components bound (see [map_case_branch]).
+    Physical identity is preserved when nothing changes. No
     catch-all: the compiler enforces that new constructors are
     handled. *)
 let rec map_with_env env try_node term =
@@ -1289,12 +1291,58 @@ let rec map_with_env env try_node term =
         if t' == t then term else Force t'
     | Case (c, bs) ->
         let c' = map_with_env env try_node c in
-        let bs' = List.map (map_with_env env try_node) bs in
+        let bs' = List.map (map_case_branch env c' try_node) bs in
         if c' == c && List.for_all2 ( == ) bs' bs then term
         else Case (c', bs')
     | (Var _ | Constant _ | Error | Builtin _) as leaf -> leaf
   in
   match try_node env rebuilt with Some r -> r | None -> rebuilt
+
+(* Traverse one case branch with pair-component binders bound: a
+   branch [(lam a (lam b BODY))] over a scrutinee of known [Pair]
+   type is traversed as [BODY] under [a]/[b] at their component
+   types — the case cannot fail there, so the binders hold the
+   actual components below. Without this bypass (the [Lambda] arm
+   above would drop the just-bound names before reaching the body,
+   exactly as it must for ordinary lambdas), a case introduced by
+   [pair_destructure_to_case] (whose nested redex argument becomes
+   [Var b]) would hide the component types the
+   [nulltest_to_list_case] pass needs, re-blocking the list rewrite
+   the pair change unblocked. Anything else goes through
+   [map_with_env] unchanged. The lambdas and wrappers around a
+   rewritten body are rebuilt (preserving physical identity when
+   nothing changes) and [try_node] is applied at each level exactly
+   as [map_with_env] would apply it. *)
+and map_case_branch env scrut try_node branch =
+  let _, bare = strip_outer_loc branch in
+  match bare with
+  | Lambda (Name (an, _), rest) -> (
+      match strip_outer_loc rest with
+      | _, Lambda (Name (bn, _), inner) -> (
+          match typeof_env env scrut with
+          | Some (SPair (ta, tb)) ->
+              let env' =
+                (bn, tb) :: (an, ta)
+                :: List.remove_assoc an (List.remove_assoc bn env)
+              in
+              let inner' = map_with_env env' try_node inner in
+              let rest' =
+                if inner' == inner then rest else relambda rest inner'
+              in
+              let rest'' =
+                match try_node env' rest' with
+                | Some r -> r
+                | None -> rest'
+              in
+              let rebuilt =
+                if rest'' == rest then branch else relambda branch rest''
+              in
+              (match try_node env rebuilt with
+              | Some r -> r
+              | None -> rebuilt)
+          | _ -> map_with_env env try_node branch)
+      | _ -> map_with_env env try_node branch)
+  | _ -> map_with_env env try_node branch
 
 (** A condition known to evaluate to a Bool: bool constants and
     saturated Bool-returning builtin applications as before, plus
@@ -1423,6 +1471,25 @@ let rec count_uncond_projs xn shadowed guaranteed term =
           0 bs
   | _ -> 0
 
+(** Count every [fstPair]/[sndPair] projection of the unshadowed
+    [xn] at any position (the conditional-position counterpart of
+    [count_uncond_projs]). *)
+let rec count_all_projs xn shadowed term =
+  (match proj_on_var xn term with Some _ when not shadowed -> 1 | _ -> 0)
+  +
+  match strip_outer_loc term with
+  | _, Apply (f, x) ->
+      count_all_projs xn shadowed f + count_all_projs xn shadowed x
+  | _, Lambda (Name (yn, _), body) ->
+      count_all_projs xn (shadowed || yn = xn) body
+  | _, Lambda (DeBruijn _, body) -> count_all_projs xn shadowed body
+  | _, Delay t -> count_all_projs xn shadowed t
+  | _, Force t -> count_all_projs xn shadowed t
+  | _, Case (c, bs) ->
+      count_all_projs xn shadowed c
+      + List.fold_left (fun acc b -> acc + count_all_projs xn shadowed b) 0 bs
+  | _ -> 0
+
 (** Replace every [fstPair]/[sndPair] projection of the unshadowed
     [xn] by the case-binder variables [a]/[b], at any position: once
     the binder case has run, [xn] IS a pair everywhere below it, so a
@@ -1441,17 +1508,23 @@ let rec subst_pair_binders xn a b term =
 (** Try pair destructuring at one beta redex: [[(lam p B) E]] with [E]
     of known [Pair] type becomes [[(lam p (case p (lam a (lam b
     B')))) E]] with every projection of the same unshadowed [p] in
-    [B] replaced by [a]/[b], when [B] projects [p] at least twice at
-    unconditional positions (any fst/snd mix). One case replaces two
-    or more builtin call sites: the script shrinks (each call site is
-    two applies, two forces, a builtin and a variable) while the whole
-    builtin costs disappear, so the fee falls where a single inline
-    case per call site lost on size. The case on a known pair cannot
-    fail and [p] is a variable, so running it at the binder moves no
-    failure; conditional projections replaced by variables only get
-    cheaper. The scrutinee reuses the binder name and the rebuilt
-    redex keeps its outer location; the branch binders are fresh,
-    hygienic names. *)
+    [B] replaced by [a]/[b], when [B] projects [p] at least twice in
+    total (any fst/snd mix) with at least one at an unconditional
+    position. The unconditional threshold alone fires nowhere on the
+    campaign corpus (every real binder projects exactly once
+    unconditionally plus once under a delay: the tag check on [fst] in
+    a case scrutinee plus the [(snd p)] field extraction in the taken
+    branch); the measured extension admits that shape. One case
+    replaces two or more builtin call sites: the script shrinks (each
+    call site is two applies, two forces, a builtin and a variable)
+    while the whole builtin costs disappear, so the fee falls where a
+    single inline case per call site lost on size. The case provably
+    replaces at least one always-executed builtin call, and the case
+    on a known pair cannot fail while [p] is a variable, so running it
+    at the binder moves no failure; conditional projections replaced
+    by variables only get cheaper. The scrutinee reuses the binder
+    name and the rebuilt redex keeps its outer location; the branch
+    binders are fresh, hygienic names. *)
 let try_pair_destructure env node =
   let outer_loc, bare = strip_outer_loc node in
   match bare with
@@ -1459,7 +1532,9 @@ let try_pair_destructure env node =
       match strip_outer_loc f with
       | _, Lambda ((Name (xn, _) as pn), body) -> (
           match typeof_env env e with
-          | Some (SPair _) when count_uncond_projs xn false true body >= 2 ->
+          | Some (SPair _)
+            when count_all_projs xn false body >= 2
+                 && count_uncond_projs xn false true body >= 1 ->
               let a = fresh_name "pv11_pair_a"
               and b = fresh_name "pv11_pair_b" in
               let body' = subst_pair_binders xn a b body in

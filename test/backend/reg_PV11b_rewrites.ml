@@ -11,12 +11,16 @@
       the same value before and after, and pluc exits 0 before and
       after;
     - negative: no rewrite for a single unconditional projection, for
-      conditional-only projections, for an unknown-type argument, a
-      shadowed binding, a bare lambda parameter, a known non-pair
-      argument, wrong force counts, a non-variable list scrutinee, or a
-      wrong branch count; equal failures before/after (empty list,
-      wrong types) are checked through pluc and the reference
-      evaluator.
+      conditional-only projections (delays, lambdas, case branches),
+      for an unknown-type argument, a shadowed binding, a bare lambda
+      parameter, a known non-pair argument, wrong force counts, a
+      non-variable list scrutinee, or a wrong branch count; equal
+      failures before/after (empty list, wrong types) are checked
+      through pluc and the reference evaluator.
+    One unconditional projection plus one conditional projection does
+    rewrite (the measured extension: the strict two-unconditional
+    threshold fires nowhere on the corpus), and a pair case keeps the
+    list rewrite applicable to reads through its binders.
 
     Programs fed to pluc use only integer/unit constants and builtin
     applications: the production pretty-printer wraps nested constants
@@ -255,19 +259,71 @@ let test_pair_lambda_projections _ =
 
 let test_pair_one_uncond_one_cond _ =
   (* One unconditional projection plus one under an unforced delay:
-     the threshold counts unconditional positions only. Both sides
+     the measured extension admits two total with one unconditional
+     (the strict rule fires nowhere on the corpus). Both sides
      evaluate to [3]. *)
   let term =
     app
       (lam "p"
-         (app (lam "u" (cons (fst_of (var "p")) nil_data))
-            (U.Delay (snd_of (var "p")))))
+         (app
+            (app (force1 U.MkCons) (fst_of (var "p")))
+            (app (lam "u" nil_data) (U.Delay (snd_of (var "p"))))))
       (pair_of (idata 3) (idata 4))
   in
   let rw = Opt.pair_destructure_to_case term in
-  assert_bool "1 uncond + 1 cond: no case may appear" (not (has_case rw));
+  assert_bool "1 uncond + 1 cond: binder case appears" (has_case rw);
+  assert_bool "1 uncond + 1 cond: fstPair is gone"
+    (not (has_builtin U.FstPair rw));
+  assert_bool "1 uncond + 1 cond: sndPair is gone"
+    (not (has_builtin U.SndPair rw));
   assert_same_value ~label:"1 uncond + 1 cond" term rw;
   assert_no_flop ~label:"1 uncond + 1 cond" term rw []
+
+(* Pair through list: after destructuring, the nested redex argument
+   is the case binder [b], and the traversal still knows its
+   component type — so the nullList test on it keeps rewriting. *)
+
+let constr_data tag fields =
+  app (app (U.Builtin U.ConstrData) (int tag)) fields
+
+let test_pair_then_list _ =
+  (* [E : Pair(Integer, List Data)] via [unConstrData]; the body
+     conses the tag (read unconditionally) onto nil and tucks the
+     field extraction under a delay that never runs. Both sides
+     evaluate to [[Data 5]]. *)
+  let e =
+    app (U.Builtin U.UnConstrData)
+      (constr_data 5 (cons (idata 7) nil_data))
+  in
+  let inner_body =
+    U.Force
+      (U.Case
+         ( null_of (var "fields"),
+           [ U.Delay (head_of (var "fields")); U.Delay (int 0) ] ))
+  in
+  let inner = app (lam "fields" inner_body) (snd_of (var "p")) in
+  let term =
+    app
+      (lam "p"
+         (app
+            (app (force1 U.MkCons)
+               (app (U.Builtin U.IData) (fst_of (var "p"))))
+            (app (lam "u" nil_data) (U.Delay inner))))
+      e
+  in
+  let after_pair = Opt.pair_destructure_to_case term in
+  assert_bool "pair step: binder case appears" (has_case after_pair);
+  assert_bool "pair step: projections are gone"
+    (not (has_builtin U.FstPair after_pair || has_builtin U.SndPair after_pair));
+  assert_same_value ~label:"pair step" term after_pair;
+  assert_no_flop ~label:"pair step" term after_pair [];
+  let after_both = Opt.nulltest_to_list_case after_pair in
+  assert_bool "list step: nullList is gone"
+    (not (has_builtin U.NullList after_both));
+  assert_bool "list step: headList-on-fields is gone"
+    (not (has_builtin U.HeadList after_both));
+  assert_same_value ~label:"pair then list" term after_both;
+  assert_no_flop ~label:"pair then list" term after_both []
 
 let test_pair_both_branches _ =
   (* One projection in each branch of a case: the extension the order
@@ -564,8 +620,9 @@ let suite =
     "a single projection stays a builtin call" >:: test_pair_single_projection;
     "delayed projections stay" >:: test_pair_delayed_projections;
     "lambda-nested projections stay" >:: test_pair_lambda_projections;
-    "one unconditional plus one delayed projection stays"
+    "one unconditional plus one delayed projection destructures"
     >:: test_pair_one_uncond_one_cond;
+    "destructuring keeps the list rewrite applicable" >:: test_pair_then_list;
     "one projection per case branch stays" >:: test_pair_both_branches;
     "projections of an unknown argument stay" >:: test_pair_unknown_argument;
     "fstPair on a bare lambda parameter stays" >:: test_pair_lambda_parameter;

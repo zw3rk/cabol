@@ -91,9 +91,12 @@ val pair_destructure_to_case : Uplc_ast.term -> Uplc_ast.term
 (** PV11b round 2, O3-only: a beta redex [[(lam p B) E]] with [E] of
     known [Pair] type becomes [[(lam p (case p (lam a (lam b B')))) E]]
     with every [fstPair]/[sndPair] projection of the same unshadowed
-    [p] replaced by [a]/[b], when [B] projects [p] at least twice at
-    positions that run unconditionally whenever [B] runs (not inside a
-    case branch, a delay, or a lambda body). *)
+    [p] replaced by [a]/[b], when [B] projects [p] at least twice in
+    total with at least one projection at a position that runs
+    unconditionally whenever [B] runs (not inside a case branch, a
+    delay, or a lambda body). Case branches binding both components
+    of a known pair are traversed with the components bound, so later
+    passes still see through an introduced case. *)
 
 val nulltest_to_list_case : Uplc_ast.term -> Uplc_ast.term
 (** PV11b O3-only: a Bool case on [(force (builtin nullList)) xs] with
