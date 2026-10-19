@@ -613,6 +613,204 @@ let test_o3_end_to_end _ =
         (not (has_case out)))
     [ O0; O1; O2 ]
 
+(* F1 name-identity collisions (round-1 review): same display text,
+   different uniques. The analysis environment, projection/head/tail
+   recognition, both counters, and both substitutions key on the
+   complete name, so an inner binding never lends its type to an outer
+   variable and destructuring never replaces another variable's
+   projection. Each test pins the failure on both sides through pluc
+   (a failure turning into a success would be the unsound flip) and
+   the reference evaluator. Names use explicit uniques (not the
+   global [fresh_name] counter) so the fixtures are deterministic. *)
+
+let varn s u = U.Var (U.Name (s, u))
+let lamn s u body = U.Lambda (U.Name (s, u), body)
+let undata t = app (U.Builtin U.UnIData) t
+let add_int a b = app (app (U.Builtin U.AddInteger) a) b
+
+let test_native_bool_collision _ =
+  (* Reviewer native-bool: outer same#0 is an Integer, inner same#1 a
+     different Bool variable. Judging same#0 Bool would rewrite the
+     ifThenElse to a case and turn an expected-Bool failure into 22. *)
+  let term =
+    app
+      (lamn "same" 0
+         (app
+            (lamn "same" 1
+               (ite (varn "same" 0) (U.Delay (int 11)) (U.Delay (int 22))))
+            (U.Constant (U.Bool false))))
+      (int 0)
+  in
+  let rw = Opt.ifthenelse_to_case term in
+  assert_bool "same-text outer variable: no case may appear"
+    (not (has_case rw));
+  assert_fails ~label:"bool collision: original fails" term;
+  assert_fails ~label:"bool collision: rewritten still fails" rw;
+  assert_no_flip ~label:"bool collision" term rw []
+
+let test_native_list_collision _ =
+  (* Reviewer native-list: outer same#0 is True, inner same#1 is [].
+     The nullList test on the outer Bool must stay a builtin call;
+     rewriting it would turn an expected-list failure into unit. *)
+  let term =
+    app
+      (lamn "same" 0
+         (app
+            (lamn "same" 1
+               (U.Force
+                  (U.Case
+                     ( null_of (varn "same" 0),
+                       [ U.Delay (int 11); U.Delay (U.Constant U.Unit) ] ))))
+            (U.Constant (U.List (U.TyInteger, [])))))
+      (U.Constant (U.Bool true))
+  in
+  let rw = Opt.nulltest_to_list_case term in
+  assert_bool "same-text outer Bool: nullList stays"
+    (has_builtin U.NullList rw);
+  assert_fails ~label:"list collision: original fails" term;
+  assert_fails ~label:"list collision: rewritten still fails" rw;
+  assert_no_flip ~label:"list collision" term rw []
+
+let test_native_pair_subst_collision _ =
+  (* Reviewer native-pair: outer same#0 is True, inner same#1 is a
+     pair. Destructuring the inner binder must not replace the
+     projection of the outer variable: the expected-pair failure must
+     survive instead of becoming 30. *)
+  let pair = pair_of (idata 10) (idata 20) in
+  let body =
+    add_int
+      (undata (fst_of (varn "same" 0)))
+      (undata (snd_of (varn "same" 1)))
+  in
+  let term =
+    app (lamn "same" 0 (app (lamn "same" 1 body) pair))
+      (U.Constant (U.Bool true))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "aliased projection: no case may appear" (not (has_case rw));
+  assert_fails ~label:"pair substitution collision: original fails" term;
+  assert_fails ~label:"pair substitution collision: rewritten still fails" rw;
+  assert_no_flip ~label:"pair substitution collision" term rw []
+
+let test_native_full_o3 _ =
+  (* Reviewer native-full-o3: the complete O3 pipeline must not turn
+     the expected-Bool failure into unit success. The lets survive
+     beta (each variable is read under several delays), so the old
+     text-keyed analysis used to fire here. *)
+  let d = U.Name ("input", 2)
+  and x0 = U.Name ("same", 0)
+  and x1 = U.Name ("same", 1) in
+  let up = app (U.Builtin U.UnConstrData) (U.Var d) in
+  let fst_up = app (force2 U.FstPair) up
+  and null_snd = null_of (app (force2 U.SndPair) up) in
+  let ud = U.Constant U.Unit in
+  let ife c t e = U.Force (ite (U.Var c) (U.Delay t) (U.Delay e)) in
+  let body =
+    ife x0
+      (ife x1 (ife x0 ud ud) ud)
+      (ife x1 ud (ife x0 ud ud))
+  in
+  let term =
+    U.Lambda
+      (d, app (U.Lambda (x0, app (U.Lambda (x1, body)) null_snd)) fst_up)
+  in
+  let applied arg = U.Apply (term, U.Constant (U.Data arg)) in
+  let open Cabol_common.Optimization_level in
+  let o3 = Opt.optimize_at_level O3 term in
+  let o3_applied arg = U.Apply (o3, U.Constant (U.Data arg)) in
+  let constr0 = U.Constr (Z.zero, []) in
+  assert_fails ~label:"full-o3 collision: original fails" (applied constr0);
+  assert_fails ~label:"full-o3 collision: O3 output still fails"
+    (o3_applied constr0);
+  assert_no_flip ~label:"full-o3 collision" term o3 [ "(con data (Constr 0 []))" ]
+
+let test_transparency_alias _ =
+  (* Reviewer transparency-collision: a case over a known
+     Pair(Integer, List Data) binds same#0 (the Integer component)
+     and same#1 (the list component). The nullList test on same#0
+     must stay dark: the old text-keyed component environment read
+     the List type through the alias and rewrote an expected-list
+     failure into unit success (tag 1 selects the empty branch). *)
+  let a = U.Name ("same", 0) and b = U.Name ("same", 1) in
+  let scrut =
+    app (U.Builtin U.UnConstrData)
+      (constr_data 1 (cons (idata 7) nil_data))
+  in
+  let nulltest =
+    U.Force
+      (U.Case
+         ( null_of (U.Var a),
+           [ U.Delay (int 1); U.Delay (U.Constant U.Unit) ] ))
+  in
+  let term = U.Case (scrut, [ U.Lambda (a, U.Lambda (b, nulltest)) ]) in
+  let rw = Opt.nulltest_to_list_case term in
+  assert_bool "aliased component: nullList stays" (has_builtin U.NullList rw);
+  assert_fails ~label:"transparency alias: original fails" term;
+  assert_fails ~label:"transparency alias: rewritten still fails" rw;
+  assert_no_flip ~label:"transparency alias" term rw []
+
+(* F1 positive controls: identical names still shadow and rewrite,
+   fresh same-prefix binders stay distinct, delayed and captured
+   reads are still replaced once the case exists. *)
+
+let test_identical_name_still_shadows _ =
+  (* The exact same name (text and unique) rebound inside still
+     shadows: the outer Bool binding is hidden, so the condition
+     stays dark — this is genuine shadowing, not an alias. *)
+  let cond = app (app (U.Builtin U.LessThanInteger) (int 1)) (int 2) in
+  let term =
+    app
+      (lam "c" (lam "c" (ite (var "c") (U.Delay (int 1)) (U.Delay (int 2)))))
+      cond
+  in
+  let rw = Opt.ifthenelse_to_case term in
+  assert_bool "identical-name shadowing stays dark" (not (has_case rw))
+
+let test_nested_fresh_binders _ =
+  (* Two destructurings in one body: the inserted pv11_pair_a/b
+     binders share display prefixes but are distinct fresh names, so
+     both fire and neither captures the other. Both sides evaluate
+     to [3, 4, 1, 2]. *)
+  let inner =
+    app
+      (lam "q" (cons (fst_of (var "q")) (cons (snd_of (var "q")) nil_data)))
+      (pair_of (idata 1) (idata 2))
+  in
+  let term =
+    app
+      (lam "p" (cons (fst_of (var "p")) (cons (snd_of (var "p")) inner)))
+      (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "nested destructurings: a case appears" (has_case rw);
+  assert_bool "nested destructurings: fstPair is gone"
+    (not (has_builtin U.FstPair rw));
+  assert_bool "nested destructurings: sndPair is gone"
+    (not (has_builtin U.SndPair rw));
+  assert_same_value ~label:"nested destructurings" term rw;
+  assert_no_flop ~label:"nested destructurings" term rw []
+
+let test_lambda_captured_read_replaced _ =
+  (* Two unconditional projections fire the case; a third read under
+     an applied lambda is replaced too — once the binder case has
+     run it can only get cheaper. Both sides evaluate to [3, 4, 3]. *)
+  let term =
+    app
+      (lam "p"
+         (cons (fst_of (var "p"))
+            (cons (snd_of (var "p"))
+               (app
+                  (lam "u" (cons (fst_of (var "p")) nil_data))
+                  (int 0)))))
+      (pair_of (idata 3) (idata 4))
+  in
+  let rw = Opt.pair_destructure_to_case term in
+  assert_bool "captured read: a case appears" (has_case rw);
+  assert_bool "captured read: fstPair is gone" (not (has_builtin U.FstPair rw));
+  assert_bool "captured read: sndPair is gone" (not (has_builtin U.SndPair rw));
+  assert_same_value ~label:"captured read" term rw;
+  assert_no_flop ~label:"captured read" term rw []
+
 let suite =
   "pv11b pair and list case rewrites" >::: [
     "mixed projections destructure at the binder" >:: test_pair_mixed;
@@ -646,6 +844,21 @@ let suite =
     "beta-bound Bool conditions rewrite, unknown and shadowed stay dark"
     >:: test_ite_beta_bool_condition;
     "O3 end to end rewrites; O0-O2 stay case-free" >:: test_o3_end_to_end;
+    "same-text Bool/Integer variables do not confuse the condition"
+    >:: test_native_bool_collision;
+    "same-text Bool/List variables do not confuse the nullList guard"
+    >:: test_native_list_collision;
+    "destructuring never replaces another variable's projection"
+    >:: test_native_pair_subst_collision;
+    "full O3 keeps the expected-Bool failure with aliased binders"
+    >:: test_native_full_o3;
+    "case-component aliases do not leak List types into Int slots"
+    >:: test_transparency_alias;
+    "identical names still shadow genuinely" >:: test_identical_name_still_shadows;
+    "nested destructurings use distinct fresh binders"
+    >:: test_nested_fresh_binders;
+    "captured reads under lambdas are replaced with the case"
+    >:: test_lambda_captured_read_replaced;
   ]
 
 let () = run_test_tt_main suite
