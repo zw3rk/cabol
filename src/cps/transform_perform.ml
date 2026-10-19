@@ -1798,23 +1798,29 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   in
   let punts = ref [] in
   let punt name reason = punts := (name, reason) :: !punts in
-  let candidates =
-    List.filter_map
-      (fun (name, st) ->
-        if st.sites < 2 then None
-        else if st.pasted_size <= budget then None
-        else if List.mem name cyclic then begin
-          punt name "PERFORM cycle reaches itself (rejected as today)";
+  let upper s = String.uppercase_ascii s in
+  let rejected = Hashtbl.create 16 in
+  let reject name reason =
+    punt name reason;
+    Hashtbl.replace rejected (upper name) ()
+  in
+  (* One paragraph's function candidacy: every guard except the
+     call-count/budget thresholds (the initial selection applies those;
+     chunk promotion below calls this directly). Each punt records the
+     truthful reason and marks the name so promotion never retries it. *)
+  let try_candidate name =
+    if List.mem name cyclic then begin
+      reject name "PERFORM cycle reaches itself (rejected as today)";
+      None
+    end
+    else
+      match List.assoc_opt name raw_bodies with
+      | None -> None
+      | Some raw_body when body_has_thalt raw_body ->
+          reject name
+            "body can halt (GOBACK/ACCEPT); pasted verdict preserved";
           None
-        end
-        else
-          match List.assoc_opt name raw_bodies with
-          | None -> None
-          | Some raw_body when body_has_thalt raw_body ->
-              punt name
-                "body can halt (GOBACK/ACCEPT); pasted verdict preserved";
-              None
-          | Some raw_body -> (
+      | Some raw_body -> (
               let writes = trans_writes_of name in
               let mentions = trans_mentions_of name in
               let link_mentions =
@@ -1857,7 +1863,7 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               in
               let ws_uniq = List.sort_uniq String.compare ws_uppers in
               if List.length ws_uniq <> List.length ws_uppers then begin
-                punt name
+                reject name
                   "mixed-case spellings of one variable in parameters";
                 None
               end
@@ -1883,12 +1889,198 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                     linkage_unwrap;
                     results =
                       List.sort_uniq String.compare writes;
-                  }))
-      stats
+                  })
   in
+  let selected =
+    ref
+      (List.filter_map
+         (fun (name, st) ->
+           if st.sites < 2 then None
+           else if st.pasted_size <= budget then None
+           else try_candidate name)
+         stats)
+  in
+  let stat_of name = List.assoc_opt name stats in
+  let pasted_of name =
+    match stat_of name with Some st -> st.pasted_size | None -> 0
+  in
+  (* One PERFORM statement's pasted callee names: a single target, or
+     a THRU range. Selected members shrink to calls; the rest paste.
+     Mirrors [direct_sites_in_stmts] so nesting coverage matches the
+     site counter by construction. *)
+  let perform_positions stmts =
+    let acc = ref [] in
+    let rec walk ss = List.iter walk_stmt ss
+    and walk_stmt (s : statement node) =
+      match s.node with
+      | PerformStmt (PerformParagraph name) -> acc := [ name ] :: !acc
+      | PerformStmt (PerformThru { from_para; to_para }) ->
+          acc := thru_range_names paragraph_names from_para to_para :: !acc
+      | PerformStmt
+          (PerformVarying { body; _ } | PerformUntil { body; _ }
+          | PerformVaryingMap { body; _ }) ->
+          walk body
+      | IfStmt { then_stmts; else_stmts; _ } ->
+          walk then_stmts;
+          (match else_stmts with Some es -> walk es | None -> ())
+      | EvaluateStmt { when_clauses; when_other; _ } ->
+          List.iter (fun (_, ss) -> walk ss) when_clauses;
+          (match when_other with Some ss -> walk ss | None -> ())
+      | EvaluateMatchingStmt { arms; when_other; _ } ->
+          List.iter (fun arm -> walk arm.arm_stmts) arms;
+          (match when_other with Some ss -> walk ss | None -> ())
+      | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+          walk at_end;
+          List.iter (fun (_, ss) -> walk ss) when_clauses
+      | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+          walk at_end;
+          walk ss
+      | AddStmt { on_size_error; not_on_size_error; _ }
+      | SubtractStmt { on_size_error; not_on_size_error; _ }
+      | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+          let opt = function Some ss -> walk ss | None -> () in
+          opt on_size_error;
+          opt not_on_size_error
+      | _ -> ()
+    in
+    walk stmts;
+    List.rev !acc
+  in
+  let closes_all name =
+    let seen = Hashtbl.create 16 in
+    let rec go n =
+      if not (Hashtbl.mem seen n) then begin
+        Hashtbl.replace seen n ();
+        (match List.assoc_opt n para_stmts with
+        | Some stmts ->
+            List.iter go (direct_callees paragraph_names stmts)
+        | None -> ())
+      end
+    in
+    go name;
+    Hashtbl.remove seen name;
+    Hashtbl.fold (fun n () acc -> n :: acc) seen []
+  in
+  (* Repair fixpoint (F10). One shared-function body is split into
+     sequential chunks of at most [function_body_chunk_nodes] CPS
+     nodes, but a single CABOL statement is never split: a PERFORM
+     statement whose pasted expansion alone exceeds the chunk budget
+     would reintroduce backend nesting the fixed evaluator cannot
+     parse. Repair by sharing: promote such callees to functions
+     (when eligible) so the statement becomes calls, or punt the
+     caller back to the pasted form (which compiled before). A caller
+     that directly writes a LINKAGE leaf a selected transitive callee
+     takes as a value parameter likewise stays pasted. Promotions can
+     require further promotions and punts cascade to callers, so
+     iterate to a fixpoint; every name moves absent -> selected ->
+     rejected at most once, so this terminates. With no selected
+     function the loop is a no-op, so programs under the budget keep
+     byte-identical output. *)
+  let is_selected name =
+    List.exists (fun (c : func_spec) -> c.pname = name) !selected
+  in
+  let find_selected uname =
+    List.find_opt (fun (c : func_spec) -> upper c.pname = uname) !selected
+  in
+  let drop_selected name =
+    selected :=
+      List.filter (fun (c : func_spec) -> c.pname <> name) !selected
+  in
+  let progress = ref true in
+  while !progress do
+    progress := false;
+    List.iter
+      (fun spec ->
+        if not (is_selected spec.pname) then ()
+        else
+          match List.assoc_opt spec.pname para_stmts with
+          | None -> ()
+          | Some stmts ->
+              List.iter
+                (fun members ->
+                  let needed =
+                    List.filter (fun m -> not (is_selected m)) members
+                  in
+                  if needed = [] then ()
+                  else
+                    let expansion =
+                      List.fold_left
+                        (fun acc m -> sat_add acc (pasted_of m))
+                        0 needed
+                    in
+                    if expansion <= function_body_chunk_nodes then ()
+                    else if
+                      List.exists
+                        (fun m -> Hashtbl.mem rejected (upper m))
+                        needed
+                    then (
+                      reject spec.pname
+                        (Printf.sprintf
+                           "pastes %d nodes in one statement above the %d-node chunk budget for a paragraph that cannot become a function"
+                           expansion function_body_chunk_nodes);
+                      drop_selected spec.pname;
+                      progress := true)
+                    else
+                      let specs =
+                        List.filter_map
+                          (fun m ->
+                            match stat_of m with
+                            | Some _st -> try_candidate m
+                            | None -> None)
+                          needed
+                      in
+                      if List.length specs = List.length needed then (
+                        selected := specs @ !selected;
+                        progress := true)
+                      else (
+                        reject spec.pname
+                          (Printf.sprintf
+                             "pastes %d nodes in one statement above the %d-node chunk budget for a paragraph that cannot become a function"
+                             expansion function_body_chunk_nodes);
+                        drop_selected spec.pname;
+                        progress := true))
+                (perform_positions stmts))
+      (List.sort
+         (fun (a : func_spec) (b : func_spec) ->
+           String.compare a.pname b.pname)
+         !selected);
+    List.iter
+      (fun spec ->
+        if not (is_selected spec.pname) then ()
+        else
+          let callee_overrides =
+            List.concat_map
+              (fun g ->
+                match find_selected (upper g) with
+                | Some gs -> List.filter is_linkage gs.overrides
+                | None -> [])
+              (closes_all spec.pname)
+          in
+          let viol =
+            List.filter
+              (fun w ->
+                List.exists
+                  (fun o -> Transform_expr.same_ident o w)
+                  callee_overrides)
+              (direct_linkage_writes_of spec.pname)
+          in
+          match viol with
+          | [] -> ()
+          | w :: _ ->
+              reject spec.pname
+                (Printf.sprintf
+                   "directly writes LINKAGE variable %s taken as a value parameter by a selected callee"
+                   w);
+              drop_selected spec.pname;
+              progress := true)
+      (List.sort
+         (fun (a : func_spec) (b : func_spec) ->
+           String.compare a.pname b.pname)
+         !selected)
+  done;
   (* Topological order, callees before callers; names sorted for
      determinism. Cycles were punted above, so this terminates. *)
-  let cand_names = List.map (fun c -> c.pname) candidates in
+  let cand_names = List.map (fun (c : func_spec) -> c.pname) !selected in
   let callees_of name =
     match List.assoc_opt name para_stmts with
     | Some stmts ->
@@ -1910,64 +2102,10 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   List.iter visit (List.sort String.compare cand_names);
   (* [ordered] is callers-before-callees (post-order cons); reverse
      so callees define first (outermost TLet). *)
-  let by_name n = List.find (fun c -> c.pname = n) candidates in
+  let by_name n =
+    List.find (fun (c : func_spec) -> c.pname = n) !selected
+  in
   let funcs = List.map by_name (List.rev !ordered) in
-  (* Caller/callee LINKAGE mismatch punt (single callees-first pass):
-     a caller that directly writes a LINKAGE leaf its selected
-     transitive callee takes as an unwrapped value parameter cannot
-     pass a matching value (its own rebinding is chain-typed), so it
-     stays pasted. Callees are final before their callers here, and
-     punting a caller only removes constraints on its own callers. *)
-  let closes_all name =
-    let seen = Hashtbl.create 16 in
-    let rec go n =
-      if not (Hashtbl.mem seen n) then begin
-        Hashtbl.replace seen n ();
-        (match List.assoc_opt n para_stmts with
-        | Some stmts ->
-            List.iter go (direct_callees paragraph_names stmts)
-        | None -> ())
-      end
-    in
-    go name;
-    Hashtbl.remove seen name;
-    Hashtbl.fold (fun n () acc -> n :: acc) seen []
-  in
-  let still_selected = Hashtbl.create 16 in
-  let upper s = String.uppercase_ascii s in
-  List.iter
-    (fun c -> Hashtbl.replace still_selected (upper c.pname) c)
-    funcs;
-  let funcs =
-    List.filter
-      (fun spec ->
-        let callee_overrides =
-          List.concat_map
-            (fun g ->
-              match Hashtbl.find_opt still_selected (upper g) with
-              | Some gs -> List.filter is_linkage gs.overrides
-              | None -> [])
-            (closes_all spec.pname)
-        in
-        let viol =
-          List.filter
-            (fun w ->
-              List.exists
-                (fun o -> Transform_expr.same_ident o w)
-                callee_overrides)
-            (direct_linkage_writes_of spec.pname)
-        in
-        match viol with
-        | [] -> true
-        | w :: _ ->
-            Hashtbl.remove still_selected (upper spec.pname);
-            punt spec.pname
-              (Printf.sprintf
-                 "directly writes LINKAGE variable %s taken as a value parameter by a selected callee"
-                 w);
-            false)
-      funcs
-  in
   { funcs; punts = List.rev !punts }
 
 (* {2 Call construction and resolution} *)
