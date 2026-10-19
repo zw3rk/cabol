@@ -178,7 +178,7 @@
 (test
  (name reg_D9_perform_calls)
  (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
-   cabol.kernel ounit2 unix)
+   cabol.kernel ounit2 unix yojson)
  (modules reg_D9_perform_calls)
  (action
   (run %{test})))

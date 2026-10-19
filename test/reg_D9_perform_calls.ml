@@ -337,6 +337,785 @@ let test_cu229_compiles _ =
            (String.sub err 0 (min 200 (String.length err))))
         (status = 0))
 
+(** {2 Round-1 review regressions (F1-F10)}
+
+    Each finding below is a small CABOL probe compiled in-process at
+    the default budget (pasted, as today) and at
+    [CABOL_DEBUG_PERFORM_CALL_BUDGET=0] (every multi-site paragraph a
+    shared function), then evaluated with the real [pluc] on PATH.
+    The byte-inequality assertion pins that the forced run actually
+    took the function path, so verdict parity is never vacuous.
+    Sources mirror the independent reviewer's probes. *)
+
+let probe_prefix =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ "       CONTRACT-ID. REVIEW-PROBE.\n"
+  ^ "       AUTHOR. \"CABOL-TEST\".\n"
+  ^ "       DATE-WRITTEN. \"2026-10-18\".\n"
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 WS-X PIC 9(5) VALUE 0.\n"
+  ^ "       01 WS-Y PIC 9(5) VALUE 0.\n"
+  ^ "       01 WS-Z PIC 9(5) VALUE 0.\n"
+  ^ "       01 WS-I PIC 9(5) VALUE 0.\n"
+  ^ "       01 WS-FLAG PIC 9 VALUE 0.\n"
+  ^ "          88 FLAG-ON VALUE 1.\n"
+  ^ "       LINKAGE SECTION.\n"
+  ^ "       01 SCRIPT-CONTEXT.\n"
+  ^ "       05 FILLER PIC X(1).\n"
+  ^ "       05 FILLER PIC X(1).\n"
+  ^ "       05 SCRIPT-INFO.\n"
+  ^ "       10 INPUT-DATA.\n"
+  ^ "          15 INPUT-N PIC 9(5).\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN.\n"
+
+let probe_lines s =
+  String.concat ""
+    (List.map (fun l -> "           " ^ l ^ "\n") (String.split_on_char '\n' s))
+
+let probe_source main paras =
+  probe_prefix ^ probe_lines main
+  ^ String.concat ""
+      (List.map (fun (name, body) -> "       " ^ name ^ ".\n" ^ probe_lines body) paras)
+  ^ "       END CONTRACT REVIEW-PROBE.\n"
+
+(** Same, with extra WORKING-STORAGE declarations (for user variables
+    that must live in DATA DIVISION). *)
+let probe_source_extra_ws ws main paras =
+  let with_ws =
+    "       IDENTIFICATION DIVISION.\n"
+    ^ "       CONTRACT-ID. REVIEW-PROBE.\n"
+    ^ "       AUTHOR. \"CABOL-TEST\".\n"
+    ^ "       DATE-WRITTEN. \"2026-10-18\".\n"
+    ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+    ^ "       ENVIRONMENT DIVISION.\n"
+    ^ "       CONFIGURATION SECTION.\n"
+    ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+    ^ "       DATA DIVISION.\n"
+    ^ "       WORKING-STORAGE SECTION.\n"
+    ^ "       01 WS-X PIC 9(5) VALUE 0.\n"
+    ^ "       01 WS-Y PIC 9(5) VALUE 0.\n"
+    ^ "       01 WS-Z PIC 9(5) VALUE 0.\n"
+    ^ "       01 WS-I PIC 9(5) VALUE 0.\n"
+    ^ "       01 WS-FLAG PIC 9 VALUE 0.\n"
+    ^ "          88 FLAG-ON VALUE 1.\n" ^ ws
+    ^ "       LINKAGE SECTION.\n"
+    ^ "       01 SCRIPT-CONTEXT.\n"
+    ^ "       05 FILLER PIC X(1).\n"
+    ^ "       05 FILLER PIC X(1).\n"
+    ^ "       05 SCRIPT-INFO.\n"
+    ^ "       10 INPUT-DATA.\n"
+    ^ "          15 INPUT-N PIC 9(5).\n"
+    ^ "       PROCEDURE DIVISION.\n"
+    ^ "       MAIN.\n"
+  in
+  with_ws ^ probe_lines main
+  ^ String.concat ""
+      (List.map (fun (name, body) -> "       " ^ name ^ ".\n" ^ probe_lines body) paras)
+  ^ "       END CONTRACT REVIEW-PROBE.\n"
+
+let check_ws var =
+  Printf.sprintf "IF %s = INPUT-N\nACCEPT\nELSE\nREJECT\nEND-IF." var
+
+let starts_with prefix s =
+  String.length s >= String.length prefix
+  && String.sub s 0 (String.length prefix) = prefix
+
+let contains_inf needle hay =
+  let needle = String.lowercase_ascii needle in
+  let hay = String.lowercase_ascii hay in
+  let n = String.length needle in
+  let h = String.length hay in
+  h >= n
+  && (let rec loop i =
+        i + n <= h
+        && (String.sub hay i n = needle || loop (i + 1))
+      in
+      loop 0)
+
+(** Compile at both budgets; assert the forced run took the function
+    path; check each input's accept/reject in the requested modes.
+    Empty check lists skip that mode's verdicts (used where the
+    pasted form has a known pre-existing failure the change leaves). *)
+let run_modes ~label ~source ~default_checks ~forced_checks =
+  require_pluc ();
+  let pasted =
+    compile_isolated ~label:(label ^ "-default") ~source ~budget:None Opt.O1
+  in
+  let forced =
+    compile_isolated ~label:(label ^ "-forced") ~source ~budget:(Some 0) Opt.O1
+  in
+  assert_bool
+    (label ^ ": forced budget takes the function path")
+    (pasted <> forced);
+  let check uplc (limit, expect) =
+    let status, out = eval_uplc uplc (spending_arg limit) in
+    assert_equal
+      ~msg:(Printf.sprintf "%s: input %d accept=%b (status %d %s)" label limit
+              expect status out)
+      expect (status = 0)
+  in
+  List.iter (check pasted) default_checks;
+  List.iter (check forced) forced_checks
+
+(** Same, plus error-kind parity: both modes must reject with the same
+    error text and payload shape. *)
+let run_modes_error_kind ~label ~source ~inputs ~must_contain ~must_not_contain =
+  require_pluc ();
+  let pasted =
+    compile_isolated ~label:(label ^ "-default") ~source ~budget:None Opt.O1
+  in
+  let forced =
+    compile_isolated ~label:(label ^ "-forced") ~source ~budget:(Some 0) Opt.O1
+  in
+  assert_bool
+    (label ^ ": forced budget takes the function path")
+    (pasted <> forced);
+  List.iter
+    (fun limit ->
+      let s1, o1 = eval_uplc pasted (spending_arg limit) in
+      let s2, o2 = eval_uplc forced (spending_arg limit) in
+      assert_bool
+        (Printf.sprintf "%s: input %d both reject (default=%d forced=%d)" label limit s1 s2)
+        (s1 <> 0 && s2 <> 0);
+      assert_equal ~msg:(label ^ ": same payload") (first_line o1) (first_line o2);
+      List.iter
+        (fun sub ->
+          assert_bool
+            (Printf.sprintf "%s: input %d default error mentions %s" label limit sub)
+            (let rec contains h n =
+               String.length h >= n
+               && (String.sub h 0 n = sub
+                  || contains (String.sub h 1 (String.length h - 1)) n)
+             in
+             contains o1 (String.length sub));
+          assert_bool
+            (Printf.sprintf "%s: input %d forced error mentions %s" label limit sub)
+            (let rec contains h n =
+               String.length h >= n
+               && (String.sub h 0 n = sub
+                  || contains (String.sub h 1 (String.length h - 1)) n)
+             in
+             contains o2 (String.length sub)))
+        must_contain;
+      List.iter
+        (fun sub ->
+          let rec contains h n =
+            String.length h >= n
+            && (String.sub h 0 n = sub
+               || contains (String.sub h 1 (String.length h - 1)) n)
+          in
+          assert_bool
+            (Printf.sprintf "%s: input %d default error avoids %s" label limit sub)
+            (not (contains o1 (String.length sub)));
+          assert_bool
+            (Printf.sprintf "%s: input %d forced error avoids %s" label limit sub)
+            (not (contains o2 (String.length sub))))
+        must_not_contain)
+    inputs
+
+(* F1: transitive reads through pasted and selected callees. MAIN
+   changes WS-X between two OUTER calls; OUTER calls INNER twice and
+   INNER reads WS-X. Round-1 forced mode rejected 14 (and accepted 0,
+   which default rejects). *)
+let f1_source =
+  probe_source
+    "MOVE 2 TO WS-X.\nPERFORM OUTER.\nMOVE 5 TO WS-X.\nPERFORM OUTER.\nIF WS-Y = INPUT-N\nACCEPT\nELSE\nREJECT\nEND-IF."
+    [
+      ("OUTER", "PERFORM INNER.\nPERFORM INNER.");
+      ("INNER", "ADD WS-X TO WS-Y.");
+    ]
+
+let test_f1_nested_read _ =
+  run_modes ~label:"f1-nested-read" ~source:f1_source
+    ~default_checks:[ (14, true); (15, false); (0, false) ]
+    ~forced_checks:[ (14, true); (15, false); (0, false) ]
+
+(* F2: THRU sequences use the shared function at every site with the
+   caller's continuation. Round-1 forced mode rejected 8. *)
+let f2_thru_source =
+  probe_source
+    ("PERFORM CHANGE-A THRU CHANGE-B.\nPERFORM CHANGE-A THRU CHANGE-B.\n"
+    ^ check_ws "WS-X")
+    [ ("CHANGE-A", "ADD 1 TO WS-X."); ("CHANGE-B", "ADD 3 TO WS-X.") ]
+
+let test_f2_thru _ =
+  run_modes ~label:"f2-thru" ~source:f2_thru_source
+    ~default_checks:[ (8, true); (9, false) ]
+    ~forced_checks:[ (8, true); (9, false); (0, false); (4, false) ]
+
+(* F2: MAIN-plus-pasted-caller. Round-1 forced mode rejected 2. *)
+let f2_main_para_source =
+  probe_source
+    ("PERFORM INNER.\nPERFORM OUTER.\n" ^ check_ws "WS-X")
+    [ ("OUTER", "PERFORM INNER."); ("INNER", "ADD 1 TO WS-X.") ]
+
+let test_f2_main_and_para _ =
+  run_modes ~label:"f2-main-and-para" ~source:f2_main_para_source
+    ~default_checks:[ (2, true); (3, false) ]
+    ~forced_checks:[ (2, true); (3, false) ]
+
+(* F2: a paragraph call as the last statement of a VARYING/UNTIL body
+   keeps the loop tail. Forced mode must accept 4 and reject 5. The
+   pasted form has a known pre-existing failure here (default rejects
+   4 / exhausts the arena), which this change leaves, so default
+   verdicts are not pinned. *)
+let f2_varying_source =
+  probe_source
+    ("PERFORM CHANGE.\nPERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 3\nPERFORM CHANGE\nEND-PERFORM.\n"
+    ^ check_ws "WS-X")
+    [ ("CHANGE", "ADD 1 TO WS-X.") ]
+
+let test_f2_varying_tail _ =
+  run_modes ~label:"f2-varying-tail" ~source:f2_varying_source ~default_checks:[]
+    ~forced_checks:[ (4, true); (5, false) ]
+
+let f2_until_source =
+  probe_source
+    ("PERFORM CHANGE.\nPERFORM UNTIL WS-X >= 4\nPERFORM CHANGE\nEND-PERFORM.\n"
+    ^ check_ws "WS-X")
+    [ ("CHANGE", "ADD 1 TO WS-X.") ]
+
+let test_f2_until_tail _ =
+  run_modes ~label:"f2-until-tail" ~source:f2_until_source ~default_checks:[]
+    ~forced_checks:[ (4, true); (5, false) ]
+
+(* F3: a caller's rejection after a loop-ending function still runs.
+   Round-1 forced mode accepted 2 (bypassing the caller test). *)
+let f3_loop_reject_source =
+  probe_source
+    "PERFORM CHANGE.\nPERFORM CHANGE.\nIF INPUT-N = 1\nACCEPT\nELSE\nREJECT\nEND-IF."
+    [
+      ( "CHANGE",
+        "PERFORM BUMP.\nPERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 3\nADD 1 TO WS-X\nEND-PERFORM."
+      );
+      ("BUMP", "ADD 1 TO WS-X.");
+    ]
+
+let test_f3_loop_reject_rest _ =
+  run_modes ~label:"f3-loop-reject-rest" ~source:f3_loop_reject_source
+    ~default_checks:[ (1, true); (2, false) ]
+    ~forced_checks:[ (1, true); (2, false) ]
+
+let f3_call_tail_source =
+  probe_source
+    ("PERFORM CHANGE.\nPERFORM CHANGE.\n" ^ check_ws "WS-X")
+    [
+      ( "CHANGE",
+        "PERFORM BUMP.\nPERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 3\nADD 1 TO WS-X\nEND-PERFORM."
+      );
+      ("BUMP", "ADD 1 TO WS-X.");
+    ]
+
+let test_f3_call_then_tail_loop _ =
+  run_modes ~label:"f3-call-then-tail-loop" ~source:f3_call_tail_source
+    ~default_checks:[] ~forced_checks:[ (8, true); (9, false) ]
+
+(* F4: zero-result functions delay the caller continuation, so the
+   paragraph's rejection (not the caller's later error) is observed.
+   Round-1 forced mode reported Division by zero instead. *)
+let f4_source =
+  probe_source
+    "PERFORM CHECK-IT.\nPERFORM CHECK-IT.\nCOMPUTE WS-X =\n    FUNCTION QUOTIENT-INTEGER(1, 0).\nACCEPT."
+    [ ("CHECK-IT", "IF INPUT-N = 1\nCONTINUE\nELSE\nREJECT\nEND-IF.") ]
+
+let test_f4_error_order _ =
+  run_modes_error_kind ~label:"f4-error-order" ~source:f4_source ~inputs:[ 2 ]
+    ~must_contain:[ "Encountered error term" ]
+    ~must_not_contain:[ "Division by zero" ]
+
+(* F5: mutating GOBACK paragraphs keep the pasted verdict, error kind,
+   and returned value when shared. Round-1 forced mode succeeded
+   with (con integer 37). *)
+let f5_source =
+  probe_source "PERFORM CHECK-IT.\nPERFORM CHECK-IT.\nREJECT."
+    [
+      ( "CHECK-IT",
+        "ADD 1 TO WS-X.\nIF INPUT-N = 1\nGOBACK RETURNING 37\nELSE\nREJECT\nEND-IF." );
+    ]
+
+(** THalt paragraphs stay pasted (byte-identical guard), so this pins
+    verdict, error kind, and returned value parity instead of a
+    function path. *)
+let test_f5_goback_write _ =
+  require_pluc ();
+  let pasted =
+    compile_isolated ~label:"f5-default" ~source:f5_source ~budget:None Opt.O1
+  in
+  let forced =
+    compile_isolated ~label:"f5-forced" ~source:f5_source ~budget:(Some 0) Opt.O1
+  in
+  assert_equal ~msg:"GOBACK paragraph stays pasted (byte-identical)" pasted forced;
+  List.iter
+    (fun limit ->
+      let s1, o1 = eval_uplc pasted (spending_arg limit) in
+      let s2, o2 = eval_uplc forced (spending_arg limit) in
+      assert_bool
+        (Printf.sprintf "f5 limit %d both reject" limit)
+        (s1 <> 0 && s2 <> 0);
+      assert_equal ~msg:"f5 same payload" (first_line o1) (first_line o2);
+      assert_bool "f5 error term, not a returned value"
+        (contains_inf "Encountered error term" o2);
+      assert_bool "f5 no leaked GOBACK value"
+        (not (contains_inf "con integer 37" o2)))
+    [ 1; 2 ]
+
+(* F6: generated function/return/continuation binders cannot collide
+   with any source identifier: every binder containing the generator
+   infix starts with a double underscore, which the lexer
+   ([identifier = letter alphanumeric*]) cannot produce. Round-1
+   binders used single-underscore prefixes a source variable can
+   spell. The forced CPS must also actually share (non-vacuous). *)
+let f6_source =
+  probe_source
+    ("PERFORM CHANGE.\nPERFORM CHANGE.\n" ^ check_ws "WS-X")
+    [ ("CHANGE", "ADD 3 TO WS-X.") ]
+
+let rec cps_binders acc = function
+  | Cps_ast.TLocated (_, t) -> cps_binders acc t
+  | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> acc
+  | Cps_ast.TLet (x, e, b) -> cps_binders (cps_binders (x :: acc) e) b
+  | Cps_ast.TLetCont (k, ps, c, a) -> cps_binders (cps_binders (k :: ps @ acc) c) a
+  | Cps_ast.TApp (f, args) -> (
+      let acc = cps_binders acc f in
+      match (f, args) with
+      | Cps_ast.TValue (Cps_ast.VBuiltin "lambda"), [ Cps_ast.TVar p; body ] ->
+          cps_binders (p :: acc) body
+      | _ -> List.fold_left cps_binders acc args)
+  | Cps_ast.TContApp (_, args) | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left cps_binders acc args
+  | Cps_ast.TIf (c, t, e) -> cps_binders (cps_binders (cps_binders acc c) t) e
+  | Cps_ast.TSelect (e, _) -> cps_binders acc e
+  | Cps_ast.THalt t -> cps_binders acc t
+
+let cps_binders_isolated ~label ~source ~budget =
+  let out_path = Filename.temp_file "reg_d9_binders_" ".txt" in
+  let err_path = Filename.temp_file "reg_d9_err_" ".txt" in
+  (match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n -> Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET" (string_of_int n)
+         | None -> ());
+         let program =
+           match Parse.parse_string ~filename:(label ^ ".cabol") source with
+           | Error err -> failwith (Parse.format_error err)
+           | Ok program -> program
+         in
+         let cps, _ = Transform.transform_program_with_locations program in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () ->
+             List.iter
+               (fun b -> output_string oc (b ^ "\n"))
+               (cps_binders [] cps.Cps_ast.body));
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ());
+         exit 1))
+  | pid ->
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg = try read_file err_path with Sys_error _ -> "child failed" in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure (Printf.sprintf "%s: binder dump failed: %s" label msg));
+      let text = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      String.split_on_char '\n' text |> List.filter (fun s -> String.trim s <> ""))
+
+let test_f6_names _ =
+  require_pluc ();
+  let binders =
+    cps_binders_isolated ~label:"f6-names" ~source:f6_source ~budget:(Some 0)
+  in
+  let generated =
+    List.filter (contains_inf "cabol_perf") binders
+  in
+  assert_bool "forced run shares paragraphs (generated binders exist)"
+    (generated <> []);
+  List.iter
+    (fun b ->
+      assert_bool
+        (Printf.sprintf "generated binder %s starts with __" b)
+        (starts_with "__" b))
+    generated;
+  (* Old single-underscore prefixes stay spellable and harmless. *)
+  run_modes ~label:"f6-old-prefix-parity"
+    ~source:
+      (probe_source_extra_ws
+         "       01 cabol_perf_fn_OUTER PIC 9(5) VALUE 9.\n"
+         "PERFORM CHANGE.\nPERFORM CHANGE.\nIF cabol_perf_fn_OUTER = INPUT-N\nACCEPT\nELSE\nREJECT\nEND-IF."
+         [ ("CHANGE", "ADD 3 TO WS-X.") ])
+    ~default_checks:[ (9, true); (10, false) ]
+    ~forced_checks:[ (9, true); (10, false) ]
+
+(* F7: LINKAGE reads arrive as value parameters; LINKAGE writes stay
+   pasted (punt, byte-identical). Round-1 forced reads captured the
+   definition-site chain instead of the call-site value. *)
+let f7_read_source =
+  probe_source
+    "PERFORM CHANGE.\nPERFORM CHANGE.\nIF WS-X = 2\nACCEPT\nELSE\nREJECT\nEND-IF."
+    [ ("CHANGE", "IF INPUT-N = 6\nADD 1 TO WS-X\nELSE\nREJECT\nEND-IF.") ]
+
+let test_f7_linkage_read _ =
+  run_modes ~label:"f7-linkage-read" ~source:f7_read_source
+    ~default_checks:[ (6, true); (7, false) ]
+    ~forced_checks:[ (6, true); (7, false); (2, false) ]
+
+let f7_write_source =
+  probe_source
+    "PERFORM CHANGE.\nPERFORM CHANGE.\nIF INPUT-N = 9\nACCEPT\nELSE\nREJECT\nEND-IF."
+    [ ("CHANGE", "MOVE 9 TO INPUT-N.") ]
+
+(** LINKAGE writes travel as value parameters and are returned and
+    rebound by the caller, so the paragraph is shared (not punted)
+    with identical verdicts. *)
+let test_f7_linkage_write _ =
+  run_modes ~label:"f7-linkage-write" ~source:f7_write_source
+    ~default_checks:[ (6, false); (7, false); (9, true) ]
+    ~forced_checks:[ (6, false); (7, false); (9, true) ]
+
+(* F8: successful over-budget fallback compiles stay silent: no
+   cabol-perform-* line on stderr without opt-in. Round-1 printed an
+   unconditional punt. The positive control shows the diagnostic still
+   exists behind CABOL_DEBUG_PERFORM_PUNTS=1. *)
+let compile_isolated_full ~label ~source ~budget ~extra_env level =
+  let out_path = Filename.temp_file "reg_d9_uplc_" ".uplc" in
+  let err_path = Filename.temp_file "reg_d9_err_" ".txt" in
+  (match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n -> Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET" (string_of_int n)
+         | None -> ());
+         List.iter (fun (k, v) -> Unix.putenv k v) extra_env;
+         let err_oc = open_out_bin err_path in
+         Unix.dup2 (Unix.descr_of_out_channel err_oc) Unix.stderr;
+         let uplc = compile_source ~label ~source level in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc uplc);
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ());
+         exit 1))
+  | pid ->
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg = try read_file err_path with Sys_error _ -> "child failed" in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure (Printf.sprintf "%s: isolated compile failed: %s" label msg));
+      let uplc = read_file out_path in
+      let err = (try read_file err_path with Sys_error _ -> "") in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      (uplc, err))
+
+(** An over-budget paragraph that cannot become a function (halting
+    body): pasted fallback, silent without opt-in. *)
+let f8_source =
+  let filler = String.concat "" (List.init 1200 (fun _ -> "           ADD 0 TO WS-Z.\n")) in
+  probe_prefix ^ probe_lines "PERFORM CHECK-IT.\nPERFORM CHECK-IT.\nREJECT."
+  ^ "       CHECK-IT.\n" ^ probe_lines "ADD 1 TO WS-X." ^ filler
+  ^ probe_lines "IF INPUT-N = 1\nGOBACK RETURNING 37\nELSE\nREJECT\nEND-IF."
+  ^ "       END CONTRACT REVIEW-PROBE.\n"
+
+let test_f8_silent_punt _ =
+  require_pluc ();
+  let _uplc, err =
+    compile_isolated_full ~label:"f8-silent" ~source:f8_source ~budget:None
+      ~extra_env:[] Opt.O1
+  in
+  assert_bool
+    (Printf.sprintf "no cabol-perform-* on stderr without opt-in (got %s)" (String.sub err 0 (min 200 (String.length err))))
+    (not (contains_inf "cabol-perform-" err));
+  let _uplc2, err2 =
+    compile_isolated_full ~label:"f8-gated" ~source:f8_source ~budget:None
+      ~extra_env:[ ("CABOL_DEBUG_PERFORM_PUNTS", "1") ] Opt.O1
+  in
+  assert_bool "punt diagnostic present with opt-in"
+    (contains_inf "cabol-perform-punt" err2)
+
+(* F9: call-site source mappings. Both PERFORM sites and their call
+   continuations map to the PERFORM lines (not the paragraph label);
+   the shared body keeps the callee line. Round-1 mapped both calls
+   to the MAIN label line. *)
+let vlq_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+let vlq_decode s =
+  let vals = ref [] in
+  let v = ref 0 in
+  let shift = ref 0 in
+  String.iter
+    (fun c ->
+      let n = String.index vlq_chars c in
+      v := !v lor ((n land 31) lsl !shift);
+      if n land 32 <> 0 then shift := !shift + 5
+      else (
+        vals := ((if !v land 1 <> 0 then -(!v lsr 1) else !v lsr 1) :: !vals);
+        v := 0;
+        shift := 0))
+    s;
+  List.rev !vals
+
+let compile_with_map ~label ~source ~budget level =
+  let out_path = Filename.temp_file "reg_d9_uplc_" ".uplc" in
+  let map_path = Filename.temp_file "reg_d9_map_" ".json" in
+  let err_path = Filename.temp_file "reg_d9_err_" ".txt" in
+  (match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n -> Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET" (string_of_int n)
+         | None -> ());
+         let program =
+           match Parse.parse_string ~filename:(label ^ ".cabol") source with
+           | Error err -> failwith (Parse.format_error err)
+           | Ok program -> program
+         in
+         let cps, _ = Transform.transform_program_with_locations program in
+         let field_info = Field_analysis.analyze_program program cps in
+         let input : Backend.Backend_input.t =
+           {
+             program = cps;
+             source_files = [ { path = label ^ ".cabol"; content = Some source } ];
+             field_strategy = Backend.Backend_input.Cabol_fields field_info;
+             language_id = "cabol";
+             language_version = "0.0.0";
+             purpose = None;
+             source_map_locs = None;
+           }
+         in
+         let config =
+           {
+             (Backend.Backend_config.default ()) with
+             Backend.Backend_config.emit_source_map = true;
+             Backend.Backend_config.optimization = level;
+           }
+         in
+         (match (Backend.Compile.compile_from_cps config input).artifacts with
+         | None -> failwith "no artifacts"
+         | Some arts ->
+             let oc = open_out_bin out_path in
+             Fun.protect
+               ~finally:(fun () -> close_out_noerr oc)
+               (fun () -> output_string oc arts.Backend.Backend_artifacts.uplc_text);
+             (match arts.Backend.Backend_artifacts.source_map_v3 with
+             | None -> failwith "no source map"
+             | Some json ->
+                 let mc = open_out_bin map_path in
+                 Fun.protect
+                   ~finally:(fun () -> close_out_noerr mc)
+                   (fun () -> output_string mc json)));
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ());
+         exit 1))
+  | pid ->
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg = try read_file err_path with Sys_error _ -> "child failed" in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove map_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure (Printf.sprintf "%s: map compile failed: %s" label msg));
+      let uplc = read_file out_path in
+      let map = read_file map_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove map_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      (uplc, map))
+
+let source_lines source =
+  String.split_on_char '\n' source
+  |> List.mapi (fun i l -> (i + 1, String.trim l))
+  |> List.filter (fun (_, l) -> l <> "")
+
+let test_f9_call_sites _ =
+  require_pluc ();
+  let source =
+    probe_source
+      ("PERFORM CHANGE.\nPERFORM CHANGE.\n" ^ check_ws "WS-X")
+      [ ("CHANGE", "ADD 3 TO WS-X.") ]
+  in
+  let _uplc, map =
+    compile_with_map ~label:"f9-map" ~source ~budget:(Some 0) Opt.O1
+  in
+  let json = Yojson.Safe.from_string map in
+  let open Yojson.Safe.Util in
+  let names = json |> member "names" |> to_list |> List.map to_string in
+  let mappings = json |> member "mappings" |> to_string in
+  let src = ref 0 in
+  let ol = ref 0 in
+  let oc = ref 0 in
+  let nm = ref 0 in
+  let found = ref [] in
+  List.iter
+    (fun line ->
+      let gc = ref 0 in
+      List.iter
+        (fun seg ->
+          if seg <> "" then (
+            let d = vlq_decode seg in
+            (match d with
+            | g :: rest ->
+                gc := !gc + g;
+                (match rest with
+                | s :: o :: c :: r ->
+                    src := !src + s;
+                    ol := !ol + o;
+                    oc := !oc + c;
+                    (match r with
+                    | n :: _ ->
+                        nm := !nm + n;
+                        found := (!nm, !ol + 1) :: !found
+                    | [] -> ())
+                | _ -> ())
+            | [] -> ())))
+        (String.split_on_char ',' line))
+    (String.split_on_char ';' mappings);
+  let _ = src in
+  let _ = oc in
+  let _ = names in
+  let perf_lines =
+    List.fold_left
+      (fun acc (n, line) ->
+        if contains_inf "cabol_perf" (List.nth names n) then line :: acc else acc)
+      [] !found
+    |> List.sort_uniq compare
+  in
+  let src_lines = source_lines source in
+  let perform_lines =
+    List.filter_map
+      (fun (n, l) -> if starts_with "PERFORM" l then Some n else None)
+      src_lines
+  in
+  let callee_lines =
+    List.filter_map
+      (fun (n, l) -> if l = "ADD 3 TO WS-X." then Some n else None)
+      src_lines
+  in
+  List.iter
+    (fun l ->
+      assert_bool
+        (Printf.sprintf "call site maps to PERFORM line %d" l)
+        (List.mem l perf_lines))
+    perform_lines;
+  assert_bool "two distinct PERFORM call sites mapped"
+    (List.length perform_lines = 2);
+  List.iter
+    (fun l ->
+      assert_bool
+        (Printf.sprintf "shared body keeps callee line %d" l)
+        (List.mem l perf_lines))
+    callee_lines
+
+(* F10: the shipping-budget function form stays within the fixed
+   evaluator's parser nesting limit on a source the old form
+   compiled. Round-1 emitted 637,538 bytes failing with Term nesting
+   too deep. *)
+let f10_source =
+  let filler = String.concat "" (List.init 800 (fun _ -> "           ADD 0 TO WS-Z.\n")) in
+  probe_prefix
+  ^ probe_lines
+      "MOVE 2 TO WS-X.\nPERFORM OUTER.\nMOVE 5 TO WS-X.\nPERFORM OUTER.\nIF WS-Y = INPUT-N\nACCEPT\nELSE\nREJECT\nEND-IF."
+  ^ "       OUTER.\n"
+  ^ probe_lines "PERFORM INNER.\nPERFORM INNER."
+  ^ "       INNER.\n" ^ probe_lines "ADD WS-X TO WS-Y." ^ filler
+  ^ "       END CONTRACT REVIEW-PROBE.\n"
+
+let test_f10_parseable _ =
+  require_pluc ();
+  let uplc = compile_isolated ~label:"f10-large" ~source:f10_source ~budget:None Opt.O1 in
+  let uplc_path = Filename.temp_file "reg_d9_f10_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc);
+      let err_path = Filename.temp_file "reg_d9_f10_" ".err" in
+      Fun.protect
+        ~finally:(fun () -> try Sys.remove err_path with Sys_error _ -> ())
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "pluc --parse-only %s 2>%s" (Filename.quote uplc_path)
+                 (Filename.quote err_path))
+          in
+          let err = try read_file err_path with Sys_error _ -> "" in
+          assert_bool
+            (Printf.sprintf "shipping-budget artifact parses (status %d err %s)" status (String.sub err 0 (min 200 (String.length err))))
+            (status = 0)));
+  let s14, o14 = eval_uplc uplc (spending_arg 14) in
+  assert_bool "large nested read accepts 14" (s14 = 0);
+  assert_equal ~msg:"accept yields unit" accept_unit (first_line o14);
+  let s15, _ = eval_uplc uplc (spending_arg 15) in
+  assert_bool "large nested read rejects 15" (s15 <> 0)
+
+(* Pre-existing pasted-form defects the reviewer found and this change
+   leaves (recorded, not fixed): EXIT PERFORM as a loop-body tail
+   keeps writes in forced mode while the pasted form loses them;
+   non-terminal paragraphs lose writes in the pasted form. Forced-mode
+   behavior here matches the round-1 table and must not change
+   silently. *)
+let left_exit_source =
+  probe_source
+    ("PERFORM CHANGE.\nPERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 10\nPERFORM CHANGE\nIF WS-X >= 4\nEXIT PERFORM\nEND-IF\nEND-PERFORM.\n"
+    ^ check_ws "WS-X")
+    [ ("CHANGE", "ADD 1 TO WS-X.") ]
+
+let test_left_exit_perform _ =
+  run_modes ~label:"left-exit" ~source:left_exit_source
+    ~default_checks:[ (4, false); (5, false) ]
+    ~forced_checks:[ (4, true); (5, false) ]
+
+let left_tail_loop_source =
+  probe_source
+    ("PERFORM CHANGE.\nPERFORM CHANGE.\n" ^ check_ws "WS-X")
+    [
+      ( "CHANGE",
+        "PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 3\nADD 1 TO WS-X\nEND-PERFORM."
+      );
+    ]
+
+let test_left_tail_loop _ =
+  run_modes ~label:"left-tail-loop" ~source:left_tail_loop_source
+    ~default_checks:[ (6, false); (7, false) ]
+    ~forced_checks:[ (6, true); (7, false) ]
+
 let suite =
   "reg_D9_perform_calls"
   >::: [
@@ -344,6 +1123,23 @@ let suite =
          "chain accepts at forced budget 0" >:: test_chain_mode ~budget:(Some 0);
          "chain default/forced parity" >:: test_chain_parity;
          "cu229 compiles within CPU bound" >:: test_cu229_compiles;
+         "f1 nested read through callees" >:: test_f1_nested_read;
+         "f2 thru uses shared function" >:: test_f2_thru;
+         "f2 main plus pasted caller" >:: test_f2_main_and_para;
+         "f2 varying loop tail call" >:: test_f2_varying_tail;
+         "f2 until loop tail call" >:: test_f2_until_tail;
+         "f3 loop reject rest runs" >:: test_f3_loop_reject_rest;
+         "f3 call then tail loop" >:: test_f3_call_then_tail_loop;
+         "f4 zero-result error order" >:: test_f4_error_order;
+         "f5 goback write verdict" >:: test_f5_goback_write;
+         "f6 generated names cannot collide" >:: test_f6_names;
+         "f7 linkage read as value parameter" >:: test_f7_linkage_read;
+         "f7 linkage write as value parameter" >:: test_f7_linkage_write;
+         "f8 over-budget punt stays silent" >:: test_f8_silent_punt;
+         "f9 call-site source mappings" >:: test_f9_call_sites;
+         "f10 budget artifact parses and evaluates" >:: test_f10_parseable;
+         "left-as-is exit perform" >:: test_left_exit_perform;
+         "left-as-is nonterminal tail loop" >:: test_left_tail_loop;
        ]
 
 let () = run_test_tt_main suite
