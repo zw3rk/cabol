@@ -475,8 +475,64 @@ Still pasted, by design: single-site paragraphs (a call would add
 overhead with no sharing); multi-site paragraphs at or under S
 (output must stay byte-identical); bodies that cannot be functions —
 non-terminal-VUnit exits (DEF-B-01 loop-application/THalt forms),
-transitive cycles, transitive LINKAGE writes, mixed-case parameter
-collisions — each guarded with a `cabol-perform-punt` stderr line.
+transitive cycles, mixed-case parameter collisions, and single
+statements whose pasted expansion exceeds one body chunk for a
+paragraph that cannot become a function — each reported with a
+`cabol-perform-punt` stderr line only behind
+`CABOL_DEBUG_PERFORM_PUNTS=1` (successful compiles stay silent).
+
+Round-1 independent review (REVISE, findings F1-F10) addressed
+2026-10-19 on `family/perform-calls` (`3eaf551b`, `11b706ff`,
+`686ae64d`, `9b8d403e`, `eb2cc30f`, docs `3f22bf9d`; review dossier
+`9baa9eef`). Per finding (mechanism; regression in
+`test/reg_D9_perform_calls.ml` unless noted): F1 transitive reads
+through pasted and selected callees (`transitive_reads`; forced
+A(14)/R(15)/R(0) with default parity). F2 located markers, THRU,
+pasted callers, loop-tail calls (hole threading in
+`resolve_function_markers`; forced A(8)/R(9) THRU, A(2)/R(3)
+main-plus-caller, A(4)/R(5) loop tails). Two further defects found
+while verifying: a compound marker term in `TLet` value position
+kept the nested hole and the sibling, running the rest twice with
+the stale copy winning — the sibling is now dropped when the hole is
+embedded (`hole_used`); a single `PERFORM` statement pasting more
+than one 1500-node chunk is promoted to a function, else its caller
+is punted (fixpoint in `select_functions`). F3 caller rejection
+after a loop-ending function runs (forced A(1)/R(2),
+A(8)/R(9)). F4 zero-result functions delay the caller continuation
+(error order preserved: both modes `Encountered error term`). F5
+halting paragraphs stay pasted (byte-identical; never
+`(con integer 37)`). F6 generated names use `__cabol_perf_*`
+prefixes, unspellable under `identifier = letter alphanumeric*`
+(structural binder test plus old-prefix parity). F7 LINKAGE reads
+arrive as unwrapped value parameters and LINKAGE writes as value
+parameters returned and rebound (so LINKAGE-writing paragraphs are
+now shared, not punted, with identical verdicts). F8 every
+`cabol-perform-*` stderr line is gated behind
+`CABOL_DEBUG_PERFORM_PUNTS=1` / `CABOL_DEBUG_PERFORM_CALLS=1`
+(silent otherwise). F9 each PERFORM's source location rides its
+markers into every call and continuation (both call sites map to
+their PERFORM lines, the shared body keeps the callee line). F10
+statement-level chunking plus callee promotion: `large_nested_read`
+went from 637,538 B failing `Term nesting too deep` to a parseable
+artifact accepting 14 and rejecting 15.
+Evidence (fixed `pluc`): forced/default parity on every reviewer
+probe; `IDENTITY SUMMARY 48 48 48`; `EXTENDED SUMMARY 18 18 18`;
+`MANIFEST programs 66: identical 66`; census 682/658/32 (one fewer
+than round-1: CU-166's halting paragraph is now correctly punted by
+the F5 guard instead of wrongly shared); CU-229 at -O 1 (647,322 B)
+and -O 3 (428,468 B), both `pluc --parse-only` clean.
+`test/reg_D9_perform_calls.ml`: 21 tests green
+(`OUNIT_RUNNER=sequential`, real `pluc`); also green:
+`reg_WOB_perform_rest` (2), `reg_WOB_optimizer_parity` (5),
+`reg_M14_sourcemap_provenance` (3),
+`reg_H4_perform_until_mutations` (2, 1 skip), `test_call_cps`
+(286). Every new regression fails on the round-1 binary
+(`311a4477a` worktree build) at the documented point.
+Left as-is (pre-existing pasted-form defects, recorded not fixed):
+EXIT PERFORM as a loop-body tail, non-terminal paragraphs losing
+writes, and `if_loop_reject_rest` bypass (forced behavior matches the
+round-1 table; pinned by `left-exit` / `left-tail-loop`
+characterizations); VARYING/UNTIL pasted loop tails in default mode.
 
 ---
 
