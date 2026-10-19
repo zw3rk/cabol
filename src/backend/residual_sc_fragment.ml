@@ -2237,6 +2237,32 @@ let redeemer_message_is ~scope ~context_var ~message ~site ~reject ~success =
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 
+(** {!redeemer_message_is} against an already decoded context. The comparison
+    is the same byte-string equality over the same redeemer field the shared
+    decoder projected; only the standalone UnConstrData / SndPair / TailList /
+    HeadList projection repeats are removed, so moving a read here changes
+    cost, not checks. *)
+let redeemer_message_is_in_context ~context ~message ~site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* b = in_context_builder context ~success [ site ] in
+  let sp = span site in
+  let* unb_k = fresh b ~role:"redeemer_unb_k" ~index:0 site in
+  let* value = fresh b ~role:"redeemer_bytes" ~index:0 site in
+  let* eq_k = fresh b ~role:"redeemer_equals_k" ~index:0 site in
+  let* equal = fresh b ~role:"redeemer_equal" ~index:0 site in
+  let decision =
+    Cps_builder.letcont sp eq_k [ equal ]
+      (Cps_builder.if_ sp (v sp equal) success.body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEqualsByteString
+         [ v sp value; bytes sp message ] eq_k)
+  in
+  let body =
+    Cps_builder.letcont sp unb_k [ value ] decision
+      (Cps_builder.prim sp C.PUnBData [ v sp context.raw_redeemer ] unb_k)
+  in
+  Ok (finish ~owner:(Some context.owner) b body)
+
 (** W10-D004 / FC06: accept iff [sha256(redeemer)] equals [digest].
 
     The redeemer carries the preimage and [digest] is the frozen hashlock, so
