@@ -383,14 +383,7 @@ val with_spending_datum_checked_in_context :
     fields -> legs, the baseline order that
     {!with_spending_datum_checked_in_context} inverts. Call this only when
     [body] projects at least one field; an empty callback must use the
-    baseline nesting with {!guard_spending_datum_constr} instead.
-    [tx_ownership_site], when supplied, anchors the tx goal's occurrence in
-    the outermost envelope rejection: sharing one decoded context erased
-    the per-leg walks whose emitted context uses that occurrence owned, so
-    the anchor — a Data self-equality over [context_var], total on every
-    input — gives the occurrence emitted uses of its own. It runs only on
-    that rejection path, so accepting paths are unchanged. Omitted, the
-    rejection is the plain error. *)
+    baseline nesting with {!guard_spending_datum_constr} instead. *)
 val with_context_then_checked_spending_datum :
   purpose:guard_purpose ->
   scope:scope ->
@@ -402,7 +395,6 @@ val with_context_then_checked_spending_datum :
   decoder_use_site:site ->
   stable_projection_site:site option ->
   context_reject:string ->
-  ?tx_ownership_site:site ->
   body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 

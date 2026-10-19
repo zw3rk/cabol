@@ -336,7 +336,6 @@ type program = {
   p_ctx_line : int;
   p_variant : L.variant_def;
   p_script_line : int;
-  p_tx_line : int option;  (* Some l iff a tx(Ctx, Tx) goal names line l *)
   p_datum_var : string option;  (* Some D iff the pattern is just(D) *)
   p_datum : datum_shape option;
   p_redeemer : redeemer_shape option;
@@ -1499,10 +1498,6 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                   p_ctx_line = ctx_line;
                   p_variant = variant;
                   p_script_line = script_line;
-                  p_tx_line =
-                    (match !tx with
-                    | Some (_, _, lineno) -> Some lineno
-                    | None -> None);
                   p_datum_var = datum_var;
                   p_datum = datum_shape;
                   p_redeemer = redeemer_shape;
@@ -1911,15 +1906,6 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
       p.p_variant.L.variant_name
   in
   let decoder_site = script_site "m8-script-context" p.p_script_line in
-  (* The shared decode erased the per-leg context walks whose emitted uses
-     the tx occurrence owned. Anchor that occurrence in the shared datum
-     envelope's outermost rejection, so it keeps emitted uses at zero
-     accepting-path cost. The baseline keeps its own per-leg walks and
-     takes no anchor. *)
-  let tx_ownership_site =
-    tx_site "m8-tx-context-ownership"
-      (match p.p_tx_line with Some line -> line | None -> p.p_script_line)
-  in
   (* The baseline nesting: one decoded context outside, then the datum
      envelope, the redeemer, and the legs, each decoding ScriptContext and
      TxInfo again. Programs that need a standalone wrapper around the legs
@@ -1961,7 +1947,6 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
                  ~envelope_site:shape_site ~envelope_reject:shape_reject
                  ~decoder_use_site:decoder_site ~stable_projection_site:None
                  ~context_reject:context_reject
-                 ?tx_ownership_site:(Some tx_ownership_site)
                  ~body:(fun datum context ->
                    bind_datum_fields ds datum fields []
                      (fun bound ->
@@ -1973,9 +1958,6 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
           under_redeemer_in_context context ~bound:[] (fun bound ->
               Ok (core_in_context context bound))
         in
-        (* No datum envelope here, so there is no envelope rejection to
-           anchor: datumless shared programs keep the current attribution.
-           No test or manifest program takes this path today. *)
         get
           (Fragment.with_decoded_context ~purpose:guard ~scope
              ~context_var:ctx ~decoder_use_site:decoder_site
