@@ -4769,8 +4769,17 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
               | _ -> (
               match s.node with
               | PerformStmt p ->
+                  (* F3: the rest carries this list's tail continuation
+                     (a function return application when inside a
+                     function body), so a loop ending the rest exits
+                     through it instead of VUnit. With [cps_tail=None]
+                     the closure is exactly [transform_stmts]. *)
+                  let tail_stmts ctx' ss =
+                    transform_stmts_with_tail ?cps_tail ctx' ss
+                  in
                   Transform_perform.transform_perform_stmt_with_rest
-                    transform_stmts ctx ~rest_stmts:rest p
+                    transform_stmts ~tail_stmts ?cps_rest:cps_tail ctx
+                    ~rest_stmts:rest p
               | _ ->
                   let s_term = transform_stmt ctx s in
                   let rest_term = go ctx rest in
@@ -5344,14 +5353,10 @@ let transform_procedure ctx proc_div =
         Transform_perform.select_functions ~ctx ~para_stmts
           ~raw_bodies ~entry_stmts
       in
-      (* Paste reasons always surface on stderr (UPLC bytes are
-         unaffected): a punted over-budget paragraph keeps today's
-         expansion behaviour. *)
-      List.iter
-        (fun (name, reason) ->
-          Printf.eprintf "cabol-perform-punt para=%s reason=%s\n%!"
-            name reason)
-        selection.punts;
+      (* Paste reasons surface on stderr only under the explicit
+         opt-in (user ruling 25): a punted over-budget paragraph keeps
+         today's expansion behaviour, and UPLC bytes are unaffected. *)
+      Transform_perform.maybe_report_punts selection.punts;
       (match selection.funcs with
       | [] ->
           let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
@@ -5423,22 +5428,11 @@ let transform_procedure ctx proc_div =
                 let fn_ctx =
                   { ctx_ext with
                     local_overrides =
-                      List.map (fun v -> (v, v)) spec.params
+                      List.map (fun v -> (v, v)) spec.overrides
                       @ ctx_ext.local_overrides }
                 in
                 let kapp =
                   Transform_perform.return_app spec.kname spec.results
-                in
-                let body =
-                  transform_stmts_with_tail ~cps_tail:kapp
-                    fn_ctx stmts
-                in
-                let body, _ =
-                  Transform_perform.substitute_paragraph_markers
-                    resolved_pasted body
-                in
-                let body =
-                  Utils.replace_terminal_unit body kapp
                 in
                 let raw = List.assoc spec.pname raw_bodies in
                 let splice_body, _ =
@@ -5448,16 +5442,102 @@ let transform_procedure ctx proc_div =
                 let entry : Transform_perform.func_entry =
                   { spec; splice_body }
                 in
-                let body =
-                  Transform_perform.resolve_function_markers
+                (* One resolved chunk body ending in [kapp]. *)
+                let build_chunk chunk_stmts =
+                  let body =
+                    transform_stmts_with_tail ~cps_tail:kapp
+                      fn_ctx chunk_stmts
+                  in
+                  let body, _ =
+                    Transform_perform.substitute_paragraph_markers
+                      resolved_pasted body
+                  in
+                  let body =
+                    Utils.replace_terminal_unit body kapp
+                  in
+                  Transform_perform.resolve_function_markers ~ctx:ctx_ext
                     ~funcs:(entry :: tab) ~top_hole:(Some kapp) body
                 in
-                let lam =
-                  Transform_perform.nest_lambdas
-                    (spec.params @ [ spec.kname ])
-                    body
+                (* Split a statement list into chunk bodies of at most
+                   [function_body_chunk_nodes] CPS nodes each. Every
+                   chunk ends in [kapp], so chunking is pure sequencing:
+                   loops, IFs, and other control flow are single
+                   statements and never split. A single statement that
+                   still exceeds the budget is emitted as-is. *)
+                let rec chunk_bodies = function
+                  | [] -> []
+                  | [ _ ] as single ->
+                      [ build_chunk single ]
+                  | stmts ->
+                      let body = build_chunk stmts in
+                      if
+                        Transform_perform.cps_node_count body
+                        <= Transform_perform.function_body_chunk_nodes
+                      then [ body ]
+                      else
+                        let n = List.length stmts / 2 in
+                        let left, right =
+                          List.filteri
+                            (fun i _ -> i < n)
+                            stmts,
+                          List.filteri (fun i _ -> i >= n) stmts
+                        in
+                        chunk_bodies left @ chunk_bodies right
                 in
-                (entry :: tab, (spec, lam) :: lams))
+                let para_loc =
+                  match stmts with
+                  | s :: _ -> Some s.loc
+                  | [] -> None
+                in
+                (match chunk_bodies stmts with
+                | [ body ] ->
+                    let lam =
+                      Transform_perform.nest_lambdas
+                        (spec.params @ [ spec.kname ])
+                        body
+                    in
+                    (entry :: tab, (spec, lam) :: lams)
+                | bodies ->
+                    (* Sequential helpers with the same parameters and
+                       results: each takes the current values and
+                       returns the updated ones, so threading them is
+                       exactly what [build_call] does. *)
+                    let helper_pairs =
+                      List.map
+                        (fun chunk_body ->
+                          let hname =
+                            fresh_var
+                              ("__cabol_perf_chunk_" ^ spec.pname)
+                          in
+                          (match para_loc with
+                          | Some loc ->
+                              Hashtbl.replace Utils.fresh_var_locs hname
+                                loc
+                          | None -> ());
+                          let hspec = { spec with fname = hname } in
+                          let hlam =
+                            Transform_perform.nest_lambdas
+                              (spec.params @ [ spec.kname ])
+                              chunk_body
+                          in
+                          (hspec, hlam))
+                        bodies
+                    in
+                    let main_body =
+                      List.fold_right
+                        (fun (hspec, _) acc ->
+                          Transform_perform.build_call ~ctx:ctx_ext
+                            ?site:para_loc hspec acc)
+                        helper_pairs kapp
+                    in
+                    let main_lam =
+                      Transform_perform.nest_lambdas
+                        (spec.params @ [ spec.kname ])
+                        main_body
+                    in
+                    ( entry :: tab,
+                      (spec, main_lam)
+                      :: List.rev helper_pairs @ lams )))
               ([], []) funcs
           in
           (* Stage 3: entry with extended loop threading, Phase A
@@ -5469,7 +5549,8 @@ let transform_procedure ctx proc_div =
               resolved_pasted entry_body
           in
           let entry_final =
-            Transform_perform.resolve_function_markers ~funcs:func_tab
+            Transform_perform.resolve_function_markers ~ctx:ctx_ext
+              ~funcs:func_tab
               ~top_hole:(Some (Utils.mk_value VUnit)) entry_resolved
           in
           List.fold_right
