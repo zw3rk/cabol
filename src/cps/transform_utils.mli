@@ -14,6 +14,14 @@ val fresh_var : string -> var
 val fresh_cont : string -> cont
 val reset_var_counter : unit -> unit
 
+(** Spelling of the fresh temporaries the TxInfo legacy decode allocates.
+    While true (the default) they keep the historical ["pair" /
+    "txfields"] spellings; CABOL's transform entry sets it to false for
+    the compilation to mint the reserved underscore spelling instead.
+    The entry restores it afterwards, so other callers (notably Karda)
+    always see the historical spellings. *)
+val decode_temporaries_legacy_names : bool ref
+
 (** Source location of the CABOL statement currently being
     transformed. [fresh_var] reads this to record an entry in
     [fresh_var_locs] for every synthetic name it mints. *)

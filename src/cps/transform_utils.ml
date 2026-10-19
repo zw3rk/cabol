@@ -64,6 +64,18 @@ let reset_var_counter () =
   Hashtbl.clear data_bound_names;
   current_stmt_loc := None
 
+(** Spelling of the fresh temporaries the TxInfo legacy decode allocates
+    ([unpack_constr_fields] / [extract_txinfo_field] in
+    {!Transform_v3_helpers}). While true (the default) they keep the
+    historical ["pair" / "txfields"] spellings, so every existing caller
+    — including Karda — emits byte-identical output. CABOL's transform
+    entry sets it to false for the compilation, minting instead the
+    reserved underscore spelling no accepted source identifier can have
+    (lexer identifiers start with a letter), so a generated binder can
+    neither capture a source variable nor be captured by one. Scoped like
+    [current_stmt_loc]: the entry sets it and restores it afterwards. *)
+let decode_temporaries_legacy_names = ref true
+
 (** Run [body ()] with [current_stmt_loc] temporarily set to [loc].
     Used by [transform_stmt] to mark the statement context for all
     fresh names produced inside its sub-transforms. *)

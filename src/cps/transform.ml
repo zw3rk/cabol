@@ -7163,7 +7163,19 @@ let transform_program_with_locations ?(check_cli = Cabol_common.Check_policy.emp
                ( Some issue.w_loc,
                  Printf.sprintf "error: [%s] %s" issue.w_code
                    issue.w_message )));
-      let program = transform_program_unlocked ~check_cli prog in
+      (* Round-3 F1b: fresh TxInfo-decode temporaries mint the reserved
+         underscore spelling for this compilation, so no generated binder
+         can capture an accepted source name. Restored afterwards, so
+         other callers sharing this process (notably Karda) keep the
+         historical spellings and byte-identical output. *)
+      let program =
+        Fun.protect
+          ~finally:(fun () ->
+            Utils.decode_temporaries_legacy_names := true)
+          (fun () ->
+            Utils.decode_temporaries_legacy_names := false;
+            transform_program_unlocked ~check_cli prog)
+      in
       let locations = Add_locations_enhanced.cps_binding_locations program.body in
       (program, locations))
 

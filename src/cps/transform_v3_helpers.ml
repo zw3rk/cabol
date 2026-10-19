@@ -623,15 +623,27 @@ let check_txinfo_positions ctx =
     with identical costs. *)
 let fresh_decode_var prefix = fresh_var ("_" ^ prefix)
 
-(** Extract the field list of a Data Constr via UnConstrData + SndPair. *)
+(** Extract the field list of a Data Constr via UnConstrData + SndPair.
+    The intermediate binder uses the reserved spelling while CABOL is
+    lowering ([Utils.decode_temporaries_legacy_names] cleared by its
+    transform entry) and the historical ["pair"] spelling otherwise, so
+    Karda's emitted programs stay byte-identical. *)
 let unpack_constr_fields data_var result_var body =
-  let pair_var = fresh_decode_var "pair" in
+  let pair_var =
+    if !Utils.decode_temporaries_legacy_names then fresh_var "pair"
+    else fresh_decode_var "pair"
+  in
   bind_primop PUnConstrData [TVar data_var] pair_var
     (bind_primop PSndPair [TVar pair_var] result_var body)
 
-(** Extract a specific field from txInfo by index. *)
+(** Extract a specific field from txInfo by index. Same spelling rule as
+    [unpack_constr_fields]: reserved under CABOL lowering, historical
+    otherwise. *)
 let extract_txinfo_field txinfo_var idx result_var body =
-  let fields_var = fresh_decode_var "txfields" in
+  let fields_var =
+    if !Utils.decode_temporaries_legacy_names then fresh_var "txfields"
+    else fresh_decode_var "txfields"
+  in
   unpack_constr_fields txinfo_var fields_var
     (access_field_at fields_var idx result_var body)
 
