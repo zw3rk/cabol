@@ -811,6 +811,221 @@ let test_lambda_captured_read_replaced _ =
   assert_same_value ~label:"captured read" term rw;
   assert_no_flop ~label:"captured read" term rw []
 
+(* F1 exact-identity shadowing (round-2 review): both Pair components
+   bound under the same complete name, then shadowed by a third
+   binder with that same identity. The component environment keeps
+   only the second binding (sequential replacement), and the third
+   binder — an ordinary lambda or an unknown-argument beta redex —
+   hides every earlier entry, so the guarded condition stays dark.
+   Each test pins the original failure category and its pluc
+   diagnostic on both sides through pluc and the reference evaluator:
+   a failure turning into a success would be the unsound flip. Names
+   use explicit uniques (not the global [fresh_name] counter) so the
+   fixtures are deterministic. *)
+
+let shadow_name = U.Name ("same", 0)
+
+let mixed_pair_const =
+  U.Constant
+    (U.Pair
+       (U.TyBool, U.TyList U.TyInteger, U.Bool true, U.List (U.TyInteger, [])))
+
+let reversed_pair_const =
+  U.Constant
+    (U.Pair
+       (U.TyList U.TyInteger, U.TyBool, U.List (U.TyInteger, []), U.Bool true))
+
+let shadow_ite = ite (U.Var shadow_name) (U.Delay (int 11)) (U.Delay (int 22))
+
+let triple_shadow_ite =
+  U.Lambda
+    (shadow_name, U.Lambda (shadow_name, U.Lambda (shadow_name, shadow_ite)))
+
+let third_lambda_term =
+  app (U.Case (mixed_pair_const, [ triple_shadow_ite ])) (int 0)
+
+let beta_unknown_term =
+  let f = U.Name ("identity", 9) and z = U.Name ("z", 4) in
+  let unknown_arg = app (U.Var f) (int 0) in
+  let branch =
+    U.Lambda
+      ( shadow_name,
+        U.Lambda
+          (shadow_name, app (U.Lambda (shadow_name, shadow_ite)) unknown_arg)
+      )
+  in
+  app
+    (U.Lambda (f, U.Case (mixed_pair_const, [ branch ])))
+    (U.Lambda (z, U.Var z))
+
+let list_shadow_term =
+  let body =
+    U.Force
+      (U.Case
+         ( null_of (U.Var shadow_name),
+           [ U.Delay (int 11); U.Delay (U.Constant U.Unit) ] ))
+  in
+  let branch =
+    U.Lambda (shadow_name, U.Lambda (shadow_name, U.Lambda (shadow_name, body)))
+  in
+  app (U.Case (reversed_pair_const, [ branch ])) (U.Constant (U.Bool true))
+
+(* pluc-faithful rendering for the composite constants above: the
+   production pretty-printer wraps nested constants ([(con (pair
+   integer integer) ((con integer 3), (con integer 4)))]) which pluc
+   rejects — it wants bare [(True, [])] / [[], ...] literals, as the
+   review serializer does. Anything outside these fixtures' shapes is
+   a test bug and fails loudly. *)
+
+let pp_ty ty = Format.asprintf "%a" Cabol_uplc.Uplc_pp.pp_builtin_type ty
+
+let rec pluc_payload = function
+  | U.Integer z -> Z.to_string z
+  | U.Bool b -> if b then "True" else "False"
+  | U.Unit -> "()"
+  | U.Pair (_, _, c1, c2) ->
+      Printf.sprintf "(%s, %s)" (pluc_payload c1) (pluc_payload c2)
+  | U.List (_, cs) ->
+      Printf.sprintf "[%s]" (String.concat ", " (List.map pluc_payload cs))
+  | _ -> assert_failure "pluc_payload: shape outside these fixtures"
+
+let pluc_const = function
+  | U.Integer z -> Printf.sprintf "(con integer %s)" (Z.to_string z)
+  | U.Bool b ->
+      Printf.sprintf "(con bool %s)" (if b then "True" else "False")
+  | U.Unit -> "(con unit ())"
+  | U.Pair (t1, t2, _, _) as p ->
+      Printf.sprintf "(con (pair %s %s) %s)" (pp_ty t1) (pp_ty t2)
+        (pluc_payload p)
+  | U.List (ty, _) as l ->
+      Printf.sprintf "(con (list %s) %s)" (pp_ty ty) (pluc_payload l)
+  | _ -> assert_failure "pluc_const: shape outside these fixtures"
+
+let rec pluc_term = function
+  | U.Var n -> U.textual_name n
+  | U.Lambda (n, b) ->
+      Printf.sprintf "(lam %s %s)" (U.textual_name n) (pluc_term b)
+  | U.Apply (f, x) -> Printf.sprintf "[%s %s]" (pluc_term f) (pluc_term x)
+  | U.Constant c -> pluc_const c
+  | U.Force t -> Printf.sprintf "(force %s)" (pluc_term t)
+  | U.Delay t -> Printf.sprintf "(delay %s)" (pluc_term t)
+  | U.Builtin b -> Printf.sprintf "(builtin %s)" (U.string_of_builtin b)
+  | U.Case (s, bs) ->
+      Printf.sprintf "(case %s %s)" (pluc_term s)
+        (String.concat " " (List.map pluc_term bs))
+  | U.Error -> "(error)"
+  | U.TLocated (_, t) -> pluc_term t
+
+let pp_pluc_program term = Printf.sprintf "(program 1.1.0 %s)\n" (pluc_term term)
+
+(** Run pluc, returning the exit code and stderr. Infrastructure
+    failures are test errors. *)
+let pluc_code_and_stderr ~label term =
+  match
+    Pluc.with_temp_files ~prefix:"pv11b_shadow_" (fun input _output ->
+        match Pluc.try_write_text input (pp_pluc_program term) with
+        | Error message -> Error message
+        | Ok () -> (
+            let argv = Array.of_list [ "pluc"; "--costs-stdout"; input ] in
+            match
+              Pluc.run_contained ~program:"pluc" ~argv
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:20.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited code ->
+                    Ok (code, Bytes.to_string result.Pluc.stderr)
+                | Pluc.Signaled signal ->
+                    Error (Printf.sprintf "pluc signaled %d" signal))))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok outcome -> outcome
+
+let contains_sub hay needle =
+  let hn = String.length needle and hh = String.length hay in
+  hn > 0
+  &&
+  let rec loop i =
+    if i + hn > hh then false
+    else if String.sub hay i hn = needle then true
+    else loop (i + 1)
+  in
+  loop 0
+
+(** The original failure category and diagnostic must survive on both
+    sides: the same reference verdict, and pluc failing before and
+    after with the expected diagnostic. *)
+let assert_failure_survives ~label ~needle before after =
+  assert_fails ~label:(label ^ ": original fails") before;
+  assert_fails ~label:(label ^ ": rewritten still fails") after;
+  assert_same_value ~label before after;
+  if pluc_on_path () then (
+    let rc_before, err_before =
+      pluc_code_and_stderr ~label:(label ^ " before") before
+    in
+    let rc_after, err_after =
+      pluc_code_and_stderr ~label:(label ^ " after") after
+    in
+    assert_bool
+      (Printf.sprintf "%s: pluc must fail before (rc=%d)" label rc_before)
+      (rc_before <> 0);
+    assert_bool
+      (Printf.sprintf "%s: pluc must still fail after (rc=%d)" label rc_after)
+      (rc_after <> 0);
+    assert_bool
+      (label ^ ": before keeps diagnostic " ^ needle)
+      (contains_sub err_before needle);
+    assert_bool
+      (label ^ ": after keeps diagnostic " ^ needle)
+      (contains_sub err_after needle))
+  else skip_if true "pluc not on PATH"
+
+let test_case_third_lambda_exact_shadow _ =
+  (* Reviewer extra-case-third-lambda-exact-shadow: three binders with
+     the same complete name over Pair(Bool, List Integer); the
+     innermost holds Integer 0, so the ifThenElse must stay a builtin
+     call and the Expected-bool failure must survive. *)
+  let rw = Opt.ifthenelse_to_case third_lambda_term in
+  assert_bool "third identical binder: no ifThenElse rewrite fires"
+    (rw = third_lambda_term);
+  assert_failure_survives ~label:"third-lambda exact shadow"
+    ~needle:"Expected bool constant" third_lambda_term rw
+
+let test_case_third_lambda_exact_shadow_o3 _ =
+  (* The -o3 variant: the complete O3 pipeline must keep the failure
+     too, with ifThenElse still a builtin call. *)
+  let open Cabol_common.Optimization_level in
+  let o3 = Opt.optimize_at_level O3 third_lambda_term in
+  assert_bool "O3 keeps the ifThenElse builtin call"
+    (has_builtin U.IfThenElse o3);
+  assert_failure_survives ~label:"third-lambda exact shadow O3"
+    ~needle:"Expected bool constant" third_lambda_term o3
+
+let test_case_beta_unknown_exact_shadow _ =
+  (* Reviewer extra-case-beta-unknown-exact-shadow: the shadowing
+     binder is applied to an unknown-typed argument, so the
+     unknown-beta path must hide (not re-add) the component types. *)
+  let rw = Opt.ifthenelse_to_case beta_unknown_term in
+  assert_bool "unknown beta hides every component entry"
+    (rw = beta_unknown_term);
+  assert_failure_survives ~label:"unknown-beta exact shadow"
+    ~needle:"Expected bool constant" beta_unknown_term rw
+
+let test_case_third_lambda_list_shadow _ =
+  (* Reviewer extra-case-third-lambda-list-shadow: Pair(List Integer,
+     Bool) with three identical binders; the innermost holds Bool
+     True, so the nullList test must stay and the Expected-list
+     failure must survive. *)
+  let rw = Opt.nulltest_to_list_case list_shadow_term in
+  assert_bool "list shadow: no list-case rewrite fires"
+    (rw = list_shadow_term);
+  assert_failure_survives ~label:"third-lambda list shadow"
+    ~needle:"Expected list constant" list_shadow_term rw
+
 let suite =
   "pv11b pair and list case rewrites" >::: [
     "mixed projections destructure at the binder" >:: test_pair_mixed;
@@ -859,6 +1074,14 @@ let suite =
     >:: test_nested_fresh_binders;
     "captured reads under lambdas are replaced with the case"
     >:: test_lambda_captured_read_replaced;
+    "third identical case binder keeps the expected-bool failure"
+    >:: test_case_third_lambda_exact_shadow;
+    "third identical case binder keeps the failure through O3"
+    >:: test_case_third_lambda_exact_shadow_o3;
+    "unknown-argument beta under identical binders keeps the failure"
+    >:: test_case_beta_unknown_exact_shadow;
+    "identical binders over Pair(List, Bool) keep the expected-list failure"
+    >:: test_case_third_lambda_list_shadow;
   ]
 
 let () = run_test_tt_main suite
