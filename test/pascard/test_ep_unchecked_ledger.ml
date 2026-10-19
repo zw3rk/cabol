@@ -212,7 +212,10 @@ let test_branch_accept_stays_accept _ =
      datum reuse also removes re-walks here. PV11 case+dropList,
      2026-10-19: 8768878 / 31143 -> 7024290 / 25931 (O3
      ifThenElse->case plus tailList-chain->dropList; verdict Accept
-     unchanged). *)
+     unchanged).
+     PV11b pair-case, 2026-10-19: 7024290 / 25931 -> 6078637 / 26007 (O3
+     fstPair/sndPair on known pairs become one-branch cases; verdict
+     Accept unchanged). *)
   let src = branch_accept_src (read fixture) in
   let _, (code, stdout, stderr) =
     check_case_raw "branch-accept/short-txinfo" src short_arg
@@ -221,9 +224,9 @@ let test_branch_accept_stays_accept _ =
     (classify "branch-accept/short-txinfo" (code, stdout, stderr));
   let cpu, mem = parse_costs "branch-accept/short-txinfo" stdout in
   assert_equal ~msg:"branch-accept/short-txinfo cpu" ~printer:string_of_int
-    7024290 cpu;
+    6078637 cpu;
   assert_equal ~msg:"branch-accept/short-txinfo mem" ~printer:string_of_int
-    25931 mem
+    26007 mem
 
 let test_empty_signers_reject_check _ =
   let src = read fixture in

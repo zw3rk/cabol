@@ -251,8 +251,11 @@ let test_native_artifact_and_sizes _ =
          pinned to the measured observation, not relaxed. The canonical
          bounds/provenance composition updates only the exact observations;
          these same historical ceilings were already exceeded before it. *)
+      (* PV11b pair-case, 2026-10-19: one-branch cases render larger
+         than the builtin calls they replace: compact 47,056 -> 48,541,
+         flat 1,038 -> 1,071, cbor 1,044 -> 1,077. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 57332; ceiling = 30000 } -> ()
+       | E.Ceiling_exceeded { observed = 62703; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -263,7 +266,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 47056; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 48541; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -274,7 +277,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 1038; ceiling = 600 } -> ()
+       | E.Ceiling_exceeded { observed = 1071; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -285,7 +288,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 1044; ceiling = 620 } -> ()
+       | E.Ceiling_exceeded { observed = 1077; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf

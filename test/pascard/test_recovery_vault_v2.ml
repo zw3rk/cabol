@@ -318,12 +318,17 @@ let test_v2_fc05_retained_artifact_evidence _ =
        53b17934b37f1f26cacfdf8707532795 -> 5ea02c2777d6238a815e11fe1ce7454b,
        pretty 62,372 -> 56,931, compact 47,108 -> 46,261,
        map 17,767 -> 17,132 (verdict unchanged per measure+guard
+       equality).
+       PV11b pair-case, 2026-10-19: re-pinned fingerprint
+       5ea02c2777d6238a815e11fe1ce7454b -> 2a083bcd57251ad94d7912a601c8a45f,
+       pretty 56,931 -> 62,382, compact 46,261 -> 47,746,
+       map 17,132 -> 18,121 (verdict unchanged per campaign
        equality). *)
-    { fingerprint = "5ea02c2777d6238a815e11fe1ce7454b";
+    { fingerprint = "2a083bcd57251ad94d7912a601c8a45f";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 56931;
-      compact_chars = 46261;
-      map_chars = 17132 }
+      pretty_chars = 62382;
+      compact_chars = 47746;
+      map_chars = 18121 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -516,11 +521,13 @@ let test_v2_fc05_retained_artifact_evidence _ =
      Strict Bool closure: flat candidate 2,107 -> 2,176.
      Limit removal, 2026-10-14: flat candidate 2,176 -> 1,920.
      Default O3, 2026-10-17: flat candidate 1,920 -> 1,241.
-     PV11 case+dropList, 2026-10-19: flat candidate 1,241 -> 1,127. *)
-  assert_equal ~printer:string_of_int 1127
+     PV11 case+dropList, 2026-10-19: flat candidate 1,241 -> 1,127.
+     PV11b pair-case, 2026-10-19: flat candidate 1,127 -> 1,159
+     (verdict unchanged per campaign equality). *)
+  assert_equal ~printer:string_of_int 1159
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "7d820fc751f6833d240d26034a79afb0e1692f26e3ef46ac03773466823d0118"
+    "baa7e34aaebd32bf58b6b3f592211b06b908dbe64c4ba8ba21a800cda7321ed5"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -592,15 +599,19 @@ let test_v2_fc05_retained_artifact_evidence _ =
      30,752.
      PV11 case+dropList, 2026-10-19: Claim CPU 26,364,937 -> 20,984,025,
      memory 88,709 -> 73,933; Cancel CPU 9,624,015 -> 7,324,181,
-     memory 30,752 -> 24,798. *)
+     memory 30,752 -> 24,798.
+     PV11b pair-case, 2026-10-19: Claim CPU 20,984,025 -> 18,675,163,
+     memory 73,933 -> 77,461; Cancel CPU 7,324,181 -> 6,554,528,
+     memory 24,798 -> 25,974 (verdict unchanged per campaign
+     equality). *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    20984025 claim_cpu;
+    18675163 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    73933 claim_memory;
+    77461 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    7324181 cancel_cpu;
+    6554528 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
-    24798 cancel_memory;
+    25974 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
      use strict (<). No rounding or allowance for unmeasured growth is added;
      the unchanged limits retain their existing headroom. *)
