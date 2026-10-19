@@ -282,8 +282,10 @@ let test_chain_parity _ =
   check 200 true;
   check 201 false
 
+(* Relative to the dune test directory (_build/default/test); the stanza
+   declares the source as a dependency. *)
 let cu229_path =
-  "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.cabol"
+  "../examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.cabol"
 
 (** CPU bound (process seconds) for the CU-229 end-to-end compile.
     Justification: the pasted form never finishes — its transform

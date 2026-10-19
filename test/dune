@@ -180,6 +180,10 @@
  (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix yojson)
  (modules reg_D9_perform_calls)
+ ; The CU-229 compile-time bound reads the corpus source; declare it so dune
+ ; copies it next to the test's working directory (_build/default/test).
+ (deps
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.cabol)
  (action
   (run %{test})))
 
