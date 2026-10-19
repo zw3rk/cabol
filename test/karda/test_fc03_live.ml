@@ -358,7 +358,7 @@ let test_artifact_metadata_and_structure _ctx =
        (contains ~needle:primitive artifact.uplc_text))
     [ "unConstrData"; "unListData"; "unBData"; "headList"; "tailList";
       "nullList"; "equalsByteString"; "addInteger"; "subtractInteger";
-      "lessThanEqualsInteger"; "ifThenElse" ];
+      "lessThanEqualsInteger"; "(case" ];
   List.iter
     (fun key ->
       assert_bool ("authorized literal " ^ key)

@@ -657,7 +657,7 @@ let test_duplicate_and_primitives _ctx =
     (fun primitive -> assert_bool ("required UPLC primitive " ^ primitive)
        (contains ~needle:primitive text))
     [ "unConstrData"; "sndPair"; "tailList"; "headList"; "unIData";
-      "equalsInteger"; "ifThenElse"; "unListData"; "unBData";
+      "equalsInteger"; "(case"; "unListData"; "unBData";
       "addInteger"; "subtractInteger"; "lessThanEqualsInteger";
       "equalsByteString" ];
   assert_bool "runtime-only stranger bytes absent"

@@ -6874,7 +6874,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
         (contains_sub ~sub:primitive public.uplc_text))
     [ "unConstrData"; "unListData"; "unBData"; "unIData"; "headList";
       "tailList"; "nullList"; "equalsByteString"; "addInteger";
-      "lessThanEqualsInteger"; "ifThenElse" ];
+      "lessThanEqualsInteger"; "(case" ];
   List.iter
     (fun runtime_address ->
       assert_bool ("K1D runtime-only address absent " ^ runtime_address)
