@@ -57,6 +57,16 @@ val replace_forced_builtins :
 
 val share_forced_builtins : Uplc_ast.term -> Uplc_ast.term
 
+val ifthenelse_to_case : Uplc_ast.term -> Uplc_ast.term
+(** PV11 O3-only: [(force (builtin ifThenElse)) c t e] (possibly under
+    an outer force) becomes [(case c e t)] when the branches are values
+    whose evaluation cannot fail or diverge and [c] is known to
+    evaluate to a Bool. *)
+
+val taillist_chain_to_droplist : Uplc_ast.term -> Uplc_ast.term
+(** PV11 O3-only: k >= 3 directly nested tailList applications become
+    one dropList plus the failure-preserving final tailList. *)
+
 val optimize_at_level :
   Cabol_common.Optimization_level.t ->
   Uplc_ast.term ->
