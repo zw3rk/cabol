@@ -1143,6 +1143,114 @@ let test_cse_branch_failure_stays _ =
   if pluc_on_path () then assert_no_flop ~label:"branch failure stays" term out []
   else skip_if true "pluc not on PATH"
 
+(* Source-attribution preservation (gate r23 O3-map floors): the
+   rewrites must not darken source occurrences. A read that justifies
+   an otherwise-unused binder stays verbatim (replacing it would let
+   dead-binding elimination drop the binder — cabol's REDEEMER went
+   dark this way); and when the null-test argument node is unlocated
+   (generated), the list-case scrutinee takes the first replaced
+   read's argument location, so the list variable keeps an
+   attribution (cabol's CURRENT_SPENDING_UTXO/v3_maybeDatum,
+   cardalog's ll_r temporaries). Fixture names use explicit uniques. *)
+
+let test_list_unused_binder_read_kept _ =
+  (* [(lam UNUSED _) (headList xs)] with UNUSED unused: the read is
+     the redex's only justification, so it stays a builtin call
+     through O3 (the binder and its span survive); the kept tail read
+     still becomes [t]. Both sides evaluate to the tail. *)
+  let term =
+    app
+      (lam "xs"
+         (U.Force
+            (U.Case
+               (null_of (var "xs"),
+                [
+                  U.Delay
+                    (app
+                       (lamn "unused" 41 (tail_of (var "xs")))
+                       (head_of (var "xs")));
+                  U.Delay (int 0);
+                ]))))
+      (cons (idata 1) nil_data)
+  in
+  let out =
+    let open Cabol_common.Optimization_level in
+    Opt.optimize_at_level O3 term
+  in
+  assert_bool "unused-binder head read survives O3" (has_case out);
+  assert_bool "headList builtin stays" (has_builtin U.HeadList out);
+  assert_bool "kept tailList read is gone" (not (has_builtin U.TailList out));
+  assert_same_value ~label:"unused binder read" term out;
+  if pluc_on_path () then assert_no_flop ~label:"unused binder read" term out []
+  else skip_if true "pluc not on PATH"
+
+let test_list_scrutinee_takes_read_arg_loc _ =
+  (* The null-test argument node is unlocated (generated) while the
+     read's argument carries a span: the list-case scrutinee takes
+     that span, so the variable keeps an attribution. *)
+  let loc = Cabol_common.Ast.dummy_loc in
+  let term =
+    app
+      (lam "xs"
+         (U.Force
+            (U.Case
+               (null_of (var "xs"),
+                [
+                  U.Delay (head_of (U.TLocated (loc, var "xs")));
+                  U.Delay (int 0);
+                ]))))
+      (tail_of cons2)
+  in
+  let rw = Opt.nulltest_to_list_case term in
+  assert_bool "located read still rewrites" (has_case rw);
+  let rec first_case_scrutinee = function
+    | U.TLocated (_, t) -> first_case_scrutinee t
+    | U.Apply (f, x) -> (
+        match first_case_scrutinee f with
+        | Some _ as found -> found
+        | None -> first_case_scrutinee x)
+    | U.Force t -> first_case_scrutinee t
+    | U.Delay t -> first_case_scrutinee t
+    | U.Lambda (_, b) -> first_case_scrutinee b
+    | U.Case (s, _) -> Some s
+    | _ -> None
+  in
+  (match first_case_scrutinee rw with
+  | Some (U.TLocated (_, U.Var _)) -> ()
+  | _ ->
+      assert_failure "list-case scrutinee must carry the read-arg span");
+  assert_same_value ~label:"scrutinee span carry" term rw;
+  if pluc_on_path () then assert_no_flop ~label:"scrutinee span carry" term rw []
+  else skip_if true "pluc not on PATH"
+
+let test_list_all_protected_no_rewrite _ =
+  (* The only read justifies an otherwise-unused binder: rewriting
+     would replace nothing, so the pass refuses the case. *)
+  let term =
+    app
+      (lam "xs"
+         (U.Force
+            (U.Case
+               (null_of (var "xs"),
+                [
+                  U.Delay
+                    (app (lamn "unused" 43 (int 0)) (head_of (var "xs")));
+                  U.Delay (int 0);
+                ]))))
+      (tail_of cons2)
+  in
+  let rw = Opt.nulltest_to_list_case term in
+  (* The input's own nullList-test Bool case stays, but no list case
+     may be built: the rewrite is refused, so the output is the input
+     and the nullList builtin stays. *)
+  assert_equal ~msg:"refused rewrite leaves the term untouched" 0
+    (Cse.compare_term rw term);
+  assert_bool "nullList builtin stays" (has_builtin U.NullList rw);
+  assert_bool "headList builtin stays" (has_builtin U.HeadList rw);
+  assert_same_value ~label:"all protected" term rw;
+  if pluc_on_path () then assert_no_flop ~label:"all protected" term rw []
+  else skip_if true "pluc not on PATH"
+
 let suite =
   "pv11b pair and list case rewrites" >::: [
     "mixed projections destructure at the binder" >:: test_pair_mixed;
@@ -1205,6 +1313,12 @@ let suite =
     >:: test_cse_nested_scope_o3_case;
     "CSE never hoists a failing expression out of a case branch"
     >:: test_cse_branch_failure_stays;
+    "unused-binder head read survives O3 with its span"
+    >:: test_list_unused_binder_read_kept;
+    "list-case scrutinee takes the read-arg span"
+    >:: test_list_scrutinee_takes_read_arg_loc;
+    "fully protected reads refuse the list case"
+    >:: test_list_all_protected_no_rewrite;
   ]
 
 let () = run_test_tt_main suite

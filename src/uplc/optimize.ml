@@ -1505,6 +1505,42 @@ let rec count_all_projs target shadowed term =
             0 bs
   | _ -> 0
 
+(** Reads and projections that substitution must leave alone: a
+    [headList]/[tailList] read or [fstPair]/[sndPair] projection that is
+    the direct argument of a beta redex [[(lam n BODY) READ]] whose
+    binder [n] is otherwise unused in [BODY] (exact name, shadowing
+    respected via [is_name_used]). Replacing the read would turn the
+    (possibly failing) argument into a total variable, letting
+    dead-binding elimination drop the redex — and with it the binder's
+    source attribution (gate r23: cabol's REDEEMER declaration span went
+    dark this way when its justifying [headList] read became a
+    case-bound variable). Leaving the read keeps the base cost at that
+    site (no fee rise) and the original failure behavior. Membership is
+    by physical identity of the read node, never by structural
+    matching. *)
+let unused_binder_read_args is_read body =
+  let protected = ref [] in
+  let rec walk term =
+    match strip_outer_loc term with
+    | _, Apply (f, arg) -> (
+        (match strip_outer_loc f with
+        | _, Lambda (n, rb) ->
+            if is_read arg && not (is_name_used n rb) then
+              protected := arg :: !protected
+        | _ -> ());
+        walk f;
+        walk arg)
+    | _, Lambda (_, b) -> walk b
+    | _, Delay t -> walk t
+    | _, Force t -> walk t
+    | _, Case (c, bs) ->
+        walk c;
+        List.iter walk bs
+    | _ -> ()
+  in
+  walk body;
+  !protected
+
 (** Replace every [fstPair]/[sndPair] projection of the unshadowed
     [target] by the case-binder variables [a]/[b], at any position:
     once the binder case has run, [target] IS a pair everywhere below
@@ -1551,6 +1587,12 @@ let try_pair_destructure env node =
           | Some (SPair _)
             when count_all_projs pn false body >= 2
                  && count_uncond_projs pn false true body >= 1 ->
+              (* No exclusion here: a projection that justifies an
+                 otherwise-unused binder is still replaced — the
+                 projection builtins are classified total, so
+                 dead-binding elimination drops such a redex exactly
+                 as it does without this rewrite (no attribution can
+                 be lost beyond the base behavior). *)
               let a = fresh_name "pv11_pair_a"
               and b = fresh_name "pv11_pair_b" in
               let body' = subst_pair_binders pn a b body in
@@ -1602,16 +1644,73 @@ let head_tail_on_var target term =
     [Delay] — is a value position where the calls cannot fail (the
     list is nonempty there and UPLC values are immutable), so
     replacing them by the already-evaluated components changes neither
-    the verdict nor the result. The fresh [h]/[t] cannot be captured;
-    replaced nodes keep their outer location. *)
-let rec subst_list_binders target h t term =
+    the verdict nor the result. Nodes in [excluded] (see
+    [unused_binder_read_args]) stay verbatim. The fresh [h]/[t] cannot
+    be captured; replaced nodes keep their outer location. *)
+let rec subst_list_binders target h t excluded term =
   match strip_outer_loc term with
   | _, Lambda (n, _) when n = target -> term
   | _ -> (
       match head_tail_on_var target term with
+      | Some _ when List.memq term excluded -> term
       | Some (is_head, outer) ->
           with_outer_loc outer (Var (if is_head then h else t))
-      | None -> map_opt_children (subst_list_binders target h t) term)
+      | None ->
+          map_opt_children (subst_list_binders target h t excluded) term)
+
+(** Location of the first replaced [headList]/[tailList] read's
+    argument: the read's own outer location stays on the inserted
+    [h]/[t] use, but the argument variable's use span would otherwise
+    go dark. The caller lights the case scrutinee (the same variable)
+    with it when the scrutinee node itself is unlocated, so the
+    list-typed variable keeps a source attribution (gate r23:
+    cabol's CURRENT_SPENDING_UTXO/v3_maybeDatum names). Returns [None]
+    when no non-excluded read exists, otherwise the argument's outer
+    location (itself possibly [None]). Explicit traversal order
+    (function before argument, scrutinee before branches) so the pick
+    is deterministic; stops at lambdas rebinding [target], exactly
+    like the substitution. *)
+let rec first_read_arg_loc target excluded term =
+  match strip_outer_loc term with
+  | _, Lambda (n, _) when n = target -> None
+  | _ -> (
+      match head_tail_on_var target term with
+      | Some _ when not (List.memq term excluded) ->
+          Some (read_arg_outer target term)
+      | _ -> first_read_arg_loc_children target excluded term)
+
+and read_arg_outer target term =
+  match strip_outer_loc term with
+  | _, Apply (_, arg) -> (
+      match strip_outer_loc arg with
+      | outer, Var name when name = target -> outer
+      | _ -> None)
+  | _ -> None
+
+and first_read_arg_loc_children target excluded term =
+  match strip_outer_loc term with
+  | _, Lambda (n, body) ->
+      if n = target then None
+      else first_read_arg_loc target excluded body
+  | _, Apply (f, x) -> (
+      match first_read_arg_loc target excluded f with
+      | Some _ as found -> found
+      | None -> first_read_arg_loc target excluded x)
+  | _, Delay t -> first_read_arg_loc target excluded t
+  | _, Force t -> first_read_arg_loc target excluded t
+  | _, Case (c, bs) -> (
+      match first_read_arg_loc target excluded c with
+      | Some _ as found -> found
+      | None ->
+          let rec loop = function
+            | [] -> None
+            | b :: rest -> (
+                match first_read_arg_loc target excluded b with
+                | Some _ as found -> found
+                | None -> loop rest)
+          in
+          loop bs)
+  | _ -> None
 
 (** Try the nullList-test rewrite at one node: a [Bool] case on
     [[(force (builtin nullList)) xs]] (the shape the PV11 pass produces
@@ -1638,11 +1737,39 @@ let try_nulltest_to_list env node =
               | Some (SList _) ->
                   let h = fresh_name "pv11_list_h"
                   and t = fresh_name "pv11_list_t" in
-                  let nonempty' = subst_list_binders xn h t nonempty in
-                  let cons_branch = Lambda (h, Lambda (t, nonempty')) in
-                  let body = Case (var_node, [ cons_branch; empty ]) in
-                  let body = if has_outer_force then Force body else body in
-                  Some (with_outer_loc outer_loc body)
+                  let excluded =
+                    unused_binder_read_args
+                      (fun arg -> head_tail_on_var xn arg <> None)
+                      nonempty
+                  in
+                  let carried = first_read_arg_loc xn excluded nonempty in
+                  if excluded <> [] && carried = None then None
+                  else
+                    let nonempty' =
+                      subst_list_binders xn h t excluded nonempty
+                    in
+                    let cons_branch = Lambda (h, Lambda (t, nonempty')) in
+                    (* The scrutinee reuses the null-test argument node,
+                       so its location survives; when that node is
+                       unlocated (generated), light it instead with the
+                       first replaced read's argument location — the
+                       same variable — so no source occurrence loses
+                       all its map entries. Never trades one located
+                       span for another. *)
+                    let scrut =
+                      match strip_outer_loc var_node with
+                      | None, _ -> (
+                          match carried with
+                          | None | Some None -> var_node
+                          | Some (Some _ as outer) ->
+                              with_outer_loc outer (Var xn))
+                      | _ -> var_node
+                    in
+                    let body = Case (scrut, [ cons_branch; empty ]) in
+                    let body =
+                      if has_outer_force then Force body else body
+                    in
+                    Some (with_outer_loc outer_loc body)
               | _ -> None)
           | _ -> None)
       | _ -> None)
