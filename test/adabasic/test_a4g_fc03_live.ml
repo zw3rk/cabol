@@ -761,13 +761,17 @@ let test_measurement_same_artifact _ =
            checked-core+fused-walk 25,541,416/90,204 -> 19,846,685/75,072
            under O3 ifThenElse->case plus tailList-chain->dropList; verdict
            unchanged, proved by the baseline-r5/final-r2 measure+guard
-           equality over all 201 rows. *)
+           equality over all 201 rows.
+           PV11b pair-case (round 1, 2026-10-19): O3 rewrites
+           fstPair/sndPair on known pairs into one-branch cases;
+           measured CPU 19,846,685 -> 18,367,266, memory 75,072 -> 76,088.
+           Accept/reject verdicts unchanged (same-row campaign equality). *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 19846685"
-          19_846_685 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 18367266"
+          18_367_266 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 75072"
-          75_072 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 76088"
+          76_088 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);
