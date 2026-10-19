@@ -17,7 +17,9 @@
     reference CEK: 7 reviewer scenarios x 4 configurations = 28
     cells, plus 4 branch-precision scenarios (taken-arm writes stay
     legacy under discriminating redeemers) x 4 configurations = 16
-    cells. *)
+    cells, plus 4 round-3 name-capture scenarios (case-distinct and
+    exact-spelling collisions, promotion on and off) x 4
+    configurations = 16 cells. *)
 
 open OUnit2
 
@@ -240,6 +242,110 @@ let payload_source = {|
        END CONTRACT REBOUND-TXINFO.
 |}
 
+(** Round-3 name-capture cells (REVIEW-R3 F1a/F1b): the reviewer's
+    capture reproducers verbatim. No TxInfo write and no branch
+    ambiguity; entry range [1000,2000), expiry 3000, so every cell
+    accepts. Pre-fix the case-distinct spelling faulted (the sharing
+    substitution rewrote the WS integer together with the generated
+    field list) and the exact spelling faulted (the generated decode
+    binder shadowed the WS integer). *)
+
+let capture_upper_source = {|
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. REBOUND-TXINFO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 TXFIELDS_28 PIC S9(18) USAGE COMP-5 VALUE 3000.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO USAGE DATA.
+          05 REDEEMER USAGE DATA.
+          05 SCRIPT-INFO USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           VALIDATE TIME-RANGE IS BEFORE TXFIELDS_28.
+           ACCEPT.
+       END CONTRACT REBOUND-TXINFO.
+|}
+
+let capture_lower_source = {|
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. REBOUND-TXINFO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 txfields_28 PIC S9(18) USAGE COMP-5 VALUE 3000.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO USAGE DATA.
+          05 REDEEMER USAGE DATA.
+          05 SCRIPT-INFO USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           VALIDATE TIME-RANGE IS BEFORE txfields_28.
+           ACCEPT.
+       END CONTRACT REBOUND-TXINFO.
+|}
+
+(** Promotion-disabled controls: rebinding the shared field-list name
+    before the read keeps the legacy decode. Both spellings accept;
+    the exact spelling faulted pre-fix even with promotion off. *)
+
+let capture_disabled_upper_source = {|
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. REBOUND-TXINFO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 TXFIELDS_28 PIC S9(18) USAGE COMP-5 VALUE 3000.
+       77 v3_txinfo_fields PIC 9 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO USAGE DATA.
+          05 REDEEMER USAGE DATA.
+          05 SCRIPT-INFO USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           MOVE 0 TO v3_txinfo_fields.
+           VALIDATE TIME-RANGE IS BEFORE TXFIELDS_28.
+           ACCEPT.
+       END CONTRACT REBOUND-TXINFO.
+|}
+
+let capture_disabled_lower_source = {|
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. REBOUND-TXINFO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 txfields_28 PIC S9(18) USAGE COMP-5 VALUE 3000.
+       77 v3_txinfo_fields PIC 9 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO USAGE DATA.
+          05 REDEEMER USAGE DATA.
+          05 SCRIPT-INFO USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           MOVE 0 TO v3_txinfo_fields.
+           VALIDATE TIME-RANGE IS BEFORE txfields_28.
+           ACCEPT.
+       END CONTRACT REBOUND-TXINFO.
+|}
+
 type outcome =
   | Accept
   | Reject of string
@@ -364,6 +470,10 @@ let expect_evaluator_fault config ~scenario ~builtin source context =
    entry range. *)
 let fault_context = script_context_datum 2000 (i 0)
 
+(* Entry range [1000,2000), expiry 3000: the predicate holds, so the
+   round-3 capture cells accept. *)
+let accept_context = script_context_datum 2000 (i 0)
+
 let test_scenario ~scenario source context expect =
   List.map
     (fun config ->
@@ -415,6 +525,19 @@ let suite =
            test_scenario ~scenario:"evaluate-taken-late" ordinary_evaluate_source
              (script_context_redeemer 2000 (txinfo 4000))
              (fun c -> expect_check_reject c);
+           (* Round 3 name capture: a WS expiry whose spelling collides
+              with the generated decode temporaries keeps denoting the
+              integer, with sharing on and with sharing disabled. *)
+           test_scenario ~scenario:"capture-upper" capture_upper_source
+             accept_context (fun c -> expect_accept c);
+           test_scenario ~scenario:"capture-lower" capture_lower_source
+             accept_context (fun c -> expect_accept c);
+           test_scenario ~scenario:"capture-disabled-upper"
+             capture_disabled_upper_source accept_context (fun c ->
+               expect_accept c);
+           test_scenario ~scenario:"capture-disabled-lower"
+             capture_disabled_lower_source accept_context (fun c ->
+               expect_accept c);
          ]
 
 let () = run_test_tt_main suite
