@@ -1169,6 +1169,77 @@ let test_f10_parseable _ =
   let s15, _ = eval_uplc uplc (spending_arg 15) in
   assert_bool "large nested read rejects 15" (s15 <> 0)
 
+(* F10-nested (round 2): one large authored statement — 1,600 ADDs
+   inside a single IF — bypasses the top-level statement chunking. The
+   single-statement chunk was emitted as-is: 645,697 bytes failing
+   pluc with Term nesting too deep at -O 1, where the pasted reference
+   emits 92,148 parseable bytes. Round-2 default mode shared INNER,
+   so this is a shipping-budget regression too. *)
+let f10_nested_source =
+  (* Nested statements carry no period — a period would end the IF's
+     scope; indentation mirrors the reviewer's probe. *)
+  let filler =
+    String.concat "" (List.init 1600 (fun _ -> "               ADD 0 TO WS-Z\n"))
+  in
+  probe_prefix
+  ^ probe_lines
+      "MOVE 2 TO WS-X.\nPERFORM OUTER.\nMOVE 5 TO WS-X.\nPERFORM OUTER.\nIF WS-Y = INPUT-N\nACCEPT\nELSE\nREJECT\nEND-IF."
+  ^ "       OUTER.\n"
+  ^ probe_lines "PERFORM INNER.\nPERFORM INNER."
+  ^ "       INNER.\n" ^ probe_lines "ADD WS-X TO WS-Y."
+  ^ probe_lines "IF WS-X > 0" ^ filler ^ probe_lines "END-IF."
+  ^ "       END CONTRACT REVIEW-PROBE.\n"
+
+let check_parses_and_evaluates ~label uplc =
+  let uplc_path = Filename.temp_file "reg_d9_f10n_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc);
+      let err_path = Filename.temp_file "reg_d9_f10n_" ".err" in
+      Fun.protect
+        ~finally:(fun () -> try Sys.remove err_path with Sys_error _ -> ())
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "pluc --parse-only %s 2>%s" (Filename.quote uplc_path)
+                 (Filename.quote err_path))
+          in
+          let err = try read_file err_path with Sys_error _ -> "" in
+          assert_bool
+            (Printf.sprintf "%s: artifact parses (status %d err %s)" label status
+               (String.sub err 0 (min 200 (String.length err))))
+            (status = 0)));
+  let s14, o14 = eval_uplc uplc (spending_arg 14) in
+  assert_bool (label ^ ": accepts 14") (s14 = 0);
+  assert_equal ~msg:(label ^ ": accept yields unit") accept_unit (first_line o14);
+  let s15, _ = eval_uplc uplc (spending_arg 15) in
+  assert_bool (label ^ ": rejects 15") (s15 <> 0)
+
+let test_f10_nested_if _ =
+  require_pluc ();
+  let default_o1 =
+    compile_isolated ~label:"f10-nested-default-O1" ~source:f10_nested_source
+      ~budget:None Opt.O1
+  in
+  let default_o3 =
+    compile_isolated ~label:"f10-nested-default-O3" ~source:f10_nested_source
+      ~budget:None Opt.O3
+  in
+  let forced_o1 =
+    compile_isolated ~label:"f10-nested-forced-O1" ~source:f10_nested_source
+      ~budget:(Some 0) Opt.O1
+  in
+  (* The oversized single statement cannot stay shared at any budget:
+     both modes fall back to the pasted form. *)
+  assert_equal ~msg:"nested oversized statement stays pasted (byte-identical)"
+    default_o1 forced_o1;
+  check_parses_and_evaluates ~label:"f10-nested-default-O1" default_o1;
+  check_parses_and_evaluates ~label:"f10-nested-default-O3" default_o3
+
 (* Pre-existing pasted-form defects the reviewer found and this change
    leaves (recorded, not fixed): EXIT PERFORM as a loop-body tail
    keeps writes in forced mode while the pasted form loses them;
@@ -1225,6 +1296,7 @@ let suite =
          "f8 over-budget punt stays silent" >:: test_f8_silent_punt;
          "f9 call-site source mappings" >:: test_f9_call_sites;
          "f10 budget artifact parses and evaluates" >:: test_f10_parseable;
+         "f10 nested statement parses and evaluates" >:: test_f10_nested_if;
          "left-as-is exit perform" >:: test_left_exit_perform;
          "left-as-is nonterminal tail loop" >:: test_left_tail_loop;
        ]

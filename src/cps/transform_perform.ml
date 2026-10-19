@@ -1235,6 +1235,72 @@ let default_call_budget = 7000
     the preamble, call nesting, and denser-than-average statements. *)
 let function_body_chunk_nodes = 1500
 
+(** Maximum control nesting depth allowed inside one top-level
+    statement of a shared-function candidate (F10). The fixed
+    evaluator's parser refuses terms deeper than 1024; half of that
+    leaves headroom for the function/call wrapping around the
+    statement. A paragraph with deeper nesting in one statement stays
+    pasted. *)
+let single_statement_depth_limit = 512
+
+(** Bulk and control depth of CABOL statements (F10). A function body
+    splits only across top-level statements — one statement's chunk is
+    emitted as-is — so [stmt_bulk] counts the leaf statements nested
+    inside one statement and the deepest control nesting below it.
+    PERFORM expansions are excluded from the leaf count: the repair
+    fixpoint in [select_functions] promotes or punts those (a call
+    shrinks them to site size). Coverage mirrors
+    [direct_sites_in_stmts] so every statement form that can nest
+    statements is counted. *)
+let rec stmt_bulk (s : statement node) : int * int =
+  let opt o =
+    match o with Some ss -> stmts_bulk ss | None -> (0, 0)
+  in
+  let deeper (l, d) = (l + 1, d + 1) in
+  let join a b =
+    let la, da = a in
+    let lb, db = b in
+    (la + lb, max da db)
+  in
+  match s.node with
+  | PerformStmt (PerformParagraph _ | PerformThru _) -> (1, 0)
+  | PerformStmt
+      (PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ }) ->
+      deeper (stmts_bulk body)
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      deeper (join (stmts_bulk then_stmts) (opt else_stmts))
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      deeper
+        (List.fold_left
+           (fun acc (_, ss) -> join acc (stmts_bulk ss))
+           (opt when_other) when_clauses)
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      deeper
+        (List.fold_left
+           (fun acc arm -> join acc (stmts_bulk arm.arm_stmts))
+           (opt when_other) arms)
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      deeper
+        (List.fold_left
+           (fun acc (_, ss) -> join acc (stmts_bulk ss))
+           (stmts_bulk at_end) when_clauses)
+  | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+      deeper (join (stmts_bulk at_end) (stmts_bulk ss))
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ }
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      deeper (join (opt on_size_error) (opt not_on_size_error))
+  | _ -> (1, 0)
+
+and stmts_bulk ss =
+  List.fold_left
+    (fun acc s ->
+      let l, d = stmt_bulk s in
+      let la, da = acc in
+      (la + l, max da d))
+    (0, 0) ss
+
 let call_budget () =
   match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALL_BUDGET" with
   | None -> default_call_budget
@@ -1755,7 +1821,9 @@ type selection = {
     can halt — GOBACK (with or without RETURNING), ACCEPT, EXIT
     CIRCUIT — directly or through pasted transitive callees, whose
     pasted verdict, error kind, and returned value a single return
-    continuation cannot reproduce; callers that directly
+    continuation cannot reproduce; paragraphs whose largest single
+    top-level statement alone exceeds the body-chunk budget (or nests
+    past the parser-safe depth) and so cannot split; callers that directly
     write a LINKAGE leaf a selected transitive callee takes as an
     unwrapped value parameter (the caller's chain-typed rebinding
     would not match); mixed-case spellings of one WORKING-STORAGE
@@ -1849,14 +1917,64 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
     in
     go name
   in
+  (* F10 single-statement guard: the pro-rata own-size of the largest
+     single top-level statement (own CPS nodes shared by leaf count),
+     and the deepest control nesting inside one statement. A function
+     body splits only across top-level statements, so a chunk that
+     alone exceeds [function_body_chunk_nodes] — or nests past
+     [single_statement_depth_limit] — would be emitted as-is,
+     reintroducing backend nesting the fixed evaluator cannot parse
+     on sources the pasted form compiled. Such paragraphs stay
+     pasted; the repair fixpoint then cascades to their callers. *)
+  let single_statement_punt name =
+    match List.assoc_opt name para_stmts with
+    | None -> None
+    | Some stmts -> (
+        match List.assoc_opt name stats with
+        | None -> None
+        | Some st ->
+            let bulks = List.map stmt_bulk stmts in
+            let total =
+              List.fold_left (fun acc (l, _) -> acc + l) 0 bulks
+            in
+            if total = 0 then None
+            else
+              let max_depth =
+                List.fold_left (fun acc (_, d) -> max acc d) 0 bulks
+              in
+              if max_depth > single_statement_depth_limit then
+                Some
+                  (Printf.sprintf
+                     "one statement nests %d deep past the %d-deep \
+                      parser-safe limit; pasted form preserved"
+                     max_depth single_statement_depth_limit)
+              else
+                let max_est =
+                  List.fold_left
+                    (fun acc (l, _) -> max acc (st.own_size * l / total))
+                    0 bulks
+                in
+                if max_est > function_body_chunk_nodes then
+                  Some
+                    (Printf.sprintf
+                       "one statement holds ~%d nodes above the %d-node \
+                        chunk budget and cannot split; pasted form \
+                        preserved"
+                       max_est function_body_chunk_nodes)
+                else None)
+  in
   let try_candidate name =
     if List.mem name cyclic then begin
       reject name "PERFORM cycle reaches itself (rejected as today)";
       None
     end
     else
+      let single_punt = single_statement_punt name in
       match List.assoc_opt name raw_bodies with
       | None -> None
+      | Some _ when single_punt <> None ->
+          reject name (Option.get single_punt);
+          None
       | Some raw_body when body_has_thalt raw_body ->
           reject name
             "body can halt (GOBACK/ACCEPT); pasted verdict preserved";
