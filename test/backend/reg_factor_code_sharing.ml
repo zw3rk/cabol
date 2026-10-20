@@ -502,6 +502,59 @@ let test_delay_headed_calls_stay_lazy _ =
   assert_same_value ~label:"delay-headed duplicate" term rw;
   assert_no_flop ~label:"delay-headed duplicate" term rw
 
+(** F1: occurrences inside a recursive/re-entered body must not factor:
+    per-site counts underestimate dynamic executions (hot-loop +2.65%).
+    A self-applying loop with an inner duplicate stays unchanged. *)
+let test_recursive_body_not_factored _ =
+  let self = varn "self" 100 in
+  let dup = add_int big_closed big_closed in
+  let loop = lamn "self" 100 (add_int dup (app self self)) in
+  let term = app loop loop in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_equal ~msg:"recursive body: inner duplicate must not factor" 0
+    (count_factor 0 rw)
+
+(** F2: small structured constants must use Flat-aware sizes, not
+    Marshal (empty int list: 20 bits, not 177). A small-list duplicate
+    that grew by 3 bytes under Marshal stays unchanged. *)
+let test_small_list_no_growth _ =
+  let nil = U.Constant (U.List (U.TyInteger, [])) in
+  let head_nil = app (force1 U.HeadList) nil in
+  let term = add_int head_nil head_nil in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "small list: must not factor into growth" (rw = term);
+  assert_same_value ~label:"small list" term rw
+
+(** F3: prelude names stay free only if no occurrence shadows them. If
+    core binds a prelude name used freely, the candidate is refused.
+    Uses same-value (both may fail identically on ill-typed prelude
+    use); the point is no mis-resolution flip. *)
+let test_prelude_shadow_refused _ =
+  let p = varn "p" 1 in
+  let prelude_defn = force1 U.HeadList in
+  let shadowed = lamn "p" 1 (add_int p p) in
+  let uses_p = add_int p p in
+  let core = add_int shadowed uses_p in
+  let term = app (lamn "p" 1 core) prelude_defn in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_same_value ~label:"prelude shadow" term rw
+
+(** F4: factoring names avoid every input name. A caller binder
+    [factor_0] must not capture the shared definition. *)
+let test_factor_name_collision _ =
+  let collision = varn "factor" 0 in
+  let dup = add_int big_closed big_closed in
+  let term = app (lamn "factor" 0 (add_int dup dup)) (int 5) in
+  let _ = collision in
+  let rw = Opt.factor_repeated_subtrees term in
+  if has_factor rw then (
+    let f = factor_name rw in
+    assert_bool "factor name: must not collide with input factor_0"
+      (f <> U.Name ("factor", 0));
+    assert_same_value ~label:"factor collision" term rw;
+    assert_no_flop ~label:"factor collision" term rw)
+  else assert_same_value ~label:"factor collision unchanged" term rw
+
 let suite =
   "reg-factor-code-sharing"
   >::: [
@@ -520,6 +573,11 @@ let suite =
          >:: test_delay_headed_calls_stay_lazy;
          "prelude stays outermost, shared definition inside" >:: test_prelude_placement;
          "O0/O1/O2 never factor; O3 keeps value and accept" >:: test_pipeline_levels;
+         "F1 recursive body inner duplicate not factored"
+         >:: test_recursive_body_not_factored;
+         "F2 small-list duplicate does not grow" >:: test_small_list_no_growth;
+         "F3 prelude shadowing refused, value kept" >:: test_prelude_shadow_refused;
+         "F4 factoring names avoid input factor_0" >:: test_factor_name_collision;
        ]
 
 let () = run_test_tt_main suite
