@@ -2380,6 +2380,40 @@ let replace_factor_occurrences key f loc_params call_args term =
   in
   go term
 
+(** All complete names occurring anywhere in a term (binders and
+    variables, free or bound). Factoring names must avoid every one. *)
+let factor_all_names term =
+  let found = ref ExactNameSet.empty in
+  let rec walk = function
+    | TLocated (_, t) -> walk t
+    | Lambda (name, body) ->
+        found := ExactNameSet.add name !found;
+        walk body
+    | Apply (f, x) ->
+        walk f;
+        walk x
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | Var (Name _ as name) -> found := ExactNameSet.add name !found
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk term;
+  !found
+
+(** Fresh name with [prefix] disjoint from [used]: bumps the global
+    counter until the candidate occurs nowhere in the input (bound or
+    free). Without this a caller binder like [factor_0] captures the
+    shared definition or a parameter. *)
+let factor_fresh_name used prefix =
+  let rec go () =
+    let n = fresh_name prefix in
+    if ExactNameSet.mem n used then go () else n
+  in
+  go ()
+
 (** Abstract one candidate: [f = (lam p1 ... (lam pn body'))] wrapped
     around the rewritten core, where [body'] is the first occurrence
     with its free variables replaced by fresh parameters (complete
@@ -2387,9 +2421,12 @@ let replace_factor_occurrences key f loc_params call_args term =
     The body keeps the first occurrence's locations; each call keeps
     its own occurrence's outermost location on the head and each
     argument's occurrence-site span on the argument. *)
-let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
+let apply_factor_candidate _prelude_names used (key, first, _count, params, _saving)
     core =
-  let f = fresh_name "factor" in
+  (* Definition and parameter names avoid every name in the input
+     (F4): a caller [factor_0] or colliding parameter stem must not
+     capture the shared definition. *)
+  let f = factor_fresh_name used "factor" in
   (* Fresh parameters keep their stems for readable output; the uniques
      are new, so no binder in the program can shadow them. De Bruijn
      parameters (never produced on the codegen path) are reused as-is:
@@ -2397,7 +2434,7 @@ let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
   let param_names =
     List.map
       (fun v ->
-        match v with Name (s, _) -> fresh_name s | DeBruijn _ as db -> db)
+        match v with Name (s, _) -> factor_fresh_name used s | DeBruijn _ as db -> db)
       params
   in
   (* A closed candidate still gets one dummy unit parameter: binding
@@ -2409,7 +2446,7 @@ let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
   let param_names, extra_args =
     match param_names with
     | [] ->
-        let dummy = fresh_name "factor_arg" in
+        let dummy = factor_fresh_name used "factor_arg" in
         ([ dummy ], [ Constant Unit ])
     | _ -> (param_names, [])
   in
@@ -2429,7 +2466,7 @@ let apply_factor_candidate _prelude_names (key, first, _count, params, _saving)
     prelude. Greedy largest-saving-first with recomputation after each
     choice; each choice strictly shrinks the estimated bits, so the
     loop terminates (bounded defensively). *)
-let factor_core prelude_names core =
+let factor_core prelude_names used core =
   let bound = ref 0 in
   let current = ref core in
   let continue = ref true in
@@ -2437,7 +2474,7 @@ let factor_core prelude_names core =
     (match best_factor_candidate prelude_names !current with
     | None -> continue := false
     | Some candidate ->
-        current := apply_factor_candidate prelude_names candidate !current;
+        current := apply_factor_candidate prelude_names used candidate !current;
         incr bound)
   done;
   !current
@@ -2452,7 +2489,8 @@ let factor_repeated_subtrees term =
       (fun acc (name, _) -> ExactNameSet.add name acc)
       ExactNameSet.empty prelude
   in
-  let core' = factor_core prelude_names core in
+  let used = factor_all_names term in
+  let core' = factor_core prelude_names used core in
   if core' == core then term else wrap_factor_prelude prelude core'
 
 (** Term size for the default-off pass timer (counts every node). *)
