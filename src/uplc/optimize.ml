@@ -1863,30 +1863,227 @@ let factor_nat_bits n =
   done;
   !bits
 
-(** Constant width in bits, following the flat model: integers as
-    [4 + 5 + nat (2*|v|)]; bytestrings and strings with the length
-    header and 255-byte chunk overhead; [Bool]/[Unit] fixed; structured
-    constants ([Data], lists, pairs) fall back to their marshalled size
-    plus tag — an estimator, covered by the factoring margin. *)
+(** Flat type-tag node count: 1 per base type, list adds 2, pair adds 3. *)
+let rec factor_ty_nodes = function
+  | TyInteger | TyByteString | TyString | TyUnit | TyBool | TyData -> 1
+  | TyList ety -> 2 + factor_ty_nodes ety
+  | TyPair (a, b) -> 3 + factor_ty_nodes a + factor_ty_nodes b
+
+(** Flat type width in bits: 5 per node plus 1 (measured vs pluc). *)
+let factor_ty_bits ty = (5 * factor_ty_nodes ty) + 1
+
+(** Zigzag for flat integer scalars. *)
+let factor_zz v = if Z.sign v >= 0 then Z.shift_left v 1 else Z.sub (Z.shift_left (Z.neg v) 1) Z.one
+
+(** 7-bit LE group count (one byte minimum). *)
+let factor_nat_groups x =
+  let n = ref 1 in
+  let m = ref x in
+  while Z.compare !m (Z.of_int 128) >= 0 do
+    m := Z.shift_right !m 7;
+    incr n
+  done;
+  !n
+
+(** Compact integer value bits after the form marker, by magnitude
+    (mag = v if v >= 0 else -v-1): 9/17/25/33 bits at mag < 64/8192/2^20/2^27.
+    Measured vs pluc (see factor-r2 model). Refuses (fails) beyond huge. *)
+let factor_compact_int_bits v =
+  let mag = if Z.sign v >= 0 then v else Z.sub (Z.neg v) Z.one in
+  if Z.compare mag (Z.of_int 64) < 0 then 9
+  else if Z.compare mag (Z.of_int 8192) < 0 then 17
+  else if Z.compare mag (Z.of_int 1048576) < 0 then 25
+  else if Z.compare mag (Z.of_int 134217728) < 0 then 33
+  else failwith "factor_compact_int_bits: magnitude too large"
+
+(** CBOR integer length in bytes (PlutusData deterministic encoding). *)
+let factor_cbor_int_len v =
+  let m = if Z.sign v >= 0 then v else Z.sub (Z.neg v) Z.one in
+  if Z.compare m (Z.of_int 24) < 0 then 1
+  else if Z.compare m (Z.of_int 256) < 0 then 2
+  else if Z.compare m (Z.of_int 65536) < 0 then 3
+  else if Z.compare m (Z.of_int 4294967296) < 0 then 5
+  else if Z.compare m (Z.of_string "18446744073709551616") < 0 then 9
+  else
+    let nb = (Z.numbits m + 7) / 8 in
+    2 + (1 + nb)
+
+(** CBOR bytestring length in bytes (PlutusData chunked at 64). *)
+let factor_cbor_bs_len n =
+  if n <= 23 then 1 + n
+  else if n <= 64 then 2 + n
+  else
+    let k = (n + 63) / 64 in
+    let r = n mod 64 in
+    2 + n + (2 * k) - (if 1 <= r && r <= 23 then 1 else 0)
+
+(** CBOR length in bytes of PlutusData (definite forms with separators). *)
+let rec factor_cbor_len = function
+  | I v -> factor_cbor_int_len v
+  | B b -> factor_cbor_bs_len (Bytes.length b)
+  | Map ps ->
+      let n = List.length ps in
+      let h = if n < 24 then 1 else if n < 256 then 2 else if n < 65536 then 3 else 5 in
+      h + List.fold_left (fun acc (a, b) -> acc + factor_cbor_len a + factor_cbor_len b) 0 ps
+  | DataList xs ->
+      if xs = [] then 1
+      else 2 + List.fold_left (fun acc x -> acc + factor_cbor_len x) 0 xs
+  | Constr (t, fs) ->
+      let taglen =
+        if Z.compare t (Z.of_int 7) < 0 then 2
+        else if Z.compare t (Z.of_int 128) < 0 then
+          let ct = 1280 + (Z.to_int (Z.sub t (Z.of_int 7))) in
+          if ct < 256 then 2 else 3
+        else 2 + 1 + factor_cbor_int_len t
+      in
+      if fs = [] then taglen + 1
+      else taglen + 2 + List.fold_left (fun acc x -> acc + factor_cbor_len x) 0 fs
+
+(** CBOR total with 0xff separators every 255 content bytes. *)
+let factor_cbor_total d =
+  let c = factor_cbor_len d in
+  if c >= 1 then c + ((c - 1) / 255) else c
+
+(** Flat chunked-blob width in bits for n content bytes (8-bit end mark). *)
+let factor_chunks_bits n =
+  if n = 0 then 8
+  else
+    let full, rem = n / 255, n mod 255 in
+    (full * (8 + (8 * 255))) + (if rem > 0 then 8 + (8 * rem) else 0) + 8
+
+(** Scalar bare widths (list/pair elements): int groups, bool 1, unit 0. *)
+let factor_bare_bits ty v =
+  match ty, v with
+  | TyInteger, Integer z -> 8 * factor_nat_groups (factor_zz z)
+  | TyBool, Bool _ -> 1
+  | TyUnit, Unit -> 0
+  | _ -> failwith "factor_bare_bits: non-scalar element"
+
+(** Chunked-blob element width (bytestring/string/data). *)
+let factor_blob_bits ty v =
+  match ty, v with
+  | TyData, Data d -> 8 + (8 * factor_cbor_total d) + 8
+  | (TyByteString, ByteString b) -> factor_chunks_bits (Bytes.length b)
+  | (TyString, String s) -> factor_chunks_bits (String.length s)
+  | _ -> failwith "factor_blob_bits: shape mismatch"
+
+(** Pair element-shape markers (measured vs pluc, see factor-r2 model).
+    Returns [(m1, m2)] widths in bits for the two separators. *)
+let factor_pair_markers pctx s1 s2 =
+  let m1 =
+    match pctx with
+    | `Scalar -> (match s2 with `List -> 8 | `Pair -> 6 | _ -> 2)
+    | `List -> (match s2 with `List -> 5 | `Pair -> failwith "pair marker" | _ -> 7)
+    | `Nested -> 8
+  in
+  let m2 =
+    match pctx with
+    | `Scalar -> (
+        match s1 with
+        | `Integer | `Unit -> 2
+        | `Bool -> 1
+        | `List | `Pair -> 6
+        | `Chunked -> 8)
+    | `List -> 8
+    | `Nested -> 8
+  in
+  (m1, m2)
+
+(** Element shape class for marker selection. *)
+let factor_eshape = function
+  | TyByteString | TyString | TyData -> `Chunked
+  | TyInteger -> `Integer
+  | TyBool -> `Bool
+  | TyUnit -> `Unit
+  | TyList _ -> `List
+  | TyPair _ -> `Pair
+
+(** Flat width in bits of a list value (without con tag/ty). *)
+let rec factor_list_bits ty vs top =
+  match vs with
+  | [] -> 0
+  | _ ->
+      let ety = match ty with TyList e -> e | _ -> failwith "list ty" in
+      let total = ref 0 in
+      List.iteri
+        (fun i e ->
+          let first = top && i = 0 in
+          let eb =
+            match factor_eshape ety with
+            | `Chunked -> (if first then 3 else 7) + factor_blob_bits ety e
+            | `Pair -> (
+                match (ety, e) with
+                | TyPair (t1, t2), Pair (_, _, c1, c2) ->
+                    factor_pair_bits t1 t2 c1 c2 `List
+                | _ -> failwith "pair elem")
+            | `List -> (
+                match e with
+                | List (t, vs) -> factor_list_bits t vs false
+                | _ -> failwith "list elem")
+            | _ -> factor_bare_bits ety e
+          in
+          total := !total + 1 + eb)
+        vs;
+      !total + 1
+
+(** Flat width in bits of a pair value (without con tag/ty). *)
+and factor_pair_bits t1 t2 c1 c2 pctx =
+  let s1 = factor_eshape t1 in
+  let s2 = factor_eshape t2 in
+  let m1, m2 = factor_pair_markers pctx s1 s2 in
+  let b1 =
+    match s1 with
+    | `Chunked -> m1 + factor_blob_bits t1 c1
+    | `Pair -> (
+        match (t1, c1) with
+        | TyPair (u1, u2), Pair (_, _, d1, d2) ->
+            if pctx <> `Scalar then failwith "pair ctx";
+            6 + factor_pair_bits u1 u2 d1 d2 `Nested
+        | _ -> failwith "pair elem")
+    | `List -> (
+        match c1 with
+        | List (t, vs) -> factor_list_bits t vs false
+        | _ -> failwith "list elem")
+    | (`Integer | `Bool | `Unit) -> factor_bare_bits t1 c1
+  in
+  let b2 =
+    match s2 with
+    | `Chunked -> m2 + factor_blob_bits t2 c2
+    | `Pair -> (
+        match (t2, c2) with
+        | TyPair (u1, u2), Pair (_, _, d1, d2) ->
+            if pctx <> `Scalar then failwith "pair ctx";
+            6 + factor_pair_bits u1 u2 d1 d2 `Nested
+        | _ -> failwith "pair elem")
+    | `List -> (
+        match c2 with
+        | List (t, vs) -> factor_list_bits t vs false
+        | _ -> failwith "list elem")
+    | (`Integer | `Bool | `Unit) -> factor_bare_bits t2 c2
+  in
+  b1 + b2
+
+(** Constant width in bits, following the measured flat model (no Marshal:
+    integers use compact widths, structured constants use type-driven
+    element widths with separators). Falls back to a conservative small
+    size on shapes outside the model so candidates are never inflated. *)
 let factor_const_bits = function
-  | Integer v -> 9 + (8 * ((Z.numbits (Z.abs v) / 7) + 1))
-  | ByteString b ->
-      let n = Bytes.length b in
-      17 + (8 * n) + (8 * ((n / 255) + 1))
-  | String s ->
-      let n = String.length s in
-      17 + (8 * n) + (8 * ((n / 255) + 1))
-  | Bool _ -> 10
-  | Unit -> 9
-  | Data d ->
-      let m = Marshal.to_string d [] in
-      9 + (8 * String.length m)
-  | List (_, cs) ->
-      let m = Marshal.to_string cs [] in
-      9 + (8 * String.length m)
-  | Pair (_, _, c1, c2) ->
-      let m = Marshal.to_string (c1, c2) [] in
-      9 + (8 * String.length m)
+  | Integer v -> (
+      try 8 + factor_compact_int_bits v
+      with Failure _ -> 10 + (8 * factor_nat_groups (factor_zz v)))
+  | ByteString b -> 4 + factor_ty_bits TyByteString + 6 + factor_chunks_bits (Bytes.length b)
+  | String s -> 4 + factor_ty_bits TyString + 6 + factor_chunks_bits (String.length s)
+  | Bool _ -> 4 + factor_ty_bits TyBool + 1
+  | Unit -> 4 + factor_ty_bits TyUnit
+  | Data d -> (
+      try 4 + factor_ty_bits TyData + 6 + 8 + (8 * factor_cbor_total d) + 8
+      with Failure _ -> 32)
+  | List (ty, cs) -> (
+      try 4 + factor_ty_bits (TyList ty) + factor_list_bits (TyList ty) cs true
+      with Failure _ -> 32)
+  | Pair (t1, t2, c1, c2) -> (
+      try 4 + factor_ty_bits (TyPair (t1, t2)) + factor_pair_bits t1 t2 c1 c2 `Scalar
+      with Failure _ -> 32)
 
 (** Estimated flat width in bits of a term. Bound variables use their
     de Bruijn depth (free variables count 12 bits: tag plus one index
