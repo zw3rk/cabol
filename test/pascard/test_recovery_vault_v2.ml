@@ -333,12 +333,18 @@ let test_v2_fc05_retained_artifact_evidence _ =
        37e36e973b2d632e0a3e11512aa9b814 -> be8bda62d7f72a60cf55cc513ce756ec,
        pretty 62,049 -> 37,037, compact 45,303 -> 29,233,
        map 17,460 -> 14,930 (verdict unchanged per campaign
-       equality; fees fall per cost-r2). *)
-    { fingerprint = "be8bda62d7f72a60cf55cc513ce756ec";
+       equality; fees fall per cost-r2).
+       O3 code factoring R3 (precise recursion + fee-bound rule),
+       2026-10-20: re-pinned fingerprint
+       be8bda62d7f72a60cf55cc513ce756ec -> 2e5992ae236a37d68384561c147c8c52,
+       pretty 37,037 -> 36,699, compact 29,233 -> 29,201,
+       map 14,930 -> 14,849 (verdict unchanged per guard equality;
+       fees fall per cost-r3). *)
+    { fingerprint = "2e5992ae236a37d68384561c147c8c52";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 37037;
-      compact_chars = 29233;
-      map_chars = 14930 }
+      pretty_chars = 36699;
+      compact_chars = 29201;
+      map_chars = 14849 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -538,11 +544,13 @@ let test_v2_fc05_retained_artifact_evidence _ =
      (verdict unchanged per campaign equality).
      O3 code factoring, 2026-10-20: flat candidate 1,116 -> 796,
      sha 27a61c5f8 -> 2e68880d (verdict unchanged per campaign
-     equality; fee basis of the pass). *)
-  assert_equal ~printer:string_of_int 796
+     equality; fee basis of the pass).
+     O3 code factoring R3, 2026-10-20: flat candidate 796 -> 805,
+     sha 2e68880d -> 3dce2fc1 (verdict unchanged per guard equality). *)
+  assert_equal ~printer:string_of_int 805
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "2e68880df1e875e2060af0e7149b7c7b181d3b54c5458d56caf4379a1c96e59e"
+    "3dce2fc14421a4d70305d654da960b7759b6d2c58acf72657642552d88be8b8e"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -628,15 +636,21 @@ let test_v2_fc05_retained_artifact_evidence _ =
      still falls on the smaller script); Claim memory 73,061 ->
      74,861 (+1,800); Cancel CPU 6,472,520 -> 6,568,520 (+96,000),
      memory 24,606 -> 25,206 (+600) (verdict unchanged per campaign
-     equality). *)
+     equality).
+     O3 code factoring R3, 2026-10-20: Claim CPU 18,326,722 ->
+     18,182,722 (-144,000), memory 74,861 -> 73,961 (-900); Cancel CPU
+     6,568,520 -> 6,520,520 (-48,000), memory 25,206 -> 24,906 (-300):
+     the recovered one-shot sharing shrinks the script and the
+     evaluated steps (verdict unchanged per guard equality;
+     fees fall per cost-r3). *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    18326722 claim_cpu;
+    18182722 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    74861 claim_memory;
+    73961 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    6568520 cancel_cpu;
+    6520520 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
-    25206 cancel_memory;
+    24906 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
      use strict (<). No rounding or allowance for unmeasured growth is added;
      the unchanged limits retain their existing headroom. *)
