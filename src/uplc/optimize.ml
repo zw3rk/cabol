@@ -2245,12 +2245,13 @@ let rec factor_self_call name = function
     evidence: self-application ([N ...] with [N] free in an argument),
     an escaping [lam] position (passed as a value, e.g. to a
     fixpoint combinator), a repeated binding, a recursive knot through
-    the bound value, a non-head use, or — iterated to a fixpoint — a
-    [(N ...)] use-site inside a recursive body (a use inside a loop
-    re-executes the bound value per iteration). Nested parameters,
-    lazy bodies, top-level and branch lambdas carry no such evidence
-    and stay out. Anything else counts as RECURSIVE, which is the
-    sound direction: an unknown shape keeps the old refusal. Entry
+    the bound value, a non-head use of a function-valued binding, or
+    — iterated to a fixpoint — a [(N ...)] head-use inside a recursive
+    body (re-applying the bound value per iteration). Plain data flow
+    (contexts, datums, lists passed as arguments) is not re-entry, so
+    nested parameters, lazy bodies, top-level and branch lambdas stay
+    out. Anything else counts as RECURSIVE, which is the sound
+    direction: an unknown shape keeps the old refusal. Entry
     multiplicities are tracked only for one-shot-shaped binders (one
     direct let-binding, heads-only uses, clean bound value); anything
     else poisons to unknown, as do unknown bounds and overflow.
@@ -2483,10 +2484,18 @@ let factor_one_shot_shaped = function
 (** Structurally recursive: self-application through the name, an
     escaping [lam] position (passed as a value, e.g. to a
     fixpoint — only re-entry evidence counts, so nested parameters
-    and lazy bodies stay out), a repeated or missing binding (uses
-    cannot resolve to one binder), a recursive knot through the bound
-    value, or any non-head use. *)
+    and lazy bodies stay out), a repeated binding (uses cannot resolve
+    to one binder), a recursive knot through the bound value, or a
+    non-head use of a function-valued binding (applying it elsewhere
+    re-executes its body an untracked number of times). Plain data
+    flow (a datum, context, or list passed as an argument) is not
+    re-entry: only a binding whose value is a lambda can be applied. *)
 let factor_structurally_recursive facts =
+  let function_valued = function
+    | { let_values = [value]; _ } -> (
+        match view value with Lambda _ -> true | _ -> false)
+    | _ -> false
+  in
   List.fold_left
     (fun acc (name, f) ->
       let self_in_value =
@@ -2495,7 +2504,8 @@ let factor_structurally_recursive facts =
           f.let_values
       in
       if
-        f.self_app || f.escapes || f.lam_count <> 1 || f.others <> 0
+        f.self_app || f.escapes || f.lam_count <> 1
+        || (f.others <> 0 && function_valued f)
         || self_in_value
       then ExactNameSet.add name acc
       else acc)
