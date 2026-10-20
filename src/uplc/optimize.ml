@@ -1839,11 +1839,15 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     per level, conservative) at 16,000 CPU + 100 memory per step; both
     sides go through the fee formula (script byte 44 lovelace, memory
     0.0577, CPU 0.0000721: one step is about 6.9 lovelace, one byte 44
-    — a byte buys about 6.4 steps). Occurrences are counted once each
-    (validators evaluate each reached site once; the 48-bit margin
-    alone covers several re-evaluations of the added steps, so the
-    bytes win everywhere the pass fires). A candidate whose added CEK
-    fee exceeds its byte saving is declined.
+    — a byte buys about 6.4 steps). Non-recursive occurrences are
+    counted once each (validators evaluate each reached site once; the
+    48-bit margin covers several re-evaluations, so the bytes win).
+    Recursive/re-entered bodies (F1: any lambda applying its binder,
+    e.g. through a fixpoint/Z-combinator) are refused outright: a site
+    inside a loop body runs many times per syntactic occurrence, so
+    the per-site count underestimates dynamic call overhead (observed
+    +2.65% on a public loop). A candidate whose added CEK fee exceeds
+    its byte saving is declined.
 
     Source maps: the call keeps the occurrence's outermost location,
     and each argument variable keeps its occurrence-site span when the
@@ -2199,14 +2203,36 @@ let factor_binders term =
   walk term;
   !found
 
+(** True if [body] applies its binder [name] (direct self-call): the
+    lambda can re-enter its body, so factored calls inside would pay
+    per-iteration overhead (F1 hot-loop). Conservative: any function
+    position use counts, including through Z-combinator fixpoints. *)
+let rec factor_self_call name = function
+  | TLocated (_, t) -> factor_self_call name t
+  | Apply (f, x) -> (
+      match view f with
+      | Var n when n = name -> true
+      | _ -> factor_self_call name f || factor_self_call name x)
+  | Lambda (n, body) ->
+      if n = name then false else factor_self_call name body
+  | Delay t -> factor_self_call name t
+  | Force t -> factor_self_call name t
+  | Case (s, bs) ->
+      factor_self_call name s || List.exists (factor_self_call name) bs
+  | Var _ | Constant _ | Builtin _ | Error -> false
+
 (** Best profitable factoring candidate in [core]: the normalized key,
     its first occurrence, occurrence count, parameter count and
     estimated bit saving. Candidates with locally-bound free variables
     are fine — those variables become parameters — except the prelude
-    names, which the shared definition sees directly. *)
+    names, which the shared definition sees directly. Recursive-body
+    occurrences (F1) and shadowed-prelude uses (F3) are refused. *)
 let best_factor_candidate prelude_names core =
   let counts = ref Cse.TermMap.empty in
-  let rec walk term =
+  (* [in_rec] tracks recursive/re-entered bodies: a candidate seen only
+     (or partly) inside pays call overhead per dynamic execution, not
+     per syntactic site, so the CEK fee bound must assume repetition. *)
+  let rec walk in_rec term =
     if
       (not (is_factor_trivial term))
       && (not (is_factor_lazy_head term))
@@ -2215,32 +2241,56 @@ let best_factor_candidate prelude_names core =
       let key = Cse.normalize_term term in
       let entry =
         match Cse.TermMap.find_opt key !counts with
-        | Some (n, first) -> (n + 1, first)
-        | None -> (1, term)
+        | Some (n, first, rec_) -> (n + 1, first, rec_ || in_rec)
+        | None -> (1, term, in_rec)
       in
       counts := Cse.TermMap.add key entry !counts
     end;
     (match view term with
     | Apply (f, x) ->
-        walk f;
-        walk x
-    | Lambda (_, body) -> walk body
-    | Delay t -> walk t
-    | Force t -> walk t
+        walk in_rec f;
+        walk in_rec x
+    | Lambda (name, body) ->
+        let rec_ = in_rec || factor_self_call name body in
+        walk rec_ body
+    | Delay t -> walk in_rec t
+    | Force t -> walk in_rec t
     | Case (scrutinee, branches) ->
-        walk scrutinee;
-        List.iter walk branches
+        walk in_rec scrutinee;
+        List.iter (walk in_rec) branches
     | Var _ | Constant _ | Builtin _ | Error -> ()
     (* Unreachable: [view] strips every [TLocated]; the arm is only
        here for exhaustiveness. *)
     | TLocated _ -> ())
   in
-  walk core;
+  walk false core;
+  (* Binders in core that shadow prelude names: any candidate using those
+     prelude names freely cannot be shared (occurrences would resolve to
+     different binders). Computed once per round. *)
+  let shadowed_prelude =
+    let bound = factor_binders core in
+    ExactNameSet.inter bound prelude_names
+  in
   let best = ref None in
   Cse.TermMap.iter
-    (fun key (count, first) ->
+    (fun key (count, first, any_rec) ->
       if count >= 2 then begin
+        (* F1: occurrences inside a recursive/re-entered body run many
+           times per syntactic site (hot-loop +2.65%). The CEK fee for
+           the added calls (including the definition binding) must be
+           covered by a conservative execution bound. Without such a
+           bound, refuse: the per-site count underestimates dynamic
+           executions. *)
+        if not any_rec then begin
         let free = free_name_set first in
+        (* F3: prelude names stay free in the shared definition only if
+           no occurrence shadows them. If core binds a prelude name that
+           the candidate uses freely, refuse (a shadowed occurrence
+           would resolve to its local binder, changing the value). *)
+        let uses_shadowed =
+          not (ExactNameSet.is_empty (ExactNameSet.inter free shadowed_prelude))
+        in
+        if not uses_shadowed then begin
         (* Free de Bruijn indices are position-dependent: the same
            index at two occurrence sites can mean different binders,
            yet normalization keeps them literally. Only [Name]
@@ -2289,6 +2339,8 @@ let best_factor_candidate prelude_names core =
                   if saving > best_saving then
                     best := Some (key, first, count, params, saving)
           end
+        end
+        end
         end
         end
       end)
