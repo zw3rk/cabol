@@ -539,6 +539,127 @@ let test_prelude_shadow_refused _ =
   let rw = Opt.factor_repeated_subtrees term in
   assert_same_value ~label:"prelude shadow" term rw
 
+(** R3: a one-shot factory let factors. [(lam Z BODY) ARG] with
+    [(Z h)] instantiations in [BODY] evaluates [ARG]'s value once per
+    site, so the per-site call count is exact: the round-2 refusal
+    (every self-applying binder is recursive) misfires here. [Z] is a
+    doubler, used twice; the closed duplicate is shared twice. Value:
+    2184 + 2184 + 2 + 4 = 4374. *)
+let test_factory_one_shot_factored _ =
+  let z = varn "Z" 200 in
+  let doubler = lamn "h" 202 (add_int (varn "h" 202) (varn "h" 202)) in
+  let body =
+    add_int big_closed
+      (add_int big_closed (add_int (app z (int 1)) (app z (int 2))))
+  in
+  let term =
+    app (app (lamn "Z" 200 (lamn "ctx" 201 body)) doubler) (int 0)
+  in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "factory one-shot: term must change" (rw <> term);
+  assert_equal ~msg:"factory one-shot: exactly one shared definition" 1
+    (count_factor 0 rw);
+  assert_succeeds_int ~label:"factory one-shot" 4374 term;
+  assert_succeeds_int ~label:"factory one-shot factored" 4374 rw;
+  assert_same_value ~label:"factory one-shot" term rw;
+  assert_no_flop ~label:"factory one-shot" term rw
+
+(** R3: a CSE-shaped one-shot let factors. The shared subterm sits in
+    the let's own body with plain head uses: under round 2 this is the
+    [cse_0] refusal seen on fc06/fc07 (the body mentions its binder);
+    under round 3 it is one-shot. Value: 2184 + 2184 + 11 + 12 = 4391. *)
+let test_cse_one_shot_factored _ =
+  let cse = varn "cse" 500 in
+  let value = lamn "v" 501 (add_int (varn "v" 501) (int 10)) in
+  let body =
+    add_int big_closed
+      (add_int big_closed (add_int (app cse (int 1)) (app cse (int 2))))
+  in
+  let term = app (lamn "cse" 500 body) value in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "cse one-shot: term must change" (rw <> term);
+  assert_equal ~msg:"cse one-shot: exactly one shared definition" 1
+    (count_factor 0 rw);
+  assert_succeeds_int ~label:"cse one-shot" 4391 term;
+  assert_succeeds_int ~label:"cse one-shot factored" 4391 rw;
+  assert_same_value ~label:"cse one-shot" term rw;
+  assert_no_flop ~label:"cse one-shot" term rw
+
+(** R3: a closure passed as a value (here, to an applier) is
+    re-entered an unknown number of times: it stays recursive and its
+    inner duplicate stays unchanged (structural assert only, mirroring
+    the F1 test: the closure is never applied here). *)
+let test_fixpoint_passed_loop_refused _ =
+  let self = varn "self" 300 in
+  let dup = add_int big_closed big_closed in
+  let loopfn =
+    lamn "self" 300
+      (lamn "xs" 301 (add_int dup (add_int dup (app self nil_int))))
+  in
+  let applier = lamn "ap" 302 (app (varn "ap" 302) loopfn) in
+  let term = app applier (lamn "id" 303 (lamn "y" 304 (varn "y" 304))) in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_equal ~msg:"fixpoint-passed loop: inner duplicate must not factor"
+    0 (count_factor 0 rw)
+
+(** R3 hot-loop regression: a 100-iteration self-applying counter loop
+    with a small duplicate stays unchanged. The loop re-enters through
+    itself ([self self]), so entries are untrackable: unknown bound,
+    refuse. Fee sketch: the duplicate (~210 bits, twice) saves about
+    25 bytes (1100 lovelace); 200 added calls cost about 5500 lovelace.
+    Value: 101 iterations of 2184 = 220584. *)
+let test_hotloop_bound_refused _ =
+  let self = varn "self" 400 in
+  let c = varn "c" 401 in
+  let cond =
+    app (app (U.Builtin U.LessThanInteger) c) (int 101)
+  in
+  let step = add_int c (int 1) in
+  let recurse = app (app self self) step in
+  let branch =
+    app
+      (app (app (force1 U.IfThenElse) cond) (U.Delay (add_int big_closed recurse)))
+      (U.Delay big_closed)
+  in
+  let loop = lamn "self" 400 (lamn "c" 401 (U.Force branch)) in
+  let term = app (app loop loop) (int 1) in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_equal ~msg:"hot loop: inner duplicate must not factor" 0
+    (count_factor 0 rw);
+  assert_succeeds_int ~label:"hot loop" 220584 term;
+  assert_succeeds_int ~label:"hot loop factored" 220584 rw;
+  assert_same_value ~label:"hot loop" term rw;
+  assert_no_flop ~label:"hot loop" term rw
+
+(** R3: protocol-derived ledger-list maxima (pinned maxTxSize 16384
+    over the minimal encoded element size) and the fallback. *)
+let test_ledger_bounds_table _ =
+  assert_equal ~msg:"signatories bound" 546
+    (Opt.factor_ledger_list_bound `Signatories);
+  assert_equal ~msg:"inputs bound" 442 (Opt.factor_ledger_list_bound `Inputs);
+  assert_equal ~msg:"outputs bound" 399 (Opt.factor_ledger_list_bound `Outputs);
+  assert_equal ~msg:"mint bound" 455 (Opt.factor_ledger_list_bound `Mint);
+  assert_equal ~msg:"withdrawals bound" 481
+    (Opt.factor_ledger_list_bound `Withdrawals);
+  assert_equal ~msg:"unknown bound" 16384
+    (Opt.factor_ledger_list_bound `Unknown);
+  assert_equal ~msg:"signer names classify"
+    `Signatories
+    (Opt.factor_list_kind_of_names [ "vault_Claim-signer_signer_self_0" ]);
+  assert_equal ~msg:"escaped signer names classify"
+    `Signatories
+    (Opt.factor_list_kind_of_names
+       [ "a4g_x63x6fx6ex74x65x78x74x2dx73x69x67x6ex65x72_x73x65x6cx66_0" ]);
+  assert_equal ~msg:"paid names classify outputs"
+    `Outputs
+    (Opt.factor_list_kind_of_names [ "paid-loop_paid-sum-values-sym_self_0" ]);
+  assert_equal ~msg:"mint names classify"
+    `Mint
+    (Opt.factor_list_kind_of_names [ "tx_mint_assets_3" ]);
+  assert_equal ~msg:"unmatched names stay unknown"
+    `Unknown
+    (Opt.factor_list_kind_of_names [ "contains_rec_17047"; "cse_0_4770" ])
+
 (** F4: factoring names avoid every input name. A caller binder
     [factor_0] must not capture the shared definition. *)
 let test_factor_name_collision _ =
@@ -575,6 +696,14 @@ let suite =
          "O0/O1/O2 never factor; O3 keeps value and accept" >:: test_pipeline_levels;
          "F1 recursive body inner duplicate not factored"
          >:: test_recursive_body_not_factored;
+         "R3 one-shot factory let factors" >:: test_factory_one_shot_factored;
+         "R3 CSE-shaped one-shot let factors" >:: test_cse_one_shot_factored;
+         "R3 fixpoint-passed loop not factored"
+         >:: test_fixpoint_passed_loop_refused;
+         "R3 hot-loop counter body not factored"
+         >:: test_hotloop_bound_refused;
+         "R3 ledger bound table and list classification"
+         >:: test_ledger_bounds_table;
          "F2 small-list duplicate does not grow" >:: test_small_list_no_growth;
          "F3 prelude shadowing refused, value kept" >:: test_prelude_shadow_refused;
          "F4 factoring names avoid input factor_0" >:: test_factor_name_collision;

@@ -113,6 +113,19 @@ val factor_repeated_subtrees : Uplc_ast.term -> Uplc_ast.term
     definition bound just inside the forced-builtin prelude, applied
     at each occurrence site. O0/O1/O2 output is unchanged. *)
 
+type factor_ledger_list =
+  [ `Signatories | `Inputs | `Outputs | `Mint | `Withdrawals | `Unknown ]
+(** Ledger lists a validator loop can walk. *)
+
+val factor_ledger_list_bound : factor_ledger_list -> int
+(** Protocol-derived maximum element count: pinned maxTxSize (16384)
+    over the minimal encoded size of one element. [`Unknown]
+    (datum/redeemer content, computed lists) is maxTxSize itself. *)
+
+val factor_list_kind_of_names : string list -> factor_ledger_list
+(** Classify the walked list from the loop's binder vocabulary
+    (compiler-emitted names hex-escape the frontend words). *)
+
 val optimize_at_level :
   Cabol_common.Optimization_level.t ->
   Uplc_ast.term ->

@@ -2225,14 +2225,824 @@ let rec factor_self_call name = function
     its first occurrence, occurrence count, parameter count and
     estimated bit saving. Candidates with locally-bound free variables
     are fine — those variables become parameters — except the prelude
-    names, which the shared definition sees directly. Recursive-body
-    occurrences (F1) and shadowed-prelude uses (F3) are refused. *)
-let best_factor_candidate prelude_names core =
-  let counts = ref Cse.TermMap.empty in
-  (* [in_rec] tracks recursive/re-entered bodies: a candidate seen only
-     (or partly) inside pays call overhead per dynamic execution, not
-     per syntactic site, so the CEK fee bound must assume repetition. *)
+    names, which the shared definition sees directly. Shadowed-prelude
+    uses (F3) are refused; recursive-body occurrences (F1) need a
+    proven execution bound covering the added fee (round 3). *)
+(** F1 precise recursion detection and the fee-bound rule (round 3).
+
+    The round-2 guard treated every lambda whose body applies its own
+    binder as recursive. That misfires on one-shot shared helpers: the
+    compilers wrap whole validator sections in [let Z = ARG in BODY]
+    where [BODY] instantiates [Z] at a few sites ([(lam Z BODY) ARG]
+    with two or three [(Z h)] uses). Each site evaluates [ARG]'s value
+    once, so the per-site call count is exact and no repetition
+    multiplier applies. Real re-entry needs the closure to be applied
+    more than once: self-application ([N ... N ...]), a closure passed
+    to a fixpoint combinator (it is an argument, not a let-bound
+    function), or an escaping binder.
+
+    A lambda [(lam N B)] is therefore RECURSIVE only on re-entry
+    evidence: self-application ([N ...] with [N] free in an argument),
+    an escaping [lam] position (passed as a value, e.g. to a
+    fixpoint combinator), a repeated binding, a recursive knot through
+    the bound value, a non-head use, or — iterated to a fixpoint — a
+    [(N ...)] use-site inside a recursive body (a use inside a loop
+    re-executes the bound value per iteration). Nested parameters,
+    lazy bodies, top-level and branch lambdas carry no such evidence
+    and stay out. Anything else counts as RECURSIVE, which is the
+    sound direction: an unknown shape keeps the old refusal. Entry
+    multiplicities are tracked only for one-shot-shaped binders (one
+    direct let-binding, heads-only uses, clean bound value); anything
+    else poisons to unknown, as do unknown bounds and overflow.
+
+    Candidates with occurrences inside recursive bodies are factored
+    only when a conservative execution bound proves the full added fee
+    is covered (review F1):
+      bytes_saved * 44 >= added_steps * lovelace_per_cek_step,
+    where added_steps cover every occurrence with its loop-multiplicity
+    (the product of the enclosing loops' BOUNDs, 1 outside loops) plus
+    the definition binding. BOUND comes from one of: a static counter
+    bound (PERFORM VARYING shape with constant limit, initial value and
+    unit step, all visible), or, for loops walking ledger lists, a
+    protocol-derived maximum from the pinned maxTxSize (16384) over the
+    minimal encoded size of one element (see [factor_ledger_list_bound]).
+    Unknown bound: refuse. *)
+
+(** Lovelace per CEK step: 16,000 CPU at 0.0000721 plus 100 memory at
+    0.0577 (the pinned prices behind [factor_lovelace_per_cek_step];
+    the review writes 6.9, the exact 6.9236 is the conservative pick). *)
+let factor_lovelace_per_cek_step_exact =
+  (16000.0 *. 0.0000721) +. (100.0 *. 0.0577)
+
+(** Machine steps for the shared definition's own binding (one apply
+    plus one beta per parameter level, as for one call: conservative). *)
+let factor_defn_binding_steps params = 2 * (params + 1)
+
+(** Pinned maxTxSize (protocol-parameters.json behind scripts/cost):
+    every transaction the ledger accepts is at most this many bytes, so
+    every ledger list a validator can observe is bounded by it. *)
+let factor_max_tx_size = 16384
+
+(** Minimal CBOR size of one ledger-list element (definite-length
+    encoding, the only form consensus accepts), hence the protocol
+    maximum element count [factor_max_tx_size / min_size]:
+    - signatories: 28-byte key hashes as bytes(28): 2-byte head + 28.
+    - inputs: [txId, idx]: bytes(32) is 2 + 32, small index 1,
+      pair array 1 + 1 length: 37 total.
+    - outputs: [address, value, ...]: enterprise address 1 + 28 is 30
+      with its head, [coin] at least 1 + 1 + 1, outer array 2: 41.
+    - mint: {policy: {name: amount}}: bytes(28) is 30, empty name 1,
+      small amount 1, maps 2 + 2: 36.
+    - withdrawals: {rewardAccount: amount}: bytes(29) is 31, amount 1,
+      map 2: 34.
+    Unknown/other lists (datum/redeemer content, computed lists) get
+    [factor_max_tx_size] itself: a 1-byte minimum element, which
+    refuses every realistic candidate (the sound fallback). *)
+type factor_ledger_list =
+  [ `Signatories | `Inputs | `Outputs | `Mint | `Withdrawals | `Unknown ]
+
+let factor_ledger_list_bound = function
+  | `Signatories -> factor_max_tx_size / 30 (* 546 *)
+  | `Inputs -> factor_max_tx_size / 37 (* 442 *)
+  | `Outputs -> factor_max_tx_size / 41 (* 399 *)
+  | `Mint -> factor_max_tx_size / 36 (* 455 *)
+  | `Withdrawals -> factor_max_tx_size / 34 (* 481 *)
+  | `Unknown -> factor_max_tx_size (* 16384: refuses everything *)
+
+(** True if [sub] occurs in [s] (empty [sub] never matches). *)
+let factor_has_substring s sub =
+  let ls = String.length s and lsub = String.length sub in
+  lsub > 0
+  &&
+  let rec go i =
+    if i + lsub > ls then false
+    else if String.sub s i lsub = sub then true
+    else go (i + 1)
+  in
+  go 0
+
+(** Classify the list a loop walks from the frontend vocabulary in the
+    loop's names. Compiler-emitted names hex-escape the frontend words
+    ([signer] is [x73x69x67x6ex65x72] in the raw name string), so both
+    spellings are matched; [contains]-style helpers stay [`Unknown]
+    (their callers' lists decide, and one-shot wrappers need no bound).
+    Unmatched: [`Unknown] (sound: refuses). *)
+let factor_list_kind_of_names names =
+  let has (plain, esc) =
+    List.exists
+      (fun nm ->
+        let nm = String.lowercase_ascii nm in
+        factor_has_substring nm plain || factor_has_substring nm esc)
+      names
+  in
+  if has ("signer", "x73x69x67x6ex65x72") then `Signatories
+  else if has ("withdraw", "x77x69x74x68x64x72x61x77") then `Withdrawals
+  else if has ("mint", "x6dx69x6ex74") then `Mint
+  else if has ("input", "x69x6ex70x75x74") then `Inputs
+  else if has ("output", "x6fx75x74x70x75x74") || has ("paid", "x70x61x69x64") then `Outputs
+  else `Unknown
+
+(** One binder's structural facts: [lam] node count, bound values for
+    direct let-bindings ([(lam N _) A] gives [A]), head uses [(N ...)]
+    versus all other (non-binder) occurrences, self-application
+    ([N ...] with [N] free in an argument: the closure re-applied
+    through its name), and whether the [lam] node sits in a value
+    (escaping) position — an application argument or anywhere but a
+    function child, body, delay/force, case branch, or the root. *)
+type factor_binder_facts = {
+  lam_count : int;
+  let_values : term list;
+  heads : int;
+  others : int;
+  self_app : bool;
+  escapes : bool;
+}
+
+let empty_binder_facts =
+  { lam_count = 0; let_values = []; heads = 0; others = 0; self_app = false; escapes = false }
+
+(** Application spine: head with all arguments ([[f a] b] gives
+    [(f, [a; b])]), looking through locations. *)
+let rec factor_app_spine = function
+  | TLocated (_, t) -> factor_app_spine t
+  | Apply (f, x) ->
+      let head, args = factor_app_spine f in
+      (head, args @ [x])
+  | t -> (t, [])
+
+(** Collect [factor_binder_facts] for every exact name bound by a [lam]
+    in the term. [TLocated] is transparent everywhere. *)
+let factor_collect_binders core =
+  let table = ref [] in
+  let find n =
+    match List.assoc_opt n !table with
+    | Some facts -> facts
+    | None -> empty_binder_facts
+  in
+  let update n facts = table := (n, facts) :: List.remove_assoc n !table in
+  (* First pass: [lam] nodes (counts, let-bound values, positions). The
+     [parent] descriptor tells whether this [lam] is a safe
+     (non-escaping) child: function child of an application (a direct
+     let-binding, carrying the bound value), a body (of a lambda,
+     delay, force, case branch, or the root). *)
+  let rec walk parent = function
+    | TLocated (_, t) -> walk parent t
+    | Lambda (name, body) ->
+        let facts = find name in
+        let facts = { facts with lam_count = facts.lam_count + 1 } in
+        let facts =
+          match parent with
+          | `Let value ->
+              { facts with let_values = value :: facts.let_values }
+          | `Arg | `Other -> { facts with escapes = true }
+          | `Safe -> facts
+        in
+        update name facts;
+        walk `Safe body
+    | Apply (f, x) -> (
+        (match view f with
+        | Lambda _ -> walk (`Let x) f
+        | _ -> walk `Safe f);
+        walk `Arg x)
+    | Delay t -> walk `Safe t
+    | Force t -> walk `Safe t
+    | Case (scrutinee, branches) ->
+        walk `Other scrutinee;
+        List.iter (walk `Safe) branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  (* Second pass: uses. Binder atoms are skipped (the [name] in [lam]
+     is never visited); free names are ignored (only bound names are
+     classified). A use is a head ([(N ...)]), a self-application
+     argument ([N ...] with [N] free in an argument, which re-applies
+     the closure through its name), or anything else (escaping). *)
+  let bump n f =
+    match List.assoc_opt n !table with
+    | None -> ()
+    | Some facts -> update n (f facts)
+  in
+  let rec uses = function
+    | TLocated (_, t) -> uses t
+    | Lambda (_, body) -> uses body
+    | Apply (f, x) -> (
+        (match view f with Var n -> bump n (fun facts -> { facts with heads = facts.heads + 1 }) | _ -> uses f);
+        uses x)
+    | Delay t -> uses t
+    | Force t -> uses t
+    | Case (scrutinee, branches) ->
+        uses scrutinee;
+        List.iter uses branches
+    | Var n -> bump n (fun facts -> { facts with others = facts.others + 1 })
+    | Constant _ | Builtin _ | Error -> ()
+  in
+  (* Third pass: self-applications. For [(N ...)] with [N] occurring
+     free in an argument, the closure is re-applied through its name.
+     (A cheap mention check: no sets built.) *)
+  let rec mentions n = function
+    | TLocated (_, t) -> mentions n t
+    | Lambda (m, body) -> m <> n && mentions n body
+    | Apply (f, x) -> mentions n f || mentions n x
+    | Delay t -> mentions n t
+    | Force t -> mentions n t
+    | Case (s, bs) -> mentions n s || List.exists (mentions n) bs
+    | Var m -> m = n
+    | Constant _ | Builtin _ | Error -> false
+  in
+  let rec selfs = function
+    | TLocated (_, t) -> selfs t
+    | Lambda (_, body) -> selfs body
+    | Apply _ as app -> (
+        let head, args = factor_app_spine app in
+        (match head with
+        | Var n when List.mem_assoc n !table ->
+            if List.exists (mentions n) args then
+              bump n (fun facts -> { facts with self_app = true })
+        | _ -> ());
+        List.iter selfs (head :: args))
+    | Delay t -> selfs t
+    | Force t -> selfs t
+    | Case (scrutinee, branches) ->
+        selfs scrutinee;
+        List.iter selfs branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk `Safe core;
+  uses core;
+  selfs core;
+  !table
+
+(** One-shot shaped: the only [lam] binding the name, a direct
+    let-binding, heads-only uses, clean bound value. Only these have
+    trackable entries; anything else that ends up recursive refuses
+    (unknown entries). *)
+let factor_one_shot_shaped = function
+  | name, { lam_count = 1; let_values = [value]; heads = _; others = 0; self_app = _; escapes = _ } ->
+      not (ExactNameSet.mem name (free_name_set value))
+  | _ -> false
+
+(** Structurally recursive: self-application through the name, an
+    escaping [lam] position (passed as a value, e.g. to a
+    fixpoint — only re-entry evidence counts, so nested parameters
+    and lazy bodies stay out), a repeated or missing binding (uses
+    cannot resolve to one binder), a recursive knot through the bound
+    value, or any non-head use. *)
+let factor_structurally_recursive facts =
+  List.fold_left
+    (fun acc (name, f) ->
+      let self_in_value =
+        List.exists
+          (fun value -> ExactNameSet.mem name (free_name_set value))
+          f.let_values
+      in
+      if
+        f.self_app || f.escapes || f.lam_count <> 1 || f.others <> 0
+        || self_in_value
+      then ExactNameSet.add name acc
+      else acc)
+    ExactNameSet.empty facts
+
+(** Use-sites [(N ...)] (by exact head name) evaluated with
+    [in_rec] true under the given recursive set. *)
+let factor_uses_in_rec rec_set core =
+  let found = ref ExactNameSet.empty in
   let rec walk in_rec term =
+    (match view term with
+    | Apply (f, x) -> (
+        (match view f with
+        | Var n when in_rec -> found := ExactNameSet.add n !found
+        | _ -> ());
+        walk in_rec f;
+        walk in_rec x)
+    | Lambda (name, body) ->
+        walk (in_rec || ExactNameSet.mem name rec_set) body
+    | Delay t -> walk in_rec t
+    | Force t -> walk in_rec t
+    | Case (scrutinee, branches) ->
+        walk in_rec scrutinee;
+        List.iter (walk in_rec) branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+    | TLocated _ -> ())
+  in
+  walk false core;
+  !found
+
+(** Round-2 broad rule, kept only as the non-convergence fallback: any
+    binder applied in function position inside its own body. *)
+let factor_broad_recursive core =
+  let found = ref ExactNameSet.empty in
+  let rec walk = function
+    | TLocated (_, t) -> walk t
+    | Lambda (name, body) ->
+        if factor_self_call name body then
+          found := ExactNameSet.add name !found;
+        walk body
+    | Apply (f, x) ->
+        walk f;
+        walk x
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk core;
+  !found
+
+(** The recursive (re-entered) binders of [core]: the structural set
+    plus any binder with a use-site inside a recursive body, iterated
+    to a fixpoint (a use inside a loop re-executes the bound value per
+    iteration). Growth is monotone and capped at the binder count
+    (exact convergence); past it, the round-2 broad rule (any
+    self-application in function position) is the sound fallback. *)
+let factor_recursive_set_from_facts facts core =
+  let bound_names =
+    List.fold_left
+      (fun acc (name, _) -> ExactNameSet.add name acc)
+      ExactNameSet.empty facts
+  in
+  (* Growth is monotone and bounded by the binder count: cap the
+     iterations there so convergence is exact, never approximate. Past
+     the cap (unreachable), the broad rule is the sound fallback. *)
+  let cap = List.length facts in
+  let rec loop rounds rec_set =
+    let used = factor_uses_in_rec rec_set core in
+    let rec_set' =
+      ExactNameSet.inter (ExactNameSet.union rec_set used) bound_names
+    in
+    if ExactNameSet.equal rec_set rec_set' then rec_set
+    else if rounds >= cap then
+      ExactNameSet.union rec_set' (factor_broad_recursive core)
+    else loop (rounds + 1) rec_set'
+  in
+  loop 0 (factor_structurally_recursive facts)
+
+(** Loop parameters: the immediate [lam] binders from the loop
+    binder's body top: [(lam N (lam p1 (lam p2 ...)))]. *)
+let factor_loop_params body =
+  let rec go acc = function
+    | TLocated (_, t) -> go acc t
+    | Lambda (p, rest) -> go (p :: acc) rest
+    | _ -> List.rev acc
+  in
+  go [] body
+
+(** Integer-constant comparisons in a term: [(op, const, varside)] with
+    [op] normalized so the variable side is left: [`Lt] (V < C),
+    [`Lte] (V <= C). [EqualsInteger] gives no iteration bound. *)
+let factor_int_comparisons term =
+  let found = ref [] in
+  let rec walk = function
+    | TLocated (_, t) -> walk t
+    | Apply (f, x) -> (
+        (match view f with
+        | Apply (g, y) -> (
+            (match view g with
+            | Builtin op -> (
+                let norm =
+                  match (op, view y, view x) with
+                  | (LessThanInteger, Var v, Constant (Integer c)) ->
+                      Some (`Lt, c, v)
+                  | (LessThanInteger, Constant (Integer c), Var v) ->
+                      Some (`Gt, c, v)
+                  | (LessThanEqualsInteger, Var v, Constant (Integer c)) ->
+                      Some (`Lte, c, v)
+                  | (LessThanEqualsInteger, Constant (Integer c), Var v) ->
+                      Some (`Gte, c, v)
+                  | _ -> None
+                in
+                match norm with
+                | Some triple -> found := triple :: !found
+                | None -> ())
+            | _ -> ());
+            walk g;
+            walk y)
+        | _ -> walk f);
+        walk x)
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | Lambda (_, body) -> walk body
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk term;
+  !found
+
+(** Guarded calls: each [(N ...)] site records its full argument list
+    with the guard comparisons dominating it: [(op, const, var,
+    polarity)] with [op] normalized to [`Lt] (V < C), [`Lte]
+    (V <= C), [`Gt] (V > C), [`Gte] (V >= C); polarity is [Some] from
+    [IfThenElse] and two-branch [Case] (Bool: branch 0 False, 1 True),
+    [None] from wider cases. *)
+let factor_guarded_calls loop_name body =
+  let calls = ref [] in
+  let rec walk guards = function
+    | TLocated (_, t) -> walk guards t
+    | Apply _ as app -> (
+        let head, args = factor_app_spine app in
+        (match head with
+        | Var n when n = loop_name -> calls := (guards, args) :: !calls
+        | _ -> ());
+        (match head with
+        | Builtin IfThenElse -> (
+            match args with
+            | [cond; t; e] ->
+                let with_pol pol =
+                  List.map
+                    (fun (op, c, v) -> (op, c, v, pol))
+                    (factor_int_comparisons cond)
+                in
+                walk (with_pol (Some true) @ guards) t;
+                walk (with_pol (Some false) @ guards) e;
+                walk guards cond
+            | _ -> List.iter (walk guards) args)
+        | _ ->
+            walk guards head;
+            List.iter (walk guards) args))
+    | Lambda (_, b) -> walk guards b
+    | Delay t -> walk guards t
+    | Force t -> walk guards t
+    | Case (scrutinee, branches) ->
+        let pol_of i =
+          if List.length branches = 2 then Some (i = 1) else None
+        in
+        let cond = factor_int_comparisons scrutinee in
+        walk guards scrutinee;
+        List.iteri
+          (fun i branch ->
+            walk
+              (List.map (fun (op, c, v) -> (op, c, v, pol_of i)) cond @ guards)
+              branch)
+          branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk [] body;
+  !calls
+
+(** Unit-step threading: the argument is [v + 1] for [AddInteger]
+    (either order) with a constant one. Only unit steps are proven
+    (PERFORM VARYING BY 1); anything else is an unknown bound. *)
+let factor_is_unit_step v = function
+  | arg -> (
+      let head, args = factor_app_spine arg in
+      match (head, args) with
+      | Builtin AddInteger, [a; b] -> (
+          match (view a, view b) with
+          | Var w, Constant (Integer one)
+          | Constant (Integer one), Var w
+            when w = v && Z.equal one Z.one ->
+              true
+          | _ -> false)
+      | _ -> false)
+
+(** Outside entries of a loop with their enclosing-recursion flag:
+    [(N ...)] sites outside N's own body. Entries inside a recursive
+    body re-execute per iteration (unknown count here: refuse). *)
+let factor_loop_entries loop_name rec_set core =
+  let entries = ref [] in
+  let rec walk in_own in_rec term =
+    match view term with
+    | Apply _ as app -> (
+        let head, args = factor_app_spine app in
+        (match head with
+        | Var n when n = loop_name && not in_own ->
+            entries := (args, in_rec) :: !entries
+        | _ -> ());
+        List.iter (walk in_own in_rec) (head :: args))
+    | Lambda (name, body) ->
+        walk (in_own || name = loop_name)
+          (in_rec || ExactNameSet.mem name rec_set)
+          body
+    | Delay t -> walk in_own in_rec t
+    | Force t -> walk in_own in_rec t
+    | Case (scrutinee, branches) ->
+        walk in_own in_rec scrutinee;
+        List.iter (walk in_own in_rec) branches
+    | TLocated _ -> ()
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk false false core;
+  !entries
+
+(** Static counter bound (PERFORM VARYING shape): every recursive
+    self-call [(N ...)] is guarded by an integer comparison of a loop
+    parameter against a constant (with usable polarity), threads that
+    parameter by a unit step, and every outside entry sits outside
+    recursive bodies and passes a constant initial value for it.
+    Continuing while [V < C] takes [C - s] calls, exiting when [V > C]
+    takes [C + 1 - s]; both are [C' - s] terms. Anything unproven:
+    [None]. *)
+let factor_counter_bound loop_name params body core rec_set =
+  let calls = factor_guarded_calls loop_name body in
+  if calls = [] then None
+  else
+    let param_index v =
+      let rec go i = function
+        | [] -> None
+        | p :: _ when p = v -> Some i
+        | _ :: rest -> go (i + 1) rest
+      in
+      go 0 params
+    in
+    (* Per guard: the [C'] term, if the polarity bounds the loop and
+       the stepped parameter lines up with the call argument. *)
+    let usable_terms (guards, args) =
+      List.filter_map
+        (fun (op, c, v, pol) ->
+          match (param_index v, pol) with
+          | Some i, Some p -> (
+              let arg_ok =
+                match List.nth_opt args i with
+                | Some arg -> factor_is_unit_step v arg
+                | None -> false
+              in
+              if not arg_ok then None
+              else
+                let conservative =
+                  match (op, p) with
+                  | `Lt, true -> Some c
+                  | `Lte, true -> Some (Z.succ c)
+                  | `Gt, false -> Some (Z.succ c)
+                  | `Gte, false -> Some c
+                  | _ -> None
+                in
+                Option.map (fun c' -> (c', i)) conservative)
+          | _ -> None)
+        guards
+    in
+    let per_call = List.map usable_terms calls in
+    if List.exists (fun terms -> terms = []) per_call then None
+    else
+      let needed =
+        List.sort_uniq compare
+          (List.concat_map (List.map snd) per_call)
+      in
+      let entries = factor_loop_entries loop_name rec_set core in
+      if entries = [] then Some 0 (* dead loop: never entered *)
+      else if List.exists snd entries then None (* entry in a loop *)
+      else
+        let starts =
+          List.map
+            (fun (args, _) ->
+              List.filter_map
+                (fun i ->
+                  match List.nth_opt args i with
+                  | Some arg -> (
+                      match view arg with
+                      | Constant (Integer s) -> Some s
+                      | _ -> None)
+                  | None -> None)
+                needed)
+            entries
+        in
+        if List.exists (fun ss -> List.length ss < List.length needed) starts
+        then None
+        else
+          let s_min =
+            List.fold_left
+              (fun acc ss ->
+                List.fold_left
+                  (fun acc s -> if Z.compare s acc < 0 then s else acc)
+                  acc ss)
+              (Z.of_int 1_000_000_000) starts
+          in
+          let bound =
+            List.fold_left
+              (fun acc terms ->
+                List.fold_left
+                  (fun acc (c', _) ->
+                    let b = Z.sub c' s_min in
+                    let b = if Z.compare b Z.zero < 0 then Z.zero else b in
+                    if Z.compare b acc < 0 then b else acc)
+                  acc terms)
+              (Z.of_int 1_000_000_000) per_call
+          in
+          let cap = 1_000_000_000 in
+          Some (if Z.compare bound (Z.of_int cap) > 0 then cap else Z.to_int bound)
+
+(** True if the loop body re-enters itself on a tail: a self-call
+    [(N ...)] with an argument containing a [tailList] application.
+    This is the list-walk shape (signer/paid/contains loops recurse on
+    the tail); factored calls and machinery wrappers take plain
+    variables, so they never match. *)
+let factor_walk_call loop_name body =
+  let found = ref false in
+  let rec walk = function
+    | TLocated (_, t) -> walk t
+    | Apply _ as app -> (
+        let head, args = factor_app_spine app in
+        (match head with
+        | Var n when n = loop_name ->
+            if
+              List.exists
+                (fun arg ->
+                  let has = ref false in
+                  let rec scan = function
+                    | TLocated (_, t) -> scan t
+                    | Apply (f, x) ->
+                        scan f;
+                        scan x
+                    | Lambda (_, b) -> scan b
+                    | Delay t -> scan t
+                    | Force t -> scan t
+                    | Case (s, bs) ->
+                        scan s;
+                        List.iter scan bs
+                    | Builtin TailList -> has := true
+                    | Var _ | Constant _ | Builtin _ | Error -> ()
+                  in
+                  scan arg;
+                  !has)
+                args
+            then found := true
+        | _ -> ());
+        List.iter walk (head :: args))
+    | Lambda (_, b) -> walk b
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk body;
+  !found
+
+(** Display names guiding the list classification: the loop binder
+    plus every binder inside its body. *)
+let factor_loop_vocab loop_name body =
+  let binders = factor_binders body in
+  string_of_name loop_name
+  :: List.map string_of_name (ExactNameSet.elements binders)
+
+(** BOUND for one recursive loop: a static counter bound when the
+    PERFORM VARYING shape proves, else the protocol-derived maximum
+    for the walked ledger list ([None] when unknown: refuse). *)
+let factor_loop_bound rec_set core loop_name body =
+  match factor_counter_bound loop_name (factor_loop_params body) body core rec_set with
+  | Some bound -> Some bound
+  | None ->
+      if factor_walk_call loop_name body then
+        Some
+          (factor_ledger_list_bound
+             (factor_list_kind_of_names (factor_loop_vocab loop_name body)))
+      else None
+
+(** Outside uses of every name with enclosing-loop stacks:
+    [(name, [(args, stack)])], where [stack] is the enclosing
+    recursive lambdas (name and body, innermost first) at the use
+    site. A use inside the name's own body is excluded (it is not an
+    entry); [binders] is the enclosing [lam] binders. *)
+let factor_all_entries rec_set core =
+  let table = ref [] in
+  let add n entry =
+    let prev = try List.assoc n !table with Not_found -> [] in
+    table := (n, entry :: prev) :: List.remove_assoc n !table
+  in
+  let rec walk binders rec_stack term =
+    match view term with
+    | Apply _ as app -> (
+        let head, args = factor_app_spine app in
+        (match head with
+        | Var n when not (List.mem n binders) -> add n (args, rec_stack)
+        | _ -> ());
+        List.iter (walk binders rec_stack) (head :: args))
+    | Lambda (name, body) ->
+        let rec_stack' =
+          if ExactNameSet.mem name rec_set then (name, body) :: rec_stack
+          else rec_stack
+        in
+        walk (name :: binders) rec_stack' body
+    | Delay t -> walk binders rec_stack t
+    | Force t -> walk binders rec_stack t
+    | Case (scrutinee, branches) ->
+        walk binders rec_stack scrutinee;
+        List.iter (walk binders rec_stack) branches
+    | TLocated _ -> ()
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk [] [] core;
+  !table
+
+(** Dynamic entry multiplicities. [entry_mult(N)] is the total dynamic
+    executions of N's body per program run: the sum over outside uses
+    of their absolute site multiplicities (a site inside loops
+    multiplies by each enclosing loop's [entry_mult * BOUND]).
+    Only one-shot-shaped binders have trackable entries; anything
+    else poisons to [None] (refuse), as do unknown bounds, overflow
+    (capped), and non-convergence (capped at 8 iterations). *)
+let factor_entry_mults facts rec_set core bound_of =
+  let entries = factor_all_entries rec_set core in
+  let get_entries n = try List.assoc n entries with Not_found -> [] in
+  let cap = 1_000_000_000_000 in
+  let mul_capped a b =
+    if a = 0 || b = 0 then Some 0
+    else if a > cap / b then None
+    else Some (a * b)
+  in
+  let add_capped a b = if a > cap - b then None else Some (a + b) in
+  let rec site_mult entry = function
+    | [] -> Some 1
+    | (nm, body) :: rest -> (
+        match site_mult entry rest with
+        | None -> None
+        | Some m -> (
+            match bound_of nm body with
+            | None -> None
+            | Some b -> (
+                match entry nm with
+                | None -> None
+                | Some e -> (
+                    match mul_capped e b with
+                    | None -> None
+                    | Some eb -> mul_capped m eb))))
+  in
+  let trackable n =
+    match List.assoc_opt n facts with
+    | Some f -> factor_one_shot_shaped (n, f)
+    | None -> false
+  in
+  let names = List.map fst entries in
+  let rec loop iters cur =
+    let entry n =
+      match List.assoc_opt n cur with
+      | Some v -> v
+      | None ->
+          (* Trackable but never used outside its body: dead code,
+             zero executions (the definition binding is still
+             charged by the coverage formula). *)
+          if trackable n then Some 0 else None
+    in
+    let next =
+      List.map
+        (fun n ->
+          let total =
+            if not (trackable n) then None
+            else
+              List.fold_left
+                (fun acc (_, stack) ->
+                  match acc with
+                  | None -> None
+                  | Some t -> (
+                      match site_mult entry stack with
+                      | None -> None
+                      | Some s -> add_capped t s))
+                (Some 0) (get_entries n)
+          in
+          (n, total))
+        names
+    in
+    let changed =
+      List.exists (fun (n, v) -> List.assoc n cur <> v) next
+    in
+    if not changed then next
+    else if iters >= 8 then List.map (fun (n, _) -> (n, None)) next
+    else loop (iters + 1) next
+  in
+  let init = List.map (fun n -> (n, Some 1)) names in
+  loop 0 init
+
+let best_factor_candidate prelude_names core =
+  (* Precise recursion classification (round 3): one-shot factory lets
+     are not recursive; only re-entered lambdas are. *)
+  let facts = factor_collect_binders core in
+  let rec_set = factor_recursive_set_from_facts facts core in
+  (* Loop bounds, memoized per round (binder names are unique). *)
+  let bound_cache = Hashtbl.create 32 in
+  let bound_of name body =
+    match Hashtbl.find_opt bound_cache name with
+    | Some bound -> bound
+    | None ->
+        let bound = factor_loop_bound rec_set core name body in
+        Hashtbl.add bound_cache name bound;
+        bound
+  in
+  (* Dynamic entry multiplicities per binder ([None] poisons). *)
+  let entry_map = factor_entry_mults facts rec_set core bound_of in
+  let entry_of name =
+    match List.assoc_opt name entry_map with
+    | Some v -> v
+    | None -> None
+  in
+  (* Capped multiplication (overflow poisons to [None]: refuse). *)
+  let mult_cap = 1_000_000_000_000 in
+  let mul2 a b =
+    match (a, b) with
+    | Some a, Some b ->
+        if a = 0 || b = 0 then Some 0
+        else if a > mult_cap / b then None
+        else Some (a * b)
+    | _ -> None
+  in
+  let counts = ref Cse.TermMap.empty in
+  (* [in_rec] tracks recursive/re-entered bodies; [mult] is the dynamic
+     execution multiplicity at this point ([None] poisons: an unknown
+     bound sits above). At a recursive lambda the body multiplicity
+     becomes entries * BOUND (replacing the path multiplicity: the
+     entries already count absolute executions). *)
+  let rec walk in_rec mult term =
     if
       (not (is_factor_trivial term))
       && (not (is_factor_lazy_head term))
@@ -2241,29 +3051,58 @@ let best_factor_candidate prelude_names core =
       let key = Cse.normalize_term term in
       let entry =
         match Cse.TermMap.find_opt key !counts with
-        | Some (n, first, rec_) -> (n + 1, first, rec_ || in_rec)
-        | None -> (1, term, in_rec)
+        | Some (n, first, rec_, total) ->
+            let total' =
+              match (total, mult) with
+              | Some t, Some m ->
+                  if t > mult_cap - m then None else Some (t + m)
+              | _ -> None
+            in
+            (n + 1, first, rec_ || in_rec, total')
+        | None -> (1, term, in_rec, mult)
       in
       counts := Cse.TermMap.add key entry !counts
     end;
     (match view term with
-    | Apply (f, x) ->
-        walk in_rec f;
-        walk in_rec x
+    | Apply (f, x) -> (
+        match view f with
+        | Lambda (name, body) ->
+            (* A let-binding: the body runs once per binding
+               evaluation (path multiplicity); the bound value's
+               embedded closures are applied per use of the name, so
+               the value side scales by the entry multiplicity. *)
+            walk in_rec mult body;
+            let mult_a =
+              match (mult, entry_of name) with
+              | Some m, Some e ->
+                  if m = 0 || e = 0 then Some 0
+                  else if m > mult_cap / e then None
+                  else Some (m * e)
+              | _ -> None
+            in
+            walk in_rec mult_a x
+        | _ ->
+            walk in_rec mult f;
+            walk in_rec mult x)
     | Lambda (name, body) ->
-        let rec_ = in_rec || factor_self_call name body in
-        walk rec_ body
-    | Delay t -> walk in_rec t
-    | Force t -> walk in_rec t
+        if ExactNameSet.mem name rec_set then
+          (* Body executions per run: absolute entries times BOUND
+             (replaces the path multiplicity: entries already count
+             absolute executions). *)
+          let mult' = mul2 (entry_of name) (bound_of name body) in
+          walk true mult' body
+        else walk in_rec mult body
+    | Delay t -> walk in_rec mult t
+    | Force t -> walk in_rec mult t
     | Case (scrutinee, branches) ->
-        walk in_rec scrutinee;
-        List.iter (walk in_rec) branches
+        walk in_rec mult scrutinee;
+        List.iter (walk in_rec mult) branches
     | Var _ | Constant _ | Builtin _ | Error -> ()
     (* Unreachable: [view] strips every [TLocated]; the arm is only
        here for exhaustiveness. *)
     | TLocated _ -> ())
   in
-  walk false core;
+  walk false (Some 1) core;
   (* Binders in core that shadow prelude names: any candidate using those
      prelude names freely cannot be shared (occurrences would resolve to
      different binders). Computed once per round. *)
@@ -2273,15 +3112,16 @@ let best_factor_candidate prelude_names core =
   in
   let best = ref None in
   Cse.TermMap.iter
-    (fun key (count, first, any_rec) ->
+    (fun key (count, first, any_rec, total_mult) ->
       if count >= 2 then begin
         (* F1: occurrences inside a recursive/re-entered body run many
-           times per syntactic site (hot-loop +2.65%). The CEK fee for
-           the added calls (including the definition binding) must be
-           covered by a conservative execution bound. Without such a
-           bound, refuse: the per-site count underestimates dynamic
-           executions. *)
-        if not any_rec then begin
+           times per syntactic site (hot-loop +2.65%). Factoring there
+           is allowed only when a conservative execution bound proves
+           the full added fee covered (see the round-3 note above):
+             bytes_saved * 44 >= added_steps * 6.9236,
+           with per-occurrence loop multiplicities plus the definition
+           binding. Unknown bound (or overflow): refuse. *)
+        begin
         let free = free_name_set first in
         (* F3: prelude names stay free in the shared definition only if
            no occurrence shadows them. If core binds a prelude name that
@@ -2325,14 +3165,36 @@ let best_factor_candidate prelude_names core =
             (count * body_bits) - def_bits - (count * call_bits)
           in
           if saving >= factor_margin_bits then begin
-            let steps = count * factor_steps_per_call k_cost in
             let fee_saved =
               (float_of_int saving /. 8.0) *. factor_lovelace_per_byte
             in
-            let fee_added =
-              float_of_int steps *. factor_lovelace_per_cek_step
+            let covered =
+              if not any_rec then
+                (* Outside loops the per-site count is exact: the
+                   round-1 rule stands unchanged. *)
+                let steps = count * factor_steps_per_call k_cost in
+                let fee_added =
+                  float_of_int steps *. factor_lovelace_per_cek_step
+                in
+                fee_saved > fee_added
+              else
+                (* Inside recursive bodies: the full added fee over
+                   every occurrence with its loop multiplicity, plus
+                   the definition binding, must be covered. *)
+                match total_mult with
+                | None -> false
+                | Some total ->
+                    let steps =
+                      factor_defn_binding_steps k_cost
+                      + (factor_steps_per_call k_cost * total)
+                    in
+                    let fee_added =
+                      float_of_int steps
+                      *. factor_lovelace_per_cek_step_exact
+                    in
+                    fee_saved >= fee_added
             in
-            if fee_saved > fee_added then
+            if covered then
               match !best with
               | None -> best := Some (key, first, count, params, saving)
               | Some (_, _, _, _, best_saving) ->
