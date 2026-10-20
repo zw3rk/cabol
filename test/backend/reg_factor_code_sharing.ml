@@ -585,6 +585,33 @@ let test_cse_one_shot_factored _ =
   assert_same_value ~label:"cse one-shot" term rw;
   assert_no_flop ~label:"cse one-shot" term rw
 
+(** R3: a wrapper applied sequentially (later calls nested in
+    earlier calls' continuations, the fc03 contains_1 shape) is not
+    re-entered: each call runs the bound closure once, so a duplicate
+    inside the closure factors with exact entry-count charging (here
+    twice). Value: the outer call's continuation discards its argument
+    and runs the inner call: (20 + (2184 + 2184)) = 4388. *)
+let test_sequential_wrapper_factored _ =
+  let w = varn "w" 600 in
+  let value =
+    lamn "a" 601
+      (lamn "k" 602
+         (app (varn "k" 602)
+            (add_int (varn "a" 601) (add_int big_closed big_closed))))
+  in
+  let k2 = lamn "r2" 603 (varn "r2" 603) in
+  let k1 = lamn "r1" 604 (app (app w (int 20)) k2) in
+  let body = app (app w (int 10)) k1 in
+  let term = app (lamn "w" 600 body) value in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "sequential wrapper: term must change" (rw <> term);
+  assert_equal ~msg:"sequential wrapper: exactly one shared definition" 1
+    (count_factor 0 rw);
+  assert_succeeds_int ~label:"sequential wrapper" 4388 term;
+  assert_succeeds_int ~label:"sequential wrapper factored" 4388 rw;
+  assert_same_value ~label:"sequential wrapper" term rw;
+  assert_no_flop ~label:"sequential wrapper" term rw
+
 (** R3: a closure passed as a value (here, to an applier) is
     re-entered an unknown number of times: it stays recursive and its
     inner duplicate stays unchanged (structural assert only, mirroring
@@ -698,6 +725,8 @@ let suite =
          >:: test_recursive_body_not_factored;
          "R3 one-shot factory let factors" >:: test_factory_one_shot_factored;
          "R3 CSE-shaped one-shot let factors" >:: test_cse_one_shot_factored;
+         "R3 sequential wrapper with nested calls factors"
+         >:: test_sequential_wrapper_factored;
          "R3 fixpoint-passed loop not factored"
          >:: test_fixpoint_passed_loop_refused;
          "R3 hot-loop counter body not factored"
