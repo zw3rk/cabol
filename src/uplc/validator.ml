@@ -73,8 +73,13 @@ let builtin_arity = function
   
   (* ByteString binary operations *)
   | AppendByteString | EqualsByteString | LessThanByteString 
-  | LessThanEqualsByteString | AndByteString | OrByteString 
-  | XorByteString -> 2
+  | LessThanEqualsByteString -> 2
+
+  (* Bitwise operations take a fill/rounding Bool first (CORRECTNESS-4):
+     Bool -> ByteString -> ByteString -> ByteString, as evaluated
+     (Eval_reference), emitted (ternary_primop) and judged
+     (static_arity). *)
+  | AndByteString | OrByteString | XorByteString -> 3
   
   (* ByteString unary operations *)
   | LengthOfByteString | ComplementByteString | Sha2_256 | Sha3_256 
