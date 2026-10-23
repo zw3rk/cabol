@@ -1,0 +1,4 @@
+(test
+ (name test_vlq_decoder)
+ (modules test_vlq_decoder)
+ (libraries vlq_decoder ounit2))

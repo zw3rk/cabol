@@ -64,33 +64,43 @@ let create_decode_state () = {
   name_idx = 0;
 }
 
-(* Decode a mapping segment with delta values *)
+(* Decode a mapping segment with delta values. Arity is validated BEFORE
+   any cursor moves (DRY-4): the Source Map v3 reader accepts only 1, 4,
+   or 5 fields, and a rejected segment must not shift the cursor that
+   [decode_mappings] keeps for the next segment on the line. The old
+   shape added [generated_col_delta] first, so arity 2/3 corrupted the
+   rest of the line, and the open [:: rest] tail accepted arity 6+. *)
 let decode_mapping_segment state values =
   match values with
-  | [] -> None
-  | generated_col_delta :: rest ->
+  | [ generated_col_delta ] ->
+      (* 1-field segment: only generated column *)
       state.generated_col <- state.generated_col + generated_col_delta;
-      match rest with
-      | [] -> 
-          (* 1-field segment: only generated column *)
-          Some (Printf.sprintf "generated_col = %d" state.generated_col)
-      | source_file_delta :: source_line_delta :: source_col_delta :: rest ->
-          (* 4 or 5-field segment *)
-          state.source_file_idx <- state.source_file_idx + source_file_delta;
-          state.source_line <- state.source_line + source_line_delta;
-          state.source_col <- state.source_col + source_col_delta;
-          let name_part = match rest with
-          | [name_delta] ->
-              state.name_idx <- state.name_idx + name_delta;
-              Printf.sprintf ", name_idx = %d" state.name_idx
-          | _ -> ""
-          in
-          Some (Printf.sprintf 
-            "generated_col = %d, source_file = %d, source_line = %d, source_col = %d%s"
-            state.generated_col state.source_file_idx state.source_line state.source_col name_part)
-      | _ -> 
-          (* Invalid segment *)
-          None
+      Some (Printf.sprintf "generated_col = %d" state.generated_col)
+  | [ generated_col_delta; source_file_delta; source_line_delta;
+      source_col_delta ] ->
+      (* 4-field segment *)
+      state.generated_col <- state.generated_col + generated_col_delta;
+      state.source_file_idx <- state.source_file_idx + source_file_delta;
+      state.source_line <- state.source_line + source_line_delta;
+      state.source_col <- state.source_col + source_col_delta;
+      Some (Printf.sprintf
+        "generated_col = %d, source_file = %d, source_line = %d, source_col = %d"
+        state.generated_col state.source_file_idx state.source_line state.source_col)
+  | [ generated_col_delta; source_file_delta; source_line_delta;
+      source_col_delta; name_delta ] ->
+      (* 5-field segment *)
+      state.generated_col <- state.generated_col + generated_col_delta;
+      state.source_file_idx <- state.source_file_idx + source_file_delta;
+      state.source_line <- state.source_line + source_line_delta;
+      state.source_col <- state.source_col + source_col_delta;
+      state.name_idx <- state.name_idx + name_delta;
+      Some (Printf.sprintf
+        "generated_col = %d, source_file = %d, source_line = %d, source_col = %d, name_idx = %d"
+        state.generated_col state.source_file_idx state.source_line state.source_col state.name_idx)
+  | _ ->
+      (* Invalid arity (0, 2, 3, or 6+ fields): reject with the cursor
+         untouched, matching the reader's 1/4/5 rule. *)
+      None
 
 (* Decode all mappings *)
 let decode_mappings mappings_str =
