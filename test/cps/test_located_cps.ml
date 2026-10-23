@@ -325,6 +325,38 @@ let test_shrink_identity_elim_respects_cont_shadowing _ =
     ~printer:Cps_pp.term_to_string expected
     (Optimize.shrink_fixpoint shadow_2a_input)
 
+(* CORRECTNESS-3: rule 2A rewrites each [TContApp (k, [arg])] to [arg]
+   and drops the identity binder. A use nested inside another use's
+   argument is still the same [k] (no shadowing binder between them),
+   so it must be rewritten too — otherwise the binder is removed while
+   a call to it survives. *)
+let nested_identity_use_input =
+  TLetCont
+    ( "k",
+      [ "x" ],
+      TVar "x",
+      TContApp ("k", [ TContApp ("k", [ TValue (VInt 1) ]) ]) )
+
+let test_shrink_identity_elim_substitutes_nested_use_in_argument _ =
+  assert_equal
+    ~msg:"nested identity-continuation use in the argument must be eliminated"
+    ~printer:Cps_pp.term_to_string
+    (TValue (VInt 1))
+    (Optimize.shrink_fixpoint nested_identity_use_input)
+
+(* CORRECTNESS-3, wrapped variant from the finding: the leftover call
+   after binder removal binds the OUTER same-named continuation, so it
+   runs the error continuation instead of returning the value. *)
+let nested_identity_use_shadowed_input =
+  TLetCont ("k", [ "x" ], TError "outer", nested_identity_use_input)
+
+let test_shrink_identity_elim_nested_use_under_outer_binder _ =
+  let expected = TLetCont ("k", [ "x" ], TError "outer", TValue (VInt 1)) in
+  assert_equal
+    ~msg:"leftover nested call must not dispatch to the outer continuation"
+    ~printer:Cps_pp.term_to_string expected
+    (Optimize.shrink_fixpoint nested_identity_use_shadowed_input)
+
 (* A [TContApp]/[TPrimApp] in [TLet] RHS position jumps and never binds
    the variable; the let body is unreachable. Rule 2D must decline to
    drop or duplicate it. *)
@@ -599,6 +631,10 @@ let suite =
          >:: test_shrink_single_use_inline_respects_cont_shadowing;
          "shrink 2A respects continuation shadowing"
          >:: test_shrink_identity_elim_respects_cont_shadowing;
+         "shrink 2A substitutes nested use in argument"
+         >:: test_shrink_identity_elim_substitutes_nested_use_in_argument;
+         "shrink 2A nested use under outer binder"
+         >:: test_shrink_identity_elim_nested_use_under_outer_binder;
          "shrink 2D keeps unreachable rest after cont jump"
          >:: test_shrink_dead_let_keeps_unreachable_rest_after_cont_jump;
          "shrink 2D keeps unreachable rest after prim jump"

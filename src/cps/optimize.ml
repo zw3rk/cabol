@@ -1070,11 +1070,16 @@ let rec shrink_term term =
   | THalt t -> THalt (shrink_term t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
-(** Replace TContApp(k, [arg]) with arg in term — for identity continuations *)
+(** Replace TContApp(k, [arg]) with arg in term — for identity continuations.
+    CORRECTNESS-3: the argument itself is rewritten — a use nested in
+    [arg] names the same [k] (no shadowing binder sits between the two
+    calls), so returning [arg] unchanged would leave a call to a binder
+    that rule 2A is about to drop. Shadowing inside [arg] is still
+    honored by the [TLetCont] arms below. *)
 and substitute_cont_app k term =
   match term with
   | TLocated (loc, term) -> TLocated (loc, substitute_cont_app k term)
-  | TContApp (k', [arg]) when k' = k -> arg
+  | TContApp (k', [arg]) when k' = k -> substitute_cont_app k arg
   | TContApp (k', args) when k' = k ->
       (* Multi-arg identity cont — shouldn't happen but handle gracefully *)
       (match args with [a] -> a | _ -> TContApp (k', args))
