@@ -27,34 +27,46 @@ let create () = {
   copybook_cache = StringMap.empty;
 }
 
-(** Get file modification time *)
+(** Get file modification time, or [None] when the file cannot be
+    statted. A failed stat is not a time (CORRECTNESS-2): the old 0.0
+    sentinel compared equal to itself, so bytes read while [stat] was
+    failing were stored under 0.0 and served from the cache on the next
+    failed stat — and a real on-disk 0.0 mtime collided with the same
+    sentinel. *)
 let get_mtime path =
-  try
-    let stats = Unix.stat path in
-    stats.Unix.st_mtime
-  with Unix.Unix_error _ -> 0.0
+  try Some (Unix.stat path).Unix.st_mtime
+  with Unix.Unix_error _ -> None
+
+(** Read a whole file; the caller owns caching decisions. *)
+let read_whole path =
+  let ic = open_in path in
+  let len = in_channel_length ic in
+  let content = really_input_string ic len in
+  close_in ic;
+  content
 
 (** Read file with caching *)
 let read_file_cached cache path =
-  let current_mtime = get_mtime path in
+  match get_mtime path with
+  | None ->
+      (* Unstattable: read through without caching. Storing anything
+         under a sentinel here would let the next failed stat hit it. *)
+      read_whole path
+  | Some current_mtime -> (
+      match StringMap.find_opt path cache.copybook_cache with
+      | Some entry when entry.mtime = current_mtime ->
+          (* Cache hit with valid mtime *)
+          entry.content
+      | _ ->
+          (* Cache miss or stale entry *)
+          let content = read_whole path in
 
-  match StringMap.find_opt path cache.copybook_cache with
-  | Some entry when entry.mtime = current_mtime ->
-      (* Cache hit with valid mtime *)
-      entry.content
-  | _ ->
-      (* Cache miss or stale entry *)
-      let ic = open_in path in
-      let len = in_channel_length ic in
-      let content = really_input_string ic len in
-      close_in ic;
+          (* Update cache *)
+          cache.copybook_cache <- StringMap.add path
+            { content; mtime = current_mtime }
+            cache.copybook_cache;
 
-      (* Update cache *)
-      cache.copybook_cache <- StringMap.add path
-        { content; mtime = current_mtime }
-        cache.copybook_cache;
-
-      content
+          content)
 
 (** Clear all caches *)
 let clear cache =

@@ -521,6 +521,12 @@
  (libraries cabol.preprocessor unix ounit2)
  (modules reg_C13_processed_cache))
 
+; CORRECTNESS-2: a failed stat is not mtime 0.0 (no-sentinel contract).
+(test
+ (name test_cache_mtime)
+ (libraries cabol.preprocessor unix ounit2)
+ (modules test_cache_mtime))
+
 ; WO-D3: Lean-keyword collisions in generated theorem declaration names —
 ; guillemet-escaped emission + manifest round-trip; ordinary names pinned
 ; byte-identical.
