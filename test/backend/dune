@@ -125,6 +125,11 @@
             ounit2 str))
 
 (test
+ (name test_eval_force)
+ (modules test_eval_force)
+ (libraries cabol.backend cabol.uplc ounit2 zarith))
+
+(test
  (name reg_A3_dead_binding_totality)
  (modules reg_A3_dead_binding_totality)
  (libraries cabol.backend cabol.uplc cabol.common ounit2))
