@@ -1,5 +1,11 @@
 (** reg_C01 — packet DEF-C-01: the error printers crashed on column-0
-    diagnostics.
+    diagnostics. Extended by the defects batch
+    (CORRECTNESS-1/SOLID-1/DRY-1/BOUNDS-1/TEST-2): the stacked renderers
+    ([Syntax_helper.format_syntax_error] feeding
+    [Error_report.format_error_with_context]) are unified — [Parse]
+    stores a plain summary plus analysis details, and the single
+    renderer lays out one header, one source line, and one caret.
+    Columns stay 0-based and the caret sits under the reported column.
 
     Original repro: [Error_report.format_error_with_context] rendered the
     caret with [spaces (err.column - 1)]; a diagnostic whose column is 0
@@ -8,10 +14,12 @@
     [String.make (-1)] and escaped as an uncaught Invalid_argument —
     [main] catches only [Failure]. The same unclamped pattern lived in the
     function's two help lines and in [Syntax_helper.format_syntax_error].
+    The stacked era also drew every larger column one character early
+    ([column - 1] on a 0-based column).
 
-    + a column-0 error renders the caret block with the caret at column 1;
-    − a column-3 error still renders its caret under column 3;
-    + [Syntax_helper.format_syntax_error] survives a column-0 position;
+    + a column-0 error renders the caret block with the caret under column 0;
+    + a column-3 error renders its caret under column 3 (three spaces);
+    + syntax-error analysis details keep their shape;
     R the trigger contract parses to a located Error and its full
       diagnostic renders without an exception. *)
 
@@ -32,9 +40,10 @@ let temp_file prefix content =
   close_out oc;
   path
 
-(* The rendered caret line for a diagnostic at 1-based column [column]:
-     "     | " (7 chars) + (column - 1 clamped to >= 0) spaces + caret. *)
-let caret_line column = "     | " ^ String.make (max 0 (column - 1)) ' ' ^ "^\n"
+(* The rendered caret line for a diagnostic at 0-based column [column]:
+     "     | " (7 chars) + [column] spaces (clamped to >= 0) + caret,
+   so the caret sits under the reported column. *)
+let caret_pad column = "     | " ^ String.make (max 0 column) ' ' ^ "^\n"
 
 let error_info path line column message =
   { Cabol_parser.Error_report.
@@ -51,8 +60,8 @@ let test_column_zero_caret_at_first_column _ =
     (contains rendered (Filename.basename path ^ ":1:0: CONFIGURATION"));
   assert_bool
     (Printf.sprintf
-       "expected caret at column 1 (no crash on column 0), got:\n%s" rendered)
-    (contains rendered (caret_line 1))
+       "expected caret under column 0 (no crash on column 0), got:\n%s" rendered)
+    (contains rendered (caret_pad 0))
 
 let test_column_three_caret_under_third_column _ =
   let path = temp_file "reg-c01-col3" "  CONFIGURATION SECTION.\n" in
@@ -62,21 +71,18 @@ let test_column_three_caret_under_third_column _ =
   in
   assert_bool
     (Printf.sprintf "expected caret under column 3, got:\n%s" rendered)
-    (contains rendered (caret_line 3))
+    (contains rendered (caret_pad 3));
+  assert_bool
+    (Printf.sprintf "expected the unified syntax help text, got:\n%s" rendered)
+    (contains rendered "Check for missing keywords, operators, or punctuation")
 
-let test_syntax_helper_column_zero _ =
-  let pos =
-    { Lexing.pos_fname = "reg-c01.cabol";
-      pos_lnum = 1; pos_bol = 0; pos_cnum = 0 }
-  in
-  let rendered =
-    Cabol_parser.Syntax_helper.format_syntax_error
-      "reg-c01.cabol" pos "Syntax error" "CONFIGURATION SECTION."
+let test_syntax_details_shape _ =
+  let details =
+    Cabol_parser.Syntax_helper.syntax_error_details "CONFIGURATION SECTION."
   in
   assert_bool
-    (Printf.sprintf
-       "format_syntax_error must render a column-0 caret, got:\n%s" rendered)
-    (contains rendered (caret_line 1))
+    (Printf.sprintf "details must carry the analysis text, got:\n%s" details)
+    (contains details "Unexpected token or missing punctuation")
 
 (* The CABOL-TARGET-MISSING semantic production reduces on the DATA
    lookahead, so the trigger carries a full body; CONFIGURATION sits at
@@ -119,7 +125,7 @@ let test_trigger_contract_diagnostic_renders _ =
         (Printf.sprintf
            "rendered diagnostic must contain the caret line, got:\n%s"
            rendered)
-        (contains rendered (caret_line 1))
+        (contains rendered (caret_pad 0))
 
 let () =
   run_test_tt_main
@@ -129,8 +135,8 @@ let () =
            >:: test_column_zero_caret_at_first_column;
            "column 3 renders caret under column 3"
            >:: test_column_three_caret_under_third_column;
-           "format_syntax_error survives column 0"
-           >:: test_syntax_helper_column_zero;
+           "syntax details keep their shape"
+           >:: test_syntax_details_shape;
            "trigger contract diagnostic renders"
            >:: test_trigger_contract_diagnostic_renders;
          ])

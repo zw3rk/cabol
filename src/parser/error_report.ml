@@ -28,63 +28,19 @@ let read_line filename line_num =
 (** Create a string of spaces *)
 let spaces n = String.make n ' '
 
-(** Format error with source context *)
-let format_error_with_context err =
-  let basic_msg =
-    Printf.sprintf "%s:%d:%d: %s" err.filename err.line err.column err.message
-  in
-
-  match read_line err.filename err.line with
-  | None -> basic_msg
-  | Some source_line ->
-      (* Build the error display *)
-      let lines = Buffer.create 256 in
-
-      (* Error location *)
-      Buffer.add_string lines basic_msg;
-      Buffer.add_char lines '\n';
-      Buffer.add_char lines '\n';
-
-      (* Line number and source *)
-      Buffer.add_string lines (Printf.sprintf "%4d | %s\n" err.line source_line);
-
-      (* Caret pointing to error column. DEF-C-01: a diagnostic at
-         column 0 (e.g. a token starting at the very beginning of a
-         line) would compute [column - 1 = -1] and crash [String.make]
-         with Invalid_argument before the curated message could render;
-         clamp the caret offset to 0 instead. *)
-      let caret_pad = max 0 (err.column - 1) in
-      Buffer.add_string lines "     | ";
-      Buffer.add_string lines (spaces caret_pad);
-      Buffer.add_string lines "^\n";
-
-      (* Help text if available *)
-      (match err.message with
-      | "Syntax error" ->
-          Buffer.add_string lines "     | ";
-          Buffer.add_string lines (spaces caret_pad);
-          Buffer.add_string lines "Expected: statement or end of block\n"
-      | msg
-        when try
-               let _ = Str.search_forward (Str.regexp "Unbound") msg 0 in
-               true
-             with Not_found -> false ->
-          Buffer.add_string lines "     | ";
-          Buffer.add_string lines (spaces caret_pad);
-          Buffer.add_string lines
-            "Undefined identifier - check spelling and declaration\n"
-      | _ -> ());
-
-      Buffer.contents lines
-
-(** Enhanced error printer *)
-let print_error_enhanced err = prerr_endline (format_error_with_context err)
-
-(** Get contextual help for common errors *)
+(** Get contextual help for common errors. This is the single source of
+    help text (DRY-1): [format_error_with_context] calls it instead of
+    keeping its own help arms. Defined before the renderer, which uses it. *)
 let get_error_help error_msg =
   match error_msg with
   | "Syntax error" ->
       Some "Check for missing keywords, operators, or punctuation"
+  | msg
+    when try
+           let _ = Str.search_forward (Str.regexp "Unbound") msg 0 in
+           true
+         with Not_found -> false ->
+      Some "Undefined identifier - check spelling and declaration"
   | msg
     when try
            let _ = Str.search_forward (Str.regexp "< TOTAL-PRICE") msg 0 in
@@ -106,3 +62,69 @@ let get_error_help error_msg =
          with Not_found -> false ->
       Some "Check for invalid characters or malformed tokens"
   | _ -> None
+
+(** Render the caret line pointing at a 0-based [column] of the source
+    line: the ["     | "] gutter plus exactly [column] spaces, so the
+    caret sits under the reported column. Columns are 0-based throughout
+    the parser ([Parse.position_info]: the first character is column 0),
+    and a negative column clamps to 0. This is the single place caret
+    layout lives (CORRECTNESS-1/SOLID-1/DRY-1/BOUNDS-1: the syntax helper
+    no longer renders its own caret block, and [Parse] no longer stores
+    a pre-rendered diagnostic as the error message). *)
+let render_caret column =
+  "     | " ^ spaces (max 0 column) ^ "^\n"
+
+(** Split a message into its first line (the header summary) and the
+    rest (detail lines, without the leading newline). Syntax-error
+    messages carry multi-line details after a one-line ["Syntax error"]
+    summary; every other diagnostic is one line. *)
+let split_first_line message =
+  match String.index_opt message '\n' with
+  | None -> (message, "")
+  | Some i ->
+      ( String.sub message 0 i,
+        String.sub message (i + 1) (String.length message - i - 1) )
+
+(** Format error with source context *)
+let format_error_with_context err =
+  let first_line, details = split_first_line err.message in
+  let basic_msg =
+    Printf.sprintf "%s:%d:%d: %s" err.filename err.line err.column first_line
+  in
+
+  match read_line err.filename err.line with
+  | None ->
+      if details = "" then basic_msg else basic_msg ^ "\n" ^ details
+  | Some source_line ->
+      (* Build the error display *)
+      let lines = Buffer.create 256 in
+
+      (* Error location *)
+      Buffer.add_string lines basic_msg;
+      Buffer.add_char lines '\n';
+      Buffer.add_char lines '\n';
+
+      (* Line number and source *)
+      Buffer.add_string lines (Printf.sprintf "%4d | %s\n" err.line source_line);
+
+      (* Caret under the reported column *)
+      Buffer.add_string lines (render_caret err.column);
+
+      (* Detail lines carried in the message (syntax-error analysis) *)
+      if details <> "" then begin
+        Buffer.add_string lines details;
+        Buffer.add_char lines '\n'
+      end;
+
+      (* Help text, from the single help source above *)
+      (match get_error_help first_line with
+      | Some help ->
+          Buffer.add_string lines "     | ";
+          Buffer.add_string lines help;
+          Buffer.add_string lines "\n"
+      | None -> ());
+
+      Buffer.contents lines
+
+(** Enhanced error printer *)
+let print_error_enhanced err = prerr_endline (format_error_with_context err)

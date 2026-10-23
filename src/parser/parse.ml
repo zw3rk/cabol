@@ -104,13 +104,16 @@ let parse_string ?(filename = "<string>") source =
             List.nth lines (pos.pos_lnum - 1)
           with _ -> ""
         in
-        let enhanced_msg =
-          Syntax_helper.format_syntax_error filename pos "Syntax error"
-            source_line
+        (* Store a plain summary plus analysis details — not a rendered
+           diagnostic (CORRECTNESS-1/SOLID-1): the single renderer
+           [Error_report.format_error_with_context] lays out the header,
+           source line and caret from the stored location. *)
+        let message =
+          "Syntax error" ^ Syntax_helper.syntax_error_details source_line
         in
         Error
           (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
-             enhanced_msg)
+             message)
     | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
         (* M8: a grammar-action failure is reported at the offending
            production's start position with its stable diagnostic code,
@@ -183,13 +186,15 @@ let parse_preprocessed preprocessed =
              position.pos_fname position ("Lexical error: " ^ message))
     | Parser.Error ->
         let position = lexbuf.Lexing.lex_curr_p in
-        let enhanced_message =
-          Syntax_helper.format_syntax_error position.pos_fname position
-            "Syntax error" (source_line position)
+        (* Plain summary plus analysis details; layout is the single
+           renderer's job (CORRECTNESS-1/SOLID-1). *)
+        let message =
+          "Syntax error"
+          ^ Syntax_helper.syntax_error_details (source_line position)
         in
         Error
           (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR"
-             position.pos_fname position enhanced_message)
+             position.pos_fname position message)
     | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
         (* FIX3: grammar-action positions are already physical —
            [next_token] rewrote lex_start_p/lex_curr_p to origins
@@ -235,13 +240,14 @@ let parse_file_raw filename =
                 input_line channel
               with _ -> ""
             in
-            let enhanced_msg =
-              Syntax_helper.format_syntax_error filename pos "Syntax error"
-                source_line
+            (* Plain summary plus analysis details; layout is the single
+               renderer's job (CORRECTNESS-1/SOLID-1). *)
+            let message =
+              "Syntax error" ^ Syntax_helper.syntax_error_details source_line
             in
             Error
               (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
-                 enhanced_msg)
+                 message)
         | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
             (* M8: located, coded grammar-action failure. *)
             Error

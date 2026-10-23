@@ -177,25 +177,14 @@ let get_context_help lexbuf =
   in
   suggestions_for_line current_line
 
-(** Enhanced error message formatter *)
-let format_syntax_error filename pos _message source_line =
-  let line = pos.pos_lnum in
-  let column = pos.pos_cnum - pos.pos_bol in
-  
+(** Syntax-error analysis for a failing source line. Returns the detail
+    text (starting with ["\nError: "]) that [Parse] stores after the
+    one-line ["Syntax error"] summary in the error message; the single
+    renderer ([Error_report.format_error_with_context]) lays it out under
+    its own location header and caret (CORRECTNESS-1/SOLID-1/DRY-1: this
+    module no longer formats headers or carets). *)
+let syntax_error_details source_line =
   let buffer = Buffer.create 256 in
-  
-  (* Error location *)
-  Buffer.add_string buffer (Printf.sprintf "%s:%d:%d: Syntax error\n" filename line column);
-  
-  (* Source line with error pointer. DEF-C-01: clamp the caret offset —
-     a column-0 diagnostic computes [column - 1 = -1] and crashes
-     [String.make] with Invalid_argument instead of rendering. *)
-  if source_line <> "" then begin
-    Buffer.add_string buffer (Printf.sprintf "\n%4d | %s\n" line source_line);
-    Buffer.add_string buffer "     | ";
-    Buffer.add_string buffer (String.make (max 0 (column - 1)) ' ');
-    Buffer.add_string buffer "^\n";
-  end;
   
   (* Error details *)
   Buffer.add_string buffer "\nError: ";
