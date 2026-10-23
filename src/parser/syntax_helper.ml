@@ -121,6 +121,31 @@ let find_closest_keyword word =
   | (kw, dist) :: _ when dist <= 2 -> Some kw
   | _ -> None
 
+(** True when the line mentions [OCCURS <number>] without a following
+    TIMES. The single detector (DRY-3) behind both the one-line
+    suggestion below and the detail text in [syntax_error_details]:
+    the old pair disagreed (end-anchored here, prefix match there that
+    fired even when TIMES was present) — and both were dead in practice,
+    because OCaml [Str] has no [\s] class: [\s] matches the literal
+    letter "s", never a space (probed: [a\sb] rejects "a b", accepts
+    "asb"). The shared predicate spells whitespace out as [[ \t]]. *)
+let occurs_without_times line =
+  let has_occurs_num =
+    try
+      ignore (Str.search_forward (Str.regexp "OCCURS[ \t]+[0-9]+") line 0);
+      true
+    with Not_found -> false
+  in
+  let has_occurs_num_times =
+    try
+      ignore
+        (Str.search_forward (Str.regexp "OCCURS[ \t]+[0-9]+[ \t]*TIMES")
+           line 0);
+      true
+    with Not_found -> false
+  in
+  has_occurs_num && not has_occurs_num_times
+
 (** Get context-specific error help *)
 (* Line-based suggestions for a failing parse (L5: extracted from
    [get_context_help] so tests can pin the hints directly). *)
@@ -128,7 +153,7 @@ let suggestions_for_line current_line =
   let suggestions = ref [] in
   
   (* OCCURS without TIMES *)
-  if Str.string_match (Str.regexp ".*OCCURS\\s+\\([0-9]+\\)\\s*$") current_line 0 then
+  if occurs_without_times current_line then
     suggestions := "Add TIMES after the number (e.g., OCCURS 10 TIMES)" :: !suggestions;
   
   (* Missing period *)
@@ -200,7 +225,7 @@ let syntax_error_details source_line =
     with _ -> ""
   in
   
-  if Str.string_match (Str.regexp ".*OCCURS\\s+[0-9]+") source_line 0 then begin
+  if occurs_without_times source_line then begin
     Buffer.add_string buffer "Missing TIMES keyword after OCCURS\n";
     Buffer.add_string buffer "\nExpected: OCCURS <number> TIMES\n";
     Buffer.add_string buffer "Example:  OCCURS 10 TIMES\n";

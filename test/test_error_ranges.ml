@@ -64,6 +64,28 @@ let test_compute_error_help _ =
   let help = Error_report.get_error_help "Error in COMPUTE statement" in
   assert_equal (Some "COMPUTE syntax: COMPUTE var = expression") help
 
+(* DRY-3: the OCCURS hint must fire only when TIMES is absent — a line
+   that already reads OCCURS 10 TIMES gets the generic analysis, in both
+   the one-line suggestions and the detail text. *)
+let test_occurs_hint_when_times_missing _ =
+  let line = "01 WS-A PIC 9 OCCURS 10." in
+  assert_bool "suggestion must offer TIMES"
+    (List.exists
+       (fun s -> contains s "Add TIMES")
+       (Syntax_helper.suggestions_for_line line));
+  assert_bool "details must report the missing TIMES"
+    (contains (Syntax_helper.syntax_error_details line) "Missing TIMES")
+
+let test_no_occurs_hint_when_times_present _ =
+  let line = "01 WS-A PIC 9 OCCURS 10 TIMES." in
+  assert_bool "suggestion must not offer TIMES"
+    (not
+       (List.exists
+          (fun s -> contains s "TIMES")
+          (Syntax_helper.suggestions_for_line line)));
+  assert_bool "details must not report a missing TIMES"
+    (not (contains (Syntax_helper.syntax_error_details line) "Missing TIMES"))
+
 let suite =
   "Error Location Tests" >::: [
     "header, source line and caret on multi-line file"
@@ -72,6 +94,9 @@ let suite =
     >:: test_missing_file_renders_single_line;
     "test_syntax_error_help" >:: test_syntax_error_help;
     "test_compute_error_help" >:: test_compute_error_help;
+    "occurs hint when times missing" >:: test_occurs_hint_when_times_missing;
+    "no occurs hint when times present"
+    >:: test_no_occurs_hint_when_times_present;
   ]
 
 let () =
