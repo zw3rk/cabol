@@ -147,16 +147,20 @@ let test_parse_string_nonexistent_filename_keeps_buffer_line _ =
   (try Sys.remove path with Sys_error _ -> ());
   check_buffer_diagnostic "nonexistent-file" path
 
+(* The stale file is reserved with [Filename.temp_file] and removed on every
+   exit, including a failed assertion. *)
 let test_parse_string_stale_disk_keeps_buffer_line _ =
-  let path =
-    Filename.concat (Filename.get_temp_dir_name ())
-      (Printf.sprintf "r1-stale-%d.cabol" (Unix.getpid ()))
-  in
-  let oc = open_out path in
-  output_string oc "disk1\ndisk2\nSTALE_DISK_CONTENT\n";
-  close_out oc;
-  check_buffer_diagnostic "unsaved-buffer" path;
-  Sys.remove path
+  let path = Filename.temp_file "r1-stale-" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let oc = open_out path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () ->
+          output_string oc "disk1\ndisk2\nSTALE_DISK_CONTENT\n";
+          close_out oc);
+      check_buffer_diagnostic "unsaved-buffer" path)
 
 let suite =
   "Error Location Tests" >::: [
