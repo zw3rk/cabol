@@ -296,16 +296,36 @@ let copybook_program =
    linkage_ro_copy.\nPROCEDURE DIVISION.\nMAIN.\n    MOVE 7 TO COPY-N.\nEND \
    CONTRACT LINKAGE-RO-COPY.\n"
 
+(* A repo-relative fixture directory resolves from a workspace-root cwd
+   (direct exe runs) and from the dune test sandbox (deps are mirrored
+   under their stanza-relative path). The first candidate holding the
+   wanted file wins; none is a loud failure, never a skip. *)
+let resolve_fixture_dir filename candidates =
+  match
+    List.find_opt
+      (fun dir -> Sys.file_exists (Filename.concat dir filename))
+      candidates
+  with
+  | Some dir -> dir
+  | None ->
+      assert_failure
+        ("fixture " ^ filename ^ " not found, tried: "
+       ^ String.concat ", "
+           (List.map (fun dir -> Filename.concat dir filename) candidates))
+
 let t_copybook _ =
   (* COPY-N is declared in linkage_ro_copy.cpy, expanded into LINKAGE.
      COPY needs a real file, so the program goes through parse_file
      (dune declares the .cpy as a test dep). *)
+  let copy_dir =
+    resolve_fixture_dir "linkage_ro_copy.cpy" [ "test/fixtures"; "fixtures" ]
+  in
   let path = Filename.temp_file "reg_cbl57_copy" ".cabol" in
   let oc = open_out path in
   output_string oc copybook_program;
   close_out oc;
   let program =
-    match Cabol_parser.Parse.parse_file ~copy_dirs:[ "test/fixtures" ] path with
+    match Cabol_parser.Parse.parse_file ~copy_dirs:[ copy_dir ] path with
     | Error err ->
         assert_failure
           (Printf.sprintf "copybook program must parse: %s"
@@ -329,6 +349,199 @@ let t_copybook _ =
                   (List.map
                      Cabol_validation.Validator.format_validation_error
                      errors))))
+
+(* Controller note 2026-10-24 (A): CBL-57 applies on the Cardano
+   target only. Under MIDNIGHT-ZKIR-V1 LINKAGE holds ENTRY-POINT USING
+   arguments and GOBACK RETURNING outputs, and writing them is
+   legitimate (Midnight-team surface, e.g. the ledger_group_leaf_read
+   fixture below). Never edit a Midnight fixture: read it by path
+   (dune declares it as a test dep). *)
+let is_midnight_target program =
+  program.Cabol_common.Ast.environment.node.compiler_target
+  = Cabol_common.Ast.MidnightZkirV1
+
+let parse_only_file path =
+  match Cabol_parser.Parse.parse_file ~copy_dirs:[] path with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "fixture %s must parse: %s" path
+           (Cabol_parser.Parse.format_error err))
+  | Ok program -> program
+
+let names_of hits =
+  List.map
+    (fun (w : Cabol_validation.Validator.linkage_write) -> w.lw_name)
+    hits
+
+let t_midnight_ledger_group_leaf_read_valid _ =
+  (* The Midnight-owned fixture writes its LINKAGE output
+     (MOVE ACCOUNT-BALANCE TO OUTPUT-BALANCE, later GOBACK RETURNING
+     OUTPUT-BALANCE). It must validate exactly as before CBL-57:
+     Valid. The static write is really there — collect finds it — but
+     the target gate suppresses the refusal. *)
+  let dir =
+    resolve_fixture_dir "ledger_group_leaf_read.cabol"
+      [ "test/golden/midnight/ledger_group_leaf_read";
+        "golden/midnight/ledger_group_leaf_read" ]
+  in
+  let program =
+    parse_only_file (Filename.concat dir "ledger_group_leaf_read.cabol")
+  in
+  assert_bool "fixture must be a Midnight-target program"
+    (is_midnight_target program);
+  assert_equal [ "OUTPUT-BALANCE" ]
+    (names_of
+       (Cabol_validation.Validator.collect_linkage_writes
+          program.Cabol_common.Ast.data.node
+          program.Cabol_common.Ast.procedure))
+    ~msg:"the LINKAGE write must still be statically present";
+  (match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      assert_failure
+        ("Midnight fixture must stay Valid, got: "
+        ^ String.concat "; "
+            (List.map Cabol_validation.Validator.format_validation_error
+               errors)))
+
+(* A Midnight program with LINKAGE writes outside any bounded dynamic
+   loop (a COMPUTE and a MOVE, straight-line like the ledger fixture):
+   Valid, with both writes statically present. Inside a bounded dynamic
+   loop the Midnight team's own MIDNIGHT-PERFORM-004 refuses LINKAGE
+   updates — that rule is theirs and is untouched. *)
+let midnight_compute_write_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. MIDNIGHT-LINKAGE-WRITE.\n\
+   ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       \
+   COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n\
+   DATA DIVISION.\nWORKING-STORAGE SECTION.\n01 IDX PIC 9 VALUE 0.\n\
+   LINKAGE SECTION.\n01 RUN-INPUTS.\n   05 START-VALUE PIC 9.\n   \
+   05 STEP-VALUE PIC 9.\n   05 LIMIT-VALUE PIC 9.\n   05 OUTPUT-TOTAL PIC 9.\n\
+   PROCEDURE DIVISION.\nENTRY-POINT RUN USING START-VALUE STEP-VALUE \
+   LIMIT-VALUE.\n    COMPUTE OUTPUT-TOTAL = START-VALUE + STEP-VALUE.\n    \
+   MOVE LIMIT-VALUE TO OUTPUT-TOTAL.\n    GOBACK RETURNING OUTPUT-TOTAL.\n\
+   END CONTRACT MIDNIGHT-LINKAGE-WRITE.\n"
+
+let parse_only_file_source ~filename source =
+  match Cabol_parser.Parse.parse_string ~filename source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "program must parse: %s"
+           (Cabol_parser.Parse.format_error err))
+  | Ok program -> program
+
+let cardano_of_midnight_source source =
+  (* Same writes, Cardano target: the refusal must fire. The data
+     division keeps its Midnight shape on purpose, so non-CBL-57
+     diagnostics may accompany the refusal; only the CBL-57 set is
+     pinned. *)
+  Str.global_replace
+    (Str.regexp_string "COMPILER-TARGET. MIDNIGHT-ZKIR-V1.")
+    "COMPILER-TARGET. CARDANO-UPLC-V3." source
+
+let t_midnight_compute_write_valid _ =
+  (* A Midnight program writing LINKAGE (COMPUTE and MOVE): Valid,
+     with both writes statically present but unscolded. *)
+  let program =
+    parse_only_file_source ~filename:"midnight_ro.cabol"
+      midnight_compute_write_source
+  in
+  assert_bool "program must be a Midnight-target program"
+    (is_midnight_target program);
+  assert_equal [ "OUTPUT-TOTAL"; "OUTPUT-TOTAL" ]
+    (names_of
+       (Cabol_validation.Validator.collect_linkage_writes
+          program.Cabol_common.Ast.data.node
+          program.Cabol_common.Ast.procedure))
+    ~msg:"both LINKAGE writes must still be statically present";
+  (match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      assert_failure
+        ("Midnight COMPUTE write must stay Valid, got: "
+        ^ String.concat "; "
+            (List.map Cabol_validation.Validator.format_validation_error
+               errors)))
+
+let t_same_write_cardano_refused _ =
+  (* The same LINKAGE writes under the Cardano target are refused
+     with CBL-57, in source order. *)
+  let program =
+    parse_only_file_source ~filename:"cardano_ro.cabol"
+      (cardano_of_midnight_source midnight_compute_write_source)
+  in
+  assert_bool "program must be a Cardano-target program"
+    (not (is_midnight_target program));
+  (match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid ->
+      assert_failure "Cardano LINKAGE writes: expected CBL-57 refusal, got Valid"
+  | Cabol_validation.Validator.Invalid errors ->
+      assert_equal
+        [ refusal_msg "OUTPUT-TOTAL"; refusal_msg "OUTPUT-TOTAL" ]
+        (List.map
+           (fun (e : Cabol_validation.Validator.validation_error) ->
+             e.message)
+           (cbl57_errors errors))
+        ~msg:"same writes must be refused under Cardano")
+
+(* Controller note 2026-10-24 (B): the incidental test/contracts
+   fixtures were rewritten to the WORKING-STORAGE copy pattern, but the
+   OLD program text stays pinned as refused. Below is loop_test.cabol
+   verbatim as it was (both ADD TOTAL writes, TOTAL never read: the old
+   tree always ACCEPTed, the loop counting nothing). *)
+let loop_test_original =
+  "       IDENTIFICATION DIVISION.\n" ^ "       CONTRACT-ID. LOOP-TEST.\n"
+  ^ "       AUTHOR. \"CABOL-TEST-SUITE\".\n"
+  ^ "       DATE-WRITTEN. \"2025-11-10\".\n" ^ "      *\n"
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n" ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n" ^ "      *\n"
+  ^ "       DATA DIVISION.\n" ^ "       LINKAGE SECTION.\n"
+  ^ "       01 SCRIPT-CONTEXT.\n" ^ "       05 FILLER PIC X(1).\n"
+  ^ "       05 FILLER PIC X(1).\n" ^ "       05 SCRIPT-INFO.\n" ^ "\n"
+  ^ "       10 LOOP-DATUM.\n" ^ "          15 MAX-COUNT PIC 9(10).\n"
+  ^ "          15 TOTAL PIC 9(10).\n" ^ "      *\n"
+  ^ "       PROCEDURE DIVISION.\n" ^ "       MAIN-LOGIC.\n"
+  ^ "      *    SIMPLE LOOP TO TEST VARIABLE NAMING.\n"
+  ^ "           PERFORM VARYING I FROM 1 BY 1 UNTIL I > MAX-COUNT\n"
+  ^ "               ADD I TO TOTAL\n" ^ "           END-PERFORM.\n" ^ "      *\n"
+  ^ "      *    NESTED LOOPS.\n"
+  ^ "           PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3\n"
+  ^ "               PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3\n"
+  ^ "                   ADD J TO TOTAL\n" ^ "               END-PERFORM\n"
+  ^ "           END-PERFORM.\n" ^ "      *\n" ^ "           ACCEPT.\n" ^ "\n"
+  ^ "       END CONTRACT LOOP-TEST.\n"
+
+let t_loop_test_original_refused _ =
+  (* The pre-rewrite fixture text: exactly the two ADD TOTAL writes
+     are refused, and no other Error accompanies them (the old tree
+     validated it: a golden UPLC exists). *)
+  let program =
+    parse_only_file_source ~filename:"loop_test_orig.cabol" loop_test_original
+  in
+  assert_bool "original fixture is a Cardano-target program"
+    (not (is_midnight_target program));
+  (match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid ->
+      assert_failure "original loop_test: expected CBL-57 refusal, got Valid"
+  | Cabol_validation.Validator.Invalid errors ->
+      let cbl57 = cbl57_errors errors in
+      assert_equal [ refusal_msg "TOTAL"; refusal_msg "TOTAL" ]
+        (List.map
+           (fun (e : Cabol_validation.Validator.validation_error) ->
+             e.message)
+           cbl57)
+        ~msg:"original loop_test must refuse both ADD TOTAL writes";
+      let other_errors =
+        List.filter
+          (fun (e : Cabol_validation.Validator.validation_error) ->
+            e.severity = Cabol_validation.Validator.Error
+            && e.code <> "CBL-57")
+          errors
+      in
+      assert_equal []
+        (List.map Cabol_validation.Validator.format_validation_error
+           other_errors)
+        ~msg:"original loop_test must carry no non-CBL-57 error")
 
 let read_only_source =
   "IDENTIFICATION DIVISION.\nCONTRACT-ID. LINKAGE-RO-READ.\nSCRIPT-PURPOSE. \
@@ -481,6 +694,10 @@ let suite =
     "OCCURS element of linkage refuses" >:: t_array_element;
     "write inside PERFORMed paragraph refuses" >:: t_performed_paragraph;
     "COPY-book linkage item refuses" >:: t_copybook;
+    "Midnight ledger_group_leaf_read stays Valid" >:: t_midnight_ledger_group_leaf_read_valid;
+    "Midnight COMPUTE write stays Valid" >:: t_midnight_compute_write_valid;
+    "same write refused under Cardano" >:: t_same_write_cardano_refused;
+    "original loop_test text refused" >:: t_loop_test_original_refused;
     "read-only use compiles byte-identically" >:: t_read_only_byte_identical;
     "CLI reports the exact diagnostic and fails" >:: t_cli_exact;
   ]
