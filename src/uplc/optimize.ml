@@ -5006,12 +5006,17 @@ let optimize_o3_term ~factor term =
     |> timed ~round:0 "zshare" (gate "zshare" share_z_combinator) (* Share Z combinator before other passes *)
     |> fixpoint 1               (* Run standard passes to fixpoint *)
     (* PV11: single-shot case/dropList shaping after the fixpoint and
-       before CSE + share_forced_builtins (builtins still inline). *)
+       before CSE + share_forced_builtins (builtins still inline).
+       lazycase runs immediately after pv11case: it consumes the
+       force-over-case-with-delays shape verbatim, before pv11pair and
+       pv11list convert the pair/list-derived sites (whose branches are
+       no longer bare delays). Neither pass requires delay branches,
+       so both still fire on the elided shapes. *)
     |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
+    |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
     |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
     |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
-    |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
     |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
     |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
     |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
