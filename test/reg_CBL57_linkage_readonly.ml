@@ -613,6 +613,42 @@ let t_read_only_byte_identical _ =
   assert_equal read_only_uplc_md5 (Digest.to_hex (Digest.string uplc))
     ~msg:"read-only UPLC must be byte-identical across the refusal change"
 
+let t_lsp_range _ =
+  (* The LSP path (parse, validate_program, diagnostic_of_validation_error)
+     shows the CBL-57 refusal with the written statement's range: the
+     same location the CLI prints, 0-based for the protocol. *)
+  let source = program_of_stmts "    MOVE 7 TO INPUT-N.\n" in
+  let filename = "lsp_linkage_ro.cabol" in
+  let _, diagnostics =
+    Cabol_lsp.Diagnostics.analyze_document ~filename source
+  in
+  let cbl57 =
+    List.filter
+      (fun (diagnostic : Lsp.Types.Diagnostic.t) ->
+        diagnostic.code = Some (`String "CBL-57"))
+      diagnostics
+  in
+  (match cbl57 with
+  | [ diagnostic ] ->
+      let expected_line, expected_col =
+        location_of source "MOVE 7 TO INPUT-N"
+      in
+      assert_equal (refusal_msg "INPUT-N") diagnostic.message
+        ~msg:"LSP CBL-57 message";
+      assert_equal
+        (Some Lsp.Types.DiagnosticSeverity.Error)
+        diagnostic.severity ~msg:"LSP CBL-57 severity";
+      assert_equal ~printer:string_of_int (expected_line - 1)
+        diagnostic.range.start.line
+        ~msg:"LSP CBL-57 range start line";
+      assert_equal ~printer:string_of_int expected_col
+        diagnostic.range.start.character
+        ~msg:"LSP CBL-57 range start character"
+  | _ ->
+      assert_failure
+        (Printf.sprintf "expected exactly one LSP CBL-57 diagnostic, got %d"
+           (List.length cbl57)))
+
 (* Exact CLI surface: file:line:col: error: [CBL-57] message, non-zero
    exit. Drives the real executable like reg_M6_L3_cli_edges. *)
 let cabol_exe =
@@ -698,6 +734,7 @@ let suite =
     "Midnight COMPUTE write stays Valid" >:: t_midnight_compute_write_valid;
     "same write refused under Cardano" >:: t_same_write_cardano_refused;
     "original loop_test text refused" >:: t_loop_test_original_refused;
+    "LSP shows the refusal with the right range" >:: t_lsp_range;
     "read-only use compiles byte-identically" >:: t_read_only_byte_identical;
     "CLI reports the exact diagnostic and fails" >:: t_cli_exact;
   ]

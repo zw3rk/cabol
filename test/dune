@@ -523,7 +523,7 @@
 (test
  (name reg_CBL57_linkage_readonly)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
-   cabol.backend ounit2 str unix)
+   cabol.backend cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL57_linkage_readonly)
  (deps ../src/cabol.exe fixtures/linkage_ro_copy.cpy
   golden/midnight/ledger_group_leaf_read/ledger_group_leaf_read.cabol)
