@@ -750,6 +750,283 @@ let validate_purpose collector program =
         (fun (_, _, entries) -> check_entries entries)
         data.linkage_records
 
+(** LINKAGE write survey and refusal (CBL-57).
+
+    LINKAGE items are read-only transaction inputs (datum, redeemer,
+    script context): a program that needs a changed value copies it
+    into a WORKING-STORAGE item first. A procedure write to a LINKAGE
+    item compiles today but is silently lost — later reads resolve
+    through the script-context field chain again (never through the
+    rebound name), in both the pasted and the function PERFORM forms.
+
+    A "write to a LINKAGE item" is any static write target whose leaf
+    name is declared in the program's LINKAGE SECTION: the 01 record
+    names, every nested field name (subordinates of groups, OCCURS
+    children), level-88 condition names (SET writes the parent through
+    the condition name), and REDEFINES aliases declared in LINKAGE.
+    A written name whose REDEFINES chain (across any section) ends at
+    a LINKAGE-declared name is the same item under another spelling,
+    so it counts too. This mirrors the transform's own read
+    resolution ([Transform_expr.transform_identifier] prefers LINKAGE
+    field chains over same-named working variables), which is what
+    makes every such write unobservable to later reads.
+
+    Covered write forms (every statement the grammar gives a write
+    target to; the language has no MULTIPLY/DIVIDE statements, no
+    INITIALIZE, no INSPECT CONVERTING, and no RENAMES): MOVE (TO),
+    MOVE CORRESPONDING (TO record), ADD (TO), SUBTRACT (FROM),
+    COMPUTE (every target), SET (index and condition), STRING (INTO
+    target and POINTER), UNSTRING (every INTO target, POINTER and
+    TALLYING), INSPECT REPLACING (target) and INSPECT TALLYING
+    (counter), PERFORM VARYING (control variable) and PERFORM
+    VARYING MAP (key/value accumulators), SEARCH VARYING, CALL
+    RETURNING. CALL USING arguments are reads on every builtin (pure
+    primops and probes take inputs, RETURNING carries the output).
+    PERFORM THRU/PARAGRAPH writes are caught at their own location:
+    every paragraph and entry point is walked, not just reachable
+    ones. Destinations carry no source location in the AST, so each
+    hit is located at its statement. *)
+
+(** One static write to a LINKAGE-declared name. *)
+type linkage_write = {
+  lw_loc : loc;
+  lw_kind : string;
+  lw_name : string;
+}
+
+(** Upper-cased names declared in the LINKAGE SECTION: record names,
+    every nested field name, and level-88 condition names. *)
+let linkage_item_names (data : data_division) =
+  let names = Hashtbl.create 64 in
+  let add name = Hashtbl.replace names (String.uppercase_ascii name) () in
+  let rec walk_entries entries =
+    List.iter
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc ->
+            add desc.name;
+            walk_entries desc.subordinates
+        | ConditionName cn -> add cn.cn_name)
+      entries
+  in
+  List.iter
+    (fun (record_name, _loc, entries) ->
+      add record_name;
+      walk_entries entries)
+    data.linkage_records;
+  names
+
+(** Upper-cased REDEFINES base for every item that redefines another,
+    across all four sections (REDEFINES may alias across sections). *)
+let redefines_bases (data : data_division) =
+  let bases = Hashtbl.create 64 in
+  let rec walk_entries entries =
+    List.iter
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc ->
+            (match desc.redefines with
+             | Some base ->
+                 Hashtbl.replace bases
+                   (String.uppercase_ascii desc.name)
+                   (String.uppercase_ascii base)
+             | None -> ());
+            walk_entries desc.subordinates
+        | ConditionName _ -> ())
+      entries
+  in
+  walk_entries data.working_storage;
+  walk_entries data.ledger_storage;
+  walk_entries data.witness_storage;
+  List.iter (fun (_, _, entries) -> walk_entries entries) data.linkage_records;
+  bases
+
+(** True when [name] names a LINKAGE item under any spelling: direct
+    declaration, or a REDEFINES chain leading to one. *)
+let resolves_to_linkage linkage_names bases name =
+  let rec follow seen upper =
+    if Hashtbl.mem linkage_names upper then true
+    else if List.mem upper seen then false
+    else
+      match Hashtbl.find_opt bases upper with
+      | None -> false
+      | Some base -> follow (upper :: seen) base
+  in
+  follow [] (String.uppercase_ascii name)
+
+(** Written leaf names of a destination operand. Literals, integers,
+    bools and FUNCTION calls are not names (the transform rejects
+    them as destinations already). *)
+let written_leaf_names : operand -> string list = function
+  | OpIdentifier id -> [ id ]
+  | OpQualified (field, _) -> [ field ]
+  | OpQualifiedMulti (field, _) -> [ field ]
+  | OpArrayAccess (id, _) -> [ id ]
+  | OpQualifiedArray (field, _, _) -> [ field ]
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> []
+
+(** Leaf names of a group's subordinates (nested groups flattened),
+    mirroring [transform_move_corresponding]. *)
+let rec corresponding_leaf_names entries =
+  List.concat_map
+    (fun entry ->
+      match entry.node with
+      | DataDescription desc ->
+          if desc.subordinates = [] then [ desc.name ]
+          else corresponding_leaf_names desc.subordinates
+      | ConditionName _ -> [])
+    entries
+
+let find_group_subordinates name entries =
+  let rec search entries =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc
+          when String.uppercase_ascii desc.name = String.uppercase_ascii name ->
+            Some desc.subordinates
+        | DataDescription desc -> search desc.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  search entries
+
+(** Collect every static write to a LINKAGE-declared name in the
+    procedure division, in source order. Pure survey: no diagnostics. *)
+let collect_linkage_writes (data : data_division) proc_div =
+  let linkage_names = linkage_item_names data in
+  let bases = redefines_bases data in
+  let is_linkage name = resolves_to_linkage linkage_names bases name in
+  let hits = ref [] in
+  let hit loc kind name =
+    hits := { lw_loc = loc; lw_kind = kind; lw_name = name } :: !hits
+  in
+  let check_operand loc kind op =
+    List.iter
+      (fun name -> if is_linkage name then hit loc kind name)
+      (written_leaf_names op)
+  in
+  let check_name loc kind name =
+    if is_linkage name then hit loc kind name
+  in
+  let check_names loc kind names =
+    List.iter (check_name loc kind) names
+  in
+  let check_optional_names loc kind = function
+    | None -> ()
+    | Some name -> check_name loc kind name
+  in
+  (* Subordinates of a group item, searching working storage first
+     then linkage records (same order as [transform_move_corresponding]). *)
+  let group_subordinates name =
+    match find_group_subordinates name data.working_storage with
+    | Some subs -> Some subs
+    | None -> (
+        match find_group_subordinates name data.ledger_storage with
+        | Some subs -> Some subs
+        | None -> (
+            match find_group_subordinates name data.witness_storage with
+            | Some subs -> Some subs
+            | None ->
+                List.find_map
+                  (fun (_, _, entries) -> find_group_subordinates name entries)
+                  data.linkage_records))
+  in
+  let check_corresponding loc src_record dest_record =
+    check_name loc "MOVE CORRESPONDING" dest_record;
+    match group_subordinates src_record, group_subordinates dest_record with
+    | Some src_subs, Some dest_subs ->
+        let dest_leaves = corresponding_leaf_names dest_subs in
+        let dest_upper =
+          List.map
+            (fun n -> (String.uppercase_ascii n, n))
+            dest_leaves
+        in
+        List.iter
+          (fun src_name ->
+            match
+              List.assoc_opt (String.uppercase_ascii src_name) dest_upper
+            with
+            | Some dest_name -> check_name loc "MOVE CORRESPONDING" dest_name
+            | None -> ())
+          (corresponding_leaf_names src_subs)
+    | _ -> ()
+  in
+  let rec walk stmt =
+    let loc = stmt.loc in
+    match stmt.node with
+    | MoveStmt (_, dest) | MoveDisclosureStmt (_, dest) ->
+        check_operand loc "MOVE" dest
+    | MoveCorresponding (src_record, dest_record, _) ->
+        check_corresponding loc src_record dest_record
+    | AddStmt { dest; on_size_error; not_on_size_error; _ } ->
+        check_operand loc "ADD" dest;
+        walk_optional on_size_error;
+        walk_optional not_on_size_error
+    | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
+        check_operand loc "SUBTRACT" dest;
+        walk_optional on_size_error;
+        walk_optional not_on_size_error
+    | ComputeStmt { dest; extra_dests; on_size_error; not_on_size_error; _ } ->
+        check_names loc "COMPUTE" (dest :: extra_dests);
+        walk_optional on_size_error;
+        walk_optional not_on_size_error
+    | InspectStmt { tallying; _ } -> check_name loc "INSPECT TALLYING" tallying
+    | InspectReplacingStmt { target; _ } ->
+        check_name loc "INSPECT REPLACING" target
+    | StringStmt { target; string_pointer; _ } ->
+        check_name loc "STRING" target;
+        check_optional_names loc "STRING POINTER" string_pointer
+    | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
+        check_names loc "UNSTRING" targets;
+        check_optional_names loc "UNSTRING POINTER" unstring_pointer;
+        check_optional_names loc "UNSTRING TALLYING" tallying
+    | SetStmt (SetIndex (id, _)) -> check_name loc "SET" id
+    | SetStmt (SetCondition (id, _)) -> check_name loc "SET" id
+    | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
+        check_optional_names loc "SEARCH VARYING" varying;
+        List.iter walk at_end;
+        List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
+        List.iter walk at_end;
+        List.iter walk stmts
+    | PerformStmt (PerformVarying { varying; body; _ }) ->
+        check_name loc "PERFORM VARYING" varying;
+        List.iter walk body
+    | PerformStmt (PerformUntil { body; _ }) -> List.iter walk body
+    | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
+        check_name loc "PERFORM VARYING MAP KEY" key_var;
+        check_name loc "PERFORM VARYING MAP VALUE" value_var;
+        List.iter walk body
+    | PerformStmt (PerformParagraph _ | PerformThru _) -> ()
+    | CallStmt { returning; _ } ->
+        check_optional_names loc "CALL RETURNING" returning
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        List.iter walk then_stmts;
+        walk_optional else_stmts
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses;
+        walk_optional when_other
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.iter (fun arm -> List.iter walk arm.arm_stmts) arms;
+        walk_optional when_other
+    | ValidateStmt _ | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
+    | GobackStmt _ | DisplayStmt _ | AcceptStmt | ExitCircuitStmt
+    | ExitPerformStmt | ContinueStmt ->
+        ()
+  and walk_optional = function
+    | None -> ()
+    | Some stmts -> List.iter walk stmts
+  in
+  let proc = proc_div.node in
+  List.iter
+    (fun para -> List.iter (List.iter walk) para.node.sentences)
+    proc.paragraphs;
+  List.iter
+    (fun entry -> List.iter (List.iter walk) entry.node.entry_sentences)
+    proc.entry_points;
+  List.rev !hits
+
 (** Main validation function *)
 let validate_program program =
   let collector = ErrorCollector.create () in
@@ -773,6 +1050,17 @@ let validate_program program =
   
   (* Validate procedure division *)
   validate_procedure collector program.procedure;
+
+  (* CBL-57 (user decision 2026-10-24): a write to a LINKAGE item is
+     a located compile error. *)
+  List.iter
+    (fun w ->
+      ErrorCollector.add_error collector w.lw_loc "CBL-57"
+        (Printf.sprintf
+           "%s is a LINKAGE item (read-only transaction input); MOVE it \
+            into a WORKING-STORAGE item and write that."
+           w.lw_name))
+    (collect_linkage_writes data_div program.procedure);
 
   validate_target_compatibility collector program;
   

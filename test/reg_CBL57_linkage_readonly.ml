@@ -1,0 +1,488 @@
+(** reg_CBL57 — user decision 2026-10-24: a write to a LINKAGE item is
+    a located COMPILE ERROR (CBL-57). LINKAGE items are read-only
+    transaction inputs (datum, redeemer, script context); a program
+    that needs a changed value copies it into a WORKING-STORAGE item
+    first. Before this change every write form below compiled and was
+    silently lost (later reads resolve the script-context field chain
+    again), so each refusal test fails on the pre-change tree with
+    [Valid] where it now expects [Invalid]/CBL-57.
+
+    One test per write form the grammar provides (the language has no
+    MULTIPLY/DIVIDE statements, no INITIALIZE, no INSPECT CONVERTING
+    and no RENAMES), plus a write inside a PERFORMed paragraph (walked
+    at its own location), plus a read-only program over the same items
+    that must stay [Valid] and byte-identical (pinned by digest against
+    the pre-change compiler output). *)
+
+open OUnit2
+
+let refusal_msg name =
+  Printf.sprintf
+    "%s is a LINKAGE item (read-only transaction input); MOVE it into \
+     a WORKING-STORAGE item and write that."
+    name
+
+let data_division = {|
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-A PIC 9(4) VALUE 0.
+01 WS-B PIC 9(4) VALUE 0.
+01 WS-S PIC X(10) VALUE SPACES.
+01 WS-I PIC 9(4) VALUE 0.
+01 WS-T PIC 9(4) VALUE 0.
+01 WS-P PIC 9(4) VALUE 1.
+01 WS-GROUP.
+   05 WS-F1 PIC 9(4) VALUE 0.
+   05 WS-F2 PIC 9(4) VALUE 0.
+01 WS-G2.
+   05 G-F1 PIC 9(4) VALUE 0.
+   05 G-F2 PIC 9(4) VALUE 0.
+01 WS-TABLE.
+   05 WS-ROW PIC 9(4) OCCURS 5 TIMES.
+01 WS-MAP MAP-OF BYTESTRING TO INTEGER.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+   15 INPUT-N PIC 9(4).
+   15 INPUT-M PIC 9(4).
+      88 FLAG-ON VALUE 1.
+   15 INPUT-S PIC X(10).
+   15 INPUT-I PIC 9(4).
+   15 INPUT-T PIC 9(4).
+   15 INPUT-P PIC 9(4).
+   15 INPUT-K PIC X(28).
+   15 INPUT-V PIC 9(4).
+   15 INPUT-A PIC 9(4) OCCURS 5 TIMES.
+10 INPUT-GROUP.
+   15 G-F1 PIC 9(4).
+   15 G-F2 PIC 9(4).
+10 INPUT-ORIG-DATA.
+   15 INPUT-ORIG PIC 9(4).
+   15 INPUT-ALIAS REDEFINES INPUT-ORIG PIC 9(4).
+|}
+
+let program_of_stmts stmts =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. LINKAGE-RO.\nSCRIPT-PURPOSE. \
+   SPENDING.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       \
+   COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ data_division
+  ^ "PROCEDURE DIVISION.\nMAIN.\n" ^ stmts
+  ^ "END CONTRACT LINKAGE-RO.\n"
+
+let validate_source source =
+  match Cabol_parser.Parse.parse_string ~filename:"linkage_ro.cabol" source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "test program must parse: %s"
+           (Cabol_parser.Parse.format_error err))
+  | Ok program -> Cabol_validation.Validator.validate_program program
+
+(* 1-based line, 0-based column of the first occurrence of [needle] —
+   the lexer reports a token where it starts. Every write statement
+   below starts its line, so the needle is the statement keyword. *)
+let location_of source needle =
+  let n = String.length needle in
+  let rec find i =
+    if i + n > String.length source then invalid_arg ("not found: " ^ needle)
+    else if String.sub source i n = needle then i
+    else find (i + 1)
+  in
+  let idx = find 0 in
+  let before = String.sub source 0 idx in
+  let line = 1 + (List.length (String.split_on_char '\n' before) - 1) in
+  let bol =
+    match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0
+  in
+  (line, idx - bol)
+
+let cbl57_errors errors =
+  List.filter_map
+    (fun (e : Cabol_validation.Validator.validation_error) ->
+      match e.severity with
+      | Cabol_validation.Validator.Error when e.code = "CBL-57" -> Some e
+      | _ -> None)
+    errors
+
+(* The program must be refused with exactly one CBL-57 error naming
+   [name] at the [needle] statement. Anything else — Valid, another
+   code, another name or location — fails, printing the full
+   diagnostics (so a pre-change run shows "got Valid"). *)
+let assert_refused ~needle ~name source =
+  let expected_line, expected_col = location_of source needle in
+  match validate_source source with
+  | Cabol_validation.Validator.Valid ->
+      assert_failure
+        (Printf.sprintf "%s: expected CBL-57 refusal of %s, got Valid" needle
+           name)
+  | Cabol_validation.Validator.Invalid errors -> (
+      match cbl57_errors errors with
+      | [ err ] ->
+          assert_equal ~printer:string_of_int expected_line
+            err.location.line_start
+            ~msg:(Printf.sprintf "%s: error line" needle);
+          assert_equal ~printer:string_of_int expected_col
+            err.location.col_start
+            ~msg:(Printf.sprintf "%s: error column" needle);
+          assert_equal (refusal_msg name) err.message
+            ~msg:(Printf.sprintf "%s: error message" needle)
+      | errs ->
+          assert_failure
+            (Printf.sprintf "%s: expected exactly one CBL-57 error for %s, got %d \
+             CBL-57 errors among: %s"
+               needle name (List.length errs)
+               (String.concat "; "
+                  (List.map Cabol_validation.Validator.format_validation_error
+                     errors))))
+
+let t_move _ =
+  assert_refused ~needle:"MOVE 7 TO INPUT-N" ~name:"INPUT-N"
+    (program_of_stmts "    MOVE 7 TO INPUT-N.\n")
+
+let t_compute _ =
+  assert_refused ~needle:"COMPUTE INPUT-N" ~name:"INPUT-N"
+    (program_of_stmts "    COMPUTE INPUT-N = 1 + 2.\n")
+
+let t_compute_multi _ =
+  assert_refused ~needle:"COMPUTE WS-A" ~name:"INPUT-N"
+    (program_of_stmts "    COMPUTE WS-A INPUT-N = 1 + 2.\n")
+
+let t_add _ =
+  assert_refused ~needle:"ADD 1 TO INPUT-N" ~name:"INPUT-N"
+    (program_of_stmts "    ADD 1 TO INPUT-N.\n")
+
+let t_subtract _ =
+  assert_refused ~needle:"SUBTRACT 1 FROM INPUT-N" ~name:"INPUT-N"
+    (program_of_stmts "    SUBTRACT 1 FROM INPUT-N.\n")
+
+let t_set_index _ =
+  assert_refused ~needle:"SET INPUT-I" ~name:"INPUT-I"
+    (program_of_stmts "    SET INPUT-I TO 3.\n")
+
+let t_set_condition _ =
+  assert_refused ~needle:"SET FLAG-ON" ~name:"FLAG-ON"
+    (program_of_stmts "    SET FLAG-ON TO TRUE.\n")
+
+let t_string_into _ =
+  assert_refused ~needle:"STRING WS-S" ~name:"INPUT-S"
+    (program_of_stmts
+       "    STRING WS-S DELIMITED BY SIZE INTO INPUT-S END-STRING.\n")
+
+let t_string_pointer _ =
+  assert_refused ~needle:"STRING WS-S" ~name:"INPUT-P"
+    (program_of_stmts
+       "    STRING WS-S DELIMITED BY SIZE INTO WS-S WITH POINTER INPUT-P \
+        END-STRING.\n")
+
+let t_unstring_into _ =
+  assert_refused ~needle:"UNSTRING WS-S" ~name:"INPUT-S"
+    (program_of_stmts
+       "    UNSTRING WS-S DELIMITED BY \" \" INTO INPUT-S END-UNSTRING.\n")
+
+let t_unstring_pointer _ =
+  assert_refused ~needle:"UNSTRING WS-S" ~name:"INPUT-P"
+    (program_of_stmts
+       "    UNSTRING WS-S DELIMITED BY \" \" INTO WS-B WITH POINTER INPUT-P \
+        END-UNSTRING.\n")
+
+let t_unstring_tallying _ =
+  assert_refused ~needle:"UNSTRING WS-S" ~name:"INPUT-T"
+    (program_of_stmts
+       "    UNSTRING WS-S DELIMITED BY \" \" INTO WS-B TALLYING IN INPUT-T \
+        END-UNSTRING.\n")
+
+let t_inspect_replacing _ =
+  assert_refused ~needle:"INSPECT INPUT-S" ~name:"INPUT-S"
+    (program_of_stmts
+       "    INSPECT INPUT-S REPLACING ALL \"A\" BY \"B\".\n")
+
+let t_inspect_tallying _ =
+  assert_refused ~needle:"INSPECT WS-S" ~name:"INPUT-T"
+    (program_of_stmts "    INSPECT WS-S TALLYING INPUT-T FOR WS-S.\n")
+
+let t_perform_varying _ =
+  assert_refused ~needle:"PERFORM VARYING INPUT-I" ~name:"INPUT-I"
+    (program_of_stmts
+       "    PERFORM VARYING INPUT-I FROM 1 BY 1 UNTIL INPUT-I > 3\n        CONTINUE\n    END-PERFORM.\n")
+
+let t_perform_varying_map _ =
+  (* Both accumulators are refused, in key, value order. *)
+  let source =
+    program_of_stmts
+      "    PERFORM VARYING INPUT-K, INPUT-V IN WS-MAP\n        DISPLAY INPUT-K\n    END-PERFORM.\n"
+  in
+  match validate_source source with
+  | Cabol_validation.Validator.Valid ->
+      assert_failure "PERFORM VARYING MAP linkage: expected refusal, got Valid"
+  | Cabol_validation.Validator.Invalid errors ->
+      let names =
+        List.map
+          (fun (e : Cabol_validation.Validator.validation_error) ->
+            e.message)
+          (cbl57_errors errors)
+      in
+      assert_equal
+        [ refusal_msg "INPUT-K"; refusal_msg "INPUT-V" ]
+        names
+        ~msg:"PERFORM VARYING MAP must refuse key and value accumulators"
+
+let t_search_varying _ =
+  assert_refused ~needle:"SEARCH WS-TABLE" ~name:"INPUT-I"
+    (program_of_stmts
+       "    SEARCH WS-TABLE VARYING INPUT-I AT END CONTINUE WHEN WS-I = 1 \
+        CONTINUE END-SEARCH.\n")
+
+let t_call_returning _ =
+  assert_refused ~needle:"CALL \"sha256\"" ~name:"INPUT-S"
+    (program_of_stmts
+       "    CALL \"sha256\" USING WS-S RETURNING INPUT-S.\n")
+
+let t_move_corresponding _ =
+  (* Record hit plus one leaf hit per matching subordinate. *)
+  let source =
+    program_of_stmts "    MOVE CORRESPONDING WS-G2 TO INPUT-GROUP.\n"
+  in
+  match validate_source source with
+  | Cabol_validation.Validator.Valid ->
+      assert_failure "MOVE CORRESPONDING TO linkage: expected refusal, got Valid"
+  | Cabol_validation.Validator.Invalid errors ->
+      let names =
+        List.map
+          (fun (e : Cabol_validation.Validator.validation_error) ->
+            e.message)
+          (cbl57_errors errors)
+      in
+      assert_equal
+        [ refusal_msg "INPUT-GROUP"; refusal_msg "G-F1"; refusal_msg "G-F2" ]
+        names
+        ~msg:"MOVE CORRESPONDING must refuse the record and each leaf"
+
+let t_subordinate _ =
+  assert_refused ~needle:"MOVE 7 TO G-F1" ~name:"G-F1"
+    (program_of_stmts "    MOVE 7 TO G-F1.\n")
+
+let t_group_whole _ =
+  assert_refused ~needle:"MOVE WS-A TO INPUT-DATA" ~name:"INPUT-DATA"
+    (program_of_stmts "    MOVE WS-A TO INPUT-DATA.\n")
+
+let t_redefines_alias _ =
+  assert_refused ~needle:"MOVE 7 TO INPUT-ALIAS" ~name:"INPUT-ALIAS"
+    (program_of_stmts "    MOVE 7 TO INPUT-ALIAS.\n")
+
+let t_array_element _ =
+  assert_refused ~needle:"MOVE 7 TO INPUT-A" ~name:"INPUT-A"
+    (program_of_stmts "    MOVE 7 TO INPUT-A(1).\n")
+
+let t_performed_paragraph _ =
+  (* The write sits in a PERFORMed paragraph: refused at its own line. *)
+  let source =
+    "IDENTIFICATION DIVISION.\nCONTRACT-ID. LINKAGE-RO.\nSCRIPT-PURPOSE. \
+     SPENDING.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       \
+     COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+    ^ data_division
+    ^ "PROCEDURE DIVISION.\nMAIN.\n    PERFORM CHANGE.\n    ACCEPT.\nCHANGE.\n    \
+       MOVE 7 TO INPUT-N.\nEND CONTRACT LINKAGE-RO.\n"
+  in
+  assert_refused ~needle:"MOVE 7 TO INPUT-N" ~name:"INPUT-N" source
+
+let copybook_program =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. LINKAGE-RO-COPY.\nSCRIPT-PURPOSE. \
+   SPENDING.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       \
+   COMPILER-TARGET. CARDANO-UPLC-V3.\nDATA DIVISION.\nWORKING-STORAGE \
+   SECTION.\n01 WS-A PIC 9(4) VALUE 0.\nLINKAGE SECTION.\n01 SCRIPT-CONTEXT.\n05 \
+   FILLER PIC X(1).\n05 FILLER PIC X(1).\n05 SCRIPT-INFO.\n    COPY \
+   linkage_ro_copy.\nPROCEDURE DIVISION.\nMAIN.\n    MOVE 7 TO COPY-N.\nEND \
+   CONTRACT LINKAGE-RO-COPY.\n"
+
+let t_copybook _ =
+  (* COPY-N is declared in linkage_ro_copy.cpy, expanded into LINKAGE.
+     COPY needs a real file, so the program goes through parse_file
+     (dune declares the .cpy as a test dep). *)
+  let path = Filename.temp_file "reg_cbl57_copy" ".cabol" in
+  let oc = open_out path in
+  output_string oc copybook_program;
+  close_out oc;
+  let program =
+    match Cabol_parser.Parse.parse_file ~copy_dirs:[ "test/fixtures" ] path with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "copybook program must parse: %s"
+             (Cabol_parser.Parse.format_error err))
+    | Ok program -> program
+  in
+  match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid ->
+      assert_failure "COPY-book linkage write: expected refusal, got Valid"
+  | Cabol_validation.Validator.Invalid errors -> (
+      match cbl57_errors errors with
+      | [ err ] ->
+          assert_equal (refusal_msg "COPY-N") err.message
+            ~msg:"COPY-book linkage write message"
+      | errs ->
+          assert_failure
+            (Printf.sprintf
+               "expected exactly one CBL-57 error for COPY-N, got %d among: %s"
+               (List.length errs)
+               (String.concat "; "
+                  (List.map
+                     Cabol_validation.Validator.format_validation_error
+                     errors))))
+
+let read_only_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. LINKAGE-RO-READ.\nSCRIPT-PURPOSE. \
+   SPENDING.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       \
+   COMPILER-TARGET. CARDANO-UPLC-V3.\nDATA DIVISION.\nWORKING-STORAGE \
+   SECTION.\n01 WS-A PIC 9(4) VALUE 0.\n01 WS-B PIC 9(4) VALUE 0.\n01 WS-S PIC \
+   X(10) VALUE SPACES.\nLINKAGE SECTION.\n01 SCRIPT-CONTEXT.\n05 FILLER PIC \
+   X(1).\n05 FILLER PIC X(1).\n05 SCRIPT-INFO.\n10 INPUT-DATA.\n   15 INPUT-N \
+   PIC 9(4).\n   15 INPUT-M PIC 9(4).\n      88 FLAG-ON VALUE 1.\n   15 INPUT-S \
+   PIC X(10).\nPROCEDURE DIVISION.\nMAIN.\n    MOVE INPUT-N TO WS-A.\n    ADD \
+   INPUT-N TO WS-A.\n    IF INPUT-N = 7 MOVE 1 TO WS-B ELSE MOVE 2 TO WS-B \
+   END-IF.\n    COMPUTE WS-B = INPUT-N + INPUT-M.\n    IF FLAG-ON MOVE INPUT-S \
+   TO WS-S ELSE CONTINUE END-IF.\n    GOBACK RETURNING WS-A.\nEND CONTRACT \
+   LINKAGE-RO-READ.\n"
+
+(* Pre-change compiler output of the read-only program at -O1 (md5 of
+   the emitted UPLC, recorded 2026-10-24): the refusal must not move
+   a single byte of it. *)
+let read_only_uplc_md5 = "67f229d08fd69f534f6a3818ed6cb671"
+
+module Backend = Cabol_backend
+
+let compile_uplc source =
+  match Cabol_parser.Parse.parse_string ~filename:"linkage_ro_read.cabol" source
+  with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "read-only program must parse: %s"
+           (Cabol_parser.Parse.format_error err))
+  | Ok program -> (
+      match Cabol_validation.Validator.validate_program program with
+      | Cabol_validation.Validator.Invalid errors ->
+          assert_failure
+            (Printf.sprintf "read-only program must validate: %s"
+               (String.concat "; "
+                  (List.map Cabol_validation.Validator.format_validation_error
+                     errors)))
+      | Cabol_validation.Validator.Valid ->
+          let cps, _ =
+            Cabol_cps.Transform.transform_program_with_locations program
+          in
+          let field_info =
+            Cabol_cps.Field_analysis.analyze_program program cps
+          in
+          let input : Backend.Backend_input.t =
+            {
+              program = cps;
+              source_files = [ { path = "linkage_ro_read.cabol"; content = None } ];
+              field_strategy = Backend.Backend_input.Cabol_fields field_info;
+              language_id = "cabol";
+              language_version = "0.0.0";
+              purpose = None;
+              source_map_locs = None;
+            }
+          in
+          let config = { (Backend.Backend_config.default ()) with optimization = Cabol_common.Optimization_level.O1 } in
+          let outcome = Backend.Compile.compile_from_cps config input in
+          (match outcome.artifacts with
+          | Some arts -> arts.Backend.Backend_artifacts.uplc_text
+          | None ->
+              assert_failure
+                (Printf.sprintf "read-only program must compile: %s"
+                   (String.concat "; "
+                      (List.map Backend.Diagnostic.to_string
+                         outcome.diagnostics)))))
+
+let t_read_only_byte_identical _ =
+  let uplc = compile_uplc read_only_source in
+  assert_equal read_only_uplc_md5 (Digest.to_hex (Digest.string uplc))
+    ~msg:"read-only UPLC must be byte-identical across the refusal change"
+
+(* Exact CLI surface: file:line:col: error: [CBL-57] message, non-zero
+   exit. Drives the real executable like reg_M6_L3_cli_edges. *)
+let cabol_exe =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some path -> path
+  | None -> failwith "CABOL_REVIEW_CLI is not set"
+
+let t_cli_exact _ =
+  let path = Filename.temp_file "reg_cbl57_cli" ".cabol" in
+  let oc = open_out path in
+  output_string oc (program_of_stmts "    MOVE 7 TO INPUT-N.\n");
+  close_out oc;
+  let err_path = Filename.temp_file "reg_cbl57_cli" ".err" in
+  let pid =
+    Unix.create_process cabol_exe
+      [| cabol_exe; "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" |]
+      Unix.stdin Unix.stdout
+      (Unix.openfile err_path [ Unix.O_WRONLY ] 0o600)
+  in
+  let status =
+    match snd (Unix.waitpid [] pid) with
+    | Unix.WEXITED code -> code
+    | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+  in
+  let ic = open_in err_path in
+  let err =
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () ->
+        let n = in_channel_length ic in
+        let buf = Bytes.create n in
+        really_input ic buf 0 n;
+        Bytes.to_string buf)
+  in
+  assert_bool "CLI must exit non-zero on a LINKAGE write" (status <> 0);
+  let expected_line, expected_col =
+    location_of (program_of_stmts "    MOVE 7 TO INPUT-N.\n")
+      "MOVE 7 TO INPUT-N"
+  in
+  let expected =
+    Printf.sprintf "%s:%d:%d: error: [CBL-57] %s" path expected_line
+      expected_col (refusal_msg "INPUT-N")
+  in
+  let found =
+    try
+      ignore (Str.search_forward (Str.regexp_string expected) err 0);
+      true
+    with Not_found -> false
+  in
+  assert_bool
+    (Printf.sprintf "expected exact CLI line %S in stderr:\n%s" expected err)
+    found
+
+let suite =
+  "cbl57_linkage_readonly" >::: [
+    "MOVE TO linkage refuses" >:: t_move;
+    "COMPUTE linkage refuses" >:: t_compute;
+    "COMPUTE multi-target linkage refuses" >:: t_compute_multi;
+    "ADD TO linkage refuses" >:: t_add;
+    "SUBTRACT FROM linkage refuses" >:: t_subtract;
+    "SET index linkage refuses" >:: t_set_index;
+    "SET condition linkage refuses" >:: t_set_condition;
+    "STRING INTO linkage refuses" >:: t_string_into;
+    "STRING POINTER linkage refuses" >:: t_string_pointer;
+    "UNSTRING INTO linkage refuses" >:: t_unstring_into;
+    "UNSTRING POINTER linkage refuses" >:: t_unstring_pointer;
+    "UNSTRING TALLYING linkage refuses" >:: t_unstring_tallying;
+    "INSPECT REPLACING linkage refuses" >:: t_inspect_replacing;
+    "INSPECT TALLYING linkage refuses" >:: t_inspect_tallying;
+    "PERFORM VARYING linkage control refuses" >:: t_perform_varying;
+    "PERFORM VARYING MAP linkage accumulators refuse"
+    >:: t_perform_varying_map;
+    "SEARCH VARYING linkage refuses" >:: t_search_varying;
+    "CALL RETURNING linkage refuses" >:: t_call_returning;
+    "MOVE CORRESPONDING TO linkage refuses" >:: t_move_corresponding;
+    "subordinate linkage item refuses" >:: t_subordinate;
+    "linkage group as a whole refuses" >:: t_group_whole;
+    "REDEFINES alias of linkage refuses" >:: t_redefines_alias;
+    "OCCURS element of linkage refuses" >:: t_array_element;
+    "write inside PERFORMed paragraph refuses" >:: t_performed_paragraph;
+    "COPY-book linkage item refuses" >:: t_copybook;
+    "read-only use compiles byte-identically" >:: t_read_only_byte_identical;
+    "CLI reports the exact diagnostic and fails" >:: t_cli_exact;
+  ]
+
+let () = run_test_tt_main suite

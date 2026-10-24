@@ -20,6 +20,18 @@ type validation_result =
 (** Validate a parsed CABOL program *)
 val validate_program : program -> validation_result
 
+(** One static write to a LINKAGE-declared name (CBL-57 survey/refusal). *)
+type linkage_write = {
+  lw_loc : loc;
+  lw_kind : string;
+  lw_name : string;
+}
+
+(** Collect every static write to a LINKAGE-declared name in the
+    procedure division, in source order. Pure survey: no diagnostics. *)
+val collect_linkage_writes :
+  data_division -> procedure_division node -> linkage_write list
+
 (** Format a validation error for display *)
 val format_validation_error : validation_error -> string
 

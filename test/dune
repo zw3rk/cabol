@@ -517,6 +517,20 @@
  (libraries cabol.parser cabol.common cabol.validation ounit2)
  (modules reg_C05_typecheck_recursion))
 
+; CBL-57 (user decision 2026-10-24): writes to LINKAGE items are
+; located compile errors. One test per write form plus a read-only
+; byte-identity pin and an exact CLI diagnostic check.
+(test
+ (name reg_CBL57_linkage_readonly)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend ounit2 str unix)
+ (modules reg_CBL57_linkage_readonly)
+ (deps ../src/cabol.exe fixtures/linkage_ro_copy.cpy)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; DEF-C-12: PIC sanity check aligned with the lexer's pic_string class.
 (test
  (name reg_C12_pic_sanity)
