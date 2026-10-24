@@ -1474,14 +1474,62 @@ small fixture in an OUnit suite.
 
 ## Test flakes under host load (2026-10-24)
 
-### DEBT-FLAKE-1 — `pluc-contained:7:root-before-descendant` depends on a 50 ms wall limit (not fixed)
+### DEBT-FLAKE-1 — `pluc-contained:7:root-before-descendant` depended on a 50 ms wall limit (fixed)
 
 `test/backend/test_pluc_contained.ml` `test_root_exit_before_descendant`
-runs the `pipe-root` helper with `~wall_seconds:0.05` and asserts that
+ran the `pipe-root` helper with `~wall_seconds:0.05` and asserted that
 the timed-out result's stdout holds the descendant pid. Under host load
-the limit can expire before the helper writes the pid, and the case
-fails with "pipe-holding descendant pid was not captured". Seen once in
+the limit could expire before the helper wrote the pid, and the case
+failed with "pipe-holding descendant pid was not captured". Seen once in
 gate r25 (staging merge 10b516049, which changes no spawn code); 5/5
-direct reruns pass. Fix direction: let the helper signal readiness (pid
-written) before the root exits, or raise the wall limit and assert the
-timeout separately.
+direct reruns pass.
+
+Fixed 2026-10-24 (commit `aebec3a75`): the proof is split. The
+short-lived-descendant run captures the pid and proves reaping with no
+timeout pressure (60 s cap, completes at EOF), while the `pipe-root`
+run asserts only the `Timed_out` kind at the original 50 ms wall —
+scheduling-independent, since the supervisor's pipes are open from
+spawn. The `pipe-root` descendant is forked rather than re-executed,
+and the kill grace is a 20 s cap covering init's reap tail. All
+assertions kept. Evidence: before, 48/50 + 59/60 under a 10-CPU burner
+with the recorded message (plus a capture failure at wall 2.0 in an
+interim variant, proving helper exec tails exceed seconds under load);
+after, 50/50 under the same burn, full `test_pluc_contained` 12/12 OK.
+
+### DEBT-FLAKE-2 — `BudgetDeadlineTest` wall deadlines raced setup latency (fixed)
+
+Four cases of `scripts/test/cost/test_loop.py` `BudgetDeadlineTest`
+used real wall-clock deadlines against real-subprocess setup phases
+whose latency under host load is unbounded: 30/30 class runs under a
+10-CPU burner failed 29 (exhaustion_between_setup 29/30 — `LoopError`
+from `claim_branch` or a wrong-phase "during setup" reason as the 1 s
+budget burned in fixture/setup git; every_phase 12/30 and
+git_operations 2/30 — discard as the 30/60 s budgets burned before
+judging; retry_shares 1/30 — budget-exhausted from the second snapshot's
+mocked ~1 s real budget). The `loop.py` deadline machinery
+(`cap_timeout`, `_deadline_budget`, `build_slot` allowance) is correct
+in all four cases — no product change. Fixed 2026-10-24 (commit
+`0a540c443`, test-timing only): the monotonic clock is frozen
+(precedent in-file) so deadline decisions and per-phase caps cannot
+race scaffolding latency, and scaffolding git keeps real configured
+timeouts where the frozen remaining would be marginal. Every assertion
+unchanged. Evidence: 11/11 unloaded OK; 15/15 under the same burn OK.
+
+### DEBT-FLAKE-3 — `reg_D9_perform_calls` CU-229 CPU bound under load (no defect; bound stands)
+
+`test/reg_D9_perform_calls.ml` `test_cu229_compiles` (`cu229_cpu_bound_s`
+= 900.0) was reported over bound under load in a full gate. Measured
+2026-10-24: the reported time is process-tree CPU (`Unix.times`
+utime+stime+cutime+cstime — the parent plus the reaped forked compile
+child; sleeping/waiting excluded, proved by CPU ~5 s against wall
+34–278 s): isolated 5.0/4.8/4.9 s CPU (wall 86/55/34 s), loaded
+(10-CPU burner) 5.2/5.3/5.2 s CPU (wall 211/263/278 s). Load-invariant
+with ~175x headroom, so load cannot inflate it past the bound and no
+change was made. The only in-repo path to `dt > 900` is the pasted-form
+blowup via an ambient `CABOL_DEBUG_PERFORM_CALL_BUDGET` override
+(DEBT-D9): with the override forced on, the forked child burns past a
+60 s CPU cap and dies (404 s wall), so an uncapped run sails past 900 s;
+nothing in the repo's build/test path sets that variable. The gate
+exceedance was therefore not CPU inflation under load (wall time, e.g.
+`pluc --parse-only` of the 2.8 MB UPLC at 30–270 s wall, is the
+load-sensitive part and is not bounded by this test).
