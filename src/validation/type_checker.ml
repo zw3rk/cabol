@@ -342,15 +342,23 @@ type builtin_spec = {
   arity : builtin_arity;
   kinds : builtin_kind list;
   result : result_kind;
+  params : string option;
 }
+(** Parameter description carried over from the lowering's own arity
+    message (Cabol_cps.Transform_expr): the early TYPE007 arity check
+    fires first through [Transform.transform_program]'s
+    [check_program] guard, so the description lives here too and the
+    early diagnostic loses no information. [None] renders no
+    parenthetical. *)
 
-let b1 k r : builtin_spec = { arity = Fixed 1; kinds = [ k ]; result = r }
+let b1 k r : builtin_spec =
+  { arity = Fixed 1; kinds = [ k ]; result = r; params = None }
 
 let b2 k1 k2 r : builtin_spec =
-  { arity = Fixed 2; kinds = [ k1; k2 ]; result = r }
+  { arity = Fixed 2; kinds = [ k1; k2 ]; result = r; params = None }
 
 let b3 k1 k2 k3 r : builtin_spec =
-  { arity = Fixed 3; kinds = [ k1; k2; k3 ]; result = r }
+  { arity = Fixed 3; kinds = [ k1; k2; k3 ]; result = r; params = None }
 
 (** Canonical (hyphen) spellings of every builtin FUNCTION the Cardano
     lowering maps (Cabol_cps.Transform_expr). Underscore spellings and
@@ -367,20 +375,45 @@ let builtin_function_table : (string * builtin_spec) list =
   let h_bytes = b1 KBytes RBytes in
   let h_len = b1 KBytes RInt in
   let h3 : builtin_spec =
-    { arity = Fixed 3; kinds = [ KBytes; KBytes; KBytes ]; result = RBool }
+    {
+      arity = Fixed 3;
+      kinds = [ KBytes; KBytes; KBytes ];
+      result = RBool;
+      params = None;
+    }
   in
   let i_int : builtin_spec =
-    { arity = Fixed 2; kinds = [ KInt; KInt ]; result = RInt }
+    { arity = Fixed 2; kinds = [ KInt; KInt ]; result = RInt; params = None }
   in
   let i_bool : builtin_spec =
-    { arity = Fixed 2; kinds = [ KInt; KInt ]; result = RBool }
+    { arity = Fixed 2; kinds = [ KInt; KInt ]; result = RBool; params = None }
   in
   let d_data = b1 KData RData in
   let d_bool = b1 KData RBool in
   let d_int = b1 KData RInt in
   let d_bytes = b1 KData RBytes in
   let b_elt k r : builtin_spec =
-    { arity = Fixed 1; kinds = [ k ]; result = r }
+    { arity = Fixed 1; kinds = [ k ]; result = r; params = None }
+  in
+  (* Parameter descriptions carried over from the lowering's arity
+     messages (Cabol_cps.Transform_expr keeps its own copies):
+     - gb_fail_closed_bitwise: BYTESTRING-AND/OR/XOR take
+       "(extend-to-left flag, left bytestring, right bytestring)";
+     - VALUE-OF-OUTPUT-ASSET / VALUE-OF-INPUT-ASSET take
+       "(integer-literal, policy, name)";
+     - VALUE-OF-MINT-ASSET takes "(policy, name)".
+     COUNT-SIGNATURES-IN needs no entry: the Flag_signer_pairs
+     diagnostic below already names the present-flag/signer pairs.
+     Every other lowering arity message is the plain
+     "expects %d argument(s)" with no parameters to carry over. *)
+  let gb_bitwise3 = { (b3 KBool KBytes KBytes RBytes) with params =
+      Some "extend-to-left flag, left bytestring, right bytestring" }
+  in
+  let asset_at_index = { (b3 KIntLit KData KData RInt) with params =
+      Some "integer-literal, policy, name" }
+  in
+  let mint_asset = { (b2 KData KData RInt) with params =
+      Some "policy, name" }
   in
   [ ("SHA-256", h_bytes);
     ("SHA2-256", h_bytes);
@@ -436,9 +469,9 @@ let builtin_function_table : (string * builtin_spec) list =
     ("WRITE-BIT-BYTESTRING", b3 KBytes KInt KBool RBytes);
     ("WRITE-BIT-BYTES", b3 KBytes KInt KBool RBytes);
     ("REPLICATE-BYTE", b2 KInt KInt RBytes);
-    ("BYTESTRING-AND", b3 KBool KBytes KBytes RBytes);
-    ("BYTESTRING-OR", b3 KBool KBytes KBytes RBytes);
-    ("BYTESTRING-XOR", b3 KBool KBytes KBytes RBytes);
+    ("BYTESTRING-AND", gb_bitwise3);
+    ("BYTESTRING-OR", gb_bitwise3);
+    ("BYTESTRING-XOR", gb_bitwise3);
     ("INTEGER-TO-BYTESTRING", b3 KBool KInt KInt RBytes);
     ("INTEGER-TO-BYTES", b3 KBool KInt KInt RBytes);
     ("BYTESTRING-TO-INTEGER", b2 KBool KBytes RInt);
@@ -463,7 +496,13 @@ let builtin_function_table : (string * builtin_spec) list =
     ("DATA-EQUALS", b2 KData KData RBool);
     ("I-DATA", b_elt KInt RData);
     ("B-DATA", b_elt KBytes RData);
-    ("LIST-DATA", { arity = Variadic_data; kinds = [ KData ]; result = RData });
+    ( "LIST-DATA",
+      {
+        arity = Variadic_data;
+        kinds = [ KData ];
+        result = RData;
+        params = None;
+      } );
     ("CONSTR-DATA", b2 KInt KData RData);
     ("HEAD-LIST", d_data);
     ("TAIL-LIST", d_data);
@@ -491,7 +530,12 @@ let builtin_function_table : (string * builtin_spec) list =
     ("BLS12-381-FINALVERIFY", b2 KMlResult KMlResult RBool);
     ("VALUE-PAID-TO-PUBKEY", b3 KData KData KData RInt);
     ( "COUNT-SIGNATURES-IN",
-      { arity = Flag_signer_pairs; kinds = [ KInt; KData ]; result = RInt } );
+      {
+        arity = Flag_signer_pairs;
+        kinds = [ KInt; KData ];
+        result = RInt;
+        params = None;
+      } );
     ("VALUE-SPENT-OF-ASSET", b2 KData KData RInt);
     ("COUNT-TX-INPUTS-AT-SCRIPT", d_int);
     ("COUNT-TX-OUTPUTS-AT-SCRIPT", d_int);
@@ -503,11 +547,13 @@ let builtin_function_table : (string * builtin_spec) list =
       b2 KData KInt RInt );
     ( "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST",
       b2 KData KInt RInt );
-    ("TX-VALID-FROM", { arity = Fixed 0; kinds = []; result = RInt });
-    ("TX-VALID-TO", { arity = Fixed 0; kinds = []; result = RInt });
-    ("VALUE-OF-OUTPUT-ASSET", b3 KIntLit KData KData RInt);
-    ("VALUE-OF-INPUT-ASSET", b3 KIntLit KData KData RInt);
-    ("VALUE-OF-MINT-ASSET", b2 KData KData RInt) ]
+    ( "TX-VALID-FROM",
+      { arity = Fixed 0; kinds = []; result = RInt; params = None } );
+    ( "TX-VALID-TO",
+      { arity = Fixed 0; kinds = []; result = RInt; params = None } );
+    ("VALUE-OF-OUTPUT-ASSET", asset_at_index);
+    ("VALUE-OF-INPUT-ASSET", asset_at_index);
+    ("VALUE-OF-MINT-ASSET", mint_asset) ]
 
 let supported_function_names : string list =
   List.sort String.compare (List.map fst builtin_function_table)
@@ -654,9 +700,15 @@ let check_function_call ctx tbl loc fname args =
       let arity_ok, arity_message =
         match spec.arity with
         | Fixed n when List.length args <> n ->
+            let count = if n = 1 then "argument" else "arguments" in
+            let detail =
+              match spec.params with
+              | None -> ""
+              | Some desc -> Printf.sprintf " (%s)" desc
+            in
             ( false,
-              Printf.sprintf "FUNCTION %s expects %d argument(s), but found %d"
-                fname n (List.length args) )
+              Printf.sprintf "FUNCTION %s expects %d %s%s, but found %d" fname
+                n count detail (List.length args) )
         | Flag_signer_pairs
           when List.length args < 2 || List.length args mod 2 <> 0 ->
             ( false,
