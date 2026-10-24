@@ -532,6 +532,25 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; CBL-57 round 2: reviewer minimal probes (verbatim fixtures with
+; base-compiler UPLC) — LOCATION columns, missing alias/match
+; refusals, false-shadow/corresponding byte-identity, binder
+; allow-rules.
+(test
+ (name reg_CBL57_r2_probes)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL57_r2_probes)
+ (deps fixtures/cbl57_r2/location.cabol fixtures/cbl57_r2/missing_match.cabol
+  fixtures/cbl57_r2/missing_alias.cabol fixtures/cbl57_r2/false_shadow.cabol
+  fixtures/cbl57_r2/false_corresponding.cabol
+  fixtures/cbl57_r2/base-false_shadow.uplc
+  fixtures/cbl57_r2/base-false_corresponding.uplc)
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; DEF-C-12: PIC sanity check aligned with the lexer's pic_string class.
 (test
  (name reg_C12_pic_sanity)

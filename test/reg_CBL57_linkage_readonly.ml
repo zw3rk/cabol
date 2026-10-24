@@ -22,6 +22,12 @@ let refusal_msg name =
      a WORKING-STORAGE item and write that."
     name
 
+let set_msg name parent =
+  Printf.sprintf
+    "%s sets LINKAGE item %s (read-only transaction input); MOVE it into \
+     a WORKING-STORAGE item and write that."
+    name parent
+
 let data_division = {|
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -80,17 +86,18 @@ let validate_source source =
            (Cabol_parser.Parse.format_error err))
   | Ok program -> Cabol_validation.Validator.validate_program program
 
-(* 1-based line, 0-based column of the first occurrence of [needle] —
-   the lexer reports a token where it starts. Every write statement
-   below starts its line, so the needle is the statement keyword. *)
-let location_of source needle =
+(* 1-based line, 0-based column of [needle] at/after [start] — the
+   lexer reports a token where it starts. *)
+let index_after source start needle =
   let n = String.length needle in
   let rec find i =
     if i + n > String.length source then invalid_arg ("not found: " ^ needle)
     else if String.sub source i n = needle then i
     else find (i + 1)
   in
-  let idx = find 0 in
+  find start
+
+let line_col_of source idx =
   let before = String.sub source 0 idx in
   let line = 1 + (List.length (String.split_on_char '\n' before) - 1) in
   let bol =
@@ -107,11 +114,18 @@ let cbl57_errors errors =
     errors
 
 (* The program must be refused with exactly one CBL-57 error naming
-   [name] at the [needle] statement. Anything else — Valid, another
-   code, another name or location — fails, printing the full
-   diagnostics (so a pre-change run shows "got Valid"). *)
-let assert_refused ~needle ~name source =
-  let expected_line, expected_col = location_of source needle in
+   [name] at its written operand (the [name] occurrence at/after the
+   [needle] statement start). Anything else — Valid, another code,
+   another name or location — fails, printing the full diagnostics
+   (so a pre-change run shows "got Valid"). *)
+let assert_refused ~needle ~name ?message source =
+  let stmt_idx = index_after source 0 needle in
+  let expected_line, expected_col =
+    line_col_of source (index_after source stmt_idx name)
+  in
+  let expected_message =
+    match message with None -> refusal_msg name | Some m -> m
+  in
   match validate_source source with
   | Cabol_validation.Validator.Valid ->
       assert_failure
@@ -126,7 +140,7 @@ let assert_refused ~needle ~name source =
           assert_equal ~printer:string_of_int expected_col
             err.location.col_start
             ~msg:(Printf.sprintf "%s: error column" needle);
-          assert_equal (refusal_msg name) err.message
+          assert_equal expected_message err.message
             ~msg:(Printf.sprintf "%s: error message" needle)
       | errs ->
           assert_failure
@@ -163,6 +177,7 @@ let t_set_index _ =
 
 let t_set_condition _ =
   assert_refused ~needle:"SET FLAG-ON" ~name:"FLAG-ON"
+    ~message:(set_msg "FLAG-ON" "INPUT-M")
     (program_of_stmts "    SET FLAG-ON TO TRUE.\n")
 
 let t_string_into _ =
@@ -268,6 +283,11 @@ let t_group_whole _ =
     (program_of_stmts "    MOVE WS-A TO INPUT-DATA.\n")
 
 let t_redefines_alias _ =
+  (* INPUT-ALIAS is itself declared in LINKAGE: the transform resolves
+     it by direct hierarchical search (its redefines entry is dropped
+     from the shared map, base not in-section), so the refusal names
+     it directly. True aliases (PART, A, B, DEEP) are covered in
+     reg_CBL57_r2_probes. *)
   assert_refused ~needle:"MOVE 7 TO INPUT-ALIAS" ~name:"INPUT-ALIAS"
     (program_of_stmts "    MOVE 7 TO INPUT-ALIAS.\n")
 
@@ -630,8 +650,9 @@ let t_lsp_range _ =
   in
   (match cbl57 with
   | [ diagnostic ] ->
+      let stmt_idx = index_after source 0 "MOVE 7 TO INPUT-N" in
       let expected_line, expected_col =
-        location_of source "MOVE 7 TO INPUT-N"
+        line_col_of source (index_after source stmt_idx "INPUT-N")
       in
       assert_equal (refusal_msg "INPUT-N") diagnostic.message
         ~msg:"LSP CBL-57 message";
@@ -684,9 +705,10 @@ let t_cli_exact _ =
         Bytes.to_string buf)
   in
   assert_bool "CLI must exit non-zero on a LINKAGE write" (status <> 0);
+  let cli_source = program_of_stmts "    MOVE 7 TO INPUT-N.\n" in
+  let stmt_idx = index_after cli_source 0 "MOVE 7 TO INPUT-N" in
   let expected_line, expected_col =
-    location_of (program_of_stmts "    MOVE 7 TO INPUT-N.\n")
-      "MOVE 7 TO INPUT-N"
+    line_col_of cli_source (index_after cli_source stmt_idx "INPUT-N")
   in
   let expected =
     Printf.sprintf "%s:%d:%d: error: [CBL-57] %s" path expected_line
