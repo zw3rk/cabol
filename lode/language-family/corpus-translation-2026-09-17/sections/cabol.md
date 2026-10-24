@@ -1922,6 +1922,18 @@ builtin the catalogue carries (record the real gap instead — CBL-26);
 expect a variable-length byte PIC or a substring-search (contains)
 intrinsic (neither exists — record per CBL-26).
 
+Note (2026-10-24, DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS, no new CBL
+number): an `OCCURS` array element at a typed `FUNCTION` position
+unwraps exactly like the other typed reads of that element kind —
+every array is a `List Data`, so the element is `unBData`-unwrapped
+for `PIC X/A` and `unIData`-unwrapped otherwise
+(`src/cps/transform_expr.ml`: `prepare_native_args`); positions that
+take `Data` (`SERIALISE-DATA`, `EQUALS-DATA`, …) keep the raw
+element. A `PIC X` `OCCURS` array initializes each element with
+`bData`, not `iData` (`src/cps/transform_perf.ml`: `wrap_as_data`).
+DO: pass `WS-SIGNATORY(i)` to `EQUALS-BYTES` directly. DON'T:
+pre-unwrap an element by hand — a second unwrap faults.
+
 ---
 
 cost research, strictness equalization (ruling 1 of 2026-10-13), lane family/eq-cabol (2026-10-14), author Claude Sonnet 5.5, reviewed ACCEPT by gpt-6.1-sol (`lode/critical-review/cost-autoresearch/eq-cabol/REVIEW.md`), merged; CBL-48 as proposed. Application-time correction: the proposal said "a declared TAG group of the script info"; the entry states the decoder's scope as the reviewer measured it (named immediate children only; the exclusions are listed). The DO and DON'T were run on the locked vesting fixture with the merged compiler and the guard (`scripts/cost/guard.py matrix --case locked-fc01-cabol`).

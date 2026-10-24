@@ -1485,3 +1485,57 @@ gate r25 (staging merge 10b516049, which changes no spawn code); 5/5
 direct reruns pass. Fix direction: let the helper signal readiness (pid
 written) before the root exits, or raise the wall limit and assert the
 timeout separately.
+
+## CABOL data-array builtin-args lane (2026-10-24)
+
+### DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS: OCCURS array elements at typed builtin FUNCTION positions fault
+
+**CLOSED 2026-10-24 on lane family/cbl-data-array-unwrap-20261024
+(fix commit 7a21d60b8, regressions bd2114845).** A WORKING-STORAGE
+OCCURS array element is stored as Plutus Data, but
+`prepare_native_args` (`src/cps/transform_expr.ml`) unwrapped only
+scalar/qualified LINKAGE operands, so an array element at a typed
+builtin position reached the primop as raw Data (pluc exit 6). Array
+elements now unwrap exactly like the existing typed reads (always
+Data; `unBData` for PIC X/A, `unIData` otherwise); Data positions
+(`lift_data_arg`) keep the raw element. Same encoding defect on the
+storage side: `wrap_as_data` (`src/cps/transform_perf.ml`) wrapped
+every OCCURS initial element with `iData`, so a PIC X array
+(CU-145's `VALUE SPACES`) faulted at init; it now wraps by scalar
+kind. Compiler survey (768 programs pre/post at `-O 1`): 4 changed
+outputs, all authorized — CU-145 (`:455` EQUALS-BYTES plus the
+SIGNATORY init), CU-229 (`:945`/`:960` CONS-BYTES, `:800`/`:803`/
+`:806`/`:809` SLICE-BYTES over WS-R-NEIGHBORS — four further sites
+of the same class the review had missed — plus PIC X inits), CU-230
+(`:301`/`:322`/`:374` G2-UNCOMPRESS, `:370`/`:376` G2-SCALARMUL),
+CU-138 (four PIC X `VALUE SPACES` inits only, no new unwraps).
+Value evidence in `test/reg_CBL_data_array_builtin_args.ml` (9
+pluc-evaluated cases) and the lane scratchpad probes. Register note
+under CBL-47; no new CBL number taken.
+
+### DEBT-CBL-DATA-ARRAY-REMAINDER: array Data-kind handling outside the builtin seam (open)
+
+Three verified gaps in the same theme but different seams — all fail
+closed at runtime (pluc exit 6), all out of the builtin-args lane
+(the survey gate limits output changes to builtin-position and
+initializer programs):
+- WS OCCURS-group subordinate reads/writes assume a list, but the
+  subordinate is scalar-bound (`build_var_init_list`,
+  `src/cps/transform_perf.ml`; flat read path via
+  `transform_identifier`, `src/cps/transform_expr.ml`). The emitted
+  read walks `headList`/`tailList` over `(con integer 0)` /
+  `(con bytestring #)` → "Expected list constant". Blocks every
+  CU-229 WS-table path (`:692`/`:696` writes, `:857`/`:861` and later
+  reads, `:945`/`:960` CONS sites). Fix direction: represent WS
+  group subordinates as lists (or route them through the OCCURS-group
+  path); re-pin CU-229.
+- MOVE from a PIC X array element unwraps with `unIData`
+  (`src_unwrap_primop` falls through to `_ -> PUnIData`,
+  `src/cps/transform.ml`): `MOVE WS-A(1) TO WS-X` faults
+  `unIData((B ...))`. Fix direction: dispatch on the source PIC like
+  the condition lowering does.
+- MOVE of a bytestring scalar into an array element wraps with
+  `iData` (`ListUpdate`, `src/cps/transform_utils.ml`,
+  integer-only): `MOVE WS-X TO WS-A(1)` faults "Expected integer
+  constant". Fix direction: wrap by destination PIC (`bData` for
+  X/A).
