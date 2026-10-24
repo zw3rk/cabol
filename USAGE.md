@@ -173,10 +173,10 @@ copies it into `WORKING-STORAGE` first:
                  MOVE 7 TO INPUT-N.
 ```
 
-fails with, for example (the written statement's location)
+fails with, for example (the written operand's location)
 
 ```
-prog.cabol:4:17: error: [CBL-57] INPUT-N is a LINKAGE item (read-only transaction input); MOVE it into a WORKING-STORAGE item and write that.
+prog.cabol:4:27: error: [CBL-57] INPUT-N is a LINKAGE item (read-only transaction input); MOVE it into a WORKING-STORAGE item and write that.
 ```
 
 instead. Every write form is refused (MOVE, COMPUTE, ADD/SUBTRACT,
