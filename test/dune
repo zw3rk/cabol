@@ -189,7 +189,7 @@
 
 (test
  (name test_error_ranges)
- (libraries cabol_parser ounit2 str)
+ (libraries cabol_parser ounit2 str unix)
  (modules test_error_ranges))
 
 (test
@@ -460,6 +460,21 @@
  (libraries cabol.parser ounit2)
  (modules reg_C01_column0_error))
 
+; Defects batch ERROR-1/2/3: parser channels close on every path and
+; parse_file keeps its Result contract (fd neutrality via /dev/fd).
+(test
+ (name reg_ERROR_channel_safety)
+ (libraries cabol.parser ounit2 unix)
+ (modules reg_ERROR_channel_safety))
+
+; Defects batch RESOURCE-1: CPS optimizer counters are serialized across
+; whole-level calls (two hammering domains never exceed one run's count).
+(test
+ (name reg_RESOURCE_optimizer_stats)
+ (libraries cabol.cps cabol.common ounit2 unix)
+ (modules reg_RESOURCE_optimizer_stats))
+
+
 ; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
 ;   area measured at lex_start_p). C-10 revised 2026-10-02: '*' after any
 ;   token is MULTIPLY; first-non-ws '*' is a full-line comment (the
@@ -520,6 +535,12 @@
  (name reg_C13_processed_cache)
  (libraries cabol.preprocessor unix ounit2)
  (modules reg_C13_processed_cache))
+
+; CORRECTNESS-2: a failed stat is not mtime 0.0 (no-sentinel contract).
+(test
+ (name test_cache_mtime)
+ (libraries cabol.preprocessor unix ounit2)
+ (modules test_cache_mtime))
 
 ; WO-D3: Lean-keyword collisions in generated theorem declaration names —
 ; guillemet-escaped emission + manifest round-trip; ordinary names pinned
@@ -640,4 +661,45 @@
   (chdir %{workspace_root}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; Defects batch TEST-3: the parser dev tools really check — exit 0 on
+; success, 1 on failure. test_parse asserts its named expectations
+; (StringTest contract/paragraphs/reject reason, fixtures must validate,
+; garbage must fail); test_lexer/test_parser print and check positions.
+(rule
+ (alias runtest)
+ (action
+  (run %{exe:../src/parser/test_parse.exe} %{dep:contracts/tiny.cabol}
+    %{dep:contracts/minimal.cabol} %{dep:contracts/simple.cabol})))
+
+(rule
+ (alias runtest)
+ (action
+  (with-accepted-exit-codes 1
+   (run %{exe:../src/parser/test_parse.exe}
+     %{dep:fixtures/parse_tools_invalid.cabol}))))
+
+(rule
+ (alias runtest)
+ (action
+  (run %{exe:../src/parser/test_lexer.exe} %{dep:contracts/tiny.cabol})))
+
+(rule
+ (alias runtest)
+ (action
+  (with-accepted-exit-codes 1
+   (run %{exe:../src/parser/test_lexer.exe}
+     %{dep:fixtures/parse_tools_invalid.cabol}))))
+
+(rule
+ (alias runtest)
+ (action
+  (run %{exe:../src/parser/test_parser.exe} %{dep:contracts/tiny.cabol})))
+
+(rule
+ (alias runtest)
+ (action
+  (with-accepted-exit-codes 1
+   (run %{exe:../src/parser/test_parser.exe}
+     %{dep:fixtures/parse_tools_invalid.cabol}))))
 

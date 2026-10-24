@@ -1372,3 +1372,80 @@ matcher. CU-132 compiler CPU 474 s -> 50 s (-O 1: 36 s); CU-181
 programs and on every non-Midnight example that compiles (246). The
 largest UPLC pass on CU-132 is now `beta` (10 s CPU). CU-229 still does
 not finish: its time is in the PERFORM expansion (DEBT-D9).
+
+## Defects batch (2026-10-24, branch family/defects-review-20261022)
+
+Carried over from the 31-finding grok review (extracted to the defects
+scratchpad as DEFECTS-findings.md): items that are real but out of the
+batch's charter — either not one of the 31 finding IDs, or a larger
+refactor than the finding asks for.
+
+### DEBT-DEFECTS-1 — missing-period hint regex uses Str `\s` (not fixed)
+
+`suggestions_for_line` in `src/parser/syntax_helper.ml`, missing-period
+arm: `Str.regexp ".*\\(DIVISION\\|CONTRACT-ID\\)\\s*$"`. OCaml `Str` has
+no `\s` class — it matches the literal letter "s" (established
+empirically for the OCCURS sibling arms under DRY-3, which were fixed
+with `[ \t]` in commit c9651b2c5). `Str` `\s*` is the literal letter
+"s" repeated zero or more times, so the arm fires on the bare
+`IDENTIFICATION DIVISION` (the `\s*` matches zero "s" characters after
+...DIVISION), does not fire on `IDENTIFICATION DIVISION ` (trailing
+space), and does fire on `IDENTIFICATION DIVISIONs`. No test pins the arm either way
+(`test/reg_L5_comment_cliff_hint.ml` covers the early-star arm and the
+fixed OCCURS detector only). The fix is one character class (`[ \t]*`),
+deliberately deferred: it is not one of the 31 findings, and the batch
+charter implements exactly what was asked for.
+
+### DEBT-DEFECTS-2 — reference evaluator: no apply-time force-count check (not fixed)
+
+CORRECTNESS-5 (commit d91ca9856) fixed the `Force` arm itself to match
+pluc 0.2.0 on forcing values: forcing a constant or closure fails,
+forcing a monomorphic builtin fails, forcing past a polymorphic
+builtin's ∀-binder count fails, and the cost tracer stays exact 84/84
+on cost-run/baseline-r6. (Some error wordings still differ from pluc.) `apply_value` (`src/backend/eval_reference.ml`),
+however, checks only arity when a `VBuiltin (b, acc, f)` accumulates
+arguments — it never checks the force-instantiation state `f` against
+the builtin's binders. A builtin applied with fewer forces than its
+∀-binders (still polymorphic) therefore reduces instead of failing as
+pluc does. Session 4 of this batch verified this as a pre-existing
+residual gap outside the finding's Force-arm letter and re-traced the
+instrumented bare-ifT-app carrying (the `is_lazy_branch` delay carry in
+the `Apply` arm) as already mirroring pluc WHNF via carried wrappers,
+so no `apply_value` change was made. Fix direction: probe pluc on
+under-forced builtin application, add the force-count-vs-binders check
+at apply time, and re-run the 84-row tracer plus scripts/cost/measure.py
+and guard.py against cost-run/baseline-r6 (verdicts, status, rejection
+kinds, matrices, fees).
+
+### DEBT-DEFECTS-3 — AdaBasic syntax diagnostics repeat the location/code prefix (not fixed)
+
+`Syntax.error_to_string` (`src/adabasic/syntax.ml`) already renders
+`file:line:col [CODE] message`, and the CLI wraps that same string as
+the `message` of a structured `Diagnostic.error` that also carries
+`code` and the span separately
+(`src/adabasic/adabasic_canonical_cli.ml`, `static_check_error_outcome`).
+Renderers that show the structured fields therefore print the
+location/code prefix twice. Pre-existing; out of the batch charter.
+Fix direction: keep the structured fields and make the message the bare
+message, then re-pin the AdaBasic diagnostic tests.
+
+### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed)
+
+`Syntax.parse_error` (`src/karda/syntax.ml`) is `{ span; message }`
+with `position = { line; column }` — no filename — and
+`string_of_parse_error` renders `karda syntax <span>: <message>`, so a
+syntax diagnostic never names its file. Pre-existing; out of the batch
+charter. Fix direction: thread the filename through `parse`/`error`
+into the span and printer, then re-pin the Karda diagnostic tests.
+
+### DEBT-DEFECTS-5 — `test_parser` has no expected-AST oracle (not fixed)
+
+`src/parser/test_parser.ml` (TEST-3 remainder) is a CLI probe: it
+prints the contract id and paragraph names for a fixture and exits 0/1.
+It asserts nothing about the parsed AST, so a grammar change that
+keeps the fixtures parseable but reshapes the tree goes unnoticed.
+(The strengthened shared-parser coverage — `test_parse` contract/
+paragraph/reject-reason assertions — pins behaviour around it, not the
+AST itself.) Pre-existing; out of the batch charter. Fix direction:
+add an expected-AST (or contract-id/paragraph/shape) oracle over a
+small fixture in an OUnit suite.

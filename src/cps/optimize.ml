@@ -21,10 +21,11 @@ let disabled_passes () =
 let pass_enabled name = not (List.mem name (disabled_passes ()))
 let gate name pass term = if pass_enabled name then pass term else term
 
-(** Optimization statistics *)
+(** Optimization statistics (DEAD-2: the [dead_code_eliminated] field
+    is gone — it was written once by [reset_stats] and never updated
+    or read anywhere in [src/] or [test/]). *)
 type optimization_stats = {
   mutable substitutions: int;
-  mutable dead_code_eliminated: int;
   mutable constants_folded: int;
   mutable field_accesses_optimized: int;
   mutable array_accesses_optimized: int;
@@ -32,7 +33,6 @@ type optimization_stats = {
 
 let stats = {
   substitutions = 0;
-  dead_code_eliminated = 0;
   constants_folded = 0;
   field_accesses_optimized = 0;
   array_accesses_optimized = 0;
@@ -40,7 +40,6 @@ let stats = {
 
 let reset_stats () =
   stats.substitutions <- 0;
-  stats.dead_code_eliminated <- 0;
   stats.constants_folded <- 0;
   stats.field_accesses_optimized <- 0;
   stats.array_accesses_optimized <- 0
@@ -1070,11 +1069,16 @@ let rec shrink_term term =
   | THalt t -> THalt (shrink_term t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
-(** Replace TContApp(k, [arg]) with arg in term — for identity continuations *)
+(** Replace TContApp(k, [arg]) with arg in term — for identity continuations.
+    CORRECTNESS-3: the argument itself is rewritten — a use nested in
+    [arg] names the same [k] (no shadowing binder sits between the two
+    calls), so returning [arg] unchanged would leave a call to a binder
+    that rule 2A is about to drop. Shadowing inside [arg] is still
+    honored by the [TLetCont] arms below. *)
 and substitute_cont_app k term =
   match term with
   | TLocated (loc, term) -> TLocated (loc, substitute_cont_app k term)
-  | TContApp (k', [arg]) when k' = k -> arg
+  | TContApp (k', [arg]) when k' = k -> substitute_cont_app k arg
   | TContApp (k', args) when k' = k ->
       (* Multi-arg identity cont — shouldn't happen but handle gracefully *)
       (match args with [a] -> a | _ -> TContApp (k', args))
@@ -1131,8 +1135,31 @@ let shrink_fixpoint term =
   in
   go term
 
+(** Serializes whole-level optimization (RESOURCE-1). [stats] is one
+    process-global record and every level resets it before its passes
+    increment the counters, so two overlapping O1/O2 compiles used to
+    interleave [reset_stats] with the increments and the published
+    [stats] value (and the O1/O2 log line) mixed both runs' counters.
+    The rewrite result never branches on the counters, but the
+    published value is observable. Holding this mutex across
+    reset→passes→report makes one call's counters atomic, so the
+    global counter never exceeds what a single call can produce and a
+    snapshot taken between calls is exactly the last call's.
+    Locking order: [Compile.compile_from_cps] holds the compiler-state
+    mutex ([Transform_utils.with_compiler_state_lock]) across the
+    optimizer call, so the order here is always compiler-state mutex
+    first, then [optimize_mutex]. Nothing under this lock acquires a
+    second one ([Parse.with_parse_lock] wraps only the parse itself,
+    outside this path), so there is no reverse acquisition. *)
+let optimize_mutex = Mutex.create ()
+
+let with_optimize_lock f =
+  Mutex.lock optimize_mutex;
+  Fun.protect ~finally:(fun () -> Mutex.unlock optimize_mutex) f
+
 (** Apply optimizations based on level *)
 let optimize_at_level level prog =
+  with_optimize_lock (fun () ->
   match level with
   | Cabol_common.Optimization_level.O0 -> prog  (* No CPS optimizations *)
   | Cabol_common.Optimization_level.O1 ->
@@ -1144,9 +1171,13 @@ let optimize_at_level level prog =
   | Cabol_common.Optimization_level.O2 -> optimize_program_fixpoint prog  (* All optimizations with fixpoint *)
   | Cabol_common.Optimization_level.O3 ->
       (* O3: All O2 passes + NOT elimination + shrinking reductions *)
-      (* Ruling 25 (C16): successful compiles are silent; the O3
+      (* Ruling 25 (C16): successful O3 compiles are silent; the O3
          statistics note broke that contract, so it no longer prints.
-         No verbose switch reaches the optimizer to keep it behind. *)
+         No verbose switch reaches the optimizer to keep it behind.
+         (COMMENT-2: the old wording claimed silence for every level,
+         but the O1/O2 arms above still report their counters on
+         stderr by design — the A1b cost tests pin that diagnostic —
+         so the silence contract covers O3 only.) *)
       reset_stats ();
       let body =
         prog.body
@@ -1155,4 +1186,4 @@ let optimize_at_level level prog =
         |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)
         |> optimize_fixpoint    (* Re-run O2 to clean up after shrinking *)
       in
-      { prog with body }
+      { prog with body })

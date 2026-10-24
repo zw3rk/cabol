@@ -7,19 +7,21 @@ open Uplc_ast
     fbprelude, pv11case, pv11drop, pv11pair, pv11list. Unset (or empty)
     disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one
-    pass. *)
-let disabled_passes =
-  lazy
-    (match Sys.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
-    | None -> []
-    | Some value ->
-        List.filter_map
-          (fun name ->
-            let name = String.trim name in
-            if name = "" then None else Some name)
-          (String.split_on_char ',' value))
+    pass. Read from the environment on every query (never cached), like
+    the CPS gate in [Cps.Optimize] (DRY-2): a cached read would survive
+    a fork+putenv bisection child, which inherits the parent's forced
+    value across the fork. *)
+let disabled_passes () =
+  match Sys.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
+  | None -> []
+  | Some value ->
+      List.filter_map
+        (fun name ->
+          let name = String.trim name in
+          if name = "" then None else Some name)
+        (String.split_on_char ',' value)
 
-let pass_enabled name = not (List.mem name (Lazy.force disabled_passes))
+let pass_enabled name = not (List.mem name (disabled_passes ()))
 let gate name pass term = if pass_enabled name then pass term else term
 
 let rec view = function TLocated (_, term) -> view term | term -> term

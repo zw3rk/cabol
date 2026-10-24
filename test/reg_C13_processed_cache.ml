@@ -100,6 +100,58 @@ let test_copybook_edit_is_picked_up _ =
     (Printf.sprintf "expected the edit to be picked up, got [%s]" after)
     (contains after "VERSION-TWO")
 
+(** RESOURCE-2 (defects batch): [Preprocessor_cache.read_whole] used a
+    straight-line [open_in]/[really_input_string]/[close_in], so a read
+    failure (e.g. a file truncated after sizing — or, deterministically,
+    a directory, whose sized read fails) skipped [close_in], leaking the
+    descriptor. The fix wraps the read in [Fun.protect]. A directory
+    exercises the failing-read path on every platform: [open_in] and
+    sizing succeed, the read raises [Sys_error], which must still reach
+    the caller — the channel just has to be closed first. *)
+
+let have_dev_fd =
+  try
+    let dh = Unix.opendir "/dev/fd" in
+    Unix.closedir dh;
+    true
+  with Unix.Unix_error _ -> false
+
+let count_fds () =
+  let dh = Unix.opendir "/dev/fd" in
+  let n = ref 0 in
+  (try
+     while true do
+       let e = Unix.readdir dh in
+       let len = String.length e in
+       if len > 0 && e.[0] >= '0' && e.[0] <= '9' then incr n
+     done
+   with End_of_file -> ());
+  Unix.closedir dh;
+  !n
+
+let test_failed_copybook_read_closes_channel _ =
+  skip_if (not have_dev_fd) "/dev/fd is unavailable on this platform";
+  let cache = Cabol_preprocessor.Preprocessor_cache.create () in
+  let dir = mk_temp_dir "reg-c13-res-" in
+  (* The read error still reaches the caller ... *)
+  (try
+     ignore (Cabol_preprocessor.Preprocessor_cache.read_file_cached cache dir);
+     assert_failure "reading a directory should fail"
+   with Sys_error _ -> ());
+  (* ... but no descriptor leaks, however often it is retried. *)
+  Gc.full_major ();
+  let before = count_fds () in
+  for _ = 1 to 25 do
+    (try
+       ignore
+         (Cabol_preprocessor.Preprocessor_cache.read_file_cached cache dir)
+     with Sys_error _ -> ())
+  done;
+  let after = count_fds () in
+  assert_bool
+    (Printf.sprintf "copybook read leak: %d fds before, %d after" before after)
+    (after <= before)
+
 let () =
   run_test_tt_main
     ("reg-c13-processed-cache"
@@ -108,4 +160,6 @@ let () =
            >:: test_different_copy_dirs_different_expansion;
            "repeat call stays consistent" >:: test_repeat_call_is_consistent;
            "copybook edit is picked up" >:: test_copybook_edit_is_picked_up;
+           "failed copybook read closes the channel"
+           >:: test_failed_copybook_read_closes_channel;
          ])

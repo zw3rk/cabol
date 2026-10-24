@@ -120,6 +120,31 @@ let test_force_of_lambda_still_rejected _ =
        (function V.InvalidForceTarget _ -> true | _ -> false)
        (check force_of_lambda))
 
+(* CORRECTNESS-4: and/or/xorByteString take a fill Bool plus two
+   bytestrings (arity 3) everywhere they are evaluated and emitted;
+   the validator pinned them at 2, rejecting saturated calls. *)
+let and_byte_string_applied extra_args =
+  let open U in
+  let args =
+    Constant (Bool true)
+    :: Constant (ByteString (Bytes.of_string "\xf0"))
+    :: Constant (ByteString (Bytes.of_string "\x0f"))
+    :: List.init extra_args (fun _ -> Constant Unit)
+  in
+  apply_n (Force (Builtin AndByteString)) args
+
+let test_and_byte_string_three_args_is_valid _ =
+  assert_equal ~msg:"forced andByteString with 3 term args must validate" []
+    (check (and_byte_string_applied 0))
+
+let test_and_byte_string_four_args_rejected _ =
+  assert_bool "andByteString over-application (4 args) must be rejected"
+    (List.exists
+       (function
+         | V.InvalidBuiltinArity (U.AndByteString, 3, 4) -> true
+         | _ -> false)
+       (check (and_byte_string_applied 1)))
+
 (* ---- R end-to-end: --validate accepts a conditional contract ---- *)
 
 let conditional_source =
@@ -212,6 +237,10 @@ let () =
            "ifThenElse (4 args) still rejected"
            >:: test_if_then_else_over_application_rejected;
            "Force of lambda still rejected" >:: test_force_of_lambda_still_rejected;
+           "andByteString (3 args) validates"
+           >:: test_and_byte_string_three_args_is_valid;
+           "andByteString (4 args) still rejected"
+           >:: test_and_byte_string_four_args_rejected;
            "conditional contract compiles with --validate"
            >:: test_conditional_contract_compiles_with_validate;
          ])

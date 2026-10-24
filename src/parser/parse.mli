@@ -16,6 +16,11 @@ and parse_error = {
   column : int;
   diagnostic_code : string option;
   message : string;
+  source_line : string option;
+  (** Snapshot of the actual parsed buffer's line for this error, when
+      the entry point had the buffer ([parse_string] syntax errors).
+      The single renderer prefers it to re-reading the file; [None]
+      keeps the file-read behaviour with the single-line fallback. *)
 }
 
 exception ParseError of parse_error
@@ -58,9 +63,14 @@ val parse_string_exn : ?filename:string -> string -> Ast.program
 (** {1 Error Handling} *)
 
 val format_error : parse_error -> string
-(** Format error message for display.
+(** Format error message for display. The single diagnostic renderer
+    ([Error_report.format_error_with_context]) lays out the result: the
+    first line is [filename:line:column: <message first line>] with the
+    0-based column, followed — when the source line is readable — by the
+    numbered source line, a caret under the reported column, any further
+    message detail lines, and the contextual help text.
     @param err the parse error
-    @return formatted error string like "filename:line:column: message" *)
+    @return formatted multi-line error string *)
 
 val print_error : parse_error -> unit
 (** Print error to stderr.

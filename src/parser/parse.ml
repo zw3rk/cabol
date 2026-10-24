@@ -15,6 +15,12 @@ and parse_error = {
   column : int;
   diagnostic_code : string option;
   message : string;
+  source_line : string option;
+  (** Snapshot of the actual parsed buffer's line for this error, when
+      the entry point had the buffer (R1: [parse_string]). The single
+      renderer prefers it to re-reading the file, so unsaved buffers
+      and stale disk contents render truthfully. [None] keeps the
+      file-read behaviour with the single-line fallback. *)
 }
 
 exception ParseError of parse_error
@@ -72,14 +78,14 @@ let diagnostic_code_of_message message =
   else None
 
 (** Create error from position and message *)
-let make_error ?diagnostic_code filename pos message =
+let make_error ?diagnostic_code ?source_line filename pos message =
   let line, column = position_info pos in
   let diagnostic_code =
     match diagnostic_code with
     | Some _ as code -> code
     | None -> diagnostic_code_of_message message
   in
-  { filename; line; column; diagnostic_code; message }
+  { filename; line; column; diagnostic_code; message; source_line }
 
 (** Parse a string containing CABOL source code *)
 let parse_string ?(filename = "<string>") source =
@@ -97,20 +103,31 @@ let parse_string ?(filename = "<string>") source =
         let pos = lexbuf.Lexing.lex_curr_p in
         let _line_start = pos.pos_bol in
         let _current_pos = pos.pos_cnum in
+        (* R1: keep the actual buffer line as a snapshot for the single
+           renderer — [Error_report] must not re-read it from the
+           filesystem, where the file may be absent or hold different
+           text. Summary/details stay separate from layout: only the
+           raw line is stored, never a rendered block. *)
         let source_line =
           try
             (* Try to extract the current line from source *)
             let lines = String.split_on_char '\n' source in
-            List.nth lines (pos.pos_lnum - 1)
-          with _ -> ""
+            Some (List.nth lines (pos.pos_lnum - 1))
+          with _ -> None
         in
-        let enhanced_msg =
-          Syntax_helper.format_syntax_error filename pos "Syntax error"
-            source_line
+        (* Store a plain summary plus analysis details — not a rendered
+           diagnostic (CORRECTNESS-1/SOLID-1): the single renderer
+           [Error_report.format_error_with_context] lays out the header,
+           source line and caret from the stored location, preferring
+           the snapshot above to the file. *)
+        let message =
+          "Syntax error"
+          ^ Syntax_helper.syntax_error_details
+              (match source_line with Some line -> line | None -> "")
         in
         Error
-          (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
-             enhanced_msg)
+          (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR"
+             ?source_line:source_line filename pos message)
     | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
         (* M8: a grammar-action failure is reported at the offending
            production's start position with its stable diagnostic code,
@@ -183,13 +200,15 @@ let parse_preprocessed preprocessed =
              position.pos_fname position ("Lexical error: " ^ message))
     | Parser.Error ->
         let position = lexbuf.Lexing.lex_curr_p in
-        let enhanced_message =
-          Syntax_helper.format_syntax_error position.pos_fname position
-            "Syntax error" (source_line position)
+        (* Plain summary plus analysis details; layout is the single
+           renderer's job (CORRECTNESS-1/SOLID-1). *)
+        let message =
+          "Syntax error"
+          ^ Syntax_helper.syntax_error_details (source_line position)
         in
         Error
           (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR"
-             position.pos_fname position enhanced_message)
+             position.pos_fname position message)
     | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
         (* FIX3: grammar-action positions are already physical —
            [next_token] rewrote lex_start_p/lex_curr_p to origins
@@ -215,10 +234,16 @@ let parse_preprocessed preprocessed =
 let parse_file_raw filename =
   try
     let channel = open_in filename in
-    let result =
-      with_parse_lock (fun () ->
-        let lexbuf = Lexer.from_channel filename channel in
-        try
+    (* ERROR-3: the channel closes on every path — including a raise
+       from [Lexer.from_channel] (outside the inner [try]) or any other
+       exception from the locked parse, which used to escape with the
+       channel open. *)
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr channel)
+      (fun () ->
+        with_parse_lock (fun () ->
+          let lexbuf = Lexer.from_channel filename channel in
+          try
           let program = Parser.program Lexer.next_token lexbuf in
           Ok program
         with
@@ -235,13 +260,14 @@ let parse_file_raw filename =
                 input_line channel
               with _ -> ""
             in
-            let enhanced_msg =
-              Syntax_helper.format_syntax_error filename pos "Syntax error"
-                source_line
+            (* Plain summary plus analysis details; layout is the single
+               renderer's job (CORRECTNESS-1/SOLID-1). *)
+            let message =
+              "Syntax error" ^ Syntax_helper.syntax_error_details source_line
             in
             Error
               (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
-                 enhanced_msg)
+                 message)
         | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
             (* M8: located, coded grammar-action failure. *)
             Error
@@ -254,9 +280,7 @@ let parse_file_raw filename =
             Error
               (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
                  ("Unexpected error: " ^ Printexc.to_string e)))
-    in
-    close_in channel;
-    result
+        )
   with Sys_error msg ->
     Error
       {
@@ -265,6 +289,7 @@ let parse_file_raw filename =
         column = 0;
         diagnostic_code = Some "CABOL-FILE-ERROR";
         message = "File error: " ^ msg;
+        source_line = None;
       }
 
 (* DEF-C-06/C-08: the preprocessor signals COPY problems with typed
@@ -309,13 +334,20 @@ let copy_error_result filename content diagnostic_code needle message =
      resolve to the custom [parse_result] variant in this module. *)
   Result.Error (make_error ~diagnostic_code filename pos message)
 
+(** Read a whole file, always closing the channel (ERROR-2: the old
+    straight-line close was skipped when the read failed, leaking the
+    descriptor). Read errors propagate to the caller. *)
+let read_file_content filename =
+  let channel = open_in filename in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr channel)
+    (fun () -> really_input_string channel (in_channel_length channel))
+
 (** Parse a file containing CABOL source code (with preprocessing) *)
 let parse_file ?(copy_dirs = []) filename =
   try
     (* Read file content *)
-    let channel = open_in filename in
-    let content = really_input_string channel (in_channel_length channel) in
-    close_in channel;
+    let content = read_file_content filename in
 
     (* Preprocess to expand COPY statements. DEF-C-06/C-08: COPY
        resolution and REPLACING/SUPPRESSING failures become located
@@ -367,7 +399,33 @@ let parse_file ?(copy_dirs = []) filename =
         column = 0;
         diagnostic_code = Some "CABOL-FILE-ERROR";
         message = "File error: " ^ msg;
+        source_line = None;
       }
+  | End_of_file ->
+      (* The file shrank between sizing and reading (ERROR-2). *)
+      Error
+        {
+          filename;
+          line = 0;
+          column = 0;
+          diagnostic_code = Some "CABOL-FILE-ERROR";
+          message = "File error: unexpected end of file while reading";
+          source_line = None;
+        }
+  | e ->
+      (* parse_file's contract is a [parse_result], never a raise
+         (ERROR-2: COPY failures outside the three converted above, and
+         type-expansion failures, used to escape here). Mirrors the
+         unexpected arm of [parse_string]. *)
+      Error
+        (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename
+           {
+             Lexing.pos_fname = filename;
+             pos_lnum = 0;
+             pos_bol = 0;
+             pos_cnum = 0;
+           }
+           ("Unexpected error: " ^ Printexc.to_string e))
 
 (** Parse a file, raising ParseError on failure *)
 let parse_file_exn filename =
@@ -392,7 +450,10 @@ let format_error (err : parse_error) : string =
         message = err.message;
       }
   in
-  Error_report.format_error_with_context error_info
+  (* R1: hand the buffer snapshot to the single renderer; it prefers
+     the snapshot to re-reading the file. *)
+  Error_report.format_error_with_context ?source_line:err.source_line
+    error_info
 
 (** Print error to stderr *)
 let print_error (err : parse_error) : unit =
@@ -410,7 +471,8 @@ let print_error (err : parse_error) : unit =
         message = err.message;
       }
   in
-  Error_report.print_error_enhanced error_info
+  Error_report.print_error_enhanced
+    ?source_line:err.source_line error_info
 
 (** Print all errors in a list. Useful when validation accumulates
     multiple diagnostics — the caller still receives a single

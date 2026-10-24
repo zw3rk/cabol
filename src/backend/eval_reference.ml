@@ -6,7 +6,13 @@
     - Constants, lam/apply, Error
     - Saturated [equalsInteger] / [lessThanInteger] / [lessThanEqualsInteger]
     - Saturated [ifThenElse]
-    - Other builtins, Delay/Force → [Unsupported]
+    - Delay (its body evaluates under [Force]); [Force] matches pluc
+      0.2.0 on forcing values (CORRECTNESS-5/COMMENT-5): Delay bodies
+      evaluate, polymorphic builtins instantiate within their force
+      count, and forcing a constant, a lambda, a monomorphic builtin,
+      or past the count fails. The apply-time force-count check
+      (DEBT-DEFECTS-2) and some error wordings still differ from pluc.
+    - Other builtins → [Unsupported]
 
     Uncosted; step-bounded; not a full Plutus conformance oracle. See
     [lode/language-family/m1/BE-009-CONF.md]. *)
@@ -25,8 +31,12 @@ type env = {
 and value =
   | VConst of Uplc_ast.constant
   | VClosure of env * Uplc_ast.name * Uplc_ast.term
-  | VBuiltin of Uplc_ast.default_fun * value list
-      (** Partially applied builtin (args collected left-to-right). *)
+  | VBuiltin of Uplc_ast.default_fun * value list * int
+      (** Partially applied builtin (args collected left-to-right) plus
+          the number of [Force] nodes already reduced on it. Forcing
+          instantiates one type variable, so the count may not exceed
+          the builtin's ∀-binders ([Codegen_textual.builtin_force_count]);
+          it starts at 0 at each [Builtin] node. *)
   | VDelay of env * Uplc_ast.term
       (** Suspended [Delay] body (forced by [Force]). *)
 
@@ -338,9 +348,13 @@ let bs_set_bit bs i set =
 (** Minimal (or [width]-padded) encoding of a non-negative integer,
     endianness-aware in BOTH branches (Plutus goSmallBE / goSmallLE):
     minimal bytes are MSB-first for big-endian and LSB-first for
-    little-endian; padding zeros go at the big end when [big_endian],
-    at the little end otherwise. Empty for value 0 at width 0. Fails
-    when the value does not fit [width] or the value is negative. *)
+    little-endian; padding zeros always land at the big end — at the
+    low indices (front) when [big_endian], at the high indices (back)
+    otherwise (COMMENT-4: the old wording put little-endian padding at
+    the little end, but the code writes the payload at index 0 and
+    leaves the fill zeros at the high indices). Empty for value 0 at
+    width 0. Fails when the value does not fit [width] or the value is
+    negative. *)
 let integer_to_bytestring ~big_endian ~width z =
   if Z.sign z < 0 then
     Error (Step_fail "integerToByteString: negative value (no two's complement)")
@@ -975,10 +989,10 @@ let rec eval (obs : observer option) (steps : int) (env : env)
       | VClosure (env', n, body) ->
           with_scope obs (scope_name n) (fun () ->
               eval obs steps (extend env' n xv) body)
-      | VBuiltin (b, acc) -> (
+      | VBuiltin (b, acc, f) -> (
           let acc' = acc @ [ xv ] in
           let ar = builtin_arity b in
-          if List.length acc' < ar then Ok (VBuiltin (b, acc'))
+          if List.length acc' < ar then Ok (VBuiltin (b, acc', f))
           else if List.length acc' = ar then (
             (match obs with
             | None -> ()
@@ -1051,7 +1065,7 @@ let rec eval (obs : observer option) (steps : int) (env : env)
         | Error msg -> Error (Step_fail msg))
     | Uplc_ast.Builtin b ->
         note_step obs KBuiltin;
-        Ok (VBuiltin (b, []))
+        Ok (VBuiltin (b, [], 0))
     | Uplc_ast.Apply (f, x) -> (
         note_step obs KApply;
         match eval obs steps env f with
@@ -1064,7 +1078,7 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                [apply_value]. *)
             let is_lazy_branch =
               match fv with
-              | VBuiltin (b, acc) -> (
+              | VBuiltin (b, acc, _) -> (
                   match obs with
                   | None -> false
                   | Some _ ->
@@ -1092,12 +1106,29 @@ let rec eval (obs : observer option) (steps : int) (env : env)
         match eval obs steps env t with
         | Error e -> Error e
         | Ok (VDelay (env', body)) -> eval obs steps env' body
-        | Ok (VBuiltin _ as v) ->
-            (* Monomorphic residual fragment: Force around a builtin value is
-               identity (polymorphic instantiation no-op). *)
-            Ok v
-        | Ok (VConst _ as v) -> Ok v
-        | Ok (VClosure _ as v) -> Ok v)
+        | Ok (VBuiltin (b, acc, f)) -> (
+            (* CORRECTNESS-5: forcing a builtin instantiates one type
+               variable — legal only while the count stays within the
+               builtin's ∀-binders ([Codegen_textual.builtin_force_count],
+               probed against pluc 0.2.0). A monomorphic builtin, or one
+               forced past its count, fails with pluc's message. *)
+            let max = Codegen_textual.builtin_force_count b in
+            if f + 1 <= max then Ok (VBuiltin (b, acc, f + 1))
+            else if max = 0 then
+              Error
+                (Step_fail
+                   (Printf.sprintf
+                      "Cannot force non-polymorphic builtin %s"
+                      (Uplc_ast.string_of_builtin b)))
+            else
+              Error
+                (Step_fail
+                   (Printf.sprintf
+                      "Too many forces on polymorphic builtin (max %d)" max)))
+        | Ok (VConst _) ->
+            Error (Step_fail "Cannot force constant value")
+        | Ok (VClosure _) ->
+            Error (Step_fail "Cannot force lambda value"))
     (* PV11 UPLC 1.1.0 case ("casing constants", probed against pluc
        0.2.0 — see the PV11b probe matrix; only the chosen branch is
        ever evaluated):
@@ -1262,7 +1293,7 @@ let pp_value ppf = function
   | VConst (Uplc_ast.ByteString _) -> Format.fprintf ppf "<bytes>"
   | VConst _ -> Format.fprintf ppf "<const>"
   | VClosure _ -> Format.fprintf ppf "<closure>"
-  | VBuiltin (b, args) ->
+  | VBuiltin (b, args, _) ->
       Format.fprintf ppf "<builtin %s/%d>"
         (Uplc_ast.string_of_builtin b)
         (List.length args)

@@ -1,7 +1,5 @@
 (** Syntax helper for improved error messages and suggestions *)
 
-open Lexing
-
 (** M8: located semantic error raised by parser.mly grammar actions
     instead of raw [failwith]. The payload is
     [Semantic_error (code, message, startpos, endpos)] — a stable
@@ -11,7 +9,11 @@ open Lexing
 
     This lives in [Syntax_helper] rather than the generated [Parser]
     because menhir generates an abstract [parser.mli] that would hide a
-    header-declared exception from [Parse]. *)
+    header-declared exception from [Parse].
+
+    (YAGNI-3: the [open Lexing] went away with [get_context_help],
+    its last unqualified user; the [Lexing.position] references above
+    stay qualified.) *)
 exception Semantic_error of string * string * Lexing.position * Lexing.position
 
 (** QR integer-level source table (route landing 2026-10-03): maps a
@@ -31,40 +33,15 @@ let qr_source_levels : (Cabol_common.Ast.data_description, int) Hashtbl.t =
 
 let qr_reset_source_levels () = Hashtbl.clear qr_source_levels
 
-type error_context = {
-  expected: string list;
-  got: string option;
-  suggestions: string list;
-}
-
-(** Common syntax patterns and their corrections *)
-let syntax_patterns = [
-  (* OCCURS without TIMES *)
-  ("OCCURS\\s+(\\d+)\\s*\\.", "OCCURS $1 TIMES.");
-  
-  (* Missing dots *)
-  ("CONTRACT-ID\\s+(\\w+)\\s*$", "CONTRACT-ID. $1.");
-  ("IDENTIFICATION DIVISION\\s*$", "IDENTIFICATION DIVISION.");
-  ("PROCEDURE DIVISION\\s*$", "PROCEDURE DIVISION.");
-  
-  (* Wrong comparison operators *)
-  ("<", "IS LESS THAN");
-  (">", "IS GREATER THAN");
-  ("<=", "IS LESS THAN OR EQUAL TO");
-  (">=", "IS GREATER THAN OR EQUAL TO");
-  ("==", "=");
-  
-  (* Common typos *)
-  ("IDENTIFICAITON", "IDENTIFICATION");
-  ("ENVIORNMENT", "ENVIRONMENT");
-  ("PROCEEDURE", "PROCEDURE");
-  ("DEVISION", "DIVISION");
-  ("OCCURES", "OCCURS");
-]
-
 (** Shared keyword list used by completion suggestions and the
     Levenshtein typo finder. Single source of truth so both stay
-    in sync when the grammar grows new keywords. *)
+    in sync when the grammar grows new keywords.
+    (YAGNI-1: the [syntax_patterns] regex/correction table lived here
+    but nothing in [src/], [test/] or [scripts/] ever read it — and its
+    [\s]/[\d]/[\w] classes do not exist in OCaml [Str] ([\s] matches a
+    literal "s"), so the table was broken as well as unused. Removed.
+    YAGNI-3: the [error_context] record lived here unconstructed and
+    unmatched for the same reason. Removed.) *)
 let known_keywords = [
   "IDENTIFICATION"; "DIVISION"; "CONTRACT-ID"; "AUTHOR"; "VERSION";
   "ENVIRONMENT"; "CONFIGURATION"; "SECTION"; "DATA"; "WORKING-STORAGE";
@@ -75,15 +52,10 @@ let known_keywords = [
   "PIC"; "PICTURE"; "USAGE"; "DISPLAY"; "COMP-5"; "BINARY";
 ]
 
-(** Get suggestions based on partial input *)
-let get_keyword_suggestions partial =
-  let partial_upper = String.uppercase_ascii partial in
-  List.filter (fun kw ->
-    String.length kw >= String.length partial_upper &&
-    String.sub kw 0 (String.length partial_upper) = partial_upper
-  ) known_keywords
-
-(** Levenshtein distance for fuzzy matching *)
+(** Levenshtein distance for fuzzy matching (YAGNI-2: the
+    [get_keyword_suggestions] prefix filter over [known_keywords] had
+    no call site — [find_closest_keyword] below is what the formatter
+    actually uses — so it is removed). *)
 let levenshtein s1 s2 =
   let len1 = String.length s1 in
   let len2 = String.length s2 in
@@ -121,14 +93,41 @@ let find_closest_keyword word =
   | (kw, dist) :: _ when dist <= 2 -> Some kw
   | _ -> None
 
+(** True when the line mentions [OCCURS <number>] without a following
+    TIMES. The single detector (DRY-3) behind both the one-line
+    suggestion below and the detail text in [syntax_error_details]:
+    the old pair disagreed (end-anchored here, prefix match there that
+    fired even when TIMES was present) — and both were dead in practice,
+    because OCaml [Str] has no [\s] class: [\s] matches the literal
+    letter "s", never a space (probed: [a\sb] rejects "a b", accepts
+    "asb"). The shared predicate spells whitespace out as [[ \t]]. *)
+let occurs_without_times line =
+  let has_occurs_num =
+    try
+      ignore (Str.search_forward (Str.regexp "OCCURS[ \t]+[0-9]+") line 0);
+      true
+    with Not_found -> false
+  in
+  let has_occurs_num_times =
+    try
+      ignore
+        (Str.search_forward (Str.regexp "OCCURS[ \t]+[0-9]+[ \t]*TIMES")
+           line 0);
+      true
+    with Not_found -> false
+  in
+  has_occurs_num && not has_occurs_num_times
+
 (** Get context-specific error help *)
-(* Line-based suggestions for a failing parse (L5: extracted from
-   [get_context_help] so tests can pin the hints directly). *)
+(* Line-based suggestions for a failing parse (L5: these live here —
+   the old [get_context_help] lexbuf wrapper had no callers and is
+   gone (YAGNI-3) — so tests pin the hints through
+   [suggestions_for_line] directly). *)
 let suggestions_for_line current_line =
   let suggestions = ref [] in
   
   (* OCCURS without TIMES *)
-  if Str.string_match (Str.regexp ".*OCCURS\\s+\\([0-9]+\\)\\s*$") current_line 0 then
+  if occurs_without_times current_line then
     suggestions := "Add TIMES after the number (e.g., OCCURS 10 TIMES)" :: !suggestions;
   
   (* Missing period *)
@@ -165,37 +164,14 @@ let suggestions_for_line current_line =
 
   !suggestions
 
-let get_context_help lexbuf =
-  let pos = lexbuf.lex_curr_p in
-  let line_start = pos.pos_bol in
-  let current_pos = pos.pos_cnum in
-  let current_line = 
-    try
-      let len = current_pos - line_start in
-      Bytes.sub_string lexbuf.lex_buffer line_start len
-    with _ -> ""
-  in
-  suggestions_for_line current_line
-
-(** Enhanced error message formatter *)
-let format_syntax_error filename pos _message source_line =
-  let line = pos.pos_lnum in
-  let column = pos.pos_cnum - pos.pos_bol in
-  
+(** Syntax-error analysis for a failing source line. Returns the detail
+    text (starting with ["\nError: "]) that [Parse] stores after the
+    one-line ["Syntax error"] summary in the error message; the single
+    renderer ([Error_report.format_error_with_context]) lays it out under
+    its own location header and caret (CORRECTNESS-1/SOLID-1/DRY-1: this
+    module no longer formats headers or carets). *)
+let syntax_error_details source_line =
   let buffer = Buffer.create 256 in
-  
-  (* Error location *)
-  Buffer.add_string buffer (Printf.sprintf "%s:%d:%d: Syntax error\n" filename line column);
-  
-  (* Source line with error pointer. DEF-C-01: clamp the caret offset —
-     a column-0 diagnostic computes [column - 1 = -1] and crashes
-     [String.make] with Invalid_argument instead of rendering. *)
-  if source_line <> "" then begin
-    Buffer.add_string buffer (Printf.sprintf "\n%4d | %s\n" line source_line);
-    Buffer.add_string buffer "     | ";
-    Buffer.add_string buffer (String.make (max 0 (column - 1)) ' ');
-    Buffer.add_string buffer "^\n";
-  end;
   
   (* Error details *)
   Buffer.add_string buffer "\nError: ";
@@ -211,7 +187,7 @@ let format_syntax_error filename pos _message source_line =
     with _ -> ""
   in
   
-  if Str.string_match (Str.regexp ".*OCCURS\\s+[0-9]+") source_line 0 then begin
+  if occurs_without_times source_line then begin
     Buffer.add_string buffer "Missing TIMES keyword after OCCURS\n";
     Buffer.add_string buffer "\nExpected: OCCURS <number> TIMES\n";
     Buffer.add_string buffer "Example:  OCCURS 10 TIMES\n";

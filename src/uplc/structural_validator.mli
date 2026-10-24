@@ -6,12 +6,9 @@ type structural_issue =
   | DuplicateBinderUnique of
       Uplc_ast.unique * Uplc_ast.name * Uplc_ast.name
   | RedundantForceDelay
-  | InefficientPattern of string
   | MissingErrorHandler of string
   | DeepNesting of int * int
   | LargeConstant of string * int
-  | UnguardedRecursion of string
-  | InvalidScottEncoding of string
   | MissingDelayInRecursion
   | ExcessiveBuiltinApplications of int
   | UnreachableCode of string

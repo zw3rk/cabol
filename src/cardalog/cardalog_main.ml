@@ -1095,8 +1095,10 @@ let main () =
 (* L47 (defect campaign 2026-09-13): [let () = exit (main ())] had no
    top-level handler, so a manifest build failure escaped as an unhandled
    OCaml exception. The typed [Cardalog_tooling.Manifest_internal_error] is
-   now converted into a diagnostic with its own code and a non-zero exit;
-   any other exception still escapes unchanged. *)
+   now converted into a diagnostic with its own code and a non-zero exit.
+   L48 adds the same treatment for
+   [Cabol_cardalog.Residual_sc_narrowing.Internal_invariant] below; any
+   other exception still escapes unchanged. *)
 let () =
   try exit (main ()) with
   | Cardalog_tooling.Manifest_internal_error message ->
