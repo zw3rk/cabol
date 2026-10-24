@@ -220,10 +220,16 @@ let parse_preprocessed preprocessed =
 let parse_file_raw filename =
   try
     let channel = open_in filename in
-    let result =
-      with_parse_lock (fun () ->
-        let lexbuf = Lexer.from_channel filename channel in
-        try
+    (* ERROR-3: the channel closes on every path — including a raise
+       from [Lexer.from_channel] (outside the inner [try]) or any other
+       exception from the locked parse, which used to escape with the
+       channel open. *)
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr channel)
+      (fun () ->
+        with_parse_lock (fun () ->
+          let lexbuf = Lexer.from_channel filename channel in
+          try
           let program = Parser.program Lexer.next_token lexbuf in
           Ok program
         with
@@ -260,9 +266,7 @@ let parse_file_raw filename =
             Error
               (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
                  ("Unexpected error: " ^ Printexc.to_string e)))
-    in
-    close_in channel;
-    result
+        )
   with Sys_error msg ->
     Error
       {
@@ -315,13 +319,20 @@ let copy_error_result filename content diagnostic_code needle message =
      resolve to the custom [parse_result] variant in this module. *)
   Result.Error (make_error ~diagnostic_code filename pos message)
 
+(** Read a whole file, always closing the channel (ERROR-2: the old
+    straight-line close was skipped when the read failed, leaking the
+    descriptor). Read errors propagate to the caller. *)
+let read_file_content filename =
+  let channel = open_in filename in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr channel)
+    (fun () -> really_input_string channel (in_channel_length channel))
+
 (** Parse a file containing CABOL source code (with preprocessing) *)
 let parse_file ?(copy_dirs = []) filename =
   try
     (* Read file content *)
-    let channel = open_in filename in
-    let content = really_input_string channel (in_channel_length channel) in
-    close_in channel;
+    let content = read_file_content filename in
 
     (* Preprocess to expand COPY statements. DEF-C-06/C-08: COPY
        resolution and REPLACING/SUPPRESSING failures become located
@@ -374,6 +385,30 @@ let parse_file ?(copy_dirs = []) filename =
         diagnostic_code = Some "CABOL-FILE-ERROR";
         message = "File error: " ^ msg;
       }
+  | End_of_file ->
+      (* The file shrank between sizing and reading (ERROR-2). *)
+      Error
+        {
+          filename;
+          line = 0;
+          column = 0;
+          diagnostic_code = Some "CABOL-FILE-ERROR";
+          message = "File error: unexpected end of file while reading";
+        }
+  | e ->
+      (* parse_file's contract is a [parse_result], never a raise
+         (ERROR-2: COPY failures outside the three converted above, and
+         type-expansion failures, used to escape here). Mirrors the
+         unexpected arm of [parse_string]. *)
+      Error
+        (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename
+           {
+             Lexing.pos_fname = filename;
+             pos_lnum = 0;
+             pos_bol = 0;
+             pos_cnum = 0;
+           }
+           ("Unexpected error: " ^ Printexc.to_string e))
 
 (** Parse a file, raising ParseError on failure *)
 let parse_file_exn filename =

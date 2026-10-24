@@ -8,21 +8,29 @@ type error_info = {
   message : string;
 }
 
-(** Read a specific line from a file *)
+(** Read a specific line from a file. Never raises: any failure
+    (missing file, read error) yields [None] so diagnostic rendering
+    stays total. The channel is always closed (ERROR-1: the old shape
+    skipped [close_in] on any non-[End_of_file] failure and swallowed
+    it), and the scan is iterative (the old recursion sat under a
+    [try/with], which blocks tail-call elimination, so a very deep line
+    number overflowed the stack instead of returning the line). *)
 let read_line filename line_num =
   try
     let ic = open_in filename in
-    let rec read_to_line n =
-      if n <= 0 then None
-      else
-        try
-          let line = input_line ic in
-          if n = 1 then Some line else read_to_line (n - 1)
-        with End_of_file -> None
-    in
-    let result = read_to_line line_num in
-    close_in ic;
-    result
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () ->
+        let n = ref line_num in
+        let result = ref None in
+        (try
+           while !n > 1 do
+             ignore (input_line ic);
+             decr n
+           done;
+           if !n = 1 then result := Some (input_line ic)
+         with End_of_file -> ());
+        !result)
   with _ -> None
 
 (** Create a string of spaces *)

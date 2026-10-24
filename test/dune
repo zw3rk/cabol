@@ -460,6 +460,14 @@
  (libraries cabol.parser ounit2)
  (modules reg_C01_column0_error))
 
+; Defects batch ERROR-1/2/3: parser channels close on every path and
+; parse_file keeps its Result contract (fd neutrality via /dev/fd).
+(test
+ (name reg_ERROR_channel_safety)
+ (libraries cabol.parser ounit2 unix)
+ (modules reg_ERROR_channel_safety))
+
+
 ; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
 ;   area measured at lex_start_p). C-10 revised 2026-10-02: '*' after any
 ;   token is MULTIPLY; first-non-ws '*' is a full-line comment (the
