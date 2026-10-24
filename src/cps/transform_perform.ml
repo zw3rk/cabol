@@ -2271,9 +2271,11 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
        must start with a letter ([src/parser/lexer.mll]'s [identifier]
        rule), so no source binding — however spelled, in any case —
        can name these binders, and capture is impossible by
-       construction. Leading underscores are legal UPLC text names
-       ([pluc --parse-only] accepts them); the backend sanitizer
-       preserves them. *)
+       construction. The ledger text grammar rejects leading
+       underscores, so the UPLC codegen sanitizer
+       ([src/uplc/codegen_textual.ml]'s [sanitize_name]) strips them on
+       output while the CPS names here keep the collision-proof
+       spelling. *)
     {
       c with
       fname = fresh_var ("__cabol_perf_fn_" ^ c.pname);

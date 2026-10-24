@@ -886,7 +886,9 @@ let test_f7_linkage_write _ =
    tests for 8: invisible writes give 666 for input 6 (866 for input
    9) in every mode. Each test pins forced == default on those values
    on a verified function path (the forced artifact contains
-   __cabol_perf_fn_ bindings), so the parity is not vacuous. LINKAGE
+   cabol_perf_fn_ bindings — the UPLC text of the __-prefixed CPS
+   binders, whose leading underscores the codegen sanitizer strips),
+   so the parity is not vacuous. LINKAGE
    write visibility itself is a pre-existing language question outside
    this change. *)
 let f7_observe_change =
@@ -910,7 +912,7 @@ let test_f7_observe ~label ~main paras =
   in
   assert_bool
     (label ^ ": forced budget takes the function path")
-    (contains_inf "__cabol_perf_fn_" forced);
+    (contains_inf "cabol_perf_fn_" forced);
   let check uplc (limit, expect) =
     let status, out = eval_uplc uplc (spending_arg limit) in
     assert_bool
