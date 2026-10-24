@@ -6,15 +6,14 @@
            [(lam i_2_129
               [(lam hd_1_131
                  [(lam tl_1_132
-                    (force
-                      (case
-                        [(builtin lessThanEqualsInteger)
-                          [(builtin unIData) (con data (i 25))]
-                          [(builtin addInteger)
-                            i_2_129
-                            [(builtin unIData) hd_1_131]]]
-                        (delay (error))
-                        (delay (con unit ())))))
+                    (case
+                      [(builtin lessThanEqualsInteger)
+                        [(builtin unIData) (con data (i 25))]
+                        [(builtin addInteger)
+                          i_2_129
+                          [(builtin unIData) hd_1_131]]]
+                      (error)
+                      (con unit ())))
                    [(force (builtin tailList)) tl_2_128]])
                 [(force (builtin headList)) tl_2_128]])
              [(builtin unIData) hd_2_127]])
