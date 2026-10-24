@@ -9,6 +9,8 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-INDEX PIC 9(10).
        LINKAGE SECTION.
        01 SCRIPT-CONTEXT.
        05 FILLER PIC X(1).
@@ -22,9 +24,11 @@
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-      *    TEST ARRAY ACCESS.
-           IF VALUES(INDEX) = EXPECTED
-               MOVE 1 TO INDEX
+      *    TEST ARRAY ACCESS. LINKAGE items are read-only (CBL-57),
+      *    so copy INDEX into WORKING-STORAGE first and write the copy.
+           MOVE INDEX TO WS-INDEX.
+           IF VALUES(WS-INDEX) = EXPECTED
+               MOVE 1 TO WS-INDEX
            ELSE
                REJECT BECAUSE "Array value mismatch"
            END-IF.
