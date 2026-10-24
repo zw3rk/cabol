@@ -733,7 +733,8 @@ let test_r4mv_per_policy_census_counts_burn_entries _ =
 
 let test_r4mv_per_policy_census_keys_by_literal _ =
   (* The ground quoted literal keys the census exactly like the keyed
-     mint view (the uppercase twin is the same policy, bytewise). *)
+     mint view (the uppercase twin is the same policy, bytewise); the
+     two spellings of one token count once (user decision 2026-10-24). *)
   let analysis =
     analyze
       ~mint:
@@ -750,7 +751,7 @@ let test_r4mv_per_policy_census_keys_by_literal _ =
   let result = execute analysis in
   assert_rows_equal
     ~msg:"literal key counts the bytewise-decoded policy's names"
-    [ [ F.Integer (Z.of_int 2) ] ]
+    [ [ F.Integer (Z.of_int 1) ] ]
     (rows_of result "census")
 
 (* User decision 2026-10-24 (DEBT-RC-CLG-MINT-COUNT, register CLG-29):

@@ -2590,38 +2590,44 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                | Some _, Some fixtures -> fixtures
                | _ -> [])
           in
+          (* User decision 2026-10-24 (DEBT-RC-CLG-MINT-COUNT, register
+             CLG-29): the mint map holds each (currency symbol, token name)
+             asset at most once, so both the transaction-level count and
+             the per-policy census count distinct decoded asset keys of the
+             mint fixture itself (independent of which views are declared;
+             deduplicated on the canonicalized atoms, never inflated by a
+             repeated spelling; the row validation is the shared CLOG-E2513
+             width law). One shared helper so the two counts cannot drift
+             apart again. *)
+          let distinct_mint_asset_keys rows =
+            let keys =
+              List.map
+                (function
+                  | [ cs; tn; _ ] -> (cs, tn)
+                  | _ ->
+                      (* Unreachable: mint_fixture_rows yields well-typed
+                         3-tuples only. *)
+                      assert false)
+                rows
+            in
+            let rec distinct acc = function
+              | [] -> acc
+              | key :: rest ->
+                  if List.mem key acc then distinct acc rest
+                  else distinct (key :: acc) rest
+            in
+            distinct [] keys
+          in
           let* mint_asset_count_values =
             match mint, registry.mint_asset_count with
             | Some fixtures, Some _ ->
-                (* The mint map keys each (currency symbol, token name)
-                   asset at most once, so the transaction-level count is the
-                   number of distinct decoded asset keys of the mint fixture
-                   itself (independent of which views are declared;
-                   deduplicated on the canonicalized atoms, never inflated
-                   by a repeated spelling; the row validation is the shared
-                   CLOG-E2513 width law). *)
                 let* rows =
                   mint_fixture_rows ~relation_name:"mint_asset_count" fixtures
                 in
-                let keys =
-                  List.map
-                    (function
-                      | [ cs; tn; _ ] -> (cs, tn)
-                      | _ ->
-                          (* Unreachable: mint_fixture_rows yields
-                             well-typed 3-tuples only. *)
-                          assert false)
-                    rows
-                in
-                let rec distinct acc = function
-                  | [] -> acc
-                  | key :: rest ->
-                      if List.mem key acc then distinct acc rest
-                      else distinct (key :: acc) rest
-                in
                 Ok
                   [ [ Fact_catalog.Integer
-                        (Z.of_int (List.length (distinct [] keys))) ]
+                        (Z.of_int
+                           (List.length (distinct_mint_asset_keys rows))) ]
                   ]
             | _ -> Ok []
           in
@@ -2637,16 +2643,7 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   mint_fixture_rows
                     ~relation_name:"mint_policy_asset_count" fixtures
                 in
-                let keys =
-                  List.filter_map
-                    (function
-                      | [ cs; tn; _ ] -> Some (cs, tn)
-                      | _ ->
-                          (* Unreachable: mint_fixture_rows yields
-                             well-typed 3-tuples only. *)
-                          assert false)
-                    rows
-                in
+                let keys = distinct_mint_asset_keys rows in
                 let policies =
                   List.fold_left
                     (fun acc (cs, _) ->
