@@ -180,7 +180,11 @@ let function_writes_in_body ctx body =
     (* LINKAGE writes are invisible to reads (both forms resolve
        LINKAGE reads through field chains over the immutable
        context), so threading them as accumulators would only
-       mistype post-loop reads: exclude them here. *)
+       mistype post-loop reads: exclude them here. Kept after CBL-57
+       (2026-10-24): validated programs can no longer write LINKAGE,
+       but transform-direct unit tests still feed such programs
+       (e.g. the linkage-accumulator CPS pins), so this stays their
+       defined behaviour. *)
     let linkage = linkage_declared_names ctx in
     let is_linkage w =
       List.exists (fun u -> Transform_expr.same_ident u w) linkage
