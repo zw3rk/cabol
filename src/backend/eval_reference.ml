@@ -347,9 +347,13 @@ let bs_set_bit bs i set =
 (** Minimal (or [width]-padded) encoding of a non-negative integer,
     endianness-aware in BOTH branches (Plutus goSmallBE / goSmallLE):
     minimal bytes are MSB-first for big-endian and LSB-first for
-    little-endian; padding zeros go at the big end when [big_endian],
-    at the little end otherwise. Empty for value 0 at width 0. Fails
-    when the value does not fit [width] or the value is negative. *)
+    little-endian; padding zeros always land at the big end — at the
+    low indices (front) when [big_endian], at the high indices (back)
+    otherwise (COMMENT-4: the old wording put little-endian padding at
+    the little end, but the code writes the payload at index 0 and
+    leaves the fill zeros at the high indices). Empty for value 0 at
+    width 0. Fails when the value does not fit [width] or the value is
+    negative. *)
 let integer_to_bytestring ~big_endian ~width z =
   if Z.sign z < 0 then
     Error (Step_fail "integerToByteString: negative value (no two's complement)")

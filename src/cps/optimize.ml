@@ -1169,9 +1169,13 @@ let optimize_at_level level prog =
   | Cabol_common.Optimization_level.O2 -> optimize_program_fixpoint prog  (* All optimizations with fixpoint *)
   | Cabol_common.Optimization_level.O3 ->
       (* O3: All O2 passes + NOT elimination + shrinking reductions *)
-      (* Ruling 25 (C16): successful compiles are silent; the O3
+      (* Ruling 25 (C16): successful O3 compiles are silent; the O3
          statistics note broke that contract, so it no longer prints.
-         No verbose switch reaches the optimizer to keep it behind. *)
+         No verbose switch reaches the optimizer to keep it behind.
+         (COMMENT-2: the old wording claimed silence for every level,
+         but the O1/O2 arms above still report their counters on
+         stderr by design — the A1b cost tests pin that diagnostic —
+         so the silence contract covers O3 only.) *)
       reset_stats ();
       let body =
         prog.body
