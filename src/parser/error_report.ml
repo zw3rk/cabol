@@ -85,14 +85,25 @@ let split_first_line message =
       ( String.sub message 0 i,
         String.sub message (i + 1) (String.length message - i - 1) )
 
-(** Format error with source context *)
-let format_error_with_context err =
+(** Format error with source context.
+
+    R1 (defects-review round 1): when the caller supplies the actual
+    parsed buffer's line, it wins over re-reading the file — the
+    filename may not exist (unsaved buffer) or its disk contents may
+    differ from what was parsed. [None] keeps the file-read behaviour
+    with the single-line fallback for synthetic errors with no source. *)
+let format_error_with_context ?source_line err =
   let first_line, details = split_first_line err.message in
   let basic_msg =
     Printf.sprintf "%s:%d:%d: %s" err.filename err.line err.column first_line
   in
 
-  match read_line err.filename err.line with
+  let shown_line =
+    match source_line with
+    | Some _ as snapshot -> snapshot
+    | None -> read_line err.filename err.line
+  in
+  match shown_line with
   | None ->
       if details = "" then basic_msg else basic_msg ^ "\n" ^ details
   | Some source_line ->
@@ -127,4 +138,5 @@ let format_error_with_context err =
       Buffer.contents lines
 
 (** Enhanced error printer *)
-let print_error_enhanced err = prerr_endline (format_error_with_context err)
+let print_error_enhanced ?source_line err =
+  prerr_endline (format_error_with_context ?source_line err)

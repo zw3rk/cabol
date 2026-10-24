@@ -86,12 +86,88 @@ let test_no_occurs_hint_when_times_present _ =
   assert_bool "details must not report a missing TIMES"
     (not (contains (Syntax_helper.syntax_error_details line) "Missing TIMES"))
 
+(* R1 (defects-review round 1): a syntax error from [Parse.parse_string]
+   keeps the actual buffer line for the single renderer, so
+   [Parse.format_error] shows the supplied line — whether or not a file
+   of that name exists, and whatever such a file contains. Both cases
+   failed before the fix: the nonexistent file lost the source/caret
+   block, and the stale disk file rendered its own line instead. *)
+let review_buffer =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. Test.\nBOGUS.\n"
+
+let count_occurrences haystack needle =
+  let n = String.length needle in
+  let rec loop i acc =
+    if i + n > String.length haystack then acc
+    else if String.sub haystack i n = needle then loop (i + 1) (acc + 1)
+    else loop (i + 1) acc
+  in
+  if n = 0 then 0 else loop 0 0
+
+let check_buffer_diagnostic label filename =
+  match Parse.parse_string ~filename review_buffer with
+  | Ok _ -> assert_failure (label ^ ": buffer with BOGUS. must not parse")
+  | Error err ->
+      assert_equal ~printer:string_of_int ~msg:(label ^ ": line") 3
+        err.Parse.line;
+      assert_equal ~printer:string_of_int ~msg:(label ^ ": column") 5
+        err.Parse.column;
+      assert_equal
+        ~printer:(function Some s -> s | None -> "<none>")
+        ~msg:(label ^ ": code") (Some "CABOL-SYNTAX-ERROR")
+        err.Parse.diagnostic_code;
+      assert_equal ~printer:(fun s -> s) ~msg:(label ^ ": filename") filename
+        err.Parse.filename;
+      let rendered = Parse.format_error err in
+      assert_equal ~printer:string_of_int
+        ~msg:(label ^ ": exactly one header")
+        1
+        (count_occurrences rendered (filename ^ ":3:5: Syntax error"));
+      assert_equal ~printer:string_of_int
+        ~msg:(label ^ ": exactly one supplied source line")
+        1
+        (count_occurrences rendered "   3 | BOGUS.\n");
+      assert_equal ~printer:string_of_int
+        ~msg:(label ^ ": exactly one caret under column 5")
+        1
+        (count_occurrences rendered (caret_pad 5));
+      assert_bool (label ^ ": disk content must never leak in")
+        (not (contains rendered "STALE_DISK_CONTENT"));
+      assert_bool (label ^ ": analysis details kept")
+        (contains rendered "Unexpected token or missing punctuation");
+      assert_bool (label ^ ": help text kept")
+        (contains rendered
+           "Check for missing keywords, operators, or punctuation")
+
+let test_parse_string_nonexistent_filename_keeps_buffer_line _ =
+  let path =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "r1-virtual-%d.cabol" (Unix.getpid ()))
+  in
+  (try Sys.remove path with Sys_error _ -> ());
+  check_buffer_diagnostic "nonexistent-file" path
+
+let test_parse_string_stale_disk_keeps_buffer_line _ =
+  let path =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "r1-stale-%d.cabol" (Unix.getpid ()))
+  in
+  let oc = open_out path in
+  output_string oc "disk1\ndisk2\nSTALE_DISK_CONTENT\n";
+  close_out oc;
+  check_buffer_diagnostic "unsaved-buffer" path;
+  Sys.remove path
+
 let suite =
   "Error Location Tests" >::: [
     "header, source line and caret on multi-line file"
     >:: test_header_source_and_caret_on_multi_line_file;
     "missing file renders single line"
     >:: test_missing_file_renders_single_line;
+    "parse_string with nonexistent filename keeps the buffer line"
+    >:: test_parse_string_nonexistent_filename_keeps_buffer_line;
+    "parse_string with stale disk file keeps the buffer line"
+    >:: test_parse_string_stale_disk_keeps_buffer_line;
     "test_syntax_error_help" >:: test_syntax_error_help;
     "test_compute_error_help" >:: test_compute_error_help;
     "occurs hint when times missing" >:: test_occurs_hint_when_times_missing;

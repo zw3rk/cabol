@@ -189,7 +189,7 @@
 
 (test
  (name test_error_ranges)
- (libraries cabol_parser ounit2 str)
+ (libraries cabol_parser ounit2 str unix)
  (modules test_error_ranges))
 
 (test

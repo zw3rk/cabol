@@ -15,6 +15,12 @@ and parse_error = {
   column : int;
   diagnostic_code : string option;
   message : string;
+  source_line : string option;
+  (** Snapshot of the actual parsed buffer's line for this error, when
+      the entry point had the buffer (R1: [parse_string]). The single
+      renderer prefers it to re-reading the file, so unsaved buffers
+      and stale disk contents render truthfully. [None] keeps the
+      file-read behaviour with the single-line fallback. *)
 }
 
 exception ParseError of parse_error
@@ -72,14 +78,14 @@ let diagnostic_code_of_message message =
   else None
 
 (** Create error from position and message *)
-let make_error ?diagnostic_code filename pos message =
+let make_error ?diagnostic_code ?source_line filename pos message =
   let line, column = position_info pos in
   let diagnostic_code =
     match diagnostic_code with
     | Some _ as code -> code
     | None -> diagnostic_code_of_message message
   in
-  { filename; line; column; diagnostic_code; message }
+  { filename; line; column; diagnostic_code; message; source_line }
 
 (** Parse a string containing CABOL source code *)
 let parse_string ?(filename = "<string>") source =
@@ -97,23 +103,31 @@ let parse_string ?(filename = "<string>") source =
         let pos = lexbuf.Lexing.lex_curr_p in
         let _line_start = pos.pos_bol in
         let _current_pos = pos.pos_cnum in
+        (* R1: keep the actual buffer line as a snapshot for the single
+           renderer — [Error_report] must not re-read it from the
+           filesystem, where the file may be absent or hold different
+           text. Summary/details stay separate from layout: only the
+           raw line is stored, never a rendered block. *)
         let source_line =
           try
             (* Try to extract the current line from source *)
             let lines = String.split_on_char '\n' source in
-            List.nth lines (pos.pos_lnum - 1)
-          with _ -> ""
+            Some (List.nth lines (pos.pos_lnum - 1))
+          with _ -> None
         in
         (* Store a plain summary plus analysis details — not a rendered
            diagnostic (CORRECTNESS-1/SOLID-1): the single renderer
            [Error_report.format_error_with_context] lays out the header,
-           source line and caret from the stored location. *)
+           source line and caret from the stored location, preferring
+           the snapshot above to the file. *)
         let message =
-          "Syntax error" ^ Syntax_helper.syntax_error_details source_line
+          "Syntax error"
+          ^ Syntax_helper.syntax_error_details
+              (match source_line with Some line -> line | None -> "")
         in
         Error
-          (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
-             message)
+          (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR"
+             ?source_line:source_line filename pos message)
     | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
         (* M8: a grammar-action failure is reported at the offending
            production's start position with its stable diagnostic code,
@@ -275,6 +289,7 @@ let parse_file_raw filename =
         column = 0;
         diagnostic_code = Some "CABOL-FILE-ERROR";
         message = "File error: " ^ msg;
+        source_line = None;
       }
 
 (* DEF-C-06/C-08: the preprocessor signals COPY problems with typed
@@ -384,6 +399,7 @@ let parse_file ?(copy_dirs = []) filename =
         column = 0;
         diagnostic_code = Some "CABOL-FILE-ERROR";
         message = "File error: " ^ msg;
+        source_line = None;
       }
   | End_of_file ->
       (* The file shrank between sizing and reading (ERROR-2). *)
@@ -394,6 +410,7 @@ let parse_file ?(copy_dirs = []) filename =
           column = 0;
           diagnostic_code = Some "CABOL-FILE-ERROR";
           message = "File error: unexpected end of file while reading";
+          source_line = None;
         }
   | e ->
       (* parse_file's contract is a [parse_result], never a raise
@@ -433,7 +450,10 @@ let format_error (err : parse_error) : string =
         message = err.message;
       }
   in
-  Error_report.format_error_with_context error_info
+  (* R1: hand the buffer snapshot to the single renderer; it prefers
+     the snapshot to re-reading the file. *)
+  Error_report.format_error_with_context ?source_line:err.source_line
+    error_info
 
 (** Print error to stderr *)
 let print_error (err : parse_error) : unit =
@@ -451,7 +471,8 @@ let print_error (err : parse_error) : unit =
         message = err.message;
       }
   in
-  Error_report.print_error_enhanced error_info
+  Error_report.print_error_enhanced
+    ?source_line:err.source_line error_info
 
 (** Print all errors in a list. Useful when validation accumulates
     multiple diagnostics — the caller still receives a single

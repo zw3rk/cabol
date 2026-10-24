@@ -16,6 +16,11 @@ and parse_error = {
   column : int;
   diagnostic_code : string option;
   message : string;
+  source_line : string option;
+  (** Snapshot of the actual parsed buffer's line for this error, when
+      the entry point had the buffer ([parse_string] syntax errors).
+      The single renderer prefers it to re-reading the file; [None]
+      keeps the file-read behaviour with the single-line fallback. *)
 }
 
 exception ParseError of parse_error
