@@ -535,17 +535,36 @@
 ; CBL-57 round 2: reviewer minimal probes (verbatim fixtures with
 ; base-compiler UPLC) — LOCATION columns, missing alias/match
 ; refusals, false-shadow/corresponding byte-identity, binder
-; allow-rules.
+; allow-rules. (Renamed cbl57_r2 -> cbl57_span in round 3: the old
+; directory object stopped resolving its entries at the filesystem
+; level (readdir-visible but ENOENT on open/stat for every tool);
+; contents are byte-identical, restored from their git blobs.)
 (test
  (name reg_CBL57_r2_probes)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL57_r2_probes)
- (deps fixtures/cbl57_r2/location.cabol fixtures/cbl57_r2/missing_match.cabol
-  fixtures/cbl57_r2/missing_alias.cabol fixtures/cbl57_r2/false_shadow.cabol
-  fixtures/cbl57_r2/false_corresponding.cabol
-  fixtures/cbl57_r2/base-false_shadow.uplc
-  fixtures/cbl57_r2/base-false_corresponding.uplc)
+ (deps fixtures/cbl57_span/location.cabal fixtures/cbl57_span/missing_match.cabal
+  fixtures/cbl57_span/missing_alias.cabal fixtures/cbl57_span/false_shadow.cabol
+  fixtures/cbl57_span/false_corresponding.cabal
+  fixtures/cbl57_span/corresponding_no_match.cabal
+  fixtures/cbl57_span/inspect_ws_shadow.cabal
+  fixtures/cbl57_span/inspect_replace_ws_shadow.cabal
+  fixtures/cbl57_span/search_local.cabal
+  fixtures/cbl57_span/search_local_write.cabal
+  fixtures/cbl57_span/map_local.cabal
+  fixtures/cbl57_span/map_local_write.cabal
+  fixtures/cbl57_span/map_local_data.cabal
+  fixtures/cbl57_span/base-false_shadow.uplc
+  fixtures/cbl57_span/base-false_corresponding.uplc
+  fixtures/cbl57_span/base-corresponding_no_match.uplc
+  fixtures/cbl57_span/base-inspect_ws_shadow.uplc
+  fixtures/cbl57_span/base-inspect_replace_ws_shadow.uplc
+  fixtures/cbl57_span/base-search_local.uplc
+  fixtures/cbl57_span/base-search_local_write.uplc
+  fixtures/cbl57_span/base-map_local.uplc
+  fixtures/cbl57_span/base-map_local_write.uplc
+  fixtures/cbl57_span/base-map_local_data.uplc)
  (action
   (chdir %{workspace_root}
    (setenv OUNIT_RUNNER sequential

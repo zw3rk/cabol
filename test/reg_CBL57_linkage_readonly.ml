@@ -4,12 +4,20 @@
     that needs a changed value copies it into a WORKING-STORAGE item
     first. Before this change every write form below compiled and was
     silently lost (later reads resolve the script-context field chain
-    again), so each refusal test fails on the pre-change tree with
-    [Valid] where it now expects [Invalid]/CBL-57.
+    again).
+
+    Round 3: the refusal is raised in the CPS transform (the Cardano
+    lowering), at the point where a write target resolves to LINKAGE
+    storage — the same resolution the lowering uses, so the check and
+    the lowering cannot disagree. The tests below drive the real
+    pipeline (parse, validate, lower) and expect the located
+    [Transform_error.LinkageWrite] with the exact message and written
+    operand location. The transform raises the first refusal, so
+    multi-write programs pin the first error.
 
     One test per write form the grammar provides (the language has no
     MULTIPLY/DIVIDE statements, no INITIALIZE, no INSPECT CONVERTING
-    and no RENAMES), plus a write inside a PERFORMed paragraph (walked
+    and no RENAMES), plus a write inside a PERFORMed paragraph (lowered
     at its own location), plus a read-only program over the same items
     that must stay [Valid] and byte-identical (pinned by digest against
     the pre-change compiler output). *)
@@ -78,14 +86,6 @@ let program_of_stmts stmts =
   ^ "PROCEDURE DIVISION.\nMAIN.\n" ^ stmts
   ^ "END CONTRACT LINKAGE-RO.\n"
 
-let validate_source source =
-  match Cabol_parser.Parse.parse_string ~filename:"linkage_ro.cabol" source with
-  | Error err ->
-      assert_failure
-        (Printf.sprintf "test program must parse: %s"
-           (Cabol_parser.Parse.format_error err))
-  | Ok program -> Cabol_validation.Validator.validate_program program
-
 (* 1-based line, 0-based column of [needle] at/after [start] — the
    lexer reports a token where it starts. *)
 let index_after source start needle =
@@ -105,19 +105,51 @@ let line_col_of source idx =
   in
   (line, idx - bol)
 
-let cbl57_errors errors =
-  List.filter_map
-    (fun (e : Cabol_validation.Validator.validation_error) ->
-      match e.severity with
-      | Cabol_validation.Validator.Error when e.code = "CBL-57" -> Some e
-      | _ -> None)
-    errors
+(* Lower [source] through the real pipeline and return the first
+   CBL-57 refusal: the transform raises [LinkageWrite] at the first
+   write that resolves to LINKAGE storage. Validation must be clean
+   first (the refusal lives in the transform now, and validation runs
+   first in every subcommand). *)
+let lower_refusal ~needle source =
+  let program =
+    match Cabol_parser.Parse.parse_string ~filename:"linkage_ro.cabol" source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: test program must parse: %s" needle
+             (Cabol_parser.Parse.format_error err))
+    | Ok program -> program
+  in
+  (match Cabol_validation.Validator.validate_program program with
+   | Cabol_validation.Validator.Valid -> ()
+   | Cabol_validation.Validator.Invalid errors ->
+       assert_failure
+         (Printf.sprintf "%s: expected clean validation before lowering, got: %s"
+            needle
+            (String.concat "; "
+               (List.map Cabol_validation.Validator.format_validation_error
+                  errors))));
+  match
+    (try
+       let _ = Cabol_cps.Transform.transform_program program in
+       None
+     with Cabol_cps.Transform_error.Error
+            (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->
+       Some (loc, message)
+          | Cabol_cps.Transform_error.Error err ->
+            assert_failure
+              (Printf.sprintf "%s: expected CBL-57 refusal, got: %s" needle
+                 (Cabol_cps.Transform_error.to_string err)))
+  with
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: expected CBL-57 refusal, the program lowered" needle)
+  | Some refusal -> refusal
 
-(* The program must be refused with exactly one CBL-57 error naming
-   [name] at its written operand (the [name] occurrence at/after the
-   [needle] statement start). Anything else — Valid, another code,
-   another name or location — fails, printing the full diagnostics
-   (so a pre-change run shows "got Valid"). *)
+(* The program must be refused with the CBL-57 error naming [name] at
+   its written operand (the [name] occurrence at/after the [needle]
+   statement start). The transform raises the first refusal, so for
+   multi-write programs this pins the first error. Anything else — no
+   refusal, another name or location — fails. *)
 let assert_refused ~needle ~name ?message source =
   let stmt_idx = index_after source 0 needle in
   let expected_line, expected_col =
@@ -126,30 +158,47 @@ let assert_refused ~needle ~name ?message source =
   let expected_message =
     match message with None -> refusal_msg name | Some m -> m
   in
-  match validate_source source with
-  | Cabol_validation.Validator.Valid ->
-      assert_failure
-        (Printf.sprintf "%s: expected CBL-57 refusal of %s, got Valid" needle
-           name)
-  | Cabol_validation.Validator.Invalid errors -> (
-      match cbl57_errors errors with
-      | [ err ] ->
-          assert_equal ~printer:string_of_int expected_line
-            err.location.line_start
-            ~msg:(Printf.sprintf "%s: error line" needle);
-          assert_equal ~printer:string_of_int expected_col
-            err.location.col_start
-            ~msg:(Printf.sprintf "%s: error column" needle);
-          assert_equal expected_message err.message
-            ~msg:(Printf.sprintf "%s: error message" needle)
-      | errs ->
-          assert_failure
-            (Printf.sprintf "%s: expected exactly one CBL-57 error for %s, got %d \
-             CBL-57 errors among: %s"
-               needle name (List.length errs)
-               (String.concat "; "
-                  (List.map Cabol_validation.Validator.format_validation_error
-                     errors))))
+  let (loc, actual_message) = lower_refusal ~needle source in
+  assert_equal ~printer:string_of_int expected_line
+    loc.Cabol_common.Ast.line_start
+    ~msg:(Printf.sprintf "%s: error line" needle);
+  assert_equal ~printer:string_of_int expected_col
+    loc.Cabol_common.Ast.col_start
+    ~msg:(Printf.sprintf "%s: error column" needle);
+  assert_equal expected_message actual_message
+    ~msg:(Printf.sprintf "%s: error message" needle)
+
+(* The program must lower without any CBL-57 refusal (validate clean,
+   transform succeeds): the round-3 binder rule — SEARCH indexes, MAP
+   key/value accumulators and other flow-local bindings install
+   transform-local bindings and are never refused. *)
+let assert_compiles ~needle source =
+  let program =
+    match Cabol_parser.Parse.parse_string ~filename:"linkage_ro.cabol" source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: test program must parse: %s" needle
+             (Cabol_parser.Parse.format_error err))
+    | Ok program -> program
+  in
+  (match Cabol_validation.Validator.validate_program program with
+   | Cabol_validation.Validator.Valid -> ()
+   | Cabol_validation.Validator.Invalid errors ->
+       assert_failure
+         (Printf.sprintf "%s: expected clean validation, got: %s" needle
+            (String.concat "; "
+               (List.map Cabol_validation.Validator.format_validation_error
+                  errors))));
+  (match
+     (try
+        let _ = Cabol_cps.Transform.transform_program program in
+        None
+      with Cabol_cps.Transform_error.Error err ->
+        Some (Cabol_cps.Transform_error.to_string err))
+   with
+   | None -> ()
+   | Some err ->
+       assert_failure (Printf.sprintf "%s: expected no refusal, got: %s" needle err))
 
 let t_move _ =
   assert_refused ~needle:"MOVE 7 TO INPUT-N" ~name:"INPUT-N"
@@ -222,29 +271,24 @@ let t_perform_varying _ =
     (program_of_stmts
        "    PERFORM VARYING INPUT-I FROM 1 BY 1 UNTIL INPUT-I > 3\n        CONTINUE\n    END-PERFORM.\n")
 
+(* Round 3: VARYING MAP key/value accumulators install flow-local
+   bindings in the transform (transform_perform.ml) independently of
+   WORKING-STORAGE, exactly like SEARCH indexes — the loop binds the
+   names locally every iteration and nothing falls back to LINKAGE.
+   The round-2 validator required a WS declaration for them; the
+   transform decides they are local, so they compile (same class as
+   the reviewer's map_local.cabol probe, which compiles at base). *)
 let t_perform_varying_map _ =
-  (* Both accumulators are refused, in key, value order. *)
-  let source =
-    program_of_stmts
-      "    PERFORM VARYING INPUT-K, INPUT-V IN WS-MAP\n        DISPLAY INPUT-K\n    END-PERFORM.\n"
-  in
-  match validate_source source with
-  | Cabol_validation.Validator.Valid ->
-      assert_failure "PERFORM VARYING MAP linkage: expected refusal, got Valid"
-  | Cabol_validation.Validator.Invalid errors ->
-      let names =
-        List.map
-          (fun (e : Cabol_validation.Validator.validation_error) ->
-            e.message)
-          (cbl57_errors errors)
-      in
-      assert_equal
-        [ refusal_msg "INPUT-K"; refusal_msg "INPUT-V" ]
-        names
-        ~msg:"PERFORM VARYING MAP must refuse key and value accumulators"
+  assert_compiles ~needle:"PERFORM VARYING INPUT-K"
+    (program_of_stmts
+       "    PERFORM VARYING INPUT-K, INPUT-V IN WS-MAP\n        DISPLAY INPUT-K\n    END-PERFORM.\n")
 
+(* Round 3: the SEARCH index installs a flow-local binding in the
+   transform (transform.ml) independently of WORKING-STORAGE — the
+   search_local.cabol probe (VARYING N, no WS N) compiles and evaluates
+   at base, and VARYING INPUT-I is the same shape. *)
 let t_search_varying _ =
-  assert_refused ~needle:"SEARCH WS-TABLE" ~name:"INPUT-I"
+  assert_compiles ~needle:"SEARCH WS-TABLE"
     (program_of_stmts
        "    SEARCH WS-TABLE VARYING INPUT-I AT END CONTINUE WHEN WS-I = 1 \
         CONTINUE END-SEARCH.\n")
@@ -255,24 +299,11 @@ let t_call_returning _ =
        "    CALL \"sha256\" USING WS-S RETURNING INPUT-S.\n")
 
 let t_move_corresponding _ =
-  (* Record hit plus one leaf hit per matching subordinate. *)
-  let source =
-    program_of_stmts "    MOVE CORRESPONDING WS-G2 TO INPUT-GROUP.\n"
-  in
-  match validate_source source with
-  | Cabol_validation.Validator.Valid ->
-      assert_failure "MOVE CORRESPONDING TO linkage: expected refusal, got Valid"
-  | Cabol_validation.Validator.Invalid errors ->
-      let names =
-        List.map
-          (fun (e : Cabol_validation.Validator.validation_error) ->
-            e.message)
-          (cbl57_errors errors)
-      in
-      assert_equal
-        [ refusal_msg "INPUT-GROUP"; refusal_msg "G-F1"; refusal_msg "G-F2" ]
-        names
-        ~msg:"MOVE CORRESPONDING must refuse the record and each leaf"
+  (* Round 3: the transform raises the first refusal — the destination
+     record at the dest-record operand. (The validator used to also
+     emit one hit per matching leaf; the transform fails fast.) *)
+  assert_refused ~needle:"MOVE CORRESPONDING" ~name:"INPUT-GROUP"
+    (program_of_stmts "    MOVE CORRESPONDING WS-G2 TO INPUT-GROUP.\n")
 
 let t_subordinate _ =
   assert_refused ~needle:"MOVE 7 TO G-F1" ~name:"G-F1"
@@ -352,23 +383,32 @@ let t_copybook _ =
              (Cabol_parser.Parse.format_error err))
     | Ok program -> program
   in
-  match Cabol_validation.Validator.validate_program program with
-  | Cabol_validation.Validator.Valid ->
-      assert_failure "COPY-book linkage write: expected refusal, got Valid"
-  | Cabol_validation.Validator.Invalid errors -> (
-      match cbl57_errors errors with
-      | [ err ] ->
-          assert_equal (refusal_msg "COPY-N") err.message
-            ~msg:"COPY-book linkage write message"
-      | errs ->
+  (match Cabol_validation.Validator.validate_program program with
+   | Cabol_validation.Validator.Valid -> ()
+   | Cabol_validation.Validator.Invalid errors ->
+       assert_failure
+         (Printf.sprintf "COPY-book program: expected clean validation, got: %s"
+            (String.concat "; "
+               (List.map Cabol_validation.Validator.format_validation_error
+                  errors))));
+  (* Round 3: the transform raises the first (here only) refusal. *)
+  match
+    (try
+       let _ = Cabol_cps.Transform.transform_program program in
+       None
+     with Cabol_cps.Transform_error.Error
+            (Cabol_cps.Transform_error.LinkageWrite (_, message)) ->
+       Some message
+        | Cabol_cps.Transform_error.Error err ->
           assert_failure
-            (Printf.sprintf
-               "expected exactly one CBL-57 error for COPY-N, got %d among: %s"
-               (List.length errs)
-               (String.concat "; "
-                  (List.map
-                     Cabol_validation.Validator.format_validation_error
-                     errors))))
+            (Printf.sprintf "COPY-book linkage write: unexpected error: %s"
+               (Cabol_cps.Transform_error.to_string err)))
+  with
+  | None ->
+      assert_failure "COPY-book linkage write: expected refusal, lowered"
+  | Some message ->
+      assert_equal (refusal_msg "COPY-N") message
+        ~msg:"COPY-book linkage write message"
 
 (* Controller note 2026-10-24 (A): CBL-57 applies on the Cardano
    target only. Under MIDNIGHT-ZKIR-V1 LINKAGE holds ENTRY-POINT USING
@@ -388,33 +428,41 @@ let parse_only_file path =
            (Cabol_parser.Parse.format_error err))
   | Ok program -> program
 
-let names_of hits =
-  List.map
-    (fun (w : Cabol_validation.Validator.linkage_write) -> w.lw_name)
-    hits
+(* The CBL-57 survey is gone from the validator (round 3: the
+   refusal lives in the transform), so "the write is really there" is
+   pinned textually — the fixture is owned by the Midnight team and
+   must not be edited, but reading its text keeps this test honest
+   against a vacuous pass. *)
+let read_file_text path =
+  let ic = open_in path in
+  let n = in_channel_length ic in
+  let s = Bytes.create n in
+  really_input ic s 0 n;
+  close_in ic;
+  Bytes.to_string s
+
+let assert_contains ~msg haystack needle =
+  try ignore (Str.search_forward (Str.regexp_string needle) haystack 0)
+  with Not_found ->
+    assert_failure (Printf.sprintf "%s: expected to find %S" msg needle)
 
 let t_midnight_ledger_group_leaf_read_valid _ =
   (* The Midnight-owned fixture writes its LINKAGE output
      (MOVE ACCOUNT-BALANCE TO OUTPUT-BALANCE, later GOBACK RETURNING
      OUTPUT-BALANCE). It must validate exactly as before CBL-57:
-     Valid. The static write is really there — collect finds it — but
-     the target gate suppresses the refusal. *)
+     Valid. The static write is really there (pinned textually), and
+     the Cardano-only transform gate leaves Midnight alone. *)
   let dir =
     resolve_fixture_dir "ledger_group_leaf_read.cabol"
       [ "test/golden/midnight/ledger_group_leaf_read";
         "golden/midnight/ledger_group_leaf_read" ]
   in
-  let program =
-    parse_only_file (Filename.concat dir "ledger_group_leaf_read.cabol")
-  in
+  let path = Filename.concat dir "ledger_group_leaf_read.cabol" in
+  let program = parse_only_file path in
   assert_bool "fixture must be a Midnight-target program"
     (is_midnight_target program);
-  assert_equal [ "OUTPUT-BALANCE" ]
-    (names_of
-       (Cabol_validation.Validator.collect_linkage_writes
-          program.Cabol_common.Ast.data.node
-          program.Cabol_common.Ast.procedure))
-    ~msg:"the LINKAGE write must still be statically present";
+  assert_contains ~msg:"the LINKAGE write must still be statically present"
+    (read_file_text path) "MOVE ACCOUNT-BALANCE TO OUTPUT-BALANCE";
   (match Cabol_validation.Validator.validate_program program with
   | Cabol_validation.Validator.Valid -> ()
   | Cabol_validation.Validator.Invalid errors ->
@@ -449,30 +497,39 @@ let parse_only_file_source ~filename source =
            (Cabol_parser.Parse.format_error err))
   | Ok program -> program
 
-let cardano_of_midnight_source source =
-  (* Same writes, Cardano target: the refusal must fire. The data
-     division keeps its Midnight shape on purpose, so non-CBL-57
-     diagnostics may accompany the refusal; only the CBL-57 set is
-     pinned. *)
-  Str.global_replace
-    (Str.regexp_string "COMPILER-TARGET. MIDNIGHT-ZKIR-V1.")
-    "COMPILER-TARGET. CARDANO-UPLC-V3." source
+let cardano_paragraph_write_source =
+  (* Same writes and the same Midnight data shape, Cardano target, in a
+     lowered MAIN paragraph: the refusal must fire at the first write.
+     (ENTRY-POINT sentences are Midnight surface the Cardano transform
+     never visits — with no paragraphs it lowers VUnit — and the real
+     pipeline rejects ENTRY-POINT under Cardano with TARGET003 before
+     lowering, so the refusal mechanism is pinned where the transform
+     actually lowers.) *)
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. MIDNIGHT-LINKAGE-WRITE.\nSCRIPT-PURPOSE. \
+   SPENDING.\n\
+   ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       \
+   COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+   DATA DIVISION.\nWORKING-STORAGE SECTION.\n01 IDX PIC 9 VALUE 0.\n\
+   LINKAGE SECTION.\n01 RUN-INPUTS.\n   05 START-VALUE PIC 9.\n   \
+   05 STEP-VALUE PIC 9.\n   05 LIMIT-VALUE PIC 9.\n   05 OUTPUT-TOTAL PIC 9.\n\
+   PROCEDURE DIVISION.\nMAIN.\n    COMPUTE OUTPUT-TOTAL = START-VALUE + \
+   STEP-VALUE.\n    MOVE LIMIT-VALUE TO OUTPUT-TOTAL.\n    GOBACK RETURNING \
+   OUTPUT-TOTAL.\n   END CONTRACT MIDNIGHT-LINKAGE-WRITE.\n"
 
 let t_midnight_compute_write_valid _ =
   (* A Midnight program writing LINKAGE (COMPUTE and MOVE): Valid,
-     with both writes statically present but unscolded. *)
+     with both writes statically present (pinned textually) but
+     unscolded. *)
   let program =
     parse_only_file_source ~filename:"midnight_ro.cabol"
       midnight_compute_write_source
   in
   assert_bool "program must be a Midnight-target program"
     (is_midnight_target program);
-  assert_equal [ "OUTPUT-TOTAL"; "OUTPUT-TOTAL" ]
-    (names_of
-       (Cabol_validation.Validator.collect_linkage_writes
-          program.Cabol_common.Ast.data.node
-          program.Cabol_common.Ast.procedure))
-    ~msg:"both LINKAGE writes must still be statically present";
+  assert_contains ~msg:"the COMPUTE write must still be statically present"
+    midnight_compute_write_source "COMPUTE OUTPUT-TOTAL = START-VALUE";
+  assert_contains ~msg:"the MOVE write must still be statically present"
+    midnight_compute_write_source "MOVE LIMIT-VALUE TO OUTPUT-TOTAL";
   (match Cabol_validation.Validator.validate_program program with
   | Cabol_validation.Validator.Valid -> ()
   | Cabol_validation.Validator.Invalid errors ->
@@ -484,24 +541,15 @@ let t_midnight_compute_write_valid _ =
 
 let t_same_write_cardano_refused _ =
   (* The same LINKAGE writes under the Cardano target are refused
-     with CBL-57, in source order. *)
-  let program =
-    parse_only_file_source ~filename:"cardano_ro.cabol"
-      (cardano_of_midnight_source midnight_compute_write_source)
-  in
+     with CBL-57 (first error: the COMPUTE destination, at its written
+     operand). Validation is clean on the paragraph form, so the real
+     pipeline (validate then lower) drives the refusal. *)
+  let source = cardano_paragraph_write_source in
   assert_bool "program must be a Cardano-target program"
-    (not (is_midnight_target program));
-  (match Cabol_validation.Validator.validate_program program with
-  | Cabol_validation.Validator.Valid ->
-      assert_failure "Cardano LINKAGE writes: expected CBL-57 refusal, got Valid"
-  | Cabol_validation.Validator.Invalid errors ->
-      assert_equal
-        [ refusal_msg "OUTPUT-TOTAL"; refusal_msg "OUTPUT-TOTAL" ]
-        (List.map
-           (fun (e : Cabol_validation.Validator.validation_error) ->
-             e.message)
-           (cbl57_errors errors))
-        ~msg:"same writes must be refused under Cardano")
+    (not
+       (is_midnight_target
+          (parse_only_file_source ~filename:"cardano_ro.cabol" source)));
+  assert_refused ~needle:"COMPUTE OUTPUT-TOTAL" ~name:"OUTPUT-TOTAL" source
 
 (* Controller note 2026-10-24 (B): the incidental test/contracts
    fixtures were rewritten to the WORKING-STORAGE copy pattern, but the
@@ -532,36 +580,20 @@ let loop_test_original =
   ^ "       END CONTRACT LOOP-TEST.\n"
 
 let t_loop_test_original_refused _ =
-  (* The pre-rewrite fixture text: exactly the two ADD TOTAL writes
-     are refused, and no other Error accompanies them (the old tree
-     validated it: a golden UPLC exists). *)
+  (* The pre-rewrite fixture text: the ADD TOTAL writes are refused
+     (the old tree validated it: a golden UPLC exists). Round 3: the
+     transform fails fast with the first refusal it RAISES — for a
+     PERFORM the rest of the statement list lowers first (it becomes
+     the loop-exit continuation), so the nested loop's ADD J TO TOTAL
+     raises before the outer ADD I TO TOTAL. The pin is the written
+     operand of that deterministic first refusal; validation is
+     otherwise clean, so no other error accompanies it. *)
   let program =
     parse_only_file_source ~filename:"loop_test_orig.cabol" loop_test_original
   in
   assert_bool "original fixture is a Cardano-target program"
     (not (is_midnight_target program));
-  (match Cabol_validation.Validator.validate_program program with
-  | Cabol_validation.Validator.Valid ->
-      assert_failure "original loop_test: expected CBL-57 refusal, got Valid"
-  | Cabol_validation.Validator.Invalid errors ->
-      let cbl57 = cbl57_errors errors in
-      assert_equal [ refusal_msg "TOTAL"; refusal_msg "TOTAL" ]
-        (List.map
-           (fun (e : Cabol_validation.Validator.validation_error) ->
-             e.message)
-           cbl57)
-        ~msg:"original loop_test must refuse both ADD TOTAL writes";
-      let other_errors =
-        List.filter
-          (fun (e : Cabol_validation.Validator.validation_error) ->
-            e.severity = Cabol_validation.Validator.Error
-            && e.code <> "CBL-57")
-          errors
-      in
-      assert_equal []
-        (List.map Cabol_validation.Validator.format_validation_error
-           other_errors)
-        ~msg:"original loop_test must carry no non-CBL-57 error")
+  assert_refused ~needle:"ADD J TO TOTAL" ~name:"TOTAL" loop_test_original
 
 let read_only_source =
   "IDENTIFICATION DIVISION.\nCONTRACT-ID. LINKAGE-RO-READ.\nSCRIPT-PURPOSE. \
@@ -634,9 +666,11 @@ let t_read_only_byte_identical _ =
     ~msg:"read-only UPLC must be byte-identical across the refusal change"
 
 let t_lsp_range _ =
-  (* The LSP path (parse, validate_program, diagnostic_of_validation_error)
-     shows the CBL-57 refusal with the written statement's range: the
-     same location the CLI prints, 0-based for the protocol. *)
+  (* The LSP path (parse, validate, CPS transform) shows the CBL-57
+     refusal with the written operand's range: the same location the
+     CLI prints, 0-based for the protocol. The transform carries the
+     operand location in the error; diagnostics maps it to a ranged
+     CBL-57 diagnostic. *)
   let source = program_of_stmts "    MOVE 7 TO INPUT-N.\n" in
   let filename = "lsp_linkage_ro.cabol" in
   let _, diagnostics =
@@ -741,9 +775,9 @@ let suite =
     "INSPECT REPLACING linkage refuses" >:: t_inspect_replacing;
     "INSPECT TALLYING linkage refuses" >:: t_inspect_tallying;
     "PERFORM VARYING linkage control refuses" >:: t_perform_varying;
-    "PERFORM VARYING MAP linkage accumulators refuse"
+    "PERFORM VARYING MAP linkage accumulators allowed"
     >:: t_perform_varying_map;
-    "SEARCH VARYING linkage refuses" >:: t_search_varying;
+    "SEARCH VARYING linkage allowed" >:: t_search_varying;
     "CALL RETURNING linkage refuses" >:: t_call_returning;
     "MOVE CORRESPONDING TO linkage refuses" >:: t_move_corresponding;
     "subordinate linkage item refuses" >:: t_subordinate;

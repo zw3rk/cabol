@@ -881,32 +881,47 @@ let linkage_refusal_msg name =
      a WORKING-STORAGE item and write that."
     name
 
-let assert_linkage_refused ~label source names =
+(* Round 3: the CBL-57 refusal lives in the CPS transform, which
+   fails fast — one lowering, one (first) refusal. Every program
+   below is otherwise valid, so validation is clean and the
+   transform raises the single [LinkageWrite] naming the written
+   item. *)
+let assert_linkage_refused ~label source name =
   match Parse.parse_string ~filename:(label ^ ".cabol") source with
   | Error err ->
       assert_failure
         (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
   | Ok program -> (
       match Cabol_validation.Validator.validate_program program with
-      | Cabol_validation.Validator.Valid ->
-          assert_failure (label ^ ": expected CBL-57 refusal, got Valid")
       | Cabol_validation.Validator.Invalid errors ->
-          let got =
-            List.filter_map
-              (fun (e : Cabol_validation.Validator.validation_error) ->
-                if e.severity = Cabol_validation.Validator.Error
-                   && e.code = "CBL-57" then Some e.message
-                else None)
-              errors
-          in
-          assert_equal
-            (List.map linkage_refusal_msg names)
-            got
-            ~msg:(label ^ ": CBL-57 refusals"))
+          assert_failure
+            (Printf.sprintf "%s: expected clean validation, got: %s" label
+               (String.concat "; "
+                  (List.map
+                     Cabol_validation.Validator.format_validation_error
+                     errors)))
+      | Cabol_validation.Validator.Valid -> (
+          match
+            (try
+               let _ = Transform.transform_program program in
+               None
+             with Transform_error.Error (Transform_error.LinkageWrite (_, message)) ->
+               Some message
+                | Transform_error.Error err ->
+                  assert_failure
+                    (Printf.sprintf "%s: expected CBL-57 refusal, got: %s"
+                       label
+                       (Transform_error.to_string err)))
+          with
+          | None ->
+              assert_failure (label ^ ": expected CBL-57 refusal, lowered")
+          | Some message ->
+              assert_equal (linkage_refusal_msg name) message
+                ~msg:(label ^ ": CBL-57 refusal")))
 
 let test_f7_linkage_write _ =
   assert_linkage_refused ~label:"f7-linkage-write" f7_write_source
-    [ "INPUT-N" ]
+    "INPUT-N"
 
 (* F7-observe (round 2; contract clarified 2026-10-19): the function
    form is a size optimization of the pasted form, so its behaviour
@@ -917,7 +932,8 @@ let test_f7_linkage_write _ =
    to INPUT-N, test whether the next read sees 7, MOVE 8, and MAIN
    tests for 8: invisible writes gave 666 for input 6 (866 for input
    9) in every mode on a verified function path. The user decision
-   (CBL-57, 2026-10-24) refuses both writes instead, in source order. *)
+   (CBL-57, 2026-10-24) refuses the first write instead — the
+   transform fails fast with one (first) refusal. *)
 let f7_observe_change =
   "IF INPUT-N = 6\nMOVE 6 TO WS-X\nELSE\nMOVE 8 TO WS-X\nEND-IF.\nMOVE 7 TO INPUT-N.\nIF INPUT-N = 7\nMOVE 7 TO WS-Y\nELSE\nMOVE 6 TO WS-Y\nEND-IF.\nMOVE 8 TO INPUT-N."
 
@@ -927,7 +943,7 @@ let f7_observe_tail =
 let test_f7_observe ~label ~main paras =
   assert_linkage_refused ~label
     (probe_source main paras)
-    [ "INPUT-N"; "INPUT-N" ]
+    "INPUT-N"
 
 let test_f7_observe_direct _ =
   test_f7_observe ~label:"f7-observe-direct"

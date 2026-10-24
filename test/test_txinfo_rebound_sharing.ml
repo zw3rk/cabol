@@ -139,6 +139,10 @@ let expect_accept ~label source context =
    immutable-root control below keeps pinning the sharing-on path,
    which is unchanged. *)
 let test_rebound_refused _ =
+  (* Round 3: the CBL-57 refusal lives in the CPS transform, which
+     fails fast with the first refusal. The program is otherwise
+     valid, so the transform raises the single [LinkageWrite] naming
+     TX-INFO. *)
   match Cabol_parser.Parse.parse_string ~filename:"rebound_txinfo.cabol" rebound_source with
   | Error err ->
       assert_failure
@@ -146,22 +150,35 @@ let test_rebound_refused _ =
            (Cabol_parser.Parse.format_error err))
   | Ok program -> (
       match Cabol_validation.Validator.validate_program program with
-      | Cabol_validation.Validator.Valid ->
-          assert_failure "rebound program: expected CBL-57 refusal, got Valid"
       | Cabol_validation.Validator.Invalid errors ->
-          let refused =
-            List.filter_map
-              (fun (e : Cabol_validation.Validator.validation_error) ->
-                if e.severity = Cabol_validation.Validator.Error
-                   && e.code = "CBL-57" then Some e.message
-                else None)
-              errors
-          in
-          assert_equal
-            [ "TX-INFO is a LINKAGE item (read-only transaction input); \
-               MOVE it into a WORKING-STORAGE item and write that." ]
-            refused
-            ~msg:"rebound program must be refused naming TX-INFO")
+          assert_failure
+            (Printf.sprintf "rebound program: expected clean validation, got: %s"
+               (String.concat "; "
+                  (List.map
+                     Cabol_validation.Validator.format_validation_error
+                     errors)))
+      | Cabol_validation.Validator.Valid -> (
+          match
+            (try
+               let _ = Cabol_cps.Transform.transform_program program in
+               None
+             with Cabol_cps.Transform_error.Error
+                    (Cabol_cps.Transform_error.LinkageWrite (_, message)) ->
+               Some message
+                | Cabol_cps.Transform_error.Error err ->
+                  assert_failure
+                    (Printf.sprintf "rebound program: expected CBL-57 refusal, got: %s"
+                       (Cabol_cps.Transform_error.to_string err)))
+          with
+          | None ->
+              assert_failure
+                "rebound program: expected CBL-57 refusal, lowered"
+          | Some message ->
+              assert_equal
+                "TX-INFO is a LINKAGE item (read-only transaction input); \
+                 MOVE it into a WORKING-STORAGE item and write that."
+                message
+                ~msg:"rebound program must be refused naming TX-INFO"))
 
 let test_immutable_root_accepts _ =
   (* Control: without the rebinding the entry range [1000,2000) is
