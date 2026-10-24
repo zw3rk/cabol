@@ -474,6 +474,18 @@
  (libraries cabol.cps cabol.common ounit2 unix)
  (modules reg_RESOURCE_optimizer_stats))
 
+; DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS: OCCURS array elements at typed
+; FUNCTION positions unwrap like the existing typed reads (unBData for
+; PIC X/A, unIData otherwise); Data positions keep the raw element.
+; Evaluated with the real pluc on PATH (fail closed when absent).
+(test
+ (name reg_CBL_data_array_builtin_args)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL_data_array_builtin_args)
+ (action
+  (run %{test})))
+
 
 ; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
 ;   area measured at lex_start_p). C-10 revised 2026-10-02: '*' after any

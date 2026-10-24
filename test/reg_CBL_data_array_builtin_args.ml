@@ -1,0 +1,620 @@
+(** reg_CBL_data_array_builtin_args — DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS.
+
+    A WORKING-STORAGE OCCURS array element is stored as Plutus Data
+    ([List Data] built by [build_data_list_init]), and so is every
+    LINKAGE OCCURS element. The non-builtin typed reads unwrap it:
+    arithmetic via [is_linkage_field_expr] + [maybe_unwrap_int], and
+    conditions via the same needs-unwrap rule with the
+    [is_bytestring_expr] PIC dispatch ([PUnBData] for PIC X/A,
+    [PUnIData] otherwise). But [prepare_native_args] in
+    [src/cps/transform_expr.ml] unwrapped only scalar/qualified
+    LINKAGE operands, so an array element at a typed FUNCTION position
+    reached the builtin as raw Data and faulted at runtime (pluc exit
+    6: "Type mismatch: Expected bytestring/integer constant"). The fix
+    unwraps [OpArrayAccess]/[OpQualifiedArray] operands exactly like
+    the existing typed reads (always Data; primop by declared PIC),
+    while Data positions ([lift_data_arg]) keep the raw element. The
+    same encoding defect made [wrap_as_data] wrap every OCCURS
+    initial element with [iData], so a PIC X array (e.g. CU-145's
+    [VALUE SPACES], which parses to [OpLiteral ""]) faulted at
+    init. The fix wraps by scalar kind ([bData] for bytestrings).
+
+    Each case below compiles a small contract in-process, evaluates
+    the emitted UPLC with the real [pluc] on PATH (fail closed when
+    absent), and pins the unwrap count in the emitted text (exactly
+    one [unBData]/[unIData] per unwrapped operand: no missing unwrap,
+    no double unwrap). Pre-fix every array case faults with pluc
+    exit 6; the scalar/LINKAGE cases pass unchanged (output identity
+    for everything else is established repo-wide by the survey). *)
+
+open OUnit2
+open Cabol_parser
+open Cabol_cps
+
+module Backend = Cabol_backend
+module Opt = Cabol_common.Optimization_level
+
+let require_pluc () =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+    assert_failure
+      "reg_CBL_data_array_builtin_args requires pluc on PATH; refusing \
+       to silently skip"
+
+let compile_source ~label ~source level =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      let cps, _synthetic_locs =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        {
+          program = cps;
+          source_files =
+            [ { path = label ^ ".cabol"; content = Some source } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None;
+        }
+      in
+      let config =
+        { (Backend.Backend_config.default ()) with optimization = level }
+      in
+      let outcome = Backend.Compile.compile_from_cps config input in
+      match outcome.artifacts with
+      | Some arts -> arts.Backend.Backend_artifacts.uplc_text
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: compile failed: %s" label
+               (String.concat "; "
+                  (List.map Backend.Diagnostic.to_string
+                     outcome.diagnostics))))
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let eval_uplc uplc_text arg =
+  let uplc_path = Filename.temp_file "reg_data_arr_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let output = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output uplc_text);
+      let stdout_path = Filename.temp_file "reg_data_arr_" ".out" in
+      let stderr_path = Filename.temp_file "reg_data_arr_" ".err" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove stdout_path with Sys_error _ -> ());
+          (try Sys.remove stderr_path with Sys_error _ -> ()))
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+                 (Filename.quote uplc_path) (Filename.quote arg)
+                 (Filename.quote stdout_path)
+                 (Filename.quote stderr_path))
+          in
+          let err =
+            try read_file stderr_path with Sys_error _ -> ""
+          in
+          (status, read_file stdout_path ^ "\n[stderr]\n" ^ err)))
+
+let count_sub needle haystack =
+  let n = String.length needle and h = String.length haystack in
+  let rec go i acc =
+    if i + n > h then acc
+    else if String.sub haystack i n = needle then go (i + 1) (acc + 1)
+    else go (i + 1) acc
+  in
+  go 0 0
+
+let txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+(* Spending context whose datum is [datum_data] (UPLC Data text). *)
+let spending_arg datum_data =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    txinfo datum_data
+
+(* Datum for programs that never read LINKAGE: the INPUT-DATA shape
+   the preamble preamble walk expects, value unused. *)
+let unused_datum_arg = spending_arg "Constr 0 [Constr 0 [I 0]]"
+
+let ws_linkage_unused =
+  {|
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 INPUT-DATA.
+          15 WS-LIMIT PIC 9(5).
+|}
+
+let prog ~id ~ws ~linkage body =
+  Printf.sprintf
+    {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. %s.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+%s
+%s
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+%s
+       END CONTRACT %s.
+|}
+    id ws linkage body id
+
+let check_accept ~label ~uplc ~arg =
+  let status, out = eval_uplc uplc arg in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT (status 0), got %d out %s"
+       label status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0)
+
+let check_reject ~label ~uplc ~arg =
+  let status, out = eval_uplc uplc arg in
+  assert_bool
+    (Printf.sprintf "%s: expected REJECT (status <> 0), got %d out %s"
+       label status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status <> 0)
+
+let check_unwrap_counts ~label ~uplc ~unb ~uni =
+  let got_b = count_sub "unBData" uplc
+  and got_i = count_sub "unIData" uplc in
+  assert_equal ~msg:(label ^ ": unBData count") unb got_b;
+  assert_equal ~msg:(label ^ ": unIData count") uni got_i
+
+(* CU-145 shape: flat WS PIC X array element at a bytestring
+   position. Pre-fix the EQUALS-BYTES builtin received raw Data
+   (and the VALUE "AB" initializer itself was iData-wrapped):
+   pluc exit 6. *)
+let test_ws_bytes_array_at_equals_bytes _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-BS-ARR PIC X(2) OCCURS 3 TIMES VALUE "AB".
+       01 WS-BS     PIC X(2) VALUE "AB".
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-BSEQ" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQUALS-BYTES(WS-BS-ARR(2), WS-BS)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-bseq" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-bseq" ~uplc ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-bseq" ~uplc ~unb:1 ~uni:0;
+  (* value-real: a mismatched literal rejects *)
+  let reject_src =
+    prog ~id:"REG-ARR-BSNE" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQUALS-BYTES(WS-BS-ARR(2), "AC")
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-bsne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-bsne" ~uplc:uplc_r ~arg:unused_datum_arg
+
+(* PIC 9 flat array element at an integer position. Pre-fix the
+   EQ-INTEGER builtin received raw Data: pluc exit 6. *)
+let test_ws_int_array_at_eq_integer _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-INT-ARR PIC S9(4) USAGE COMP-5 OCCURS 3 TIMES VALUE 41.
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-IEQ" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(WS-INT-ARR(2), 41)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-ieq" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-ieq" ~uplc ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-ieq" ~uplc ~unb:0 ~uni:1;
+  let reject_src =
+    prog ~id:"REG-ARR-INE" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(WS-INT-ARR(2), 42)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-ine" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-ine" ~uplc:uplc_r ~arg:unused_datum_arg
+
+(* CU-229 shape: OCCURS-group subordinate reads (integer nibble,
+   bytestring prefix) at CONS-BYTES positions. The group lives in
+   LINKAGE (datum), whose subordinate reads yield Data elements;
+   cons(65, "AB") is three bytes long. Pre-fix both builtins
+   received raw Data: pluc exit 6.
+   Note: the same spelling over a WORKING-STORAGE OCCURS group faults
+   deeper (the subordinate is scalar-bound; headList over it fails
+   with "Expected list constant" before any builtin runs) — a
+   separate remainder recorded in DEBT, not this seam. *)
+let test_group_subfields_at_cons_bytes _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-OUT PIC X(4).
+|}
+  in
+  let linkage =
+    {|
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 LK-TABLE.
+          15 LK-ROW OCCURS 3 TIMES.
+             20 LK-NIB PIC S9(4) USAGE COMP-5.
+             20 LK-FX  PIC X(1).
+|}
+  in
+  let arg =
+    spending_arg "Constr 0 [List [Constr 0 [I 65, B #4142]]]"
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-CONS" ~ws ~linkage
+      {|           MOVE FUNCTION CONS-BYTES(LK-NIB(1), LK-FX(1)) TO WS-OUT.
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-OUT), 3)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc =
+    compile_source ~label:"arr-cons" ~source:accept_src Opt.O1
+  in
+  check_accept ~label:"arr-cons" ~uplc ~arg;
+  check_unwrap_counts ~label:"arr-cons" ~uplc ~unb:1 ~uni:1;
+  let reject_src =
+    prog ~id:"REG-ARR-CONSNE" ~ws ~linkage
+      {|           MOVE FUNCTION CONS-BYTES(LK-NIB(1), LK-FX(1)) TO WS-OUT.
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-OUT), 4)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-consne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-consne" ~uplc:uplc_r ~arg
+
+(* CU-230 WS-COEFF shape: integer array element as the scalar of
+   G2-SCALARMUL. Multiplying by 1 is the identity, so the scaled
+   point equals the hashed point. Pre-fix the scalar position
+   received raw Data: pluc exit 6. *)
+let test_ws_int_array_at_bls_scalarmul _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-COEFF  PIC S9(4) USAGE COMP-5 OCCURS 2 TIMES VALUE 1.
+       01 WS-PT     PIC X(1).
+       01 WS-SCALED PIC X(1).
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-BLSSM" ~ws ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP("msg", "dst") TO WS-PT.
+           MOVE FUNCTION BLS12-381-G2-SCALARMUL(WS-COEFF(1), WS-PT)
+               TO WS-SCALED.
+           IF FUNCTION BLS12-381-G2-EQUAL(WS-SCALED, WS-PT)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc =
+    compile_source ~label:"arr-blssm" ~source:accept_src Opt.O1
+  in
+  check_accept ~label:"arr-blssm" ~uplc ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-blssm" ~uplc ~unb:0 ~uni:1;
+  (* value-real: scaling the element by 2 (integer array writes
+     wrap correctly) moves off the point, so this rejects *)
+  let reject_src =
+    prog ~id:"REG-ARR-BLSSMNE" ~ws ~linkage:ws_linkage_unused
+      {|           MOVE 2 TO WS-COEFF(1).
+           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP("msg", "dst") TO WS-PT.
+           MOVE FUNCTION BLS12-381-G2-SCALARMUL(WS-COEFF(1), WS-PT)
+               TO WS-SCALED.
+           IF FUNCTION BLS12-381-G2-EQUAL(WS-SCALED, WS-PT)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-blssmne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-blssmne" ~uplc:uplc_r ~arg:unused_datum_arg
+
+(* PIC X array elements at a BLS bytestring position: the hashed
+   point over array bytes equals the hashed point over the same
+   literals. Pre-fix the position received raw Data (and the PIC X
+   initializers were iData-wrapped): pluc exit 6. *)
+let test_ws_bytes_arrays_at_bls_hashtogroup _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-DST PIC X(3) OCCURS 2 TIMES VALUE "dst".
+       01 WS-MSG PIC X(3) OCCURS 2 TIMES VALUE "msg".
+       01 WS-A   PIC X(1).
+       01 WS-B   PIC X(1).
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-BLSHG" ~ws ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP(WS-DST(1), WS-MSG(1))
+               TO WS-A.
+           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP("dst", "msg") TO WS-B.
+           IF FUNCTION BLS12-381-G2-EQUAL(WS-A, WS-B)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc =
+    compile_source ~label:"arr-blshg" ~source:accept_src Opt.O1
+  in
+  check_accept ~label:"arr-blshg" ~uplc ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-blshg" ~uplc ~unb:2 ~uni:0;
+  (* value-real: a different message hashes to a different point *)
+  let reject_src =
+    prog ~id:"REG-ARR-BLSHGNE" ~ws ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP(WS-DST(1), WS-MSG(1))
+               TO WS-A.
+           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP("dst", "msh") TO WS-B.
+           IF FUNCTION BLS12-381-G2-EQUAL(WS-A, WS-B)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-blshgne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-blshgne" ~uplc:uplc_r ~arg:unused_datum_arg
+
+(* CU-230 G2-POWER shape: a LINKAGE OCCURS array element at a BLS
+   bytestring position. The datum carries two "dst" byte-strings;
+   hashing the element equals hashing the literal. Pre-fix the
+   position received raw Data: pluc exit 6. *)
+let test_linkage_bytes_array_at_bls_hashtogroup _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-A PIC X(1).
+       01 WS-B PIC X(1).
+|}
+  in
+  let linkage =
+    {|
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 LK-DATUM.
+          15 LKDST PIC X(3) OCCURS 2 TIMES.
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-LKBS" ~ws ~linkage
+      {|           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP(LKDST(1), "msg")
+               TO WS-A.
+           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP("dst", "msg") TO WS-B.
+           IF FUNCTION BLS12-381-G2-EQUAL(WS-A, WS-B)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-lkbs" ~source:accept_src Opt.O1 in
+  let arg = spending_arg "Constr 0 [List [B #647374, B #647374]]" in
+  check_accept ~label:"arr-lkbs" ~uplc ~arg;
+  check_unwrap_counts ~label:"arr-lkbs" ~uplc ~unb:1 ~uni:0;
+  (* value-real: the second element reads its own bytes *)
+  let second_src =
+    prog ~id:"REG-ARR-LKBS2" ~ws ~linkage
+      {|           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP(LKDST(2), "msg")
+               TO WS-A.
+           MOVE FUNCTION BLS12-381-G2-HASHTOGROUP("dst", "msg") TO WS-B.
+           IF FUNCTION BLS12-381-G2-EQUAL(WS-A, WS-B)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_2 =
+    compile_source ~label:"arr-lkbs2" ~source:second_src Opt.O1
+  in
+  check_accept ~label:"arr-lkbs2" ~uplc:uplc_2 ~arg
+
+(* Output identity for non-array operands: a scalar WS item at a
+   typed position emits no unwrap (WS scalars are native), so these
+   programs compile byte-identically before and after the fix. *)
+let test_ws_scalars_emit_no_unwrap _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-BS PIC X(2) VALUE "AB".
+       01 WS-N  PIC S9(4) USAGE COMP-5 VALUE 41.
+|}
+  in
+  let bs_src =
+    prog ~id:"REG-ARR-WSBS" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQUALS-BYTES(WS-BS, "AB")
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_b =
+    compile_source ~label:"arr-wsbs" ~source:bs_src Opt.O1
+  in
+  check_accept ~label:"arr-wsbs" ~uplc:uplc_b ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-wsbs" ~uplc:uplc_b ~unb:0 ~uni:0;
+  let n_src =
+    prog ~id:"REG-ARR-WSN" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(WS-N, 41)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_n = compile_source ~label:"arr-wsn" ~source:n_src Opt.O1 in
+  check_unwrap_counts ~label:"arr-wsn" ~uplc:uplc_n ~unb:0 ~uni:0;
+  check_accept ~label:"arr-wsn" ~uplc:uplc_n ~arg:unused_datum_arg
+
+(* A scalar LINKAGE item at the same positions keeps exactly its one
+   pre-existing unwrap (no double unwrap from the fix, which only
+   adds array arms). *)
+let test_linkage_scalars_keep_single_unwrap _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-X PIC X(2) VALUE "AB".
+|}
+  in
+  let linkage =
+    {|
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 LK-DATUM.
+          15 LKBS PIC X(2).
+          15 LKN  PIC S9(4) USAGE COMP-5.
+|}
+  in
+  let arg = spending_arg "Constr 0 [B #4142, I 41]" in
+  let bs_src =
+    prog ~id:"REG-ARR-LKSBS" ~ws ~linkage
+      {|           IF FUNCTION EQUALS-BYTES(LKBS, "AB")
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_b =
+    compile_source ~label:"arr-lksbs" ~source:bs_src Opt.O1
+  in
+  check_unwrap_counts ~label:"arr-lksbs" ~uplc:uplc_b ~unb:1 ~uni:0;
+  check_accept ~label:"arr-lksbs" ~uplc:uplc_b ~arg;
+  let n_src =
+    prog ~id:"REG-ARR-LKSN" ~ws ~linkage
+      {|           IF FUNCTION EQ-INTEGER(LKN, 41)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_n = compile_source ~label:"arr-lksn" ~source:n_src Opt.O1 in
+  check_unwrap_counts ~label:"arr-lksn" ~uplc:uplc_n ~unb:0 ~uni:1;
+  check_accept ~label:"arr-lksn" ~uplc:uplc_n ~arg
+
+(* A Data position keeps the raw element: SERIALISE-DATA over a PIC X
+   array element serialises the B Data as-is (serialised B "AB" is
+   three bytes: the 0x42 header plus two bytes). No unwrap is
+   emitted. Pre-fix the VALUE "AB" initializer itself was
+   iData-wrapped, so this faulted at init: pluc exit 6. *)
+let test_data_position_keeps_raw_element _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-BS-ARR PIC X(2) OCCURS 3 TIMES VALUE "AB".
+       01 WS-SER    PIC X(8).
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-SER" ~ws ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION SERIALISE-DATA(WS-BS-ARR(2)) TO WS-SER.
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-SER), 3)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-ser" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-ser" ~uplc ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-ser" ~uplc ~unb:0 ~uni:0;
+  let reject_src =
+    prog ~id:"REG-ARR-SERNE" ~ws ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION SERIALISE-DATA(WS-BS-ARR(2)) TO WS-SER.
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-SER), 4)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-serne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-serne" ~uplc:uplc_r ~arg:unused_datum_arg
+
+let () =
+  run_test_tt_main
+    ("reg-CBL-data-array-builtin-args"
+    >::: [
+           "WS PIC X array at EQUALS-BYTES (CU-145)"
+             >:: test_ws_bytes_array_at_equals_bytes;
+           "WS PIC 9 array at EQ-INTEGER"
+             >:: test_ws_int_array_at_eq_integer;
+           "OCCURS-group subfields at CONS-BYTES (CU-229)"
+             >:: test_group_subfields_at_cons_bytes;
+           "WS PIC 9 array as BLS scalar (CU-230 WS-COEFF)"
+             >:: test_ws_int_array_at_bls_scalarmul;
+           "WS PIC X arrays at BLS hashToGroup"
+             >:: test_ws_bytes_arrays_at_bls_hashtogroup;
+           "LINKAGE OCCURS array at BLS bytes (CU-230 G2-POWER)"
+             >:: test_linkage_bytes_array_at_bls_hashtogroup;
+           "WS scalars emit no unwrap (identity)"
+             >:: test_ws_scalars_emit_no_unwrap;
+           "LINKAGE scalars keep one unwrap (no double)"
+             >:: test_linkage_scalars_keep_single_unwrap;
+           "SERIALISE-DATA keeps the raw element"
+             >:: test_data_position_keeps_raw_element;
+         ])
