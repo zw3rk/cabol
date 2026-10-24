@@ -190,13 +190,22 @@ let check_reject ~label ~uplc ~arg =
      reject legs of the array tests faulted with pluc exit 6
      "Type mismatch: Expected ..." (the array element reached the
      builtin as raw Data); post-fix they must reach the ELSE branch
-     and fail in the script's own error term instead. *)
+     and fail in the script's own error term instead. The negative
+     absence checks alone still accept OTHER builtin faults (e.g.
+     divideInteger 1 0 exits 6 with "Division by zero", which contains
+     neither marker), so require the positive "Encountered error term"
+     marker as well. *)
   assert_bool
     (Printf.sprintf
        "%s: reject must be the script error term, not a type mismatch, \
         got %s" label
        (String.sub out 0 (min 200 (String.length out))))
-    (count_sub "Type mismatch" out = 0 && count_sub "Expected " out = 0)
+    (count_sub "Type mismatch" out = 0 && count_sub "Expected " out = 0);
+  assert_bool
+    (Printf.sprintf "%s: reject must reach the script error term, got %s"
+       label
+       (String.sub out 0 (min 200 (String.length out))))
+    (count_sub "Encountered error term" out > 0)
 
 let check_unwrap_counts ~label ~uplc ~unb ~uni =
   let got_b = count_sub "unBData" uplc
@@ -849,6 +858,332 @@ let test_mint_value_array_policy_name _ =
   in
   check_reject ~label:"arr-mintne" ~uplc:uplc_r ~arg
 
+(* Review round-2 BLOCKING finding: a missing PIC is not "raw" — an
+   OCCURS element of a USAGE INTEGER array (or a PIC-less LINKAGE
+   Data array) is still Data and must unwrap with the integer
+   fallback, exactly [prepare_native_args]' decision. Pre-fix the
+   CONSTR-DATA tag below reached PConstrData as raw Data: pluc exit
+   6 "Expected integer constant" (base and round-2, -O1 and default);
+   post-fix it unIData-unwraps like the PIC 9 tag above. *)
+let test_usage_integer_array_at_constr_tag _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-TAG  USAGE INTEGER OCCURS 2 TIMES VALUE 3.
+       01 WS-DATA USAGE DATA.
+|}
+  in
+  let arg = spending_arg "Constr 0 [List [], Constr 3 []]" in
+  let accept_src =
+    prog ~id:"REG-ARR-UITAG" ~ws ~linkage:constr_tag_linkage
+      {|           MOVE FUNCTION CONSTR-DATA(WS-TAG(1), LK-FIELDS) TO WS-DATA.
+           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-uitag" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-uitag" ~uplc ~arg;
+  (* uni:1 is the missing-PIC integer-fallback unwrap. *)
+  check_unwrap_counts ~label:"arr-uitag" ~uplc ~unb:0 ~uni:1;
+  (* value-real: tag 4 builds Constr 4 [], which differs from the
+     expected Constr 3 [] — the script's own error term. *)
+  let reject_ws =
+    {|
+       01 WS-TAG  USAGE INTEGER OCCURS 2 TIMES VALUE 4.
+       01 WS-DATA USAGE DATA.
+|}
+  in
+  let reject_src =
+    prog ~id:"REG-ARR-UITAGNE" ~ws:reject_ws ~linkage:constr_tag_linkage
+      {|           MOVE FUNCTION CONSTR-DATA(WS-TAG(1), LK-FIELDS) TO WS-DATA.
+           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-uitagne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-uitagne" ~uplc:uplc_r ~arg
+
+(* Same integer fallback at the COUNT-SIGNATURES-IN present-flag
+   position through [unwrap_integer_arg_if_linkage]. Pre-fix pluc
+   exit 6; post-fix the count compares equal. *)
+let test_usage_integer_array_at_count_flag _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-FLAG USAGE INTEGER OCCURS 2 TIMES VALUE 0.
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-UICSIG" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-SIGNATURES-IN(WS-FLAG(1), "A"), 0)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-uicsig" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-uicsig" ~uplc ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-uicsig" ~uplc ~unb:0 ~uni:1;
+  (* value-real: the count is 0, so expecting 1 rejects in the
+     script's own error term. *)
+  let reject_src =
+    prog ~id:"REG-ARR-UICSIGNE" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-SIGNATURES-IN(WS-FLAG(1), "A"), 1)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-uicsigne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-uicsigne" ~uplc:uplc_r ~arg:unused_datum_arg
+
+(* The native-primop side of the same shared decision: a USAGE
+   INTEGER element at EQ-INTEGER unwraps with the integer fallback
+   ([prepare_native_args]). This worked since round 2 and pins the
+   shared function from the other call site. *)
+let test_usage_integer_array_at_eq_integer _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-INT-ARR USAGE INTEGER OCCURS 3 TIMES VALUE 41.
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-UIIEQ" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(WS-INT-ARR(2), 41)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-uiieq" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-uiieq" ~uplc ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-uiieq" ~uplc ~unb:0 ~uni:1;
+  let reject_src =
+    prog ~id:"REG-ARR-UIIEQNE" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(WS-INT-ARR(2), 42)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-uiieqne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-uiieqne" ~uplc:uplc_r ~arg:unused_datum_arg
+
+(* PIC-less LINKAGE USAGE DATA arrays at the round-2 arms, from the
+   reviewer probe: LK-TAG has no PIC, so pre-fix the element passed
+   raw (exit 6); post-fix the integer fallback unwraps it. *)
+let picless_linkage_data =
+  {|
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 LK-DATUM.
+          15 LK-TAG USAGE DATA OCCURS 2 TIMES.
+          15 LK-FIELDS USAGE DATA.
+          15 LK-EXPECTED USAGE DATA.
+|}
+
+let test_picless_linkage_data_array_at_constr_tag _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-DATA USAGE DATA.
+|}
+  in
+  let arg = spending_arg "Constr 0 [List [I 3, I 4], List [], Constr 3 []]" in
+  let accept_src =
+    prog ~id:"REG-ARR-LKDTAG" ~ws ~linkage:picless_linkage_data
+      {|           MOVE FUNCTION CONSTR-DATA(LK-TAG(1), LK-FIELDS) TO WS-DATA.
+           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-lkdtag" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-lkdtag" ~uplc ~arg;
+  check_unwrap_counts ~label:"arr-lkdtag" ~uplc ~unb:0 ~uni:1;
+  (* value-real: LK-TAG(2) is 4, so Constr 4 [] differs from the
+     expected Constr 3 [] — the script's own error term. *)
+  let reject_src =
+    prog ~id:"REG-ARR-LKDTAGNE" ~ws ~linkage:picless_linkage_data
+      {|           MOVE FUNCTION CONSTR-DATA(LK-TAG(2), LK-FIELDS) TO WS-DATA.
+           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-lkdtagne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-lkdtagne" ~uplc:uplc_r ~arg
+
+let test_picless_linkage_data_array_at_count_flag _ =
+  require_pluc ();
+  let arg = spending_arg "Constr 0 [List [I 3, I 4], List [], Constr 3 []]" in
+  let accept_src =
+    prog ~id:"REG-ARR-LKDCSIG" ~ws:"" ~linkage:picless_linkage_data
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-SIGNATURES-IN(LK-TAG(1), "A"), 0)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc =
+    compile_source ~label:"arr-lkdcsig" ~source:accept_src Opt.O1
+  in
+  check_accept ~label:"arr-lkdcsig" ~uplc ~arg;
+  check_unwrap_counts ~label:"arr-lkdcsig" ~uplc ~unb:0 ~uni:1;
+  (* value-real: the count is 0, so expecting 1 rejects in the
+     script's own error term. *)
+  let reject_src =
+    prog ~id:"REG-ARR-LKDCSIGNE" ~ws:"" ~linkage:picless_linkage_data
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-SIGNATURES-IN(LK-TAG(1), "A"), 1)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-lkdcsigne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-lkdcsigne" ~uplc:uplc_r ~arg
+
+(* USAGE INTEGER array at the LOVELACE-AT-LEAST minimum: same helper
+   as the flag, same fallback. The fixture pays one output to
+   WS-ADDR with 2000000 lovelace, so minimum 0 counts exactly 1.
+   Pre-fix the minimum reached PLte as raw Data: pluc exit 6. *)
+let test_usage_integer_array_at_lovelace_minimum _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-ADDR    PIC X(4) VALUE "abcd".
+       01 WS-MIN-ARR USAGE INTEGER OCCURS 2 TIMES VALUE 0.
+|}
+  in
+  let arg =
+    spending_arg_tx addr_txinfo "Constr 0 [Constr 0 [I 0]]"
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-UILMIN" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(WS-ADDR, WS-MIN-ARR(1)), 1)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-uilmin" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-uilmin" ~uplc ~arg;
+  (* uni:2 is the fix's minimum unwrap plus 1 lovelace-amount
+     extraction inside the lookup. *)
+  check_unwrap_counts ~label:"arr-uilmin" ~uplc ~unb:0 ~uni:2;
+  (* value-real: no output carries 3000000 lovelace-worth of minimum,
+     so minimum 3000000 counts 0 — the script's own error term. *)
+  let reject_ws =
+    {|
+       01 WS-ADDR    PIC X(4) VALUE "abcd".
+       01 WS-MIN-ARR USAGE INTEGER OCCURS 2 TIMES VALUE 3000000.
+|}
+  in
+  let reject_src =
+    prog ~id:"REG-ARR-UILMINNE" ~ws:reject_ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(WS-ADDR, WS-MIN-ARR(1)), 1)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-uilminne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-uilminne" ~uplc:uplc_r ~arg
+
+(* The fused MOVE FUNCTION/IF-REJECT guard lowering
+   (src/cps/transform.ml:1578) lifts VALUE-OF-MINT-ASSET policy/name
+   keys through the existing Data lift: OCCURS elements — including
+   USAGE INTEGER ones — pass through raw, unchanged by this lane.
+   The fixture mints 7 units of (P, T): the PIC X arrays hit for 7
+   (ACCEPT), the USAGE INTEGER policy key misses (integer Data never
+   equals the B #50 policy) so the fused guard counts 0 and the
+   IS NOT EQUAL TO 0 check passes (ACCEPT); expecting 7 rejects in
+   the script's own error term. *)
+let test_fused_move_mint_asset_array_policy _ =
+  require_pluc ();
+  let ws_picx =
+    {|
+       01 WS-POL  PIC X(1) OCCURS 2 TIMES VALUE "P".
+       01 WS-NAME PIC X(1) OCCURS 2 TIMES VALUE "T".
+       01 WS-QTY  PIC S9(4) USAGE COMP-5 VALUE 0.
+|}
+  in
+  let ws_usgint =
+    {|
+       01 WS-POL  USAGE INTEGER OCCURS 2 TIMES VALUE 80.
+       01 WS-NAME PIC X(1) VALUE "T".
+       01 WS-QTY  PIC S9(4) USAGE COMP-5 VALUE 0.
+|}
+  in
+  let arg = spending_arg_tx mint_txinfo "Constr 0 []" in
+  let accept_picx_src =
+    prog ~id:"REG-ARR-FUSEPX" ~ws:ws_picx ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION VALUE-OF-MINT-ASSET(WS-POL(1), WS-NAME(1)) TO WS-QTY.
+           IF WS-QTY IS NOT EQUAL TO 7
+               REJECT
+           END-IF.
+           ACCEPT.
+|}
+  in
+  let uplc_px =
+    compile_source ~label:"arr-fusepx" ~source:accept_picx_src Opt.O1
+  in
+  check_accept ~label:"arr-fusepx" ~uplc:uplc_px ~arg;
+  (* uni:1 is the quantity extraction inside the lookup; the fused
+     keys add no unwrap — the elements pass through raw. *)
+  check_unwrap_counts ~label:"arr-fusepx" ~uplc:uplc_px ~unb:0 ~uni:1;
+  let accept_usgint_src =
+    prog ~id:"REG-ARR-FUSEUI" ~ws:ws_usgint ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION VALUE-OF-MINT-ASSET(WS-POL(1), WS-NAME) TO WS-QTY.
+           IF WS-QTY IS NOT EQUAL TO 0
+               REJECT
+           END-IF.
+           ACCEPT.
+|}
+  in
+  let uplc_ui =
+    compile_source ~label:"arr-fuseui" ~source:accept_usgint_src Opt.O1
+  in
+  check_accept ~label:"arr-fuseui" ~uplc:uplc_ui ~arg;
+  check_unwrap_counts ~label:"arr-fuseui" ~uplc:uplc_ui ~unb:0 ~uni:1;
+  (* value-real: the USAGE INTEGER policy key misses, so the count
+     is 0 and expecting 7 rejects in the script's own error term. *)
+  let reject_usgint_src =
+    prog ~id:"REG-ARR-FUSEUINE" ~ws:ws_usgint ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION VALUE-OF-MINT-ASSET(WS-POL(1), WS-NAME) TO WS-QTY.
+           IF WS-QTY IS NOT EQUAL TO 7
+               REJECT
+           END-IF.
+           ACCEPT.
+|}
+  in
+  let uplc_ui_r =
+    compile_source ~label:"arr-fuseuine" ~source:reject_usgint_src Opt.O1
+  in
+  check_reject ~label:"arr-fuseuine" ~uplc:uplc_ui_r ~arg
+
 let () =
   run_test_tt_main
     ("reg-CBL-data-array-builtin-args"
@@ -881,4 +1216,18 @@ let () =
              >:: test_lovelace_at_least_array_minimum;
            "WS PIC X arrays at VALUE-OF-MINT-ASSET policy/name"
              >:: test_mint_value_array_policy_name;
+           "USAGE INTEGER array at CONSTR-DATA tag (review r2-BLOCKING)"
+             >:: test_usage_integer_array_at_constr_tag;
+           "USAGE INTEGER array at COUNT-SIGNATURES-IN flag"
+             >:: test_usage_integer_array_at_count_flag;
+           "USAGE INTEGER array at EQ-INTEGER (native shared decision)"
+             >:: test_usage_integer_array_at_eq_integer;
+           "PIC-less LINKAGE Data array at CONSTR-DATA tag"
+             >:: test_picless_linkage_data_array_at_constr_tag;
+           "PIC-less LINKAGE Data array at COUNT-SIGNATURES-IN flag"
+             >:: test_picless_linkage_data_array_at_count_flag;
+           "USAGE INTEGER array at LOVELACE-AT-LEAST minimum"
+             >:: test_usage_integer_array_at_lovelace_minimum;
+           "Fused MOVE/IF-REJECT mint guard with array policy keys"
+             >:: test_fused_move_mint_asset_array_policy;
          ])
