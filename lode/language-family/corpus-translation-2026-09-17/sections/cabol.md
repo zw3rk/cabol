@@ -1923,20 +1923,25 @@ expect a variable-length byte PIC or a substring-search (contains)
 intrinsic (neither exists — record per CBL-26).
 
 Note (2026-10-24, DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS, no new CBL
-number; rule broadened 2026-10-24 for the round-1 review): an
-`OCCURS` array element (flat or qualified) at a typed `FUNCTION`
-position unwraps exactly like the other typed reads of that element
-kind — every array is a `List Data`, so the element is
-`unBData`-unwrapped for `PIC X/A` and `unIData`-unwrapped otherwise
-(`src/cps/transform_expr.ml`: `prepare_native_args` for the
-native-primop builtins; `unwrap_array_arg_by_pic` for the
-`CONSTR-DATA` tag, the `COUNT-SIGNATURES-IN` present flags, and the
+number; rule broadened 2026-10-24 for the round-1 review, missing-PIC
+fallback and fused-lowering inventory 2026-10-25 for the round-2
+review): an `OCCURS` array element (flat or qualified) at a typed
+`FUNCTION` position unwraps exactly like the other typed reads of
+that element kind — every array is a `List Data`, so the element is
+`unBData`-unwrapped for `PIC X/A` and `unIData`-unwrapped otherwise,
+including a missing `PIC` (`USAGE INTEGER` arrays, PIC-less `LINKAGE`
+`USAGE DATA` arrays), which takes the integer fallback
+(`src/cps/transform_expr.ml`: one shared `array_elem_unwrap_primop`
+decides for both `prepare_native_args` for the native-primop
+builtins and `unwrap_array_arg_by_pic` for the `CONSTR-DATA` tag,
+the `COUNT-SIGNATURES-IN` present flags, and the
 `COUNT-TX-*-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` minimums). The
 unwrap is selected by the element's `PIC`, not by the position: a
 kind-mismatched program still faults. Positions that take `Data`
 (`SERIALISE-DATA`, `EQUALS-DATA`, …, and the `VALUE-OF-*`
-policy/name keys, whose local lifts pass `OCCURS` elements through
-raw) keep the raw element. A `PIC X` `OCCURS` array initializes
+policy/name keys — including the fused `MOVE FUNCTION`/`IF-REJECT`
+guard lowering (`src/cps/transform.ml:1578`) — whose lifts pass
+`OCCURS` elements through raw) keep the raw element. A `PIC X` `OCCURS` array initializes
 each element with `bData`, not `iData`
 (`src/cps/transform_perf.ml`: `wrap_as_data`). A nested `FUNCTION`
 result is passed to the outer builtin as-is — a call result is

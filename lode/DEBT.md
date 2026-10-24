@@ -1497,7 +1497,8 @@ OCCURS array element is stored as Plutus Data, but
 scalar/qualified LINKAGE operands, so an array element at a typed
 builtin position reached the primop as raw Data (pluc exit 6). Array
 elements now unwrap exactly like the existing typed reads (always
-Data; `unBData` for PIC X/A, `unIData` otherwise); Data positions
+Data; `unBData` for PIC X/A, `unIData` otherwise — including a
+missing PIC, which takes the integer fallback); Data positions
 (`lift_data_arg`) keep the raw element. Same encoding defect on the
 storage side: `wrap_as_data` (`src/cps/transform_perf.ml`) wrapped
 every OCCURS initial element with `iData`, so a PIC X array
@@ -1541,6 +1542,37 @@ policy/name (quantity 7). Recorded exception: a `LINKAGE` scalar at
 the `CONSTR-DATA` tag position still passes raw (faults) — same
 seam, non-array operand, out of the array lane (see REMAINDER).
 Register note broadened to the implementation; no new CBL number.**
+
+**Round-2 review (REVISE,
+`lode/critical-review/cbl-data-array-unwrap/REVIEW-R2.md`) found one
+blocking drift: the round-2 helper treated a missing PIC as "raw"
+while `prepare_native_args` applies the integer fallback, so
+`USAGE INTEGER` arrays and PIC-less LINKAGE Data arrays still
+faulted at the `CONSTR-DATA` tag, the `COUNT-SIGNATURES-IN` flags,
+and the `LOVELACE-AT-LEAST` minimums (pluc exit 6 "Type mismatch:
+Expected integer constant", `-O 1` and default) while `EQ-INTEGER`
+accepted them; plus a nonblocking reject-pin gap (`check_reject`
+accepted other builtin faults such as divide-by-zero). Fixed in
+`9539384ae` (one shared `array_elem_unwrap_primop`,
+`src/cps/transform_expr.ml`, called by both `prepare_native_args`
+and `unwrap_array_arg_by_pic`, so the decisions cannot drift apart);
+reject legs pinned to the script's own error term in `98dd2fb96`
+(all prior assertions kept). Regressions in `98dd2fb96` (21/21
+pluc-evaluated cases: the 14 round-2 cases plus USAGE INTEGER at
+tag/flag/native/minimum, PIC-less LINKAGE Data at tag/flag, and the
+fused `MOVE FUNCTION`/`IF-REJECT` mint guard of
+`src/cps/transform.ml:1578`, whose `VALUE-OF-*` keys travel through
+the existing Data lift unchanged). Compiler survey (768 programs,
+base `275b67a27` vs new HEAD, `-O 1` and default level for changed
+programs): the same 4 programs change as rounds 1-2 (CU-138 four
+`iData`→`bData` init wraps only; CU-145/229/230 byte-identical to
+the round-2 post outputs at both levels — the newly fixed arms have
+no corpus exercisers), zero compile-status flips (the CU-132
+base-only 300 s timeout reruns clean and byte-identical: host-load
+flake). Value evidence for the newly fixed arms is probe-level
+(each base and round-2 exit 6 type mismatch → correct value after,
+at `-O 1` and default). The recorded `LINKAGE`-scalar-at-tag
+exception is unchanged (non-array operand, out of the lane).**
 
 ### DEBT-CBL-DATA-ARRAY-REMAINDER: array Data-kind handling outside the builtin seam (open)
 
