@@ -1136,7 +1136,7 @@ byte-identically to the integration head.
 
 ### DEBT-CLG-EMPTY-TOKEN-NAME: a CardaLog mint fixture cannot hold an empty token name
 
-**CLOSED 2026-10-24, commit (this lane).** Found by the lane 12b review
+**CLOSED 2026-10-24, commit aa90a1bf0.** Found by the lane 12b review
 (gpt-6.1-sol, 2026-10-24); pre-existing. A mint fixture row `(P1, "", 1)`
 was refused with `CLOG-E2513: quoted token_name literal must be 0-64
 hexadecimal characters (0-32 bytes)`, on the base 1d2a7b4ca and after the
