@@ -256,9 +256,13 @@ let test_native_artifact_and_sizes _ =
          flat 1,038 -> 1,071, cbor 1,044 -> 1,077.
          PV11b-r2 destructuring, 2026-10-20: binder cases replace whole
          call sites, so artifacts shrink again: pretty 62,703 -> 62,259,
-         compact 48,541 -> 45,999, flat 1,071 -> 1,026, cbor 1,077 -> 1,032. *)
+         compact 48,541 -> 45,999, flat 1,071 -> 1,026, cbor 1,077 -> 1,032.
+         O3 bool-case delay elision, 2026-10-25: force over Bool case
+         with all-delay branches elided: pretty 62,259 -> 35,023,
+         compact 45,999 -> 27,843, flat 1,026 -> 676,
+         cbor 1,032 -> 682. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 62259; ceiling = 30000 } -> ()
+       | E.Ceiling_exceeded { observed = 35023; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -269,7 +273,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 45999; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 27843; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -280,7 +284,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 1026; ceiling = 600 } -> ()
+       | E.Ceiling_exceeded { observed = 676; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -291,7 +295,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 1032; ceiling = 620 } -> ()
+       | E.Ceiling_exceeded { observed = 682; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
