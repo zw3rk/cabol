@@ -122,59 +122,46 @@ let eval_source source context =
       with Cabol_cps.Transform_error.Error e ->
         Compile_failed (Cabol_cps.Transform_error.to_string e))
 
-let contains haystack needle =
-  try
-    ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
-    true
-  with Not_found -> false
-
 let expect_accept ~label source context =
   match eval_source source context with
   | Accept -> ()
   | Reject msg | Compile_failed msg | Unsupported msg ->
       assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
 
-(* The reference evaluator renders an explicit program rejection
-   ([TError], the pluc `check` kind) as "error term" and a builtin
-   fault (the pluc `evaluator` kind) with the builtin's message, so
-   the two rejection kinds pin exactly. *)
-let expect_check_reject ~label source context =
-  match eval_source source context with
-  | Reject "error term" -> ()
-  | Reject msg ->
-      assert_failure (Printf.sprintf "%s: expected check rejection, got fault %S" label msg)
-  | Accept ->
-      assert_failure (Printf.sprintf "%s: expected check rejection, got accept" label)
-  | Compile_failed msg | Unsupported msg ->
-      assert_failure (Printf.sprintf "%s: expected check rejection, got %s" label msg)
-
-(* An evaluator fault (builtin applied to the wrong Data shape) must
-   stay a fault: it must reject with the builtin's message, and must
-   not masquerade as the program's explicit expiry check. *)
-let expect_evaluator_fault ~label source context =
-  match eval_source source context with
-  | Reject msg when contains msg "unConstrData" -> ()
-  | Reject msg ->
-      assert_failure (Printf.sprintf "%s: expected evaluator fault, got %S" label msg)
-  | Accept ->
-      assert_failure (Printf.sprintf "%s: expected evaluator fault, got accept" label)
-  | Compile_failed msg | Unsupported msg ->
-      assert_failure (Printf.sprintf "%s: expected evaluator fault, got %s" label msg)
-
-let test_malformed_rebound_is_fault _ =
-  (* Entry range [1000,2000), redeemer Integer 0: decoding the rebound
-     value faults instead of accepting on the entry range. *)
-  expect_evaluator_fault ~label:"malformed rebound" rebound_source (script_context 2000 (i 0))
-
-let test_late_rebound_keeps_check _ =
-  (* Entry range [1000,2000), redeemer range [1000,4000): the expiry
-     predicate applies to the assigned value and rejects. *)
-  expect_check_reject ~label:"rebound range too late" rebound_source (script_context 2000 (txinfo 4000))
-
-let test_valid_rebound_accepts _ =
-  (* Entry range [1000,4000), redeemer range [1000,2000): the assigned
-     value satisfies the predicate. *)
-  expect_accept ~label:"rebound range valid" rebound_source (script_context 4000 (txinfo 2000))
+(* CBL-57 (user decision 2026-10-24): a write to a LINKAGE item is a
+   located compile error. The rebinding program below used to pin the
+   context-once preamble-sharing behavior (entry range [1000,2000)
+   with a rebound TxInfo root: malformed rebound stayed an evaluator
+   fault, a late rebound kept the expiry check, a valid rebound
+   accepted). The user decision converts it to a refusal pin: MOVE
+   REDEEMER TO TX-INFO writes the LINKAGE item TX-INFO (REDEEMER is
+   only read) and is refused naming the destination. The
+   immutable-root control below keeps pinning the sharing-on path,
+   which is unchanged. *)
+let test_rebound_refused _ =
+  match Cabol_parser.Parse.parse_string ~filename:"rebound_txinfo.cabol" rebound_source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "rebound program must parse: %s"
+           (Cabol_parser.Parse.format_error err))
+  | Ok program -> (
+      match Cabol_validation.Validator.validate_program program with
+      | Cabol_validation.Validator.Valid ->
+          assert_failure "rebound program: expected CBL-57 refusal, got Valid"
+      | Cabol_validation.Validator.Invalid errors ->
+          let refused =
+            List.filter_map
+              (fun (e : Cabol_validation.Validator.validation_error) ->
+                if e.severity = Cabol_validation.Validator.Error
+                   && e.code = "CBL-57" then Some e.message
+                else None)
+              errors
+          in
+          assert_equal
+            [ "TX-INFO is a LINKAGE item (read-only transaction input); \
+               MOVE it into a WORKING-STORAGE item and write that." ]
+            refused
+            ~msg:"rebound program must be refused naming TX-INFO")
 
 let test_immutable_root_accepts _ =
   (* Control: without the rebinding the entry range [1000,2000) is
@@ -183,9 +170,7 @@ let test_immutable_root_accepts _ =
 
 let suite =
   "txinfo-rebound-sharing"
-  >::: [ "malformed rebound stays an evaluator fault" >:: test_malformed_rebound_is_fault;
-         "late rebound keeps the expiry check" >:: test_late_rebound_keeps_check;
-         "valid rebound accepts" >:: test_valid_rebound_accepts;
+  >::: [ "rebound program refused (CBL-57)" >:: test_rebound_refused;
          "immutable root control accepts" >:: test_immutable_root_accepts ]
 
 let () = run_test_tt_main suite
