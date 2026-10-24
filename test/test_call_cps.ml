@@ -629,17 +629,31 @@ END CONTRACT test-unknown.
 |} in
   match Parse.parse_string ~filename:"test_unknown.cabol" code with
   | Ok prog ->
-      (* L13: unknown static CALL now refuses at transform time with the
-         typed located InvalidCallUsage instead of lowering to a runtime
-         TError artifact. The old pin expected the TError; the refusal
-         contract moved earlier in the pipeline (same user-facing
-         outcome, diagnosable at compile time). *)
-      assert_raises
-        (Cabol_cps.Transform_error.Error
-           (Cabol_cps.Transform_error.InvalidCallUsage
-              "Unknown function: unknown-function"))
-        (fun () -> ignore (Transform.transform_program prog))
-      
+      (* L13: unknown static CALL now refuses at transform time with a
+         located diagnostic instead of lowering to a runtime TError
+         artifact (DEBT-RC-CABOL-BUILTIN-ARGS: every transform-running
+         subcommand reports the same located diagnostic). The old pin
+         expected the unlocated InvalidCallUsage; the refusal contract
+         now carries the CALL statement's file/line/column. *)
+      (match
+         (try
+            ignore (Transform.transform_program prog);
+            None
+          with Cabol_cps.Transform_error.Error err -> Some err)
+       with
+      | None -> assert_failure "expected the unknown CALL to raise"
+      | Some (Cabol_cps.Transform_error.Located (Some loc, message)) ->
+          assert_equal ~msg:"diagnostic names the source file"
+            "test_unknown.cabol" loc.filename;
+          assert_equal ~msg:"diagnostic names the CALL line" 14
+            loc.line_start;
+          assert_equal ~msg:"diagnostic names the unknown call"
+            "Invalid CALL usage: Unknown function: unknown-function" message
+      | Some err ->
+          assert_failure
+            ("expected a located diagnostic, got: "
+            ^ Cabol_cps.Transform_error.to_string err))
+
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 

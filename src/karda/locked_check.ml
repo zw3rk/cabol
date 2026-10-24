@@ -41,6 +41,35 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
   | LByteSlice _ | LByteConcat _ | LByteInt _ ->
       User
 
+(** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
+    the checker admits only operand shapes the emitter lowers, so a
+    checked program never reaches an [invalid_arg] in code generation.
+    - [is_bytes_lowerable] mirrors [emit_as_rawbytes]: a quoted-string
+      byte operand, another byte view's byte result, a bound name, or a
+      nominal field (decode-at-the-use). Anything else that types as a
+      byte value today is [`first[…]`] (the head of a data list).
+    - [is_int_lowerable] mirrors [emit_as_int]: integer-valued
+      expressions, bound names, and nominal fields (decode-at-the-use).
+      Again the only check-passing gap is [`first[…]`]. *)
+let is_bytes_lowerable = function
+  | LBytes _ | LByteSlice _ | LByteConcat _ | LName _ | LNominalField _ ->
+      true
+  | _ -> false
+
+let is_int_lowerable = function
+  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
+  | LMintCount | LValidityFrom | LValidityTo | LConstrTag _ | LCount _
+  | LByteLen _ | LByteAt _ | LByteInt _ | LName _ | LNominalField _ ->
+      true
+  | _ -> false
+
+(** How a non-lowerable operand reads, for refusal messages. Only
+    [`first[…]`] reaches these refusals today; anything else reports its
+    checked type. *)
+let shape_note = function
+  | LFirst _ -> "`first[…]` (the head of a data list)"
+  | _ -> "a non-lowerable shape"
+
 (* [check_expr] → (lowered, type).
     [noun] is the checked second parameter's name — "datum" under
     spendingValidator, "credential" under rewardingValidator (the X-R
@@ -385,7 +414,36 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               like units only — Lovelace and PosixTime are units rather than \
               widths, and byte arrays have only bytewise equality (KRD-09)"
              (ty_name lty) (ty_name rty))
-      else
+      else (
+        (* A validity fence compares one endpoint against an integer bound
+           (DEBT-RC-KARDA-RAW-INTERNAL): the emitter walks one endpoint
+           against the bound and has no two-endpoint lowering. *)
+        let is_endpoint = function
+          | LValidityFrom | LValidityTo -> true
+          | _ -> false
+        in
+        if is_endpoint le && is_endpoint re then
+          refuse code_cmp_types span
+            "a validity fence compares one endpoint against an integer \
+             bound (as in tx[`validity;`from] >= 1790000000); two endpoints \
+             do not compare with each other: compare one endpoint against \
+             an integer bound instead (KRD-09)";
+        (* Shape mirror of emit_as_int (DEBT-RC-KARDA-RAW-INTERNAL): an
+           integer comparison side that types as an integer width must
+           also lower as one — [`first[…]`] reads a data-list head. *)
+        let check_int_shape () =
+          match List.find_opt (fun e -> not (is_int_lowerable e)) [ le; re ]
+          with
+          | None -> ()
+          | Some bad ->
+              refuse code_cmp_types span
+                (Printf.sprintf
+                   "integer comparisons hold between integer widths \
+                    (PosixTime and integer); this side reads %s, not an \
+                    integer: bind the integer first, or read it through a \
+                    declared integer field (KRD-09)"
+                   (shape_note bad))
+        in
         (match op with
         | Eq | Ne -> (
             match lty, rty with
@@ -416,6 +474,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
                  TBool)
             | _ ->
+                check_int_shape ();
                 (if op = Eq then (LCmpInt (IEq, le, re), TBool)
                  else (LNot (LCmpInt (IEq, le, re)), TBool)))
         | Ge | Gt | Le | Lt ->
@@ -428,6 +487,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 "ordering comparisons hold between integer widths (PosixTime \
                  and integer); byte arrays have no locked ordering comparison \
                  — only bytewise equality is attested";
+            check_int_shape ();
             let node =
               match op with
               | Ge -> LCmpInt (IGe, le, re)
@@ -436,7 +496,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               | Lt -> LCmpInt (ILt, le, re)
               | _ -> assert false
             in
-            (node, TBool))
+            (node, TBool)))
   | EAnd (left, right, span) ->
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
@@ -459,13 +519,26 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
       let addable ty = is_int_family ty || ty = TUnknown in
-      if addable lty && addable rty then
-        (LAdd (le, re), (if lty = TPosix || rty = TPosix then TPosix else TInt))
-      else
+      if not (addable lty && addable rty) then
         refuse code_cmp_types span
           "addition holds between integer widths (PosixTime, integer; the \
            CU-039 waitTime+lockTime fence); these operands are not integer \
            widths"
+      else
+        (* Shape mirror of emit_as_int (DEBT-RC-KARDA-RAW-INTERNAL): an
+           addition operand that types as an integer width must also lower
+           as one — [`first[…]`] reads a data-list head. *)
+        (match List.find_opt (fun e -> not (is_int_lowerable e)) [ le; re ] with
+        | Some bad ->
+            refuse code_cmp_types span
+              (Printf.sprintf
+                 "addition holds between integer widths (PosixTime, integer; \
+                  the CU-039 waitTime+lockTime fence); this operand reads \
+                  %s, not an integer width: bind the integer first, or \
+                  read it through a declared integer field (KRD-09)"
+                 (shape_note bad))
+        | None ->
+            (LAdd (le, re), (if lty = TPosix || rty = TPosix then TPosix else TInt)))
   | EReduce (rop, operand, span) ->
       let (oe, oty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl operand in
       (* Fuse through bound vectors transitively (see check_expr's env law
@@ -490,6 +563,33 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         | LInVec _ -> TBoolVec
         | _ -> oty
       in
+      (* Shape mirror of emit_reduce (DEBT-RC-KARDA-RAW-INTERNAL): the
+         reduction lowers fused membership vectors and unknown-width
+         lists. A data-list head is neither (it reads one element), and
+         a Boolean vector passed through a name — a lambda parameter —
+         does not fuse to the underlying test, so the emitter would meet
+         an unbound name. Both refuse located instead of reaching an
+         internal failure in code generation. *)
+      (match oe with
+      | LFirst _ when oty = TUnknown ->
+          refuse code_reduce span
+            (Printf.sprintf
+               "the %s reduction reduces a Boolean vector or an integer \
+                list; `first[…]` reads a data-list head, not a vector: \
+                reduce a vector (as in &/signed) or count an unknown list \
+                (as in +/datum`field) — a list head is neither (KRD-08)"
+               (if rop = RSum then "+/" else "&/"))
+      | LName n when oty = TBoolVec ->
+          refuse code_reduce span
+            (Printf.sprintf
+               "this reduction's operand is a Boolean vector passed through \
+                the name `%s`: a vector passed through a lambda parameter \
+                (or any name the checker cannot fuse) does not fuse to the \
+                underlying membership test — reduce the vector where it is \
+                built (as in &/signed), or apply the helper to the \
+                membership test directly (as in \
+                allHold[(datum`signers) in tx`signatories]) (KRD-08)" n)
+      | _ -> ());
       (match rop, oty with
       | RSum, (TBoolVec | TUnknown) -> (LSumVec oe, TInt)
       | RAll, (TBoolVec | TUnknown) -> (LAllVec oe, TBool)
@@ -539,7 +639,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         | TUnknown -> "an unchecked value"
         | other -> ty_name other in
       List.iteri
-        (fun i (_, aty) ->
+        (fun i (xe, aty) ->
           if List.mem i byte_args && aty <> TBytes && aty <> TUnknown then
             refuse code_byte_view span
               (Printf.sprintf
@@ -556,6 +656,26 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                   argument %d of bytes[`%s(…)] is %s (a byte index is a \
                   width, not a unit — PosixTime and Boolean refuse, KRD-09)"
                  (i + 1) key (tyname aty))
+          else if List.mem i byte_args && not (is_bytes_lowerable xe) then
+            refuse code_byte_view span
+              (Printf.sprintf
+                 "bytes[`%s(…)] reads a byte value — a declared \
+                  bytes-shaped datum field (bytes / pub_key_hash / \
+                  script_hash), a quoted-string byte operand, or another \
+                  byte view's byte result; this operand reads %s, not a \
+                  byte value: read the bytes through a declared \
+                  bytes-shaped field (cast the cell and read the field) \
+                  instead of `first` (KRD-09)"
+                 key (shape_note xe))
+          else if List.mem i int_args && not (is_int_lowerable xe) then
+            refuse code_byte_view span
+              (Printf.sprintf
+                 "a byte view's index/length argument is an Integer width; \
+                  argument %d of bytes[`%s(…)] reads %s, not an integer (a \
+                  byte index is a width, not a unit — bind the integer \
+                  first, or read it through a declared integer field, \
+                  KRD-09)"
+                 (i + 1) key (shape_note xe))
           else ())
         checked;
       (match (key, checked) with

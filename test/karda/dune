@@ -560,6 +560,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Locked-surface checker refusals for forms that passed checking and died
+; in code generation with a raw internal message (DEBT-RC-KARDA-RAW-INTERNAL).
+(test
+ (name test_karda_locked_internal_refusals)
+ (modules test_karda_locked_internal_refusals)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2 unix)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; &/ over a membership vector is the all-hold fold; +/ stays the count.
 (test
  (name test_karda_reduce_membership)

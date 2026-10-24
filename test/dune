@@ -98,6 +98,20 @@
  (libraries cabol_parser cabol_common cabol_cps ounit2)
  (modules test_redefines))
 
+; DEBT-RC-CABOL-BUILTIN-ARGS: builtin FUNCTION arity/kind checks
+; (TYPE007), unmapped FUNCTION refusal (TYPE008), and the same located
+; diagnostic from every transform-running subcommand.
+(test
+ (name reg_RC_builtin_function_args)
+ (libraries cabol_parser cabol_common cabol_cps cabol_validation ounit2 unix)
+ (modules reg_RC_builtin_function_args)
+ (deps ../src/cabol.exe)
+ (package cabol)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; C2/H1-H4 regression canaries from the 2026-09-12 review. One file per
 ; checklist ID so each defect has a named test that fails if it returns.
 (test

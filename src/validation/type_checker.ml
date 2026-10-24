@@ -297,6 +297,702 @@ and check_optional_stmts ctx tbl = function
   | Some stmts -> List.iter (check_statement ctx tbl) stmts
   | None -> ()
 
+(* ── Builtin FUNCTION arity/kind checks (DEBT-RC-CABOL-BUILTIN-ARGS) ── *)
+
+(** Argument kinds the UPLC layer consumes for a builtin FUNCTION
+    position. KIntLit is an integer literal specifically: the
+    VALUE-OF-OUTPUT/INPUT-ASSET index is matched syntactically by the
+    lowering, so a numeric data item does not qualify. *)
+type builtin_kind =
+  | KBool
+  | KInt
+  | KBytes
+  | KData
+  | KIntLit
+  | KG1
+  | KG2
+  | KMlResult
+
+(** Definite UPLC result kind of a builtin FUNCTION call. Scalar
+    results (RBool/RInt/RBytes/RG1/RG2/RMlResult) feed the enclosing
+    kind check exactly like the corresponding literal: the lowering
+    applies the UPLC primop to the raw value
+    (Cabol_cps.Transform_expr.transform_operand maps OpLiteral to
+    VByteString, OpInteger to VInt, OpBool to VBool), so a scalar
+    result at a position expecting another scalar kind certainly
+    faults. RData/RUnknown results are UNKNOWN to this check and
+    always pass (Data-shape flow at builtin positions is the
+    DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS lowering lane, not this check). *)
+type result_kind =
+  | RBool
+  | RInt
+  | RBytes
+  | RG1
+  | RG2
+  | RMlResult
+  | RData
+  | RUnknown
+
+type builtin_arity =
+  | Fixed of int
+  | Variadic_data
+  | Flag_signer_pairs
+
+type builtin_spec = {
+  arity : builtin_arity;
+  kinds : builtin_kind list;
+  result : result_kind;
+}
+
+let b1 k r : builtin_spec = { arity = Fixed 1; kinds = [ k ]; result = r }
+
+let b2 k1 k2 r : builtin_spec =
+  { arity = Fixed 2; kinds = [ k1; k2 ]; result = r }
+
+let b3 k1 k2 k3 r : builtin_spec =
+  { arity = Fixed 3; kinds = [ k1; k2; k3 ]; result = r }
+
+(** Canonical (hyphen) spellings of every builtin FUNCTION the Cardano
+    lowering maps (Cabol_cps.Transform_expr). Underscore spellings and
+    letter case are normalized before lookup. Midnight intrinsics are
+    not listed here: midnight_ir owns them. Result kinds mirror the
+    UPLC primop the lowering applies (uplc_ast.ml signatures):
+    hashes/append/slice/cons/complement/shift/rotate/bitwise-bytes/
+    integer-to-bytes/un-b-data/serialise/G1-compress to ByteString;
+    length/index/byte-to-int/un-i-data/counts/sums/validity to Integer;
+    comparisons/verifications/null-list/equals-data/G1-equal/
+    final-verify to Bool; BLS group operations to G1/G2/MlResult;
+    Data constructors and list operations to Data. *)
+let builtin_function_table : (string * builtin_spec) list =
+  let h_bytes = b1 KBytes RBytes in
+  let h_len = b1 KBytes RInt in
+  let h3 : builtin_spec =
+    { arity = Fixed 3; kinds = [ KBytes; KBytes; KBytes ]; result = RBool }
+  in
+  let i_int : builtin_spec =
+    { arity = Fixed 2; kinds = [ KInt; KInt ]; result = RInt }
+  in
+  let i_bool : builtin_spec =
+    { arity = Fixed 2; kinds = [ KInt; KInt ]; result = RBool }
+  in
+  let d_data = b1 KData RData in
+  let d_bool = b1 KData RBool in
+  let d_int = b1 KData RInt in
+  let d_bytes = b1 KData RBytes in
+  let b_elt k r : builtin_spec =
+    { arity = Fixed 1; kinds = [ k ]; result = r }
+  in
+  [ ("SHA-256", h_bytes);
+    ("SHA2-256", h_bytes);
+    ("SHA256", h_bytes);
+    ("SHA3-256", h_bytes);
+    ("BLAKE2B-256", h_bytes);
+    ("BLAKE2B-224", h_bytes);
+    ("KECCAK-256", h_bytes);
+    ("VERIFY-ED25519", h3);
+    ("VERIFY-ED25519-SIGNATURE", h3);
+    ("VERIFY-ECDSA-SECP256K1-SIGNATURE", h3);
+    ("VERIFY-SCHNORR-SECP256K1-SIGNATURE", h3);
+    ("APPEND-BYTESTRING", b2 KBytes KBytes RBytes);
+    ("APPEND-BYTES", b2 KBytes KBytes RBytes);
+    ("SLICE-BYTESTRING", b3 KInt KInt KBytes RBytes);
+    ("SLICE-BYTES", b3 KInt KInt KBytes RBytes);
+    ("LENGTH-BYTESTRING", h_len);
+    ("LENGTH-BYTES", h_len);
+    ("EQ-BYTESTRING", b2 KBytes KBytes RBool);
+    ("EQ-BYTES", b2 KBytes KBytes RBool);
+    ("EQUALS-BYTESTRING", b2 KBytes KBytes RBool);
+    ("EQUALS-BYTES", b2 KBytes KBytes RBool);
+    ("LT-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LT-BYTES", b2 KBytes KBytes RBool);
+    ("LESS-THAN-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LESS-THAN-BYTES", b2 KBytes KBytes RBool);
+    ("LE-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LE-BYTES", b2 KBytes KBytes RBool);
+    ("LESS-THAN-EQUALS-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LESS-THAN-EQUALS-BYTES", b2 KBytes KBytes RBool);
+    ("LESS-THAN-OR-EQUAL-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LESS-THAN-OR-EQUAL-BYTES", b2 KBytes KBytes RBool);
+    ("LESS-THAN-EQUAL-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LESS-THAN-EQUAL-BYTES", b2 KBytes KBytes RBool);
+    ("CONS-BYTESTRING", b2 KInt KBytes RBytes);
+    ("CONS-BYTES", b2 KInt KBytes RBytes);
+    ("INDEX-BYTESTRING", b2 KBytes KInt RInt);
+    ("INDEX-BYTES", b2 KBytes KInt RInt);
+    ("AND-BYTESTRING", b3 KBool KBytes KBytes RBytes);
+    ("AND-BYTES", b3 KBool KBytes KBytes RBytes);
+    ("OR-BYTESTRING", b3 KBool KBytes KBytes RBytes);
+    ("OR-BYTES", b3 KBool KBytes KBytes RBytes);
+    ("XOR-BYTESTRING", b3 KBool KBytes KBytes RBytes);
+    ("XOR-BYTES", b3 KBool KBytes KBytes RBytes);
+    ("COMPLEMENT-BYTESTRING", h_bytes);
+    ("COMPLEMENT-BYTES", h_bytes);
+    ("SHIFT-BYTESTRING", b2 KBytes KInt RBytes);
+    ("SHIFT-BYTES", b2 KBytes KInt RBytes);
+    ("ROTATE-BYTESTRING", b2 KBytes KInt RBytes);
+    ("ROTATE-BYTES", b2 KBytes KInt RBytes);
+    ("TEST-BIT-BYTESTRING", b2 KBytes KInt RBool);
+    ("TEST-BIT-BYTES", b2 KBytes KInt RBool);
+    ("WRITE-BIT-BYTESTRING", b3 KBytes KInt KBool RBytes);
+    ("WRITE-BIT-BYTES", b3 KBytes KInt KBool RBytes);
+    ("REPLICATE-BYTE", b2 KInt KInt RBytes);
+    ("BYTESTRING-AND", b3 KBool KBytes KBytes RBytes);
+    ("BYTESTRING-OR", b3 KBool KBytes KBytes RBytes);
+    ("BYTESTRING-XOR", b3 KBool KBytes KBytes RBytes);
+    ("INTEGER-TO-BYTESTRING", b3 KBool KInt KInt RBytes);
+    ("INTEGER-TO-BYTES", b3 KBool KInt KInt RBytes);
+    ("BYTESTRING-TO-INTEGER", b2 KBool KBytes RInt);
+    ("BYTES-TO-INTEGER", b2 KBool KBytes RInt);
+    ("ADD-INTEGER", i_int);
+    ("SUBTRACT-INTEGER", i_int);
+    ("MULTIPLY-INTEGER", i_int);
+    ("DIVIDE-INTEGER", i_int);
+    ("QUOTIENT-INTEGER", i_int);
+    ("REMAINDER-INTEGER", i_int);
+    ("MOD-INTEGER", i_int);
+    ("EQ-INTEGER", i_bool);
+    ("EQUALS-INTEGER", i_bool);
+    ("LT-INTEGER", i_bool);
+    ("LESS-THAN-INTEGER", i_bool);
+    ("LE-INTEGER", i_bool);
+    ("LESS-THAN-EQUALS-INTEGER", i_bool);
+    ("LESS-THAN-OR-EQUAL-INTEGER", i_bool);
+    ("LESS-THAN-EQUAL-INTEGER", i_bool);
+    ("EQ-DATA", b2 KData KData RBool);
+    ("EQUALS-DATA", b2 KData KData RBool);
+    ("DATA-EQUALS", b2 KData KData RBool);
+    ("I-DATA", b_elt KInt RData);
+    ("B-DATA", b_elt KBytes RData);
+    ("LIST-DATA", { arity = Variadic_data; kinds = [ KData ]; result = RData });
+    ("CONSTR-DATA", b2 KInt KData RData);
+    ("HEAD-LIST", d_data);
+    ("TAIL-LIST", d_data);
+    ("NULL-LIST", d_bool);
+    ("UN-I-DATA", d_int);
+    ("UN-B-DATA", d_bytes);
+    ("SERIALISE-DATA", d_bytes);
+    ("SERIALIZE-DATA", d_bytes);
+    ("BLS12-381-G1-ADD", b2 KG1 KG1 RG1);
+    ("BLS12-381-G1-NEG", b_elt KG1 RG1);
+    ("BLS12-381-G1-SCALARMUL", b2 KInt KG1 RG1);
+    ("BLS12-381-G1-EQUAL", b2 KG1 KG1 RBool);
+    ("BLS12-381-G1-HASHTOGROUP", b2 KBytes KBytes RG1);
+    ("BLS12-381-G1-COMPRESS", b_elt KG1 RBytes);
+    ("BLS12-381-G1-UNCOMPRESS", b_elt KBytes RG1);
+    ("BLS12-381-G2-ADD", b2 KG2 KG2 RG2);
+    ("BLS12-381-G2-NEG", b_elt KG2 RG2);
+    ("BLS12-381-G2-SCALARMUL", b2 KInt KG2 RG2);
+    ("BLS12-381-G2-EQUAL", b2 KG2 KG2 RBool);
+    ("BLS12-381-G2-HASHTOGROUP", b2 KBytes KBytes RG2);
+    ("BLS12-381-G2-COMPRESS", b_elt KG2 RBytes);
+    ("BLS12-381-G2-UNCOMPRESS", b_elt KBytes RG2);
+    ("BLS12-381-MILLERLOOP", b2 KG1 KG2 RMlResult);
+    ("BLS12-381-MULMLRESULT", b2 KMlResult KMlResult RMlResult);
+    ("BLS12-381-FINALVERIFY", b2 KMlResult KMlResult RBool);
+    ("VALUE-PAID-TO-PUBKEY", b3 KData KData KData RInt);
+    ( "COUNT-SIGNATURES-IN",
+      { arity = Flag_signer_pairs; kinds = [ KInt; KData ]; result = RInt } );
+    ("VALUE-SPENT-OF-ASSET", b2 KData KData RInt);
+    ("COUNT-TX-INPUTS-AT-SCRIPT", d_int);
+    ("COUNT-TX-OUTPUTS-AT-SCRIPT", d_int);
+    ("SUM-INPUT-VALUE-AT-SCRIPT", b3 KData KData KData RInt);
+    ("SUM-OUTPUT-VALUE-AT-SCRIPT", b3 KData KData KData RInt);
+    ("SUM-OUTPUT-VALUE-AT-ADDRESS", b3 KData KData KData RInt);
+    ("SUM-INPUT-VALUE-AT-ADDRESS", b3 KData KData KData RInt);
+    ( "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST",
+      b2 KData KInt RInt );
+    ( "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST",
+      b2 KData KInt RInt );
+    ("TX-VALID-FROM", { arity = Fixed 0; kinds = []; result = RInt });
+    ("TX-VALID-TO", { arity = Fixed 0; kinds = []; result = RInt });
+    ("VALUE-OF-OUTPUT-ASSET", b3 KIntLit KData KData RInt);
+    ("VALUE-OF-INPUT-ASSET", b3 KIntLit KData KData RInt);
+    ("VALUE-OF-MINT-ASSET", b2 KData KData RInt) ]
+
+let supported_function_names : string list =
+  List.sort String.compare (List.map fst builtin_function_table)
+
+let kind_name = function
+  | KBool -> "a Boolean"
+  | KInt -> "an integer"
+  | KBytes -> "a bytestring"
+  | KData -> "Data"
+  | KIntLit -> "an integer literal"
+  | KG1 -> "a G1 element"
+  | KG2 -> "a G2 element"
+  | KMlResult -> "a Miller-loop result"
+
+let normalise_function_name name =
+  String.map
+    (fun c -> if c = '_' then '-' else c)
+    (String.uppercase_ascii name)
+
+let function_result_kind norm : result_kind =
+  match List.assoc_opt norm builtin_function_table with
+  | Some spec -> spec.result
+  | None -> RUnknown
+
+(** A DATA ITEM's run-time kind is not fixed by its PICTURE in CABOL:
+    base programs MOVE TRUE or a G1 element into a numeric item and use
+    it at Boolean and G1 positions (bool-variable, bls-native-variable
+    probes), and the lowering passes non-linkage items through raw
+    (prepare_native_args in Cabol_cps.Transform_expr). Such an operand
+    is UNKNOWN and always passes — except at KIntLit positions, where
+    the lowering matches an integer literal syntactically and anything
+    else fails code generation. This covers identifiers, qualified
+    names, array accesses, condition (88) names and unknown identifiers
+    alike. *)
+let is_data_item_operand = function
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ ->
+      true
+  | OpBool _ | OpInteger _ | OpLiteral _ | OpFunctionCall _ -> false
+
+(** The definite UPLC scalar kind of an argument, when the lowering
+    fixes it: literals (transform_operand in Cabol_cps.Transform_expr
+    maps OpLiteral to VByteString, OpInteger to VInt, OpBool to VBool)
+    and nested FUNCTION calls with scalar UPLC returns. [None] is
+    UNKNOWN and always passes. *)
+type definite_scalar = SBool | SInt | SBytes | SG1 | SG2 | SMlResult
+
+let definite_arg_kind op : definite_scalar option =
+  match op with
+  | OpBool _ -> Some SBool
+  | OpInteger _ -> Some SInt
+  | OpLiteral _ -> Some SBytes
+  | OpFunctionCall (fname, _) -> (
+      match function_result_kind (normalise_function_name fname) with
+      | RBool -> Some SBool
+      | RInt -> Some SInt
+      | RBytes -> Some SBytes
+      | RG1 -> Some SG1
+      | RG2 -> Some SG2
+      | RMlResult -> Some SMlResult
+      | RData | RUnknown -> None)
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ ->
+      None
+
+(** A definite scalar matches the expected kind exactly — except at
+    KData positions, where the lowering lifts integer literals with
+    IData and string literals with BData (lift_data_arg in
+    Cabol_cps.Transform_expr), so those two reach Data positions
+    intact while every other scalar wrapped with IData certainly
+    faults. This keeps the pre-existing Boolean-literal-at-Data
+    refusal and extends it to nested Boolean results. *)
+let scalar_matches expected definite =
+  match expected, definite with
+  | KBool, SBool
+  | KInt, SInt
+  | KBytes, SBytes
+  | KG1, SG1
+  | KG2, SG2
+  | KMlResult, SMlResult ->
+      true
+  | KData, (SInt | SBytes) -> true
+  | KData, (SBool | SG1 | SG2 | SMlResult) -> false
+  | (KBool | KInt | KBytes | KG1 | KG2 | KMlResult), _ -> false
+  | KIntLit, _ -> false
+
+(** How an argument operand reads, for the diagnostic's "found" side.
+    Total: every operand shape has a description. *)
+let describe_operand tbl op : string =
+  match op with
+  | OpBool _ -> "a Boolean literal"
+  | OpInteger _ -> "an integer literal"
+  | OpLiteral _ -> "a string literal"
+  | OpArrayAccess (id, _) -> Printf.sprintf "a Data array element of %s" id
+  | OpQualifiedArray (field, _, _) ->
+      Printf.sprintf "a Data array element of %s" field
+  | OpFunctionCall (fname, _) -> (
+      match function_result_kind (normalise_function_name fname) with
+      | RBool -> Printf.sprintf "the Boolean result of FUNCTION %s" fname
+      | RInt -> Printf.sprintf "the integer result of FUNCTION %s" fname
+      | RBytes -> Printf.sprintf "the bytestring result of FUNCTION %s" fname
+      | RG1 -> Printf.sprintf "the G1-element result of FUNCTION %s" fname
+      | RG2 -> Printf.sprintf "the G2-element result of FUNCTION %s" fname
+      | RMlResult ->
+          Printf.sprintf "the Miller-loop result of FUNCTION %s" fname
+      | RData -> Printf.sprintf "the Data result of FUNCTION %s" fname
+      | RUnknown -> Printf.sprintf "the result of FUNCTION %s" fname)
+  | OpIdentifier id -> (
+      match lookup tbl id with
+      | Some Numeric -> Printf.sprintf "numeric data item %s" id
+      | Some Alphanumeric -> Printf.sprintf "alphanumeric data item %s" id
+      | Some RawData -> Printf.sprintf "raw Data item %s" id
+      | Some Group -> Printf.sprintf "group item %s" id
+      | Some Condition -> Printf.sprintf "condition name %s" id
+      | None -> Printf.sprintf "unknown identifier %s" id)
+  | OpQualified (field, _) -> (
+      match lookup tbl field with
+      | Some Numeric -> Printf.sprintf "numeric field %s" field
+      | Some Alphanumeric -> Printf.sprintf "alphanumeric field %s" field
+      | Some RawData -> Printf.sprintf "raw Data field %s" field
+      | Some Group -> Printf.sprintf "group field %s" field
+      | Some Condition -> Printf.sprintf "condition name %s" field
+      | None -> Printf.sprintf "unknown identifier %s" field)
+  | OpQualifiedMulti (field, _) -> (
+      match lookup tbl field with
+      | Some Numeric -> Printf.sprintf "numeric field %s" field
+      | Some Alphanumeric -> Printf.sprintf "alphanumeric field %s" field
+      | Some RawData -> Printf.sprintf "raw Data field %s" field
+      | Some Group -> Printf.sprintf "group field %s" field
+      | Some Condition -> Printf.sprintf "condition name %s" field
+      | None -> Printf.sprintf "unknown identifier %s" field)
+
+let check_function_call ctx tbl loc fname args =
+  let norm = normalise_function_name fname in
+  match List.assoc_opt norm builtin_function_table with
+  | None ->
+      add_warning ctx loc "TYPE008"
+        (Printf.sprintf
+           "FUNCTION %s is not mapped by this compiler (no UPLC builtin \
+            implements it); supported FUNCTION names: %s"
+           fname
+           (String.concat ", " supported_function_names))
+  | Some spec -> (
+      let arity_ok, arity_message =
+        match spec.arity with
+        | Fixed n when List.length args <> n ->
+            ( false,
+              Printf.sprintf "FUNCTION %s expects %d argument(s), but found %d"
+                fname n (List.length args) )
+        | Flag_signer_pairs
+          when List.length args < 2 || List.length args mod 2 <> 0 ->
+            ( false,
+              Printf.sprintf
+                "FUNCTION %s expects an even number of arguments (at least \
+                 one present-flag/signer pair), but found %d"
+                fname (List.length args) )
+        | _ -> (true, "")
+      in
+      if not arity_ok then add_warning ctx loc "TYPE007" arity_message
+      else
+        let expected_kind i =
+          match spec.arity with
+          | Fixed _ -> List.nth spec.kinds i
+          | Variadic_data -> KData
+          | Flag_signer_pairs -> List.nth spec.kinds (i mod 2)
+        in
+        (* Refuse only a DEFINITE mismatch: a literal of the wrong
+           kind, a nested call whose scalar result kind is definite, or
+           anything but an integer literal at a KIntLit position.
+           Data items and Data/unknown call results are UNKNOWN and
+           pass (see is_data_item_operand). *)
+        let check_arg i arg =
+          let expected = expected_kind i in
+          let refuse () =
+            add_warning ctx loc "TYPE007"
+              (Printf.sprintf
+                 "FUNCTION %s: argument %d must be %s, but found %s" fname
+                 (i + 1) (kind_name expected) (describe_operand tbl arg))
+          in
+          match expected with
+          | KIntLit -> (
+              match arg with OpInteger _ -> () | _ -> refuse ())
+          | _ when is_data_item_operand arg -> ()
+          | _ -> (
+              match definite_arg_kind arg with
+              | None -> ()
+              | Some definite ->
+                  if not (scalar_matches expected definite) then refuse ())
+        in
+        List.iteri check_arg args)
+
+(** Resolve the span a FUNCTION-call diagnostic points at. Bare nested
+    operands (call arguments, array indices) have no node of their own;
+    [program.function_call_spans] (recorded by the parser's [operand]
+    rule) carries their spans. The lookup is by physical identity
+    ([==]), not structural equality: the parser records the very
+    operand value it built, and the AST holds that same physical
+    value, so structurally identical calls at different positions
+    never share a span. Prefer the recorded span when it lies inside
+    the enclosing span; otherwise fall back to the recorded span of
+    the identical value (aliasing safety net), and finally to the
+    enclosing span when the call was never recorded. Unrecorded calls
+    are parser desugars that build fresh operands — the word-form
+    [MOD] desugar ([mc_desugar_mod]), the bare-FUNCTION-as-condition
+    desugar, the blaster theorem/int-expr desugars — plus anything
+    rebuilt after parsing; such a call never borrows another call's
+    span, it takes the enclosing span (for COMPUTE/condition
+    desugars that enclosing span is the desugared node's own span, so
+    the diagnostic is still precise). No pass between parsing and
+    this check rebuilds procedure/data operands: COPY expansion is
+    text-level (pre-parser), [Type_expansion.expand_program] touches
+    data descriptions only, and [Parse.validate_program_all] rebuilds
+    nothing. Blaster-spec desugars reuse the [operand] rule for their
+    arguments (recording spans), but the checker never walks blaster
+    specs, so those entries can never match a procedure/data operand
+    under [==]. *)
+let resolve_call_loc spans outer op =
+  let within_outer l =
+    l.filename = outer.filename
+    && (outer.line_start, outer.col_start) <= (l.line_start, l.col_start)
+    && (l.line_end, l.col_end) <= (outer.line_end, outer.col_end)
+  in
+  match List.find_opt (fun (o, l) -> o == op && within_outer l) spans with
+  | Some (_, l) -> l
+  | None -> (
+      match List.find_opt (fun (o, _) -> o == op) spans with
+      | Some (_, l) -> l
+      | None -> outer)
+
+let rec check_operand_functions ctx tbl spans loc = function
+  | OpFunctionCall (fname, args) as op ->
+      let call_loc = resolve_call_loc spans loc op in
+      check_function_call ctx tbl call_loc fname args;
+      List.iter (check_operand_functions ctx tbl spans call_loc) args
+  | OpArrayAccess (_, idxs) ->
+      List.iter (check_operand_functions ctx tbl spans loc) idxs
+  | OpQualifiedArray (_, _, idxs) ->
+      List.iter (check_operand_functions ctx tbl spans loc) idxs
+  | _ -> ()
+
+let rec check_arith_functions ctx tbl spans (node : arithmetic_expr node) =
+  (match node.node with
+  | AEOperand op -> check_operand_functions ctx tbl spans node.loc op
+  | AEBinary (left, _, right) ->
+      check_arith_functions ctx tbl spans left;
+      check_arith_functions ctx tbl spans right
+  | AELengthOf _ -> ());
+  ()
+
+(** Every condition form is walked so no sub-expression carrying a
+    FUNCTION call is skipped: CondCompare checks both arithmetic
+    sides; CondContainsOp/CondIn check their operand; CondNot/CondAnd/
+    CondOr check every nested condition (both sides of AND/OR);
+    CondIdentifier/CondQualified/CondContains/CondTrue/CondFalse carry
+    no operands (identifier names and Boolean literals only). *)
+let rec check_cond_functions ctx tbl spans (node : condition node) =
+  (match node.node with
+  | CondCompare (left, _, right) ->
+      check_arith_functions ctx tbl spans left;
+      check_arith_functions ctx tbl spans right
+  | CondContainsOp (_, op) | CondIn (op, _) ->
+      check_operand_functions ctx tbl spans node.loc op
+  | CondNot inner -> check_cond_functions ctx tbl spans inner
+  | CondAnd (left, right) | CondOr (left, right) ->
+      check_cond_functions ctx tbl spans left;
+      check_cond_functions ctx tbl spans right
+  | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse
+    ->
+      ());
+  ()
+
+(** Every statement constructor of [Cabol_common.Ast.statement] is
+    matched explicitly — no wildcard arm — and the match carries
+    [[@warning "@8@9"]] so a new constructor (warning 8) or a new
+    record field (warning 9; every record pattern names all its
+    fields) is a compile-time error. Operand/condition carriers are
+    walked: Move/MoveDisclosure (source node and destination),
+    Add/Subtract (source node, destination, ON/NOT ON SIZE ERROR),
+    Compute (expression, ON/NOT ON SIZE ERROR), If (condition,
+    branches), Evaluate (WHEN values/conditions/ranges, WHEN OTHER),
+    EvaluateMatching (CONSTR arms, WHEN OTHER), Perform (bounds,
+    conditions, inline bodies of every variant), Set (index value),
+    Search (WHEN conditions/bodies, single WHEN, AT END — the only
+    AT END form in the AST), Call (USING params), Goback/Display
+    (value), String (sources, delimiters)/Unstring (source,
+    delimiters), InspectReplacing (search, replacement),
+    ValidateSignatureThreshold (threshold operand), Assert
+    (datum/continuing operands, nested AssertWithReason). The rest
+    carry identifiers, literals and tags only and are enumerated as
+    no-ops: MoveCorresponding, InspectStmt, RejectStmt,
+    RejectTransactionStmt, AcceptStmt, ExitCircuitStmt,
+    ExitPerformStmt, ContinueStmt, SetCondition, ValidateSignature,
+    ValidateTimeAfter, ValidateTimeBefore, ValidateRangeEndAfter,
+    and the identifier-only Assert arms. The AST has no
+    ON/NOT ON OVERFLOW, ON EXCEPTION, INVALID KEY or NOT AT END
+    statement forms, so there is nothing to walk for those. *)
+let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
+  let loc = stmt.loc in
+  let op_at l o = check_operand_functions ctx tbl spans l o in
+  let op o = op_at loc o in
+  let arith a = check_arith_functions ctx tbl spans a in
+  let cond c = check_cond_functions ctx tbl spans c in
+  let stmts ss = List.iter (check_stmt_functions ctx tbl spans) ss in
+  let value_or_condition = function
+    | ValueCond o -> op o
+    | Condition c -> check_cond_functions ctx tbl spans c
+    | RangeCond (low, high) ->
+        op low;
+        op high
+  in
+  (match stmt.node with
+  | MoveStmt (src, dest) ->
+      op_at src.loc src.node;
+      op dest
+  | MoveDisclosureStmt (src, dest) ->
+      op_at src.loc src.node;
+      op dest
+  | AddStmt { source; dest; disclosure = _; on_size_error; not_on_size_error }
+  | SubtractStmt { source; dest; disclosure = _; on_size_error; not_on_size_error }
+    ->
+      op_at source.loc source.node;
+      op dest;
+      (match on_size_error with Some ss -> stmts ss | None -> ());
+      (match not_on_size_error with Some ss -> stmts ss | None -> ())
+  | ComputeStmt { dest = _; extra_dests = _; expr; on_size_error; not_on_size_error }
+    ->
+      arith expr;
+      (match on_size_error with Some ss -> stmts ss | None -> ());
+      (match not_on_size_error with Some ss -> stmts ss | None -> ())
+  | IfStmt { condition; then_stmts; else_stmts; _ } ->
+      cond condition;
+      stmts then_stmts;
+      (match else_stmts with Some ss -> stmts ss | None -> ())
+  | EvaluateStmt { expr = _; when_clauses; when_other } ->
+      List.iter
+        (fun (vc, ss) ->
+          value_or_condition vc.node;
+          stmts ss)
+        when_clauses;
+      (match when_other with Some ss -> stmts ss | None -> ())
+  | EvaluateMatchingStmt { scrutinee = _; arms; when_other } ->
+      List.iter (fun arm -> stmts arm.arm_stmts) arms;
+      (match when_other with Some ss -> stmts ss | None -> ())
+  | PerformStmt perf -> (
+      (match perf with
+      | PerformParagraph _ -> ()
+      | PerformThru { from_para = _; to_para = _ } -> ()
+      | PerformVarying { varying = _; from; by; until; body } ->
+          op_at from.loc from.node;
+          op_at by.loc by.node;
+          cond until;
+          stmts body
+      | PerformUntil { until; body } ->
+          cond until;
+          stmts body
+      | PerformVaryingMap { key_var = _; value_var = _; map_name = _; body } ->
+          stmts body)
+      [@warning "@8@9"])
+  | SetStmt set -> (
+      (match set with
+      | SetIndex (_, value) -> op value
+      | SetCondition _ -> ())
+      [@warning "@8@9"])
+  | SearchStmt search -> (
+      (match search with
+      | SearchBasic { table_name = _; varying = _; at_end; when_clauses } ->
+          List.iter
+            (fun (c, ss) ->
+              cond c;
+              stmts ss)
+            when_clauses;
+          stmts at_end
+      | SearchAll { table_name = _; at_end; when_clause = c, ss } ->
+          cond c;
+          stmts ss;
+          stmts at_end)
+      [@warning "@8@9"])
+  | CallStmt { call_target = _; using_params; returning = _ } ->
+      List.iter op using_params
+  | GobackStmt (Some value) -> op value
+  | GobackStmt None -> ()
+  | DisplayStmt value -> op value
+  | StringStmt { sources; target = _; string_pointer = _ } ->
+      List.iter
+        (fun (src, delim) ->
+          op src;
+          match delim with
+          | Some (DelimitedBy d) -> op d
+          | _ -> ())
+        sources
+  | UnstringStmt { source; delimiters; targets = _; unstring_pointer = _; tallying = _ }
+    ->
+      op source;
+      List.iter op delimiters
+  | InspectStmt { target = _; tallying = _; for_what = _ } -> ()
+  | InspectReplacingStmt { target = _; replacing = _; search; replacement } ->
+      op search;
+      op replacement
+  | ValidateStmt validate -> (
+      (match validate with
+      | ValidateSignature _ -> ()
+      | ValidateSignatureThreshold
+          { threshold_signers = _; threshold_present_flags = _; threshold_at_least }
+        ->
+          op threshold_at_least
+      | ValidateTimeAfter _ -> ()
+      | ValidateTimeBefore _ -> ()
+      | ValidateRangeEndAfter _ -> ())
+      [@warning "@8@9"])
+  | AssertStmt assert_ -> (
+      (match assert_ with
+      | AssertWithReason (inner, _) ->
+          check_stmt_functions ctx tbl spans { stmt with node = AssertStmt inner }
+      | AssertOutputHasValue _ -> ()
+      | AssertOutputAtScriptHash _ -> ()
+      | AssertOutputDatumConstr (_, _, operands) -> List.iter op operands
+      | AssertOutputHasDatum _ -> ()
+      | AssertOutputDatumFrom (_, _, replacements) ->
+          List.iter (fun r -> op r.replace_value) replacements
+      | AssertOutputMatches _ -> ()
+      | AssertMintedValue _ -> ()
+      | AssertTxInputAtScriptHash _ -> ()
+      | AssertContinuingOutput (_, _, clauses) ->
+          List.iter
+            ((function
+              | ContinuingCount count -> op count
+              | ContinuingDatumConstr (_, operands) -> List.iter op operands
+              | ContinuingDatumFrom (_, replacements) ->
+                  List.iter (fun r -> op r.replace_value) replacements
+              | ContinuingValue (left, middle, right) ->
+                  op left;
+                  op middle;
+                  op right)
+            [@warning "@8@9"])
+            clauses)
+      [@warning "@8@9"])
+  | MoveCorresponding _ -> ()
+  | RejectStmt _ -> ()
+  | RejectTransactionStmt { reject_reason = _; reject_code = _ } -> ()
+  | AcceptStmt -> ()
+  | ExitCircuitStmt -> ()
+  | ExitPerformStmt -> ()
+  | ContinueStmt -> ()
+  ) [@warning "@8@9"]
+
+(** Check builtin FUNCTION arity/kinds. Midnight programs skip this:
+    midnight_ir owns the Midnight intrinsics (MIDNIGHT-INTRINSIC-002). *)
+let check_function_builtins ctx tbl program =
+  if program.environment.node.compiler_target = MidnightZkirV1 then ()
+  else begin
+    let spans = program.function_call_spans in
+    let rec walk_entry (entry : data_entry node) =
+      (match entry.node with
+      | DataDescription desc -> (
+          match desc.value with
+          | Some value -> check_operand_functions ctx tbl spans entry.loc value
+          | None -> ())
+      | ConditionName _ -> ());
+      match entry.node with
+      | DataDescription desc -> List.iter walk_entry desc.subordinates
+      | ConditionName _ -> ()
+    in
+    let data = program.data.node in
+    List.iter walk_entry data.working_storage;
+    List.iter walk_entry data.ledger_storage;
+    List.iter walk_entry data.witness_storage;
+    List.iter
+      (fun (_name, _loc, entries) -> List.iter walk_entry entries)
+      data.linkage_records;
+    List.iter
+      (fun para ->
+        List.iter
+          (fun sentence ->
+            List.iter (check_stmt_functions ctx tbl spans) sentence)
+          para.node.sentences)
+      program.procedure.node.paragraphs;
+    List.iter
+      (fun entry ->
+        List.iter
+          (fun sentence ->
+            List.iter (check_stmt_functions ctx tbl spans) sentence)
+          entry.node.entry_sentences)
+      program.procedure.node.entry_points
+  end
+
 (** Type-check an entire program. Returns a list of warnings. *)
 let check_program (program : program) : warning list =
   let ctx = { warnings = ref [] } in
@@ -312,4 +1008,5 @@ let check_program (program : program) : warning list =
       List.iter (check_statement ctx tbl) sentence
     ) entry.node.entry_sentences
   ) program.procedure.node.entry_points;
+  check_function_builtins ctx tbl program;
   List.rev !(ctx.warnings)
