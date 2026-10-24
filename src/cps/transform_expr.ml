@@ -1288,6 +1288,19 @@ and transform_operand ctx = function
                  | Some pic -> String.contains pic 'X'
                             || String.contains pic 'A'
                  | None -> false)
+            | Cabol_common.Ast.OpFunctionCall (fname, _) ->
+                (* A nested call with a definite bytestring result
+                   (SHA-256, APPEND-BYTES, SERIALISE-DATA, ...) lowers
+                   to a raw UPLC bytestring exactly like a string
+                   literal, so it takes BData; any other call result
+                   keeps IData (integers must keep it). *)
+                (match
+                   Cabol_validation.Type_checker.function_result_kind
+                     (Cabol_validation.Type_checker.normalise_function_name
+                        fname)
+                 with
+                | Cabol_validation.Type_checker.RBytes -> true
+                | _ -> false)
             | _ -> false
           in
           let primop =

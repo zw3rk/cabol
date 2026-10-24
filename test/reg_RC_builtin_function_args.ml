@@ -600,6 +600,87 @@ let test_r3_desugar_collision _ =
     second.Type_checker.w_loc.col_start;
   assert_equal ~msg:"desugar text" mod_message second.Type_checker.w_message
 
+(* Finding 3: a definite bytestring result at a Data position lowers
+   with BData (like a literal); a definite integer result keeps IData.
+   Pins: checker silence, CLI compile, and exact pluc evaluation. *)
+let r3_nested_bytes_at_data =
+  review_program
+    "GOBACK RETURNING FUNCTION SERIALISE-DATA(FUNCTION SHA-256(\"x\"))."
+
+let r3_literal_bytes_at_data =
+  review_program "GOBACK RETURNING FUNCTION SERIALISE-DATA(\"x\")."
+
+let r3_nested_int_at_data =
+  review_program
+    "GOBACK RETURNING FUNCTION SERIALISE-DATA(FUNCTION ADD-INTEGER(1, 2))."
+
+let run_eval input =
+  let path = Filename.temp_file "reg-rc-builtin" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc input);
+      let argv =
+        [| cabol_exe; "run"; path; "--"; "(con data (Constr 0 []))" |]
+      in
+      let out_r, w_out = Unix.pipe () in
+      let err_r, w_err = Unix.pipe () in
+      let pid = Unix.create_process cabol_exe argv Unix.stdin w_out w_err in
+      Unix.close w_out;
+      Unix.close w_err;
+      let drain fd =
+        let chan = Unix.in_channel_of_descr fd in
+        let buf = Buffer.create 256 in
+        (try
+           while true do
+             Buffer.add_char buf (input_char chan)
+           done
+         with End_of_file -> ());
+        Buffer.contents buf
+      in
+      let out = drain out_r in
+      let err = drain err_r in
+      Unix.close out_r;
+      Unix.close err_r;
+      let status = status_code (snd (Unix.waitpid [] pid)) in
+      (status, out, err))
+
+let test_r3_nested_bytes_at_data _ =
+  assert_no_type_issues ~explain:"nested-bytes-at-data" r3_nested_bytes_at_data;
+  let status, _, err = run_cli [ "compile"; "-O"; "1" ] r3_nested_bytes_at_data in
+  assert_equal ~msg:("nested bytes at Data must compile: " ^ err) 0 status;
+  let status, out, err = run_eval r3_nested_bytes_at_data in
+  assert_equal
+    ~msg:("nested bytes at Data must evaluate (serialised B bytes): " ^ err)
+    0 status;
+  assert_equal ~msg:"exact serialised bytes"
+    "(program 1.1.0 (con bytestring \
+     #58202d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881))"
+    (String.trim out)
+
+let test_r3_literal_bytes_control _ =
+  assert_no_type_issues ~explain:"literal-bytes-at-data" r3_literal_bytes_at_data;
+  let status, _, err = run_cli [ "compile"; "-O"; "1" ] r3_literal_bytes_at_data in
+  assert_equal ~msg:("literal bytes at Data must compile: " ^ err) 0 status;
+  let status, out, err = run_eval r3_literal_bytes_at_data in
+  assert_equal ~msg:("literal bytes at Data must evaluate: " ^ err) 0 status;
+  assert_equal ~msg:"exact serialised bytes"
+    "(program 1.1.0 (con bytestring #4178))"
+    (String.trim out)
+
+let test_r3_nested_int_control _ =
+  assert_no_type_issues ~explain:"nested-int-at-data" r3_nested_int_at_data;
+  let status, _, err = run_cli [ "compile"; "-O"; "1" ] r3_nested_int_at_data in
+  assert_equal ~msg:("nested integer at Data must compile: " ^ err) 0 status;
+  let status, out, err = run_eval r3_nested_int_at_data in
+  assert_equal ~msg:("nested integer at Data must evaluate: " ^ err) 0 status;
+  assert_equal ~msg:"exact serialised bytes"
+    "(program 1.1.0 (con bytestring #03))"
+    (String.trim out)
+
 let () =
   run_test_tt_main
     (TestList
@@ -635,4 +716,7 @@ let () =
          "r3-duplicate-args" >:: test_r3_duplicate_args;
          "r3-duplicate-args-line" >:: test_r3_duplicate_args_line;
          "r3-duplicate-stmts" >:: test_r3_duplicate_stmts;
-         "r3-desugar-collision" >:: test_r3_desugar_collision ])
+         "r3-desugar-collision" >:: test_r3_desugar_collision;
+         "r3-nested-bytes-at-data" >:: test_r3_nested_bytes_at_data;
+         "r3-literal-bytes-control" >:: test_r3_literal_bytes_control;
+         "r3-nested-int-control" >:: test_r3_nested_int_control ])
