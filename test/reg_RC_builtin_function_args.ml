@@ -408,7 +408,7 @@ let test_r2_or_unmapped _ =
 
 let test_r2_and_arity _ =
   assert_first_type ~code:"TYPE007" ~line:18 ~col:21
-    ~message:"FUNCTION SHA-256 expects 1 argument(s), but found 2"
+    ~message:"FUNCTION SHA-256 expects 1 argument, but found 2"
     r2_and_arity
 
 (* Finding 4: nested calls are checked recursively and their definite
@@ -506,8 +506,21 @@ let test_r3_compute_not_size_kind _ =
 
 let test_r3_compute_not_size_arity _ =
   assert_first_type ~code:"TYPE007" ~line:20 ~col:13
-    ~message:"FUNCTION SHA-256 expects 1 argument(s), but found 2"
+    ~message:"FUNCTION SHA-256 expects 1 argument, but found 2"
     r3_compute_not_size_arity
+
+(* Round 4: the TYPE007 arity message carries the lowering's parameter
+   description where one exists (single place: the builtin table). *)
+let r4_value_asset_arity =
+  review_program
+    "GOBACK RETURNING FUNCTION VALUE-OF-OUTPUT-ASSET(0, \"\")."
+
+let test_r4_value_asset_arity _ =
+  assert_first_type ~code:"TYPE007" ~line:18 ~col:25
+    ~message:
+      "FUNCTION VALUE-OF-OUTPUT-ASSET expects 3 arguments \
+       (integer-literal, policy, name), but found 2"
+    r4_value_asset_arity
 
 (* Finding 2: identical calls report their own spans (physical
    identity, not structural equality). *)
@@ -713,6 +726,7 @@ let () =
          "cli-compile-bls-bytes" >:: test_cli_compile_bls_bytes;
          "r3-compute-not-size-kind" >:: test_r3_compute_not_size_kind;
          "r3-compute-not-size-arity" >:: test_r3_compute_not_size_arity;
+         "r4-value-asset-arity" >:: test_r4_value_asset_arity;
          "r3-duplicate-args" >:: test_r3_duplicate_args;
          "r3-duplicate-args-line" >:: test_r3_duplicate_args_line;
          "r3-duplicate-stmts" >:: test_r3_duplicate_stmts;
