@@ -26,18 +26,27 @@ let bind_primop op args result_var body =
   Cps_ast.TLetCont (k, [result_var], body, Cps_ast.TPrimApp (op, args, k))
 
 (** Wrap a scalar term as a Plutus [Data] value via the appropriate
-    constructor (integer → [iData], otherwise → [bData] over the empty
-    bytestring placeholder). Returns a CPS chain that binds the result
-    to [result_var] before running [body]. *)
+    constructor (bytestring scalar → [bData], otherwise → [iData]).
+    Returns a CPS chain that binds the result to [result_var] before
+    running [body]. The wrapper must match the scalar kind: wrapping
+    a PIC X OCCURS array's empty initial element with [iData] faults
+    the first typed use ([iData (con bytestring #)], CU-145). *)
 let wrap_as_data scalar_term result_var body =
-  bind_primop Cps_ast.PIData [scalar_term] result_var body
+  let primop =
+    match scalar_term with
+    | Cps_ast.TValue (Cps_ast.VByteString _) -> Cps_ast.PBData
+    | _ -> Cps_ast.PIData
+  in
+  bind_primop primop [scalar_term] result_var body
 
 (** Build a Plutus [Data] list of [n] copies of [init_term] (wrapped as
-    [Data] via [PIData]). Returns a CPS chain whose value is the
-    constructed list — usable directly as the RHS of a [TLet]. Used
-    for WORKING-STORAGE entries with [OCCURS n TIMES]: array reads via
-    [PHeadList] / [PTailList] expect a [List Data], so a scalar VALUE
-    ZERO must be lifted into a homogenous list of [n] [I 0] elements. *)
+    [Data] via [wrap_as_data], so bytestring scalars become [B] and
+    integer scalars become [I] elements). Returns a CPS chain whose
+    value is the constructed list — usable directly as the RHS of a
+    [TLet]. Used for WORKING-STORAGE entries with [OCCURS n TIMES]:
+    array reads via [PHeadList] / [PTailList] expect a [List Data],
+    so a scalar VALUE ZERO must be lifted into a homogenous list of
+    [n] [I 0] elements (and a string VALUE into [n] [B] elements). *)
 let build_data_list_init n init_term =
   let nil_var = Transform_utils.fresh_var "wsl_nil" in
   let elem_data = Transform_utils.fresh_var "wsl_elem" in

@@ -1922,6 +1922,41 @@ builtin the catalogue carries (record the real gap instead — CBL-26);
 expect a variable-length byte PIC or a substring-search (contains)
 intrinsic (neither exists — record per CBL-26).
 
+Note (2026-10-24, DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS, no new CBL
+number; rule broadened 2026-10-24 for the round-1 review, missing-PIC
+fallback and fused-lowering inventory 2026-10-25 for the round-2
+review): an `OCCURS` array element (flat or qualified) at a typed
+`FUNCTION` position unwraps exactly like the other typed reads of
+that element kind — every array is a `List Data`, so the element is
+`unBData`-unwrapped for `PIC X/A` and `unIData`-unwrapped otherwise,
+including a missing `PIC` (`USAGE INTEGER` arrays, PIC-less `LINKAGE`
+`USAGE DATA` arrays), which takes the integer fallback
+(`src/cps/transform_expr.ml`: one shared `array_elem_unwrap_primop`
+decides for both `prepare_native_args` for the native-primop
+builtins and `unwrap_array_arg_by_pic` for the `CONSTR-DATA` tag,
+the `COUNT-SIGNATURES-IN` present flags, and the
+`COUNT-TX-*-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` minimums). The
+unwrap is selected by the element's `PIC`, not by the position: a
+kind-mismatched program still faults. Positions that take `Data`
+(`SERIALISE-DATA`, `EQUALS-DATA`, …, and the `VALUE-OF-*`
+policy/name keys — including the fused `MOVE FUNCTION`/`IF-REJECT`
+guard lowering (`src/cps/transform.ml:1578`) — whose lifts pass
+`OCCURS` elements through raw) keep the raw element. A `PIC X` `OCCURS` array initializes
+each element with `bData`, not `iData`
+(`src/cps/transform_perf.ml`: `wrap_as_data`). A nested `FUNCTION`
+result is passed to the outer builtin as-is — a call result is
+neither a `LINKAGE` read nor an array element, so no second
+automatic unwrap fires: `EQUALS-BYTES(FUNCTION
+UN-B-DATA(WS-ARR(2)), "AB")` succeeds. Recorded exceptions: a
+`LINKAGE` scalar at the `CONSTR-DATA` tag position is still passed
+raw (faults at run time); the `VALUE-OF-*` index is a syntactic
+integer literal and cannot take an array element; unknown
+`FUNCTION` names keep the raw operands and fail loudly downstream.
+DO: pass `WS-SIGNATORY(i)` to `EQUALS-BYTES` directly. DON'T:
+pre-unwrap an element by hand — it is redundant (no second unwrap
+fires on a call result), and a kind-mismatched manual unwrap
+faults.
+
 ---
 
 cost research, strictness equalization (ruling 1 of 2026-10-13), lane family/eq-cabol (2026-10-14), author Claude Sonnet 5.5, reviewed ACCEPT by gpt-6.1-sol (`lode/critical-review/cost-autoresearch/eq-cabol/REVIEW.md`), merged; CBL-48 as proposed. Application-time correction: the proposal said "a declared TAG group of the script info"; the entry states the decoder's scope as the reviewer measured it (named immediate children only; the exclusions are listed). The DO and DON'T were run on the locked vesting fixture with the merged compiler and the guard (`scripts/cost/guard.py matrix --case locked-fc01-cabol`).

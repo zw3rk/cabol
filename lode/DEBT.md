@@ -1553,3 +1553,127 @@ gate r25 (staging merge 10b516049, which changes no spawn code); 5/5
 direct reruns pass. Fix direction: let the helper signal readiness (pid
 written) before the root exits, or raise the wall limit and assert the
 timeout separately.
+
+## CABOL data-array builtin-args lane (2026-10-24)
+
+### DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS: OCCURS array elements at typed builtin FUNCTION positions fault
+
+**CLOSED 2026-10-24 on lane family/cbl-data-array-unwrap-20261024
+(fix commit 7a21d60b8, regressions bd2114845).** A WORKING-STORAGE
+OCCURS array element is stored as Plutus Data, but
+`prepare_native_args` (`src/cps/transform_expr.ml`) unwrapped only
+scalar/qualified LINKAGE operands, so an array element at a typed
+builtin position reached the primop as raw Data (pluc exit 6). Array
+elements now unwrap exactly like the existing typed reads (always
+Data; `unBData` for PIC X/A, `unIData` otherwise — including a
+missing PIC, which takes the integer fallback); Data positions
+(`lift_data_arg`) keep the raw element. Same encoding defect on the
+storage side: `wrap_as_data` (`src/cps/transform_perf.ml`) wrapped
+every OCCURS initial element with `iData`, so a PIC X array
+(CU-145's `VALUE SPACES`) faulted at init; it now wraps by scalar
+kind. Compiler survey (768 programs pre/post at `-O 1`): 4 changed
+outputs, all authorized — CU-145 (`:455` EQUALS-BYTES plus the
+SIGNATORY init), CU-229 (`:945`/`:960` CONS-BYTES, `:800`/`:803`/
+`:806`/`:809` SLICE-BYTES over WS-R-NEIGHBORS — four further sites
+of the same class the review had missed — plus PIC X inits), CU-230
+(`:301`/`:322`/`:374` G2-UNCOMPRESS, `:370`/`:376` G2-SCALARMUL),
+CU-138 (four PIC X `VALUE SPACES` inits only, no new unwraps).
+Value evidence in `test/reg_CBL_data_array_builtin_args.ml` (9
+pluc-evaluated cases) and the lane scratchpad probes. Register note
+under CBL-47; no new CBL number taken.
+
+**Round-1 review (REVISE,
+`lode/critical-review/cbl-data-array-unwrap/REVIEW.md`) found the
+closure too broad: the `CONSTR-DATA` tag, the
+`COUNT-SIGNATURES-IN` present flags, the
+`COUNT-TX-*-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` minimums, and the
+`VALUE-OF-*` policy/name keys still took raw array Data (pluc exit 6
+while scalars exit 0). Fixed in `3a6ac7554` (new helper
+`unwrap_array_arg_by_pic`, `src/cps/transform_expr.ml:1383` — the
+same PIC rule as `prepare_native_args`, wired into the
+`CONSTR-DATA` tag and `unwrap_integer_arg_if_linkage`; the
+`VALUE-OF-*` local lifts pass `OCCURS` elements through raw, as
+`Data` positions must): regressions in `463a4d878` (14/14
+pluc-evaluated cases; `check_reject` pinned to the script's own
+error term). Compiler survey (768 programs, base `275b67a27` vs new
+HEAD, `-O 1` and default level for changed programs): the same 4
+programs change as round 1 (CU-138 four `iData`→`bData` init wraps
+only; CU-145/229/230 byte-identical to the round-1 post outputs —
+the round-2 arms have no corpus exercisers), zero compile-status
+flips (one base-only 300 s timeout on CU-132 reruns clean on both
+sides and byte-identical: host-load flake). Value evidence for the
+round-2 arms is probe-level (each base exit 6 type mismatch →
+correct value after, at `-O 1` and default): `CONSTR-DATA` tag,
+`COUNT-SIGNATURES-IN` flag (flat and qualified),
+`LOVELACE-AT-LEAST` minimum (count 1), `VALUE-OF-MINT-ASSET`
+policy/name (quantity 7). Recorded exception: a `LINKAGE` scalar at
+the `CONSTR-DATA` tag position still passes raw (faults) — same
+seam, non-array operand, out of the array lane (see REMAINDER).
+Register note broadened to the implementation; no new CBL number.**
+
+**Round-2 review (REVISE,
+`lode/critical-review/cbl-data-array-unwrap/REVIEW-R2.md`) found one
+blocking drift: the round-2 helper treated a missing PIC as "raw"
+while `prepare_native_args` applies the integer fallback, so
+`USAGE INTEGER` arrays and PIC-less LINKAGE Data arrays still
+faulted at the `CONSTR-DATA` tag, the `COUNT-SIGNATURES-IN` flags,
+and the `LOVELACE-AT-LEAST` minimums (pluc exit 6 "Type mismatch:
+Expected integer constant", `-O 1` and default) while `EQ-INTEGER`
+accepted them; plus a nonblocking reject-pin gap (`check_reject`
+accepted other builtin faults such as divide-by-zero). Fixed in
+`9539384ae` (one shared `array_elem_unwrap_primop`,
+`src/cps/transform_expr.ml`, called by both `prepare_native_args`
+and `unwrap_array_arg_by_pic`, so the decisions cannot drift apart);
+reject legs pinned to the script's own error term in `98dd2fb96`
+(all prior assertions kept). Regressions in `98dd2fb96` (21/21
+pluc-evaluated cases: the 14 round-2 cases plus USAGE INTEGER at
+tag/flag/native/minimum, PIC-less LINKAGE Data at tag/flag, and the
+fused `MOVE FUNCTION`/`IF-REJECT` mint guard of
+`src/cps/transform.ml:1578`, whose `VALUE-OF-*` keys travel through
+the existing Data lift unchanged). Compiler survey (768 programs,
+base `275b67a27` vs new HEAD, `-O 1` and default level for changed
+programs): the same 4 programs change as rounds 1-2 (CU-138 four
+`iData`→`bData` init wraps only; CU-145/229/230 byte-identical to
+the round-2 post outputs at both levels — the newly fixed arms have
+no corpus exercisers), zero compile-status flips (the CU-132
+base-only 300 s timeout reruns clean and byte-identical: host-load
+flake). Value evidence for the newly fixed arms is probe-level
+(each base and round-2 exit 6 type mismatch → correct value after,
+at `-O 1` and default). The recorded `LINKAGE`-scalar-at-tag
+exception is unchanged (non-array operand, out of the lane).**
+
+### DEBT-CBL-DATA-ARRAY-REMAINDER: array Data-kind handling outside the builtin seam (open)
+
+Four verified gaps in the same theme but different seams — all fail
+closed at runtime (pluc exit 6), all out of the builtin-args lane
+(the survey gate limits output changes to builtin-position and
+initializer programs):
+- WS OCCURS-group subordinate reads/writes assume a list, but the
+  subordinate is scalar-bound (`build_var_init_list`,
+  `src/cps/transform_perf.ml`; flat read path via
+  `transform_identifier`, `src/cps/transform_expr.ml`). The emitted
+  read walks `headList`/`tailList` over `(con integer 0)` /
+  `(con bytestring #)` → "Expected list constant". Blocks every
+  CU-229 WS-table path (`:692`/`:696` writes, `:857`/`:861` and later
+  reads, `:945`/`:960` CONS sites). Fix direction: represent WS
+  group subordinates as lists (or route them through the OCCURS-group
+  path); re-pin CU-229.
+- MOVE from a PIC X array element unwraps with `unIData`
+  (`src_unwrap_primop` falls through to `_ -> PUnIData`,
+  `src/cps/transform.ml`): `MOVE WS-A(1) TO WS-X` faults
+  `unIData((B ...))`. Fix direction: dispatch on the source PIC like
+  the condition lowering does.
+- MOVE of a bytestring scalar into an array element wraps with
+  `iData` (`ListUpdate`, `src/cps/transform_utils.ml`,
+  integer-only): `MOVE WS-X TO WS-A(1)` faults "Expected integer
+  constant". Fix direction: wrap by destination PIC (`bData` for
+  X/A).
+- A `LINKAGE` scalar at the `CONSTR-DATA` tag position passes raw
+  (`src/cps/transform_expr.ml` `CONSTR-DATA` arm: only array
+  operands route through `unwrap_array_arg_by_pic`, `LINKAGE`
+  scalars keep the pre-existing raw path): `CONSTR-DATA(LK-TAG,
+  ...)` with tag 3 faults "Expected integer constant" before and
+  after the array-lane fix, while the WS scalar works. Same seam as
+  this lane's rule but a non-array operand — the register records
+  it as the stated exception. Fix direction: route the tag through
+  the `LINKAGE` arm of `unwrap_integer_arg_if_linkage` as well.
