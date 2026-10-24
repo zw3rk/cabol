@@ -1260,6 +1260,411 @@ let test_r5_alias_z_100 _ =
   assert_same_value ~label:"r5 alias Z 100" before after;
   ignore (assert_o3_same_value ~label:"r5 alias Z 100" before)
 
+(** Round-6 fixpoint-combinator loop levels (controller ruling
+    2026-10-24): a validated [Z (lam self ...)] step body charges 32
+    per site evaluation, nesting multiplies. Positive probes factor
+    (factor binder present, direct-pass fee falls, value kept; paired
+    full-O3 fee does not rise). Refusal probes keep the round-5
+    treatment (no factor binder, fee unchanged, value kept). *)
+
+(** The direct pass factored (a strict fee fall proves a winner was
+    substituted: without a winner the pass returns the term
+    unchanged). *)
+let assert_fee_falls ~label before after =
+  let fee_before = fee_of_term ~label:(label ^ " before") before in
+  let fee_after = fee_of_term ~label:(label ^ " after") after in
+  assert_bool
+    (Printf.sprintf "%s: fee did not fall: before=%.4f after=%.4f" label
+       fee_before fee_after)
+    (fee_after < fee_before)
+
+(** Closed duplicate for the round-6 linear probes. *)
+let r6_dup_closed = add_int (big_spine (int 40) 7) (big_spine (int 7) 7)
+
+(** Round-6 linear step: [self] called once per path (saturated, one
+    parameter), the closed duplicate twice (once per branch). *)
+let r6_linear_step u =
+  let self = varn "r6self" (u + 5) in
+  let n = varn "r6n" (u + 6) in
+  lamn "r6self" (u + 5)
+    (lamn "r6n" (u + 6)
+       (U.Force
+          (ite3
+             (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+             r6_dup_closed
+             (add_int r6_dup_closed (app self (sub_int n (int 1)))))))
+
+(** Let-bound Z driving the linear step (the [share_z_combinator]
+    output shape): [[(lam Z BODY) ZDEF]]. *)
+let r6_letbound u iter =
+  let step = r6_linear_step u in
+  let body = app (app (varn "r6Z" (u + 20)) step) (int iter) in
+  app (lamn "r6Z" (u + 20) body) (z_combinator (u + 30))
+
+let test_r6_letbound_z_32 _ =
+  let before = r6_letbound 900 32 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 letbound Z 32" before after;
+  assert_bool "r6 letbound Z 32 factored" (has_factor after);
+  assert_fee_falls ~label:"r6 letbound Z 32" before after;
+  assert_o3_fee_no_rise ~label:"r6 letbound Z 32" before
+
+let test_r6_letbound_z_100 _ =
+  let before = r6_letbound 900 100 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 letbound Z 100" before after;
+  ignore (assert_o3_same_value ~label:"r6 letbound Z 100" before)
+
+(** Closed duplicate for the round-6 nested probe: must stay
+    profitable at 32 x 32 per occurrence. *)
+let rec r6_bigtree t d =
+  if d = 0 then big_spine t 7
+  else add_int (r6_bigtree t (d - 1)) (r6_bigtree t (d - 1))
+
+let r6_dup_big = add_int (r6_bigtree (int 40) 4) (r6_bigtree (int 7) 4)
+
+(** Round-6 nested two levels: the outer step is linear and hosts one
+    inner Z site (with its initial argument) on its recursive path;
+    the big duplicate sits twice in the inner body. *)
+let r6_nested u outer =
+  let self2 = varn "r6self2" (u + 5) in
+  let m = varn "r6m" (u + 6) in
+  let inner_step =
+    lamn "r6self2" (u + 5)
+      (lamn "r6m" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) m) (int 0))
+               r6_dup_big
+               (add_int r6_dup_big (app self2 (sub_int m (int 1)))))))
+  in
+  let self1 = varn "r6self1" (u + 7) in
+  let n = varn "r6n" (u + 8) in
+  let inner_site arg =
+    app
+      (lamn "r6Z2" (u + 20)
+         (app (app (varn "r6Z2" (u + 20)) inner_step) arg))
+      (z_combinator (u + 40))
+  in
+  let outer_step =
+    lamn "r6self1" (u + 7)
+      (lamn "r6n" (u + 8)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               (int 0)
+               (add_int (inner_site n) (app self1 (sub_int n (int 1)))))))
+  in
+  let body = app (app (varn "r6Z1" (u + 60)) outer_step) (int outer) in
+  app (lamn "r6Z1" (u + 60) body) (z_combinator (u + 70))
+
+let test_r6_nested_z_32 _ =
+  let before = r6_nested 905 32 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 nested Z 32" before after;
+  assert_bool "r6 nested Z 32 factored" (has_factor after);
+  assert_fee_falls ~label:"r6 nested Z 32" before after;
+  assert_o3_fee_no_rise ~label:"r6 nested Z 32" before
+
+let test_r6_nested_z_100 _ =
+  let before = r6_nested 905 100 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 nested Z 100" before after;
+  ignore (assert_o3_same_value ~label:"r6 nested Z 100" before)
+
+(** Round-6 nesting composition: the [r6_dup_closed]-sized duplicate
+    that factors at one level (see [test_r6_letbound_z_32]) refuses at
+    two nested levels — the charge multiplies (32 x 32), it is not a
+    flat 32. *)
+let r6_nested_medium u outer =
+  let self2 = varn "r6mself2" (u + 5) in
+  let m = varn "r6mm" (u + 6) in
+  let inner_step =
+    lamn "r6mself2" (u + 5)
+      (lamn "r6mm" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) m) (int 0))
+               r6_dup_closed
+               (add_int r6_dup_closed (app self2 (sub_int m (int 1)))))))
+  in
+  let self1 = varn "r6mself1" (u + 7) in
+  let n = varn "r6mn" (u + 8) in
+  let inner_site arg =
+    app
+      (lamn "r6mZ2" (u + 20)
+         (app (app (varn "r6mZ2" (u + 20)) inner_step) arg))
+      (z_combinator (u + 40))
+  in
+  let outer_step =
+    lamn "r6mself1" (u + 7)
+      (lamn "r6mn" (u + 8)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               (int 0)
+               (add_int (inner_site n) (app self1 (sub_int n (int 1)))))))
+  in
+  let body = app (app (varn "r6mZ1" (u + 60)) outer_step) (int outer) in
+  app (lamn "r6mZ1" (u + 60) body) (z_combinator (u + 70))
+
+let test_r6_nested_medium_refused _ =
+  let before = r6_nested_medium 908 32 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 nested medium refused" before after;
+  assert_bool "r6 nested medium refused: no factor" (not (has_factor after));
+  assert_fee_no_rise ~label:"r6 nested medium refused" before after;
+  assert_o3_fee_no_rise ~label:"r6 nested medium refused" before
+
+(** Round-6 tree-recursive step: [self] twice on one path is not
+    bounded by 32 per level: refused, fee unchanged. Kept tiny so the
+    reference value terminates (100 is out of budget: exponential). *)
+let r6_tree u =
+  let self = varn "r6tself" (u + 5) in
+  let n = varn "r6tn" (u + 6) in
+  let step =
+    lamn "r6tself" (u + 5)
+      (lamn "r6tn" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               (int 1)
+               (add_int
+                  (app self (sub_int n (int 1)))
+                  (app self (sub_int n (int 1)))))))
+  in
+  let body = app (app (varn "r6tZ" (u + 20)) step) (int 6) in
+  app (lamn "r6tZ" (u + 20) body) (z_combinator (u + 30))
+
+let test_r6_tree_refused _ =
+  let before = r6_tree 910 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 tree refused" before after;
+  assert_bool "r6 tree refused: no factor" (not (has_factor after));
+  assert_fee_no_rise ~label:"r6 tree refused" before after;
+  assert_o3_fee_no_rise ~label:"r6 tree refused" before
+
+(** Round-6 self-as-argument: [self] passed to an ignoring function
+    escapes the loop: refused. *)
+let r6_escape_arg u =
+  let self = varn "r6eself" (u + 5) in
+  let acc = varn "r6eacc" (u + 6) in
+  let k = lamn "r6k" (u + 7) acc in
+  let step =
+    lamn "r6eself" (u + 5) (lamn "r6eacc" (u + 6) (app k self))
+  in
+  let body = app (app (varn "r6eZ" (u + 20)) step) (int 7) in
+  app (lamn "r6eZ" (u + 20) body) (z_combinator (u + 30))
+
+let test_r6_escape_arg_refused _ =
+  let before = r6_escape_arg 915 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 escape arg refused" before after;
+  assert_bool "r6 escape arg refused: no factor" (not (has_factor after));
+  assert_fee_no_rise ~label:"r6 escape arg refused" before after;
+  assert_o3_fee_no_rise ~label:"r6 escape arg refused" before
+
+(** Round-6 self-in-pair: [self] stored in a Church pair escapes the
+    loop: refused. *)
+let r6_escape_pair u =
+  let self = varn "r6pself" (u + 5) in
+  let acc = varn "r6pacc" (u + 6) in
+  let a = varn "r6pa" (u + 7) in
+  let b = varn "r6pb" (u + 8) in
+  let s = varn "r6ps" (u + 9) in
+  let mkpair =
+    lamn "r6pa" (u + 7)
+      (lamn "r6pb" (u + 8)
+         (lamn "r6ps" (u + 9) (app (app s a) b)))
+  in
+  let k = lamn "r6pk" (u + 10) acc in
+  let step =
+    lamn "r6pself" (u + 5)
+      (lamn "r6pacc" (u + 6) (app k (app (app mkpair self) acc)))
+  in
+  let body = app (app (varn "r6pZ" (u + 20)) step) (int 7) in
+  app (lamn "r6pZ" (u + 20) body) (z_combinator (u + 30))
+
+let test_r6_escape_pair_refused _ =
+  let before = r6_escape_pair 920 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 escape pair refused" before after;
+  assert_bool "r6 escape pair refused: no factor" (not (has_factor after));
+  assert_fee_no_rise ~label:"r6 escape pair refused" before after;
+  assert_o3_fee_no_rise ~label:"r6 escape pair refused" before
+
+(** Round-6 self-returned: the bare step value escapes the loop:
+    refused. *)
+let r6_escape_return u =
+  let self = varn "r6rself" (u + 5) in
+  let n = varn "r6rn" (u + 6) in
+  let acc = varn "r6racc" (u + 7) in
+  let step =
+    lamn "r6rself" (u + 5)
+      (lamn "r6rn" (u + 6)
+         (lamn "r6racc" (u + 7)
+            (U.Force
+               (ite3
+                  (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+                  acc self))))
+  in
+  let body =
+    app (app (app (varn "r6rZ" (u + 20)) step) (int 5)) (int 7)
+  in
+  app (lamn "r6rZ" (u + 20) body) (z_combinator (u + 30))
+
+let test_r6_escape_return_refused _ =
+  let before = r6_escape_return 925 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 escape return refused" before after;
+  assert_bool "r6 escape return refused: no factor" (not (has_factor after));
+  assert_fee_no_rise ~label:"r6 escape return refused" before after;
+  assert_o3_fee_no_rise ~label:"r6 escape return refused" before
+
+(** Round-6 Z-itself-escaping: the combinator passed as an argument is
+    not a loop constructor: every site it reaches is refused. *)
+let r6_z_escape u =
+  let self = varn "r6zself" (u + 5) in
+  let n = varn "r6zn" (u + 6) in
+  let step =
+    lamn "r6zself" (u + 5)
+      (lamn "r6zn" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               r6_dup_closed
+               (add_int r6_dup_closed (app self (sub_int n (int 1)))))))
+  in
+  (* [(lam use. [use Z]) (lam usef. [[usef step] 32])]: Z is passed
+     as an argument (and applied by the callee), so it is not a loop
+     constructor; the counter loop still terminates. *)
+  let applied =
+    app
+      (lamn "r6use" (u + 30)
+         (app (varn "r6use" (u + 30)) (varn "r6Z" (u + 20))))
+      (lamn "r6usef" (u + 31) (app (app (varn "r6usef" (u + 31)) step) (int 32)))
+  in
+  app (lamn "r6Z" (u + 20) applied) (z_combinator (u + 40))
+
+let test_r6_z_escape_refused _ =
+  let before = r6_z_escape 930 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 Z escape refused" before after;
+  assert_bool "r6 Z escape refused: no factor" (not (has_factor after));
+  assert_fee_no_rise ~label:"r6 Z escape refused" before after;
+  assert_o3_fee_no_rise ~label:"r6 Z escape refused" before
+
+(** Round-6 captured callback called twice per iteration: the
+    callback body is charged per call (the duplicate sits twice in
+    the callback, called twice: 2 x 2 x 32). *)
+let r6_callback_twice u iter =
+  let cb = lamn "r6cbv" (u + 2) (add_int r6_dup_closed r6_dup_closed) in
+  let self = varn "r6cself" (u + 5) in
+  let n = varn "r6cn" (u + 6) in
+  let step =
+    lamn "r6cself" (u + 5)
+      (lamn "r6cn" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               (int 0)
+               (app (varn "r6cb" (u + 1))
+                  (app (varn "r6cb" (u + 1))
+                     (app self (sub_int n (int 1))))))))
+  in
+  let loop = app (app (varn "r6cZ" (u + 20)) step) (int iter) in
+  let body = app (lamn "r6cb" (u + 1) loop) cb in
+  app (lamn "r6cZ" (u + 20) body) (z_combinator (u + 30))
+
+let test_r6_callback_twice_32 _ =
+  let before = r6_callback_twice 935 32 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 callback twice 32" before after;
+  assert_bool "r6 callback twice 32 factored" (has_factor after);
+  assert_fee_falls ~label:"r6 callback twice 32" before after;
+  assert_o3_fee_no_rise ~label:"r6 callback twice 32" before
+
+let test_r6_callback_twice_100 _ =
+  let before = r6_callback_twice 935 100 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 callback twice 100" before after;
+  ignore (assert_o3_same_value ~label:"r6 callback twice 100" before)
+
+(** Shape-equivalent combinator under different binder names,
+    inline (never a binder-name test): recognized, factors. *)
+let z_alt u =
+  let f = varn "wff" u in
+  let x1 = varn "wxx1" (u + 1) in
+  let v1 = varn "wzv1" (u + 2) in
+  let x2 = varn "wxx2" (u + 3) in
+  let v2 = varn "wzv2" (u + 4) in
+  lamn "wff" u
+    (app
+       (lamn "wxx1" (u + 1) (app f (lamn "wzv1" (u + 2) (app (app x1 x1) v1))))
+       (lamn "wxx2" (u + 3) (app f (lamn "wzv2" (u + 4) (app (app x2 x2) v2)))))
+
+let r6_alt_inline u iter =
+  let self = varn "r6aself" (u + 5) in
+  let n = varn "r6an" (u + 6) in
+  let step =
+    lamn "r6aself" (u + 5)
+      (lamn "r6an" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               r6_dup_closed
+               (add_int r6_dup_closed (app self (sub_int n (int 1)))))))
+  in
+  app (app (z_alt (u + 30)) step) (int iter)
+
+let test_r6_alt_name_32 _ =
+  let before = r6_alt_inline 940 32 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 alt name 32" before after;
+  assert_bool "r6 alt name 32 factored" (has_factor after);
+  assert_fee_falls ~label:"r6 alt name 32" before after;
+  assert_o3_fee_no_rise ~label:"r6 alt name 32" before
+
+let test_r6_alt_name_100 _ =
+  let before = r6_alt_inline 940 100 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 alt name 100" before after;
+  ignore (assert_o3_same_value ~label:"r6 alt name 100" before)
+
+(** A non-fixpoint function named Z (applies its argument twice): not
+    recognized as a loop constructor — the ordinary callee analysis
+    charges its real invocation count (2), and the small duplicate
+    stays profitable there (it would refuse at 32 per level). *)
+let r6_nonfix u =
+  let f = varn "napf" (u + 1) in
+  let a = varn "napa" (u + 2) in
+  let zdef =
+    lamn "Z" u
+      (lamn "napf" (u + 1) (lamn "napa" (u + 2) (app f (app f a))))
+  in
+  let self = varn "napself" (u + 5) in
+  let n = varn "napn" (u + 6) in
+  let dup = add_int (big_spine (int 5) 2) (big_spine (int 6) 2) in
+  let step =
+    lamn "napself" (u + 5)
+      (lamn "napn" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               dup
+               (add_int dup (app self (sub_int n (int 1)))))))
+  in
+  let body = app (app (varn "Z" (u + 50)) step) (int 0) in
+  app (lamn "Z" (u + 50) body) zdef
+
+let test_r6_nonfix_z _ =
+  let before = r6_nonfix 945 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r6 nonfix Z" before after;
+  assert_bool "r6 nonfix Z factored as callee" (has_factor after);
+  assert_fee_falls ~label:"r6 nonfix Z" before after;
+  assert_o3_fee_no_rise ~label:"r6 nonfix Z" before
+
 (** F1b nested driver loops over a callback: the callback body runs
     [n] x [n] times per driver call. *)
 let r5_nested u n body = counter_loop u n (counter_loop (u + 3) n body)
@@ -1550,6 +1955,34 @@ let suite =
          >:: test_r5_callback_factory_32;
          "R5 factory callback at 100 keeps value"
          >:: test_r5_callback_factory_100;
+         "R6 let-bound Z linear step factors, fee falls, value kept"
+         >:: test_r6_letbound_z_32;
+         "R6 let-bound Z at 100 keeps value" >:: test_r6_letbound_z_100;
+         "R6 nested Z 32x32 factors, fee falls, value kept"
+         >:: test_r6_nested_z_32;
+         "R6 nested Z at 100 keeps value" >:: test_r6_nested_z_100;
+         "R6 nested medium dup refuses (charge multiplies)"
+         >:: test_r6_nested_medium_refused;
+         "R6 tree-recursive step refused, fee kept, value kept"
+         >:: test_r6_tree_refused;
+         "R6 self-as-argument escape refused, fee kept, value kept"
+         >:: test_r6_escape_arg_refused;
+         "R6 self-in-pair escape refused, fee kept, value kept"
+         >:: test_r6_escape_pair_refused;
+         "R6 self-returned escape refused, fee kept, value kept"
+         >:: test_r6_escape_return_refused;
+         "R6 Z-itself-escaping refused, fee kept, value kept"
+         >:: test_r6_z_escape_refused;
+         "R6 captured callback twice per iteration bounded, fee falls"
+         >:: test_r6_callback_twice_32;
+         "R6 captured callback twice at 100 keeps value"
+         >:: test_r6_callback_twice_100;
+         "R6 renamed inline combinator recognized, fee falls"
+         >:: test_r6_alt_name_32;
+         "R6 renamed inline combinator at 100 keeps value"
+         >:: test_r6_alt_name_100;
+         "R6 non-fixpoint Z treated as callee, fee falls"
+         >:: test_r6_nonfix_z;
          "R5 poisoned 8-level entry emits no factor" >:: test_r5_poisoned_8;
          "R5 poisoned 9-level entry emits no factor" >:: test_r5_poisoned_9;
          "R4 policy model constants (3k steps, 3 binding, N = 32)"
