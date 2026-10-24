@@ -2155,6 +2155,14 @@ let factor_lovelace_per_cek_step =
     lode/language-family/cost-autoresearch-2026-10-13/PLAN.md. *)
 let factor_typical_loop_iterations = 32
 
+(** R7 (R4-F4, controller ruling 2026-10-24): a level's step body is
+    charged 33 contacts per evaluation of the Z site: 32 iterations
+    plus the terminal contact (a 32-element list walk evaluates the
+    body 33 times: once per element plus once for the empty tail).
+    Nested levels multiply (33 x 33). Never redefine the batch as 31
+    elements and never infer data bounds. *)
+let factor_loop_contacts = 33
+
 (** Machine steps added per call of a [k]-parameter shared
     definition, measured with the fixed pluc for k = 1..8
     (factor-r4 callsteps: cpu_delta/16000 = mem_delta/100 = 3k
@@ -3272,11 +3280,13 @@ let factor_recursive_set_from_facts facts core =
   loop 0 (factor_structurally_recursive facts)
 
 (** Round-4 policy bound (replaces the deleted round-3
-    counter/ledger inference: review F1d). Every recursive loop
-    body counts [factor_typical_loop_iterations] = 32 per level
-    (user decision 2026-10-24): the policy charges 32 per
-    enclosing re-entrant context, nested loops multiply, and
-    transactions within that size always pay less. *)
+    counter/ledger inference: review F1d), as corrected by round 7
+    (R4-F4): every recursive loop body counts [factor_loop_contacts]
+    = 33 contacts per level (32 iterations plus the terminal contact,
+    user decision 2026-10-24): the policy charges 33 per enclosing
+    re-entrant context, nested loops multiply, and transactions
+    within that size always pay less. [factor_typical_loop_iterations]
+    stays 32 as the iteration count; contacts drive the charge. *)
 
 (** Round-6 fixpoint-combinator loop levels (controller ruling
     2026-10-24): the strict fixpoint combinator is a loop
@@ -3298,12 +3308,13 @@ let factor_recursive_set_from_facts facts core =
     occurrences are hoisted to one let-binding by [share_z_combinator].
 
     For [[Z (lam self (lam a1 ... (lam an body)))]] the step body is
-    ONE loop level: under the policy it runs at most 32 times per
-    evaluation of the Z application site, times the site's own
-    multiplicity (nested levels multiply). The 32 counts the initial
-    f-contact as one of the 32 (unfolding [[Z F]] applies [F] once,
-    and each recursive self-call re-applies [F] once; round-6 charges
-    the full 32 per level and never rounds the f-invocation away).
+    ONE loop level: under the policy (controller ruling 2026-10-24)
+    it runs at most 33 contacts per evaluation of the Z application
+    site (32 iterations plus the terminal contact: a 32-element list
+    walk evaluates the body 33 times), times the site's own
+    multiplicity (nested levels multiply: 33 x 33). Round 7 charges
+    the full 33 per level and never rounds the terminal contact away,
+    redefines the batch as 31 elements, or infers data bounds.
     Upper-bound conditions, else [None]: [self] is used only in head
     position of saturated calls (exactly [n] arguments — partial and
     over-application are escapes); on every execution path through
@@ -3331,13 +3342,15 @@ let factor_recursive_set_from_facts facts core =
     The check is path-sensitive (branch maxima for if/case,
     sums for sequences) over strict positions only: a self-call
     under a non-strict [Delay] or a nested capturing closure is
-    deferred/duplicated work and refuses, except for the immediate
-    strict conditional branches ([Force] of an if/case of delays,
-    mirroring the candidate walk) and one-shot beta-redex lets
-    ([(lam h B) ARG] applied once: [B] runs once, helper
-    applications scale by the helper's firing count). Case-branch
-    closures descend (applied once by case semantics). Capturing
-    lambdas in any other position refuse. *)
+    deferred/duplicated work and refuses (round 7: an ordinary Delay
+    carrying self/helper never inherits a once-per-body count, and a
+    Case-branch closure capturing self/helper escapes unless its
+    eventual invocation count is proved). The only descents are the
+    immediate strict conditional branches ([Force] of an if/case of
+    delays, mirroring the candidate walk) and one-shot beta-redex lets
+    ([(lam h B) ARG] applied once: [B] runs once, helper applications
+    scale by the helper's firing count with conservative delay/Case
+    handling). Capturing lambdas in any other position refuse. *)
 
 (** A validated fixpoint loop site. *)
 type factor_zsite_info = {
@@ -3457,11 +3470,12 @@ let factor_z_max_count a b =
 
 (** Strict-position helper-use classifier for one-shot redex lets:
     [(strict head applications of [h] in [B], has escaping use)].
-    Occurrences under a non-strict delay, a non-branch closure, a
-    case scrutinee, in argument position, or inside a nested loop
-    body are escaping ([true]: the firing count is unbounded);
-    occurrences shadowed by an inner binder of the same exact name
-    are a different variable. Counts above the cap fail closed. *)
+    Occurrences under any delay, any capturing closure (including a
+    Case-branch closure returned as a value), a case scrutinee, in
+    argument position, or inside a nested loop body are escaping
+    ([true]: the firing count is unbounded); occurrences shadowed by
+    an inner binder of the same exact name are a different variable.
+    Counts above the cap fail closed. *)
 let factor_z_helper_uses h b ~strict ~in_branch ~shadow ~is_site =
   let rec go strict in_branch shadow term =
     match view term with
@@ -3470,14 +3484,21 @@ let factor_z_helper_uses h b ~strict ~in_branch ~shadow ~is_site =
         else (0, false)
     | Lambda (n, body) ->
         if n = h then (0, false)
-        else if in_branch then go strict false shadow body
-        else if ExactNameSet.mem n (free_name_set body) then
-          (* A non-branch closure mentioning [h]: deferred firings. *)
+        else if ExactNameSet.mem h (free_name_set body) then
+          (* R7 (R4-F2/F3): a closure capturing [h] defers firings,
+             including a Case-branch closure returned as a value: its
+             eventual invocation count is unproved, so it escapes.
+             Tests [h] (the helper), not the lambda's own parameter,
+             with inner shadowing handled by [free_name_set]. *)
           (0, true)
+        else if in_branch then go strict false shadow body
         else (0, false)
     | Delay t ->
-        if strict then go true in_branch shadow t
-        else if ExactNameSet.mem h (free_name_set t) then (0, true)
+        (* R7 (R4-F1): an ordinary Delay carrying [h] never inherits a
+           once-per-body count, even under [strict]: it is deferred
+           work unless the immediate Force branch idiom descends it
+           (handled at [Force], not here). *)
+        if ExactNameSet.mem h (free_name_set t) then (0, true)
         else (0, false)
     | Force t -> go strict in_branch shadow t
     | Case (s, brs) ->
@@ -3553,15 +3574,22 @@ let rec factor_z_check ~ctors ~own ~arity ~outers ~strict ~in_branch
         if h = own || List.mem_assoc h outers then
           (* Shadowing binder: occurrences inside refer to it. *)
           Some factor_z_zero
-        else if in_branch then
-          (* Case-branch closure: applied once by case semantics on
-             the taken path. *)
-          check strict false shadow b
         else if happens b then None
+          (* R7 (R4-F2): a closure capturing self/helper escapes, even
+             as a Case-branch value (Bool Case returns its selected
+             branch value: a lambda/delay there is not applied once by
+             case semantics). Only a proved invocation count may
+             descend; none exists here. Branch maxima for exclusive
+             strict work are kept at [Case], not here. *)
+        else if in_branch then check strict false shadow b
         else Some factor_z_zero
     | Delay t ->
-        if strict then check true in_branch shadow t
-        else if happens t then None
+        (* R7 (R4-F1): an ordinary Delay carrying self never inherits
+           a once-per-body count, even under [strict]. Only the
+           immediate forced conditional/Case idiom (handled at
+           [Force]) may descend branch delays; any other delay with
+           self refuses the Z site. *)
+        if happens t then None
         else Some factor_z_zero
     | Force t -> (
         match factor_ite_branches t with
@@ -4054,13 +4082,12 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
     in
     fun q -> try List.assoc q table with Not_found -> None
   in
-  (* Round 6: a validated step body runs at most 32 times per
-     evaluation of its Z application site (the initial f-contact
-     counts as one of the 32); the site's own multiplicity scales it
-     at the use site. *)
+  (* Round 7 (R4-F4): a validated step body runs at most 33 contacts
+     per evaluation of its Z application site (32 iterations plus the
+     terminal contact); the site's own multiplicity scales it at the
+     use site. *)
   let cinv_rel_of q =
-    if ExactNameSet.mem q zinfo.zi_valid then
-      Some factor_typical_loop_iterations
+    if ExactNameSet.mem q zinfo.zi_valid then Some factor_loop_contacts
     else cinv_rel_of_base q
   in
   (* Carrier/derived edges from let-bound values (F1a). *)
@@ -4306,8 +4333,7 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
   let cinv_abs =
     List.map
       (fun (q, v) ->
-        if ExactNameSet.mem q zinfo.zi_valid then
-          (q, Some factor_typical_loop_iterations)
+        if ExactNameSet.mem q zinfo.zi_valid then (q, Some factor_loop_contacts)
         else (q, v))
       cinv_abs_base
   in
@@ -4331,9 +4357,10 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
      analysis diagnostics; [None] totals refuse. *)
   let facts = factor_collect_binders core in
   let rec_set = factor_recursive_set_from_facts facts core in
-  (* Round-4 policy bound: every recursive loop body counts
-     [factor_typical_loop_iterations] per level. *)
-  let bound_of _ _ = Some factor_typical_loop_iterations in
+  (* Round-7 policy bound (R4-F4): every recursive loop body counts
+     [factor_loop_contacts] (33 = 32 iterations plus the terminal
+     contact) per level; nested levels multiply. *)
+  let bound_of _ _ = Some factor_loop_contacts in
   (* Dynamic entry multiplicities per binder ([None] poisons).
      Rowless trackable binders fall back to one call-by-value
      evaluation per binding; rowless re-entrant bindings (whose
@@ -4491,30 +4518,29 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
                    once per binding evaluation, and never a blanket
                    32. A literal that is also a loop body additionally
                    charges the policy bound per self-iteration.
-                   Round 6: a validated fixpoint step body is charged
-                   exactly 32 per site evaluation — the walk already
-                   multiplies by the path multiplicity at the site. *)
+                   Round 7 (R4-F4): a validated fixpoint step body is
+                   charged exactly 33 contacts per site evaluation —
+                   the walk already multiplies by the path multiplicity
+                   at the site. *)
                 let m' =
                   if ExactNameSet.mem name zinfo.zi_valid then Some m
                   else if ExactNameSet.mem name rec_set then
-                    mul2 (Some m) (Some factor_typical_loop_iterations)
+                    mul2 (Some m) (Some factor_loop_contacts)
                   else Some m
                 in
                 walk true (mul2 mult m') FlowInherit body
             | Some None -> walk true None FlowInherit body
             | None ->
                 if ExactNameSet.mem name zinfo.zi_valid then
-                  (* Round 6 fallback: a validated step outside the
-                     invocation table still charges one level. *)
-                  let mult' =
-                    mul2 mult (Some factor_typical_loop_iterations)
-                  in
+                  (* Round 7 fallback: a validated step outside the
+                     invocation table still charges one level (33). *)
+                  let mult' = mul2 mult (Some factor_loop_contacts) in
                   walk true mult' FlowInherit body
                 else if ExactNameSet.mem name rec_set then
                   (* Re-entrant body: the policy product over enclosing
                      re-entrant contexts (the path) times this level's
-                     N = 32; nested loops multiply. *)
-                  let mult' = mul2 mult (Some factor_typical_loop_iterations) in
+                     33 contacts; nested loops multiply. *)
+                  let mult' = mul2 mult (Some factor_loop_contacts) in
                   walk true mult' FlowInherit body
                 else walk in_rec mult FlowInherit body))
     | Delay t -> (

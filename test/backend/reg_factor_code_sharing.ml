@@ -143,11 +143,20 @@ let rec pluc_payload = function
       Printf.sprintf "[%s]" (String.concat ", " (List.map pluc_payload cs))
   | _ -> assert_failure "pluc_payload: shape outside these fixtures"
 
+let hex_of_bytes_for_pluc b =
+  let buf = Buffer.create (2 * Bytes.length b) in
+  Bytes.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    b;
+  Buffer.contents buf
+
 let pluc_const = function
   | U.Integer z -> Printf.sprintf "(con integer %s)" (Z.to_string z)
   | U.Bool b ->
       Printf.sprintf "(con bool %s)" (if b then "True" else "False")
   | U.Unit -> "(con unit ())"
+  | U.ByteString b ->
+      Printf.sprintf "(con bytestring #%s)" (hex_of_bytes_for_pluc b)
   | U.List (ty, _) as l ->
       Printf.sprintf "(con (list %s) %s)"
         (Format.asprintf "%a" Cabol_uplc.Uplc_pp.pp_builtin_type ty)
@@ -1845,6 +1854,295 @@ let test_r5_poisoned_9 _ =
   assert_equal ~msg:"r5 poisoned 9: no factor definition at O3" 0
     (count_factor 0 o3)
 
+(** Round-7 (R4-F1..F4) regressions: deferred self/helper work fails
+    closed, Case-branch closures capturing self/helper escape, the
+    helper capture test names the helper, and every loop level charges
+    33 contacts (32 iterations plus the terminal contact), nested
+    levels multiplying. Each probe runs both routes: the direct pass
+    (fee non-rise, value kept) and the paired full-O3 control
+    (fee non-rise, value kept). At 100 elements only the value must
+    stay equal (a fee rise there is allowed by the policy). *)
+
+(** Closed linear spine duplicate used by the R7 fanout probes: two
+    identical closed subtrees, both executing per body contact. *)
+let r7_dup_closed =
+  add_int (big_spine (int 40) 7) (big_spine (int 40) 7)
+
+(** R4-F1: a recursive Delay passed to a twice-forcing receiver. The
+    delay carries [self], so the Z site must refuse (None): the two
+    forces make the recursion a tree (127 body contacts at depth 6),
+    not one linear call. *)
+let r7_delay_fanout u =
+  let self = varn "r7dself" (u + 5) in
+  let n = varn "r7dn" (u + 6) in
+  let th = varn "r7dth" (u + 7) in
+  let drv = varn "r7ddrv" (u + 8) in
+  let zn = varn "r7dZ" (u + 20) in
+  let recur = app self (sub_int n (int 1)) in
+  let step =
+    lamn "r7dself" (u + 5)
+      (lamn "r7dn" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               (int 0)
+               (add_int r7_dup_closed (app drv (U.Delay recur))))))
+  in
+  let twice =
+    lamn "r7dth" (u + 7) (add_int (U.Force th) (U.Force th))
+  in
+  app
+    (lamn "r7ddrv" (u + 8)
+       (app
+          (lamn "r7dZ" (u + 20) (app (app zn step) (int 6)))
+          (z_combinator (u + 30))))
+    twice
+
+let test_r7_delay_fanout_refused _ =
+  let before = r7_delay_fanout 1000 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r7 delay fanout" before after;
+  assert_bool "r7 delay fanout: no factor (deferred self must refuse)"
+    (not (has_factor after));
+  assert_fee_no_rise ~label:"r7 delay fanout" before after;
+  assert_o3_fee_no_rise ~label:"r7 delay fanout" before
+
+(** R4-F2: a Bool Case returning a closure that captures [self],
+    passed to a twice-applying receiver. The selected branch value is
+    a lambda capturing self: it escapes unless its invocation count
+    is proved, so the Z site must refuse. Branch maxima for exclusive
+    strict work are kept (the [r6_tree] refusal covers that path). *)
+let r7_case_closure_fanout u =
+  let self = varn "r7cself" (u + 5) in
+  let n = varn "r7cn" (u + 6) in
+  let cbk = varn "r7ccbk" (u + 7) in
+  let ign1 = varn "r7cign1" (u + 8) in
+  let ign2 = varn "r7cign2" (u + 9) in
+  let drv = varn "r7cdrv" (u + 10) in
+  let zn = varn "r7cZ" (u + 20) in
+  let recur = app self (sub_int n (int 1)) in
+  let selected =
+    U.Case
+      ( app (app (U.Builtin U.EqualsInteger) n) (int 1),
+        [ lamn "r7cign1" (u + 8) recur; lamn "r7cign2" (u + 9) recur ] )
+  in
+  ignore (cbk, ign1, ign2);
+  let step =
+    lamn "r7cself" (u + 5)
+      (lamn "r7cn" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               (int 0)
+               (add_int r7_dup_closed (app drv selected)))))
+  in
+  let twice =
+    lamn "r7ccbk" (u + 7)
+      (add_int (app cbk (int 0)) (app cbk (int 0)))
+  in
+  app
+    (lamn "r7cdrv" (u + 10)
+       (app
+          (lamn "r7cZ" (u + 20) (app (app zn step) (int 6)))
+          (z_combinator (u + 30))))
+    twice
+
+let test_r7_case_closure_fanout_refused _ =
+  let before = r7_case_closure_fanout 1020 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r7 case closure fanout" before after;
+  assert_bool "r7 case closure fanout: no factor (closure escape must refuse)"
+    (not (has_factor after));
+  assert_fee_no_rise ~label:"r7 case closure fanout" before after;
+  assert_o3_fee_no_rise ~label:"r7 case closure fanout" before
+
+(** R4-F3: a helper capturing [self], itself captured by a closure
+    with an unused parameter. The helper-use test must name the
+    helper [h] (with shadowing), not the lambda's own parameter:
+    [lam ignored. h 0] escapes, so the Z site must refuse. *)
+let r7_lambda_fanout u =
+  let self = varn "r7lself" (u + 5) in
+  let n = varn "r7ln" (u + 6) in
+  let cbk = varn "r7lcbk" (u + 7) in
+  let helper = varn "r7lhelper" (u + 8) in
+  let arg = varn "r7larg" (u + 9) in
+  let ignored = varn "r7lignored" (u + 10) in
+  let drv = varn "r7ldrv" (u + 11) in
+  let zn = varn "r7lZ" (u + 20) in
+  let recur = app self (sub_int n (int 1)) in
+  let helper_val = lamn "r7larg" (u + 9) recur in
+  let inner =
+    app drv (lamn "r7lignored" (u + 10) (app helper (int 0)))
+  in
+  ignore (cbk, arg, ignored);
+  let wrapped = app (lamn "r7lhelper" (u + 8) inner) helper_val in
+  let step =
+    lamn "r7lself" (u + 5)
+      (lamn "r7ln" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               (int 0)
+               (add_int r7_dup_closed wrapped))))
+  in
+  let twice =
+    lamn "r7lcbk" (u + 7)
+      (add_int (app cbk (int 0)) (app cbk (int 0)))
+  in
+  app
+    (lamn "r7ldrv" (u + 11)
+       (app
+          (lamn "r7lZ" (u + 20) (app (app zn step) (int 6)))
+          (z_combinator (u + 30))))
+    twice
+
+let test_r7_lambda_fanout_refused _ =
+  let before = r7_lambda_fanout 1040 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r7 lambda fanout" before after;
+  assert_bool "r7 lambda fanout: no factor (helper capture must refuse)"
+    (not (has_factor after));
+  assert_fee_no_rise ~label:"r7 lambda fanout" before after;
+  assert_o3_fee_no_rise ~label:"r7 lambda fanout" before
+
+(** R4-F4: actual list walks. A 32-element walk evaluates the step
+    body 33 times (32 elements plus the empty tail); nested levels
+    multiply (33 x 33). The duplicates below are sized at the
+    boundary where charging 32 undercounts and raises the fee, while
+    33 refuses. *)
+
+let r7_blob size =
+  app
+    (app
+       (U.Builtin U.IndexByteString)
+       (U.Constant (U.ByteString (Bytes.make size 'A'))))
+    (int 1)
+
+let r7_blob_dup size = add_int (r7_blob size) (r7_blob size)
+
+let r7_blob_open x size =
+  app
+    (app
+       (U.Builtin U.IndexByteString)
+       (U.Constant (U.ByteString (Bytes.make size 'A'))))
+    x
+
+let r7_blob_dup_open x size =
+  add_int (r7_blob_open x size) (r7_blob_open x size)
+
+let r7_zlist u count body =
+  let self = varn "r7wself" (u + 5) in
+  let xs = varn "r7wxs" (u + 6) in
+  let zn = varn "r7wZ" (u + 20) in
+  (* Probe shape (R4-F4): [body + if null then 0 else self(tail)] — the
+     body runs on the empty tail too, hence 33 contacts for 32
+     elements. *)
+  let step =
+    lamn "r7wself" (u + 5)
+      (lamn "r7wxs" (u + 6)
+         (add_int body
+            (U.Force
+               (ite3
+                  (app (force1 U.NullList) xs)
+                  (int 0)
+                  (app self (app (force1 U.TailList) xs))))))
+  in
+  let items =
+    U.Constant
+      (U.List (U.TyInteger, List.init count (fun i -> U.Integer (Z.of_int i))))
+  in
+  ignore (self, xs);
+  app (lamn "r7wZ" (u + 20) (app (app zn step) items)) (z_combinator (u + 30))
+
+(** Open variant replicating the R4-F4 probe exactly: the walk closes
+    over [x] applied to 1, so the duplicate stays open (its call arg is
+    the variable, not a dummy unit) exactly as the reviewer measured
+    (paired O3 rises 27.6436 at a 32-charge; a 33-charge refuses). *)
+let r7_zlist_open u count size =
+  let x = varn "r7wxx" (u + 1) in
+  let body = r7_blob_dup_open x size in
+  let self = varn "r7wself" (u + 5) in
+  let xs = varn "r7wxs" (u + 6) in
+  let zn = varn "r7wZ" (u + 20) in
+  let step =
+    lamn "r7wself" (u + 5)
+      (lamn "r7wxs" (u + 6)
+         (add_int body
+            (U.Force
+               (ite3
+                  (app (force1 U.NullList) xs)
+                  (int 0)
+                  (app self (app (force1 U.TailList) xs))))))
+  in
+  let items =
+    U.Constant
+      (U.List (U.TyInteger, List.init count (fun i -> U.Integer (Z.of_int i))))
+  in
+  ignore (self, xs);
+  let walk =
+    app
+      (lamn "r7wZ" (u + 20) (app (app zn step) items))
+      (z_combinator (u + 30))
+  in
+  app (lamn "r7wxx" (u + 1) walk) (int 1)
+
+let test_r7_list32_blob32 _ =
+  let before = r7_zlist_open 1060 32 32 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_succeeds_int ~label:"r7 list32 blob32 before" 4290 before;
+  assert_succeeds_int ~label:"r7 list32 blob32 after" 4290 after;
+  assert_same_value ~label:"r7 list32 blob32" before after;
+  assert_fee_no_rise ~label:"r7 list32 blob32" before after;
+  assert_o3_fee_no_rise ~label:"r7 list32 blob32" before
+
+let test_r7_list100_value _ =
+  let before = r7_zlist 1060 100 (r7_blob_dup 32) in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_succeeds_int ~label:"r7 list100 blob32 before" 13130 before;
+  assert_succeeds_int ~label:"r7 list100 blob32 after" 13130 after;
+  assert_same_value ~label:"r7 list100 blob32" before after;
+  ignore (assert_o3_same_value ~label:"r7 list100 blob32" before)
+
+let r7_nested_lists u =
+  let inner = r7_zlist (u + 40) 32 (r7_blob_dup 970) in
+  let self = varn "r7nself" (u + 5) in
+  let xs = varn "r7nxs" (u + 6) in
+  let zn = varn "r7nZ" (u + 20) in
+  (* Outer walk shares the probe shape: [inner + if null then 0 else
+     self(tail)] so the inner walk runs on the empty tail too. *)
+  let step =
+    lamn "r7nself" (u + 5)
+      (lamn "r7nxs" (u + 6)
+         (add_int inner
+            (U.Force
+               (ite3
+                  (app (force1 U.NullList) xs)
+                  (int 0)
+                  (app self (app (force1 U.TailList) xs))))))
+  in
+  let items =
+    U.Constant
+      (U.List (U.TyInteger, List.init 32 (fun i -> U.Integer (Z.of_int i))))
+  in
+  ignore (self, xs);
+  app (lamn "r7nZ" (u + 20) (app (app zn step) items)) (z_combinator (u + 30))
+
+let test_r7_nested_lists_refused _ =
+  let before = r7_nested_lists 1080 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_succeeds_int ~label:"r7 nested lists before" 141570 before;
+  assert_succeeds_int ~label:"r7 nested lists after" 141570 after;
+  assert_same_value ~label:"r7 nested lists" before after;
+  assert_fee_no_rise ~label:"r7 nested lists" before after;
+  assert_o3_fee_no_rise ~label:"r7 nested lists" before
+
+(** Round-7 policy model: 32 iterations per loop level, 33 contacts
+    per evaluation of a Z site (32 plus the terminal contact), nested
+    levels multiplying. *)
+let test_r7_policy_contacts _ =
+  assert_equal ~msg:"policy loop iterations" 32 Opt.factor_typical_loop_iterations;
+  assert_equal ~msg:"policy loop contacts (32+terminal)" 33 Opt.factor_loop_contacts
+
 (** Round-4 policy model: the measured per-call steps (3k for
     k = 1..8), the once-charged 3-step definition binding, and the
     N = 32 loop level. *)
@@ -1983,6 +2281,19 @@ let suite =
          >:: test_r6_alt_name_100;
          "R6 non-fixpoint Z treated as callee, fee falls"
          >:: test_r6_nonfix_z;
+         "R7 delay-fanout-6 refused, fee kept, value kept"
+         >:: test_r7_delay_fanout_refused;
+         "R7 case-closure-fanout-6 refused, fee kept, value kept"
+         >:: test_r7_case_closure_fanout_refused;
+         "R7 lambda-fanout-6 refused, fee kept, value kept"
+         >:: test_r7_lambda_fanout_refused;
+         "R7 list32-blob32 no fee rise, value 4290"
+         >:: test_r7_list32_blob32;
+         "R7 list100-blob32 keeps value 13130" >:: test_r7_list100_value;
+         "R7 nested-lists32-blob970 no fee rise, value kept"
+         >:: test_r7_nested_lists_refused;
+         "R7 policy contacts 33 per 32-iteration level"
+         >:: test_r7_policy_contacts;
          "R5 poisoned 8-level entry emits no factor" >:: test_r5_poisoned_8;
          "R5 poisoned 9-level entry emits no factor" >:: test_r5_poisoned_9;
          "R4 policy model constants (3k steps, 3 binding, N = 32)"

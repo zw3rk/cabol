@@ -148,6 +148,12 @@ val factor_typical_loop_iterations : int
     inside re-entered code when the bytes saved cover the added steps
     for up to N = 32 iterations per loop level. *)
 
+val factor_loop_contacts : int
+(** Round-7 correction (R4-F4, controller ruling 2026-10-24): a loop
+    level's step body is charged 33 contacts per evaluation of its
+    site (32 iterations plus the terminal contact); nested levels
+    multiply (33 x 33). *)
+
 val factor_steps_per_call : int -> int
 (** Measured added CEK steps per call of a [k]-parameter shared
     definition: 3k (fixed pluc, k = 1..8). *)
