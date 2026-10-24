@@ -1146,6 +1146,33 @@ review settles it). Original entry:
   with a diagnostic; `cabol cps` ends with an uncaught
   `Cabol_cps.Transform_error.Error`.
 
+### DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS: Data array elements at typed builtin positions are not unwrapped by the lowering
+
+**OPEN (recorded 2026-10-24, lane 12 round 2; from the round-1 review
+dossier `lode/critical-review/compiler-backlog-20261024/REVIEW.md` and
+its 14-program evidence table).** The semantic check admits Data array
+elements at integer/bytestring builtin positions (they are UNKNOWN to
+the kind check), but the lowering only unwraps scalar/qualified LINKAGE
+operands (`prepare_native_args` in `src/cps/transform_expr.ml`);
+array elements take the unchanged path, so the raw Data value reaches
+the native primop and faults. Confirmed missing unwraps (isolated
+emitted-read probes, each exiting 6; whole-contract reachability is NOT
+established):
+- CU-145:455 — signatory array Data element into EQUALS-BYTES, no
+  `unBData` (the contract also has an earlier initializer fault, which
+  limits end-to-end reachability claims);
+- CU-229:945,960 — nibble/prefix arrays into CONS-BYTES, no `unIData` /
+  `unBData`;
+- CU-230:370,376 — coefficient array into G2-SCALARMUL, no `unIData`;
+  array-fed G2 uncompress likewise lacks `unBData` (the PIC X(1)
+  G2 carrier itself is native and valid).
+The other 11 programs of the table are correct at their sites (`unBData`
+at LINKAGE reads, or native-byte producers such as SERIALISE-DATA /
+APPEND-BYTESTRING results, which need no unwrap).
+Fix direction (a separate lane): the lowering unwraps Data array
+elements at typed builtin positions; that lane changes those programs'
+compiled output. Not fixed in this lane (kind check only).
+
 ### DEBT-RC-CLG-MINT-COUNT: the per-policy mint count does not deduplicate token names
 
 `mint_policy_asset_count/2` (lane r4mv, register CLG-29) counts mint-fixture
