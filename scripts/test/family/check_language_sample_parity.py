@@ -889,6 +889,37 @@ def check_output_policy(text: str, policy: dict[str, Any], label: str) -> None:
                 f"{label}: output does not match declared regex")
 
 
+def _live_group_members(pgid: int) -> list[int]:
+    """Pids in process group [pgid] that are not zombies.
+
+    An empty result means the group is gone: on macOS, killpg on a group
+    with only zombies or no members left (or a reused pgid) raises EPERM
+    instead of ESRCH, so existence alone cannot tell a live group from a
+    dead one — membership with liveness can.
+    """
+    try:
+        probe = subprocess.run(["pgrep", "-g", str(pgid)],
+                               capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if probe.returncode != 0:
+        return []
+    members = []
+    for token in probe.stdout.split():
+        if not token.isdigit():
+            continue
+        try:
+            state = subprocess.run(["ps", "-o", "stat=", "-p", token],
+                                   capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if state.returncode != 0:
+            continue
+        if state.stdout.strip() and not state.stdout.strip().startswith("Z"):
+            members.append(int(token))
+    return members
+
+
 def run_checked(argv: list[str], root: Path, label: str) -> subprocess.CompletedProcess[str]:
     require(argv and all(isinstance(token, str) for token in argv),
             f"{label}: command is empty or malformed")
@@ -899,22 +930,43 @@ def run_checked(argv: list[str], root: Path, label: str) -> subprocess.Completed
         )
 
         def terminate_group() -> None:
+            if proc.poll() is not None:
+                # Child already exited: only a lingering group (leaked
+                # grandchildren) still needs attention. A group that is
+                # already gone — ESRCH, or EPERM for a zombie-only or
+                # reused pgid on macOS — is not an error, but a group
+                # that still has a live member fails the run.
+                if _live_group_members(proc.pid):
+                    die(f"{label}: process group {proc.pid} still has a "
+                        f"live member after exit")
+                return
             try:
                 os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                return
+            except (ProcessLookupError, PermissionError):
+                pass
+            else:
+                if proc.poll() is None:
+                    try:
+                        proc.wait(timeout=0.5)
+                    except subprocess.TimeoutExpired:
+                        pass
+            time.sleep(0.05)
             if proc.poll() is None:
                 try:
-                    proc.wait(timeout=0.5)
-                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
                     pass
-            time.sleep(0.05)
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                return
+                else:
+                    if proc.poll() is None:
+                        try:
+                            proc.wait(timeout=1)
+                        except subprocess.TimeoutExpired:
+                            pass
             if proc.poll() is None:
-                proc.wait(timeout=1)
+                die(f"{label}: command did not exit after SIGKILL")
+            if _live_group_members(proc.pid):
+                die(f"{label}: process group {proc.pid} still has a "
+                    f"live member after kill")
 
         previous_handlers: dict[int, Any] = {}
 
