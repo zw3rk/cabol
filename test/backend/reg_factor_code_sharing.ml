@@ -753,9 +753,15 @@ let assert_o3_same_value ~label before =
   assert_same_value ~label:(label ^ " O3") before o3;
   o3
 
+(** Paired full-O3 fee check (round 5): the factor-disabled O3 control
+    versus enabled O3. Other O3 savings can mask a factoring
+    regression, so comparing against the original input is not enough:
+    the enabled fee must not exceed the disabled fee. *)
 let assert_o3_fee_no_rise ~label before =
-  let o3 = assert_o3_same_value ~label before in
-  assert_fee_no_rise ~label:(label ^ " O3") before o3
+  let disabled = Opt.optimize_o3_without_factor before in
+  let enabled = assert_o3_same_value ~label before in
+  assert_same_value ~label:(label ^ " O3-disabled") before disabled;
+  assert_fee_no_rise ~label:(label ^ " O3 paired") disabled enabled
 
 (** R4: a closure passed as a value (here, to an applier). Round 3
     kept it recursive with an unchanged inner duplicate. Under the
@@ -991,6 +997,449 @@ let test_r4_call_guard_4 _ =
   assert_fee_no_rise ~label:"call guard 4x32" before after;
   assert_o3_fee_no_rise ~label:"call guard 4x32" before
 
+(** Round-5 (review R3) regressions: alias forces (F1a), escaping
+    callbacks (F1b), poisoned counts (F1c).
+
+    The analysis must be an UPPER BOUND on how often each factored
+    occurrence runs whenever every loop level runs at most 32 times;
+    where it cannot bound that, it must refuse. At 32 iterations per
+    level the fee must not rise on the exported pass AND on full O3
+    (paired control). At 100 iterations only the value must stay
+    equal. The 8/9-level poisoned-entry probe is deliberately never
+    executed (no evaluator could run 32^8 iterations): the pass must
+    simply emit no factor definition. *)
+
+(** F1a: plain alias of a thunk forced in a loop:
+    [th = delay dup], [al = th], [loop(force al)]. *)
+let alias_loop u iter x_arg =
+  let x = varn "ax" u in
+  let th = varn "ath" (u + 1) in
+  let al = varn "aal" (u + 2) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  app
+    (lamn "ax" u
+       (app
+          (lamn "ath" (u + 1)
+             (app
+                (lamn "aal" (u + 2) (counter_loop (u + 3) iter (U.Force al)))
+                th))
+          (U.Delay dup)))
+    (int x_arg)
+
+let test_r5_alias_32 _ =
+  let before = alias_loop 801 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias 32" before after;
+  assert_fee_no_rise ~label:"r5 alias 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 alias 32" before
+
+let test_r5_alias_100 _ =
+  let before = alias_loop 801 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 alias 100" before)
+
+(** F1a nested (32x32 and 100x100): the alias is forced in the inner
+    loop. *)
+let alias_nested ou iu x_arg =
+  let x = varn "ax" 811 in
+  let th = varn "ath" 812 in
+  let al = varn "aal" 813 in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  let inner = counter_loop 815 iu (U.Force al) in
+  app
+    (lamn "ax" 811
+       (app
+          (lamn "ath" 812
+             (app (lamn "aal" 813 (counter_loop 818 ou inner)) th))
+          (U.Delay dup)))
+    (int x_arg)
+
+let test_r5_alias_nested_32 _ =
+  let before = alias_nested 32 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias nested 32x32" before after;
+  assert_fee_no_rise ~label:"r5 alias nested 32x32" before after;
+  assert_o3_fee_no_rise ~label:"r5 alias nested 32x32" before
+
+let test_r5_alias_nested_100 _ =
+  (* 100x100 exceeds the pluc budget; the reference evaluator decides
+     value equality, which is all the policy requires at 100. *)
+  let before = alias_nested 100 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias nested 100x100" before after;
+  ignore (assert_o3_same_value ~label:"r5 alias nested 100x100" before)
+
+(** F1a conditional variant: the delay routes through a runtime
+    conditional (both branches the same thunk). *)
+let alias_branch u iter x_arg =
+  let x = varn "bx" u in
+  let b = varn "bb" (u + 1) in
+  let th = varn "bth" (u + 2) in
+  let al = varn "bal" (u + 3) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  let pick =
+    U.Force (ite3 (app (app (U.Builtin U.EqualsInteger) b) (int 0)) th th)
+  in
+  app
+    (lamn "bx" u
+       (app
+          (lamn "bb" (u + 1)
+             (app
+                (lamn "bth" (u + 2)
+                   (app
+                      (lamn "bal" (u + 3)
+                         (counter_loop (u + 4) iter (U.Force al)))
+                      pick))
+                (U.Delay dup)))
+          (int 5)))
+    (int x_arg)
+
+let test_r5_alias_branch_32 _ =
+  let before = alias_branch 821 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias branch 32" before after;
+  assert_fee_no_rise ~label:"r5 alias branch 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 alias branch 32" before
+
+let test_r5_alias_branch_100 _ =
+  let before = alias_branch 821 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias branch 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 alias branch 100" before)
+
+(** F1a case variant: the delay routes through a case result. *)
+let alias_case u iter x_arg =
+  let x = varn "ex" u in
+  let th = varn "eth" (u + 1) in
+  let al = varn "eal" (u + 2) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  app
+    (lamn "ex" u
+       (app
+          (lamn "eth" (u + 1)
+             (app
+                (lamn "eal" (u + 2) (counter_loop (u + 3) iter (U.Force al)))
+                (U.Case (U.Constant (U.Bool true), [ th; th ]))))
+          (U.Delay dup)))
+    (int x_arg)
+
+let test_r5_alias_case_32 _ =
+  let before = alias_case 831 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias case 32" before after;
+  assert_fee_no_rise ~label:"r5 alias case 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 alias case 32" before
+
+let test_r5_alias_case_100 _ =
+  let before = alias_case 831 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias case 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 alias case 100" before)
+
+(** F1a forwarding-parameter variant: the thunk is handed to a known
+    callee whose parameter is forced in the loop. *)
+let alias_forward u iter x_arg =
+  let x = varn "fx" u in
+  let th = varn "fth" (u + 1) in
+  let caller = varn "fcaller" (u + 2) in
+  let arg = varn "farg" (u + 3) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  let callerv = lamn "farg" (u + 3) (counter_loop (u + 4) iter (U.Force arg)) in
+  app
+    (lamn "fx" u
+       (app
+          (lamn "fth" (u + 1)
+             (app (lamn "fcaller" (u + 2) (app caller th)) callerv))
+          (U.Delay dup)))
+    (int x_arg)
+
+let test_r5_alias_forward_32 _ =
+  let before = alias_forward 841 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias forward 32" before after;
+  assert_fee_no_rise ~label:"r5 alias forward 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 alias forward 32" before
+
+let test_r5_alias_forward_100 _ =
+  let before = alias_forward 841 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias forward 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 alias forward 100" before)
+
+(** F1a Church-pair variant: the thunk is selected out of a pair. *)
+let alias_church u iter x_arg =
+  let x = varn "hx" u in
+  let th = varn "hth" (u + 1) in
+  let pair = varn "hpair" (u + 2) in
+  let sel = varn "hsel" (u + 3) in
+  let gotten = varn "hgot" (u + 4) in
+  let a = varn "ha" (u + 5) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  let pairv = lamn "hsel" (u + 3) (app (app sel th) (int 0)) in
+  let selector = lamn "ha" (u + 5) (lamn "hb" (u + 6) a) in
+  app
+    (lamn "hx" u
+       (app
+          (lamn "hth" (u + 1)
+             (app
+                (lamn "hpair" (u + 2)
+                   (app
+                      (lamn "hgot" (u + 4)
+                         (counter_loop (u + 7) iter (U.Force gotten)))
+                      (app pair selector)))
+                pairv))
+          (U.Delay dup)))
+    (int x_arg)
+
+let test_r5_alias_church_32 _ =
+  let before = alias_church 851 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias church 32" before after;
+  assert_fee_no_rise ~label:"r5 alias church 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 alias church 32" before
+
+let test_r5_alias_church_100 _ =
+  let before = alias_church 851 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias church 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 alias church 100" before)
+
+(** Strict Z combinator matching the frontend shape, with explicit
+    uniques from [u]. *)
+let z_combinator u =
+  let f = varn "zf" u in
+  let x1 = varn "zx1" (u + 1) in
+  let v1 = varn "zv1" (u + 2) in
+  let x2 = varn "zx2" (u + 3) in
+  let v2 = varn "zv2" (u + 4) in
+  lamn "zf" u
+    (app
+       (lamn "zx1" (u + 1) (app f (lamn "zv1" (u + 2) (app (app x1 x1) v1))))
+       (lamn "zx2" (u + 3) (app f (lamn "zv2" (u + 4) (app (app x2 x2) v2)))))
+
+(** Z-combinator counter loop running [iter] iterations over [body]. *)
+let z_loop u iter body =
+  let self = varn "zself" (u + 5) in
+  let n = varn "zn" (u + 6) in
+  let step =
+    lamn "zself" (u + 5)
+      (lamn "zn" (u + 6)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) n) (int 0))
+               (int 0)
+               (add_int body (app self (sub_int n (int 1)))))))
+  in
+  app (app (z_combinator u) step) (int iter)
+
+(** F1a Z variant: the alias is forced in a Z-combinator loop. *)
+let alias_z u iter x_arg =
+  let x = varn "zx" (u + 10) in
+  let th = varn "zth" (u + 11) in
+  let al = varn "zal" (u + 12) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  app
+    (lamn "zx" (u + 10)
+       (app
+          (lamn "zth" (u + 11)
+             (app (lamn "zal" (u + 12) (z_loop u iter (U.Force al))) th))
+          (U.Delay dup)))
+    (int x_arg)
+
+let test_r5_alias_z_32 _ =
+  let before = alias_z 861 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias Z 32" before after;
+  assert_fee_no_rise ~label:"r5 alias Z 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 alias Z 32" before
+
+let test_r5_alias_z_100 _ =
+  let before = alias_z 861 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 alias Z 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 alias Z 100" before)
+
+(** F1b nested driver loops over a callback: the callback body runs
+    [n] x [n] times per driver call. *)
+let r5_nested u n body = counter_loop u n (counter_loop (u + 3) n body)
+
+(** F1b callback-twice at spine depth [depth]: the driver runs twice
+    with different callbacks; only the first carries the duplicate. *)
+let callback_twice_d u n depth =
+  let x = varn "cx" u in
+  let driver = varn "cdriver" (u + 1) in
+  let cbk = varn "ccbk" (u + 2) in
+  let large = add_int (big_spine x depth) (big_spine x depth) in
+  let driverv = lamn "ccbk" (u + 2) (r5_nested (u + 5) n (app cbk (int 0))) in
+  app
+    (lamn "cx" u
+       (app
+          (lamn "cdriver" (u + 1)
+             (add_int
+                (app driver (lamn "carg" (u + 3) large))
+                (app driver (lamn "carg2" (u + 4) (int 0)))))
+          driverv))
+    (int 29)
+
+let test_r5_callback_twice_8_32 _ =
+  let before = callback_twice_d 871 32 8 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback twice 8 32" before after;
+  assert_fee_no_rise ~label:"r5 callback twice 8 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 callback twice 8 32" before
+
+let test_r5_callback_twice_8_100 _ =
+  let before = callback_twice_d 871 100 8 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback twice 8 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 callback twice 8 100" before)
+
+let test_r5_callback_twice_10_32 _ =
+  let before = callback_twice_d 881 32 10 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback twice 10 32" before after;
+  assert_fee_no_rise ~label:"r5 callback twice 10 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 callback twice 10 32" before
+
+let test_r5_callback_twice_10_100 _ =
+  let before = callback_twice_d 881 100 10 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback twice 10 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 callback twice 10 100" before)
+
+(** F1b callback passed directly to the driver (single call). *)
+let callback_direct_d u n depth =
+  let x = varn "dx" u in
+  let driver = varn "ddriver" (u + 1) in
+  let cbk = varn "dcbk" (u + 2) in
+  let large = add_int (big_spine x depth) (big_spine x depth) in
+  let driverv = lamn "dcbk" (u + 2) (r5_nested (u + 5) n (app cbk (int 0))) in
+  app
+    (lamn "dx" u
+       (app
+          (lamn "ddriver" (u + 1) (app driver (lamn "darg" (u + 3) large)))
+          driverv))
+    (int 29)
+
+let test_r5_callback_direct_32 _ =
+  let before = callback_direct_d 891 32 10 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback direct 32" before after;
+  assert_fee_no_rise ~label:"r5 callback direct 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 callback direct 32" before
+
+let test_r5_callback_direct_100 _ =
+  let before = callback_direct_d 891 100 10 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback direct 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 callback direct 100" before)
+
+(** F1b callback passed via a let binding. *)
+let callback_stored_d u n depth =
+  let x = varn "sx" u in
+  let f = varn "sf" (u + 1) in
+  let driver = varn "sdriver" (u + 2) in
+  let cbk = varn "scbk" (u + 3) in
+  let large = add_int (big_spine x depth) (big_spine x depth) in
+  let driverv = lamn "scbk" (u + 3) (r5_nested (u + 5) n (app cbk (int 0))) in
+  app
+    (lamn "sx" u
+       (app
+          (lamn "sf" (u + 1)
+             (app
+                (lamn "sdriver" (u + 2) (app driver f))
+                driverv))
+          (lamn "sarg" (u + 4) large)))
+    (int 29)
+
+let test_r5_callback_stored_32 _ =
+  let before = callback_stored_d 901 32 10 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback stored 32" before after;
+  assert_fee_no_rise ~label:"r5 callback stored 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 callback stored 32" before
+
+let test_r5_callback_stored_100 _ =
+  let before = callback_stored_d 901 100 10 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback stored 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 callback stored 100" before)
+
+(** F1b callbacks returned from a factory: each derived closure runs
+    in its own nested driver loop. *)
+let callback_factory_d u n depth =
+  let x = varn "mx" u in
+  let maker = varn "mmaker" (u + 1) in
+  let f = varn "mf" (u + 2) in
+  let g = varn "mg" (u + 3) in
+  let large = add_int (big_spine x depth) (big_spine x depth) in
+  let makerv = lamn "mmd" (u + 4) (lamn "marg" (u + 5) large) in
+  app
+    (lamn "mx" u
+       (app
+          (lamn "mmaker" (u + 1)
+             (app
+                (lamn "mf" (u + 2)
+                   (app
+                      (lamn "mg" (u + 3)
+                         (add_int
+                            (r5_nested (u + 10) n (app f (int 0)))
+                            (r5_nested (u + 20) n (app g (int 0)))))
+                      (app maker (int 1))))
+                (app maker (int 0))))
+          makerv))
+    (int 29)
+
+let test_r5_callback_factory_32 _ =
+  let before = callback_factory_d 911 32 10 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback factory 32" before after;
+  assert_fee_no_rise ~label:"r5 callback factory 32" before after;
+  assert_o3_fee_no_rise ~label:"r5 callback factory 32" before
+
+let test_r5_callback_factory_100 _ =
+  let before = callback_factory_d 911 100 10 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"r5 callback factory 100" before after;
+  ignore (assert_o3_same_value ~label:"r5 callback factory 100" before)
+
+(** F1c poisoned entry: a head-only let-bound function called under
+    [levels] nested 32-iteration loops. The entry analysis overflows
+    ([None]); the pass must not emit a factor definition. Deliberately
+    never executed. *)
+let poisoned_deep u levels =
+  let x = varn "ox" u in
+  let f = varn "of" (u + 1) in
+  let large = add_int (big_spine x 10) (big_spine x 10) in
+  let fv = lamn "oa" (u + 2) large in
+  let rec nest lvl body =
+    if lvl = 0 then body
+    else counter_loop (u + 3 + (lvl * 3)) 32 (nest (lvl - 1) body)
+  in
+  app
+    (lamn "ox" u
+       (app (lamn "of" (u + 1) (nest levels (app f (int 0)))) fv))
+    (int 29)
+
+let test_r5_poisoned_8 _ =
+  let before = poisoned_deep 931 8 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_equal ~msg:"r5 poisoned 8: no factor definition" 0
+    (count_factor 0 after);
+  let o3 = Opt.optimize_at_level Cabol_common.Optimization_level.O3 before in
+  assert_equal ~msg:"r5 poisoned 8: no factor definition at O3" 0
+    (count_factor 0 o3)
+
+let test_r5_poisoned_9 _ =
+  let before = poisoned_deep 951 9 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_equal ~msg:"r5 poisoned 9: no factor definition" 0
+    (count_factor 0 after);
+  let o3 = Opt.optimize_at_level Cabol_common.Optimization_level.O3 before in
+  assert_equal ~msg:"r5 poisoned 9: no factor definition at O3" 0
+    (count_factor 0 o3)
+
 (** Round-4 policy model: the measured per-call steps (3k for
     k = 1..8), the once-charged 3-step definition binding, and the
     N = 32 loop level. *)
@@ -1059,6 +1508,50 @@ let suite =
          >:: test_r4_call_guard_3;
          "R4 4-parameter call guard keeps fee, value kept"
          >:: test_r4_call_guard_4;
+         "R5 alias-thunk loop at 32 keeps fee, value kept"
+         >:: test_r5_alias_32;
+         "R5 alias-thunk loop at 100 keeps value" >:: test_r5_alias_100;
+         "R5 nested 32x32 alias loop keeps fee, value kept"
+         >:: test_r5_alias_nested_32;
+         "R5 nested 100x100 alias loop keeps value"
+         >:: test_r5_alias_nested_100;
+         "R5 conditional-routed alias at 32 keeps fee, value kept"
+         >:: test_r5_alias_branch_32;
+         "R5 conditional-routed alias at 100 keeps value"
+         >:: test_r5_alias_branch_100;
+         "R5 case-routed alias at 32 keeps fee, value kept"
+         >:: test_r5_alias_case_32;
+         "R5 case-routed alias at 100 keeps value" >:: test_r5_alias_case_100;
+         "R5 forwarded alias at 32 keeps fee, value kept"
+         >:: test_r5_alias_forward_32;
+         "R5 forwarded alias at 100 keeps value" >:: test_r5_alias_forward_100;
+         "R5 Church-pair alias at 32 keeps fee, value kept"
+         >:: test_r5_alias_church_32;
+         "R5 Church-pair alias at 100 keeps value" >:: test_r5_alias_church_100;
+         "R5 Z-loop alias at 32 keeps fee, value kept" >:: test_r5_alias_z_32;
+         "R5 Z-loop alias at 100 keeps value" >:: test_r5_alias_z_100;
+         "R5 callback-twice depth 8 at 32 keeps fee, value kept"
+         >:: test_r5_callback_twice_8_32;
+         "R5 callback-twice depth 8 at 100 keeps value"
+         >:: test_r5_callback_twice_8_100;
+         "R5 callback-twice depth 10 at 32 keeps fee, value kept"
+         >:: test_r5_callback_twice_10_32;
+         "R5 callback-twice depth 10 at 100 keeps value"
+         >:: test_r5_callback_twice_10_100;
+         "R5 directly passed callback at 32 keeps fee, value kept"
+         >:: test_r5_callback_direct_32;
+         "R5 directly passed callback at 100 keeps value"
+         >:: test_r5_callback_direct_100;
+         "R5 let-stored callback at 32 keeps fee, value kept"
+         >:: test_r5_callback_stored_32;
+         "R5 let-stored callback at 100 keeps value"
+         >:: test_r5_callback_stored_100;
+         "R5 factory callback at 32 keeps fee, value kept"
+         >:: test_r5_callback_factory_32;
+         "R5 factory callback at 100 keeps value"
+         >:: test_r5_callback_factory_100;
+         "R5 poisoned 8-level entry emits no factor" >:: test_r5_poisoned_8;
+         "R5 poisoned 9-level entry emits no factor" >:: test_r5_poisoned_9;
          "R4 policy model constants (3k steps, 3 binding, N = 32)"
          >:: test_r4_policy_constants;
          "F2 small-list duplicate does not grow" >:: test_small_list_no_growth;

@@ -113,6 +113,30 @@ val factor_repeated_subtrees : Uplc_ast.term -> Uplc_ast.term
     definition bound just inside the forced-builtin prelude, applied
     at each occurrence site. O0/O1/O2 output is unchanged. *)
 
+type factor_binder_facts = {
+  lam_count : int;
+  let_values : Uplc_ast.term list;
+  heads : int;
+  others : int;
+  self_app : bool;
+  escapes : bool;
+  escape_callee : Uplc_ast.name option;
+  escape_arg : int option;
+}
+(** Structural facts per bound name, read by the factoring
+    multiplicity analysis (and by external analysis probes). *)
+
+val factor_entry_mults :
+  (Uplc_ast.name * factor_binder_facts) list ->
+  ExactNameSet.t ->
+  Uplc_ast.term ->
+  (Uplc_ast.name -> Uplc_ast.term -> int option) ->
+  (Uplc_ast.name * int option) list
+(** Dynamic entry multiplicities per binder ([None] poisons: refuse).
+    The bound function gives the policy iteration count per recursive
+    binder and body. Kept exposed for the analysis probes;
+    [best_factor_candidate] uses the full multiplicity record. *)
+
 val factor_typical_loop_iterations : int
 (** Typical-transaction policy bound (user decision 2026-10-24): factor
     inside re-entered code when the bytes saved cover the added steps
@@ -136,3 +160,7 @@ val optimize_at_level :
   Cabol_common.Optimization_level.t ->
   Uplc_ast.term ->
   Uplc_ast.term
+
+val optimize_o3_without_factor : Uplc_ast.term -> Uplc_ast.term
+(** O3 with the factoring pass disabled (paired factoring control for
+    the factoring regressions: every other O3 pass still runs). *)

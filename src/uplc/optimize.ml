@@ -1835,18 +1835,28 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     without double-counting (same-key occurrences can never nest: a
     proper subterm is strictly smaller, hence a different key).
 
-    CEK guard: each call adds [2*(k+1)] machine steps (apply plus beta
-    per level, conservative) at 16,000 CPU + 100 memory per step; both
-    sides go through the fee formula (script byte 44 lovelace, memory
-    0.0577, CPU 0.0000721: one step is about 6.9 lovelace, one byte 44
-    — a byte buys about 6.4 steps). Non-recursive occurrences are
-    counted once each (validators evaluate each reached site once; the
-    48-bit margin covers several re-evaluations, so the bytes win).
-    Recursive/re-entered bodies (F1: any lambda applying its binder,
-    e.g. through a fixpoint/Z-combinator) are refused outright: a site
-    inside a loop body runs many times per syntactic occurrence, so
-    the per-site count underestimates dynamic call overhead (observed
-    +2.65% on a public loop). A candidate whose added CEK fee exceeds
+    CEK guard (rounds 4-5, N = 32 typical-transaction policy, user
+    decision 2026-10-24): each call of a [k]-parameter shared
+    definition adds [3*k] measured machine steps plus the 3-step
+    definition binding once (fixed-pluc fit, k = 1..8), at 16,000 CPU
+    + 100 memory per step (6.9236 lovelace); both sides go through the
+    fee formula (script byte 44 lovelace). A candidate is factored
+    only when [bytes_saved * 44] covers the added steps times the
+    summed occurrence multiplicities plus the binding. Multiplicity of
+    an occurrence is an upper bound on its executions per script run:
+    the product over enclosing re-entrant contexts (structurally
+    identified fixpoint/Z loop bodies count 32 per level, nested
+    levels multiplying), with one-shot lambdas/delays summing their
+    use-site multiplicities. A plain alias shares its source's count
+    (every force/call of [let a = v] adds to [v]); computed carriers
+    (conditionals, cases, pairs, applications, forwarding parameters)
+    credit their resolved sources; closures handed to resolvable
+    callees carry the receiving parameter's invocation count (use
+    sites times loop multiplicities times the callee entry); anything
+    unresolvable — forwarded, stored, returned or partially applied
+    closures with opaque receivers, unresolvable carriers, overflow,
+    non-convergence — refuses ([None] flows through the whole
+    profitability decision). A candidate whose added CEK fee exceeds
     its byte saving is declined.
 
     Source maps: the call keeps the occurrence's outermost location,
@@ -2254,21 +2264,36 @@ let rec factor_self_call name = function
     added steps for up to N = [factor_typical_loop_iterations] = 32
     iterations per loop level.
 
-    Multiplicity of an occurrence (executions per script run):
+    Multiplicity of an occurrence is an UPPER BOUND on its executions
+    per script run whenever every loop level runs at most 32 times
+    (round 5, review R3):
     - the product over its enclosing re-entrant contexts: the body of
-      a recursive or self-applied function (any fixpoint/Z-combinator
-      body) counts N = 32 per level; nested loops multiply (32 x 32);
+      a recursive or self-applied function (any structurally
+      identified fixpoint/Z-combinator body) counts N = 32 per level;
+      nested loops multiply (32 x 32). The policy 32 applies only to
+      such structurally identified loop bodies, never as a blanket
+      count for an escaping closure;
     - a lambda or delay bound once and used at m syntactic sites, none
       escaping, counts the sum of its use sites' multiplicities (a
-      delay forced at 100 sites counts 100: F1a — delays are
-      re-enterable computations, not data);
-    - a lambda or delay that escapes (passed as an argument, stored in
-      a data structure, returned, or used other than by direct
-      application/force), or whose uses cannot be enumerated, counts
-      as re-entrant (N = 32 per level). There is no linear-continuation
-      exemption: forwarding a continuation to a helper, or an eager
-      let argument that the callee resolution drops, both re-enter
-      (F1b), so every escaping binder is recursive.
+      delay forced at 100 sites counts 100: delays are re-enterable
+      computations, not data). A plain alias [let a = v] shares [v]'s
+      count: every force/call of [a] adds to [v] (F1a). The data-once
+      exemption applies only to values that provably cannot be a
+      callable or a delay (constants, saturated first-order builtin
+      applications and the like) — never to a variable, application,
+      case, force or projection result. A computed result that may
+      carry a delay/lambda (conditionals, cases, pairs, applications,
+      forwarding parameters) credits its resolved sources, and poisons
+      them when the sources cannot be resolved;
+    - a closure handed to a resolvable callee carries the receiving
+      parameter's invocation count (its use sites in the callee body
+      times their loop multiplicities, times the callee's own
+      multiplicity and static calls with that argument). Forwarded,
+      stored, returned or partially applied closures whose receivers
+      cannot be resolved refuse ([None]) (F1b). There is no
+      linear-continuation exemption: forwarding a continuation to a
+      helper, or an eager let argument that the callee resolution
+      drops, both re-enter, so every escaping binder is recursive.
 
     A lambda [(lam N B)] is therefore RECURSIVE on re-entry evidence:
     self-application ([N ...] with [N] free in an argument), ANY
@@ -2289,9 +2314,11 @@ let rec factor_self_call name = function
     for k parameters ([factor_steps_per_call]); the binding is the
     measured 3 ([factor_defn_binding_steps]). Delays bound once count
     their force sites (never one evaluation regardless of use count);
-    pure strict data (no lambda, no delay anywhere in the value) still
-    evaluates once per binding evaluation. Unknown shapes, ambiguous
-    (shadowed/multi-bound) binders, and overflow: refuse. *)
+    provably strict data still evaluates once per binding evaluation.
+    [None] from overflow, non-convergence, ambiguity or unresolved
+    multiplicity flows through the whole profitability decision (F1c):
+    unknown shapes, ambiguous (shadowed/multi-bound) binders, and
+    overflow refuse. *)
 
 (** Machine steps for the shared definition's own binding: the
     definition sits just inside the prelude and evaluates once per
@@ -2477,19 +2504,10 @@ let factor_one_shot_shaped = function
       not (ExactNameSet.mem name (free_name_set value))
   | _ -> false
 
-(** Data shaped: a single direct let-binding whose value is not a
-    function and is never applied (heads-free), with a pure strict
-    bound value. Data evaluates exactly once per binding evaluation —
-    uses as arguments cannot re-execute it — so its entry multiplicity
-    is one regardless of the use count. The closure-free requirement
-    is load-bearing: an embedded closure could escape through the
-    data use and be applied an untracked number of times downstream.
-    (This is the entry-level counterpart of the structural rule that
-    only function-valued bindings re-enter).
-    Pure strict data only: no lambda and no delay anywhere in the value,
-    since a delayed sub-computation re-evaluates once per force, not
-    once per binding (F1a). Thunk-shaped bindings are entry-counted
-    separately. *)
+(** True when a lambda occurs anywhere in the value. A closure
+    inside a thunk could escape through a force result and be applied
+    an untracked number of times downstream, so thunk-shaped bindings
+    refuse those (F1a). *)
 let factor_value_has_lambda value =
   let found = ref false in
   let rec walk term =
@@ -2510,48 +2528,288 @@ let factor_value_has_lambda value =
   walk value;
   !found
 
-(** True if a delay occurs anywhere in the value. A delayed
-    sub-computation is suspended work: unlike strict data it does
-    not evaluate once per binding evaluation but once per force,
-    so a value containing a delay is never pure data (F1a). *)
-let factor_value_has_delay value =
-  let found = ref false in
-  let rec walk term =
-    if not !found then
-      match view term with
-      | Delay _ -> found := true
-      | Lambda (_, body) -> walk body
-      | Apply (f, x) ->
-          walk f;
-          walk x
-      | Force t -> walk t
-      | Case (scrutinee, branches) ->
-          walk scrutinee;
-          List.iter walk branches
-      | Var _ | Constant _ | Builtin _ | Error -> ()
-      | TLocated _ -> ()
-  in
-  walk value;
-  !found
+(** First-order builtins with their Plutus arities (signatures in
+    uplc_ast.ml): a saturated application evaluates to first-order
+    data (or fails) exactly once per binding evaluation — never a
+    closure or delay. Deliberately absent: the polymorphic forwarders
+    (IfThenElse, ChooseUnit, ChooseList, ChooseData, Trace — the
+    result may be a closure or delay), every projection (FstPair,
+    SndPair, HeadList, TailList, UnConstrData, UnMapData, UnListData,
+    UnIData, UnBData, DropList — the projected element may be one)
+    and the polymorphic container constructor (MkCons — a list may
+    hold closures). An absent builtin is never data: the sound
+    direction (at worst a refusal). *)
+let factor_first_order_arity = function
+  | AddInteger | SubtractInteger | MultiplyInteger | DivideInteger
+  | QuotientInteger | RemainderInteger | ModInteger | EqualsInteger
+  | LessThanInteger | LessThanEqualsInteger ->
+      Some 2
+  | AppendByteString | ConsByteString | IndexByteString | EqualsByteString
+  | LessThanByteString | LessThanEqualsByteString ->
+      Some 2
+  | SliceByteString -> Some 3
+  | LengthOfByteString | Sha2_256 | Sha3_256 | Blake2b_256 | Blake2b_224
+  | Keccak_256 | EncodeUtf8 | DecodeUtf8 ->
+      Some 1
+  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
+  | VerifySchnorrSecp256k1Signature ->
+      Some 3
+  | AndByteString | OrByteString | XorByteString -> Some 2
+  | ComplementByteString -> Some 1
+  | ShiftByteString | RotateByteString | TestBitByteString -> Some 2
+  | WriteBitByteString | IntegerToByteString -> Some 3
+  | ReplicateByte | ByteStringToInteger -> Some 2
+  | AppendString | EqualsString | EqualsData -> Some 2
+  | ConstrData | MkPairData -> Some 2
+  | MapData | ListData | IData | BData | SerialiseData | NullList | MkNilData
+  | MkNilPairData ->
+      Some 1
+  | Bls12_381_G1_add | Bls12_381_G1_scalarMul | Bls12_381_G1_equal
+  | Bls12_381_G1_hashToGroup | Bls12_381_G2_add | Bls12_381_G2_scalarMul
+  | Bls12_381_G2_equal | Bls12_381_G2_hashToGroup | Bls12_381_millerLoop
+  | Bls12_381_mulMlResult | Bls12_381_finalVerify ->
+      Some 2
+  | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
+  | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress ->
+      Some 1
+  | _ -> None
 
+(** Peel [Force] around a builtin head ([Force]n[(builtin b)] as
+    emitted for polymorphic instantiations). *)
+let rec factor_forced_builtin_head term =
+  match view term with
+  | Builtin b -> Some b
+  | Force t -> factor_forced_builtin_head t
+  | _ -> None
+
+(** True when a builtin-headed spine applies a first-order builtin to
+    exactly its arity's worth of arguments. *)
+let factor_saturated_head_args head nargs =
+  match factor_forced_builtin_head head with
+  | Some b -> (
+      match factor_first_order_arity b with
+      | Some arity -> arity = nargs
+      | None -> false)
+  | None -> false
+
+(** True when [term] is a saturated application of a first-order
+    builtin: the result is first-order data (or a failure), never a
+    closure or delay. Exact saturation is load-bearing: a partial
+    application would itself be a function value. *)
+let factor_saturated_first_order term =
+  let head, args = factor_app_spine term in
+  factor_saturated_head_args head (List.length args)
+
+(** The reviewer's if-then-else application (modulo locations):
+    [([force (builtin ifThenElse)] cond (delay t) (delay e))]. Returns
+    the condition and the two branch bodies; the condition is strict
+    (once per binding evaluation) while the selected branch value may
+    flow out (directly when forced here, downstream otherwise). *)
+let factor_ite_branches term =
+  let head, args = factor_app_spine term in
+  match (factor_forced_builtin_head head, args) with
+  | Some IfThenElse, [ c; t; e ] -> (
+      match (view t, view e) with
+      | Delay t', Delay e' -> Some (c, t', e')
+      | _ -> None)
+  | _ -> None
+
+(** What a let-bound VALUE may evaluate to (round 5, review R3 F1a):
+    - [FlowSrc src]: first-order data or the delays/closures of
+      exactly the names in [src] flow out (empty: provably strict —
+      the value evaluates once per binding evaluation);
+    - [FlowFun (src, owner, param, body, subst)]: a closure flows out
+      (outside sources captured in [src]; the owning let-binder when
+      the lambda comes from one, for the derived-closure edge; the
+      parameter, body and ambient actual-argument substitution for
+      beta reduction);
+    - [FlowUnknown]: the flow cannot be resolved (unknown receiver,
+      forwarded/stored/returned/partially-applied closure whose
+      destination is opaque): refuse.
+    Fuel-bounded; the substitution maps beta-bound parameters to
+    actuals innermost-first. *)
+type factor_flow =
+  | FlowSrc of ExactNameSet.t
+  | FlowFun of ExactNameSet.t * name option * name * term * (name * term) list
+  | FlowUnknown
+
+let rec factor_resolve_flow facts fuel subst visited term =
+  if fuel <= 0 then FlowUnknown
+  else
+    match view term with
+    | Var n -> (
+        match List.assoc_opt n subst with
+        | Some actual ->
+            factor_resolve_flow facts (fuel - 1) subst visited actual
+        | None ->
+            if List.mem n visited then FlowUnknown
+            else
+              match List.assoc_opt n facts with
+              | Some { let_values = [ v ]; lam_count = 1; _ }
+                when not (ExactNameSet.mem n (free_name_set v)) -> (
+                  match view v with
+                  | Lambda (p, b) ->
+                      FlowFun (ExactNameSet.singleton n, Some n, p, b, subst)
+                  | Delay _ ->
+                      (* The name itself is the thunk whose body
+                         re-executes per force (F1a: a plain alias
+                         [let a = v] shares [v]'s count). *)
+                      FlowSrc (ExactNameSet.singleton n)
+                  | _ ->
+                      factor_resolve_flow facts (fuel - 1) subst (n :: visited)
+                        v)
+              | _ -> FlowUnknown)
+    | Lambda (p, b) -> FlowFun (ExactNameSet.empty, None, p, b, subst)
+    | Delay t -> factor_resolve_flow facts (fuel - 1) subst visited t
+    | Constant _ | Builtin _ | Error -> FlowSrc ExactNameSet.empty
+    | Force t -> factor_force_flow facts (fuel - 1) subst visited t
+    | Case (_, branches) ->
+        factor_resolve_flows facts (fuel - 1) subst visited branches
+    | Apply _ as app -> (
+        match factor_ite_branches app with
+        | Some (_, t, e) ->
+            factor_resolve_flows facts (fuel - 1) subst visited [ t; e ]
+        | None -> (
+            let head, args = factor_app_spine app in
+            match factor_resolve_flow facts (fuel - 1) subst visited head with
+            | FlowFun (_, _, _, _, _) as fn -> (
+                match args with
+                | [] -> fn
+                | _ -> factor_apply_flow facts (fuel - 1) fn args)
+            | FlowSrc _ ->
+                (* Applying first-order data (or a forced delay) fails:
+                   no delay/closure body can flow out of the failure. *)
+                FlowSrc ExactNameSet.empty
+            | FlowUnknown -> FlowUnknown))
+    (* Unreachable: [view] strips every [TLocated]. *)
+    | TLocated _ -> FlowUnknown
+
+and factor_resolve_flows facts fuel subst visited terms =
+  factor_union_flows
+    (List.map (factor_resolve_flow facts fuel subst visited) terms)
+
+and factor_union_flows = function
+  | [] -> FlowSrc ExactNameSet.empty
+  | FlowSrc a :: rest -> (
+      match factor_union_flows rest with
+      | FlowSrc b -> FlowSrc (ExactNameSet.union a b)
+      | _ -> FlowUnknown)
+  | _ -> FlowUnknown
+
+and factor_apply_flow facts fuel flow args =
+  match (flow, args) with
+  | _, [] -> flow
+  | FlowFun (_, _, p, b, s), actual :: rest ->
+      let s' = (p, actual) :: List.remove_assoc p s in
+      factor_apply_flow facts (fuel - 1)
+        (factor_resolve_flow facts (fuel - 1) s' [] b)
+        rest
+  | FlowSrc _, _ :: _ -> FlowSrc ExactNameSet.empty
+  | FlowUnknown, _ -> FlowUnknown
+
+and factor_force_flow facts fuel subst visited t =
+  (* Textual cancellation: [Force (Delay t)] is [t] evaluated now;
+     likewise a forced ite/case of delays selects and unwraps one
+     branch now (a single unwrap — resolving through the [Delay]
+     wrappers first and then dereferencing would unwrap twice and
+     misattribute the sources). *)
+  match view t with
+  | Delay inner -> factor_resolve_flow facts (fuel - 1) subst visited inner
+  | _ -> (
+      match factor_ite_branches t with
+      | Some (_, tb, eb) ->
+          factor_resolve_flows facts (fuel - 1) subst visited [ tb; eb ]
+      | None -> (
+          match view t with
+          | Case (_, brs)
+            when List.for_all
+                   (fun b ->
+                     match view b with Delay _ -> true | _ -> false)
+                   brs ->
+              factor_resolve_flows facts (fuel - 1) subst visited
+                (List.map
+                   (fun b ->
+                     match view b with Delay inner -> inner | _ -> b)
+                   brs)
+          | _ -> factor_force_deref facts fuel subst visited t))
+
+and factor_force_deref facts fuel subst visited t =
+  match factor_resolve_flow facts fuel subst visited t with
+  | FlowSrc src when ExactNameSet.is_empty src -> FlowSrc ExactNameSet.empty
+  | FlowSrc src ->
+      (* Forcing the sourced delays executes their bodies now, once
+         per binding evaluation; what flows out are the bodies'
+         values. Anything but a strict body refuses. *)
+      let body_flow th =
+        match List.assoc_opt th facts with
+        | Some { let_values = [ v ]; lam_count = 1; _ } -> (
+            match view v with
+            | Delay inner ->
+                factor_resolve_flow facts (fuel - 1) subst visited inner
+            | _ -> FlowUnknown)
+        | _ -> FlowUnknown
+      in
+      factor_union_flows (List.map body_flow (ExactNameSet.elements src))
+  | FlowFun _ ->
+      (* Forcing a closure fails. *)
+      FlowSrc ExactNameSet.empty
+  | FlowUnknown -> FlowUnknown
+
+(** Classify a let-bound value that is neither a [Lambda] nor a
+    [Delay] (those keep their one-shot/thunk shapes, checked first):
+    - [KindStrict]: provably strict first-order result — the value
+      evaluates once per binding evaluation;
+    - [KindCarry src]: a plain alias or computed carrier whose
+      delay/closure bodies come from exactly [src] (every force/call
+      of the binder adds to [src]);
+    - [KindDerived owner]: a closure result built from the known
+      owner's body (every call of the binder re-executes it);
+    - [KindFun]: a closure result with no known owner;
+    - [KindUnknown]: unresolvable (refuse). *)
+type factor_value_kind =
+  | KindStrict
+  | KindCarry of ExactNameSet.t
+  | KindDerived of name
+  | KindFun
+  | KindUnknown
+
+let factor_value_kind facts value =
+  match factor_resolve_flow facts 64 [] [] value with
+  | FlowSrc src ->
+      if ExactNameSet.is_empty src then KindStrict else KindCarry src
+  | FlowFun (src, owner, _, _, _) -> (
+      match owner with
+      | Some o -> KindDerived o
+      | None ->
+          if ExactNameSet.is_empty src then KindFun else KindCarry src)
+  | FlowUnknown -> KindUnknown
+
+(** Data shaped (F1a): a single direct let-binding of provably strict
+    first-order data — a constant or a saturated first-order builtin
+    application — never applied, never self-referential, never
+    escaping. Data evaluates exactly once per binding evaluation, so
+    its entry multiplicity is one regardless of the use count. The
+    exemption never extends to a variable, an unresolved application,
+    a case, a force or a projection result: those may carry a delay
+    or closure whose body re-executes per use (they are classified by
+    the value-flow analysis instead). *)
 let factor_data_shaped = function
   | ( name,
       {
         lam_count = 1;
-        let_values = [value];
+        let_values = [ value ];
         heads = 0;
         others = _;
         self_app = false;
         escapes = false;
         escape_callee = _;
         escape_arg = _;
-      } ) ->
-      (match view value with
-      | Lambda _ -> false
-      | _ ->
-          (not (ExactNameSet.mem name (free_name_set value)))
-          && not (factor_value_has_lambda value)
-          && not (factor_value_has_delay value))
+      } ) -> (
+      match view value with
+      | Constant _ -> not (ExactNameSet.mem name (free_name_set value))
+      | Apply _ when factor_saturated_first_order value ->
+          not (ExactNameSet.mem name (free_name_set value))
+      | _ -> false)
   | _ -> false
 
 (** Thunk shaped (F1a): a single direct let-binding of a delayed
@@ -2581,6 +2839,266 @@ let factor_thunk_shaped = function
           && not (factor_value_has_lambda value)
       | _ -> false)
   | _ -> false
+
+(** Entry-counting discipline per binder (round 5): one-shot closures
+    and thunks are call-counted ([`Calls]: a delay forced at m sites
+    counts m); provably strict values evaluate once ([`Once]);
+    anything else ([`No]) poisons to [None] (refuse). *)
+let factor_trackable facts = function
+  | name, f when factor_one_shot_shaped (name, f) -> `Calls
+  | name, f when factor_thunk_shaped (name, f) -> `Calls
+  | name, f when factor_data_shaped (name, f) -> `Once
+  | name, { lam_count = 1; let_values = [ value ]; _ }
+    when not (ExactNameSet.mem name (free_name_set value)) -> (
+      match view value with
+      | Lambda _ | Delay _ -> `No
+      | _ -> (
+          match factor_value_kind facts value with
+          | KindStrict -> `Once
+          | _ -> `No))
+  | _ -> `No
+
+(** True when a call argument contains a [Delay] or [Lambda]: the
+    deferred work may execute per invocation of the receiving
+    parameter (F1b), not once per binding evaluation. *)
+let rec factor_contains_lazy = function
+  | TLocated (_, t) -> factor_contains_lazy t
+  | Delay _ | Lambda _ -> true
+  | Apply (f, x) -> factor_contains_lazy f || factor_contains_lazy x
+  | Force t -> factor_contains_lazy t
+  | Case (s, brs) -> factor_contains_lazy s || List.exists factor_contains_lazy brs
+  | Var _ | Constant _ | Builtin _ | Error -> false
+
+(** A resolvable callee (F1b): a let-bound name with a single lambda
+    value. Parameters are peeled for curried definitions; [cal_invs]
+    gives each parameter's per-body-execution invocation count
+    ([None]: refused — the parameter is forwarded, stored, returned,
+    deferred under a delay/lambda, or reaches an unresolvable
+    receiver). *)
+type factor_callee = {
+  cal_params : (name * term) list;
+  cal_invs : int option list;
+}
+
+(** Peel the curried parameter/body spine of a lambda value,
+    outermost first. *)
+let factor_peel_params value =
+  let rec go acc = function
+    | Lambda (p, b) -> go ((p, b) :: acc) (view b)
+    | _ -> List.rev acc
+  in
+  go [] (view value)
+
+(** Per-body-execution invocations of parameter [p] in [body]
+    (relative multiplicity starting at 1, recursive levels charged
+    the policy bound): apply-spines headed by [p] and [Force]-nests
+    around [p] count; a bare [p] handed to a known callee contributes
+    the site-relative count times that callee's own parameter count
+    (fuel-bounded transitive closure); handed anywhere else — or
+    deferred under a delay/lambda — it refuses ([None]). *)
+let rec factor_param_inv callees rec_set bound_of fuel visited p body =
+  if fuel <= 0 then None
+  else
+    let cap = 1_000_000_000_000 in
+    let add_opt a b =
+      match (a, b) with
+      | Some x, Some y -> if x > cap - y then None else Some (x + y)
+      | _ -> None
+    in
+    let mul_opt a b =
+      match (a, b) with
+      | Some x, Some y ->
+          if x = 0 || y = 0 then Some 0
+          else if x > cap / y then None
+          else Some (x * y)
+      | _ -> None
+    in
+    let rec walk mult pos term =
+      match view term with
+      | Var n when n = p -> (
+          match pos with
+          | `Head | `Force -> mult
+          | `Plain -> Some 0
+          | `Arg (h, i) -> arg_use mult h i)
+      | Var _ -> Some 0
+      | Apply _ as app ->
+          let head, args = factor_app_spine app in
+          let total = ref (Some 0) in
+          total := add_opt !total (walk mult `Head head);
+          List.iteri
+            (fun i a -> total := add_opt !total (walk mult (`Arg (head, i)) a))
+            args;
+          !total
+      | Force t -> walk mult `Force t
+      | Delay t ->
+          if ExactNameSet.mem p (free_name_set t) then None else Some 0
+      | Lambda (n, b) ->
+          if n = p then Some 0
+          else if ExactNameSet.mem p (free_name_set b) then None
+          else if ExactNameSet.mem n rec_set then (
+            match bound_of n b with
+            | None -> None
+            | Some bound -> (
+                match mult with
+                | None -> None
+                | Some m ->
+                    if m > cap / bound then None
+                    else walk (Some (m * bound)) `Plain b))
+          else walk mult `Plain b
+      | Case (s, brs) ->
+          let total = ref (walk mult `Plain s) in
+          List.iter
+            (fun b -> total := add_opt !total (walk mult `Plain b))
+            brs;
+          !total
+      | Constant _ | Builtin _ | Error -> Some 0
+      | TLocated _ -> Some 0
+    and arg_use mult h i =
+      match view h with
+      | Var g when g = p ->
+          (* Self-application argument ([p ... p ...]): the cyclic
+             re-entry knot — the head use already counts the
+             invocation; inner flows are counted at their own sites. *)
+          Some 0
+      | Var g -> (
+          match List.assoc_opt g callees with
+          | Some cal when i < List.length cal.cal_params ->
+              if List.mem g visited then None
+              else
+                let qi, bi = List.nth cal.cal_params i in
+                let sub =
+                  factor_param_inv callees rec_set bound_of (fuel - 1)
+                    (g :: visited) qi bi
+                in
+                mul_opt mult sub
+          | _ -> None)
+      | Lambda _ -> None
+      | _ ->
+          if factor_saturated_head_args h (i + 1) then Some 0 else None
+    in
+    walk (Some 1) `Plain body
+
+(** Build the callee table: every let-bound name with a single
+    lambda value, with each parameter's invocation count. Invocation
+    counts are memoized per (callee, parameter); cyclic queries answer
+    [None] (refuse). *)
+let factor_callee_table facts rec_set bound_of =
+  let params_only =
+    List.filter_map
+      (fun (n, f) ->
+        match f.let_values with
+        | [ v ] when f.lam_count = 1 -> (
+            match factor_peel_params v with
+            | [] -> None
+            | params -> Some (n, params))
+        | _ -> None)
+      facts
+  in
+  let memo = Hashtbl.create 16 in
+  let active = ref [] in
+  let rec inv_of n i =
+    match Hashtbl.find_opt memo (n, i) with
+    | Some v -> v
+    | None ->
+        if List.mem (n, i) !active then None
+        else
+          match List.assoc_opt n params_only with
+          | Some params when i < List.length params ->
+              active := (n, i) :: !active;
+              let p, b = List.nth params i in
+              let v =
+                factor_param_inv (view ()) rec_set bound_of 16 [ n ] p b
+              in
+              active := List.filter (( <> ) (n, i)) !active;
+              Hashtbl.add memo (n, i) v;
+              v
+          | _ -> None
+  and view () =
+    List.map
+      (fun (n, params) ->
+        ( n,
+          {
+            cal_params = params;
+            cal_invs = List.mapi (fun i _ -> inv_of n i) params;
+          } ))
+      params_only
+  in
+  view ()
+
+(** Lambda parameters bound in application-argument position (escaping
+    closure literals, F1b): their bodies execute per invocation
+    through the receiving parameter, never once per binding
+    evaluation. Returns the set and the ambiguous (repeated) names,
+    which refuse. *)
+let factor_literal_params core =
+  let found = ref ExactNameSet.empty in
+  let dup = ref ExactNameSet.empty in
+  let add n =
+    if ExactNameSet.mem n !found then dup := ExactNameSet.add n !dup
+    else found := ExactNameSet.add n !found
+  in
+  let rec walk in_arg = function
+    | TLocated (_, t) -> walk in_arg t
+    | Lambda (name, body) ->
+        if in_arg then add name;
+        walk false body
+    | Apply (f, x) -> (
+        match view f with
+        | Lambda _ ->
+            (* Direct beta redex: the argument is a bound value
+               evaluated once, not an escaping closure. *)
+            walk false f;
+            walk false x
+        | _ ->
+            walk false f;
+            walk true x)
+    | Delay t -> walk in_arg t
+    | Force t -> walk in_arg t
+    | Case (s, brs) ->
+        walk false s;
+        List.iter (walk in_arg) brs
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk false core;
+  (!found, !dup)
+
+(** Lambda parameters escaping as call arguments inside a term:
+    literals directly under [Delay]/[Force]/[Case] branches still
+    flow to the call; bodies and applied redexes stop the search. *)
+let rec factor_arg_literals acc = function
+  | TLocated (_, t) -> factor_arg_literals acc t
+  | Lambda (n, _) -> n :: acc
+  | Delay t -> factor_arg_literals acc t
+  | Force t -> factor_arg_literals acc t
+  | Case (_, brs) -> List.fold_left factor_arg_literals acc brs
+  | _ -> acc
+
+(** Every application full spine in the term: the head with all
+    arguments. Nested spines are recorded once (outermost): the inner
+    partial spine's arguments are the outer spine's prefix. *)
+let factor_call_sites core =
+  let sites = ref [] in
+  let rec walk = function
+    | TLocated (_, t) -> walk t
+    | Apply _ as app ->
+        let head, args = factor_app_spine app in
+        sites := (head, args) :: !sites;
+        walk_head head;
+        List.iter walk args
+    | Lambda (_, b) -> walk b
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (s, brs) ->
+        walk s;
+        List.iter walk brs
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  and walk_head = function
+    | TLocated (_, t) -> walk_head t
+    | Apply (f, _) -> walk_head f
+    | t -> walk t
+  in
+  walk core;
+  !sites
 
 (** Structurally recursive seeds (escaping positions are handled
     separately by [factor_escaping_recursive], which needs the
@@ -2688,11 +3206,13 @@ let factor_broad_recursive core =
   !found
 
 (** The recursive (re-entered) binders of [core]: the structural
-    seeds plus escaping closures (minus proven-linear continuations)
-    plus any binder with a use-site inside a recursive body, iterated
-    to a fixpoint (a use inside a loop re-executes the bound value per
-    iteration). Growth is monotone and capped at the binder count
-    (exact convergence); past it, the round-2 broad rule (any
+    seeds plus every escaping closure (round 4: no linear-continuation
+    exemption — a closure handed to a one-shot callee may still be
+    forwarded into a loop) plus any binder with a use-site inside a
+    recursive body, iterated to a fixpoint (a use inside a loop
+    re-executes the bound value per iteration). Growth is monotone and
+    capped at the binder count (exact convergence); past it, the
+    round-2 broad rule (any
     self-application in function position) is the sound fallback. *)
 let factor_recursive_set_from_facts facts core =
   let bound_names =
@@ -2726,69 +3246,108 @@ let factor_recursive_set_from_facts facts core =
     enclosing re-entrant context, nested loops multiply, and
     transactions within that size always pay less. *)
 
-(** Outside uses of every name with enclosing-loop stacks:
-    [(name, [stack])], where [stack] is the enclosing recursive
-    lambdas (innermost first) at the use site. Every variable
-    occurrence counts (head or argument: a loop walker handed to a
-    fixpoint has no head-use, and over-counting argument occurrences
-    only refuses — the sound direction). A use inside the name's own
-    closure body is excluded (it is not an entry); [binders] is the
-    enclosing closure [lam] binders. Let-aware like
-    [factor_uses_in_rec]: at [[(lam N BODY) VAL]] the body is the rest
-    of the program (uses of [N] there are genuine outside entries, so
-    [N] is not added to [binders]) while the bound value pushes [N]
-    when [N] is recursive. *)
-let factor_all_entries rec_set core =
+(** Dynamic execution frames (round 5): the enclosing scaling
+    contexts at a use site. [FrameRec]: an enclosing recursive binder
+    (policy bound times its entry); [FrameLet]: an enclosing
+    one-shot/strict let whose value contains the site (one-shot
+    closure and thunk bodies re-execute per entry, strict values once
+    per binding evaluation); [FrameLit]: an enclosing escaping-literal
+    parameter (per-invocation count through the receiving parameter,
+    F1b). *)
+type factor_frame =
+  | FrameRec of name * term
+  | FrameLet of name
+  | FrameLit of name
+
+(** Candidate-walk flow state (round 5, review R3 F1b): [FlowInherit]
+    counts with the path multiplicity (strict positions evaluate once
+    per enclosing evaluation); [FlowPoison] refuses deferred work (a
+    [Delay] or [Lambda] body becomes [None]) while staying transparent
+    to strict positions. *)
+type factor_walk_flow = FlowInherit | FlowPoison
+
+(** Outside uses of every name with enclosing scaling stacks:
+    [(name, [stacks])]. Every variable occurrence counts (head or
+    argument: a loop walker handed to a fixpoint has no head-use, and
+    over-counting argument occurrences only refuses — the sound
+    direction). A use inside the name's own closure body is excluded
+    (it is not an entry); [binders] is the enclosing closure [lam]
+    binders. Let-aware like [factor_uses_in_rec]: at [[(lam N BODY)
+    VAL]] the body is the rest of the program (uses of [N] there are
+    genuine outside entries, so [N] is not added to [binders]) while
+    the bound value scales by [N]'s entry when [N] is trackable
+    (one-shot/thunk bodies re-execute per use; strict values once per
+    binding evaluation; untrackable carriers push nothing — their
+    sources are credited through the forwarding edges instead). *)
+let factor_all_entries rec_set trackable lit_params core =
   let table = ref [] in
   let add n entry =
     let prev = try List.assoc n !table with Not_found -> [] in
     table := (n, entry :: prev) :: List.remove_assoc n !table
   in
-  let rec walk binders rec_stack term =
+  let rec walk binders estack in_arg term =
     match view term with
     | Apply (f, x) -> (
         match view f with
         | Lambda (name, body) ->
-            walk binders rec_stack body;
-            let rec_stack' =
-              if ExactNameSet.mem name rec_set then (name, body) :: rec_stack
-              else rec_stack
+            walk binders estack false body;
+            let estack' =
+              match trackable name with
+              | `Calls ->
+                  let frame =
+                    if ExactNameSet.mem name rec_set then FrameRec (name, x)
+                    else FrameLet name
+                  in
+                  frame :: estack
+              | `Once -> FrameLet name :: estack
+              | `No -> estack
             in
-            walk binders rec_stack' x
+            walk binders estack' false x
         | _ ->
-            walk binders rec_stack f;
-            walk binders rec_stack x)
+            walk binders estack false f;
+            walk binders estack true x)
     | Lambda (name, body) ->
-        let rec_stack' =
-          if ExactNameSet.mem name rec_set then (name, body) :: rec_stack
-          else rec_stack
+        let estack' =
+          if ExactNameSet.mem name lit_params then FrameLit name :: estack
+          else if ExactNameSet.mem name rec_set then
+            FrameRec (name, body) :: estack
+          else estack
         in
-        walk (name :: binders) rec_stack' body
-    | Delay t -> walk binders rec_stack t
-    | Force t -> walk binders rec_stack t
+        walk (name :: binders) estack' false body
+    | Delay t -> walk binders estack in_arg t
+    | Force t -> walk binders estack in_arg t
     | Case (scrutinee, branches) ->
-        walk binders rec_stack scrutinee;
-        List.iter (walk binders rec_stack) branches
-    | Var n ->
-        if not (List.mem n binders) then add n rec_stack
-    | TLocated _ -> ()
+        walk binders estack false scrutinee;
+        List.iter (walk binders estack in_arg) branches
+    | Var n -> if not (List.mem n binders) then add n estack
     | Constant _ | Builtin _ | Error -> ()
+    | TLocated _ -> ()
   in
-  walk [] [] core;
+  walk [] [] false core;
   !table
 
-(** Dynamic entry multiplicities. [entry_mult(N)] is the total dynamic
-    executions of N's body per program run: the sum over outside uses
-    of their absolute site multiplicities (a site inside loops
-    multiplies by each enclosing loop's policy [entry_mult * 32]).
-    One-shot-shaped and thunk-shaped binders have call-counted
-    entries (a delay forced at m sites counts m: F1a); pure
-    data-shaped binders evaluate once per binding evaluation
-    (entry one); anything else poisons to [None] (refuse), as do
-    overflow (capped) and non-convergence (capped at 8 iterations). *)
-let factor_entry_mults facts rec_set core bound_of =
-  let entries = factor_all_entries rec_set core in
-  let get_entries n = try List.assoc n entries with Not_found -> [] in
+(** Dynamic entry multiplicities with value flow (round 5, review R3).
+    [entry(N)] is an upper bound on the dynamic executions of N's
+    value body per program run under the N = 32 policy:
+    - the sum over outside uses of their absolute site multiplicities
+      (each enclosing loop level charging the policy bound, nested
+      levels multiplying; enclosing one-shot lets charging their
+      entry; enclosing escaping literals their invocation count);
+    - plus every forwarding flow into N: a plain alias or computed
+      carrier credits each of its resolved sources with its own use
+      total (F1a: every force/call of [let a = v] adds to [v]);
+      a factory-built binder credits the owning callee's body
+      (derived closures re-execute it per use); a closure/delay handed
+      to a resolvable callee credits the receiving parameter's
+      invocation count times the callee entry (F1b).
+    One-shot closures and thunks are call-counted (a delay forced at m
+    sites counts m); provably strict values evaluate once; anything
+    else poisons to [None] (refuse) — and [None] from overflow,
+    non-convergence, ambiguity or unresolved multiplicity flows
+    through the whole profitability decision (F1c: the policy 32 is
+    only for the justified structural case, never a fallback for a
+    poisoned trackable count). *)
+let factor_analyze_multiplicity facts rec_set core bound_of =
   let cap = 1_000_000_000_000 in
   let mul_capped a b =
     if a = 0 || b = 0 then Some 0
@@ -2796,105 +3355,339 @@ let factor_entry_mults facts rec_set core bound_of =
     else Some (a * b)
   in
   let add_capped a b = if a > cap - b then None else Some (a + b) in
-  let rec site_mult entry = function
-    | [] -> Some 1
-    | (nm, body) :: rest -> (
-        match site_mult entry rest with
-        | None -> None
-        | Some m -> (
-            match bound_of nm body with
-            | None -> None
-            | Some b -> (
-                match entry nm with
-                | None -> None
-                | Some e -> (
-                    match mul_capped e b with
-                    | None -> None
-                    | Some eb -> mul_capped m eb))))
-  in
   let trackable n =
     match List.assoc_opt n facts with
-    | Some f ->
-        if factor_one_shot_shaped (n, f) then `Calls
-        else if factor_thunk_shaped (n, f) then `Calls
-        else if factor_data_shaped (n, f) then `Once
-        else `No
+    | Some f -> factor_trackable facts (n, f)
     | None -> `No
   in
-  let names = List.map fst entries in
-  let rec loop iters cur =
-    let entry n =
-      match List.assoc_opt n cur with
-      | Some v -> v
-      | None -> (
-          (* Trackable but never used outside its body: call-by-value
-             still evaluates the bound value once per binding
-             evaluation (an eager-let argument hiding a loop runs the
-             loop even though its value is discarded: F1b), so the
-             entry is one, never zero. Uses add more through the
-             fold below. Data likewise evaluates once. *)
-          match trackable n with
-          | `Calls -> Some 1
-          | `Once -> Some 1
-          | `No when ExactNameSet.mem n rec_set ->
-              (* Re-entrant binding with no recorded outside uses (the
-                 initial self-application hides inside its own closure
-                 body): the binding itself evaluates once; re-entries
-                 are charged per enclosing 32 by the callers. *)
-              Some 1
-          | `No -> None)
+  (* Static inputs: callees, literals, call sites, rows. *)
+  let callees = factor_callee_table facts rec_set bound_of in
+  let lit_params, lit_dups = factor_literal_params core in
+  let sites = factor_call_sites core in
+  let rows = factor_all_entries rec_set trackable lit_params core in
+  let get_rows n = try List.assoc n rows with Not_found -> [] in
+  (* Per-literal receiving (callee, argument index); ambiguous names
+     and unresolvable receivers refuse ([None]). *)
+  let lit_receivers =
+    let table = ref [] in
+    let set q v =
+      match List.assoc_opt q !table with
+      | None -> table := (q, v) :: !table
+      | Some _ -> table := (q, None) :: List.remove_assoc q !table
     in
-    let next =
-      List.map
-        (fun n ->
-          let total =
-            match trackable n with
-            | `No -> None
-            | `Once -> Some 1
-            | `Calls -> (
-                (* No outside uses: the bound value still evaluates
-                   once per binding evaluation (call-by-value), so a
-                   dead entry is one, never zero. *)
-                match get_entries n with
-                | [] -> Some 1
-                | sites ->
-                    List.fold_left
-                      (fun acc stack ->
-                        match acc with
-                        | None -> None
-                        | Some t -> (
-                            match site_mult entry stack with
-                            | None -> None
-                            | Some s -> add_capped t s))
-                      (Some 0) sites)
+    List.iter
+      (fun (head, args) ->
+        match view head with
+        | Var g -> (
+            match List.assoc_opt g callees with
+            | Some cal ->
+                List.iteri
+                  (fun i arg ->
+                    List.iter
+                      (fun q ->
+                        if i < List.length cal.cal_params then set q (Some (g, i))
+                        else set q None)
+                      (factor_arg_literals [] arg))
+                  args
+            | None ->
+                List.iter
+                  (fun arg ->
+                    List.iter
+                      (fun q -> set q None)
+                      (factor_arg_literals [] arg))
+                  args)
+        | _ -> ())
+      sites;
+    !table
+  in
+  let cinv_rel_of =
+    let table =
+      ExactNameSet.fold
+        (fun q acc ->
+          let v =
+            if ExactNameSet.mem q lit_dups then None
+            else
+              match List.assoc_opt q lit_receivers with
+              | Some (Some (g, i)) -> (
+                  match List.assoc_opt g callees with
+                  | Some cal when i < List.length cal.cal_invs ->
+                      List.nth cal.cal_invs i
+                  | _ -> None)
+              | _ -> None
           in
-          (n, total))
-        names
+          (q, v) :: acc)
+        lit_params []
     in
-    let changed =
-      List.exists (fun (n, v) -> List.assoc n cur <> v) next
+    fun q -> try List.assoc q table with Not_found -> None
+  in
+  (* Carrier/derived edges from let-bound values (F1a). *)
+  let carry_edges = ref [] in
+  let derived_edges = ref [] in
+  let unknown_names = ref ExactNameSet.empty in
+  List.iter
+    (fun (a, f) ->
+      match f.let_values with
+      | [ v ]
+        when f.lam_count = 1
+             && not (ExactNameSet.mem a (free_name_set v)) -> (
+          match view v with
+          | Lambda _ | Delay _ -> ()
+          | _ -> (
+              match factor_value_kind facts v with
+              | KindStrict -> ()
+              | KindCarry src ->
+                  ExactNameSet.iter
+                    (fun s -> carry_edges := (a, s) :: !carry_edges)
+                    src
+              | KindDerived o when o <> a ->
+                  derived_edges := (a, o) :: !derived_edges
+              | KindDerived _ | KindFun -> ()
+              | KindUnknown ->
+                  unknown_names := ExactNameSet.add a !unknown_names))
+      | _ -> ())
+    facts;
+  (* Argument flows and poison at call sites (F1b). Targets of live
+     flows are [(target, callee, per-body count)]; refused
+     (unresolvable receiver, overflowed count, over-applied extra
+     arguments) or unknown-result targets join the poison set.
+     Saturated first-order builtin applications (including the hoisted
+     forced-builtin prelude calls) are strict: no flow. Provably
+     strict ([`Once]) binders never join the poison set: their values
+     evaluate once per binding evaluation regardless of downstream. *)
+  let flow_targets = ref [] in
+  let poison = ref ExactNameSet.empty in
+  let poison_add n =
+    match trackable n with `Once -> () | _ -> poison := ExactNameSet.add n !poison
+  in
+  let free_nononce t =
+    List.filter
+      (fun n -> match trackable n with `Once -> false | _ -> true)
+      (ExactNameSet.elements (free_name_set t))
+  in
+  let lazy_or_carrier arg =
+    factor_contains_lazy arg
+    ||
+    (match factor_value_kind facts arg with
+    | KindStrict -> false
+    | _ -> true)
+  in
+  List.iter
+    (fun (head, args) ->
+      let nargs = List.length args in
+      match view head with
+      | Var g -> (
+          match List.assoc_opt g callees with
+          | Some cal ->
+              List.iteri
+                (fun i arg ->
+                  if i < List.length cal.cal_params then
+                    let inv = List.nth cal.cal_invs i in
+                    (match view arg with
+                    | Var v -> (
+                        match trackable v with
+                        | `Once -> ()
+                        | _ -> (
+                            match inv with
+                            | None -> poison_add v
+                            | Some 0 -> ()
+                            | Some _ -> flow_targets := (v, g, inv) :: !flow_targets))
+                    | Lambda _ -> ()
+                    | _ ->
+                        if lazy_or_carrier arg then
+                          match inv with
+                          | None -> List.iter poison_add (free_nononce arg)
+                          | Some 0 -> ()
+                          | Some _ ->
+                              List.iter
+                                (fun w ->
+                                  flow_targets := (w, g, inv) :: !flow_targets)
+                                (free_nononce arg)
+                        else ())
+                  else List.iter poison_add (free_nononce arg))
+                args
+          | None ->
+              if factor_saturated_head_args head nargs then ()
+              else
+                List.iter
+                  (fun arg ->
+                    match view arg with
+                    | Var v -> poison_add v
+                    | Lambda _ -> ()
+                    | _ ->
+                        if lazy_or_carrier arg then
+                          List.iter poison_add (free_nononce arg)
+                        else ())
+                  args)
+      | _ -> ())
+    sites;
+  unknown_names :=
+    ExactNameSet.union !unknown_names
+      (ExactNameSet.filter
+         (fun n -> match trackable n with `Once -> false | _ -> true)
+         !unknown_names);
+  poison := ExactNameSet.union !poison !unknown_names;
+  (* Fixpoint over entries. *)
+  let entry_default n =
+    match trackable n with
+    | `Calls | `Once -> Some 1
+    | `No when ExactNameSet.mem n rec_set -> Some 1
+    | `No -> None
+  in
+  let row_names = List.map fst rows in
+  let edge_names =
+    List.fold_left
+      (fun acc (_, t) -> t :: acc)
+      (List.fold_left
+         (fun acc (_, o) -> o :: acc)
+         (List.fold_left (fun acc (v, _, _) -> v :: acc) [] !flow_targets)
+         !derived_edges)
+      !carry_edges
+  in
+  let all_names =
+    let s = ref ExactNameSet.empty in
+    let add_n n = s := ExactNameSet.add n !s in
+    List.iter add_n row_names;
+    List.iter add_n edge_names;
+    ExactNameSet.iter add_n !poison;
+    ExactNameSet.elements !s
+  in
+  let rec entry_of_cur cur n =
+    match List.assoc_opt n cur with
+    | Some v -> v
+    | None -> entry_default n
+  and scale_stack cur = function
+    | [] -> Some 1
+    | FrameRec (nm, body) :: rest -> (
+        match (scale_stack cur rest, bound_of nm body, entry_of_cur cur nm) with
+        | Some m, Some b, Some e -> (
+            match mul_capped m e with Some me -> mul_capped me b | None -> None)
+        | _ -> None)
+    | FrameLet nm :: rest -> (
+        match (scale_stack cur rest, entry_of_cur cur nm) with
+        | Some m, Some e -> mul_capped m e
+        | _ -> None)
+    | FrameLit q :: rest -> (
+        match (scale_stack cur rest, cinv_rel_of q) with
+        | Some m, Some c -> mul_capped m c
+        | _ -> None)
+  and use_sum cur n =
+    match get_rows n with
+    | [] -> None
+    | stacks ->
+        List.fold_left
+          (fun acc st ->
+            match (acc, scale_stack cur st) with
+            | Some a, Some m -> add_capped a m
+            | _ -> None)
+          (Some 0) stacks
+  in
+  let fwd_value cur a =
+    match get_rows a with [] -> Some 0 | _ -> use_sum cur a
+  in
+  let flows_into cur n =
+    let acc = ref (Some 0) in
+    let add_flow m =
+      acc :=
+        (match (!acc, m) with
+        | Some a, Some b -> add_capped a b
+        | _ -> None)
     in
+    List.iter
+      (fun (a, t) -> if t = n then add_flow (fwd_value cur a))
+      !carry_edges;
+    List.iter
+      (fun (q, o) -> if o = n then add_flow (fwd_value cur q))
+      !derived_edges;
+    List.iter
+      (fun (v, g, inv) ->
+        if v = n then
+          match (entry_of_cur cur g, inv) with
+          | Some e, Some k -> add_flow (mul_capped e k)
+          | _ -> acc := None)
+      !flow_targets;
+    !acc
+  in
+  let update cur n =
+    if ExactNameSet.mem n !poison then None
+    else
+      match trackable n with
+      | `Once -> Some 1
+      | `Calls -> (
+          let base =
+            match get_rows n with [] -> Some 1 | _ -> use_sum cur n
+          in
+          match (base, flows_into cur n) with
+          | Some b, Some f -> add_capped b f
+          | _ -> None)
+      | `No -> None
+  in
+  let rec loop iters cur =
+    let next = List.map (fun n -> (n, update cur n)) all_names in
+    let changed = List.exists (fun (n, v) -> List.assoc n cur <> v) next in
     if not changed then next
     else if iters >= 8 then List.map (fun (n, _) -> (n, None)) next
     else loop (iters + 1) next
   in
-  let init = List.map (fun n -> (n, Some 1)) names in
-  loop 0 init
+  let init = List.map (fun n -> (n, Some 1)) all_names in
+  let entry_map = loop 0 init in
+  let entry_final n =
+    match List.assoc_opt n entry_map with
+    | Some v -> v
+    | None -> entry_default n
+  in
+  (* Absolute invocation counts for escaping literals (F1b): the
+     callee entry (all static call sites — an over-approximation per
+     site, the sound direction) times the parameter count. *)
+  let cinv_abs =
+    ExactNameSet.fold
+      (fun q acc ->
+        let v =
+          if ExactNameSet.mem q lit_dups then None
+          else
+            match List.assoc_opt q lit_receivers with
+            | Some (Some (g, i)) -> (
+                match List.assoc_opt g callees with
+                | Some cal when i < List.length cal.cal_invs -> (
+                    match (entry_final g, List.nth cal.cal_invs i) with
+                    | Some e, Some k -> mul_capped e k
+                    | _ -> None)
+                | _ -> None)
+            | _ -> None
+        in
+        (q, v) :: acc)
+      lit_params []
+  in
+  (entry_map, cinv_abs, callees)
+
+(** Dynamic entry multiplicities per binder ([None] poisons). Kept for
+    the analysis probes; [best_factor_candidate] uses the full
+    multiplicity record. *)
+let factor_entry_mults facts rec_set core bound_of =
+  let entries, _, _ = factor_analyze_multiplicity facts rec_set core bound_of in
+  entries
 
 let best_factor_candidate prelude_names core =
-  (* Round-4 recursion classification: one-shot factory lets are not
-     recursive; only re-entered lambdas and delays are. *)
+  (* Round-5 multiplicity analysis (review R3): entries with value
+     flow (alias/carrier sharing, derived closures, callee invocation
+     counts), absolute invocation counts for escaping literals, and
+     the resolvable callees. *)
   let facts = factor_collect_binders core in
   let rec_set = factor_recursive_set_from_facts facts core in
   (* Round-4 policy bound: every recursive loop body counts
      [factor_typical_loop_iterations] per level. *)
   let bound_of _ _ = Some factor_typical_loop_iterations in
   (* Dynamic entry multiplicities per binder ([None] poisons).
-     Only head-uses get entry rows, so an arg-only binder has no row:
-     fall back to its trackable default (dead one-shot/thunk: one
-     call-by-value evaluation per binding; data: one evaluation per
-     binding). *)
-  let entry_map = factor_entry_mults facts rec_set core bound_of in
+     Rowless trackable binders fall back to one call-by-value
+     evaluation per binding; rowless re-entrant bindings (whose
+     self-application hides inside their own closure body) to one
+     binding evaluation, with re-entries charged per enclosing 32 by
+     the callers; anything else rowless refuses. A poisoned ([None])
+     entry in the map flows through unchanged (F1c): the policy 32 is
+     only for the justified structural case, never a fallback for a
+     poisoned count. *)
+  let entry_map, cinv_abs, callees =
+    factor_analyze_multiplicity facts rec_set core bound_of
+  in
   let entry_of name =
     match List.assoc_opt name entry_map with
     | Some v -> v
@@ -2903,7 +3696,32 @@ let best_factor_candidate prelude_names core =
         | Some f when factor_one_shot_shaped (name, f) -> Some 1
         | Some f when factor_thunk_shaped (name, f) -> Some 1
         | Some f when factor_data_shaped (name, f) -> Some 1
+        | _ when ExactNameSet.mem name rec_set -> Some 1
         | _ -> None)
+  in
+  (* Flow state of a call argument: [FlowInherit] counts with the path
+     multiplicity (strict positions evaluate once per enclosing
+     evaluation); [FlowPoison] refuses deferred work while staying
+     transparent to strict positions. *)
+  let factor_arg_flow_state head prefix_len arg =
+    match view head with
+    | Var g -> (
+        match List.assoc_opt g callees with
+        | Some cal when prefix_len < List.length cal.cal_params ->
+            let inv = List.nth cal.cal_invs prefix_len in
+            if inv = Some 0 then FlowInherit
+            else if factor_contains_lazy arg then FlowPoison
+            else FlowInherit
+        | _ ->
+            (* Unresolvable receiver — but a saturated first-order
+               builtin application (including the hoisted
+               forced-builtin prelude calls) is strict either way. *)
+            if factor_saturated_head_args head (prefix_len + 1) then FlowInherit
+            else FlowPoison)
+    | Lambda _ -> FlowInherit
+    | _ ->
+        if factor_saturated_head_args head (prefix_len + 1) then FlowInherit
+        else FlowPoison
   in
   (* Capped multiplication (overflow poisons to [None]: refuse). *)
   let mult_cap = 1_000_000_000_000 in
@@ -2921,7 +3739,7 @@ let best_factor_candidate prelude_names core =
      bound sits above). At a recursive lambda the body multiplicity
      becomes entries * BOUND (replacing the path multiplicity: the
      entries already count absolute executions). *)
-  let rec walk in_rec mult term =
+  let rec walk in_rec mult flow term =
     if
       (not (is_factor_trivial term))
       && (not (is_factor_lazy_head term))
@@ -2949,41 +3767,86 @@ let best_factor_candidate prelude_names core =
             (* A let-binding: the body runs once per binding
                evaluation (path multiplicity). The bound value
                side scales by the entry multiplicity: one-shot
-               and thunk call-counted sums, pure data one. A
-               re-entrant (recursive or escaping) binding
-               re-executes per the policy N = 32 (F1b); unknown
-               non-trackable bindings refuse. *)
-            walk in_rec mult body;
+               and thunk call-counted sums, pure data one;
+               unknown (poisoned) bindings refuse (F1c). *)
+            walk in_rec mult flow body;
             let mult_a =
               match entry_of name with
               | Some e -> mul2 mult (Some e)
-              | None when ExactNameSet.mem name rec_set ->
-                  mul2 mult (Some factor_typical_loop_iterations)
               | None -> None
             in
-            walk in_rec mult_a x
+            walk in_rec mult_a flow x
         | _ ->
-            walk in_rec mult f;
-            walk in_rec mult x)
-    | Lambda (name, body) ->
-        if ExactNameSet.mem name rec_set then
-          (* Re-entrant body: the policy product over enclosing
-             re-entrant contexts (the path) times this level's
-             N = 32; nested loops multiply. *)
-          let mult' = mul2 mult (Some factor_typical_loop_iterations) in
-          walk true mult' body
-        else walk in_rec mult body
-    | Delay t -> walk in_rec mult t
-    | Force t -> walk in_rec mult t
+            walk in_rec mult FlowInherit f;
+            let xflow =
+              match flow with
+              | FlowPoison -> FlowPoison
+              | FlowInherit ->
+                  let _, prefix = factor_app_spine f in
+                  factor_arg_flow_state f (List.length prefix) x
+            in
+            walk in_rec mult xflow x)
+    | Lambda (name, body) -> (
+        match flow with
+        | FlowPoison -> walk true None FlowPoison body
+        | FlowInherit -> (
+            match List.assoc_opt name cinv_abs with
+            | Some (Some m) ->
+                (* Escaping closure literal (F1b): the body executes
+                   per invocation through the receiving parameter
+                   (its use sites in the callee body times their loop
+                   multiplicities, times the callee entry) — never
+                   once per binding evaluation, and never a blanket
+                   32. *)
+                walk true (mul2 mult (Some m)) FlowInherit body
+            | Some None -> walk true None FlowInherit body
+            | None ->
+                if ExactNameSet.mem name rec_set then
+                  (* Re-entrant body: the policy product over enclosing
+                     re-entrant contexts (the path) times this level's
+                     N = 32; nested loops multiply. *)
+                  let mult' = mul2 mult (Some factor_typical_loop_iterations) in
+                  walk true mult' FlowInherit body
+                else walk in_rec mult FlowInherit body))
+    | Delay t -> (
+        match flow with
+        | FlowInherit -> walk in_rec mult FlowInherit t
+        | FlowPoison -> walk in_rec None FlowPoison t)
+    (* A [Force] evaluates its argument strictly once per enclosing
+       evaluation, whatever flows around it (the result is strict at
+       this point): reset to [FlowInherit]. Deferred work flowing into
+       inner unknown calls is still refused by the argument
+       classification there. Directly forced branch delays
+       (if-then-else/case of delays) execute here per evaluation —
+       walk their bodies directly instead of through the
+       call-argument flow (which would poison them as escaping
+       arguments). *)
+    | Force t -> (
+        match factor_ite_branches t with
+        | Some (c, tb, eb) ->
+            walk in_rec mult FlowInherit c;
+            walk in_rec mult FlowInherit tb;
+            walk in_rec mult FlowInherit eb
+        | None -> (
+            match view t with
+            | Case (s, brs) ->
+                walk in_rec mult FlowInherit s;
+                List.iter
+                  (fun b ->
+                    match view b with
+                    | Delay inner -> walk in_rec mult FlowInherit inner
+                    | _ -> walk in_rec mult FlowInherit b)
+                  brs
+            | _ -> walk in_rec mult FlowInherit t))
     | Case (scrutinee, branches) ->
-        walk in_rec mult scrutinee;
-        List.iter (walk in_rec mult) branches
+        walk in_rec mult FlowInherit scrutinee;
+        List.iter (walk in_rec mult flow) branches
     | Var _ | Constant _ | Builtin _ | Error -> ()
     (* Unreachable: [view] strips every [TLocated]; the arm is only
        here for exhaustiveness. *)
     | TLocated _ -> ())
   in
-  walk false (Some 1) core;
+  walk false (Some 1) FlowInherit core;
   (* Binders in core that shadow prelude names: any candidate using those
      prelude names freely cannot be shared (occurrences would resolve to
      different binders). Computed once per round. *)
@@ -3292,6 +4155,57 @@ let rec node_count = function
       + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
   | Var _ | Constant _ | Error | Builtin _ -> 1
 
+(** O3 pipeline body shared by [optimize_at_level] and
+    [optimize_o3_without_factor]. The paired control runs every O3 pass
+    except the final factoring pass, so other O3 savings cannot mask a
+    factoring fee regression (round 5: the full-O3 comparisons are
+    paired factor-disabled versus enabled). *)
+let optimize_o3_term ~factor term =
+  (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE.
+     [timed] is the default-off per-pass timer (CABOL_PHASE_TIMINGS=1);
+     round 0 is outside the fixpoint loop. *)
+  let module PT = Cabol_common.Phase_timings in
+  let timed ~round name pass term = PT.with_pass ~round name (fun () -> pass term) in
+  let rec fixpoint round term =
+    if PT.enabled () then PT.note_size ~round "fixpoint-in" (node_count term);
+    let term' =
+      term
+      |> timed ~round "identity" optimize_identity_applications
+      |> timed ~round "forcedelay" (gate "forcedelay" eliminate_force_delay_fixpoint)
+      |> timed ~round "deadbind" eliminate_dead_bindings_fixpoint
+      |> timed ~round "beta" beta_reduce
+      |> timed ~round "constfold" constant_fold
+      |> timed ~round "eta" (gate "eta" eta_reduce_fixpoint)
+      |> timed ~round "float" (gate "float" float_lets_inward_fixpoint)
+      |> timed ~round "deadbind2" eliminate_dead_bindings_fixpoint
+    in
+    if PT.with_pass ~round "fixpoint-compare" (fun () -> term = term') then term
+    else fixpoint (round + 1) term'
+  in
+  let after_fb =
+    term
+    |> timed ~round:0 "zshare" (gate "zshare" share_z_combinator) (* Share Z combinator before other passes *)
+    |> fixpoint 1               (* Run standard passes to fixpoint *)
+    (* PV11: single-shot case/dropList shaping after the fixpoint and
+       before CSE + share_forced_builtins (builtins still inline). *)
+    |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
+    |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
+    |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
+    |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
+    |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
+    |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
+    |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
+                                (* outermost to avoid scope issues with CSE *)
+  in
+  if factor then
+    after_fb
+    |> timed ~round:0 "factor" (gate "factor" factor_repeated_subtrees) (* Size-driven code factoring last: *)
+                                (* O0/O1/O2 never reach it *)
+  else after_fb
+
+(** O3 with the factoring pass disabled (paired factoring control). *)
+let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
+
 (** Apply optimizations based on level *)
 let optimize_at_level level term =
   match level with
@@ -3310,40 +4224,4 @@ let optimize_at_level level term =
       |> beta_reduce
       |> constant_fold
       |> eliminate_dead_bindings_fixpoint  (* Re-run after beta reduction *)
-  | Cabol_common.Optimization_level.O3 ->
-      (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE.
-         [timed] is the default-off per-pass timer (CABOL_PHASE_TIMINGS=1);
-         round 0 is outside the fixpoint loop. *)
-      let module PT = Cabol_common.Phase_timings in
-      let timed ~round name pass term = PT.with_pass ~round name (fun () -> pass term) in
-      let rec fixpoint round term =
-        if PT.enabled () then PT.note_size ~round "fixpoint-in" (node_count term);
-        let term' =
-          term
-          |> timed ~round "identity" optimize_identity_applications
-          |> timed ~round "forcedelay" (gate "forcedelay" eliminate_force_delay_fixpoint)
-          |> timed ~round "deadbind" eliminate_dead_bindings_fixpoint
-          |> timed ~round "beta" beta_reduce
-          |> timed ~round "constfold" constant_fold
-          |> timed ~round "eta" (gate "eta" eta_reduce_fixpoint)
-          |> timed ~round "float" (gate "float" float_lets_inward_fixpoint)
-          |> timed ~round "deadbind2" eliminate_dead_bindings_fixpoint
-        in
-        if PT.with_pass ~round "fixpoint-compare" (fun () -> term = term') then term
-        else fixpoint (round + 1) term'
-      in
-      term
-      |> timed ~round:0 "zshare" (gate "zshare" share_z_combinator) (* Share Z combinator before other passes *)
-      |> fixpoint 1               (* Run standard passes to fixpoint *)
-      (* PV11: single-shot case/dropList shaping after the fixpoint and
-         before CSE + share_forced_builtins (builtins still inline). *)
-      |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
-      |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
-      |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
-      |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
-      |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
-      |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
-      |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
-                                  (* outermost to avoid scope issues with CSE *)
-      |> timed ~round:0 "factor" (gate "factor" factor_repeated_subtrees) (* Size-driven code factoring last: *)
-                                  (* O0/O1/O2 never reach it *)
+  | Cabol_common.Optimization_level.O3 -> optimize_o3_term ~factor:true term
