@@ -702,20 +702,38 @@ let check_function_call ctx tbl loc fname args =
 (** Resolve the span a FUNCTION-call diagnostic points at. Bare nested
     operands (call arguments, array indices) have no node of their own;
     [program.function_call_spans] (recorded by the parser's [operand]
-    rule) carries their spans. Prefer a recorded candidate inside the
-    enclosing span (this disambiguates structurally identical calls at
-    different positions); fall back to the enclosing span when the call
-    is absent (parser desugars build calls without a source span). *)
+    rule) carries their spans. The lookup is by physical identity
+    ([==]), not structural equality: the parser records the very
+    operand value it built, and the AST holds that same physical
+    value, so structurally identical calls at different positions
+    never share a span. Prefer the recorded span when it lies inside
+    the enclosing span; otherwise fall back to the recorded span of
+    the identical value (aliasing safety net), and finally to the
+    enclosing span when the call was never recorded. Unrecorded calls
+    are parser desugars that build fresh operands — the word-form
+    [MOD] desugar ([mc_desugar_mod]), the bare-FUNCTION-as-condition
+    desugar, the blaster theorem/int-expr desugars — plus anything
+    rebuilt after parsing; such a call never borrows another call's
+    span, it takes the enclosing span (for COMPUTE/condition
+    desugars that enclosing span is the desugared node's own span, so
+    the diagnostic is still precise). No pass between parsing and
+    this check rebuilds procedure/data operands: COPY expansion is
+    text-level (pre-parser), [Type_expansion.expand_program] touches
+    data descriptions only, and [Parse.validate_program_all] rebuilds
+    nothing. Blaster-spec desugars reuse the [operand] rule for their
+    arguments (recording spans), but the checker never walks blaster
+    specs, so those entries can never match a procedure/data operand
+    under [==]. *)
 let resolve_call_loc spans outer op =
   let within_outer l =
     l.filename = outer.filename
     && (outer.line_start, outer.col_start) <= (l.line_start, l.col_start)
     && (l.line_end, l.col_end) <= (outer.line_end, outer.col_end)
   in
-  match List.find_opt (fun (o, l) -> o = op && within_outer l) spans with
+  match List.find_opt (fun (o, l) -> o == op && within_outer l) spans with
   | Some (_, l) -> l
   | None -> (
-      match List.find_opt (fun (o, _) -> o = op) spans with
+      match List.find_opt (fun (o, _) -> o == op) spans with
       | Some (_, l) -> l
       | None -> outer)
 
@@ -761,17 +779,31 @@ let rec check_cond_functions ctx tbl spans (node : condition node) =
       ());
   ()
 
-(** Every operand/condition-carrying statement form is walked:
-    Move/MoveDisclosure (source node and destination), Add/Subtract
-    (source node, destination, handlers), Compute (expression,
-    handlers), If (condition, branches), Evaluate (subject values,
-    branches), EvaluateMatching (arms), Perform (bounds, conditions,
-    bodies), Set (index value), Search (conditions, bodies), Call
-    (USING params), Goback/Display (value), String/Unstring
-    (sources, delimiters), InspectReplacing (search, replacement),
-    Validate (threshold), Assert (datum/continuing operands, nested).
-    MoveCorresponding/InspectStmt/RejectStmt/RejectTransactionStmt/
-    Accept/Exit/Continue carry identifiers and literals only. *)
+(** Every statement constructor of [Cabol_common.Ast.statement] is
+    matched explicitly — no wildcard arm — and the match carries
+    [[@warning "@8@9"]] so a new constructor (warning 8) or a new
+    record field (warning 9; every record pattern names all its
+    fields) is a compile-time error. Operand/condition carriers are
+    walked: Move/MoveDisclosure (source node and destination),
+    Add/Subtract (source node, destination, ON/NOT ON SIZE ERROR),
+    Compute (expression, ON/NOT ON SIZE ERROR), If (condition,
+    branches), Evaluate (WHEN values/conditions/ranges, WHEN OTHER),
+    EvaluateMatching (CONSTR arms, WHEN OTHER), Perform (bounds,
+    conditions, inline bodies of every variant), Set (index value),
+    Search (WHEN conditions/bodies, single WHEN, AT END — the only
+    AT END form in the AST), Call (USING params), Goback/Display
+    (value), String (sources, delimiters)/Unstring (source,
+    delimiters), InspectReplacing (search, replacement),
+    ValidateSignatureThreshold (threshold operand), Assert
+    (datum/continuing operands, nested AssertWithReason). The rest
+    carry identifiers, literals and tags only and are enumerated as
+    no-ops: MoveCorresponding, InspectStmt, RejectStmt,
+    RejectTransactionStmt, AcceptStmt, ExitCircuitStmt,
+    ExitPerformStmt, ContinueStmt, SetCondition, ValidateSignature,
+    ValidateTimeAfter, ValidateTimeBefore, ValidateRangeEndAfter,
+    and the identifier-only Assert arms. The AST has no
+    ON/NOT ON OVERFLOW, ON EXCEPTION, INVALID KEY or NOT AT END
+    statement forms, so there is nothing to walk for those. *)
 let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
   let loc = stmt.loc in
   let op_at l o = check_operand_functions ctx tbl spans l o in
@@ -786,104 +818,140 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
         op low;
         op high
   in
-  match stmt.node with
+  (match stmt.node with
   | MoveStmt (src, dest) ->
       op_at src.loc src.node;
       op dest
   | MoveDisclosureStmt (src, dest) ->
       op_at src.loc src.node;
       op dest
-  | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
-  | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
+  | AddStmt { source; dest; disclosure = _; on_size_error; not_on_size_error }
+  | SubtractStmt { source; dest; disclosure = _; on_size_error; not_on_size_error }
+    ->
       op_at source.loc source.node;
       op dest;
       (match on_size_error with Some ss -> stmts ss | None -> ());
       (match not_on_size_error with Some ss -> stmts ss | None -> ())
-  | ComputeStmt { dest = _; expr; on_size_error; _ } ->
+  | ComputeStmt { dest = _; extra_dests = _; expr; on_size_error; not_on_size_error }
+    ->
       arith expr;
-      (match on_size_error with Some ss -> stmts ss | None -> ())
+      (match on_size_error with Some ss -> stmts ss | None -> ());
+      (match not_on_size_error with Some ss -> stmts ss | None -> ())
   | IfStmt { condition; then_stmts; else_stmts; _ } ->
       cond condition;
       stmts then_stmts;
       (match else_stmts with Some ss -> stmts ss | None -> ())
-  | EvaluateStmt { expr = _; when_clauses; when_other; _ } ->
+  | EvaluateStmt { expr = _; when_clauses; when_other } ->
       List.iter
         (fun (vc, ss) ->
           value_or_condition vc.node;
           stmts ss)
         when_clauses;
       (match when_other with Some ss -> stmts ss | None -> ())
-  | EvaluateMatchingStmt { scrutinee = _; arms; when_other; _ } ->
+  | EvaluateMatchingStmt { scrutinee = _; arms; when_other } ->
       List.iter (fun arm -> stmts arm.arm_stmts) arms;
       (match when_other with Some ss -> stmts ss | None -> ())
   | PerformStmt perf -> (
-      match perf with
-      | PerformParagraph _ | PerformThru _ -> ()
-      | PerformVarying { from; by; until; body; _ } ->
+      (match perf with
+      | PerformParagraph _ -> ()
+      | PerformThru { from_para = _; to_para = _ } -> ()
+      | PerformVarying { varying = _; from; by; until; body } ->
           op_at from.loc from.node;
           op_at by.loc by.node;
           cond until;
           stmts body
-      | PerformUntil { until; body; _ } ->
+      | PerformUntil { until; body } ->
           cond until;
           stmts body
-      | PerformVaryingMap { body; _ } -> stmts body)
-  | SetStmt (SetIndex (_, value)) -> op value
-  | SetStmt (SetCondition _) -> ()
-  | SearchStmt (SearchBasic { when_clauses; at_end; _ }) ->
-      List.iter
-        (fun (c, ss) ->
+      | PerformVaryingMap { key_var = _; value_var = _; map_name = _; body } ->
+          stmts body)
+      [@warning "@8@9"])
+  | SetStmt set -> (
+      (match set with
+      | SetIndex (_, value) -> op value
+      | SetCondition _ -> ())
+      [@warning "@8@9"])
+  | SearchStmt search -> (
+      (match search with
+      | SearchBasic { table_name = _; varying = _; at_end; when_clauses } ->
+          List.iter
+            (fun (c, ss) ->
+              cond c;
+              stmts ss)
+            when_clauses;
+          stmts at_end
+      | SearchAll { table_name = _; at_end; when_clause = c, ss } ->
           cond c;
-          stmts ss)
-        when_clauses;
-      stmts at_end
-  | SearchStmt (SearchAll { when_clause = c, ss; at_end; _ }) ->
-      cond c;
-      stmts ss;
-      stmts at_end
-  | CallStmt call ->
-      List.iter op call.using_params;
-      ()
+          stmts ss;
+          stmts at_end)
+      [@warning "@8@9"])
+  | CallStmt { call_target = _; using_params; returning = _ } ->
+      List.iter op using_params
   | GobackStmt (Some value) -> op value
   | GobackStmt None -> ()
   | DisplayStmt value -> op value
-  | StringStmt s ->
+  | StringStmt { sources; target = _; string_pointer = _ } ->
       List.iter
         (fun (src, delim) ->
           op src;
           match delim with
           | Some (DelimitedBy d) -> op d
           | _ -> ())
-        s.sources
-  | UnstringStmt u ->
-      op u.source;
-      List.iter op u.delimiters
-  | InspectReplacingStmt { search; replacement; _ } ->
+        sources
+  | UnstringStmt { source; delimiters; targets = _; unstring_pointer = _; tallying = _ }
+    ->
+      op source;
+      List.iter op delimiters
+  | InspectStmt { target = _; tallying = _; for_what = _ } -> ()
+  | InspectReplacingStmt { target = _; replacing = _; search; replacement } ->
       op search;
       op replacement
-  | ValidateStmt (ValidateSignatureThreshold { threshold_at_least; _ }) ->
-      op threshold_at_least
-  | ValidateStmt _ -> ()
-  | AssertStmt (AssertOutputDatumConstr (_, _, operands)) ->
-      List.iter op operands
-  | AssertStmt (AssertWithReason (inner, _)) ->
-      check_stmt_functions ctx tbl spans { stmt with node = AssertStmt inner }
-  | AssertStmt (AssertOutputDatumFrom (_, _, replacements)) ->
-      List.iter (fun r -> op r.replace_value) replacements
-  | AssertStmt (AssertContinuingOutput (_, _, clauses)) ->
-      List.iter
-        (function
-          | ContinuingCount count -> op count
-          | ContinuingDatumConstr (_, operands) -> List.iter op operands
-          | ContinuingDatumFrom (_, replacements) ->
-              List.iter (fun r -> op r.replace_value) replacements
-          | ContinuingValue (left, middle, right) ->
-              op left;
-              op middle;
-              op right)
-        clauses
-  | AssertStmt _ -> ()
-  | _ -> ()
+  | ValidateStmt validate -> (
+      (match validate with
+      | ValidateSignature _ -> ()
+      | ValidateSignatureThreshold
+          { threshold_signers = _; threshold_present_flags = _; threshold_at_least }
+        ->
+          op threshold_at_least
+      | ValidateTimeAfter _ -> ()
+      | ValidateTimeBefore _ -> ()
+      | ValidateRangeEndAfter _ -> ())
+      [@warning "@8@9"])
+  | AssertStmt assert_ -> (
+      (match assert_ with
+      | AssertWithReason (inner, _) ->
+          check_stmt_functions ctx tbl spans { stmt with node = AssertStmt inner }
+      | AssertOutputHasValue _ -> ()
+      | AssertOutputAtScriptHash _ -> ()
+      | AssertOutputDatumConstr (_, _, operands) -> List.iter op operands
+      | AssertOutputHasDatum _ -> ()
+      | AssertOutputDatumFrom (_, _, replacements) ->
+          List.iter (fun r -> op r.replace_value) replacements
+      | AssertOutputMatches _ -> ()
+      | AssertMintedValue _ -> ()
+      | AssertTxInputAtScriptHash _ -> ()
+      | AssertContinuingOutput (_, _, clauses) ->
+          List.iter
+            ((function
+              | ContinuingCount count -> op count
+              | ContinuingDatumConstr (_, operands) -> List.iter op operands
+              | ContinuingDatumFrom (_, replacements) ->
+                  List.iter (fun r -> op r.replace_value) replacements
+              | ContinuingValue (left, middle, right) ->
+                  op left;
+                  op middle;
+                  op right)
+            [@warning "@8@9"])
+            clauses)
+      [@warning "@8@9"])
+  | MoveCorresponding _ -> ()
+  | RejectStmt _ -> ()
+  | RejectTransactionStmt { reject_reason = _; reject_code = _ } -> ()
+  | AcceptStmt -> ()
+  | ExitCircuitStmt -> ()
+  | ExitPerformStmt -> ()
+  | ContinueStmt -> ()
+  ) [@warning "@8@9"]
 
 (** Check builtin FUNCTION arity/kinds. Midnight programs skip this:
     midnight_ir owns the Midnight intrinsics (MIDNIGHT-INTRINSIC-002). *)

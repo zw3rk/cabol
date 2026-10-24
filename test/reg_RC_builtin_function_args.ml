@@ -484,6 +484,122 @@ let test_cli_compile_bls_bytes _ =
   assert_bool "bls-bytes must be refused" (status <> 0);
   assert_bool ("names the G1 kind: " ^ err) (contains err "G1 element")
 
+(* ---- Round 3: review round-2 REVISE findings ---- *)
+
+(* Finding 1: COMPUTE walks NOT ON SIZE ERROR. Bodies sit at line 18,
+   so the MOVE in the handler is at line 20 (columns are 0-based
+   pos_cnum-pos_bol, so the FUNCTION keyword is at column 13). *)
+let r3_compute_not_size_kind =
+  review_program
+    "COMPUTE WS-N = 1\n        NOT ON SIZE ERROR\n        MOVE FUNCTION SHA-256(42) TO WS-X\n        END-COMPUTE.\n        GOBACK RETURNING WS-X."
+
+let r3_compute_not_size_arity =
+  review_program
+    "COMPUTE WS-N = 1\n        NOT ON SIZE ERROR\n        MOVE FUNCTION SHA-256(\"a\", \"b\") TO WS-X\n        END-COMPUTE.\n        GOBACK RETURNING WS-X."
+
+let test_r3_compute_not_size_kind _ =
+  assert_first_type ~code:"TYPE007" ~line:20 ~col:13
+    ~message:
+      "FUNCTION SHA-256: argument 1 must be a bytestring, but found an \
+       integer literal"
+    r3_compute_not_size_kind
+
+let test_r3_compute_not_size_arity _ =
+  assert_first_type ~code:"TYPE007" ~line:20 ~col:13
+    ~message:"FUNCTION SHA-256 expects 1 argument(s), but found 2"
+    r3_compute_not_size_arity
+
+(* Finding 2: identical calls report their own spans (physical
+   identity, not structural equality). *)
+let r3_duplicate_args =
+  review_program
+    "GOBACK RETURNING FUNCTION APPEND-BYTES(\n    FUNCTION SHA-256(42),\n    FUNCTION SHA-256(42))."
+
+let r3_duplicate_args_line =
+  review_program
+    "GOBACK RETURNING FUNCTION APPEND-BYTES(FUNCTION SHA-256(42), FUNCTION SHA-256(42))."
+
+let r3_duplicate_stmts =
+  review_program
+    "MOVE FUNCTION SHA-256(42) TO WS-X.\n        MOVE FUNCTION SHA-256(42) TO WS-X.\n        GOBACK RETURNING WS-X."
+
+let assert_two_types ~code ~line1 ~col1 ~line2 ~col2 ~message source =
+  let issues = with_code code (check source) in
+  assert_equal ~msg:"exactly two diagnostics" 2 (List.length issues);
+  let sorted =
+    List.sort
+      (fun (a : Type_checker.warning) (b : Type_checker.warning) ->
+        compare
+          (a.Type_checker.w_loc.line_start, a.Type_checker.w_loc.col_start)
+          (b.Type_checker.w_loc.line_start, b.Type_checker.w_loc.col_start))
+      issues
+  in
+  let first = List.nth sorted 0 in
+  let second = List.nth sorted 1 in
+  assert_equal ~msg:"first diagnostic text" message first.Type_checker.w_message;
+  assert_equal ~msg:"second diagnostic text" message
+    second.Type_checker.w_message;
+  assert_equal ~msg:"first line" line1 first.Type_checker.w_loc.line_start;
+  assert_equal ~msg:"first column" col1 first.Type_checker.w_loc.col_start;
+  assert_equal ~msg:"second line" line2 second.Type_checker.w_loc.line_start;
+  assert_equal ~msg:"second column" col2 second.Type_checker.w_loc.col_start
+
+let sha_int_message =
+  "FUNCTION SHA-256: argument 1 must be a bytestring, but found an \
+   integer literal"
+
+let test_r3_duplicate_args _ =
+  assert_two_types ~code:"TYPE007" ~line1:19 ~col1:4 ~line2:20 ~col2:4
+    ~message:sha_int_message r3_duplicate_args
+
+let test_r3_duplicate_args_line _ =
+  assert_two_types ~code:"TYPE007" ~line1:18 ~col1:47 ~line2:18 ~col2:69
+    ~message:sha_int_message r3_duplicate_args_line
+
+let test_r3_duplicate_stmts _ =
+  assert_two_types ~code:"TYPE007" ~line1:18 ~col1:13 ~line2:19 ~col2:13
+    ~message:sha_int_message r3_duplicate_stmts
+
+(* A word-form MOD desugar next to an identical explicit call keeps the
+   enclosing (MOD-expression) span instead of borrowing the explicit
+   call's span. Line 19: COMPUTE WS-N = "x" MOD 2 — the MOD expression
+   node starts where the desugared left-operand token starts; the
+   string-literal sub-lexer resets its token start to the closing
+   quote (pre-existing lexer quirk, unchanged by this lane), so the
+   span is the 0-based column 25. *)
+let r3_desugar_collision =
+  review_program
+    "MOVE FUNCTION MOD-INTEGER(\"x\", 2) TO WS-N.\n        COMPUTE WS-N = \"x\" MOD 2.\n        GOBACK RETURNING WS-N."
+
+let test_r3_desugar_collision _ =
+  let issues = with_code "TYPE007" (check r3_desugar_collision) in
+  assert_equal ~msg:"exactly two diagnostics" 2 (List.length issues);
+  let sorted =
+    List.sort
+      (fun (a : Type_checker.warning) (b : Type_checker.warning) ->
+        compare
+          (a.Type_checker.w_loc.line_start, a.Type_checker.w_loc.col_start)
+          (b.Type_checker.w_loc.line_start, b.Type_checker.w_loc.col_start))
+      issues
+  in
+  let first = List.nth sorted 0 in
+  let second = List.nth sorted 1 in
+  let mod_message =
+    "FUNCTION MOD-INTEGER: argument 1 must be an integer, but found a \
+     string literal"
+  in
+  assert_equal ~msg:"explicit call keeps its span (line)" 18
+    first.Type_checker.w_loc.line_start;
+  assert_equal ~msg:"explicit call keeps its span (column)" 13
+    first.Type_checker.w_loc.col_start;
+  assert_equal ~msg:"explicit call text" mod_message
+    first.Type_checker.w_message;
+  assert_equal ~msg:"desugar takes the enclosing span (line)" 19
+    second.Type_checker.w_loc.line_start;
+  assert_equal ~msg:"desugar takes the enclosing span (column)" 25
+    second.Type_checker.w_loc.col_start;
+  assert_equal ~msg:"desugar text" mod_message second.Type_checker.w_message
+
 let () =
   run_test_tt_main
     (TestList
@@ -513,4 +629,10 @@ let () =
          "r2-scalarmul-order" >:: test_r2_scalarmul_order;
          "r2-head-list-int" >:: test_r2_head_list_int;
          "cli-compile-bool-variable" >:: test_cli_compile_bool_variable;
-         "cli-compile-bls-bytes" >:: test_cli_compile_bls_bytes ])
+         "cli-compile-bls-bytes" >:: test_cli_compile_bls_bytes;
+         "r3-compute-not-size-kind" >:: test_r3_compute_not_size_kind;
+         "r3-compute-not-size-arity" >:: test_r3_compute_not_size_arity;
+         "r3-duplicate-args" >:: test_r3_duplicate_args;
+         "r3-duplicate-args-line" >:: test_r3_duplicate_args_line;
+         "r3-duplicate-stmts" >:: test_r3_duplicate_stmts;
+         "r3-desugar-collision" >:: test_r3_desugar_collision ])
