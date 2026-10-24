@@ -467,6 +467,13 @@
  (libraries cabol.parser ounit2 unix)
  (modules reg_ERROR_channel_safety))
 
+; Defects batch RESOURCE-1: CPS optimizer counters are serialized across
+; whole-level calls (two hammering domains never exceed one run's count).
+(test
+ (name reg_RESOURCE_optimizer_stats)
+ (libraries cabol.cps cabol.common ounit2 unix)
+ (modules reg_RESOURCE_optimizer_stats))
+
 
 ; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
 ;   area measured at lex_start_p). C-10 revised 2026-10-02: '*' after any

@@ -1136,8 +1136,28 @@ let shrink_fixpoint term =
   in
   go term
 
+(** Serializes whole-level optimization (RESOURCE-1). [stats] is one
+    process-global record and every level resets it before its passes
+    increment the counters, so two overlapping O1/O2 compiles used to
+    interleave [reset_stats] with the increments and the published
+    [stats] value (and the O1/O2 log line) mixed both runs' counters.
+    The rewrite result never branches on the counters, but the
+    published value is observable. Holding this mutex across
+    reset→passes→report makes one call's counters atomic, so the
+    global counter never exceeds what a single call can produce and a
+    snapshot taken between calls is exactly the last call's.
+    Locking: no caller holds another mutex across this call —
+    [Parse.with_parse_lock] wraps only the parse itself — and nothing
+    under this lock acquires a second one, so no ordering hazard. *)
+let optimize_mutex = Mutex.create ()
+
+let with_optimize_lock f =
+  Mutex.lock optimize_mutex;
+  Fun.protect ~finally:(fun () -> Mutex.unlock optimize_mutex) f
+
 (** Apply optimizations based on level *)
 let optimize_at_level level prog =
+  with_optimize_lock (fun () ->
   match level with
   | Cabol_common.Optimization_level.O0 -> prog  (* No CPS optimizations *)
   | Cabol_common.Optimization_level.O1 ->
@@ -1160,4 +1180,4 @@ let optimize_at_level level prog =
         |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)
         |> optimize_fixpoint    (* Re-run O2 to clean up after shrinking *)
       in
-      { prog with body }
+      { prog with body })
