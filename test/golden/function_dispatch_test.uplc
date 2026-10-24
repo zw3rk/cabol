@@ -1,52 +1,55 @@
 (program 1.1.0
-(lam ctx_0
-  (force
-    (case
-      [(builtin equalsInteger)
-        [(force (builtin chooseData))
-          ctx_0
-          (lam choose_data_case_4557 (con integer 0))
-          (lam choose_data_case_4556 (con integer 1))
-          (lam choose_data_case_4555 (con integer 2))
-          (lam choose_data_case_4554 (con integer 3))
-          (lam choose_data_case_4553 (con integer 4))
-          (lam choose_data_case_4552 (con integer 5))]
-        (con integer 0)]
-      (delay (error))
-      (delay
-        [(lam v3_ctx_pair_4560
-           (case
-             v3_ctx_pair_4560
-             (lam pv11_pair_a_4668
-               (lam pv11_pair_b_4669
-                 (force
-                   (case
-                     [(builtin equalsInteger) pv11_pair_a_4668 (con integer 0)]
-                     (delay (error))
-                     (delay
-                       [(lam v3_ctx_fields_4563
-                          (force
-                            (case
-                              v3_ctx_fields_4563
-                              (lam pv11_list_h_4718
-                                (lam pv11_list_t_4719
-                                  (delay
-                                    [(lam v3_shape_tail_129_4565
-                                       [(lam D_TRANSACTION_4566
-                                          (force
-                                            (case
-                                              v3_shape_tail_129_4565
-                                              (lam pv11_list_h_4716
-                                                (lam pv11_list_t_4717
-                                                  (delay
-                                                    [(lam v3_shape_tail_131_4568
-                                                       [(lam D_REDEEMER_4569
-                                                          (force
-                                                            (case
-                                                              v3_shape_tail_131_4568
-                                                              (lam pv11_list_h_4714
-                                                                (lam pv11_list_t_4715
-                                                                  (delay
+[(lam factor_4720
+   (lam ctx_0
+     (force
+       (case
+         [(builtin equalsInteger)
+           [(force (builtin chooseData))
+             ctx_0
+             (lam choose_data_case_4557 (con integer 0))
+             (lam choose_data_case_4556 (con integer 1))
+             (lam choose_data_case_4555 (con integer 2))
+             (lam choose_data_case_4554 (con integer 3))
+             (lam choose_data_case_4553 (con integer 4))
+             (lam choose_data_case_4552 (con integer 5))]
+           (con integer 0)]
+         (delay (error))
+         (delay
+           [(lam v3_ctx_pair_4560
+              (case
+                v3_ctx_pair_4560
+                (lam pv11_pair_a_4668
+                  (lam pv11_pair_b_4669
+                    (force
+                      (case
+                        [(builtin equalsInteger)
+                          pv11_pair_a_4668
+                          (con integer 0)]
+                        (delay (error))
+                        (delay
+                          [(lam v3_ctx_fields_4563
+                             (force
+                               (case
+                                 v3_ctx_fields_4563
+                                 (lam pv11_list_h_4718
+                                   (lam pv11_list_t_4719
+                                     (delay
+                                       [(lam v3_shape_tail_129_4565
+                                          [(lam D_TRANSACTION_4566
+                                             (force
+                                               (case
+                                                 v3_shape_tail_129_4565
+                                                 (lam pv11_list_h_4716
+                                                   (lam pv11_list_t_4717
+                                                     (delay
+                                                       [(lam v3_shape_tail_131_4568
+                                                          [(lam D_REDEEMER_4569
+                                                             (force
+                                                               (case
+                                                                 v3_shape_tail_131_4568
+                                                                 (lam pv11_list_h_4714
+                                                                   (lam pv11_list_t_4715
+                                                                    (delay
                                                                     [(lam v3_shape_tail_133_4571
                                                                     [(lam SCRIPT_INFO_4572
                                                                     (force
@@ -327,10 +330,10 @@
                                                                     (force
                                                                     (case
                                                                     [(builtin equalsByteString)
-                                                                    [(builtin sha2_256)
-                                                                    (con bytestring #68656c6c6f)]
-                                                                    [(builtin sha2_256)
-                                                                    (con bytestring #68656c6c6f)]]
+                                                                    [factor_4720
+                                                                    (con unit ())]
+                                                                    [factor_4720
+                                                                    (con unit ())]]
                                                                     (delay
                                                                     (error))
                                                                     (delay
@@ -425,14 +428,16 @@
                                                                     D_TRANSACTION_4566]])))))))
                                                                     pv11_list_h_4714])
                                                                     pv11_list_t_4715])))
-                                                              (delay (error)))))
-                                                         [(force
-                                                            (builtin headList))
-                                                           v3_shape_tail_129_4565]])
-                                                      pv11_list_t_4717])))
-                                              (delay (error)))))
-                                         pv11_list_h_4718])
-                                      pv11_list_t_4719])))
-                              (delay (error)))))
-                         pv11_pair_b_4669])))))))
-          [(builtin unConstrData) ctx_0]])))))
+                                                                 (delay
+                                                                   (error)))))
+                                                            [(force
+                                                               (builtin headList))
+                                                              v3_shape_tail_129_4565]])
+                                                         pv11_list_t_4717])))
+                                                 (delay (error)))))
+                                            pv11_list_h_4718])
+                                         pv11_list_t_4719])))
+                                 (delay (error)))))
+                            pv11_pair_b_4669])))))))
+             [(builtin unConstrData) ctx_0]])))))
+  (lam factor_arg_4721 [(builtin sha2_256) (con bytestring #68656c6c6f)])])

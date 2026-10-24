@@ -6,48 +6,50 @@
             [(lam f_dropList_627015
                [(lam f_fstPair_627016
                   [(lam f_sndPair_627017
-                     [(lam factor_627035
-                        [(lam factor_627033
-                           [(lam factor_627031
-                              [(lam factor_627029
-                                 [(lam factor_627023
-                                    [(lam factor_627018
-                                       [(lam Z_626947
-                                          (lam ctx_0
-                                            (force
-                                              (case
-                                                [(builtin equalsInteger)
-                                                  [(force (builtin chooseData))
-                                                    ctx_0
-                                                    (lam choose_data_case_619682
-                                                      (con integer 0))
-                                                    (lam choose_data_case_619681
-                                                      (con integer 1))
-                                                    (lam choose_data_case_619680
-                                                      (con integer 2))
-                                                    (lam choose_data_case_619679
-                                                      (con integer 3))
-                                                    (lam choose_data_case_619678
-                                                      (con integer 4))
-                                                    (lam choose_data_case_619677
-                                                      (con integer 5))]
-                                                  (con integer 0)]
-                                                (delay (error))
-                                                (delay
-                                                  [(lam VAA_NULLIFIER_POLICY_619676
-                                                     [(lam v3_ctx_pair_619685
-                                                        (case
-                                                          v3_ctx_pair_619685
-                                                          (lam pv11_pair_a_626959
-                                                            (lam pv11_pair_b_626960
-                                                              (force
-                                                                (case
-                                                                  [(builtin equalsInteger)
+                     [(lam factor_627037
+                        [(lam factor_627035
+                           [(lam factor_627033
+                              [(lam factor_627031
+                                 [(lam factor_627029
+                                    [(lam factor_627023
+                                       [(lam factor_627018
+                                          [(lam Z_626947
+                                             (lam ctx_0
+                                               (force
+                                                 (case
+                                                   [(builtin equalsInteger)
+                                                     [(force
+                                                        (builtin chooseData))
+                                                       ctx_0
+                                                       (lam choose_data_case_619682
+                                                         (con integer 0))
+                                                       (lam choose_data_case_619681
+                                                         (con integer 1))
+                                                       (lam choose_data_case_619680
+                                                         (con integer 2))
+                                                       (lam choose_data_case_619679
+                                                         (con integer 3))
+                                                       (lam choose_data_case_619678
+                                                         (con integer 4))
+                                                       (lam choose_data_case_619677
+                                                         (con integer 5))]
+                                                     (con integer 0)]
+                                                   (delay (error))
+                                                   (delay
+                                                     [(lam VAA_NULLIFIER_POLICY_619676
+                                                        [(lam v3_ctx_pair_619685
+                                                           (case
+                                                             v3_ctx_pair_619685
+                                                             (lam pv11_pair_a_626959
+                                                               (lam pv11_pair_b_626960
+                                                                 (force
+                                                                   (case
+                                                                    [(builtin equalsInteger)
                                                                     pv11_pair_a_626959
                                                                     (con integer 0)]
-                                                                  (delay
+                                                                    (delay
                                                                     (error))
-                                                                  (delay
+                                                                    (delay
                                                                     [(lam v3_ctx_fields_619688
                                                                     (force
                                                                     (case
@@ -353,13 +355,8 @@
                                                                     [f_ifThenElse_627011
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_627012
-                                                                    [f_tailList_627013
-                                                                    [f_sndPair_627017
-                                                                    [(builtin unConstrData)
-                                                                    VAA_REDEEMER_619694]]]]]
+                                                                    [factor_627037
+                                                                    VAA_REDEEMER_619694
                                                                     [factor_627033
                                                                     VAA_REDEEMER_619694]]
                                                                     (delay
@@ -373,13 +370,8 @@
                                                                     (delay
                                                                     (con bool True))
                                                                     (delay
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_627012
-                                                                    [f_tailList_627013
-                                                                    [f_sndPair_627017
-                                                                    [(builtin unConstrData)
-                                                                    VAA_REDEEMER_619694]]]]]
+                                                                    [factor_627037
+                                                                    VAA_REDEEMER_619694
                                                                     [factor_627035
                                                                     VAA_REDEEMER_619694]])])
                                                                     (delay
@@ -633,43 +625,47 @@
                                                                     (delay
                                                                     (error)))))
                                                                     pv11_pair_b_626960])))))))
-                                                       [(builtin unConstrData)
-                                                         ctx_0]])
-                                                    [(builtin bData)
-                                                      (con bytestring #facadefacadefacadefacadefacadefacadefacadefacadefacadefa)]])))))
-                                         (lam f_626948
-                                           [(lam x_626949
-                                              [f_626948
-                                                (lam v_626950
-                                                  [x_626949 x_626949 v_626950])])
-                                             (lam x_626951
-                                               [f_626948
-                                                 (lam v_626952
-                                                   [x_626951 x_626951 v_626952])])])])
-                                      (lam VAA_NULLIFIER_POLICY_627019
-                                        (lam Z_627020
-                                          (lam link_fields_cached_vaa_redeemer_47_627021
-                                            (lam v3_txinfo_fields_627022
-                                              [(lam WS_LOOKUP_IDX_uw_114_619796
-                                                 (force
-                                                   (case
-                                                     [(builtin equalsInteger)
-                                                       WS_LOOKUP_IDX_uw_114_619796
-                                                       (con integer 0)]
-                                                     (delay
-                                                       (force
-                                                         (case
-                                                           [(builtin equalsInteger)
-                                                             WS_LOOKUP_IDX_uw_114_619796
-                                                             (con integer 1)]
-                                                           (delay
-                                                             (force
-                                                               (case
-                                                                 [(builtin equalsInteger)
-                                                                   WS_LOOKUP_IDX_uw_114_619796
-                                                                   (con integer 2)]
-                                                                 (delay
-                                                                   (force
+                                                          [(builtin unConstrData)
+                                                            ctx_0]])
+                                                       [(builtin bData)
+                                                         (con bytestring #facadefacadefacadefacadefacadefacadefacadefacadefacadefa)]])))))
+                                            (lam f_626948
+                                              [(lam x_626949
+                                                 [f_626948
+                                                   (lam v_626950
+                                                     [x_626949
+                                                       x_626949
+                                                       v_626950])])
+                                                (lam x_626951
+                                                  [f_626948
+                                                    (lam v_626952
+                                                      [x_626951
+                                                        x_626951
+                                                        v_626952])])])])
+                                         (lam VAA_NULLIFIER_POLICY_627019
+                                           (lam Z_627020
+                                             (lam link_fields_cached_vaa_redeemer_47_627021
+                                               (lam v3_txinfo_fields_627022
+                                                 [(lam WS_LOOKUP_IDX_uw_114_619796
+                                                    (force
+                                                      (case
+                                                        [(builtin equalsInteger)
+                                                          WS_LOOKUP_IDX_uw_114_619796
+                                                          (con integer 0)]
+                                                        (delay
+                                                          (force
+                                                            (case
+                                                              [(builtin equalsInteger)
+                                                                WS_LOOKUP_IDX_uw_114_619796
+                                                                (con integer 1)]
+                                                              (delay
+                                                                (force
+                                                                  (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_114_619796
+                                                                    (con integer 2)]
+                                                                    (delay
+                                                                    (force
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     WS_LOOKUP_IDX_uw_114_619796
@@ -866,8 +862,8 @@
                                                                     (error))
                                                                     (delay
                                                                     (con unit ())))))])))))
-                                                                 (delay
-                                                                   (force
+                                                                    (delay
+                                                                    (force
                                                                     [f_ifThenElse_627011
                                                                     (force
                                                                     (case
@@ -958,11 +954,11 @@
                                                                     (error))
                                                                     (delay
                                                                     (con unit ())))))])))))
-                                                           (delay
-                                                             (force
-                                                               [f_ifThenElse_627011
-                                                                 (force
-                                                                   (case
+                                                              (delay
+                                                                (force
+                                                                  [f_ifThenElse_627011
+                                                                    (force
+                                                                    (case
                                                                     [(builtin verifyEd25519Signature)
                                                                     (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
                                                                     [(builtin unBData)
@@ -978,10 +974,10 @@
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool False))))
-                                                                 (delay
-                                                                   (error))
-                                                                 (delay
-                                                                   (force
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (force
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [Z_627020
@@ -1050,32 +1046,32 @@
                                                                     (error))
                                                                     (delay
                                                                     (con unit ())))))])))))
-                                                     (delay
-                                                       (force
-                                                         [f_ifThenElse_627011
-                                                           (force
-                                                             (case
-                                                               [(builtin verifyEd25519Signature)
-                                                                 (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
-                                                                 [(builtin unBData)
-                                                                   [f_headList_627012
+                                                        (delay
+                                                          (force
+                                                            [f_ifThenElse_627011
+                                                              (force
+                                                                (case
+                                                                  [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_627012
                                                                     link_fields_cached_vaa_redeemer_47_627021]]
-                                                                 [(builtin unBData)
-                                                                   [f_headList_627012
+                                                                    [(builtin unBData)
+                                                                    [f_headList_627012
                                                                     [f_tailList_627013
                                                                     [f_dropList_627015
                                                                     (con integer 5)
                                                                     link_fields_cached_vaa_redeemer_47_627021]]]]]
-                                                               (delay
-                                                                 (con bool True))
-                                                               (delay
-                                                                 (con bool False))))
-                                                           (delay (error))
-                                                           (delay
-                                                             (force
-                                                               (case
-                                                                 [(builtin equalsInteger)
-                                                                   [Z_627020
+                                                                  (delay
+                                                                    (con bool True))
+                                                                  (delay
+                                                                    (con bool False))))
+                                                              (delay (error))
+                                                              (delay
+                                                                (force
+                                                                  (case
+                                                                    [(builtin equalsInteger)
+                                                                    [Z_627020
                                                                     (lam lookup_self_179_620016
                                                                     (lam lookup_lst_180_620017
                                                                     (force
@@ -1136,42 +1132,42 @@
                                                                     [f_dropList_627015
                                                                     (con integer 3)
                                                                     v3_txinfo_fields_627022]]]]]
-                                                                   (con integer 1)]
-                                                                 (delay
-                                                                   (error))
-                                                                 (delay
-                                                                   (con unit ())))))])))))
-                                                [(builtin unIData)
-                                                  [f_headList_627012
-                                                    [f_tailList_627013
-                                                      [f_dropList_627015
-                                                        (con integer 4)
-                                                        link_fields_cached_vaa_redeemer_47_627021]]]]]))))])
-                                   (lam VAA_NULLIFIER_POLICY_627024
-                                     (lam Z_627025
-                                       (lam factor_627026
-                                         (lam link_fields_cached_vaa_redeemer_47_627027
-                                           (lam v3_txinfo_fields_627028
-                                             [(lam WS_LOOKUP_IDX_uw_81_619789
-                                                (force
-                                                  (case
-                                                    [(builtin equalsInteger)
-                                                      WS_LOOKUP_IDX_uw_81_619789
-                                                      (con integer 0)]
-                                                    (delay
-                                                      (force
-                                                        (case
-                                                          [(builtin equalsInteger)
-                                                            WS_LOOKUP_IDX_uw_81_619789
-                                                            (con integer 1)]
-                                                          (delay
-                                                            (force
-                                                              (case
-                                                                [(builtin equalsInteger)
-                                                                  WS_LOOKUP_IDX_uw_81_619789
-                                                                  (con integer 2)]
-                                                                (delay
-                                                                  (force
+                                                                    (con integer 1)]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (con unit ())))))])))))
+                                                   [(builtin unIData)
+                                                     [f_headList_627012
+                                                       [f_tailList_627013
+                                                         [f_dropList_627015
+                                                           (con integer 4)
+                                                           link_fields_cached_vaa_redeemer_47_627021]]]]]))))])
+                                      (lam VAA_NULLIFIER_POLICY_627024
+                                        (lam Z_627025
+                                          (lam factor_627026
+                                            (lam link_fields_cached_vaa_redeemer_47_627027
+                                              (lam v3_txinfo_fields_627028
+                                                [(lam WS_LOOKUP_IDX_uw_81_619789
+                                                   (force
+                                                     (case
+                                                       [(builtin equalsInteger)
+                                                         WS_LOOKUP_IDX_uw_81_619789
+                                                         (con integer 0)]
+                                                       (delay
+                                                         (force
+                                                           (case
+                                                             [(builtin equalsInteger)
+                                                               WS_LOOKUP_IDX_uw_81_619789
+                                                               (con integer 1)]
+                                                             (delay
+                                                               (force
+                                                                 (case
+                                                                   [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_81_619789
+                                                                    (con integer 2)]
+                                                                   (delay
+                                                                    (force
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     WS_LOOKUP_IDX_uw_81_619789
@@ -1232,8 +1228,8 @@
                                                                     Z_627025
                                                                     link_fields_cached_vaa_redeemer_47_627027
                                                                     v3_txinfo_fields_627028])])))))
-                                                                (delay
-                                                                  (force
+                                                                   (delay
+                                                                    (force
                                                                     [f_ifThenElse_627011
                                                                     (force
                                                                     (case
@@ -1256,11 +1252,11 @@
                                                                     Z_627025
                                                                     link_fields_cached_vaa_redeemer_47_627027
                                                                     v3_txinfo_fields_627028])])))))
-                                                          (delay
-                                                            (force
-                                                              [f_ifThenElse_627011
-                                                                (force
-                                                                  (case
+                                                             (delay
+                                                               (force
+                                                                 [f_ifThenElse_627011
+                                                                   (force
+                                                                    (case
                                                                     [(builtin verifyEd25519Signature)
                                                                     (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
                                                                     [(builtin unBData)
@@ -1272,72 +1268,81 @@
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool False))))
-                                                                (delay (error))
-                                                                (delay
-                                                                  [factor_627026
+                                                                   (delay
+                                                                    (error))
+                                                                   (delay
+                                                                    [factor_627026
                                                                     VAA_NULLIFIER_POLICY_627024
                                                                     Z_627025
                                                                     link_fields_cached_vaa_redeemer_47_627027
                                                                     v3_txinfo_fields_627028])])))))
-                                                    (delay
-                                                      (force
-                                                        [f_ifThenElse_627011
-                                                          (force
-                                                            (case
-                                                              [(builtin verifyEd25519Signature)
-                                                                (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
-                                                                [(builtin unBData)
-                                                                  [f_headList_627012
+                                                       (delay
+                                                         (force
+                                                           [f_ifThenElse_627011
+                                                             (force
+                                                               (case
+                                                                 [(builtin verifyEd25519Signature)
+                                                                   (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
+                                                                   [(builtin unBData)
+                                                                    [f_headList_627012
                                                                     link_fields_cached_vaa_redeemer_47_627027]]
-                                                                [factor_627029
-                                                                  link_fields_cached_vaa_redeemer_47_627027]]
-                                                              (delay
-                                                                (con bool True))
-                                                              (delay
-                                                                (con bool False))))
-                                                          (delay (error))
-                                                          (delay
-                                                            [factor_627026
-                                                              VAA_NULLIFIER_POLICY_627024
-                                                              Z_627025
-                                                              link_fields_cached_vaa_redeemer_47_627027
-                                                              v3_txinfo_fields_627028])])))))
-                                               [(builtin unIData)
-                                                 [f_headList_627012
-                                                   [f_tailList_627013
-                                                     [f_dropList_627015
-                                                       (con integer 2)
-                                                       link_fields_cached_vaa_redeemer_47_627027]]]]])))))])
-                                (lam link_fields_cached_vaa_redeemer_47_627030
+                                                                   [factor_627029
+                                                                    link_fields_cached_vaa_redeemer_47_627027]]
+                                                                 (delay
+                                                                   (con bool True))
+                                                                 (delay
+                                                                   (con bool False))))
+                                                             (delay (error))
+                                                             (delay
+                                                               [factor_627026
+                                                                 VAA_NULLIFIER_POLICY_627024
+                                                                 Z_627025
+                                                                 link_fields_cached_vaa_redeemer_47_627027
+                                                                 v3_txinfo_fields_627028])])))))
+                                                  [(builtin unIData)
+                                                    [f_headList_627012
+                                                      [f_tailList_627013
+                                                        [f_dropList_627015
+                                                          (con integer 2)
+                                                          link_fields_cached_vaa_redeemer_47_627027]]]]])))))])
+                                   (lam link_fields_cached_vaa_redeemer_47_627030
+                                     [(builtin unBData)
+                                       [f_headList_627012
+                                         [f_tailList_627013
+                                           [f_dropList_627015
+                                             (con integer 3)
+                                             link_fields_cached_vaa_redeemer_47_627030]]]])])
+                                (lam link_fields_cached_vaa_redeemer_47_627032
                                   [(builtin unBData)
                                     [f_headList_627012
                                       [f_tailList_627013
-                                        [f_dropList_627015
-                                          (con integer 3)
-                                          link_fields_cached_vaa_redeemer_47_627030]]]])])
-                             (lam link_fields_cached_vaa_redeemer_47_627032
-                               [(builtin unBData)
+                                        [f_tailList_627013
+                                          link_fields_cached_vaa_redeemer_47_627032]]]])])
+                             (lam VAA_REDEEMER_627034
+                               [(builtin unIData)
                                  [f_headList_627012
                                    [f_tailList_627013
-                                     [f_tailList_627013
-                                       link_fields_cached_vaa_redeemer_47_627032]]]])])
-                          (lam VAA_REDEEMER_627034
+                                     [f_dropList_627015
+                                       (con integer 2)
+                                       [f_sndPair_627017
+                                         [(builtin unConstrData)
+                                           VAA_REDEEMER_627034]]]]]])])
+                          (lam VAA_REDEEMER_627036
                             [(builtin unIData)
                               [f_headList_627012
                                 [f_tailList_627013
                                   [f_dropList_627015
-                                    (con integer 2)
+                                    (con integer 4)
                                     [f_sndPair_627017
                                       [(builtin unConstrData)
-                                        VAA_REDEEMER_627034]]]]]])])
-                       (lam VAA_REDEEMER_627036
-                         [(builtin unIData)
-                           [f_headList_627012
-                             [f_tailList_627013
-                               [f_dropList_627015
-                                 (con integer 4)
+                                        VAA_REDEEMER_627036]]]]]])])
+                       (lam VAA_REDEEMER_627038
+                         [(builtin equalsInteger)
+                           [(builtin unIData)
+                             [f_headList_627012
+                               [f_tailList_627013
                                  [f_sndPair_627017
-                                   [(builtin unConstrData) VAA_REDEEMER_627036]]]]]])])
+                                   [(builtin unConstrData) VAA_REDEEMER_627038]]]]]])])
                     (force (force (builtin sndPair)))])
                  (force (force (builtin fstPair)))])
               (force (builtin dropList))])

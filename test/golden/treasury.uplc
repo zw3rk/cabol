@@ -2,52 +2,51 @@
 [(lam f_headList_19965
    [(lam f_tailList_19966
       [(lam f_sndPair_19967
-         [(lam factor_19968
-            [(lam Z_19881
-               (lam ctx_0
-                 (force
-                   (case
-                     [(builtin equalsInteger)
-                       [(force (builtin chooseData))
-                         ctx_0
-                         (lam choose_data_case_19614 (con integer 0))
-                         (lam choose_data_case_19613 (con integer 1))
-                         (lam choose_data_case_19612 (con integer 2))
-                         (lam choose_data_case_19611 (con integer 3))
-                         (lam choose_data_case_19610 (con integer 4))
-                         (lam choose_data_case_19609 (con integer 5))]
-                       (con integer 0)]
-                     (delay (error))
-                     (delay
-                       [(lam v3_ctx_pair_19617
-                          (case
-                            v3_ctx_pair_19617
-                            (lam pv11_pair_a_19893
-                              (lam pv11_pair_b_19894
-                                (force
-                                  (case
-                                    [(builtin equalsInteger)
-                                      pv11_pair_a_19893
-                                      (con integer 0)]
-                                    (delay (error))
-                                    (delay
-                                      [(lam v3_ctx_fields_19620
-                                         (force
-                                           (case
-                                             v3_ctx_fields_19620
-                                             (lam pv11_list_h_19963
-                                               (lam pv11_list_t_19964
-                                                 (delay
-                                                   [(lam v3_shape_tail_377_19622
-                                                      [(lam SCRIPT_TRANSACTION_19623
-                                                         (force
-                                                           (case
-                                                             v3_shape_tail_377_19622
-                                                             (lam pv11_list_h_19961
-                                                               (lam pv11_list_t_19962
-                                                                 (delay
-                                                                   [(lam v3_shape_tail_379_19625
-                                                                    [(lam TREASURY_REDEEMER_19626
+         [(lam Z_19881
+            (lam ctx_0
+              (force
+                (case
+                  [(builtin equalsInteger)
+                    [(force (builtin chooseData))
+                      ctx_0
+                      (lam choose_data_case_19614 (con integer 0))
+                      (lam choose_data_case_19613 (con integer 1))
+                      (lam choose_data_case_19612 (con integer 2))
+                      (lam choose_data_case_19611 (con integer 3))
+                      (lam choose_data_case_19610 (con integer 4))
+                      (lam choose_data_case_19609 (con integer 5))]
+                    (con integer 0)]
+                  (delay (error))
+                  (delay
+                    [(lam v3_ctx_pair_19617
+                       (case
+                         v3_ctx_pair_19617
+                         (lam pv11_pair_a_19893
+                           (lam pv11_pair_b_19894
+                             (force
+                               (case
+                                 [(builtin equalsInteger)
+                                   pv11_pair_a_19893
+                                   (con integer 0)]
+                                 (delay (error))
+                                 (delay
+                                   [(lam v3_ctx_fields_19620
+                                      (force
+                                        (case
+                                          v3_ctx_fields_19620
+                                          (lam pv11_list_h_19963
+                                            (lam pv11_list_t_19964
+                                              (delay
+                                                [(lam v3_shape_tail_377_19622
+                                                   [(lam SCRIPT_TRANSACTION_19623
+                                                      (force
+                                                        (case
+                                                          v3_shape_tail_377_19622
+                                                          (lam pv11_list_h_19961
+                                                            (lam pv11_list_t_19962
+                                                              (delay
+                                                                [(lam v3_shape_tail_379_19625
+                                                                   [(lam TREASURY_REDEEMER_19626
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_379_19625
@@ -345,9 +344,30 @@
                                                                     (case
                                                                     [(builtin equalsByteString)
                                                                     [(builtin unBData)
-                                                                    [factor_19968
-                                                                    TREASURY_DATUM_19709
-                                                                    Z_19881
+                                                                    [Z_19881
+                                                                    (lam self_244_19719
+                                                                    (lam fnd_lst_245_19720
+                                                                    (lam fnd_idx_246_19721
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    fnd_idx_246_19721
+                                                                    (con integer 0)]
+                                                                    (delay
+                                                                    [self_244_19719
+                                                                    [f_tailList_19966
+                                                                    fnd_lst_245_19720]
+                                                                    [(builtin subtractInteger)
+                                                                    fnd_idx_246_19721
+                                                                    (con integer 1)]])
+                                                                    (delay
+                                                                    [f_headList_19965
+                                                                    fnd_lst_245_19720]))))))
+                                                                    [(builtin unListData)
+                                                                    [f_headList_19965
+                                                                    [f_sndPair_19967
+                                                                    [(builtin unConstrData)
+                                                                    TREASURY_DATUM_19709]]]]
                                                                     [(builtin subtractInteger)
                                                                     WS_SIGNER_IDX_19712
                                                                     (con integer 1)]]]
@@ -628,9 +648,30 @@
                                                                     (builtin dropList))
                                                                     (con integer 7)
                                                                     v3_txinfo_fields_19642]]]]
-                                                                    [factor_19968
-                                                                    TREASURY_DATUM_19709
-                                                                    Z_19881
+                                                                    [Z_19881
+                                                                    (lam self_128_19828
+                                                                    (lam fnd_lst_129_19829
+                                                                    (lam fnd_idx_130_19830
+                                                                    (force
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    fnd_idx_130_19830
+                                                                    (con integer 0)]
+                                                                    (delay
+                                                                    [self_128_19828
+                                                                    [f_tailList_19966
+                                                                    fnd_lst_129_19829]
+                                                                    [(builtin subtractInteger)
+                                                                    fnd_idx_130_19830
+                                                                    (con integer 1)]])
+                                                                    (delay
+                                                                    [f_headList_19965
+                                                                    fnd_lst_129_19829]))))))
+                                                                    [(builtin unListData)
+                                                                    [f_headList_19965
+                                                                    [f_sndPair_19967
+                                                                    [(builtin unConstrData)
+                                                                    TREASURY_DATUM_19709]]]]
                                                                     [(builtin subtractInteger)
                                                                     WS_SIGNER_IDX_19797
                                                                     (con integer 1)]]]
@@ -789,40 +830,16 @@
                                                                     (delay
                                                                     (error)))))
                                                                     pv11_list_h_19961])
-                                                                    pv11_list_t_19962])))
-                                                             (delay (error)))))
-                                                        pv11_list_h_19963])
-                                                     pv11_list_t_19964])))
-                                             (delay (error)))))
-                                        pv11_pair_b_19894])))))))
-                         [(builtin unConstrData) ctx_0]])))))
-              (lam f_19882
-                [(lam x_19883
-                   [f_19882 (lam v_19884 [x_19883 x_19883 v_19884])])
-                  (lam x_19885
-                    [f_19882 (lam v_19886 [x_19885 x_19885 v_19886])])])])
-           (lam TREASURY_DATUM_19969
-             (lam Z_19970
-               [Z_19970
-                 (lam self_244_19719
-                   (lam fnd_lst_245_19720
-                     (lam fnd_idx_246_19721
-                       (force
-                         (case
-                           [(builtin equalsInteger)
-                             fnd_idx_246_19721
-                             (con integer 0)]
-                           (delay
-                             [self_244_19719
-                               [f_tailList_19966 fnd_lst_245_19720]
-                               [(builtin subtractInteger)
-                                 fnd_idx_246_19721
-                                 (con integer 1)]])
-                           (delay [f_headList_19965 fnd_lst_245_19720]))))))
-                 [(builtin unListData)
-                   [f_headList_19965
-                     [f_sndPair_19967
-                       [(builtin unConstrData) TREASURY_DATUM_19969]]]]]))])
+                                                                  pv11_list_t_19962])))
+                                                          (delay (error)))))
+                                                     pv11_list_h_19963])
+                                                  pv11_list_t_19964])))
+                                          (delay (error)))))
+                                     pv11_pair_b_19894])))))))
+                      [(builtin unConstrData) ctx_0]])))))
+           (lam f_19882
+             [(lam x_19883 [f_19882 (lam v_19884 [x_19883 x_19883 v_19884])])
+               (lam x_19885 [f_19882 (lam v_19886 [x_19885 x_19885 v_19886])])])])
         (force (force (builtin sndPair)))])
      (force (builtin tailList))])
   (force (builtin headList))])
