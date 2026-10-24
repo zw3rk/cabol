@@ -348,10 +348,19 @@ let transform_to_cps ?(check_cli = Cabol_common.Check_policy.empty_cli) program 
       Cabol_common.Phase_timings.Transform (fun () ->
         Cabol_cps.Transform.transform_program_with_locations ~check_cli program)
   with
-  | Cabol_cps.Transform_error.Error err ->
-      Printf.eprintf "CPS transformation error: %s\n"
-        (Cabol_cps.Transform_error.to_string err);
-      exit 1
+  | Cabol_cps.Transform_error.Error err -> (
+      match err with
+      | Cabol_cps.Transform_error.LinkageWrite _ ->
+          (* CBL-57 carries its own registered file:line:col: form
+             (Transform_error.to_string); print it bare, exactly as the
+             validator-era diagnostic printed. *)
+          Printf.eprintf "%s\n"
+            (Cabol_cps.Transform_error.to_string err);
+          exit 1
+      | _ ->
+          Printf.eprintf "CPS transformation error: %s\n"
+            (Cabol_cps.Transform_error.to_string err);
+          exit 1 )
   | e ->
       Printf.eprintf "Unexpected error during CPS transformation: %s\n"
         (Printexc.to_string e);
@@ -656,10 +665,16 @@ let run_command (opts : Cli_args.run_options) =
       (* CPS transform + optimize + codegen *)
       let cps_prog =
         try Cabol_cps.Transform.transform_program program
-        with Cabol_cps.Transform_error.Error err ->
-          Printf.eprintf "CPS transformation error: %s\n"
-            (Cabol_cps.Transform_error.to_string err);
-          exit 1
+        with Cabol_cps.Transform_error.Error err -> (
+          match err with
+          | Cabol_cps.Transform_error.LinkageWrite _ ->
+              Printf.eprintf "%s\n"
+                (Cabol_cps.Transform_error.to_string err);
+              exit 1
+          | _ ->
+              Printf.eprintf "CPS transformation error: %s\n"
+                (Cabol_cps.Transform_error.to_string err);
+              exit 1 )
       in
       let final_prog =
         Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
@@ -760,10 +775,16 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
       let check_policy = check_policy_for program opts.check_cli in
       let cps_prog =
         try Cabol_cps.Transform.transform_program ~check_cli:opts.check_cli program
-        with Cabol_cps.Transform_error.Error err ->
-          Printf.eprintf "CPS transformation error: %s\n"
-            (Cabol_cps.Transform_error.to_string err);
-          exit 1
+        with Cabol_cps.Transform_error.Error err -> (
+          match err with
+          | Cabol_cps.Transform_error.LinkageWrite _ ->
+              Printf.eprintf "%s\n"
+                (Cabol_cps.Transform_error.to_string err);
+              exit 1
+          | _ ->
+              Printf.eprintf "CPS transformation error: %s\n"
+                (Cabol_cps.Transform_error.to_string err);
+              exit 1 )
       in
       let final_prog =
         Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog

@@ -2322,6 +2322,263 @@ let redefines_splice_write ctx id value_term =
                          (TLet (base_field, TVar sum, mk_value VUnit)))))))))
       end
 
+(** CBL-57 (user decision 2026-10-24): ONE RESOLUTION for write
+    targets, shared by every write-lowering site.
+
+    [classify_write_target ctx name] decides what storage a write to
+    [name] lands on, with exactly the resolution the lowering uses:
+
+    - [Local]: bound by a flow-local override
+      ([ctx.local_overrides], checked with the same case-sensitive
+      assoc [transform_identifier] uses) — genuine iteration binders
+      (SEARCH index, MAP key/value, tracked in
+      [ctx.iteration_binders]) shadow consistently within the body;
+      loop accumulators and the linkage-leaf read cache also sit here
+      but are lost-write vehicles when they denote LINKAGE storage.
+    - REDEFINES names follow the chain first (same case-sensitive
+      assoc, cycle-guarded), exactly like [transform_identifier] and
+      [redefines_splice_write]: a WS alias over WS storage stays a WS
+      write; a WS alias over LINKAGE storage resolves to the LINKAGE
+      base.
+    - [WorkingStorage]: a WORKING-STORAGE item of that name — the same
+      entries [Transform_perf.build_var_init_list] binds in the
+      preamble, which the lowering's [TLet]/loop bindings shadow by
+      spelling (the binding [lookup_var] would consult resolves to
+      that same spelling).
+    - [Linkage base]: no local or WS binding; the write would fall back
+      to the LINKAGE item — the binding that is silently lost, since
+      later reads resolve through the script-context field chain
+      again. [base] is the LINKAGE spelling reached (an alias message
+      when it differs from the written name).
+    - [Undeclared]: denoted nowhere; the lowering binds a variable
+      reads resolve identically — allowed, as before.
+
+    Two rules share this resolution. Writes the lowering binds
+    through the WS-only [lookup_var] (INSPECT TALLYING counter and
+    REPLACING target, PERFORM VARYING counter, SET 88 parent) are
+    WS-first: a WS item of that name is a WS write, allowed even when
+    a LINKAGE item shares the spelling (the review's INSPECT WS-shadow
+    probes compile and evaluate correctly at base). Every other
+    value-write position ([check_plain_write_target]) refuses when the
+    REDEFINES-followed name denotes a LINKAGE item: plain reads
+    resolve a WS/LINKAGE collision LINKAGE-first (measured at base: a
+    shadowed write is invisible to the later read), so WS membership
+    does not save a plain write. Genuine iteration binders are exempt
+    (the review's search_local_write / map_local_write probes).
+
+    Because every write site calls the checks below with the live
+    lowering context — overrides and iteration binders included — the
+    refusal and the lowering cannot disagree.
+
+    Note on [ctx.vars]: that table stays empty through the whole
+    lowering pipeline ([lookup_var] is the identity fallback there),
+    so WS membership is tested against the preamble-bound entries
+    below, not against [ctx.vars]. *)
+type write_storage =
+  | Local
+  | WorkingStorage
+  | Linkage of string
+  | Undeclared
+
+(** True when [id] names a WORKING-STORAGE item: every DataDescription
+    entry (recursing into subordinates, as [build_var_init_list] does
+    when it binds the preamble), compared case-insensitively like
+    [lookup_var]. Condition (88) names are not storage and are
+    skipped, as in the preamble. *)
+let ws_entry_exists ctx id =
+  let want = String.uppercase_ascii id in
+  let rec walk entries =
+    List.exists
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc ->
+            String.uppercase_ascii desc.name = want
+            || walk desc.subordinates
+        | ConditionName _ -> false)
+      entries
+  in
+  walk ctx.working_storage_entries
+
+(** Follow the REDEFINES chain exactly like [transform_identifier] and
+    [redefines_splice_write] (same case-sensitive assoc, cycle-guarded):
+    a WS alias over WS storage stays a WS write; a WS alias over LINKAGE
+    storage resolves to the LINKAGE base. *)
+let follow_redefines ctx id =
+  let rec follow seen name =
+    match List.assoc_opt name ctx.redefines with
+    | Some (_base_field, info) ->
+        let base = info.Redefines_types.base_field in
+        let upper = String.uppercase_ascii base in
+        if List.mem upper seen then name else follow (upper :: seen) base
+    | None -> name
+  in
+  follow [] id
+
+(** The LINKAGE spelling [name] denotes (after REDEFINES-following),
+    or [None] when it denotes no LINKAGE item. *)
+let linkage_base_of ctx name =
+  let base = follow_redefines ctx name in
+  match
+    Field_resolver.find_field_hierarchical ctx.linkage_records
+      ctx.linkage_param_names base
+  with
+  | Some _ -> Some base
+  | None -> None
+
+(** True when [name] is bound as a genuine iteration variable by an
+    enclosing SEARCH VARYING index / PERFORM VARYING MAP key+value
+    construct: it shadows consistently within the loop body (the
+    review's search_local / map_local probes compile and evaluate
+    correctly at base), so writes to it are never refused. Loop
+    ACCUMULATORS also sit in [local_overrides] but are NOT listed
+    here. Compared case-insensitively like COBOL references. *)
+let is_iteration_binder ctx name =
+  let want = String.uppercase_ascii name in
+  List.exists
+    (fun b -> String.uppercase_ascii b = want)
+    ctx.iteration_binders
+
+let classify_write_target ctx id =
+  let rec follow seen name =
+    match List.assoc_opt name ctx.local_overrides with
+    | Some _ -> Local
+    | None -> (
+        match List.assoc_opt name ctx.redefines with
+        | Some (_base_field, info) ->
+            let base = info.Redefines_types.base_field in
+            let upper = String.uppercase_ascii base in
+            if List.mem upper seen then Undeclared
+            else follow (upper :: seen) base
+        | None ->
+            if ws_entry_exists ctx name then WorkingStorage
+            else
+              match
+                Field_resolver.find_field_hierarchical
+                  ctx.linkage_records
+                  ctx.linkage_param_names name
+              with
+              | Some _ -> Linkage name
+              | None -> Undeclared)
+  in
+  follow [] id
+
+(** [write_operand_loc ctx ~target] is the [target]-th written-operand
+    location of the innermost statement ([!Utils.current_stmt_loc],
+    which [transform_stmt] sets for the statement it lowers, keyed
+    into [ctx.cbl57_spans]). Falls back to the statement location when
+    the parser recorded no entry (a form without refusal-consumed
+    positions), and to [dummy_loc] when no statement is being lowered:
+    the refusal stays located either way. *)
+let write_operand_loc ctx ~target =
+  let stmt_loc =
+    match !Utils.current_stmt_loc with
+    | Some l -> l
+    | None -> dummy_loc
+  in
+  match List.assoc_opt stmt_loc ctx.cbl57_spans with
+  | None -> stmt_loc
+  | Some locs -> (
+      match List.nth_opt locs target with
+      | Some l -> l
+      | None -> stmt_loc)
+
+let linkage_refusal_message ~written ~linkage =
+  if same_ident written linkage then
+    Printf.sprintf
+      "%s is a LINKAGE item (read-only transaction input); MOVE it into \
+       a WORKING-STORAGE item and write that."
+      written
+  else
+    Printf.sprintf
+      "%s redefines LINKAGE item %s (read-only transaction input); MOVE \
+       it into a WORKING-STORAGE item and write that."
+      written linkage
+
+(** [refuse_linkage_write_at ctx ~target ~written ~linkage] raises the
+    located CBL-57 error for a write the site already resolved to
+    LINKAGE storage (MOVE CORRESPONDING into a matching LINKAGE group,
+    SET of an 88 whose parent is LINKAGE). No-op when CBL-57 is
+    inactive (non-Cardano target). *)
+let refuse_linkage_write_at ctx ~target ~written ~linkage =
+  if ctx.cbl57_active then
+    Error.raise
+      (Error.LinkageWrite
+         ( write_operand_loc ctx ~target,
+           linkage_refusal_message ~written ~linkage ))
+
+(** [check_write_target ctx ~target name]: WS-first, for writes the
+    lowering binds through the WS-only [lookup_var] — the INSPECT
+    TALLYING counter and REPLACING target, the PERFORM VARYING
+    counter, the SET 88 parent (same WS-first merge). A WS item of
+    that name is a WS write (allowed even when a LINKAGE item shares
+    the spelling — the review's INSPECT WS-shadow probes); otherwise a
+    LINKAGE-denoting name is refused. *)
+let check_write_target ctx ~target name =
+  if ctx.cbl57_active then
+    match classify_write_target ctx name with
+    | Linkage base ->
+        refuse_linkage_write_at ctx ~target ~written:name ~linkage:base
+    | Local ->
+        (* Loop accumulators and the linkage-leaf read cache also sit
+           in [local_overrides]: a LINKAGE-denoting name there that is
+           not a genuine iteration binder is a lost-write vehicle, not
+           a local — refuse it. (A WS item of that name is a WS write
+           and stays allowed.) *)
+        (match linkage_base_of ctx name with
+        | Some base
+          when (not (ws_entry_exists ctx name))
+               && not (is_iteration_binder ctx name) ->
+            refuse_linkage_write_at ctx ~target ~written:name ~linkage:base
+        | _ -> ())
+    | WorkingStorage | Undeclared -> ()
+
+(** [check_plain_write_target ctx ~target name]: for every other
+    value-write position (MOVE/ADD/SUBTRACT/COMPUTE/STRING/UNSTRING
+    destinations, pointers and tallyings, SET index, CALL RETURNING,
+    MATCHING binds). Plain reads resolve a WORKING-STORAGE/LINKAGE
+    collision LINKAGE-first (later reads re-resolve the script-context
+    field chain), so a plain write to a LINKAGE-denoting name is lost
+    whether or not a WS item shares the spelling — WS membership does
+    not save it. Refuse when the REDEFINES-followed name denotes a
+    LINKAGE item, unless it is a genuine iteration binder (SEARCH
+    index / MAP key+value shadow consistently within the body — the
+    review's search_local_write / map_local_write probes). *)
+let check_plain_write_target ctx ~target name =
+  if ctx.cbl57_active then
+    match linkage_base_of ctx name with
+    | Some base when not (is_iteration_binder ctx name) ->
+        refuse_linkage_write_at ctx ~target ~written:name ~linkage:base
+    | _ -> ()
+
+(** [check_set_parent_write ctx ~target cond parent]: the SET lowering
+    writes the 88 condition's parent flag (resolved through the same
+    WS-first [condition_values] merge the lowering uses, which the
+    caller passes as [parent]); refuse with the SET message form when
+    that parent classifies as LINKAGE storage. *)
+let check_set_parent_write ctx ~target cond parent =
+  let refuse base =
+    Error.raise
+      (Error.LinkageWrite
+         ( write_operand_loc ctx ~target,
+           Printf.sprintf
+             "%s sets LINKAGE item %s (read-only transaction input); \
+              MOVE it into a WORKING-STORAGE item and write that."
+             cond base ))
+  in
+  if ctx.cbl57_active then
+    match classify_write_target ctx parent with
+    | Linkage base -> refuse base
+    | Local -> (
+        (* Same lost-accumulator hole as [check_write_target]: a
+           LINKAGE-denoting accumulator parent is refused. *)
+        match linkage_base_of ctx parent with
+        | Some base
+          when (not (ws_entry_exists ctx parent))
+               && not (is_iteration_binder ctx parent) ->
+            refuse base
+        | _ -> ())
+    | WorkingStorage | Undeclared -> ()
+
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData
     when a leaf operand resolves to a LINKAGE field. *)

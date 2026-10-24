@@ -180,7 +180,11 @@ let function_writes_in_body ctx body =
     (* LINKAGE writes are invisible to reads (both forms resolve
        LINKAGE reads through field chains over the immutable
        context), so threading them as accumulators would only
-       mistype post-loop reads: exclude them here. *)
+       mistype post-loop reads: exclude them here. Kept after CBL-57
+       (2026-10-24): validated programs can no longer write LINKAGE,
+       but transform-direct unit tests still feed such programs
+       (e.g. the linkage-accumulator CPS pins), so this stays their
+       defined behaviour. *)
     let linkage = linkage_declared_names ctx in
     let is_linkage w =
       List.exists (fun u -> Transform_expr.same_ident u w) linkage
@@ -571,6 +575,15 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   (* DEF-B-09: fix-combinator self-applications used the literal binder
      "self", capturable by an exact-case user variable of that name. *)
   let self_v = fresh_var "self" in
+  (* CBL-57: the VARYING counter resolves through the WS table
+     ([lookup_var] below): a WS item of that name is a WS write
+     (allowed, including the WS/LINKAGE shadow the r1 review pinned);
+     otherwise a LINKAGE-denoting counter is refused at the counter
+     operand (write_spans order: [varying]). Unlike SEARCH indexes and
+     MAP key/value accumulators — which always install flow-local
+     bindings and are never refused — the counter binds the resolved
+     variable, so the check calls the same resolution. *)
+  Transform_expr.check_write_target ctx ~target:0 varying;
   let counter_var = lookup_var ctx varying in
   let from_term = Transform_expr.transform_operand ctx from.node in
   let by_term = Transform_expr.transform_operand ctx by.node in
@@ -836,6 +849,10 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let body_ctx = {
     ctx with
     local_overrides = inner_overrides;
+    (* CBL-57: key_var/value_var are genuine iteration binders (never
+       refused); the accumulators in [inner_overrides] are not. *)
+    iteration_binders =
+      key_var :: value_var :: ctx.iteration_binders;
     current_loop_exit_flag = None;  (* EXIT PERFORM unsupported in v1 *)
   } in
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)

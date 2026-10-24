@@ -197,6 +197,28 @@ type context = {
   check_policy : Cabol_common.Check_policy.t;
   (** Run-time check classes. Default [all_on]. The preamble drops a
       class only when it is off. *)
+  cbl57_active : bool;
+  (** CBL-57 (user decision 2026-10-24): a procedure write to a LINKAGE
+      item is a located compile error — on the Cardano target only,
+      where LINKAGE items are read-only transaction inputs. Set by
+      [Transform.transform_program_unlocked] from the program's
+      compiler target; default [false] so contexts built by hand
+      (unit-level lowerings in tests) keep their previous behaviour. *)
+  cbl57_spans : write_spans;
+  (** Written-operand locations by statement location
+      ([program.write_spans], filled by the parser). The CBL-57 refusal
+      looks the written operand's location up here by the innermost
+      statement location. *)
+  iteration_binders : string list;
+  (** Names bound as iteration variables by the enclosing SEARCH
+      VARYING index / PERFORM VARYING MAP key+value constructs — the
+      genuine flow-local binders CBL-57 never refuses (they shadow
+      consistently within the loop body). Loop ACCUMULATORS
+      (body-mutated names threaded as lambda parameters, including
+      LINKAGE names) are NOT listed here: a LINKAGE-denoting
+      accumulator is a lost-write vehicle and is refused. Scoped by
+      construction: installed with [{ ctx with ... }] on the body
+      context only. *)
 }
 
 (** Empty context for initialization *)
@@ -235,6 +257,9 @@ let empty_context =
     current_loop_exit_flag = None;
     in_scriptinfo_match = false;
     check_policy = Cabol_common.Check_policy.all_on;
+    cbl57_active = false;
+    cbl57_spans = [];
+    iteration_binders = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

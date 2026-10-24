@@ -1387,6 +1387,13 @@ let transform_assert ctx atype =
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
+  (* CBL-57: the TALLYING counter is rebound by the lowering (TLet
+     tally_var) through the WS-only [lookup_var]: a WS item of that
+     name is a WS write (allowed even when a LINKAGE item shares the
+     spelling); otherwise a LINKAGE-denoting counter is refused at the
+     counter operand (write_spans order: [target; tallying]). The
+     inspected target is read, not written. *)
+  Transform_expr.check_write_target ctx ~target:1 tallying;
   let tally_var = lookup_var ctx tallying in
   match for_what with
   | InspectIdentifier id ->
@@ -1797,6 +1804,11 @@ let count_body =
 
     REPLACING LEADING: same as FIRST but only matches at position 0. *)
 let transform_inspect_replacing ctx target replacing search_op replacement_op =
+  (* CBL-57: the REPLACING target is rebound through the WS-only
+     [lookup_var] below: a WS item of that name is a WS write
+     (allowed); otherwise a LINKAGE-denoting target is refused at the
+     target operand (write_spans order: [target]). *)
+  Transform_expr.check_write_target ctx ~target:0 target;
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
   let target_var = lookup_var ctx target in
