@@ -217,6 +217,16 @@
  (modules reg_factor_code_sharing)
  (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
 
+; O3 lazycase: Bool-case delay elision — positives (both Bool values,
+; dormant error branch, one-branch form, nesting, beta-bound
+; condition, locations), refused shapes (pair/list/constr-data,
+; integer/unknown scrutinees, bare branch, non-direct force, wrong
+; branch counts), O-level gating, and the disable control.
+(test
+ (name reg_lazycase_delay_elision)
+ (modules reg_lazycase_delay_elision)
+ (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
+
 ; S-C gap01: value-level tests for the additive substrate combinators
 ; (leaf_term / bound_int_at_least / bound_int_greater_than /
 ; bounded_authorized_signer_count_at_least_bound{,_in_context}).
