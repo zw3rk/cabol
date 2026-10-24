@@ -2615,9 +2615,13 @@ let factor_ite_branches term =
   | _ -> None
 
 (** What a let-bound VALUE may evaluate to (round 5, review R3 F1a):
-    - [FlowSrc src]: first-order data or the delays/closures of
-      exactly the names in [src] flow out (empty: provably strict —
-      the value evaluates once per binding evaluation);
+    - [FlowSrc (src, live)]: first-order data or the delays/closures
+      of exactly the names in [src] flow out; [live] means the value
+      itself may evaluate to a delay or closure whose body
+      re-executes per use (empty sources with [live]: the body is its
+      own — a thunk/closure with a known body, call-counted; empty
+      without [live]: provably strict — the value evaluates once per
+      binding evaluation);
     - [FlowFun (src, owner, param, body, subst)]: a closure flows out
       (outside sources captured in [src]; the owning let-binder when
       the lambda comes from one, for the derived-closure edge; the
@@ -2629,7 +2633,7 @@ let factor_ite_branches term =
     Fuel-bounded; the substitution maps beta-bound parameters to
     actuals innermost-first. *)
 type factor_flow =
-  | FlowSrc of ExactNameSet.t
+  | FlowSrc of ExactNameSet.t * bool
   | FlowFun of ExactNameSet.t * name option * name * term * (name * term) list
   | FlowUnknown
 
@@ -2654,14 +2658,21 @@ let rec factor_resolve_flow facts fuel subst visited term =
                       (* The name itself is the thunk whose body
                          re-executes per force (F1a: a plain alias
                          [let a = v] shares [v]'s count). *)
-                      FlowSrc (ExactNameSet.singleton n)
+                      FlowSrc (ExactNameSet.singleton n, true)
                   | _ ->
                       factor_resolve_flow facts (fuel - 1) subst (n :: visited)
                         v)
               | _ -> FlowUnknown)
     | Lambda (p, b) -> FlowFun (ExactNameSet.empty, None, p, b, subst)
-    | Delay t -> factor_resolve_flow facts (fuel - 1) subst visited t
-    | Constant _ | Builtin _ | Error -> FlowSrc ExactNameSet.empty
+    | Delay t -> (
+        (* The delay itself is forcible ([live]); a closure inside
+           flows out as itself (forcing yields it for downstream
+           invocation). *)
+        match factor_resolve_flow facts (fuel - 1) subst visited t with
+        | FlowSrc (s, _) -> FlowSrc (s, true)
+        | (FlowFun _ | FlowUnknown) as f -> f)
+    | Constant _ | Error -> FlowSrc (ExactNameSet.empty, false)
+    | Builtin _ -> FlowSrc (ExactNameSet.empty, true)
     | Force t -> factor_force_flow facts (fuel - 1) subst visited t
     | Case (_, branches) ->
         factor_resolve_flows facts (fuel - 1) subst visited branches
@@ -2679,7 +2690,7 @@ let rec factor_resolve_flow facts fuel subst visited term =
             | FlowSrc _ ->
                 (* Applying first-order data (or a forced delay) fails:
                    no delay/closure body can flow out of the failure. *)
-                FlowSrc ExactNameSet.empty
+                FlowSrc (ExactNameSet.empty, false)
             | FlowUnknown -> FlowUnknown))
     (* Unreachable: [view] strips every [TLocated]. *)
     | TLocated _ -> FlowUnknown
@@ -2689,10 +2700,10 @@ and factor_resolve_flows facts fuel subst visited terms =
     (List.map (factor_resolve_flow facts fuel subst visited) terms)
 
 and factor_union_flows = function
-  | [] -> FlowSrc ExactNameSet.empty
-  | FlowSrc a :: rest -> (
+  | [] -> FlowSrc (ExactNameSet.empty, false)
+  | FlowSrc (a, la) :: rest -> (
       match factor_union_flows rest with
-      | FlowSrc b -> FlowSrc (ExactNameSet.union a b)
+      | FlowSrc (b, lb) -> FlowSrc (ExactNameSet.union a b, la || lb)
       | _ -> FlowUnknown)
   | _ -> FlowUnknown
 
@@ -2704,7 +2715,7 @@ and factor_apply_flow facts fuel flow args =
       factor_apply_flow facts (fuel - 1)
         (factor_resolve_flow facts (fuel - 1) s' [] b)
         rest
-  | FlowSrc _, _ :: _ -> FlowSrc ExactNameSet.empty
+  | FlowSrc _, _ :: _ -> FlowSrc (ExactNameSet.empty, false)
   | FlowUnknown, _ -> FlowUnknown
 
 and factor_force_flow facts fuel subst visited t =
@@ -2735,8 +2746,9 @@ and factor_force_flow facts fuel subst visited t =
 
 and factor_force_deref facts fuel subst visited t =
   match factor_resolve_flow facts fuel subst visited t with
-  | FlowSrc src when ExactNameSet.is_empty src -> FlowSrc ExactNameSet.empty
-  | FlowSrc src ->
+  | FlowSrc (src, _) when ExactNameSet.is_empty src ->
+      FlowSrc (ExactNameSet.empty, false)
+  | FlowSrc (src, _) ->
       (* Forcing the sourced delays executes their bodies now, once
          per binding evaluation; what flows out are the bodies'
          values. Anything but a strict body refuses. *)
@@ -2752,13 +2764,17 @@ and factor_force_deref facts fuel subst visited t =
       factor_union_flows (List.map body_flow (ExactNameSet.elements src))
   | FlowFun _ ->
       (* Forcing a closure fails. *)
-      FlowSrc ExactNameSet.empty
+      FlowSrc (ExactNameSet.empty, false)
   | FlowUnknown -> FlowUnknown
 
 (** Classify a let-bound value that is neither a [Lambda] nor a
     [Delay] (those keep their one-shot/thunk shapes, checked first):
     - [KindStrict]: provably strict first-order result — the value
       evaluates once per binding evaluation;
+    - [KindOwn]: the value itself evaluates to a delay or closure
+      with a known body of its own (a beta-redex sealing a delay, a
+      bare builtin): the body re-executes per force/call, so the
+      binder is call-counted like a thunk — never once;
     - [KindCarry src]: a plain alias or computed carrier whose
       delay/closure bodies come from exactly [src] (every force/call
       of the binder adds to [src]);
@@ -2768,6 +2784,7 @@ and factor_force_deref facts fuel subst visited t =
     - [KindUnknown]: unresolvable (refuse). *)
 type factor_value_kind =
   | KindStrict
+  | KindOwn
   | KindCarry of ExactNameSet.t
   | KindDerived of name
   | KindFun
@@ -2775,8 +2792,10 @@ type factor_value_kind =
 
 let factor_value_kind facts value =
   match factor_resolve_flow facts 64 [] [] value with
-  | FlowSrc src ->
-      if ExactNameSet.is_empty src then KindStrict else KindCarry src
+  | FlowSrc (src, live) ->
+      if ExactNameSet.is_empty src then
+        if live then KindOwn else KindStrict
+      else KindCarry src
   | FlowFun (src, owner, _, _, _) -> (
       match owner with
       | Some o -> KindDerived o
@@ -2855,6 +2874,7 @@ let factor_trackable facts = function
       | _ -> (
           match factor_value_kind facts value with
           | KindStrict -> `Once
+          | KindOwn -> `Calls
           | _ -> `No))
   | _ -> `No
 
@@ -3307,11 +3327,19 @@ let factor_all_entries rec_set trackable lit_params core =
             walk binders estack false f;
             walk binders estack true x)
     | Lambda (name, body) ->
+        (* A literal that is also a loop body (self-applied through a
+           knot) needs both frames: invocations through the receiving
+           parameter AND the policy bound per self-iteration. Either
+           alone undercounts (the nested-loop alias/callback
+           regressions). *)
         let estack' =
-          if ExactNameSet.mem name lit_params then FrameLit name :: estack
-          else if ExactNameSet.mem name rec_set then
-            FrameRec (name, body) :: estack
-          else estack
+          let with_lit =
+            if ExactNameSet.mem name lit_params then FrameLit name :: estack
+            else estack
+          in
+          if ExactNameSet.mem name rec_set then
+            FrameRec (name, body) :: with_lit
+          else with_lit
         in
         walk (name :: binders) estack' false body
     | Delay t -> walk binders estack in_arg t
@@ -3434,7 +3462,7 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
           | Lambda _ | Delay _ -> ()
           | _ -> (
               match factor_value_kind facts v with
-              | KindStrict -> ()
+              | KindStrict | KindOwn -> ()
               | KindCarry src ->
                   ExactNameSet.iter
                     (fun s -> carry_edges := (a, s) :: !carry_edges)
@@ -3797,8 +3825,14 @@ let best_factor_candidate prelude_names core =
                    (its use sites in the callee body times their loop
                    multiplicities, times the callee entry) — never
                    once per binding evaluation, and never a blanket
-                   32. *)
-                walk true (mul2 mult (Some m)) FlowInherit body
+                   32. A literal that is also a loop body additionally
+                   charges the policy bound per self-iteration. *)
+                let m' =
+                  if ExactNameSet.mem name rec_set then
+                    mul2 (Some m) (Some factor_typical_loop_iterations)
+                  else Some m
+                in
+                walk true (mul2 mult m') FlowInherit body
             | Some None -> walk true None FlowInherit body
             | None ->
                 if ExactNameSet.mem name rec_set then
