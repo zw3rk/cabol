@@ -275,12 +275,20 @@ let test_core_invalid_limit_does_not_spawn _ =
    | Ok _ -> assert_failure "accepted NaN wall limit");
   assert_bool "spawn ran before limit validation" (not !spawned)
 
+(* The timeout helper prints its pid immediately after the root starts,
+   then loops forever, so the run always lasts the full wall: the wall only
+   needs to cover spawn-to-pid-written latency with margin. The 0.5 s wall
+   is ~35x the worst observed latency (14 ms over 60 pipe-root runs under a
+   10-CPU burner — same binary startup path); the run always lasts the full
+   wall, so the test takes ~0.5 s plus cleanup. kill_grace 1.0 s is a cap,
+   not a wait: cleanup ends as soon as the group is empty, covering the
+   reap tail (worst 158 ms over the same 60 runs). *)
 let test_timeout_and_group_cleanup _ =
   with_directory (fun cwd ->
       let result =
         run ~program:(executable ()) ~argv:[|"timeout"|]
           ~environment:[|"CABOL_CONTAINED_HELPER=timeout"|]
-          ~wall_seconds:0.05 ~cwd ()
+          ~wall_seconds:0.5 ~kill_grace_seconds:1.0 ~cwd ()
       in
       let failed = failure P.Timed_out result in
       let pid = int_of_string (Bytes.to_string (P.contained_failure_stdout failed)) in
@@ -334,21 +342,37 @@ let test_root_exit_before_descendant _ =
       in
       await_group_empty ~what:"short-lived descendant was not reaped"
         group descendant;
-      (* Timeout kind with the original 50 ms wall: the verdict is
-         scheduling-independent. The supervisor's pipes are open from
-         spawn — the root holds them before it is even scheduled — so a
-         root exiting before its pipe-holding descendant always yields
-         Timed_out, however loaded the host is. Stdout is deliberately
-         not asserted here; capture is proved above. kill_grace 20 s is
-         a cap, not a wait: a healthy cleanup settles in milliseconds,
-         and the cap only covers init's reap scheduling tail under load
-         (observed multi-second). Timed_out itself certifies the
-         cleanup — the core reports Cleanup_failed otherwise — so this
-         still proves the pipe-holding descendant was reaped. *)
-      ignore (run ~program:(executable ()) ~argv:[|"pipe-root"|]
-                ~environment:[|"CABOL_CONTAINED_HELPER=pipe-root"|]
-                ~wall_seconds:0.05 ~kill_grace_seconds:20.0 ~cwd ()
-              |> failure P.Timed_out))
+      (* Timeout kind with a measured wall, proving the full conjunction
+         on the timed-out run: the failure kind is Timed_out, its captured
+         stdout still holds the descendant pid written before the root
+         exited, and the group is empty afterwards. The verdict is
+         scheduling-independent: the supervisor's pipes are open from
+         spawn, the forked descendant writes the pid immediately after
+         the root starts, and since the descendant never closes the pipes
+         the run always lasts the full wall. The 0.5 s wall is ~35x the
+         worst observed spawn-to-pid-written latency (14 ms over 60 runs
+         under a 10-CPU burner); the run always lasts the full wall, so
+         the test takes ~0.5 s plus cleanup. The group check excludes the
+         test runner's own pid — provably outside the child's group, so
+         every remaining member counts (excluding the descendant would
+         hide exactly the leak this proves absent). kill_grace 1.0 s is a
+         cap, not a wait: cleanup ends as soon as the group is empty, and
+         the cap covers the reap tail (worst 158 ms over the same 60
+         runs, ~6x margin). Timed_out itself certifies the cleanup — the
+         core reports Cleanup_failed otherwise. *)
+      let timed_out =
+        run ~program:(executable ()) ~argv:[|"pipe-root"|]
+          ~environment:[|"CABOL_CONTAINED_HELPER=pipe-root"|]
+          ~wall_seconds:0.5 ~kill_grace_seconds:1.0 ~cwd ()
+        |> failure P.Timed_out
+      in
+      let _descendant, group =
+        parse_holder
+          ~what:"timed-out pipe-root descendant pid was not captured"
+          (P.contained_failure_stdout timed_out)
+      in
+      await_group_empty ~what:"timed-out pipe-root group was not reaped"
+        group (Unix.getpid ()))
 
 let test_unrelated_sibling_survives _ =
   with_directory (fun cwd ->
