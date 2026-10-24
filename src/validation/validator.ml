@@ -759,17 +759,40 @@ let validate_purpose collector program =
     through the script-context field chain again (never through the
     rebound name), in both the pasted and the function PERFORM forms.
 
-    A "write to a LINKAGE item" is any static write target whose leaf
-    name is declared in the program's LINKAGE SECTION: the 01 record
-    names, every nested field name (subordinates of groups, OCCURS
-    children), level-88 condition names (SET writes the parent through
-    the condition name), and REDEFINES aliases declared in LINKAGE.
-    A written name whose REDEFINES chain (across any section) ends at
-    a LINKAGE-declared name is the same item under another spelling,
-    so it counts too. This mirrors the transform's own read
-    resolution ([Transform_expr.transform_identifier] prefers LINKAGE
-    field chains over same-named working variables), which is what
-    makes every such write unobservable to later reads.
+    ONE RESOLUTION: the check decides "this write targets a LINKAGE
+    item" with exactly the resolution the CPS transform uses when it
+    lowers the write — never with a parallel bare-name table. The
+    resolver is shared, not copied: the REDEFINES map is built by
+    [Cabol_common.Redefines_utils.build_full_redefines_map] over the
+    same entries in the same order the transform uses (WS entries,
+    then each LINKAGE record's entries), and LINKAGE denotation is
+    decided by [Cabol_common.Field_resolver.find_field_hierarchical]
+    / [resolve_qualified_field], the same functions the lowering
+    calls.
+
+    Reference order per written/bound occurrence (each justified by
+    the transform site):
+    - value destinations and CONSTR/pattern binds
+      ([transform_identifier]: local flow overrides are NOT consulted
+      by this check — per the loop_test standing they never excuse —
+      then the redefines chain, then the hierarchical LINKAGE search;
+      a TL-et/shadowed write whose reads resolve to LINKAGE is
+      refused) refuse iff the name denotes LINKAGE storage;
+    - PERFORM VARYING control, SEARCH index and PERFORM VARYING MAP
+      key/value (binder occurrences the transform shadows: the
+      VARYING counter via [lookup_var] over the WS table,
+      transform_perform.ml; the SEARCH index and MAP accumulators via
+      identity [local_overrides]) are allowed iff a WORKING-STORAGE
+      item of that name exists, else fall back to LINKAGE denotation;
+    - MOVE CORRESPONDING resolves the destination group WS-first,
+      exactly like [transform_move_corresponding] (working-storage
+      entries, then LINKAGE records): a WS destination group is never
+      refused, a LINKAGE one is refused at the dest-record operand
+      (plus each written leaf, at the same operand);
+    - SET of an 88 condition resolves the parent through the
+      WS-first [condition_values] merge (mirroring
+      [parent_of_condition], transform_perform.ml) and refuses iff
+      the parent denotes LINKAGE.
 
     Covered write forms (every statement the grammar gives a write
     target to; the language has no MULTIPLY/DIVIDE statements, no
@@ -780,93 +803,135 @@ let validate_purpose collector program =
     TALLYING), INSPECT REPLACING (target) and INSPECT TALLYING
     (counter), PERFORM VARYING (control variable) and PERFORM
     VARYING MAP (key/value accumulators), SEARCH VARYING, CALL
-    RETURNING. CALL USING arguments are reads on every builtin (pure
-    primops and probes take inputs, RETURNING carries the output).
-    PERFORM THRU/PARAGRAPH writes are caught at their own location:
-    every paragraph and entry point is walked, not just reachable
-    ones. Destinations carry no source location in the AST, so each
-    hit is located at its statement. *)
+    RETURNING, and EVALUATE MATCHING CONSTR/pattern binds
+    ([arm_binds]). CALL USING arguments are reads on every builtin
+    (pure primops and probes take inputs, RETURNING carries the
+    output). PERFORM THRU/PARAGRAPH writes are caught at their own
+    location: every paragraph and entry point is walked, not just
+    reachable ones. Each hit is located at its written operand (the
+    parser carries a location on every write destination), never at
+    the statement start. *)
 
-(** One static write to a LINKAGE-declared name. *)
+(** One static write to a LINKAGE-denoting name. [lw_linkage] carries
+    the LINKAGE spelling the write reaches through another spelling:
+    a REDEFINES alias of LINKAGE item [l], or an 88 condition name
+    whose parent is [l]. [None] is a direct write. *)
 type linkage_write = {
   lw_loc : loc;
   lw_kind : string;
   lw_name : string;
+  lw_linkage : string option;
 }
 
-(** Upper-cased names declared in the LINKAGE SECTION: record names,
-    every nested field name, and level-88 condition names. *)
-let linkage_item_names (data : data_division) =
-  let names = Hashtbl.create 64 in
-  let add name = Hashtbl.replace names (String.uppercase_ascii name) () in
-  let rec walk_entries entries =
-    List.iter
-      (fun entry ->
+module StringMap = Map.Make (String)
+
+(** Resolution context shared with the CPS transform. Built from the
+    same entries in the same order; see the module doc above. *)
+type linkage_resolution = {
+  linkage_records : (string * loc * data_entry node list) list;
+  linkage_param_names : string list;
+  ws_entries : data_entry node list;
+  redefines_map :
+    (string * (string * Cabol_common.Redefines_types.redefines_info)) list;
+  ws_names : string list;
+  condition_values : (string * (string * literal) list) list;
+}
+
+(** Mirror of [Transform_perf.build_var_init_list]'s name collection:
+    every WS entry name at any depth plus the qualified [<outer>_q_<f>]
+    spellings, upper-cased. This is exactly the table [lookup_var]
+    consults (case-insensitively) for VARYING/SEARCH/MAP binders. *)
+let ws_var_names entries =
+  let rec collect ?qualifier acc entries =
+    List.fold_left
+      (fun acc entry ->
         match entry.node with
         | DataDescription desc ->
-            add desc.name;
-            walk_entries desc.subordinates
-        | ConditionName cn -> add cn.cn_name)
-      entries
+            let acc = String.uppercase_ascii desc.name :: acc in
+            let acc =
+              match qualifier with
+              | Some q ->
+                  (String.uppercase_ascii q ^ "_Q_"
+                  ^ String.uppercase_ascii desc.name)
+                  :: acc
+              | None -> acc
+            in
+            let sub_qualifier =
+              match qualifier with Some q -> q | None -> desc.name
+            in
+            collect ~qualifier:sub_qualifier acc desc.subordinates
+        | ConditionName _ -> acc)
+      acc entries
   in
-  List.iter
-    (fun (record_name, _loc, entries) ->
-      add record_name;
-      walk_entries entries)
-    data.linkage_records;
-  names
+  collect [] entries
 
-(** Upper-cased REDEFINES base for every item that redefines another,
-    across all four sections (REDEFINES may alias across sections). *)
-let redefines_bases (data : data_division) =
-  let bases = Hashtbl.create 64 in
-  let rec walk_entries entries =
-    List.iter
-      (fun entry ->
-        match entry.node with
-        | DataDescription desc ->
-            (match desc.redefines with
-             | Some base ->
-                 Hashtbl.replace bases
-                   (String.uppercase_ascii desc.name)
-                   (String.uppercase_ascii base)
-             | None -> ());
-            walk_entries desc.subordinates
-        | ConditionName _ -> ())
-      entries
+(** Mirror of [Utils.ConditionNames.collect_from_entries]: 88
+    condition names attributed to their enclosing variable. Note the
+    fallthrough — a ConditionName following a group at the same level
+    is attributed to that preceding group, exactly as there. *)
+let rec collect_condition_names current_var acc entries =
+  match entries with
+  | [] -> acc
+  | entry :: rest -> (
+      match entry.node with
+      | ConditionName cn ->
+          let updated =
+            match List.assoc_opt current_var acc with
+            | Some conditions ->
+                (current_var, (cn.cn_name, cn.cn_value) :: conditions)
+                :: List.remove_assoc current_var acc
+            | None -> (current_var, [ (cn.cn_name, cn.cn_value) ]) :: acc
+          in
+          collect_condition_names current_var updated rest
+      | DataDescription desc ->
+          let acc_sub =
+            collect_condition_names desc.name acc desc.subordinates
+          in
+          collect_condition_names desc.name acc_sub rest)
+
+(** Mirror of [Transform_perf.merge_condition_lists]: group pairs by
+    variable (later pairs first within a variable), sorted by
+    variable — the WS-first order comes from the caller passing WS
+    pairs before LINKAGE pairs. *)
+let merge_condition_lists lists =
+  let map =
+    List.fold_left
+      (fun acc_map (var, conds) ->
+        StringMap.update var
+          (function
+            | None -> Some conds | Some existing -> Some (conds @ existing))
+          acc_map)
+      StringMap.empty lists
   in
-  walk_entries data.working_storage;
-  walk_entries data.ledger_storage;
-  walk_entries data.witness_storage;
-  List.iter (fun (_, _, entries) -> walk_entries entries) data.linkage_records;
-  bases
+  StringMap.bindings map
 
-(** True when [name] names a LINKAGE item under any spelling: direct
-    declaration, or a REDEFINES chain leading to one. *)
-let resolves_to_linkage linkage_names bases name =
-  let rec follow seen upper =
-    if Hashtbl.mem linkage_names upper then true
-    else if List.mem upper seen then false
-    else
-      match Hashtbl.find_opt bases upper with
-      | None -> false
-      | Some base -> follow (upper :: seen) base
+(** Mirror of [parent_of_condition] (transform_perform.ml): the
+    variable an 88 condition name writes (its parent flag). Unknown
+    names return themselves. *)
+let parent_of_condition condition_values id =
+  let rec find = function
+    | [] -> id
+    | (var_name, conditions) :: rest ->
+        if List.mem_assoc id conditions then var_name else find rest
   in
-  follow [] (String.uppercase_ascii name)
+  find condition_values
 
-(** Written leaf names of a destination operand. Literals, integers,
-    bools and FUNCTION calls are not names (the transform rejects
-    them as destinations already). *)
-let written_leaf_names : operand -> string list = function
-  | OpIdentifier id -> [ id ]
-  | OpQualified (field, _) -> [ field ]
-  | OpQualifiedMulti (field, _) -> [ field ]
-  | OpArrayAccess (id, _) -> [ id ]
-  | OpQualifiedArray (field, _, _) -> [ field ]
-  | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> []
+(** Mirror of [find_group_entries] in [transform_move_corresponding]:
+    a group item's subordinates by name, searched recursively and
+    case-insensitively. *)
+let rec find_group_entries name entries =
+  List.find_map
+    (fun entry ->
+      match entry.node with
+      | DataDescription desc
+        when String.uppercase_ascii desc.name = String.uppercase_ascii name ->
+          Some desc.subordinates
+      | DataDescription desc -> find_group_entries name desc.subordinates
+      | ConditionName _ -> None)
+    entries
 
-(** Leaf names of a group's subordinates (nested groups flattened),
-    mirroring [transform_move_corresponding]. *)
+(** Mirror of [collect_leaf_names] there: leaf names of a group's
+    subordinates (nested groups flattened). *)
 let rec corresponding_leaf_names entries =
   List.concat_map
     (fun entry ->
@@ -877,65 +942,218 @@ let rec corresponding_leaf_names entries =
       | ConditionName _ -> [])
     entries
 
-let find_group_subordinates name entries =
-  let rec search entries =
-    List.find_map
-      (fun entry ->
-        match entry.node with
-        | DataDescription desc
-          when String.uppercase_ascii desc.name = String.uppercase_ascii name ->
-            Some desc.subordinates
-        | DataDescription desc -> search desc.subordinates
-        | ConditionName _ -> None)
-      entries
+let build_linkage_resolution (data : data_division) =
+  let linkage_records = data.linkage_records in
+  let linkage_param_names =
+    List.map (fun (name, _, _) -> name) linkage_records
   in
-  search entries
+  (* Same construction as [transform_data_division]: WS entries, then
+     each LINKAGE record's entries, concatenated in that order. *)
+  let ws_redefines =
+    Cabol_common.Redefines_utils.build_full_redefines_map
+      data.working_storage
+  in
+  let linkage_redefines =
+    List.fold_left
+      (fun acc (_name, _loc, entries) ->
+        Cabol_common.Redefines_utils.build_full_redefines_map entries
+        @ acc)
+      []
+      linkage_records
+  in
+  (* Same pair order as [transform_data_division]: WS conditions,
+     then LINKAGE conditions in reverse record order (the fold
+     prepends each record's list). *)
+  let ws_conditions = collect_condition_names "" [] data.working_storage in
+  let linkage_conditions =
+    List.fold_left
+      (fun acc (_name, _loc, entries) ->
+        collect_condition_names "" [] entries @ acc)
+      []
+      linkage_records
+  in
+  {
+    linkage_records;
+    linkage_param_names;
+    ws_entries = data.working_storage;
+    redefines_map = ws_redefines @ linkage_redefines;
+    ws_names = ws_var_names data.working_storage;
+    condition_values =
+      merge_condition_lists (ws_conditions @ linkage_conditions);
+  }
 
-(** Collect every static write to a LINKAGE-declared name in the
+(** True when [id] is bound by the WS preamble: mirrors [lookup_var]'s
+    case-insensitive search over the WS table (which also holds the
+    qualified spellings collected above). *)
+let ws_item_exists res id =
+  List.mem (String.uppercase_ascii id) res.ws_names
+
+(** Follow the REDEFINES chain exactly as [transform_identifier] does
+    (case-sensitive [assoc] over the WS-then-LINKAGE map,
+    cycle-guarded), then the hierarchical LINKAGE search. Returns the
+    LINKAGE spelling reached, for diagnostics. *)
+let denotes_linkage res id =
+  let rec follow seen name =
+    let upper = String.uppercase_ascii name in
+    if List.mem upper seen then None
+    else
+      match List.assoc_opt name res.redefines_map with
+      | Some (_, info) ->
+          follow (upper :: seen)
+            info.Cabol_common.Redefines_types.base_field
+      | None -> (
+          match
+            Cabol_common.Field_resolver.find_field_hierarchical
+              res.linkage_records res.linkage_param_names name
+          with
+          | Some _ -> Some name
+          | None -> None)
+  in
+  follow [] id
+
+(** [None] when the written and LINKAGE spellings agree
+    case-insensitively (a direct write); otherwise the LINKAGE
+    spelling the write reaches. *)
+let alias_of name base =
+  if String.uppercase_ascii base = String.uppercase_ascii name then None
+  else Some base
+
+(** Resolve a write-destination operand the way the transform lowers
+    the write: [Some (spelling, linkage)] when it denotes LINKAGE
+    storage, [None] for WS-side bindings or for writes the transform
+    itself rejects (qualified destinations in MOVE/ADD, unknown
+    qualifiers). *)
+let resolve_dest_operand res op =
+  let bare name =
+    match denotes_linkage res name with
+    | Some base -> Some (name, alias_of name base)
+    | None -> None
+  in
+  match op with
+  | OpIdentifier id -> bare id
+  | OpArrayAccess (arr, _) -> bare arr
+  | OpQualifiedArray (arr, _, _) -> bare arr
+  | OpQualified (field, record) -> (
+      match
+        Cabol_common.Field_resolver.resolve_qualified_field
+          res.linkage_records res.linkage_param_names field [ record ]
+      with
+      | Some _ -> Some (field ^ " OF " ^ record, None)
+      | None ->
+          let ws_group_has_field =
+            List.exists
+              (fun entry ->
+                match entry.node with
+                | DataDescription desc
+                  when String.uppercase_ascii desc.name
+                       = String.uppercase_ascii record ->
+                    List.exists
+                      (fun sub ->
+                        match sub.node with
+                        | DataDescription s ->
+                            String.uppercase_ascii s.name
+                            = String.uppercase_ascii field
+                        | ConditionName _ -> false)
+                      desc.subordinates
+                | _ -> false)
+              res.ws_entries
+          in
+          if ws_group_has_field then None
+          else if
+            Cabol_common.Field_resolver.base_record_exists
+              res.linkage_records res.linkage_param_names record
+            || Cabol_common.Field_resolver.linkage_name_exists
+                 res.linkage_records res.linkage_param_names record
+          then
+            (* DEF-B-12 / C-1: the transform raises its own located
+               error for the write; CBL-57 adds nothing. *)
+            None
+          else bare field)
+  | OpQualifiedMulti (field, records) -> (
+      match
+        Cabol_common.Field_resolver.resolve_qualified_field
+          res.linkage_records res.linkage_param_names field records
+      with
+      | Some _ -> Some (field ^ " OF " ^ String.concat " OF " records, None)
+      | None ->
+          if
+            List.exists
+              (Cabol_common.Field_resolver.linkage_name_exists
+                 res.linkage_records res.linkage_param_names)
+              records
+            && Cabol_common.Field_resolver.linkage_name_exists
+                 res.linkage_records res.linkage_param_names field
+          then
+            (* C-1 multi-record shape: the transform rejects it. *)
+            None
+          else bare field)
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
+
+(** Collect every static write to a LINKAGE-denoting name in the
     procedure division, in source order. Pure survey: no diagnostics. *)
 let collect_linkage_writes (data : data_division) proc_div =
-  let linkage_names = linkage_item_names data in
-  let bases = redefines_bases data in
-  let is_linkage name = resolves_to_linkage linkage_names bases name in
+  let res = build_linkage_resolution data in
   let hits = ref [] in
-  let hit loc kind name =
-    hits := { lw_loc = loc; lw_kind = kind; lw_name = name } :: !hits
+  let hit loc kind name alias =
+    hits := { lw_loc = loc; lw_kind = kind; lw_name = name; lw_linkage = alias }
+    :: !hits
   in
-  let check_operand loc kind op =
-    List.iter
-      (fun name -> if is_linkage name then hit loc kind name)
-      (written_leaf_names op)
-  in
+  (* Strict rule: value destinations refuse iff they denote LINKAGE. *)
   let check_name loc kind name =
-    if is_linkage name then hit loc kind name
-  in
-  let check_names loc kind names =
-    List.iter (check_name loc kind) names
-  in
-  let check_optional_names loc kind = function
+    match denotes_linkage res name with
+    | Some base -> hit loc kind name (alias_of name base)
     | None -> ()
-    | Some name -> check_name loc kind name.node
   in
-  (* Subordinates of a group item, searching working storage first
-     then linkage records (same order as [transform_move_corresponding]). *)
-  let group_subordinates name =
-    match find_group_subordinates name data.working_storage with
-    | Some subs -> Some subs
-    | None -> (
-        match find_group_subordinates name data.ledger_storage with
-        | Some subs -> Some subs
-        | None -> (
-            match find_group_subordinates name data.witness_storage with
-            | Some subs -> Some subs
-            | None ->
-                List.find_map
-                  (fun (_, _, entries) -> find_group_subordinates name entries)
-                  data.linkage_records))
+  let check_dest loc kind op =
+    match resolve_dest_operand res op with
+    | Some (name, alias) -> hit loc kind name alias
+    | None -> ()
   in
-  let check_corresponding loc src_record dest_record =
-    check_name loc "MOVE CORRESPONDING" dest_record;
-    match group_subordinates src_record, group_subordinates dest_record with
-    | Some src_subs, Some dest_subs ->
+  (* Binder rule: PERFORM VARYING / SEARCH / MAP occurrences are
+     allowed iff a WS item of that name exists, else fall back to
+     LINKAGE denotation. *)
+  let check_binder kind name =
+    if ws_item_exists res name.node then ()
+    else
+      match denotes_linkage res name.node with
+      | Some base -> hit name.loc kind name.node (alias_of name.node base)
+      | None -> ()
+  in
+  let check_optional_binder kind = function
+    | None -> ()
+    | Some name -> check_binder kind name
+  in
+  let check_optional_name kind = function
+    | None -> ()
+    | Some name -> check_name name.loc kind name.node
+  in
+  (* MOVE CORRESPONDING resolves the destination group WS-first,
+     exactly like [transform_move_corresponding]: a WS group writes
+     qualified WS bindings (never refused); an unknown group is the
+     transform's own UnsupportedPattern; a LINKAGE group is refused
+     at the dest-record operand, plus each written leaf there. *)
+  let check_corresponding src_record dest_record =
+    let find_group name =
+      match find_group_entries name res.ws_entries with
+      | Some subs -> Some (`WS subs)
+      | None -> (
+          match
+            List.find_map
+              (fun (_, _, entries) -> find_group_entries name entries)
+              res.linkage_records
+          with
+          | Some subs -> Some (`Linkage subs)
+          | None -> None)
+    in
+    match find_group dest_record.node with
+    | Some (`WS _) | None -> ()
+    | Some (`Linkage dest_subs) ->
+        check_name dest_record.loc "MOVE CORRESPONDING" dest_record.node;
+        let src_subs =
+          match find_group src_record.node with
+          | Some (`WS subs) | Some (`Linkage subs) -> subs
+          | None -> []
+        in
         let dest_leaves = corresponding_leaf_names dest_subs in
         let dest_upper =
           List.map
@@ -947,60 +1165,69 @@ let collect_linkage_writes (data : data_division) proc_div =
             match
               List.assoc_opt (String.uppercase_ascii src_name) dest_upper
             with
-            | Some dest_name -> check_name loc "MOVE CORRESPONDING" dest_name
+            | Some dest_name ->
+                check_name dest_record.loc "MOVE CORRESPONDING" dest_name
             | None -> ())
           (corresponding_leaf_names src_subs)
-    | _ -> ()
   in
   let rec walk stmt =
-    let loc = stmt.loc in
     match stmt.node with
     | MoveStmt (_, dest) | MoveDisclosureStmt (_, dest) ->
-        check_operand loc "MOVE" dest.node
+        check_dest dest.loc "MOVE" dest.node
     | MoveCorresponding (src_record, dest_record, _) ->
-        check_corresponding loc src_record.node dest_record.node
+        check_corresponding src_record dest_record
     | AddStmt { dest; on_size_error; not_on_size_error; _ } ->
-        check_operand loc "ADD" dest.node;
+        check_dest dest.loc "ADD" dest.node;
         walk_optional on_size_error;
         walk_optional not_on_size_error
     | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
-        check_operand loc "SUBTRACT" dest.node;
+        check_dest dest.loc "SUBTRACT" dest.node;
         walk_optional on_size_error;
         walk_optional not_on_size_error
-    | ComputeStmt { dest; extra_dests; on_size_error; not_on_size_error; _ } ->
-        check_names loc "COMPUTE" (dest.node :: List.map (fun d -> d.node) extra_dests);
+    | ComputeStmt { dest; extra_dests; on_size_error; not_on_size_error; _ }
+      ->
+        check_name dest.loc "COMPUTE" dest.node;
+        List.iter
+          (fun d -> check_name d.loc "COMPUTE" d.node)
+          extra_dests;
         walk_optional on_size_error;
         walk_optional not_on_size_error
-    | InspectStmt { tallying; _ } -> check_name loc "INSPECT TALLYING" tallying.node
+    | InspectStmt { tallying; _ } ->
+        check_name tallying.loc "INSPECT TALLYING" tallying.node
     | InspectReplacingStmt { target; _ } ->
-        check_name loc "INSPECT REPLACING" target.node
+        check_name target.loc "INSPECT REPLACING" target.node
     | StringStmt { target; string_pointer; _ } ->
-        check_name loc "STRING" target.node;
-        check_optional_names loc "STRING POINTER" string_pointer
+        check_name target.loc "STRING" target.node;
+        check_optional_name "STRING POINTER" string_pointer
     | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
-        check_names loc "UNSTRING" (List.map (fun t -> t.node) targets);
-        check_optional_names loc "UNSTRING POINTER" unstring_pointer;
-        check_optional_names loc "UNSTRING TALLYING" tallying
-    | SetStmt (SetIndex (id, _)) -> check_name loc "SET" id.node
-    | SetStmt (SetCondition (id, _)) -> check_name loc "SET" id.node
+        List.iter (fun t -> check_name t.loc "UNSTRING" t.node) targets;
+        check_optional_name "UNSTRING POINTER" unstring_pointer;
+        check_optional_name "UNSTRING TALLYING" tallying
+    | SetStmt (SetIndex (id, _)) -> check_name id.loc "SET" id.node
+    | SetStmt (SetCondition (id, _)) ->
+        (* An 88 writes its parent flag: resolve the parent through
+           the WS-first condition_values merge. *)
+        let parent = parent_of_condition res.condition_values id.node in
+        (match denotes_linkage res parent with
+        | Some base -> hit id.loc "SET" id.node (Some base)
+        | None -> ())
     | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
-        check_optional_names loc "SEARCH VARYING" varying;
+        check_optional_binder "SEARCH" varying;
         List.iter walk at_end;
         List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses
     | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
         List.iter walk at_end;
         List.iter walk stmts
     | PerformStmt (PerformVarying { varying; body; _ }) ->
-        check_name loc "PERFORM VARYING" varying.node;
+        check_binder "PERFORM VARYING" varying;
         List.iter walk body
     | PerformStmt (PerformUntil { body; _ }) -> List.iter walk body
     | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
-        check_name loc "PERFORM VARYING MAP KEY" key_var.node;
-        check_name loc "PERFORM VARYING MAP VALUE" value_var.node;
+        check_binder "PERFORM VARYING MAP" key_var;
+        check_binder "PERFORM VARYING MAP" value_var;
         List.iter walk body
     | PerformStmt (PerformParagraph _ | PerformThru _) -> ()
-    | CallStmt { returning; _ } ->
-        check_optional_names loc "CALL RETURNING" returning
+    | CallStmt { returning; _ } -> check_optional_name "CALL RETURNING" returning
     | IfStmt { then_stmts; else_stmts; _ } ->
         List.iter walk then_stmts;
         walk_optional else_stmts
@@ -1008,7 +1235,15 @@ let collect_linkage_writes (data : data_division) proc_div =
         List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses;
         walk_optional when_other
     | EvaluateMatchingStmt { arms; when_other; _ } ->
-        List.iter (fun arm -> List.iter walk arm.arm_stmts) arms;
+        (* A CONSTR/pattern bind writes its name: refuse LINKAGE
+           denotations at the bound operand. *)
+        List.iter
+          (fun arm ->
+            List.iter
+              (fun b -> check_name b.loc "EVALUATE MATCHING" b.node)
+              arm.arm_binds;
+            List.iter walk arm.arm_stmts)
+          arms;
         walk_optional when_other
     | ValidateStmt _ | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
     | GobackStmt _ | DisplayStmt _ | AcceptStmt | ExitCircuitStmt
@@ -1063,11 +1298,26 @@ let validate_program program =
   | CardanoUplcV3 ->
       List.iter
         (fun w ->
-          ErrorCollector.add_error collector w.lw_loc "CBL-57"
-            (Printf.sprintf
-               "%s is a LINKAGE item (read-only transaction input); MOVE it \
-                into a WORKING-STORAGE item and write that."
-               w.lw_name))
+          let message =
+            match w.lw_linkage with
+            | None ->
+                Printf.sprintf
+                  "%s is a LINKAGE item (read-only transaction input); MOVE \
+                   it into a WORKING-STORAGE item and write that."
+                  w.lw_name
+            | Some base when w.lw_kind = "SET" ->
+                Printf.sprintf
+                  "%s sets LINKAGE item %s (read-only transaction input); \
+                   MOVE it into a WORKING-STORAGE item and write that."
+                  w.lw_name base
+            | Some base ->
+                Printf.sprintf
+                  "%s redefines LINKAGE item %s (read-only transaction \
+                   input); MOVE it into a WORKING-STORAGE item and write \
+                   that."
+                  w.lw_name base
+          in
+          ErrorCollector.add_error collector w.lw_loc "CBL-57" message)
         (collect_linkage_writes data_div program.procedure)
   | MidnightZkirV1 -> ());
 

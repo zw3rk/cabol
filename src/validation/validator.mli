@@ -20,11 +20,15 @@ type validation_result =
 (** Validate a parsed CABOL program *)
 val validate_program : program -> validation_result
 
-(** One static write to a LINKAGE-declared name (CBL-57 survey/refusal). *)
+(** One static write to a LINKAGE-denoting name (CBL-57 survey/refusal).
+    [lw_linkage] is [Some l] when the write reaches LINKAGE storage
+    through another spelling: a REDEFINES alias of LINKAGE item [l],
+    or an 88 condition name whose parent is [l]. *)
 type linkage_write = {
   lw_loc : loc;
   lw_kind : string;
   lw_name : string;
+  lw_linkage : string option;
 }
 
 (** Collect every static write to a LINKAGE-declared name in the
