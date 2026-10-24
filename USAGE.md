@@ -157,6 +157,38 @@ source or a command line that leaves a class off, as a located
 `--checked=all` leaves every class on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
+## LINKAGE items are read-only (CBL-57)
+
+On the Cardano target, a `PROCEDURE DIVISION` write to a `LINKAGE
+SECTION` item is a compile error. LINKAGE items are read-only
+transaction inputs (datum, redeemer, script context): a write to one
+used to compile and be silently lost — later reads resolve the
+script-context field chain again. A program that needs a changed value
+copies it into `WORKING-STORAGE` first:
+
+```cobol
+       LINKAGE SECTION.
+       01 INPUT-N PIC 9(4).
+       PROCEDURE DIVISION.
+                 MOVE 7 TO INPUT-N.
+```
+
+fails with, for example (the written statement's location)
+
+```
+prog.cabol:4:17: error: [CBL-57] INPUT-N is a LINKAGE item (read-only transaction input); MOVE it into a WORKING-STORAGE item and write that.
+```
+
+instead. Every write form is refused (MOVE, COMPUTE, ADD/SUBTRACT,
+SET, STRING/UNSTRING INTO, INSPECT, PERFORM VARYING, CALL RETURNING,
+and writes to subordinates, groups, REDEFINES aliases, and COPY-book
+items), wherever the write sits, with the written operand's location.
+Reads of LINKAGE items are unchanged. Under `COMPILER-TARGET.
+MIDNIGHT-ZKIR-V1` the rule does not apply: there LINKAGE holds
+ENTRY-POINT USING arguments and GOBACK RETURNING outputs, and writing
+them is legitimate. Register entry: CBL-57 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Subcommands
 
 ### Midnight product commands

@@ -2054,3 +2054,17 @@ In-source form, in the CONFIGURATION SECTION after `COMPILER-TARGET.`: `CHECKING
 **DO** — `cabol compile --unchecked=fault-guards` on the locked fixture: the accepting spending context accepts; a datum whose deadline is bytes rejects as an evaluator fault (with the class on: by check). User-record arity failures keep their explicit check.
 
 **DON'T** — `--unchecked=purpose` does not make a rewarding context succeed: the measured rewarding context rejects by check (the spending ScriptInfo arity stays).
+
+**CBL-57 — Writes to LINKAGE items are compile errors on the Cardano target (user decision 2026-10-24).** A `PROCEDURE DIVISION` write to a `LINKAGE SECTION` item is refused with a located diagnostic: `file:line:col: error: [CBL-57] <NAME> is a LINKAGE item (read-only transaction input); MOVE it into a WORKING-STORAGE item and write that.` LINKAGE items are read-only transaction inputs; a write used to compile and be silently lost (later reads resolve the script-context field chain again). Every static write form is refused — MOVE (TO and CORRESPONDING), COMPUTE (all targets), ADD (TO), SUBTRACT (FROM), SET, STRING (INTO and POINTER), UNSTRING (INTO, POINTER, TALLYING), INSPECT (REPLACING and TALLYING), PERFORM VARYING (control and MAP accumulators), SEARCH VARYING, CALL RETURNING — to a 01 record, a subordinate, a group as a whole, an OCCURS element, a level-88 name, a REDEFINES alias, or a COPY-book item, wherever the write sits (paragraphs and entry points are all walked). Reads of LINKAGE items are unchanged. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply: there LINKAGE holds ENTRY-POINT USING arguments and GOBACK RETURNING outputs, and writing them is legitimate.
+
+**DO** — copy first, then write the copy:
+
+```
+       WORKING-STORAGE SECTION.
+       01 WS-N PIC 9(4).
+       ...
+           MOVE INPUT-N TO WS-N.
+           MOVE 7 TO WS-N.
+```
+
+**DON'T** — `MOVE 7 TO INPUT-N.` (or any write form above to a LINKAGE item) under `COMPILER-TARGET. CARDANO-UPLC-V3`: it is refused with CBL-57 naming the item.

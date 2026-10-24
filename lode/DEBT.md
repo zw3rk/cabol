@@ -592,6 +592,26 @@ regressions fail on `bb6f2f8d7` at the documented point (forced
 against pre-fix binaries); the F7-observe parity pins pass before
 and after by design. USAGE unchanged (no flags or commands changed).
 
+Amendment (2026-10-24) — LINKAGE write visibility DECIDED by the user:
+a write to a LINKAGE item is a located compile error (CBL-57, Cardano
+target only). LINKAGE items are read-only transaction inputs; a program
+that needs a changed value copies it into WORKING-STORAGE first. The
+F7-observe and rebound-sharing pins above are converted from
+forced == default == reference parity pins to refusal pins (the old
+666/866 and rebound verdicts are recorded in the converting commits);
+the seven incidentally-writing `test/contracts` fixtures are rewritten
+to the WORKING-STORAGE copy pattern with regenerated goldens, and the
+pre-rewrite `loop_test.cabol` text stays pinned as refused. Under
+MIDNIGHT-ZKIR-V1 LINKAGE holds ENTRY-POINT USING arguments and GOBACK
+RETURNING outputs and writing them stays legitimate (CBL-57 is gated
+on `compiler_target = CardanoUplcV3`; the Midnight toolchain is not
+needed to show this — the gate is in `validate_program`). Commits
+`ffd3f3749` (refusal + per-write-form regressions), `5e58cbd77`
+(F7/rebound refusal pins), `6ed0a8368` (Cardano-only gate + Midnight
+Valid pins), `3fc4c9f9f` (Midnight/computed/original-text pins),
+`e93dbf881` (fixture rewrite + goldens). Register: CBL-57 (one code;
+lane 12 owns CBL-58+).
+
 ---
 
 ## Resolved Design Issues
