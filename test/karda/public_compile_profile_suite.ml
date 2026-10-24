@@ -927,9 +927,14 @@ let test_source_mutation_changes_public_artifact _ =
          baseline 558760441457cdd6144b8bdffc686440 ->
          41b9b7d399f778de58d629be1b9d07ba (shared walk factored at
          N = 32; fee drops; verdicts unchanged per R4 vs baseline-r6
-         equality). *)
+         equality).
+         O3 bool-case delay elision, 2026-10-25: baseline
+         41b9b7d399f778de58d629be1b9d07ba ->
+         f99c2c114e2d10c100445c8c7e142cb5 (force over Bool case with
+         all-delay branches elided; fee drops; verdicts unchanged per
+         measure+guard equality). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "41b9b7d399f778de58d629be1b9d07ba"
+        ~printer:(fun s -> s) "f99c2c114e2d10c100445c8c7e142cb5"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -942,9 +947,13 @@ let test_source_mutation_changes_public_artifact _ =
          68b32d77a59a38f2eea0976ba83064b9.
          O3 code factoring R4 (typical-transaction policy, 2026-10-24):
          mutant 68b32d77a59a38f2eea0976ba83064b9 ->
-         56e6490a8cfe4dcf9ef6afb1a7764d2d. *)
+         56e6490a8cfe4dcf9ef6afb1a7764d2d.
+         O3 bool-case delay elision, 2026-10-25: mutant
+         56e6490a8cfe4dcf9ef6afb1a7764d2d ->
+         de7dc3cdbe2d34d3e911f701fe461fb8 (same rewrite on the
+         mutated source). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "56e6490a8cfe4dcf9ef6afb1a7764d2d"
+        ~printer:(fun s -> s) "de7dc3cdbe2d34d3e911f701fe461fb8"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1269,11 +1278,14 @@ let unwrap_double_cbor_compiled_code hex =
     unchanged per campaign equality).
     PV11b-r2 destructuring, 2026-10-20: the identity shrank to 157
     bytes (binder cases replace whole call sites; verdict unchanged
-    per campaign equality). *)
-let fc00_aiken_flat_byte_length = 157
+    per campaign equality).
+    O3 bool-case delay elision, 2026-10-25: the identity shrank to
+    148 bytes (force over Bool case with all-delay branches elided;
+    verdict unchanged per campaign equality). *)
+let fc00_aiken_flat_byte_length = 148
 
 let fc00_aiken_flat_sha256 =
-  "ca0d2aa2b6527a967e63afdf9a0b37b4b4c4545f9d4a700052cc967a3f6b4ffa"
+  "4036f04c44ab2a460022ab374b0616a916243430694c589bf9d61214e7cb8da5"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)

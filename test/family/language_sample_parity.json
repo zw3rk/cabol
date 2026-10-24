@@ -289,8 +289,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 35768,
-      "sha256": "8960a70bcaeb5cfdce1f3c95191215f98e77534b341655b8f38bdcb8bec1b78b"
+      "length": 35024,
+      "sha256": "661dfb8f822cf6e04e54d33d907a28eeaa2837ac00cb6e7527be41b19fcccd58"
      },
      "version_command": {
       "argv": [
@@ -472,7 +472,7 @@
       "expected_exit": 0,
       "stdout": {
        "mode": "exact",
-       "value": "uplc_text length: 9390 mode=residual stamp=[RESIDUAL-SC] ok\n"
+       "value": "uplc_text length: 9150 mode=residual stamp=[RESIDUAL-SC] ok\n"
       },
       "stderr": {
        "mode": "exact",
@@ -484,8 +484,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 9391,
-      "sha256": "256cb48aa9ba80659d5fbb299b593dce336904d11d1dfa04a5ffbaacc03742b5"
+      "length": 9151,
+      "sha256": "325be87343b4168cb4fb7e9051a2ed18523e1a2a9aa794445938a4649315eeba"
      },
      "version_command": {
       "argv": [
@@ -507,7 +507,7 @@
       }
      },
      "route_evidence": {
-      "compile_stdout": "uplc_text length: 9390 mode=residual stamp=[RESIDUAL-SC] ok\n"
+      "compile_stdout": "uplc_text length: 9150 mode=residual stamp=[RESIDUAL-SC] ok\n"
      }
     },
     {
@@ -676,8 +676,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 15700,
-      "sha256": "b76cc582c006ae9b4c522124eb7c134f5cfab88fc9d3b892b4109f253867c44c"
+      "length": 15412,
+      "sha256": "99fce8c4a83b61336163a38cf78e4c3bc3c17f6cf30eca7c48fd708c49ef909e"
      },
      "version_command": {
       "argv": [
@@ -789,8 +789,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 5480,
-      "sha256": "abcd0daf9ff5a29997653ced6119fc0b4b007143dc7f2e8a79f9e98b7a9cc5c2"
+      "length": 5288,
+      "sha256": "5d07b8fb9ff07db639626629750c050395f596a1eb0e7e51cd7f8565c1373820"
      },
      "version_command": {
       "argv": [

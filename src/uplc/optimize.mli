@@ -65,6 +65,19 @@ val ifthenelse_to_case : Uplc_ast.term -> Uplc_ast.term
     builtin application, or (PV11b) a variable bound through beta
     redexes to such an expression. *)
 
+val bool_case_delay_elision : Uplc_ast.term -> Uplc_ast.term
+(** O3-only Bool-case delay elision (lazycase, CABOL_DEBUG_UPLC_DISABLE
+    name ["lazycase"]): [(force (case C (delay A) (delay B)))] becomes
+    [(case C A B)] (and the one-branch form [(force (case C (delay
+    A)))] becomes [(case C A)]) exactly when [C] is statically known
+    to evaluate to a Bool ([typeof_env], the PV11b static types) and
+    every branch is a [Delay]. Sound because a Bool case passes no
+    arguments to the selected branch and evaluates only that branch;
+    refused for every other scrutinee shape (pair, list cons,
+    Constr/SOP, Data, unknown types), any non-[Delay] branch, any
+    other branch count, and any [Force] not directly over the [Case].
+    Source locations move with the case and the unwrapped branches. *)
+
 val taillist_chain_to_droplist : Uplc_ast.term -> Uplc_ast.term
 (** PV11 O3-only: k >= 3 directly nested tailList applications become
     one dropList plus the failure-preserving final tailList. *)
