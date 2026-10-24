@@ -1574,7 +1574,7 @@ The In-keyed policy column follows the `tx_mint_asset` law (CLG-26:
 call only with a bound key and a fresh output variable — `CLOG-E2301`
 otherwise); the count is computed from the shared mint fixture (the same
 rows `tx_mint/3` enumerates), deduplicated on the canonicalized
-(policy, token) atoms exactly like `mint_asset_count/2` — repeated
+(policy, token) atoms exactly like `mint_asset_count/1` — repeated
 spellings of one canonical key count once, never inflated. Reserved
 definition (defining it in source is `CLOG-E2508`);
 status: checked and reference-executed, accepted-pending-route (A6),
@@ -1582,7 +1582,11 @@ the family's standing status.
 
 User decision 2026-10-24 (DEBT-RC-CLG-MINT-COUNT): the distinct-token
 meaning is intended — on chain the mint map holds each (policy, token)
-once, so model and chain agree for every well-formed mint. The
+once, so model and chain agree on every mint fixture the checker accepts.
+Limit: a mint fixture with an empty token name is refused with
+`CLOG-E2513` (before and after this change; the shared hex decoder
+rejects empty hex), although the ledger allows an empty token name —
+see DEBT-CLG-EMPTY-TOKEN-NAME. The
 2026-10-13 row-counting implementation is superseded; both counts share
 one deduplication helper (`distinct_mint_asset_keys` in
 `src/cardalog/cardano_relations.ml`) so they cannot drift again.

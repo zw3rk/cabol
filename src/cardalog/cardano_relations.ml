@@ -2616,7 +2616,9 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   if List.mem key acc then distinct acc rest
                   else distinct (key :: acc) rest
             in
-            distinct [] keys
+            (* First-occurrence (fixture) order, so the per-policy rows
+               keep the order of the earlier row-counting version. *)
+            List.rev (distinct [] keys)
           in
           let* mint_asset_count_values =
             match mint, registry.mint_asset_count with
