@@ -1145,9 +1145,12 @@ let shrink_fixpoint term =
     reset→passes→report makes one call's counters atomic, so the
     global counter never exceeds what a single call can produce and a
     snapshot taken between calls is exactly the last call's.
-    Locking: no caller holds another mutex across this call —
-    [Parse.with_parse_lock] wraps only the parse itself — and nothing
-    under this lock acquires a second one, so no ordering hazard. *)
+    Locking order: [Compile.compile_from_cps] holds the compiler-state
+    mutex ([Transform_utils.with_compiler_state_lock]) across the
+    optimizer call, so the order here is always compiler-state mutex
+    first, then [optimize_mutex]. Nothing under this lock acquires a
+    second one ([Parse.with_parse_lock] wraps only the parse itself,
+    outside this path), so there is no reverse acquisition. *)
 let optimize_mutex = Mutex.create ()
 
 let with_optimize_lock f =

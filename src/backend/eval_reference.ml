@@ -7,10 +7,11 @@
     - Saturated [equalsInteger] / [lessThanInteger] / [lessThanEqualsInteger]
     - Saturated [ifThenElse]
     - Delay (its body evaluates under [Force]); [Force] matches pluc
-      0.2.0 exactly (CORRECTNESS-5/COMMENT-5): Delay bodies evaluate,
-      polymorphic builtins instantiate within their force count, and
-      forcing a constant, a lambda, a monomorphic builtin, or past the
-      count fails
+      0.2.0 on forcing values (CORRECTNESS-5/COMMENT-5): Delay bodies
+      evaluate, polymorphic builtins instantiate within their force
+      count, and forcing a constant, a lambda, a monomorphic builtin,
+      or past the count fails. The apply-time force-count check
+      (DEBT-DEFECTS-2) and some error wordings still differ from pluc.
     - Other builtins → [Unsupported]
 
     Uncosted; step-bounded; not a full Plutus conformance oracle. See

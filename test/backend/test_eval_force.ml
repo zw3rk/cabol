@@ -1,12 +1,15 @@
 (** CORRECTNESS-5: the reference evaluator's [Force] must match pluc
-    0.2.0 exactly. Forcing a constant, a lambda, a monomorphic builtin,
-    or a builtin past its force count fails in pluc
-    ("Cannot force constant value", "Cannot force lambda value ...",
-    "Cannot force non-polymorphic builtin", "Too many forces ...");
-    forcing a delay evaluates its body and forcing a polymorphic
-    builtin within its count succeeds. The old arm returned [Ok] for
-    every forced value. Each rejection below fails on the old code;
-    each acceptance passes on both (preservation pins). *)
+    0.2.0 on forcing values. Forcing a constant, a lambda, a
+    monomorphic builtin, or a builtin past its force count fails in
+    pluc ("Cannot force constant value", "Cannot force lambda value
+    ...", "Cannot force non-polymorphic builtin", "Too many forces
+    ..."); forcing a delay evaluates its body and forcing a
+    polymorphic builtin within its count succeeds. The old arm
+    returned [Ok] for every forced value. Each rejection below fails
+    on the old code; each acceptance passes on both (preservation
+    pins). Qualification: only forcing values matches pluc — the
+    apply-time force-count check (DEBT-DEFECTS-2) and some error
+    wordings still differ. *)
 
 open OUnit2
 
