@@ -1192,16 +1192,28 @@ byte-identically to the integration head.
 
 ### DEBT-CLG-EMPTY-TOKEN-NAME: a CardaLog mint fixture cannot hold an empty token name
 
-Found by the lane 12b review (gpt-6.1-sol, 2026-10-24); pre-existing. A mint
-fixture row `(P1, "", 1)` is refused with `CLOG-E2513: quoted token_name
-literal must be 0-64 hexadecimal characters (0-32 bytes)`, on the base
-1d2a7b4ca and after the distinct-token fix. The message allows 0 characters,
-but the shared decoder `Hex.decode` (`src/common/hex.ml`) returns `None` for
-the empty string. The ledger allows an empty token name (common for NFT and
-single-asset policies), so such a mint cannot be modelled at the checked or
-reference level. Fix direction: decode the empty token-name literal to the
-empty byte string in the CardaLog fixture path only (other `Hex.decode`
-callers may rely on refusing empty input), with an accept and a reject test.
+**CLOSED 2026-10-24, commit aa90a1bf0.** Found by the lane 12b review
+(gpt-6.1-sol, 2026-10-24); pre-existing. A mint fixture row `(P1, "", 1)`
+was refused with `CLOG-E2513: quoted token_name literal must be 0-64
+hexadecimal characters (0-32 bytes)`, on the base 1d2a7b4ca and after the
+distinct-token fix. The message allows 0 characters, but the shared
+decoder `Hex.decode` (`src/common/hex.ml`) returns `None` for the empty
+string. The ledger allows an empty token name (common for NFT and
+single-asset policies), so such a mint could not be modelled at the
+checked or reference level. Fix: `Checked.decode_hex_nominal_literal`
+maps the `token_name` spelling `""` to the empty byte string (fixture
+rows, quoted literals in rules and source facts, and ground keys in
+every keyed mint/value view); `Hex.decode` keeps refusing empty input
+for every other nominal. Regression tests in
+`test/cardalog/test_minting_boundary.ml` (accept with count 1, empty vs
+`"00"` counted as 2 distinct tokens, quoted-literal join, empty policy
+still refused, odd/non-hex/33-byte still refused with the exact prior
+messages) and `test/cardalog/test_value_relations.ml` (empty-name sum);
+model/chain agreement shown by evaluating the compiled
+`mints_exactly_one` residual against a ScriptContext holding
+`(P1, "", 1)` + `(P1, "676f6c64", 2)` with the fixed pluc
+(two-token rejects, each one-token mint accepts — the reference
+evaluator agrees on all three). Register CLG-15/CLG-29 updated.
 
 ### DEBT-RC-REGISTER-COLLISIONS: five register numbers are each used by several rules
 

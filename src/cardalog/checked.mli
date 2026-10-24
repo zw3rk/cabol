@@ -164,7 +164,9 @@ val nominal_accepts_hex_literal : string -> bool
 (** [decode_hex_nominal_literal type_name literal] decodes a quoted literal
     for one of the [nominal_accepts_hex_literal] types under that type's
     exact length law, returning the decoded bytes. Any other shape is
-    [Error] with the type's located-diagnostic message. *)
+    [Error] with the type's located-diagnostic message. The empty [token_name]
+    spelling decodes to the empty byte string (the ledger allows an empty
+    token name); every other nominal refuses the empty spelling. *)
 val decode_hex_nominal_literal : string -> string -> (string, string) result
 
 val is_hex_digit : char -> bool

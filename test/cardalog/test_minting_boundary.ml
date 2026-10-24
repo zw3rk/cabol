@@ -845,6 +845,157 @@ let test_r4mv_per_policy_census_sums_to_whole_count _ =
     [ [ F.Integer (Z.of_int 1) ] ]
     (rows_of result "census_other")
 
+(* DEBT-CLG-EMPTY-TOKEN-NAME: the ledger allows an empty token name (the
+   common single-asset/NFT shape; ada itself is the empty token under the
+   empty policy), so the mint fixture and quoted token-name literals decode
+   "" to the empty byte string. The policy id keeps its 56-hex law — an
+   empty policy is still refused wherever it was refused before. *)
+
+let test_empty_token_name_mint_counts_one _ =
+  (* (P1, "", 1) is accepted: the whole-mint and per-policy counts are 1,
+     and the keyed mint view yields the empty-name row. *)
+  let analysis =
+    analyze
+      ~mint:[ (own_hex, "", Z.of_int 1) ]
+      (module_source
+         [ mint_asset_count_decl; mint_policy_asset_count_decl; tx_mint_asset_decl;
+           "pred total(integer::out) is semidet.";
+           "total(N) :- mint_asset_count(N).";
+           "pred census(integer::out) is semidet.";
+           "census(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N).";
+           "pred minted(token_name::out, integer::out) is nondet.";
+           "minted(T, Q) :- tx_mint_asset(\"" ^ own_hex ^ "\", T, Q)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal ~msg:"whole mint counts the empty-name asset"
+    [ [ F.Integer (Z.of_int 1) ] ]
+    (rows_of result "total");
+  assert_rows_equal ~msg:"per-policy census counts the empty-name asset"
+    [ [ F.Integer (Z.of_int 1) ] ]
+    (rows_of result "census");
+  assert_rows_equal ~msg:"keyed view yields the empty token name"
+    [ [ tn_value ""; F.Integer (Z.of_int 1) ] ]
+    (rows_of result "minted")
+
+let test_empty_token_name_is_distinct_from_zero_byte _ =
+  (* (P1, "", 1) plus (P1, "00", 1) are two distinct tokens: the empty
+     name is not the one-zero-byte name. *)
+  let analysis =
+    analyze
+      ~mint:[ (own_hex, "", Z.of_int 1); (own_hex, "00", Z.of_int 1) ]
+      (module_source
+         [ mint_asset_count_decl; mint_policy_asset_count_decl;
+           "pred total(integer::out) is semidet.";
+           "total(N) :- mint_asset_count(N).";
+           "pred census(integer::out) is semidet.";
+           "census(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal ~msg:"empty and zero-byte names count twice"
+    [ [ F.Integer (Z.of_int 2) ] ]
+    (rows_of result "total");
+  assert_rows_equal ~msg:"per-policy census counts both names"
+    [ [ F.Integer (Z.of_int 2) ] ]
+    (rows_of result "census")
+
+let test_quoted_empty_token_name_literal_joins_fixture _ =
+  (* A quoted "" token_name literal in a source fact decodes to the empty
+     byte string and joins the empty-name fixture row from the keyed view
+     (the view's token column is Out, so the literal enters through a user
+     predicate, like the policy-id bytewise-join test above). *)
+  let analysis =
+    analyze
+      ~mint:[ (own_hex, "", Z.of_int 1); (own_hex, "beef", Z.of_int 2) ]
+      (module_source
+         [ tx_mint_asset_decl;
+           "pred is_empty(token_name::in) is semidet.";
+           "is_empty(\"\").";
+           "pred empty_qty(integer::out) is nondet.";
+           "empty_qty(Q) :- tx_mint_asset(\"" ^ own_hex
+           ^ "\", T, Q), is_empty(T)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal ~msg:"quoted empty literal joins the empty-name row"
+    [ [ F.Integer (Z.of_int 1) ] ]
+    (rows_of result "empty_qty")
+
+let test_empty_policy_id_is_refused _ =
+  (* An empty policy id is still refused: the 56-hex law is unchanged. *)
+  let error =
+    expect_error
+      ~mint:[ ("", "beef", Z.of_int 1) ]
+      (module_source [ tx_mint_asset_decl ])
+      "CLOG-E2513"
+  in
+  assert_bool "empty mint policy fixture names the payload width law"
+    (try
+       ignore
+         (Str.search_forward
+            (Str.regexp_string "must be exactly 56 hexadecimal characters")
+            error.R.message 0);
+       true
+     with Not_found -> false);
+  let literal_error =
+    expect_error
+      (module_source
+         [ tx_mint_asset_decl;
+           "pred minted(token_name::out, integer::out) is nondet.";
+           "minted(T, Q) :- tx_mint_asset(\"\", T, Q)." ])
+      "CLOG-E2013"
+  in
+  assert_bool "empty policy literal names the payload width law"
+    (try
+       ignore
+         (Str.search_forward
+            (Str.regexp_string "must be exactly 56 hexadecimal characters")
+            literal_error.R.message 0);
+       true
+     with Not_found -> false)
+
+let test_malformed_token_names_are_refused _ =
+  (* Odd-length, non-hex, and 33-byte token names are still refused with
+     CLOG-E2513 exactly as before — both as fixtures and as quoted
+     literals (CLOG-E2013 at check time). *)
+  let bad_names =
+    [ "abc"; "zz"; String.concat "" (List.init 33 (fun _ -> "ab")) ]
+  in
+  List.iter
+    (fun bad ->
+      let error =
+        expect_error
+          ~mint:[ (own_hex, bad, Z.of_int 1) ]
+          (module_source [ tx_mint_asset_decl ])
+          "CLOG-E2513"
+      in
+      assert_bool
+        ("malformed fixture token name " ^ bad ^ " names the width law")
+        (try
+           ignore
+             (Str.search_forward
+                (Str.regexp_string "must be 0-64 hexadecimal characters")
+                error.R.message 0);
+           true
+         with Not_found -> false);
+      let literal_error =
+        expect_error
+          (module_source
+             [ tx_mint_asset_decl;
+               "pred minted(token_name::out, integer::out) is nondet.";
+               "minted(T, Q) :- tx_mint_asset(\"" ^ own_hex ^ "\", \"" ^ bad
+               ^ "\", Q)." ])
+          "CLOG-E2013"
+      in
+      assert_bool
+        ("malformed literal token name " ^ bad ^ " names the width law")
+        (try
+           ignore
+             (Str.search_forward
+                (Str.regexp_string "must be 0-64 hexadecimal characters")
+                literal_error.R.message 0);
+           true
+         with Not_found -> false))
+    bad_names
+
 let suite =
   "minting purpose boundary (ML)" >::: [
        "check-positive minimal modules" >:: test_check_positive_minimal_modules;
@@ -901,6 +1052,15 @@ let suite =
        test_r4mv_per_policy_census_absent_mint_has_no_rows;
        "R4MV per-policy census sums to whole count" >::
        test_r4mv_per_policy_census_sums_to_whole_count;
+       "empty token name mints and counts one" >::
+       test_empty_token_name_mint_counts_one;
+       "empty token name is distinct from zero byte" >::
+       test_empty_token_name_is_distinct_from_zero_byte;
+       "quoted empty token name literal joins the fixture" >::
+       test_quoted_empty_token_name_literal_joins_fixture;
+       "empty policy id is refused" >:: test_empty_policy_id_is_refused;
+       "malformed token names are refused" >::
+       test_malformed_token_names_are_refused;
      ]
 
 let () = run_test_tt_main suite

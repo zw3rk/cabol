@@ -418,6 +418,12 @@ let decode_hex_nominal_literal type_name (value : string) :
   in
   if not (exact && String.for_all is_hex_digit value) then
     Error (hex_literal_error type_name)
+  else if String.equal type_name "token_name" && n = 0 then
+    (* DEBT-CLG-EMPTY-TOKEN-NAME: the ledger allows an empty token name,
+       so the token-name spelling "" decodes to the empty byte string.
+       Every other nominal keeps the shared decoder's nonempty contract —
+       only this arm bypasses Hex.decode, which still refuses "". *)
+    Ok ""
   else
     match Cabol_common.Hex.decode value with
     | Some bytes -> Ok (Bytes.to_string bytes)

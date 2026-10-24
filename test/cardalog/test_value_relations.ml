@@ -335,6 +335,29 @@ let test_sum_output_asset_sums_across_outputs _ =
     (E.explain result)
     "computed-sum-proof relation=sum_output_asset enumeration=tx_output_value"
 
+let test_empty_token_name_sums_through_value_views _ =
+  (* DEBT-CLG-EMPTY-TOKEN-NAME: an output asset row may carry the empty
+     token name, and a quoted "" token-name literal keys the sum. *)
+  let analysis =
+    analyze ~output_assets:
+      [
+        (pkh "ben", cs, "", Z.of_int 2);
+        (pkh "ben", cs, "", Z.of_int 3);
+        (pkh "ben", cs, tn_other, Z.of_int 9);
+      ]
+      (sum_output_module
+     ^ "pred paid(integer::out) is semidet.\n\
+        paid(Total) :- sum_output_asset(ben, \""
+       ^ cs ^ "\", \"\", Total), Total >= 5.\n")
+  in
+  let result = execute analysis in
+  (match rows_of result "paid" with
+   | [ [ F.Integer total ] ] -> assert_equal (Z.of_int 5) total
+   | rows ->
+       assert_failure
+         ("paid is not the summed 2+3=5 row: "
+          ^ String.concat "; " (List.map F.string_of_tuple rows)))
+
 let test_sum_output_asset_absent_asset_totals_zero _ =
   let analysis =
     analyze ~output_assets:
@@ -680,6 +703,8 @@ let suite =
          >:: test_tx_mint_duplicate_identical_rows_follow_set_semantics;
          "sum_output_asset_sums_across_outputs"
          >:: test_sum_output_asset_sums_across_outputs;
+         "empty_token_name_sums_through_value_views"
+         >:: test_empty_token_name_sums_through_value_views;
          "sum_output_asset_absent_asset_totals_zero"
          >:: test_sum_output_asset_absent_asset_totals_zero;
          "sum_input_asset_mirrors_inputs" >:: test_sum_input_asset_mirrors_inputs;
