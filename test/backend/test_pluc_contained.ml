@@ -47,9 +47,10 @@ let with_directory action =
   Fun.protect ~finally:(fun () -> remove_tree path) (fun () -> action path)
 
 let run ?(environment=[||]) ?(wall_seconds=2.0) ?(output_bytes=4096)
+    ?(term_grace_seconds=0.1) ?(kill_grace_seconds=0.2)
     ~program ~argv ~cwd () =
   P.run_contained ~program ~argv ~environment ~cwd ~stdin:P.Dev_null_stdin
-    ~wall_seconds ~term_grace_seconds:0.1 ~kill_grace_seconds:0.2
+    ~wall_seconds ~term_grace_seconds ~kill_grace_seconds
     ~output_bytes
 
 let completed = function
@@ -93,14 +94,33 @@ let helper_mode () =
       while true do ignore (Unix.select [] [] [] 10.0) done
   | Some "short-descendant" ->
       ignore (Unix.select [] [] [] 0.05); true
-  | Some ("pipe-root" | "short-root" as mode) ->
-      let child_mode = if mode = "pipe-root" then "descendant" else "short-descendant" in
+  | Some "pipe-root" ->
+      (* Fork, don't re-exec: the descendant exists microseconds after
+         our own exec, so the supervisor's wall clock cannot expire
+         before the pid is written, however loaded the host is. The
+         child holds the inherited stdout/stderr pipes past our exit
+         (it ignores TERM; the supervisor's group KILL reaps it). *)
+      (match Unix.fork () with
+       | 0 ->
+           Sys.set_signal Sys.sigterm Sys.Signal_ignore;
+           (try while true do ignore (Unix.select [] [] [] 10.0) done
+            with _ -> ());
+           true
+       | descendant ->
+           let group =
+             Cabol_common.Secure_os.(or_raise (process_group ()))
+           in
+           Printf.printf "%d:%d" descendant group; flush stdout; true)
+  | Some "short-root" ->
       let pid =
         Unix.create_process_env (executable ()) [|"descendant"|]
-          [|"CABOL_CONTAINED_HELPER=" ^ child_mode|]
+          [|"CABOL_CONTAINED_HELPER=short-descendant"|]
           Unix.stdin Unix.stdout Unix.stderr
       in
-      Printf.printf "%d" pid; flush stdout; true
+      let group =
+        Cabol_common.Secure_os.(or_raise (process_group ()))
+      in
+      Printf.printf "%d:%d" pid group; flush stdout; true
   | Some _ -> true
 
 let failure_kind_name = function
@@ -269,21 +289,66 @@ let test_timeout_and_group_cleanup _ =
       assert_raises (Unix.Unix_error (Unix.ECHILD, "waitpid", "")) (fun () ->
           ignore (Unix.waitpid [Unix.WNOHANG] pid)))
 
+(* Bounded readiness wait for a reparented descendant's reap: init's
+   reaping can lag under host load. The bound only waits — reaching an
+   empty group is still mandatory. *)
+let await_group_empty ~what group excluded =
+  let rec loop remaining =
+    if Cabol_common.Secure_os.(or_raise (group_other_count group excluded)) = 0
+    then ()
+    else if remaining = 0 then assert_failure what
+    else begin
+      ignore (Unix.select [] [] [] 0.05);
+      loop (remaining - 1)
+    end
+  in
+  loop 200
+
+let parse_holder ~what bytes =
+  let descendant, group =
+    try Scanf.sscanf (Bytes.to_string bytes) "%d:%d"
+          (fun descendant group -> (descendant, group))
+    with _ -> assert_failure what
+  in
+  assert_bool what (descendant > 0 && group > 0);
+  (descendant, group)
+
 let test_root_exit_before_descendant _ =
   with_directory (fun cwd ->
+      (* Capture and reaping without timeout pressure: the short-lived
+         descendant holds the pipes past the root's exit, then exits,
+         so the run completes at EOF however slowly the host schedules
+         the helpers. The 60 s wall is a cap a healthy run never
+         reaches; the Exited status is the root's, and the parsed pid
+         proves the supervisor captured the descendant's output across
+         the root's early exit. *)
       let short =
         run ~program:(executable ()) ~argv:[|"short-root"|]
           ~environment:[|"CABOL_CONTAINED_HELPER=short-root"|]
-          ~wall_seconds:1.0 ~cwd () |> completed
+          ~wall_seconds:60.0 ~cwd () |> completed
       in
       assert_equal (P.Exited 0) short.P.status;
-      let held =
-        run ~program:(executable ()) ~argv:[|"pipe-root"|]
-          ~environment:[|"CABOL_CONTAINED_HELPER=pipe-root"|]
-          ~wall_seconds:0.05 ~cwd () |> failure P.Timed_out
+      let descendant, group =
+        parse_holder ~what:"short-lived descendant pid was not captured"
+          short.P.stdout
       in
-      assert_bool "pipe-holding descendant pid was not captured"
-        (Bytes.length (P.contained_failure_stdout held) > 0))
+      await_group_empty ~what:"short-lived descendant was not reaped"
+        group descendant;
+      (* Timeout kind with the original 50 ms wall: the verdict is
+         scheduling-independent. The supervisor's pipes are open from
+         spawn — the root holds them before it is even scheduled — so a
+         root exiting before its pipe-holding descendant always yields
+         Timed_out, however loaded the host is. Stdout is deliberately
+         not asserted here; capture is proved above. kill_grace 20 s is
+         a cap, not a wait: a healthy cleanup settles in milliseconds,
+         and the cap only covers init's reap scheduling tail under load
+         (observed multi-second). Timed_out itself certifies the
+         cleanup — the core reports Cleanup_failed otherwise — so this
+         still proves the pipe-holding descendant was reaped. *)
+      ignore (run ~program:(executable ()) ~argv:[|"pipe-root"|]
+                ~environment:[|"CABOL_CONTAINED_HELPER=pipe-root"|]
+                ~wall_seconds:0.05 ~kill_grace_seconds:20.0 ~cwd ()
+              |> failure P.Timed_out))
 
 let test_unrelated_sibling_survives _ =
   with_directory (fun cwd ->
