@@ -1273,9 +1273,15 @@ let rec map_with_env env try_node term =
                the type. The body is traversed directly — going
                through the [Lambda] case below would drop the
                just-bound name. Wrappers around the lambda are
-               preserved on rebuild. *)
+               preserved on rebuild. The environment is inferred from
+               the REWRITTEN argument [x'] (the term actually emitted
+               below): rewriting can expose type information the
+               original lacks — e.g. lazycase turns [force (case ...)]
+               (opaque to [typeof_env]) into a known-Bool case — and
+               typing [x] would leave a body site for a second
+               application, breaking idempotence. *)
             let env_body =
-              match typeof_env env x with
+              match typeof_env env x' with
               | Some t -> (pn, t) :: remove_name pn env
               | None -> remove_name pn env
             in

@@ -327,6 +327,28 @@ let test_beta_bound_condition _ =
   assert_no_flop ~label:"beta-bound" term rw;
   assert_costs_no_rise ~label:"beta-bound" term rw
 
+let test_idempotent_under_beta_rewrite _ =
+  (* Reviewer round-1 finding: rewriting the beta argument can expose
+     the Bool type the body needs. Here ARG = [force (case True (delay
+     False) (delay True))] is opaque to [typeof_env] (a force over a
+     case), while its rewritten form [(case True False True)] is a
+     known Bool — so the body site [(force (case c ...))] must fire in
+     the SAME application, and a second pass is a physical no-op.
+     Input mirrors the reviewer's
+     semantics/idempotence.before.uplc, which evaluates to integer 1
+     throughout. *)
+  let arg = forced_boolcase tru [ delay fls; delay tru ] in
+  let body = forced_boolcase (var "c") [ delay (int 0); delay (int 1) ] in
+  let term = app (lam "c" body) arg in
+  let once = Opt.bool_case_delay_elision term in
+  assert_bool "idempotence: one pass removes both sites"
+    (not (has_force_case_all_delay once));
+  let twice = Opt.bool_case_delay_elision once in
+  assert_bool "idempotence: second pass is a no-op" (twice == once);
+  assert_same_value ~label:"idempotence" term once;
+  assert_no_flop ~label:"idempotence" term once;
+  assert_costs_no_rise ~label:"idempotence" term once
+
 let probe_loc tag c0 c1 : Cabol_common.Ast.loc =
   {
     Cabol_common.Ast.filename = tag;
@@ -526,6 +548,7 @@ let suite =
     "one branch true fails identically" >:: test_one_branch_true_fails_identically;
     "nested both levels" >:: test_nested_both_levels;
     "beta-bound condition" >:: test_beta_bound_condition;
+    "idempotent under beta rewrite" >:: test_idempotent_under_beta_rewrite;
     "located wrappers kept" >:: test_located_wrappers_kept;
     "pair scrutinee refused" >:: test_pair_scrutinee_refused;
     "list scrutinee refused" >:: test_list_scrutinee_refused;
