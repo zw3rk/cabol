@@ -184,7 +184,19 @@ let check_reject ~label ~uplc ~arg =
     (Printf.sprintf "%s: expected REJECT (status <> 0), got %d out %s"
        label status
        (String.sub out 0 (min 200 (String.length out))))
-    (status <> 0)
+    (status <> 0);
+  (* Pin the intended outcome: the reject must come from the script's
+     own error term, not from a builtin type mismatch. Pre-fix, the
+     reject legs of the array tests faulted with pluc exit 6
+     "Type mismatch: Expected ..." (the array element reached the
+     builtin as raw Data); post-fix they must reach the ELSE branch
+     and fail in the script's own error term instead. *)
+  assert_bool
+    (Printf.sprintf
+       "%s: reject must be the script error term, not a type mismatch, \
+        got %s" label
+       (String.sub out 0 (min 200 (String.length out))))
+    (count_sub "Type mismatch" out = 0 && count_sub "Expected " out = 0)
 
 let check_unwrap_counts ~label ~uplc ~unb ~uni =
   let got_b = count_sub "unBData" uplc
@@ -595,6 +607,248 @@ let test_data_position_keeps_raw_element _ =
   in
   check_reject ~label:"arr-serne" ~uplc:uplc_r ~arg:unused_datum_arg
 
+(* Reviewer round-1 BLOCKING probe 1: WS OCCURS tag at the CONSTR-DATA
+   integer position. Pre-fix the tag reached PConstrData as raw Data:
+   pluc exit 6 "Expected integer constant"; post-fix it unwraps with
+   the element PIC's primop (unIData for PIC 9) and the constructor
+   compares equal. *)
+let constr_tag_linkage =
+  {|
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 LK-DATUM.
+          15 LK-FIELDS USAGE DATA.
+          15 LK-EXPECTED USAGE DATA.
+|}
+
+let test_constr_data_array_tag _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-TAG  PIC 9(2) OCCURS 2 TIMES VALUE 3.
+       01 WS-DATA USAGE DATA.
+|}
+  in
+  let arg = spending_arg "Constr 0 [List [], Constr 3 []]" in
+  let accept_src =
+    prog ~id:"REG-ARR-CTAG" ~ws ~linkage:constr_tag_linkage
+      {|           MOVE FUNCTION CONSTR-DATA(WS-TAG(1), LK-FIELDS) TO WS-DATA.
+           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-ctag" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-ctag" ~uplc ~arg;
+  check_unwrap_counts ~label:"arr-ctag" ~uplc ~unb:0 ~uni:1;
+  (* value-real: tag 4 builds Constr 4 [], which differs from the
+     expected Constr 3 [] — the script's own error term, not a type
+     mismatch. *)
+  let reject_ws =
+    {|
+       01 WS-TAG  PIC 9(2) OCCURS 2 TIMES VALUE 4.
+       01 WS-DATA USAGE DATA.
+|}
+  in
+  let reject_src =
+    prog ~id:"REG-ARR-CTAGNE" ~ws:reject_ws ~linkage:constr_tag_linkage
+      {|           MOVE FUNCTION CONSTR-DATA(WS-TAG(1), LK-FIELDS) TO WS-DATA.
+           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-ctagne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-ctagne" ~uplc:uplc_r ~arg
+
+(* Reviewer round-1 BLOCKING probe 2: WS OCCURS flag at the
+   COUNT-SIGNATURES-IN present-flag position. Pre-fix the flag reached
+   the integer comparison as raw Data: pluc exit 6; post-fix it
+   unwraps (unIData for PIC 9) and the count compares equal. *)
+let test_count_signatures_array_flag _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-FLAG PIC 9(1) OCCURS 2 TIMES VALUE 0.
+|}
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-CSIG" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-SIGNATURES-IN(WS-FLAG(1), "A"), 0)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-csig" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-csig" ~uplc ~arg:unused_datum_arg;
+  check_unwrap_counts ~label:"arr-csig" ~uplc ~unb:0 ~uni:1;
+  (* value-real: the count is 0, so expecting 1 rejects in the
+     script's own error term. *)
+  let reject_src =
+    prog ~id:"REG-ARR-CSIGNE" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-SIGNATURES-IN(WS-FLAG(1), "A"), 1)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-csigne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-csigne" ~uplc:uplc_r ~arg:unused_datum_arg
+
+(* The same COUNT-SIGNATURES-IN present-flag position through the
+   qualified array read (OpQualifiedArray): LK-F OF LK-DATUM(1).
+   Same helper, same PIC rule; pre-fix pluc exit 6. *)
+let test_count_signatures_qualified_array_flag _ =
+  require_pluc ();
+  let linkage =
+    {|
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 LK-DATUM.
+          15 LK-F PIC 9(1) OCCURS 2 TIMES.
+|}
+  in
+  let arg = spending_arg "Constr 0 [List [I 0, I 1]]" in
+  let accept_src =
+    prog ~id:"REG-ARR-CSIGQ" ~ws:"" ~linkage
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-SIGNATURES-IN(LK-F OF LK-DATUM(1), "A"), 0)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc =
+    compile_source ~label:"arr-csigq" ~source:accept_src Opt.O1
+  in
+  check_accept ~label:"arr-csigq" ~uplc ~arg;
+  check_unwrap_counts ~label:"arr-csigq" ~uplc ~unb:0 ~uni:1
+
+(* COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST shares the
+   integer-position helper: the WS OCCURS minimum must unwrap the
+   same way. Pre-fix the minimum reached PLte as raw Data: pluc exit
+   6. The fixture pays one output to WS-ADDR with 2000000 lovelace,
+   so minimum 0 counts exactly 1. *)
+let addr_txinfo =
+  "Constr 0 [List [], List [], List [Constr 0 [B #61626364, Map [(B #, \
+   Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], \
+   List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], \
+   Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], \
+   Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+
+let spending_arg_tx tx datum_data =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    tx datum_data
+
+let test_lovelace_at_least_array_minimum _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-ADDR    PIC X(4) VALUE "abcd".
+       01 WS-MIN-ARR PIC 9(5) OCCURS 2 TIMES VALUE 0.
+|}
+  in
+  let arg =
+    spending_arg_tx addr_txinfo "Constr 0 [Constr 0 [I 0]]"
+  in
+  let accept_src =
+    prog ~id:"REG-ARR-LMIN" ~ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(WS-ADDR, WS-MIN-ARR(1)), 1)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-lmin" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-lmin" ~uplc ~arg;
+  (* uni:2 is the fix's minimum unwrap (fnarg_arr_data) plus 1
+     lovelace-amount extraction inside the lookup. *)
+  check_unwrap_counts ~label:"arr-lmin" ~uplc ~unb:0 ~uni:2;
+  (* value-real: no output carries 3000000 lovelace-worth of minimum,
+     so minimum 3000000 counts 0 — the script's own error term. *)
+  let reject_ws =
+    {|
+       01 WS-ADDR    PIC X(4) VALUE "abcd".
+       01 WS-MIN-ARR PIC 9(7) OCCURS 2 TIMES VALUE 3000000.
+|}
+  in
+  let reject_src =
+    prog ~id:"REG-ARR-LMINNE" ~ws:reject_ws ~linkage:ws_linkage_unused
+      {|           IF FUNCTION EQ-INTEGER(FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(WS-ADDR, WS-MIN-ARR(1)), 1)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-lminne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-lminne" ~uplc:uplc_r ~arg
+
+(* VALUE-OF-MINT-ASSET policy/name are Data positions: OCCURS elements
+   pass through raw (the pre-fix PBData-wrap of Data faulted with
+   pluc exit 6). The fixture mints 7 units of (P, T); the arrays name
+   exactly that asset. *)
+let mint_txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [(B #50, Map [(B #54, \
+   I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], \
+   Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], \
+   Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+
+let test_mint_value_array_policy_name _ =
+  require_pluc ();
+  let ws =
+    {|
+       01 WS-POL  PIC X(1) OCCURS 2 TIMES VALUE "P".
+       01 WS-NAME PIC X(1) OCCURS 2 TIMES VALUE "T".
+       01 WS-QTY  PIC S9(4) USAGE COMP-5 VALUE 0.
+|}
+  in
+  let arg = spending_arg_tx mint_txinfo "Constr 0 []" in
+  let accept_src =
+    prog ~id:"REG-ARR-MINT" ~ws ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION VALUE-OF-MINT-ASSET(WS-POL(1), WS-NAME(1)) TO WS-QTY.
+           IF FUNCTION EQ-INTEGER(WS-QTY, 7)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"arr-mint" ~source:accept_src Opt.O1 in
+  check_accept ~label:"arr-mint" ~uplc ~arg;
+  (* uni:1 is the quantity extraction inside the lookup
+     (voa_amount_d); the fix itself adds no unwrap — the elements
+     pass through raw. *)
+  check_unwrap_counts ~label:"arr-mint" ~uplc ~unb:0 ~uni:1;
+  (* value-real: 7 is not 8 — the script's own error term. *)
+  let reject_src =
+    prog ~id:"REG-ARR-MINTNE" ~ws ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION VALUE-OF-MINT-ASSET(WS-POL(1), WS-NAME(1)) TO WS-QTY.
+           IF FUNCTION EQ-INTEGER(WS-QTY, 8)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc_r =
+    compile_source ~label:"arr-mintne" ~source:reject_src Opt.O1
+  in
+  check_reject ~label:"arr-mintne" ~uplc:uplc_r ~arg
+
 let () =
   run_test_tt_main
     ("reg-CBL-data-array-builtin-args"
@@ -617,4 +871,14 @@ let () =
              >:: test_linkage_scalars_keep_single_unwrap;
            "SERIALISE-DATA keeps the raw element"
              >:: test_data_position_keeps_raw_element;
+           "WS PIC 9 array at CONSTR-DATA tag (review r1-B1)"
+             >:: test_constr_data_array_tag;
+           "WS PIC 9 array at COUNT-SIGNATURES-IN flag (review r1-B1)"
+             >:: test_count_signatures_array_flag;
+           "Qualified PIC 9 array at COUNT-SIGNATURES-IN flag"
+             >:: test_count_signatures_qualified_array_flag;
+           "WS PIC 9 array at LOVELACE-AT-LEAST minimum"
+             >:: test_lovelace_at_least_array_minimum;
+           "WS PIC X arrays at VALUE-OF-MINT-ASSET policy/name"
+             >:: test_mint_value_array_policy_name;
          ])
