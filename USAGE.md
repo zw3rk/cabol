@@ -124,13 +124,15 @@ bytes beat the added call steps through the fee formula (one script
 byte costs 44 lovelace, one CEK step 6.9236, so the bytes usually
 win). Inside re-entered code the typical-transaction policy applies
 (user decision 2026-10-24): factor only when the bytes saved cover the
-added steps for up to N = 32 iterations per loop level, with 3k added
+added steps for up to N = 32 iterations per loop level, charged as 33
+step-body contacts per evaluation (32 iterations plus the terminal
+contact; nested levels multiply), with 3k added
 steps per call of a k-parameter definition plus 3 steps for the
 definition binding itself. Transactions whose walked lists stay within
 that size always pay less; much larger batches may pay slightly more.
 A 100-iteration loop with a small duplicate (the hot-loop probe) is
-refused: the saving cannot cover 32 levels of added calls, so the
-output is byte-identical with the pass disabled. Candidates are taken
+refused: the saving cannot cover 33 contacts of added calls per level,
+so the output is byte-identical with the pass disabled. Candidates are taken
 greedily, largest saving first, with counts
 recomputed after each choice. Each call evaluates exactly where its
 occurrence was — under a `delay`, a lambda, or a case branch — and
