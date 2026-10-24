@@ -463,6 +463,14 @@ cabol batch --output-dir out/ test/contracts/
 cabol parse contract.cabol
 ```
 
+`cabol parse` stays syntax-only: it checks well-formedness (the
+contract-name match and a non-empty procedure division) and reports
+parse errors, but it does not run the semantic check, the CPS
+transform, or compilation. Semantic diagnostics (unknown CALL names,
+builtin FUNCTION arity/kind checks) are reported by the other
+subcommands that run the transform (`cps`, `compile`, `batch`, `run`,
+`blueprint`).
+
 ### Show AST
 ```bash
 cabol ast contract.cabol
