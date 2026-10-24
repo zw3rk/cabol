@@ -231,12 +231,17 @@ let test_non_family_unknown_call_located _ =
   (* DEBT-RC-CABOL-BUILTIN-ARGS: a CALL name outside the family keeps the
      "Unknown function" compile-time refusal, now with the CALL
      statement's file/line/column like every transform-running
-     subcommand reports. The needle is the pre-existing message text,
-     byte-identical; assert_located additionally pins the position. *)
-  assert_located
-    ~needle:"Invalid CALL usage: Unknown function: frobnicate-xyz"
-    ~explain:"non-family unknown CALL"
-    (artifact "        CALL \"frobnicate-xyz\" RETURNING WS-TAG.")
+     subcommand reports. Exact message equality on the full located
+     rendering (the artifact's CALL sits at line 25, column 8), not a
+     substring: any renumbering of the position or rewording fails
+     here. *)
+  match transform_error_text (artifact "        CALL \"frobnicate-xyz\" RETURNING WS-TAG.") with
+  | None -> assert_failure "expected the Unknown function error"
+  | Some msg ->
+      assert_equal ~msg:"non-family CALL refusal: exact located rendering"
+        "datum_schema_hook.cabol:25:8: Invalid CALL usage: Unknown \
+         function: frobnicate-xyz"
+        msg
 
 let test_known_builtin_unaffected _ =
   (* The dispatch table wins over the family: tx-valid-from keeps its

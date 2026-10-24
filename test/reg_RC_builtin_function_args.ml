@@ -19,7 +19,20 @@
     - compile of the wrong-order INTEGER-TO-BYTES exits 0 (artifact);
     - compile of INTEGER-TO-STRING exits 1 with the BE-CODEGEN line;
     - cps of the unknown CALL exits 2 with
-      "Fatal error: exception Cabol_cps.Transform_error.Error(_)". *)
+      "Fatal error: exception Cabol_cps.Transform_error.Error(_)".
+
+    Round 2 (review REVISE, five findings): the kind check refuses only
+    a DEFINITE mismatch — a literal of the wrong kind, a nested call
+    whose scalar result kind is definite, an arity error, or anything
+    but an integer literal at a KIntLit position. A DATA ITEM's
+    run-time kind is not fixed by its PICTURE (base MOVEs TRUE and G1
+    elements into numeric items), so data items are UNKNOWN and pass;
+    BLS positions use native G1/G2/MlResult kinds; both AND/OR sides
+    and every nested call are checked; every diagnostic points at the
+    offending call via program.function_call_spans. The wrong-order
+    INTEGER-TO-BYTES(WS-N, 8, TRUE) is still refused — now at argument
+    3 (Boolean literal where an integer is expected); arguments 1-2
+    pass because WS-N is UNKNOWN and 8 is an integer. *)
 
 open OUnit2
 
@@ -88,22 +101,16 @@ let midnight_persistent =
 (* ---- TYPE007: arity and argument kinds, table-driven ---- *)
 
 let test_wrong_order_refused _ =
+  (* Round 2: WS-N at argument 1 is UNKNOWN and passes; the refusal is
+     argument 3 (Boolean literal where an integer is expected). *)
   let issues = with_code "TYPE007" (check wrong_order) in
-  assert_bool "expected a TYPE007 diagnostic" (issues <> []);
-  let text =
-    String.concat "\n" (List.map (fun (w : Type_checker.warning) -> w.w_message) issues)
-  in
-  assert_bool ("names the function: " ^ text)
-    (contains text "INTEGER-TO-BYTES");
-  assert_bool ("names the argument position: " ^ text)
-    (contains text "argument 1");
-  assert_bool ("names the expected kind: " ^ text)
-    (contains text "Boolean");
-  assert_bool ("names the found kind: " ^ text) (contains text "WS-N");
-  List.iter
-    (fun (w : Type_checker.warning) ->
-      assert_bool "diagnostic is located" (w.w_loc.line_start >= 12))
-    issues
+  assert_equal ~msg:"exactly one TYPE007 diagnostic" 1 (List.length issues);
+  let issue = List.hd issues in
+  assert_equal ~msg:"exact diagnostic text"
+    "FUNCTION INTEGER-TO-BYTES: argument 3 must be an integer, but found \
+     a Boolean literal"
+    issue.Type_checker.w_message;
+  assert_bool "diagnostic is located" (issue.Type_checker.w_loc.line_start >= 12)
 
 let test_bad_arity_refused _ =
   let issues = with_code "TYPE007" (check bad_arity) in
@@ -237,6 +244,246 @@ let test_cli_parse_stays_syntax_only _ =
   assert_equal ~msg:"parse stays syntax-only (unknown CALL is not a parse error)"
     0 status
 
+(* ---- Round 2: the review's exact probe programs ---- *)
+
+(* Mirrors the r1b probe DATA DIVISION (numeric WS-N/WS-B, bytes WS-X,
+   Data WS-D). Bodies carry their own terminators; single-line bodies
+   sit at line 18 (8-space indent), so a top-level call starts at
+   column 8 + prefix length. *)
+let review_program body =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. reg-rc-r2.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-N PIC 9 VALUE 42.
+01 WS-B PIC 9 VALUE 0.
+01 WS-X PIC X(8) VALUE "abcdefgh".
+01 WS-D USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        %s
+
+END CONTRACT reg-rc-r2.
+|}
+    body
+
+(* Same, with the 88-level condition name of the bool-88 probe; bodies
+   sit at line 19. *)
+let review_program_88 body =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. reg-rc-r2-88.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-N PIC 9 VALUE 42.
+01 WS-B PIC 9 VALUE 0.
+88 WS-YES VALUE 1.
+01 WS-X PIC X(8) VALUE "abcdefgh".
+01 WS-D USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        %s
+
+END CONTRACT reg-rc-r2-88.
+|}
+    body
+
+let assert_no_type_issues ~explain source =
+  let issues = check source in
+  let typed = with_code "TYPE007" issues @ with_code "TYPE008" issues in
+  assert_equal ~msg:("no TYPE007/TYPE008 expected (" ^ explain ^ ")")
+    []
+    (List.map (fun (w : Type_checker.warning) -> w.w_message) typed)
+
+let assert_first_type ~code ~line ~col ~message source =
+  let issues = with_code code (check source) in
+  assert_bool
+    ("expected a " ^ code ^ " diagnostic")
+    (issues <> []);
+  let issue = List.hd issues in
+  assert_equal ~msg:"exact diagnostic text" message
+    issue.Type_checker.w_message;
+  assert_equal ~msg:"diagnostic line" line
+    issue.Type_checker.w_loc.line_start;
+  assert_equal ~msg:"diagnostic column" col
+    issue.Type_checker.w_loc.col_start
+
+(* Finding 1: Boolean-carrying data items compile. WS-B is numeric but
+   holds TRUE at run time (MOVE TRUE / MOVE EQ-INTEGER result); WS-YES
+   is an 88 condition name. All UNKNOWN, all pass. *)
+let r2_bool_variable =
+  review_program
+    "MOVE TRUE TO WS-B.\n        MOVE FUNCTION INTEGER-TO-BYTES(WS-B, 1, WS-N) TO WS-X.\n        GOBACK RETURNING WS-X."
+
+let r2_bool_result_variable =
+  review_program
+    "MOVE FUNCTION EQ-INTEGER(1, 1) TO WS-B.\n        MOVE FUNCTION INTEGER-TO-BYTES(WS-B, 1, WS-N) TO WS-X.\n        GOBACK RETURNING WS-X."
+
+let r2_bool_value =
+  review_program "GOBACK RETURNING FUNCTION INTEGER-TO-BYTES(TRUE, 1, WS-N)."
+
+let r2_bool_88 =
+  review_program_88
+    "SET WS-YES TO TRUE.\n        GOBACK RETURNING FUNCTION INTEGER-TO-BYTES(WS-YES, 1, 42)."
+
+let test_r2_bool_variable _ =
+  assert_no_type_issues ~explain:"bool-variable" r2_bool_variable
+
+let test_r2_bool_result_variable _ =
+  assert_no_type_issues ~explain:"bool-result-variable" r2_bool_result_variable
+
+let test_r2_bool_value _ =
+  assert_no_type_issues ~explain:"bool-value" r2_bool_value
+
+let test_r2_bool_88 _ =
+  assert_no_type_issues ~explain:"bool-88" r2_bool_88
+
+(* Finding 2: native BLS kinds. A data item holding a G1 element
+   passes; a bytestring literal is never a G1 element. *)
+let r2_bls_native_variable =
+  review_program
+    "MOVE FUNCTION BLS12-381-G1-HASHTOGROUP(\"abc\", \"\") TO WS-N.\n        GOBACK RETURNING FUNCTION BLS12-381-G1-COMPRESS(WS-N)."
+
+let r2_bls_bytes =
+  review_program "GOBACK RETURNING FUNCTION BLS12-381-G1-NEG(\"abc\")."
+
+let test_r2_bls_native_variable _ =
+  assert_no_type_issues ~explain:"bls-native-variable" r2_bls_native_variable
+
+let test_r2_bls_bytes _ =
+  assert_first_type ~code:"TYPE007" ~line:18 ~col:25
+    ~message:
+      "FUNCTION BLS12-381-G1-NEG: argument 1 must be a G1 element, but \
+       found a string literal"
+    r2_bls_bytes
+
+(* Finding 3: both AND/OR operands are checked, including arity. *)
+let r2_and_kind =
+  review_program
+    "IF 1 = 1 AND FUNCTION SHA-256(42) = \"x\"\n    GOBACK RETURNING 1\nELSE\n    GOBACK RETURNING 0\nEND-IF."
+
+let r2_or_unmapped =
+  review_program
+    "IF 1 = 0 OR FUNCTION INTEGER-TO-STRING(42) = \"x\"\n    GOBACK RETURNING 1\nELSE\n    GOBACK RETURNING 0\nEND-IF."
+
+let r2_and_arity =
+  review_program
+    "IF 1 = 1 AND FUNCTION SHA-256(\"a\", \"b\") = \"x\"\n    GOBACK RETURNING 1\nELSE\n    GOBACK RETURNING 0\nEND-IF."
+
+let test_r2_and_kind _ =
+  assert_first_type ~code:"TYPE007" ~line:18 ~col:21
+    ~message:
+      "FUNCTION SHA-256: argument 1 must be a bytestring, but found an \
+       integer literal"
+    r2_and_kind
+
+let test_r2_or_unmapped _ =
+  let issues = with_code "TYPE008" (check r2_or_unmapped) in
+  assert_bool "expected a TYPE008 diagnostic" (issues <> []);
+  let issue = List.hd issues in
+  assert_bool
+    ("names the function: " ^ issue.Type_checker.w_message)
+    (contains issue.Type_checker.w_message
+       "FUNCTION INTEGER-TO-STRING is not mapped by this compiler");
+  assert_equal ~msg:"diagnostic line" 18
+    issue.Type_checker.w_loc.line_start;
+  (* "IF 1 = 0 OR " is 12 columns; the body is indented 8. *)
+  assert_equal ~msg:"diagnostic column" 20
+    issue.Type_checker.w_loc.col_start
+
+let test_r2_and_arity _ =
+  assert_first_type ~code:"TYPE007" ~line:18 ~col:21
+    ~message:"FUNCTION SHA-256 expects 1 argument(s), but found 2"
+    r2_and_arity
+
+(* Finding 4: nested calls are checked recursively and their definite
+   scalar results feed the outer position; KIntLit takes only integer
+   literals. *)
+let r2_nested_kind =
+  review_program "GOBACK RETURNING FUNCTION SHA-256(FUNCTION ADD-INTEGER(1, 2))."
+
+let r2_int_literal_nested =
+  review_program
+    "GOBACK RETURNING FUNCTION VALUE-OF-OUTPUT-ASSET(FUNCTION ADD-INTEGER(0, 0), \"\", \"\")."
+
+let r2_bool_nested_wrong =
+  review_program
+    "GOBACK RETURNING FUNCTION INTEGER-TO-BYTES(FUNCTION ADD-INTEGER(1, 1), 1, 42)."
+
+let test_r2_nested_kind _ =
+  assert_first_type ~code:"TYPE007" ~line:18 ~col:25
+    ~message:
+      "FUNCTION SHA-256: argument 1 must be a bytestring, but found the \
+       integer result of FUNCTION ADD-INTEGER"
+    r2_nested_kind
+
+let test_r2_int_literal_nested _ =
+  assert_first_type ~code:"TYPE007" ~line:18 ~col:25
+    ~message:
+      "FUNCTION VALUE-OF-OUTPUT-ASSET: argument 1 must be an integer \
+       literal, but found the integer result of FUNCTION ADD-INTEGER"
+    r2_int_literal_nested
+
+let test_r2_bool_nested_wrong _ =
+  assert_first_type ~code:"TYPE007" ~line:18 ~col:25
+    ~message:
+      "FUNCTION INTEGER-TO-BYTES: argument 1 must be a Boolean, but \
+       found the integer result of FUNCTION ADD-INTEGER"
+    r2_bool_nested_wrong
+
+(* Finding 5: the diagnostic points at the offending (nested) call,
+   also across lines: the inner call sits at line 19, column 4. *)
+let r2_location_nested =
+  review_program
+    "GOBACK RETURNING FUNCTION SHA-256(\n    FUNCTION INTEGER-TO-BYTES(42, 8, TRUE))."
+
+let test_r2_location_nested _ =
+  assert_first_type ~code:"TYPE007" ~line:19 ~col:4
+    ~message:
+      "FUNCTION INTEGER-TO-BYTES: argument 1 must be a Boolean, but \
+       found an integer literal"
+    r2_location_nested
+
+(* Controls that must keep compiling: a nested native-kind chain
+   (G1 result feeds G1 positions) and an integer literal at a Data
+   position (lowered with IData). *)
+let r2_scalarmul_order =
+  review_program
+    "GOBACK RETURNING FUNCTION BLS12-381-G1-COMPRESS(FUNCTION BLS12-381-G1-SCALARMUL(2, FUNCTION BLS12-381-G1-HASHTOGROUP(\"abc\", \"\")))."
+
+let r2_head_list_int =
+  review_program "GOBACK RETURNING FUNCTION HEAD-LIST(42)."
+
+let test_r2_scalarmul_order _ =
+  assert_no_type_issues ~explain:"scalarmul-order" r2_scalarmul_order
+
+let test_r2_head_list_int _ =
+  assert_no_type_issues ~explain:"list-kind" r2_head_list_int
+
+let test_cli_compile_bool_variable _ =
+  let status, _, err = run_cli [ "compile"; "-O"; "1" ] r2_bool_variable in
+  assert_equal ~msg:("bool-variable must compile: " ^ err) 0 status
+
+let test_cli_compile_bls_bytes _ =
+  let status, _, err = run_cli [ "compile"; "-O"; "1" ] r2_bls_bytes in
+  assert_bool "bls-bytes must be refused" (status <> 0);
+  assert_bool ("names the G1 kind: " ^ err) (contains err "G1 element")
+
 let () =
   run_test_tt_main
     (TestList
@@ -249,4 +496,21 @@ let () =
          "cli-cps-unknown-call" >:: test_cli_cps_unknown_call;
          "cli-compile-wrong-order" >:: test_cli_compile_wrong_order;
          "cli-compile-unmapped" >:: test_cli_compile_unmapped;
-         "cli-parse-syntax-only" >:: test_cli_parse_stays_syntax_only ])
+         "cli-parse-syntax-only" >:: test_cli_parse_stays_syntax_only;
+         "r2-bool-variable" >:: test_r2_bool_variable;
+         "r2-bool-result-variable" >:: test_r2_bool_result_variable;
+         "r2-bool-value" >:: test_r2_bool_value;
+         "r2-bool-88" >:: test_r2_bool_88;
+         "r2-bls-native-variable" >:: test_r2_bls_native_variable;
+         "r2-bls-bytes" >:: test_r2_bls_bytes;
+         "r2-and-kind" >:: test_r2_and_kind;
+         "r2-or-unmapped" >:: test_r2_or_unmapped;
+         "r2-and-arity" >:: test_r2_and_arity;
+         "r2-nested-kind" >:: test_r2_nested_kind;
+         "r2-int-literal-nested" >:: test_r2_int_literal_nested;
+         "r2-bool-nested-wrong" >:: test_r2_bool_nested_wrong;
+         "r2-location-nested" >:: test_r2_location_nested;
+         "r2-scalarmul-order" >:: test_r2_scalarmul_order;
+         "r2-head-list-int" >:: test_r2_head_list_int;
+         "cli-compile-bool-variable" >:: test_cli_compile_bool_variable;
+         "cli-compile-bls-bytes" >:: test_cli_compile_bls_bytes ])
