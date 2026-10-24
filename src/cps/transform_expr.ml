@@ -1157,7 +1157,7 @@ and transform_operand ctx = function
          so the resulting CPS is closed under the cont-binding
          invariant. *)
       let arg_terms = List.map (transform_operand ctx) args in
-      (* Auto-unwrap LINKAGE leaf fields before native primops.
+      (* Auto-unwrap Data-carrying operands before native primops.
          A LINKAGE PIC X field reaches [transform_operand] as a
          [TSelect] chain producing a [Data] value (B bytes); a
          native primop like [PSha256] / [PVerifyEd25519Signature] /
@@ -1168,12 +1168,19 @@ and transform_operand ctx = function
          For each arg whose source is a LINKAGE leaf, bind the
          data value to a fresh var and apply [PUnBData] (PIC X/A)
          or [PUnIData] (PIC 9/S/V) before passing the unwrapped
-         value to the primop. Non-LINKAGE args pass through —
-         WS scalars are already native and literals are already
-         constants. Special handlers below (VALUE-OF-OUTPUT-ASSET,
-         VALUE-PAID-TO-PUBKEY, …) bypass this since they call
-         [lift_operand_to_data] themselves to keep the Data
-         shape they need. *)
+         value to the primop. OCCURS element reads
+         ([OpArrayAccess] / [OpQualifiedArray]) take the same path:
+         every array is a [List Data] (LINKAGE lists arrive as such;
+         WS arrays are built as such by [build_data_list_init]), so
+         each element is Data regardless of WS/LINKAGE origin — the
+         same rule as [is_linkage_field_expr] — and the element kind
+         is the array's declared PIC — the same rule as
+         [is_bytestring_expr]. Non-array, non-LINKAGE args pass
+         through — WS scalars are already native and literals are
+         already constants. Special handlers below
+         (VALUE-OF-OUTPUT-ASSET, VALUE-PAID-TO-PUBKEY, …) bypass
+         this since they call [lift_operand_to_data] themselves to
+         keep the Data shape they need. *)
       let prepare_native_args body_fn =
         let pic_is_alphanumeric pic =
           String.contains pic 'X' || String.contains pic 'A'
@@ -1194,6 +1201,12 @@ and transform_operand ctx = function
                     Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
                       field records <> None
+                (* OCCURS element reads yield Data regardless of
+                   WS/LINKAGE origin — the same rule as
+                   [is_linkage_field_expr], extended to the qualified
+                   form, which reads through the same
+                   headList/tailList Data path. *)
+                | OpArrayAccess _ | OpQualifiedArray _ -> true
                 | _ -> false
               in
               if not is_linkage then
@@ -1213,6 +1226,19 @@ and transform_operand ctx = function
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
                   | OpQualifiedMulti (field, _) ->
+                      (match find_pic ctx field with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  (* The element kind is the array's declared PIC —
+                     the same rule as [is_bytestring_expr] (which
+                     reads the array name for [OpArrayAccess] and the
+                     field name for [OpQualifiedArray], matching
+                     [operand_type] in validation). *)
+                  | OpArrayAccess (arr, _) ->
+                      (match find_pic ctx arr with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | OpQualifiedArray (field, _, _) ->
                       (match find_pic ctx field with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
