@@ -1513,9 +1513,38 @@ Value evidence in `test/reg_CBL_data_array_builtin_args.ml` (9
 pluc-evaluated cases) and the lane scratchpad probes. Register note
 under CBL-47; no new CBL number taken.
 
+**Round-1 review (REVISE,
+`lode/critical-review/cbl-data-array-unwrap/REVIEW.md`) found the
+closure too broad: the `CONSTR-DATA` tag, the
+`COUNT-SIGNATURES-IN` present flags, the
+`COUNT-TX-*-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` minimums, and the
+`VALUE-OF-*` policy/name keys still took raw array Data (pluc exit 6
+while scalars exit 0). Fixed in `3a6ac7554` (new helper
+`unwrap_array_arg_by_pic`, `src/cps/transform_expr.ml:1383` — the
+same PIC rule as `prepare_native_args`, wired into the
+`CONSTR-DATA` tag and `unwrap_integer_arg_if_linkage`; the
+`VALUE-OF-*` local lifts pass `OCCURS` elements through raw, as
+`Data` positions must): regressions in `463a4d878` (14/14
+pluc-evaluated cases; `check_reject` pinned to the script's own
+error term). Compiler survey (768 programs, base `275b67a27` vs new
+HEAD, `-O 1` and default level for changed programs): the same 4
+programs change as round 1 (CU-138 four `iData`→`bData` init wraps
+only; CU-145/229/230 byte-identical to the round-1 post outputs —
+the round-2 arms have no corpus exercisers), zero compile-status
+flips (one base-only 300 s timeout on CU-132 reruns clean on both
+sides and byte-identical: host-load flake). Value evidence for the
+round-2 arms is probe-level (each base exit 6 type mismatch →
+correct value after, at `-O 1` and default): `CONSTR-DATA` tag,
+`COUNT-SIGNATURES-IN` flag (flat and qualified),
+`LOVELACE-AT-LEAST` minimum (count 1), `VALUE-OF-MINT-ASSET`
+policy/name (quantity 7). Recorded exception: a `LINKAGE` scalar at
+the `CONSTR-DATA` tag position still passes raw (faults) — same
+seam, non-array operand, out of the array lane (see REMAINDER).
+Register note broadened to the implementation; no new CBL number.**
+
 ### DEBT-CBL-DATA-ARRAY-REMAINDER: array Data-kind handling outside the builtin seam (open)
 
-Three verified gaps in the same theme but different seams — all fail
+Four verified gaps in the same theme but different seams — all fail
 closed at runtime (pluc exit 6), all out of the builtin-args lane
 (the survey gate limits output changes to builtin-position and
 initializer programs):
@@ -1539,3 +1568,12 @@ initializer programs):
   integer-only): `MOVE WS-X TO WS-A(1)` faults "Expected integer
   constant". Fix direction: wrap by destination PIC (`bData` for
   X/A).
+- A `LINKAGE` scalar at the `CONSTR-DATA` tag position passes raw
+  (`src/cps/transform_expr.ml` `CONSTR-DATA` arm: only array
+  operands route through `unwrap_array_arg_by_pic`, `LINKAGE`
+  scalars keep the pre-existing raw path): `CONSTR-DATA(LK-TAG,
+  ...)` with tag 3 faults "Expected integer constant" before and
+  after the array-lane fix, while the WS scalar works. Same seam as
+  this lane's rule but a non-array operand — the register records
+  it as the stated exception. Fix direction: route the tag through
+  the `LINKAGE` arm of `unwrap_integer_arg_if_linkage` as well.
