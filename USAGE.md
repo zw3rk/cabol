@@ -128,7 +128,10 @@ added steps for up to N = 32 iterations per loop level, with 3k added
 steps per call of a k-parameter definition plus 3 steps for the
 definition binding itself. Transactions whose walked lists stay within
 that size always pay less; much larger batches may pay slightly more.
-Candidates are taken greedily, largest saving first, with counts
+A 100-iteration loop with a small duplicate (the hot-loop probe) is
+refused: the saving cannot cover 32 levels of added calls, so the
+output is byte-identical with the pass disabled. Candidates are taken
+greedily, largest saving first, with counts
 recomputed after each choice. Each call evaluates exactly where its
 occurrence was — under a `delay`, a lambda, or a case branch — and
 `delay`/`lambda`-headed subterms are never abstracted, so laziness is
