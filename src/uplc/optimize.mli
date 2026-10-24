@@ -113,18 +113,24 @@ val factor_repeated_subtrees : Uplc_ast.term -> Uplc_ast.term
     definition bound just inside the forced-builtin prelude, applied
     at each occurrence site. O0/O1/O2 output is unchanged. *)
 
-type factor_ledger_list =
-  [ `Signatories | `Inputs | `Outputs | `Mint | `Withdrawals | `Unknown ]
-(** Ledger lists a validator loop can walk. *)
+val factor_typical_loop_iterations : int
+(** Typical-transaction policy bound (user decision 2026-10-24): factor
+    inside re-entered code when the bytes saved cover the added steps
+    for up to N = 32 iterations per loop level. *)
 
-val factor_ledger_list_bound : factor_ledger_list -> int
-(** Protocol-derived maximum element count: pinned maxTxSize (16384)
-    over the minimal encoded size of one element. [`Unknown]
-    (datum/redeemer content, computed lists) is maxTxSize itself. *)
+val factor_steps_per_call : int -> int
+(** Measured added CEK steps per call of a [k]-parameter shared
+    definition: 3k (fixed pluc, k = 1..8). *)
 
-val factor_list_kind_of_names : string list -> factor_ledger_list
-(** Classify the walked list from the loop's binder vocabulary
-    (compiler-emitted names hex-escape the frontend words). *)
+val factor_defn_binding_steps : int -> int
+(** Measured added CEK steps for the shared definition's own binding:
+    3, charged once in every profitability branch. *)
+
+val factor_lovelace_per_cek_step : float
+(** Pinned CEK-step price (6.9236 lovelace per step). *)
+
+val factor_lovelace_per_byte : float
+(** Pinned script-byte price (44 lovelace per byte). *)
 
 val optimize_at_level :
   Cabol_common.Optimization_level.t ->

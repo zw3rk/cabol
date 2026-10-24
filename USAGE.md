@@ -119,10 +119,16 @@ so the definition stays a value. The fee basis is the flat bit model
 (term tag 4 bits, variables 4 bits plus the de Bruijn index, builtins
 11 bits): a candidate is abstracted only when the estimated bit saving
 (the removed copies minus the definition's lambdas and let plus each
-call's application and arguments) clears a margin and the saved script
+call's application and arguments) is positive and the saved script
 bytes beat the added call steps through the fee formula (one script
-byte costs 44 lovelace, one CEK step about 6.9, so the bytes usually
-win). Candidates are taken greedily, largest saving first, with counts
+byte costs 44 lovelace, one CEK step 6.9236, so the bytes usually
+win). Inside re-entered code the typical-transaction policy applies
+(user decision 2026-10-24): factor only when the bytes saved cover the
+added steps for up to N = 32 iterations per loop level, with 3k added
+steps per call of a k-parameter definition plus 3 steps for the
+definition binding itself. Transactions whose walked lists stay within
+that size always pay less; much larger batches may pay slightly more.
+Candidates are taken greedily, largest saving first, with counts
 recomputed after each choice. Each call evaluates exactly where its
 occurrence was — under a `delay`, a lambda, or a case branch — and
 `delay`/`lambda`-headed subterms are never abstracted, so laziness is

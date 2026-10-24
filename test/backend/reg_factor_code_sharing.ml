@@ -585,12 +585,16 @@ let test_cse_one_shot_factored _ =
   assert_same_value ~label:"cse one-shot" term rw;
   assert_no_flop ~label:"cse one-shot" term rw
 
-(** R3: a wrapper applied sequentially (later calls nested in
-    earlier calls' continuations, the fc03 contains_1 shape) is not
-    re-entered: each call runs the bound closure once, so a duplicate
-    inside the closure factors with exact entry-count charging (here
-    twice). Value: the outer call's continuation discards its argument
-    and runs the inner call: (20 + (2184 + 2184)) = 4388. *)
+(** R4: a wrapper applied sequentially (later calls nested in
+    earlier calls' continuations, the fc03 contains_1 shape). Round 3
+    factored the closure body (linear-continuation exemption: each
+    call runs once). Under the round-4 typical-transaction policy the
+    exemption is gone (user decision 2026-10-24, F1b): the outer
+    continuation [k1] is passed as an argument, so it escapes and
+    counts as re-entered (N = 32 per level); the compounded charge
+    refuses, and the term stays unchanged. Value: the outer call's
+    continuation discards its argument and runs the inner call:
+    (20 + (2184 + 2184)) = 4388. *)
 let test_sequential_wrapper_factored _ =
   let w = varn "w" 600 in
   let value =
@@ -604,38 +608,20 @@ let test_sequential_wrapper_factored _ =
   let body = app (app w (int 10)) k1 in
   let term = app (lamn "w" 600 body) value in
   let rw = Opt.factor_repeated_subtrees term in
-  assert_bool "sequential wrapper: term must change" (rw <> term);
-  assert_equal ~msg:"sequential wrapper: exactly one shared definition" 1
-    (count_factor 0 rw);
+  assert_bool "sequential wrapper: policy refuses (term unchanged)"
+    (rw = term);
   assert_succeeds_int ~label:"sequential wrapper" 4388 term;
   assert_succeeds_int ~label:"sequential wrapper factored" 4388 rw;
   assert_same_value ~label:"sequential wrapper" term rw;
   assert_no_flop ~label:"sequential wrapper" term rw
 
-(** R3: a closure passed as a value (here, to an applier) is
-    re-entered an unknown number of times: it stays recursive and its
-    inner duplicate stays unchanged (structural assert only, mirroring
-    the F1 test: the closure is never applied here). *)
-let test_fixpoint_passed_loop_refused _ =
-  let self = varn "self" 300 in
-  let dup = add_int big_closed big_closed in
-  let loopfn =
-    lamn "self" 300
-      (lamn "xs" 301 (add_int dup (add_int dup (app self nil_int))))
-  in
-  let applier = lamn "ap" 302 (app (varn "ap" 302) loopfn) in
-  let term = app applier (lamn "id" 303 (lamn "y" 304 (varn "y" 304))) in
-  let rw = Opt.factor_repeated_subtrees term in
-  assert_equal ~msg:"fixpoint-passed loop: inner duplicate must not factor"
-    0 (count_factor 0 rw)
-
-(** R3 hot-loop regression: a 100-iteration self-applying counter loop
-    with a small duplicate stays unchanged. The loop re-enters through
-    itself ([self self]), so entries are untrackable: unknown bound,
-    refuse. Fee sketch: the duplicate (~210 bits, twice) saves about
-    25 bytes (1100 lovelace); 200 added calls cost about 5500 lovelace.
-    Value: 101 iterations of 2184 = 220584. *)
-let test_hotloop_bound_refused _ =
+(** Round-4 hot-loop regression: a 100-iteration self-applying counter
+    loop with a small duplicate stays unchanged. The loop body counts
+    N = 32 (the initial entry resolves the entry sum): the duplicate
+    (~210 bits, twice) saves about 18 bytes (~780 lovelace) while
+    2 x 32 added calls plus the binding cost about 1350 lovelace, so
+    the fee rule refuses. Value: 101 iterations of 2184 = 220584. *)
+let test_hotloop_policy_refused _ =
   let self = varn "self" 400 in
   let c = varn "c" 401 in
   let cond =
@@ -658,36 +644,9 @@ let test_hotloop_bound_refused _ =
   assert_same_value ~label:"hot loop" term rw;
   assert_no_flop ~label:"hot loop" term rw
 
-(** R3: protocol-derived ledger-list maxima (pinned maxTxSize 16384
-    over the minimal encoded element size) and the fallback. *)
-let test_ledger_bounds_table _ =
-  assert_equal ~msg:"signatories bound" 546
-    (Opt.factor_ledger_list_bound `Signatories);
-  assert_equal ~msg:"inputs bound" 442 (Opt.factor_ledger_list_bound `Inputs);
-  assert_equal ~msg:"outputs bound" 399 (Opt.factor_ledger_list_bound `Outputs);
-  assert_equal ~msg:"mint bound" 455 (Opt.factor_ledger_list_bound `Mint);
-  assert_equal ~msg:"withdrawals bound" 481
-    (Opt.factor_ledger_list_bound `Withdrawals);
-  assert_equal ~msg:"unknown bound" 16384
-    (Opt.factor_ledger_list_bound `Unknown);
-  assert_equal ~msg:"signer names classify"
-    `Signatories
-    (Opt.factor_list_kind_of_names [ "vault_Claim-signer_signer_self_0" ]);
-  assert_equal ~msg:"escaped signer names classify"
-    `Signatories
-    (Opt.factor_list_kind_of_names
-       [ "a4g_x63x6fx6ex74x65x78x74x2dx73x69x67x6ex65x72_x73x65x6cx66_0" ]);
-  assert_equal ~msg:"paid names classify outputs"
-    `Outputs
-    (Opt.factor_list_kind_of_names [ "paid-loop_paid-sum-values-sym_self_0" ]);
-  assert_equal ~msg:"mint names classify"
-    `Mint
-    (Opt.factor_list_kind_of_names [ "tx_mint_assets_3" ]);
-  assert_equal ~msg:"unmatched names stay unknown"
-    `Unknown
-    (Opt.factor_list_kind_of_names [ "contains_rec_17047"; "cse_0_4770" ])
-
-(** F4: factoring names avoid every input name. A caller binder
+(** F4: factoring names avoid every input name. (Round-4: the policy
+    model replaces the deleted round-3 ledger maxima; see
+    [test_r4_policy_constants] below.) A caller binder
     [factor_0] must not capture the shared definition. *)
 let test_factor_name_collision _ =
   let collision = varn "factor" 0 in
@@ -703,6 +662,329 @@ let test_factor_name_collision _ =
     assert_no_flop ~label:"factor collision" term rw)
   else assert_same_value ~label:"factor collision unchanged" term rw
 
+(** Round-4 (N = 32 typical-transaction policy) regressions.
+
+    Review round 2 (F1a-d) shows the round-3 bound inference is not a
+    proof; round 4 charges every re-entrant context N = 32 per level
+    ([Opt.factor_typical_loop_iterations]) with the measured call costs
+    ([Opt.factor_steps_per_call] = 3k, [Opt.factor_defn_binding_steps]
+    = 3) at 6.9236 lovelace per step. The probes below adapt the
+    reviewer's r2 probes to the policy: at 32 iterations per level the
+    fee must not rise (pluc fee before/after plus equal values); at 100
+    iterations only the value must stay equal (a fee rise there is
+    allowed by the policy, so no fee assertion). Absolute value pins
+    are omitted on purpose: the property under test is before/after
+    equality (values) and non-rise (fees), not the loop arithmetic. *)
+
+(** Fee of a closed term through pluc: the double-CBOR witness bytes at
+    44 lovelace plus CEK memory/CPU at the pinned prices
+    (scripts/cost/fee.py). Skips when pluc is not on PATH. *)
+let fee_of_term ~label term =
+  (if not (pluc_on_path ()) then skip_if true "pluc not on PATH");
+  let run args =
+    let argv = Array.of_list ("pluc" :: args) in
+    match
+      Pluc.run_contained ~program:"pluc" ~argv
+        ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+        ~stdin:Pluc.Dev_null_stdin ~wall_seconds:120.0
+        ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+        ~output_bytes:Pluc.max_output_bytes
+    with
+    | Error failure -> Error (Pluc.contained_failure_message failure)
+    | Ok result -> (
+        match result.Pluc.status with
+        | Pluc.Signaled signal ->
+            Error (Printf.sprintf "pluc signaled %d" signal)
+        | Pluc.Exited code -> Ok (code, result.Pluc.stdout))
+  in
+  match
+    Pluc.with_temp_files ~prefix:"factor_fee_" (fun input _output ->
+        match Pluc.try_write_text input (pp_pluc_program term) with
+        | Error message -> Error message
+        | Ok () -> (
+            match run [ "--costs-stdout"; input ] with
+            | Error message -> Error message
+            | Ok (code, out) ->
+                if code <> 0 then
+                  Error (Printf.sprintf "%s: pluc costs rc=%d" label code)
+                else (
+                  match Pluc.cost_line_of_output (Bytes.to_string out) with
+                  | None -> Error (label ^ ": no pluc cost line")
+                  | Some (costs : Pluc.cost) -> (
+                      match
+                        run [ "--echo"; "--output-format"; "flat"; input ]
+                      with
+                      | Error message -> Error message
+                      | Ok (code, flat) ->
+                          if code <> 0 then
+                            Error
+                              (Printf.sprintf "%s: pluc flat rc=%d" label code)
+                          else (
+                            match Pluc.flat_and_double_cbor (Ok flat) with
+                            | _, Pluc.Unavailable reason ->
+                                Error (label ^ ": " ^ reason)
+                            | _, Pluc.Available witness ->
+                                Ok
+                                  (float_of_int witness *. 44.0
+                                  +. float_of_int costs.mem *. 0.0577
+                                  +. float_of_int costs.cpu *. 0.0000721))))))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok fee -> fee
+
+(** The round-4 guarantee at the policy size: factoring must not raise
+    the pluc fee. *)
+let assert_fee_no_rise ~label before after =
+  let fee_before = fee_of_term ~label:(label ^ " before") before in
+  let fee_after = fee_of_term ~label:(label ^ " after") after in
+  assert_bool
+    (Printf.sprintf "%s: fee rose: before=%.4f after=%.4f" label fee_before
+       fee_after)
+    (fee_after <= fee_before)
+
+(** R4: a closure passed as a value (here, to an applier). Round 3
+    kept it recursive with an unchanged inner duplicate. Under the
+    round-4 typical-transaction policy (user decision 2026-10-24) an
+    escaping closure counts N = 32 per level, and the large closed
+    duplicate ([big_closed] twice) stays profitable at that charge, so
+    the pass factors it. The closure is never applied here, so no
+    added call ever runs: the value is kept and the pluc fee must not
+    rise (bytes saved, binding once). *)
+let test_fixpoint_passed_loop_refused _ =
+  let self = varn "self" 300 in
+  let dup = add_int big_closed big_closed in
+  let loopfn =
+    lamn "self" 300
+      (lamn "xs" 301 (add_int dup (add_int dup (app self nil_int))))
+  in
+  let applier = lamn "ap" 302 (app (varn "ap" 302) loopfn) in
+  let term = app applier (lamn "id" 303 (lamn "y" 304 (varn "y" 304))) in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_same_value ~label:"fixpoint-passed loop" term rw;
+  assert_fee_no_rise ~label:"fixpoint-passed loop" term rw
+
+(** Reviewer probe arithmetic spine over [t] (r2 [big], seven levels
+    unless stated otherwise). *)
+let big_spine t d =
+  let rec go t d =
+    if d = 0 then app (app (U.Builtin U.DivideInteger) t) (int 3)
+    else add_int (go t (d - 1)) (int (d * 7))
+  in
+  go t d
+
+let ite3 cond t e =
+  app (app (app (force1 U.IfThenElse) cond) (U.Delay t)) (U.Delay e)
+
+(** Self-applying counter loop running [iter] iterations over [body],
+    counting down. Binder uniques derive from [u]. *)
+let counter_loop u iter body =
+  let self = varn "rlself" u in
+  let m = varn "rln" (u + 1) in
+  let loop =
+    lamn "rlself" u
+      (lamn "rln" (u + 1)
+         (U.Force
+            (ite3
+               (app (app (U.Builtin U.EqualsInteger) m) (int 0))
+               (int 0)
+               (add_int body
+                  (app (app self self) (sub_int m (int 1)))))))
+  in
+  app (app loop loop) (int iter)
+
+(** Forced-thunk loop (F1a probe): [th = delay dup] forced once per
+    counter iteration. Open over [x], closed by applying [x_arg]. *)
+let forced_thunk u iter x_arg =
+  let x = varn "px" u in
+  let th = varn "pth" (u + 1) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  app
+    (lamn "px" u
+       (app
+          (lamn "pth" (u + 1) (counter_loop (u + 2) iter (U.Force th)))
+          (U.Delay dup)))
+    (int x_arg)
+
+let test_r4_thunk_loop_32 _ =
+  let before = forced_thunk 701 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"thunk loop 32" before after;
+  assert_fee_no_rise ~label:"thunk loop 32" before after
+
+let test_r4_thunk_loop_100 _ =
+  (* Policy: at 100 iterations only the value must stay equal. *)
+  let before = forced_thunk 701 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"thunk loop 100" before after
+
+(** Nested forced-thunk loops (F1a, 32x32 and 100x100): one delayed
+    body forced in the inner loop. *)
+let nested_thunk ou iu x_arg =
+  let x = varn "px" 721 in
+  let th = varn "pth" 722 in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  let inner = counter_loop 725 iu (U.Force th) in
+  app
+    (lamn "px" 721
+       (app
+          (lamn "pth" 722 (counter_loop 728 ou inner))
+          (U.Delay dup)))
+    (int x_arg)
+
+let test_r4_nested_thunk_32 _ =
+  let before = nested_thunk 32 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"nested thunk 32x32" before after;
+  assert_fee_no_rise ~label:"nested thunk 32x32" before after
+
+let test_r4_nested_thunk_100 _ =
+  (* 100x100 iterations exceed the pluc budget; the reference evaluator
+     still decides value equality, which is all the policy requires at
+     100. *)
+  let before = nested_thunk 100 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"nested thunk 100x100" before after
+
+(** Forwarded continuation (F1b probe): the callee calls [wk] once and
+    also forwards it to a driver that invokes it on every iteration. *)
+let kont_forwarded u iter x_arg =
+  let x = varn "px" u in
+  let inv = varn "winv" (u + 1) in
+  let drv = varn "wdrv" (u + 2) in
+  let wa = varn "wwa" (u + 3) in
+  let wk = varn "wwk" (u + 4) in
+  let cbk = varn "wcbk" (u + 5) in
+  let f = varn "winvf" (u + 6) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  let invv = lamn "winvf" (u + 6) (app f (int 0)) in
+  let drvv =
+    lamn "wcbk" (u + 5) (counter_loop (u + 10) iter (app inv cbk))
+  in
+  let wav =
+    lamn "wwk" (u + 4) (add_int (app wk (int 0)) (app drv wk))
+  in
+  app
+    (lamn "px" u
+       (app
+          (lamn "winv" (u + 1)
+             (app
+                (lamn "wdrv" (u + 2)
+                   (app
+                      (lamn "wwa" (u + 3)
+                         (app wa (lamn "wak" (u + 7) dup)))
+                      wav))
+                drvv))
+          invv))
+    (int x_arg)
+
+let test_r4_forwarded_kont_32 _ =
+  let before = kont_forwarded 741 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"forwarded kont 32" before after;
+  assert_fee_no_rise ~label:"forwarded kont 32" before after
+
+let test_r4_forwarded_kont_100 _ =
+  (* Policy: at 100 iterations only the value must stay equal. *)
+  let before = kont_forwarded 741 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"forwarded kont 100" before after
+
+(** Eager-let continuation (F1b probe): the callee resolution must not
+    drop the hundred earlier invocations hidden in a beta-redex. *)
+let kont_eager_let u iter x_arg =
+  let x = varn "px" u in
+  let wl = varn "wwl" (u + 1) in
+  let wlk = varn "wwlk" (u + 2) in
+  let _ignored = varn "wignored" (u + 3) in
+  let _akl = varn "wakl" (u + 4) in
+  let dup = add_int (big_spine x 7) (big_spine x 7) in
+  let wlv =
+    lamn "wwlk" (u + 2)
+      (app
+         (lamn "wignored" (u + 3) (app wlk (int 1)))
+         (counter_loop (u + 10) iter (app wlk (int 0))))
+  in
+  app
+    (lamn "px" u
+       (app
+          (lamn "wwl" (u + 1) (app wl (lamn "wakl" (u + 4) dup)))
+          wlv))
+    (int x_arg)
+
+let test_r4_eager_let_kont_32 _ =
+  let before = kont_eager_let 761 32 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"eager-let kont 32" before after;
+  assert_fee_no_rise ~label:"eager-let kont 32" before after
+
+let test_r4_eager_let_kont_100 _ =
+  (* Policy: at 100 iterations only the value must stay equal. *)
+  let before = kont_eager_let 761 100 29 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"eager-let kont 100" before after
+
+(** Call-guard probe (F1c): a [k]-parameter wrapper called at [sites]
+    static sites, with two repeated expressions in its body. *)
+let call_guard u k sites =
+  let names = List.init k (fun i -> (Printf.sprintf "gp%d" i, u + i)) in
+  let vars = List.map (fun (s, n) -> varn s n) names in
+  let sum =
+    List.fold_left
+      (fun a v -> add_int a v)
+      (List.hd vars) (List.tl vars)
+  in
+  let e = big_spine sum 14 in
+  let body = add_int e e in
+  let w = List.fold_right (fun (s, n) acc -> lamn s n acc) names body in
+  let wname = varn "gw" (u + 100) in
+  let site j =
+    List.fold_left
+      (fun acc (_k, v) -> app acc (int (v + (j * 131))))
+      wname
+      (List.init k (fun i -> (i, 1000 + (i * 37))))
+  in
+  let sites_t =
+    List.map site (List.init sites (fun j -> j))
+  in
+  let total =
+    List.fold_left
+      (fun a t -> add_int a t)
+      (List.hd sites_t) (List.tl sites_t)
+  in
+  app (lamn "gw" (u + 100) total) w
+
+let test_r4_call_guard_3 _ =
+  let before = call_guard 781 3 32 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"call guard 3x32" before after;
+  assert_fee_no_rise ~label:"call guard 3x32" before after
+
+let test_r4_call_guard_4 _ =
+  let before = call_guard 791 4 9 in
+  let after = Opt.factor_repeated_subtrees before in
+  assert_same_value ~label:"call guard 4x9" before after;
+  assert_fee_no_rise ~label:"call guard 4x9" before after
+
+(** Round-4 policy model: the measured per-call steps (3k for
+    k = 1..8), the once-charged 3-step definition binding, and the
+    N = 32 loop level. *)
+let test_r4_policy_constants _ =
+  assert_equal ~msg:"policy loop iterations" 32
+    Opt.factor_typical_loop_iterations;
+  List.iter
+    (fun k ->
+      assert_equal ~msg:(Printf.sprintf "steps per call k=%d" k) (3 * k)
+        (Opt.factor_steps_per_call k))
+    [ 1; 2; 3; 4; 5; 6; 7; 8 ];
+  List.iter
+    (fun k ->
+      assert_equal ~msg:(Printf.sprintf "binding steps k=%d" k) 3
+        (Opt.factor_defn_binding_steps k))
+    [ 0; 1; 4 ];
+  let price = Opt.factor_lovelace_per_cek_step in
+  assert_bool
+    (Printf.sprintf "lovelace per step = 6.9236, got %f" price)
+    (abs_float (price -. 6.9236) < 1e-9)
 let suite =
   "reg-factor-code-sharing"
   >::: [
@@ -725,14 +1007,34 @@ let suite =
          >:: test_recursive_body_not_factored;
          "R3 one-shot factory let factors" >:: test_factory_one_shot_factored;
          "R3 CSE-shaped one-shot let factors" >:: test_cse_one_shot_factored;
-         "R3 sequential wrapper with nested calls factors"
+         "R4 sequential wrapper refused (escaping continuation)"
          >:: test_sequential_wrapper_factored;
-         "R3 fixpoint-passed loop not factored"
+         "R4 fixpoint-passed loop factors, fee kept"
          >:: test_fixpoint_passed_loop_refused;
-         "R3 hot-loop counter body not factored"
-         >:: test_hotloop_bound_refused;
-         "R3 ledger bound table and list classification"
-         >:: test_ledger_bounds_table;
+         "R4 hot-loop counter body not factored"
+         >:: test_hotloop_policy_refused;
+         "R4 forced-thunk loop at 32 keeps fee, value kept"
+         >:: test_r4_thunk_loop_32;
+         "R4 forced-thunk loop at 100 keeps value"
+         >:: test_r4_thunk_loop_100;
+         "R4 nested 32x32 thunk loop keeps fee, value kept"
+         >:: test_r4_nested_thunk_32;
+         "R4 nested 100x100 thunk loop keeps value"
+         >:: test_r4_nested_thunk_100;
+         "R4 forwarded continuation at 32 keeps fee, value kept"
+         >:: test_r4_forwarded_kont_32;
+         "R4 forwarded continuation at 100 keeps value"
+         >:: test_r4_forwarded_kont_100;
+         "R4 eager-let continuation at 32 keeps fee, value kept"
+         >:: test_r4_eager_let_kont_32;
+         "R4 eager-let continuation at 100 keeps value"
+         >:: test_r4_eager_let_kont_100;
+         "R4 3-parameter call guard keeps fee, value kept"
+         >:: test_r4_call_guard_3;
+         "R4 4-parameter call guard keeps fee, value kept"
+         >:: test_r4_call_guard_4;
+         "R4 policy model constants (3k steps, 3 binding, N = 32)"
+         >:: test_r4_policy_constants;
          "F2 small-list duplicate does not grow" >:: test_small_list_no_growth;
          "F3 prelude shadowing refused, value kept" >:: test_prelude_shadow_refused;
          "F4 factoring names avoid input factor_0" >:: test_factor_name_collision;

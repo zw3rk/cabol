@@ -656,6 +656,22 @@ rejection-kind change; accepting CPU -19.5 % (AdaBasic) to -23.0 %
    (0.2.0) accepts both. The `family/pv11-case-droplist` lane implements
    them as one shared seam with O3-only `ifThenElse`->`case` and
    `tailList`-chain->`dropList` rewrites (landed, see PV11 results).
+4. **Typical-transaction policy for O3 code factoring.** User decision
+   of 2026-10-24: factor inside list walks and other re-entered code
+   when the bytes saved cover the added steps for up to N = 32
+   iterations per loop level. Transactions whose walked lists stay
+   within that size always pay less; much larger batches may pay
+   slightly more. Multiplicity of an occurrence is the product over
+   its enclosing re-entrant contexts (32 per level, nested multiply);
+   a lambda or delay bound once and used at m syntactic sites, none
+   escaping, counts the sum of its use sites' multiplicities; an
+   escaping or unenumerable lambda or delay counts as re-entrant
+   (32 per level). Per-call cost is the measured 3k CEK steps for k
+   parameters plus the 3-step definition binding, at 6.9236 lovelace
+   per step; factor only if bytes_saved * 44 >= added steps * 6.9236
+   * multiplicity. This replaces the round-3 bound inference (static
+   counter bounds, name-based ledger-list kinds, protocol element
+   sizes), which review round 2 shows is not a proof.
 
 ## Not checked
 
