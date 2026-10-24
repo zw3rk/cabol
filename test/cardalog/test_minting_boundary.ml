@@ -733,7 +733,8 @@ let test_r4mv_per_policy_census_counts_burn_entries _ =
 
 let test_r4mv_per_policy_census_keys_by_literal _ =
   (* The ground quoted literal keys the census exactly like the keyed
-     mint view (the uppercase twin is the same policy, bytewise). *)
+     mint view (the uppercase twin is the same policy, bytewise); the
+     two spellings of one token count once (user decision 2026-10-24). *)
   let analysis =
     analyze
       ~mint:
@@ -750,8 +751,99 @@ let test_r4mv_per_policy_census_keys_by_literal _ =
   let result = execute analysis in
   assert_rows_equal
     ~msg:"literal key counts the bytewise-decoded policy's names"
+    [ [ F.Integer (Z.of_int 1) ] ]
+    (rows_of result "census")
+
+(* User decision 2026-10-24 (DEBT-RC-CLG-MINT-COUNT, register CLG-29):
+   the per-policy census counts DISTINCT token names per policy, exactly
+   like mint_asset_count — repeated canonical keys under different hex
+   spellings count once. "gold" is 676f6c64; "silver" is 73696c766572. *)
+let test_r4mv_per_policy_census_dedups_token_spellings _ =
+  let analysis =
+    analyze
+      ~mint:
+        [ (own_hex, "676f6c64", Z.of_int 5);
+          (own_hex, "676F6C64", Z.of_int 5);
+          (own_hex, "73696c766572", Z.of_int 1);
+        ]
+      (module_source
+         [ mint_policy_asset_count_decl;
+           "pred census(integer::out) is semidet.";
+           "census(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal
+    ~msg:"repeated token spellings count once per policy"
     [ [ F.Integer (Z.of_int 2) ] ]
     (rows_of result "census")
+
+let test_r4mv_per_policy_census_without_repeats_is_row_count _ =
+  (* No repeated token: the distinct count is the row count (unchanged). *)
+  let analysis =
+    analyze
+      ~mint:
+        [ (own_hex, "beef", Z.of_int 2);
+          (own_hex, "cafe", Z.of_int 3);
+          (other_hex, "beef", Z.of_int 9);
+        ]
+      (module_source
+         [ mint_policy_asset_count_decl;
+           "pred census(integer::out) is semidet.";
+           "census(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal
+    ~msg:"policy without repeated tokens counts its rows"
+    [ [ F.Integer (Z.of_int 2) ] ]
+    (rows_of result "census")
+
+let test_r4mv_per_policy_census_absent_mint_has_no_rows _ =
+  (* An absent mint fixture materializes zero census rows — never a
+     default count; an explicitly empty mint has no policy either. *)
+  let source =
+    module_source
+      [ mint_policy_asset_count_decl;
+        "pred census(integer::out) is semidet.";
+        "census(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N)." ]
+  in
+  let absent = execute (analyze source) in
+  assert_rows_equal ~msg:"absent mint has no census row" []
+    (rows_of absent "census");
+  let empty = execute (analyze ~mint:[] source) in
+  assert_rows_equal ~msg:"empty mint has no census row" []
+    (rows_of empty "census")
+
+let test_r4mv_per_policy_census_sums_to_whole_count _ =
+  (* Agreement: on a multi-policy fixture with repeated spellings, the
+     whole-mint count equals the sum of the per-policy counts. *)
+  let analysis =
+    analyze
+      ~mint:
+        [ (own_hex, "beef", Z.of_int 2);
+          (own_upper_hex, "BEEF", Z.of_int 4);
+          (other_hex, "cafe", Z.of_int 9);
+          (other_hex, "CAFE", Z.of_int 1);
+        ]
+      (module_source
+         [ mint_asset_count_decl; mint_policy_asset_count_decl;
+           "pred total(integer::out) is semidet.";
+           "total(N) :- mint_asset_count(N).";
+           "pred census_own(integer::out) is semidet.";
+           "census_own(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N).";
+           "pred census_other(integer::out) is semidet.";
+           "census_other(N) :- mint_policy_asset_count(\"" ^ other_hex
+           ^ "\", N)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal ~msg:"whole count dedups spellings"
+    [ [ F.Integer (Z.of_int 2) ] ]
+    (rows_of result "total");
+  assert_rows_equal ~msg:"own policy counts one distinct token"
+    [ [ F.Integer (Z.of_int 1) ] ]
+    (rows_of result "census_own");
+  assert_rows_equal ~msg:"other policy counts one distinct token"
+    [ [ F.Integer (Z.of_int 1) ] ]
+    (rows_of result "census_other")
 
 let suite =
   "minting purpose boundary (ML)" >::: [
@@ -801,6 +893,14 @@ let suite =
        test_r4mv_per_policy_census_counts_burn_entries;
        "R4MV per-policy census keys by literal bytewise" >::
        test_r4mv_per_policy_census_keys_by_literal;
+       "R4MV per-policy census dedups token spellings" >::
+       test_r4mv_per_policy_census_dedups_token_spellings;
+       "R4MV per-policy census without repeats is row count" >::
+       test_r4mv_per_policy_census_without_repeats_is_row_count;
+       "R4MV per-policy census absent mint has no rows" >::
+       test_r4mv_per_policy_census_absent_mint_has_no_rows;
+       "R4MV per-policy census sums to whole count" >::
+       test_r4mv_per_policy_census_sums_to_whole_count;
      ]
 
 let () = run_test_tt_main suite
