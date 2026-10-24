@@ -223,6 +223,32 @@ let find_pic ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** Shared array-element unwrap decision for typed builtin positions
+    (R3: DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS). Returns [Some primop]
+    exactly when [op] reads an OCCURS element
+    ([OpArrayAccess]/[OpQualifiedArray]) — separating "is this operand
+    an array element" from "which PIC does it have" — and [None] for
+    anything else. The primop is the declared element PIC's
+    ([PUnBData] for PIC X/A, [PUnIData] otherwise), INCLUDING a
+    missing PIC (USAGE INTEGER arrays, PIC-less USAGE DATA arrays):
+    every array is a [List Data], so an element read yields Data and
+    must be unwrapped, and [None] PIC falls back to integer — exactly
+    [prepare_native_args]' decision. Both [prepare_native_args] and
+    [unwrap_array_arg_by_pic] call this so they cannot drift apart. *)
+let array_elem_unwrap_primop ctx op =
+  let elem_pic =
+    match op with
+    | OpArrayAccess (arr, _) -> Some (find_pic ctx arr)
+    | OpQualifiedArray (field, _, _) -> Some (find_pic ctx field)
+    | _ -> None
+  in
+  match elem_pic with
+  | None -> None
+  | Some (Some pic)
+    when String.contains pic 'X' || String.contains pic 'A' ->
+      Some PUnBData
+  | Some _ -> Some PUnIData
+
 (** M2: full description lookup, working-storage first (MOVE
     destinations usually live there). *)
 let find_data_desc ctx name =
@@ -1230,18 +1256,19 @@ and transform_operand ctx = function
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
                   (* The element kind is the array's declared PIC —
-                     the same rule as [is_bytestring_expr] (which
-                     reads the array name for [OpArrayAccess] and the
-                     field name for [OpQualifiedArray], matching
-                     [operand_type] in validation). *)
-                  | OpArrayAccess (arr, _) ->
-                      (match find_pic ctx arr with
-                       | Some pic -> pic_is_alphanumeric pic
-                       | None -> false)
-                  | OpQualifiedArray (field, _, _) ->
-                      (match find_pic ctx field with
-                       | Some pic -> pic_is_alphanumeric pic
-                       | None -> false)
+                     the shared [array_elem_unwrap_primop] decision
+                     (which reads the array name for [OpArrayAccess]
+                     and the field name for [OpQualifiedArray],
+                     matching [operand_type] in validation), including
+                     its integer fallback for a missing PIC. *)
+                  | OpArrayAccess _ as arr_op ->
+                      (match array_elem_unwrap_primop ctx arr_op with
+                       | Some PUnBData -> true
+                       | _ -> false)
+                  | OpQualifiedArray _ as arr_op ->
+                      (match array_elem_unwrap_primop ctx arr_op with
+                       | Some PUnBData -> true
+                       | _ -> false)
                   | _ -> false
                 in
                 let primop = if bs then PUnBData else PUnIData in
@@ -1374,28 +1401,15 @@ and transform_operand ctx = function
              "FUNCTION %s: argument shape does not match the arity \
               just checked by expect_args" label))
       in
-      (* OCCURS elements at typed positions unwrap with the element
-         PIC's primop — the SAME rule as [prepare_native_args] above
-         ([PUnBData] for PIC X/A, [PUnIData] otherwise): every array
-         is a [List Data], so an element read yields Data regardless
-         of WS/LINKAGE origin. Non-array operands pass through
+      (* OCCURS elements at typed positions unwrap with the shared
+         [array_elem_unwrap_primop] decision — the SAME rule as
+         [prepare_native_args] above, including its integer fallback
+         for a missing PIC. Non-array operands pass through
          unchanged. *)
       let unwrap_array_arg_by_pic op raw =
-        let array_pic =
-          match op with
-          | Cabol_common.Ast.OpArrayAccess (arr, _) -> find_pic ctx arr
-          | Cabol_common.Ast.OpQualifiedArray (field, _, _) ->
-              find_pic ctx field
-          | _ -> None
-        in
-        match array_pic with
+        match array_elem_unwrap_primop ctx op with
         | None -> raw
-        | Some pic ->
-            let primop =
-              if String.contains pic 'X' || String.contains pic 'A' then
-                PUnBData
-              else PUnIData
-            in
+        | Some primop ->
             let raw_var = fresh_var "fnarg_arr_data" in
             let unwrapped = fresh_var "fnarg_arr" in
             TLet (raw_var, raw,
