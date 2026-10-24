@@ -3459,10 +3459,19 @@ class BudgetDeadlineTest(unittest.TestCase):
             approvals: list[bool] = []
             workers: list[bool] = []
             real_ensure = loop.ensure_slot
+            # Deterministic clock: a real 1.2 s sleep against a 1 s wall
+            # deadline raced fixture/setup latency under load (the budget
+            # burned inside claim_branch/ensure_slot git calls, so the
+            # exhaustion surfaced as a LoopError or a wrong-phase reason
+            # instead of "before environment approval"). The frozen clock
+            # advances exactly at the intended point, while scaffolding
+            # git keeps real configured timeouts below.
+            deadline = time.monotonic() + 1
+            clock = [deadline - 1]
 
             def slow_ensure(*args, **kwargs):
                 real_ensure(*args, **kwargs)
-                time.sleep(1.2)
+                clock[0] += 1.2
 
             def recording_allow(slot_arg, deadline=None):
                 approvals.append(True)
@@ -3478,17 +3487,24 @@ class BudgetDeadlineTest(unittest.TestCase):
             )
             patches[1] = patch.object(loop, "allow_direnv", side_effect=recording_allow)
             ensure_patch = patch.object(loop, "ensure_slot", side_effect=slow_ensure)
+            deadline_patch = patch.object(
+                loop, "_deadline_budget",
+                side_effect=lambda configured, deadline_arg, what: float(configured),
+            )
             started = []
             for entered in patches:
                 entered.start()
                 started.append(entered)
             ensure_patch.start()
+            deadline_patch.start()
             try:
-                row = loop.run_one(
-                    args, baseline, harness.hypothesis("gap"),
-                    work, [], time.monotonic() + 1,
-                )
+                with patch("time.monotonic", side_effect=lambda: clock[0]):
+                    row = loop.run_one(
+                        args, baseline, harness.hypothesis("gap"),
+                        work, [], deadline,
+                    )
             finally:
+                deadline_patch.stop()
                 ensure_patch.stop()
                 for entered in started:
                     entered.stop()
@@ -3526,13 +3542,19 @@ class BudgetDeadlineTest(unittest.TestCase):
             git_patch.start()
             try:
                 # 60 s of budget: below every standalone timeout (120/300/
-                # 600 s), so the cap is still observable, and wide enough
-                # that a loaded host cannot exhaust it (a 3 s budget made
-                # the keep decision a race under the batch gates).
-                row = loop.run_one(
-                    args, baseline, harness.hypothesis("git-budget"),
-                    work, [], time.monotonic() + 60,
-                )
+                # 600 s), so the cap is still observable. The frozen clock
+                # keeps it observable under load too: a 60 s wall budget
+                # made the keep decision a race once real git setup grew
+                # slower than the budget (3 s did in the batch gates, and
+                # 60 s did under a loaded host). With the clock frozen the
+                # remaining budget stays ~60 s, so every git call still
+                # proves it takes min(configured, remaining).
+                clock = [time.monotonic()]
+                with patch("time.monotonic", side_effect=lambda: clock[0]):
+                    row = loop.run_one(
+                        args, baseline, harness.hypothesis("git-budget"),
+                        work, [], clock[0] + 60,
+                    )
             finally:
                 git_patch.stop()
                 for entered in started:
@@ -3646,8 +3668,17 @@ class BudgetDeadlineTest(unittest.TestCase):
 
             real = loop.run_command
             loop.run_command = fake_build
+            # Scaffolding git keeps real configured timeouts: the mocked
+            # clock leaves the second tree snapshot a ~1 s real budget,
+            # which a loaded host can exceed (the retry then reports
+            # budget-exhausted instead of green). The build arithmetic
+            # under test stays on the mocked clock, so budgets == [10, 1]
+            # still proves the retry shares the remaining allowance.
             try:
-                with patch("time.monotonic", side_effect=lambda: clock[0]):
+                with patch("time.monotonic", side_effect=lambda: clock[0]), \
+                        patch.object(loop, "_deadline_budget",
+                                     side_effect=lambda configured, deadline, what:
+                                     float(configured)):
                     result = loop.build_slot(slot, 10, deadline=100)
             finally:
                 loop.run_command = real
@@ -3755,10 +3786,19 @@ class BudgetDeadlineTest(unittest.TestCase):
                 entered.start()
                 started.append(entered)
             try:
-                row = loop.run_one(
-                    args, baseline, harness.hypothesis("capped"),
-                    work, [], time.monotonic() + 30,
-                )
+                # Frozen clock: the per-phase caps and the keep decision
+                # must not depend on how slowly the host runs the real git
+                # setup phases (under load the 30 s wall budget burned
+                # before judging, discarding a healthy run). Remaining
+                # stays ~30 s, so every phase still proves it takes
+                # min(configured, remaining): worker 3600, build 1800,
+                # measure 3600 and guard 7200 all cap to 30.
+                clock = [time.monotonic()]
+                with patch("time.monotonic", side_effect=lambda: clock[0]):
+                    row = loop.run_one(
+                        args, baseline, harness.hypothesis("capped"),
+                        work, [], clock[0] + 30,
+                    )
             finally:
                 for entered in started:
                     entered.stop()
