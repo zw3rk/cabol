@@ -1051,16 +1051,25 @@ let validate_program program =
   (* Validate procedure division *)
   validate_procedure collector program.procedure;
 
-  (* CBL-57 (user decision 2026-10-24): a write to a LINKAGE item is
-     a located compile error. *)
-  List.iter
-    (fun w ->
-      ErrorCollector.add_error collector w.lw_loc "CBL-57"
-        (Printf.sprintf
-           "%s is a LINKAGE item (read-only transaction input); MOVE it \
-            into a WORKING-STORAGE item and write that."
-           w.lw_name))
-    (collect_linkage_writes data_div program.procedure);
+  (* CBL-57 (user decision 2026-10-24; controller note 2026-10-24):
+     a write to a LINKAGE item is a located compile error — on the
+     Cardano target only, where LINKAGE items are read-only
+     transaction inputs. Under MIDNIGHT-ZKIR-V1 LINKAGE holds
+     ENTRY-POINT USING arguments and GOBACK RETURNING outputs, and
+     writing them is legitimate (Midnight-team surface): the check is
+     skipped there, exactly as if [collect_linkage_writes] found
+     nothing. *)
+  (match program.environment.node.compiler_target with
+  | CardanoUplcV3 ->
+      List.iter
+        (fun w ->
+          ErrorCollector.add_error collector w.lw_loc "CBL-57"
+            (Printf.sprintf
+               "%s is a LINKAGE item (read-only transaction input); MOVE it \
+                into a WORKING-STORAGE item and write that."
+               w.lw_name))
+        (collect_linkage_writes data_div program.procedure)
+  | MidnightZkirV1 -> ());
 
   validate_target_compatibility collector program;
   
