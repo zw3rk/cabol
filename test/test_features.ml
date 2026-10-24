@@ -458,7 +458,7 @@ END CONTRACT DisclosureAlias.
                     src.node;
                   assert_equal
                     (Cabol_common.Ast.OpIdentifier "CURRENT-MESSAGE")
-                    dest
+                    dest.node
               | _ ->
                   assert_failure
                     "DISCLOSE source TO target should parse as MoveDisclosureStmt")

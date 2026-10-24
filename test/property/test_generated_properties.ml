@@ -5756,7 +5756,7 @@ let assert_midnight_disclosure_statement_intent label model_program
         actual_args;
       assert_operand_identifier (label ^ " disclosure target")
         (expected_source_name_of_expr label model_program target)
-        dest
+        dest.node
   | ( Model.Stmt_disclose
         { source = Model.Expr_variable source; target; _ },
       Ast.MoveDisclosureStmt
@@ -5766,7 +5766,7 @@ let assert_midnight_disclosure_statement_intent label model_program
         actual_source;
       assert_operand_identifier (label ^ " disclosure target")
         (expected_source_name_of_expr label model_program target)
-        dest
+        dest.node
   | Model.Stmt_disclose _, _ ->
       failwith (label ^ " expected parsed MOVE ... WITH DISCLOSURE")
   | _, _ -> failwith (label ^ " expected model disclosure statement")
@@ -5827,7 +5827,7 @@ let assert_midnight_call_statement_intent label model_program model_statement
         actual_target;
       assert_string_equal (label ^ " witness call returning")
         (model_source_name_by_compact label model_program returning.compact_name)
-        actual_returning
+        actual_returning.node
   | Model.Stmt_call _, Ast.CallStmt _ ->
       failwith (label ^ " expected no-argument CALL literal with RETURNING")
   | Model.Stmt_call _, _ ->
@@ -5879,7 +5879,7 @@ let assert_midnight_assignment_statement_intent label model_program model_statem
         expected_args actual_args;
       assert_operand_identifier (label ^ " assignment target")
         (expected_source_name_of_expr label model_program target)
-        dest
+        dest.node
   | ( Model.Stmt_assign
         {
           source = Model.Expr_variable source;
@@ -5892,7 +5892,7 @@ let assert_midnight_assignment_statement_intent label model_program model_statem
         actual_source;
       assert_operand_identifier (label ^ " assignment target")
         (model_source_name_by_compact label model_program target.compact_name)
-        dest
+        dest.node
   | Model.Stmt_assign _, Ast.MoveStmt _ ->
       failwith
         (label ^ " expected parsed MOVE FUNCTION or variable assignment")
@@ -5946,7 +5946,7 @@ let assert_midnight_slice_bytes_statement_intent label model_program
         actual_source;
       assert_operand_identifier (label ^ " slice target")
         (model_source_name_by_compact label model_program target.compact_name)
-        dest
+        dest.node
   | Model.Stmt_assign _, Ast.MoveStmt _ ->
       failwith
         (label
@@ -5987,7 +5987,7 @@ let assert_midnight_index_access_statement_intent label model_program
         actual_index;
       assert_operand_identifier (label ^ " indexed target")
         (model_source_name_by_compact label model_program target.compact_name)
-        dest
+        dest.node
   | Model.Stmt_assign _, Ast.MoveStmt _ ->
       failwith
         (label ^ " expected parsed MOVE receiver(index) indexed assignment")
@@ -6021,7 +6021,7 @@ let assert_midnight_inspect_replacing_statement_intent label model_program
     when actual_mode = expected_ast_mode mode ->
       assert_string_equal (label ^ " INSPECT target")
         (model_source_name_by_compact label model_program target.compact_name)
-        actual_target;
+        actual_target.node;
       assert_string_equal (label ^ " INSPECT search")
         (model_source_name_by_compact label model_program search.compact_name)
         actual_search;
@@ -6056,10 +6056,10 @@ let assert_midnight_inspect_tallying_statement_intent label model_program
         } ) ->
       assert_string_equal (label ^ " INSPECT TALLYING target")
         (model_source_name_by_compact label model_program target.compact_name)
-        actual_target;
+        actual_target.node;
       assert_string_equal (label ^ " INSPECT TALLYING counter")
         (model_source_name_by_compact label model_program counter.compact_name)
-        actual_counter;
+        actual_counter.node;
       assert_string_equal (label ^ " INSPECT TALLYING search")
         (model_source_name_by_compact label model_program search.compact_name)
         actual_search
@@ -6098,7 +6098,7 @@ let assert_midnight_string_statement_intent label model_program model_statement
         actual_right;
       assert_string_equal (label ^ " STRING target")
         (model_source_name_by_compact label model_program target.compact_name)
-        actual_target
+        actual_target.node
   | Model.Stmt_string_delimited_by_size _, Ast.StringStmt _ ->
       failwith
         (label
@@ -6131,7 +6131,7 @@ let assert_midnight_string_statement_intent label model_program model_statement
         actual_delimiter;
       assert_string_equal (label ^ " runtime STRING target")
         (model_source_name_by_compact label model_program target.compact_name)
-        actual_target
+        actual_target.node
   | ( Model.Stmt_string_delimited_by_operand
         {
           target = Model.Expr_variable target;
@@ -6158,10 +6158,10 @@ let assert_midnight_string_statement_intent label model_program model_statement
         actual_delimiter;
       assert_string_equal (label ^ " runtime STRING target")
         (model_source_name_by_compact label model_program target.compact_name)
-        actual_target;
+        actual_target.node;
       assert_string_equal (label ^ " runtime STRING pointer")
         (model_source_name_by_compact label model_program pointer.compact_name)
-        actual_pointer
+        actual_pointer.node
   | Model.Stmt_string_delimited_by_operand _, Ast.StringStmt _ ->
       failwith
         (label
@@ -6221,11 +6221,11 @@ let assert_midnight_unstring_statement_intent label model_program
       assert_string_equal (label ^ " UNSTRING left target")
         (model_source_name_by_compact label model_program
            left_target.compact_name)
-        actual_left;
+        actual_left.node;
       assert_string_equal (label ^ " UNSTRING right target")
         (model_source_name_by_compact label model_program
            right_target.compact_name)
-        actual_right
+        actual_right.node
   | ( Model.Stmt_unstring_delimited_by_operand
         {
           source = Model.Expr_variable source;
@@ -6254,14 +6254,14 @@ let assert_midnight_unstring_statement_intent label model_program
       assert_string_equal (label ^ " UNSTRING left target")
         (model_source_name_by_compact label model_program
            left_target.compact_name)
-        actual_left;
+        actual_left.node;
       assert_string_equal (label ^ " UNSTRING right target")
         (model_source_name_by_compact label model_program
            right_target.compact_name)
-        actual_right;
+        actual_right.node;
       assert_string_equal (label ^ " UNSTRING pointer")
         (model_source_name_by_compact label model_program pointer.compact_name)
-        actual_pointer
+        actual_pointer.node
   | Model.Stmt_unstring_delimited_by_operand _, Ast.UnstringStmt _ ->
       failwith
         (label
@@ -6338,7 +6338,7 @@ let assert_midnight_constant_arithmetic_statement_intent label model_program
         } ) ->
       assert_string_equal (label ^ " compute target")
         (model_source_name_by_compact label model_program target.compact_name)
-        dest;
+        dest.node;
       assert_arithmetic_expression_intent label model_program source expr
   | Model.Stmt_assign _, Ast.ComputeStmt _ ->
       failwith
@@ -6367,7 +6367,7 @@ let assert_midnight_length_of_statement_intent label model_program
         } ) ->
       assert_string_equal (label ^ " length target")
         (model_source_name_by_compact label model_program target.compact_name)
-        dest;
+        dest.node;
       assert_arithmetic_expression_intent label model_program
         source expr
   | Model.Stmt_assign _, Ast.ComputeStmt _ ->
@@ -8707,7 +8707,7 @@ let assert_bulletin_disclosure label assert_source expected_target statement =
   | Ast.MoveDisclosureStmt (source, dest) ->
       assert_source source.Ast.node;
       assert_operand_identifier (label ^ " disclosure target") expected_target
-        dest
+        dest.node
   | _ -> failwith (label ^ " expected MOVE ... WITH DISCLOSURE")
 
 let assert_privacy_bulletin_board_intent label model_program
@@ -9386,7 +9386,7 @@ let assert_generated_source_syntax_case syntax_case =
                       (actual_map, [ Ast.OpIdentifier actual_lookup_key ]);
                   _;
                 },
-                Ast.OpIdentifier actual_lookup_target );
+                { Ast.node = Ast.OpIdentifier actual_lookup_target; _ } );
           _;
         }
         :: {
@@ -9407,9 +9407,9 @@ let assert_generated_source_syntax_case syntax_case =
             actual_lookup_key;
           assert_string_equal (label ^ " lookup target") lookup_target
             actual_lookup_target;
-          assert_string_equal (label ^ " key var") key_var actual_key_var;
+          assert_string_equal (label ^ " key var") key_var actual_key_var.node;
           assert_string_equal (label ^ " value var") value_var
-            actual_value_var;
+            actual_value_var.node;
           assert_string_equal (label ^ " iterated map") map_name
             actual_iterated_map
       | _ -> failwith (label ^ " expected map lookup then map iteration"))
@@ -9430,7 +9430,8 @@ let assert_generated_source_syntax_case syntax_case =
           let actual =
             List.map
               (fun arm ->
-                (arm.Ast.arm_tag, arm.Ast.arm_binds))
+                (arm.Ast.arm_tag,
+                 List.map (fun b -> b.Ast.node) arm.Ast.arm_binds))
               actual_arms
           in
           if actual <> arms then failwith (label ^ " constr arms drifted");

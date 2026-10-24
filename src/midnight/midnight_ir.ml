@@ -752,7 +752,8 @@ let collect_synthetic_search_indexes program occurs_bindings =
         collect_stmts body
   and collect_search loc = function
     | SearchBasic { table_name; varying; at_end; when_clauses } ->
-        (match index_name_for_search_here table_name varying with
+        (match index_name_for_search_here table_name
+                 (Option.map (fun v -> v.node) varying) with
         | Some index_name -> add loc index_name
         | None -> [])
         @ collect_stmts at_end
@@ -2718,19 +2719,23 @@ let set_condition_assigned_identifiers conditions id =
 let rec statement_assigned_identifiers conditions stmt =
   match stmt.node with
   | MoveStmt (_source, target) | MoveDisclosureStmt (_source, target) ->
-      target_identifiers target
-  | AddStmt { dest; _ } | SubtractStmt { dest; _ } -> target_identifiers dest
-  | ComputeStmt { dest; extra_dests; _ } -> dest :: extra_dests
-  | SetStmt (SetIndex (id, _value)) -> [ id ]
+      target_identifiers target.node
+  | AddStmt { dest; _ } | SubtractStmt { dest; _ } -> target_identifiers dest.node
+  | ComputeStmt { dest; extra_dests; _ } ->
+      dest.node :: List.map (fun d -> d.node) extra_dests
+  | SetStmt (SetIndex (id, _value)) -> [ id.node ]
   | SetStmt (SetCondition (id, _value)) ->
-      set_condition_assigned_identifiers conditions id
+      set_condition_assigned_identifiers conditions id.node
   | StringStmt { target; string_pointer; _ } ->
-      target :: Option.to_list string_pointer
+      target.node
+      :: Option.to_list (Option.map (fun p -> p.node) string_pointer)
   | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
-      targets @ Option.to_list unstring_pointer @ Option.to_list tallying
-  | InspectStmt { tallying; _ } -> [ tallying ]
-  | InspectReplacingStmt { target; _ } -> [ target ]
-  | CallStmt { returning = Some id; _ } -> [ id ]
+      List.map (fun t -> t.node) targets
+      @ Option.to_list (Option.map (fun p -> p.node) unstring_pointer)
+      @ Option.to_list (Option.map (fun p -> p.node) tallying)
+  | InspectStmt { tallying; _ } -> [ tallying.node ]
+  | InspectReplacingStmt { target; _ } -> [ target.node ]
+  | CallStmt { returning = Some id; _ } -> [ id.node ]
   | CallStmt { returning = None; _ } -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
       List.concat_map (statement_assigned_identifiers conditions) then_stmts
@@ -2746,7 +2751,11 @@ let rec statement_assigned_identifiers conditions stmt =
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       List.concat_map
         (fun arm ->
-          List.filter (fun bind -> not (String.equal bind "_")) arm.arm_binds
+          List.map
+            (fun bind -> bind.node)
+            (List.filter
+               (fun bind -> not (String.equal bind.node "_"))
+               arm.arm_binds)
           @ List.concat_map
               (statement_assigned_identifiers conditions)
               arm.arm_stmts)
@@ -2754,7 +2763,7 @@ let rec statement_assigned_identifiers conditions stmt =
       @ List.concat_map (statement_assigned_identifiers conditions)
           (Option.value when_other ~default:[])
   | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
-      Option.to_list varying
+      Option.to_list (Option.map (fun v -> v.node) varying)
       @ List.concat_map (statement_assigned_identifiers conditions) at_end
       @ List.concat_map
           (fun (_condition, stmts) ->
@@ -2781,7 +2790,8 @@ let evaluate_clause_assigned_identifiers conditions clauses when_other =
 let evaluate_matching_assigned_identifiers conditions arms when_other =
   List.concat_map
     (fun arm ->
-      List.filter (fun bind -> not (String.equal bind "_")) arm.arm_binds
+      List.map (fun b -> b.node)
+        (List.filter (fun bind -> not (String.equal bind.node "_")) arm.arm_binds)
       @ statements_assigned_identifiers conditions arm.arm_stmts)
     arms
   @ statements_assigned_identifiers conditions
@@ -2890,18 +2900,19 @@ let static_statement_effect conditions declarations bindings stmt =
   match stmt.node with
   | ContinueStmt | DisplayStmt _ -> StaticBindings bindings
   | MoveStmt (source, target) ->
-      static_assignment_effect declarations stmt.loc bindings source.node target
+      static_assignment_effect declarations stmt.loc bindings source.node target.node
   | MoveDisclosureStmt (source, target) ->
-      static_assignment_effect declarations stmt.loc bindings source.node target
+      static_assignment_effect declarations stmt.loc bindings source.node target.node
   | SetStmt (SetIndex (id, value)) ->
-      static_assignment_effect declarations stmt.loc bindings value (OpIdentifier id)
+      static_assignment_effect declarations stmt.loc bindings value
+        (OpIdentifier id.node)
   | SetStmt (SetCondition (id, bool_val)) ->
-      static_set_condition_effect declarations conditions stmt.loc bindings id bool_val
+      static_set_condition_effect declarations conditions stmt.loc bindings id.node bool_val
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } -> (
       match (on_size_error, not_on_size_error) with
       | None, None ->
           static_compute_effect declarations stmt.loc bindings expr
-            (dest :: extra_dests)
+            (dest.node :: List.map (fun d -> d.node) extra_dests)
       | _ ->
           StaticDiagnostics
             [ arithmetic_size_handler_diagnostic stmt.loc "COMPUTE" ])
@@ -2909,14 +2920,14 @@ let static_statement_effect conditions declarations bindings stmt =
       match (on_size_error, not_on_size_error) with
       | None, None ->
           static_arithmetic_update_effect declarations stmt.loc bindings `Add source
-            dest
+            dest.node
       | _ ->
           StaticDiagnostics [ arithmetic_size_handler_diagnostic stmt.loc "ADD" ])
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } -> (
       match (on_size_error, not_on_size_error) with
       | None, None ->
           static_arithmetic_update_effect declarations stmt.loc bindings `Subtract
-            source dest
+            source dest.node
       | _ ->
           StaticDiagnostics
             [ arithmetic_size_handler_diagnostic stmt.loc "SUBTRACT" ])
@@ -2998,7 +3009,7 @@ type planned_loop_body =
 let dynamic_loop_statement_effect conditions declarations bindings stmt =
   match stmt.node with
   | MoveDisclosureStmt (_source, target) -> (
-      match decl_of_operand declarations target with
+      match decl_of_operand declarations target.node with
       | Some decl when decl.storage = Ledger -> StaticBindings bindings
       | _ -> static_statement_effect conditions declarations bindings stmt)
   | _ -> static_statement_effect conditions declarations bindings stmt
@@ -3186,7 +3197,7 @@ let perform_varying_values declarations conditions initial_bindings loc varying 
         [ perform_static_varying_diagnostic loc "BY value must not be zero" ]
   | Some start, Some step ->
       let rec loop acc current remaining =
-        let bindings = set_int_binding initial_bindings varying current in
+        let bindings = set_int_binding initial_bindings varying.node current in
         match bool_of_condition declarations conditions bindings until with
         | None ->
             PerformDiagnostics
@@ -3323,7 +3334,7 @@ let dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
 let dynamic_loop_set_varying env declarations loc active varying current =
   dynamic_loop_conditional_assign perform_static_varying_diagnostic env
     declarations loc active
-    (OpIdentifier varying)
+    (OpIdentifier varying.node)
     (expression (string_of_int current) (string_of_int current))
 
 let dynamic_loop_set_varying_expr env declarations loc active varying value_expr =
@@ -4145,7 +4156,7 @@ let lower_dynamic_loop_compute_statement loop_diagnostic env declarations loc
     targets
     |> List.concat_map (fun target ->
            let target_decl =
-             decl_of_operand declarations (OpIdentifier target)
+             decl_of_operand declarations (OpIdentifier target.node)
            in
            validate_assignment_kind loc target_decl
              (kind_of_arithmetic_expr declarations expr)
@@ -4164,12 +4175,12 @@ let lower_dynamic_loop_compute_statement loop_diagnostic env declarations loc
       targets
       |> List.iter (fun target ->
              mark_dynamic_loop_private_assignment env
-               (decl_of_operand declarations (OpIdentifier target)));
+               (decl_of_operand declarations (OpIdentifier target.node)));
     let assign_results =
       targets
       |> List.map (fun target ->
              dynamic_loop_conditional_assign loop_diagnostic env declarations
-               loc active (OpIdentifier target)
+               loc active (OpIdentifier target.node)
                source_read.dynamic_operand_expr)
     in
     let assign_stmts, assign_diags = List.split assign_results in
@@ -5443,7 +5454,7 @@ let lower_dynamic_loop_runtime_string_delimiter_statement loop_diagnostic env
 
 let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
     active { sources; target; string_pointer } =
-  let target_operand = OpIdentifier target in
+  let target_operand = OpIdentifier target.node in
   let target_decl = decl_of_operand declarations target_operand in
   let target_width =
     match target_decl with
@@ -5454,11 +5465,11 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
     match (target_decl, target_width) with
     | Some _, Some _ -> []
     | Some decl, None ->
-        [ string_target_type_diagnostic loc target decl.value_type.compact_type ]
+        [ string_target_type_diagnostic loc target.node decl.value_type.compact_type ]
     | None, _ ->
         [
           loop_diagnostic loc
-            (Printf.sprintf "STRING target %s is not declared" target);
+            (Printf.sprintf "STRING target %s is not declared" target.node);
         ]
   in
   let pointer_diags =
@@ -5484,16 +5495,18 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
   (match string_pointer with
   | Some pointer ->
       lower_dynamic_loop_string_pointer_statement loop_diagnostic env
-        declarations loc active sources target target_width target_type_diags
+        declarations loc active sources target.node target_width target_type_diags
         current_target_diags (disclosure_diagnostics loc target_decl false)
-        pointer
+        pointer.node
   | None -> None)
   |> function
   | Some result -> result
   | None -> (
   match
     lower_dynamic_loop_runtime_string_delimiter_statement loop_diagnostic env
-      declarations loc active sources target string_pointer target_width
+      declarations loc active sources target.node
+      (Option.map (fun p -> p.node) string_pointer)
+      target_width
       target_type_diags pointer_diags current_target_diags
       (disclosure_diagnostics loc target_decl false)
   with
@@ -5521,16 +5534,16 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
              0
       in
       if actual <> expected then
-        ([], [ string_width_diagnostic loc target expected actual ])
+        ([], [ string_width_diagnostic loc target.node expected actual ])
       else
         let source_private =
           pieces
           |> List.exists (fun (_expr, _width, private_piece) -> private_piece)
         in
-        if source_private then mark_private env declarations target;
+        if source_private then mark_private env declarations target.node;
         let rhs =
           dynamic_loop_string_concat_expression
-            (dynamic_loop_show_string_statement sources target)
+            (dynamic_loop_show_string_statement sources target.node)
             pieces
         in
         dynamic_loop_conditional_assign loop_diagnostic env declarations loc
@@ -5558,7 +5571,7 @@ let dynamic_loop_unstring_size_diagnostic loc source_width expected_width
        source_width target_count expected_width)
 
 let dynamic_loop_unstring_target loop_diagnostic env declarations loc target =
-  let target_operand = OpIdentifier target in
+  let target_operand = OpIdentifier target.node in
   let target_decl = decl_of_operand declarations target_operand in
   let target_width =
     match target_decl with
@@ -5569,11 +5582,11 @@ let dynamic_loop_unstring_target loop_diagnostic env declarations loc target =
     match (target_decl, target_width) with
     | Some _, Some _ -> []
     | Some decl, None ->
-        [ unstring_target_type_diagnostic loc target decl.value_type.compact_type ]
+        [ unstring_target_type_diagnostic loc target.node decl.value_type.compact_type ]
     | None, _ ->
         [
           loop_diagnostic loc
-            (Printf.sprintf "UNSTRING target %s is not declared" target);
+            (Printf.sprintf "UNSTRING target %s is not declared" target.node);
         ]
   in
   let current_diags =
@@ -5599,7 +5612,7 @@ let dynamic_loop_unstring_target loop_diagnostic env declarations loc target =
     | None -> []
   in
   {
-    dynamic_unstring_target_name = target;
+    dynamic_unstring_target_name = target.node;
     dynamic_unstring_target_decl = target_decl;
     dynamic_unstring_target_width = target_width;
     dynamic_unstring_target_diags =
@@ -6026,12 +6039,12 @@ let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
         match (unstring_pointer, source_width) with
         | Some pointer_name, Some source_width ->
             validate_dynamic_loop_unstring_pointer_context env declarations loc
-              source_width pointer_name
+              source_width pointer_name.node
         | _ -> (None, [])
       in
       let tallying_result, tallying_diags =
         dynamic_loop_unstring_tallying loop_diagnostic env declarations loc
-          tallying
+          (Option.map (fun t -> t.node) tallying)
       in
       let diagnostics =
         source_diags @ delimiter_diags @ target_diags
@@ -6524,7 +6537,7 @@ let dynamic_loop_inspect_replacement_statements env loc replacing target_expr
 
 let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
     active target tallying for_what =
-  let target_operand = OpIdentifier target in
+  let target_operand = OpIdentifier target.node in
   let target_decl = decl_of_operand declarations target_operand in
   let occurs_binding_for_decl (decl : declaration) =
     env.occurs_bindings
@@ -6598,7 +6611,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
             needle_expr.compact on_hit rest_count
     in
     expression
-      (Printf.sprintf "INSPECT count of %s in %s" needle_expr.source target)
+      (Printf.sprintf "INSPECT count of %s in %s" needle_expr.source target.node)
       (count_from values)
   in
   let lower_occurs_tallying decl binding =
@@ -6617,7 +6630,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
               inspect_static_diagnostic loc
                 (Printf.sprintf
                    "INSPECT target %s is an OCCURS table, but not every occurrence has a materialized value"
-                   target);
+                   target.node);
             ]
     in
     let storage_diags =
@@ -6643,7 +6656,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
                 inspect_static_diagnostic loc
                   (Printf.sprintf
                      "INSPECT target %s has element type %s, but needle %s has type %s"
-                     target (string_of_kind target_kind)
+                     target.node (string_of_kind target_kind)
                      (Cabol_common.Ast_pp.show_operand op)
                      (string_of_kind needle_kind));
               ]
@@ -6740,7 +6753,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
             inspect_static_diagnostic loc
               (Printf.sprintf
                  "INSPECT target %s is not declared as a fixed-width byte field"
-                 target);
+                 target.node);
           ] )
   in
   let needle_operand, unsupported_diags =
@@ -6820,7 +6833,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
 
 let lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations loc
     active target replacing search replacement =
-  let target_operand = OpIdentifier target in
+  let target_operand = OpIdentifier target.node in
   let target_decl = decl_of_operand declarations target_operand in
   let target_fixed, target_diags =
     match target_decl with
@@ -6847,7 +6860,7 @@ let lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations loc
             inspect_static_diagnostic loc
               (Printf.sprintf
                  "INSPECT REPLACING target %s is not declared as a fixed-width byte field"
-                 target);
+                 target.node);
           ] )
   in
   let current_target_diags =
@@ -6929,7 +6942,7 @@ let lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations loc
         || operand_is_private env declarations search
         || operand_is_private env declarations replacement
       in
-      if source_private then mark_private env declarations target;
+      if source_private then mark_private env declarations target.node;
       let assign_stmts, assign_diags =
         dynamic_loop_conditional_assign loop_diagnostic env declarations loc
           active target_operand source
@@ -7280,17 +7293,17 @@ and source_statement_has_public_boundary declarations paragraphs active stmt =
   | MoveDisclosureStmt (_, target)
   | AddStmt { dest = target; _ }
   | SubtractStmt { dest = target; _ } -> (
-      match decl_of_operand declarations target with
+      match decl_of_operand declarations target.node with
       | Some d -> d.storage = Ledger
       | None -> false)
   | ComputeStmt { dest; extra_dests; _ } ->
-      dest :: extra_dests
+      dest.node :: List.map (fun d -> d.node) extra_dests
       |> List.exists (fun name ->
              match find_decl declarations name with
              | Some d -> d.storage = Ledger
              | None -> false)
   | MoveCorresponding (_src, dest, _disclosure) ->
-      declarations_under_group declarations dest
+      declarations_under_group declarations dest.node
       |> List.exists (fun (d : declaration) -> d.storage = Ledger)
   | IfStmt { then_stmts; else_stmts; _ } ->
       source_statements_have_reachable_public_boundary declarations paragraphs
@@ -7920,7 +7933,8 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
               let else_pending = dynamic_loop_and_not pending condition_snapshot in
               let bind_stmts, bind_diags =
                 dynamic_loop_evaluate_matching_binds loop_diagnostic env
-                  declarations stmt.loc then_active scrutinee arm.arm_binds
+                  declarations stmt.loc then_active scrutinee
+                  (List.map (fun b -> b.node) arm.arm_binds)
               in
               let then_result =
                 lower_dynamic_loop_body loop_diagnostic loop_name env
@@ -7947,31 +7961,31 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
   | MoveDisclosureStmt (source, target) ->
       let stmts, diags =
         lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
-          stmt.loc active source.node target
+          stmt.loc active source.node target.node
       in
       dynamic_loop_body_result stmts diags active
   | MoveCorresponding (src, dest, disclosure) ->
       let stmts, diags =
         lower_dynamic_loop_move_corresponding loop_diagnostic env declarations
-          stmt.loc active src dest disclosure
+          stmt.loc active src.node dest.node disclosure
       in
       dynamic_loop_body_result stmts diags active
   | MoveStmt (source, target) ->
       let stmts, diags =
         lower_dynamic_loop_move_statement loop_diagnostic env declarations
-          stmt.loc active source.node target
+          stmt.loc active source.node target.node
       in
       dynamic_loop_body_result stmts diags active
   | SetStmt (SetIndex (id, value)) ->
       let stmts, diags =
         lower_dynamic_loop_move_statement loop_diagnostic env declarations
-          stmt.loc active value (OpIdentifier id)
+          stmt.loc active value (OpIdentifier id.node)
       in
       dynamic_loop_body_result stmts diags active
   | SetStmt (SetCondition (id, bool_val)) ->
       let stmts, diags =
         lower_dynamic_loop_set_condition loop_diagnostic env declarations
-          conditions stmt.loc active id bool_val
+          conditions stmt.loc active id.node bool_val
       in
       dynamic_loop_body_result stmts diags active
   | ComputeStmt { on_size_error; not_on_size_error; _ }
@@ -7992,27 +8006,27 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
   | AddStmt { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_statement loop_diagnostic env
-          declarations stmt.loc active "+" source dest
+          declarations stmt.loc active "+" source dest.node
       in
       dynamic_loop_body_result stmts diags active
   | AddStmt { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_disclosure env declarations stmt.loc
-          active "+" source dest
+          active "+" source dest.node
       in
       dynamic_loop_body_result stmts diags active
   | SubtractStmt
       { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_statement loop_diagnostic env
-          declarations stmt.loc active "-" source dest
+          declarations stmt.loc active "-" source dest.node
       in
       dynamic_loop_body_result stmts diags active
   | SubtractStmt
       { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_disclosure env declarations stmt.loc
-          active "-" source dest
+          active "-" source dest.node
       in
       dynamic_loop_body_result stmts diags active
   | ComputeStmt { dest; extra_dests; expr; on_size_error = None; not_on_size_error = None } ->
@@ -8055,7 +8069,7 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
   | InspectStmt { target; tallying; for_what } ->
       let stmts, diags =
         lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations
-          stmt.loc active target tallying for_what
+          stmt.loc active target tallying.node for_what
       in
       dynamic_loop_body_result stmts diags active
   | InspectReplacingStmt { target; replacing; search; replacement } ->
@@ -8075,7 +8089,8 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       else if data_constr_function_kind target <> None then
         let stmts, diags =
           lower_dynamic_loop_data_constr_call loop_diagnostic env declarations
-            stmt.loc active target c.using_params c.returning
+            stmt.loc active target c.using_params
+              (Option.map (fun r -> r.node) c.returning)
         in
         dynamic_loop_body_result stmts diags active
       else
@@ -8274,7 +8289,8 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
         static_diags
         @ [ perform_static_varying_diagnostic loc "BY value must not be zero" ] )
   | None, _ | _, None ->
-      lower_runtime_perform_varying env declarations conditions loc varying from
+      lower_runtime_perform_varying env declarations conditions loc varying.node
+        from
         by until body static_diags
   | Some start, Some step ->
       if condition_is_private env declarations conditions until then
@@ -8287,7 +8303,7 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
       else
         match
           dynamic_loop_target_decl perform_static_varying_diagnostic
-            declarations loc (OpIdentifier varying)
+            declarations loc (OpIdentifier varying.node)
         with
         | None, diags -> ([], static_diags @ diags)
         | Some varying_decl, _ ->
@@ -8333,7 +8349,7 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                       until_read.dynamic_operand_expr
                   in
                   let iteration_bindings =
-                    set_int_binding bindings varying current
+                    set_int_binding bindings varying.node current
                   in
                   match
                     plan_dynamic_loop_body declarations conditions
@@ -10258,7 +10274,7 @@ let runtime_unstring_size_diagnostic ?(exact = true) loc source_width
        source_width target_count quantifier expected_width)
 
 let target_width_for_unstring declarations loc target =
-  let target_operand = OpIdentifier target in
+  let target_operand = OpIdentifier target.node in
   let target_decl = decl_of_operand declarations target_operand in
   let target_width =
     match target_decl with
@@ -10269,8 +10285,8 @@ let target_width_for_unstring declarations loc target =
     match (target_decl, target_width) with
     | Some _, Some _ -> []
     | Some decl, None ->
-        [ unstring_target_type_diagnostic loc target decl.value_type.compact_type ]
-    | None, _ -> [ unstring_target_undeclared_diagnostic loc target ]
+        [ unstring_target_type_diagnostic loc target.node decl.value_type.compact_type ]
+    | None, _ -> [ unstring_target_undeclared_diagnostic loc target.node ]
   in
   let disclosure_diags = disclosure_diagnostics loc target_decl false in
   (target_decl, target_width, diagnostics @ disclosure_diags)
@@ -10591,6 +10607,7 @@ let runtime_unstring_pointer_target_exprs source_expr pointer starts
 
 let lower_runtime_unstring_statement env declarations loc
     { source; delimiters; targets; unstring_pointer; tallying } =
+  let unstring_pointer = Option.map (fun pointer -> pointer.node) unstring_pointer in
   match delimiters with
   | [ delimiter ] ->
     if
@@ -10711,7 +10728,7 @@ let lower_runtime_unstring_statement env declarations loc
           in
           let tallying_decl, tallying_diags =
             match tallying with
-            | Some counter -> validate_unstring_tallying declarations loc counter
+            | Some counter -> validate_unstring_tallying declarations loc counter.node
             | None -> (None, [])
           in
           let diagnostics =
@@ -10768,7 +10785,7 @@ let lower_runtime_unstring_statement env declarations loc
                         {
                           target =
                             expression_of_operand declarations
-                              (OpIdentifier target);
+                              (OpIdentifier target.node);
                           source = expr;
                           disclosure = false;
                           loc;
@@ -10793,7 +10810,7 @@ let lower_runtime_unstring_statement env declarations loc
                           {
                             target =
                               expression_of_operand declarations
-                                (OpIdentifier counter);
+                                (OpIdentifier counter.node);
                             source =
                               expression_of_operand declarations
                                 (OpInteger (List.length widths));
@@ -12529,7 +12546,7 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
                               ] ))))
 
 let lower_string_statement env declarations loc { sources; target; string_pointer } =
-  let target_operand = OpIdentifier target in
+  let target_operand = OpIdentifier target.node in
   let target_decl = decl_of_operand declarations target_operand in
   let target_width =
     match target_decl with
@@ -12540,12 +12557,13 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
     match (target_decl, target_width) with
     | Some _, Some _ -> []
     | Some decl, None ->
-        [ string_target_type_diagnostic loc target decl.value_type.compact_type ]
-    | None, _ -> [ string_target_undeclared_diagnostic loc target ]
+        [ string_target_type_diagnostic loc target.node decl.value_type.compact_type ]
+    | None, _ -> [ string_target_undeclared_diagnostic loc target.node ]
   in
   match
-    lower_runtime_string_delimiter_statement env declarations loc sources target
-      string_pointer target_decl target_width target_type_diags
+    lower_runtime_string_delimiter_statement env declarations loc sources target.node
+      (Option.map (fun p -> p.node) string_pointer)
+      target_decl target_width target_type_diags
       (disclosure_diagnostics loc target_decl false)
   with
   | Some result -> result
@@ -12564,7 +12582,8 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
       in
       let pointer_plan, pointer_diags =
         lower_string_pointer_plan env declarations loc target_decl expected
-          string_pointer actual
+          (Option.map (fun p -> p.node) string_pointer)
+          actual
       in
       let width_diags =
         match pointer_plan with
@@ -12573,7 +12592,7 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
             []
         | None ->
             if actual = expected then []
-            else [ string_width_diagnostic loc target expected actual ]
+            else [ string_width_diagnostic loc target.node expected actual ]
       in
       let piece_private = List.exists (fun piece -> piece.piece_private) pieces in
       let runtime_pointer_private =
@@ -12616,7 +12635,7 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
                 (expression_of_operand declarations target_operand)
                 expected pieces actual
           | _ ->
-              string_concat_expression (show_string_statement sources target)
+              string_concat_expression (show_string_statement sources target.node)
                 source_pieces
         in
         let source_static =
@@ -12685,7 +12704,8 @@ let lower_unstring_statement env declarations loc
     @ List.concat_map (validate_operand_maps declarations loc) delimiters
   in
   let plan, pointer_diags =
-    static_unstring_plan env declarations loc source delimiters unstring_pointer
+    static_unstring_plan env declarations loc source delimiters
+      (Option.map (fun pointer -> pointer.node) unstring_pointer)
   in
   match plan with
   | None ->
@@ -12711,7 +12731,7 @@ let lower_unstring_statement env declarations loc
         else
           List.combine targets pieces
           |> List.map (fun (target, piece) ->
-               let target_operand = OpIdentifier target in
+               let target_operand = OpIdentifier target.node in
                let target_decl = decl_of_operand declarations target_operand in
                let target_width =
                  match target_decl with
@@ -12723,17 +12743,17 @@ let lower_unstring_statement env declarations loc
                  | Some _, Some _ -> []
                  | Some decl, None ->
                      [
-                       unstring_target_type_diagnostic loc target
+                       unstring_target_type_diagnostic loc target.node
                          decl.value_type.compact_type;
                      ]
-                 | None, _ -> [ unstring_target_undeclared_diagnostic loc target ]
+                 | None, _ -> [ unstring_target_undeclared_diagnostic loc target.node ]
                in
                let width_diags =
                  match target_width with
                  | Some width when width = String.length piece -> []
                  | Some width ->
                      [
-                       unstring_width_diagnostic loc target width
+                       unstring_width_diagnostic loc target.node width
                          (String.length piece);
                      ]
                  | None -> []
@@ -12747,7 +12767,7 @@ let lower_unstring_statement env declarations loc
                          target = expression_of_operand declarations target_operand;
                          source =
                            expression
-                             (Printf.sprintf "UNSTRING piece for %s" target)
+                             (Printf.sprintf "UNSTRING piece for %s" target.node)
                              (literal_to_compact
                                 ~expected_type:(Printf.sprintf "Bytes<%d>" width)
                                 piece);
@@ -12782,19 +12802,19 @@ let lower_unstring_statement env declarations loc
         let pointer_stmts =
           match (unstring_pointer, plan.unstring_pointer_next) with
           | Some pointer_name, Some pointer_next ->
-              [ int_assignment pointer_name pointer_next ]
+              [ int_assignment pointer_name.node pointer_next ]
           | _ -> []
         in
         let tallying_decl, tallying_diags =
           match tallying with
           | Some counter ->
-              validate_unstring_tallying declarations loc counter
+              validate_unstring_tallying declarations loc counter.node
           | None -> (None, [])
         in
         let tallying_stmts =
           match tallying with
           | Some counter when tallying_diags = [] ->
-              [ int_assignment counter (List.length pieces) ]
+              [ int_assignment counter.node (List.length pieces) ]
           | _ -> []
         in
         if tallying_diags = [] then (
@@ -13215,9 +13235,9 @@ let lower_data_constr_call env declarations loc target using_params returning =
 let rec lower_statement env declarations conditions paragraphs active stmt =
   match stmt.node with
   | MoveStmt (src, target) ->
-      lower_assignment env declarations stmt.loc src.node target false
+      lower_assignment env declarations stmt.loc src.node target.node false
   | MoveDisclosureStmt (src, target) ->
-      lower_assignment env declarations stmt.loc src.node target true
+      lower_assignment env declarations stmt.loc src.node target.node true
   | IfStmt { condition; then_stmts; else_stmts } ->
       let condition_expr =
         guarded_condition_expression env declarations conditions condition
@@ -13287,12 +13307,15 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         )
       else if data_constr_function_kind target <> None then
         lower_data_constr_call env declarations stmt.loc target c.using_params
-          c.returning
+          (Option.map (fun returning -> returning.node) c.returning)
       else
         let args =
           List.map
             (guarded_operand_expression env declarations stmt.loc)
             c.using_params
+        in
+        let returning_name =
+          Option.map (fun returning -> returning.node) c.returning
         in
         let returning =
           Option.map
@@ -13307,15 +13330,15 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
                 | None -> compact_name_of_identifier id
               in
               expression id compact)
-            c.returning
+            returning_name
         in
         let returning_diagnostics =
-          match Option.bind c.returning (find_decl declarations) with
+          match Option.bind returning_name (find_decl declarations) with
           | Some d when d.storage = Ledger ->
               [ witness_returning_disclosure_diagnostic stmt.loc d ]
           | _ -> []
         in
-        Option.iter (mark_private env declarations) c.returning;
+        Option.iter (mark_private env declarations) returning_name;
         ( List.concat_map (fun arg -> arg.guards) args
           @ [
               HostCall
@@ -13351,7 +13374,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | RejectStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "REJECT" ])
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       let assignments, assignment_diags =
-        dest :: extra_dests
+        List.map (fun dest -> dest.node) (dest :: extra_dests)
         |> List.map (lower_compute_assignment env declarations stmt.loc expr)
         |> List.split
       in
@@ -13361,7 +13384,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
             not_on_size_error )
   | AddStmt { source; dest; disclosure; on_size_error; not_on_size_error } ->
       let stmts, diags =
-        lower_arithmetic_update env declarations stmt.loc "+" source dest
+        lower_arithmetic_update env declarations stmt.loc "+" source dest.node
           disclosure
       in
       ( stmts,
@@ -13370,7 +13393,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | SubtractStmt { source; dest; disclosure; on_size_error; not_on_size_error }
     ->
       let stmts, diags =
-        lower_arithmetic_update env declarations stmt.loc "-" source dest
+        lower_arithmetic_update env declarations stmt.loc "-" source dest.node
           disclosure
       in
       ( stmts,
@@ -13378,9 +13401,10 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         @ handler_diagnostics stmt.loc "SUBTRACT" on_size_error
             not_on_size_error )
   | SetStmt (SetIndex (id, value)) ->
-      lower_assignment env declarations stmt.loc value (OpIdentifier id) false
+      lower_assignment env declarations stmt.loc value (OpIdentifier id.node)
+        false
   | SetStmt (SetCondition (id, bool_val)) ->
-      lower_set_condition env declarations conditions stmt.loc id bool_val
+      lower_set_condition env declarations conditions stmt.loc id.node bool_val
   | PerformStmt perform ->
       lower_perform env declarations conditions paragraphs active stmt.loc perform
   | EvaluateStmt { expr; when_clauses; when_other } ->
@@ -13390,12 +13414,14 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       lower_evaluate_matching env declarations conditions paragraphs active
         stmt.loc scrutinee arms when_other
   | MoveCorresponding (src, dest, disclosure) ->
-      lower_move_corresponding env declarations stmt.loc src dest disclosure
+      lower_move_corresponding env declarations stmt.loc src.node dest.node
+        disclosure
   | InspectStmt { target; tallying; for_what } ->
-      lower_inspect_tallying env declarations stmt.loc target tallying for_what
+      lower_inspect_tallying env declarations stmt.loc target.node tallying.node
+        for_what
   | InspectReplacingStmt { target; replacing; search; replacement } ->
-      lower_inspect_replacing env declarations stmt.loc target replacing search
-        replacement
+      lower_inspect_replacing env declarations stmt.loc target.node replacing
+        search replacement
   | ValidateStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "VALIDATE" ])
   | AssertStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "ASSERT" ])
   | GobackStmt None -> ([ ExitCircuit stmt.loc ], [])
@@ -13476,7 +13502,7 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
         | [] -> (acc_stmts, acc_diags)
         | current :: rest -> (
             let iteration_bindings =
-              set_int_binding bindings varying current
+              set_int_binding bindings varying.node current
             in
             match
               plan_static_loop_body ~require_static_effects:false
@@ -13486,7 +13512,7 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
             | LoopContinues (planned_body, next_bindings) ->
                 let set_stmts, set_diags =
                   lower_assignment env declarations loc (OpInteger current)
-                    (OpIdentifier varying) false
+                    (OpIdentifier varying.node) false
                 in
                 let body_stmts, body_diags =
                   lower_statements env declarations conditions paragraphs active
@@ -13498,7 +13524,7 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
             | LoopExits (planned_body, _next_bindings) ->
                 let set_stmts, set_diags =
                   lower_assignment env declarations loc (OpInteger current)
-                    (OpIdentifier varying) false
+                    (OpIdentifier varying.node) false
                 in
                 let body_stmts, body_diags =
                   lower_statements env declarations conditions paragraphs active
@@ -13652,7 +13678,8 @@ and lower_evaluate_matching env declarations conditions paragraphs active loc sc
           (evaluate_matching_assigned_identifiers conditions (arm :: rest)
              when_other);
       let bind_stmts, bind_diags =
-        lower_evaluate_matching_binds env declarations loc scrutinee arm.arm_binds
+        lower_evaluate_matching_binds env declarations loc scrutinee
+          (List.map (fun bind -> bind.node) arm.arm_binds)
       in
       let body_stmts, body_diags =
         lower_statements env declarations conditions paragraphs active arm.arm_stmts
@@ -13858,12 +13885,14 @@ and search_statement_value_diagnostics ctx allow_current_index stmt =
   | MoveStmt (source, target) | MoveDisclosureStmt (source, target) ->
       search_operand_value_diagnostics source.loc ctx allow_current_index
         source.node
-      @ search_operand_value_diagnostics stmt.loc ctx allow_current_index target
+      @ search_operand_value_diagnostics stmt.loc ctx allow_current_index
+          target.node
   | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       search_operand_value_diagnostics source.loc ctx allow_current_index
         source.node
-      @ search_operand_value_diagnostics stmt.loc ctx allow_current_index dest
+      @ search_operand_value_diagnostics stmt.loc ctx allow_current_index
+          dest.node
       @ Option.value (Option.map recurse on_size_error) ~default:[]
       @ Option.value (Option.map recurse not_on_size_error) ~default:[]
   | ComputeStmt { expr; on_size_error; not_on_size_error; _ } ->
@@ -14056,16 +14085,16 @@ and replace_search_statement ctx allow_current_index stmt =
     | MoveStmt (source, target) ->
         MoveStmt
           ( replace_search_operand_node ctx allow_current_index source,
-            replace_search_operand ctx allow_current_index target )
+            replace_search_operand_node ctx allow_current_index target )
     | MoveDisclosureStmt (source, target) ->
         MoveDisclosureStmt
           ( replace_search_operand_node ctx allow_current_index source,
-            replace_search_operand ctx allow_current_index target )
+            replace_search_operand_node ctx allow_current_index target )
     | AddStmt { source; dest; disclosure; on_size_error; not_on_size_error } ->
         AddStmt
           {
             source = replace_search_operand_node ctx allow_current_index source;
-            dest = replace_search_operand ctx allow_current_index dest;
+            dest = replace_search_operand_node ctx allow_current_index dest;
             disclosure;
             on_size_error = Option.map recurse on_size_error;
             not_on_size_error = Option.map recurse not_on_size_error;
@@ -14075,7 +14104,7 @@ and replace_search_statement ctx allow_current_index stmt =
         SubtractStmt
           {
             source = replace_search_operand_node ctx allow_current_index source;
-            dest = replace_search_operand ctx allow_current_index dest;
+            dest = replace_search_operand_node ctx allow_current_index dest;
             disclosure;
             on_size_error = Option.map recurse on_size_error;
             not_on_size_error = Option.map recurse not_on_size_error;
@@ -14314,7 +14343,9 @@ and lower_search_unrolled env declarations conditions paragraphs active loc tabl
 and lower_search_statement env declarations conditions paragraphs active loc = function
   | SearchBasic { table_name; varying; at_end; when_clauses } ->
       lower_search_unrolled env declarations conditions paragraphs active loc
-        table_name varying when_clauses at_end
+        table_name
+        (Option.map (fun varying -> varying.node) varying)
+        when_clauses at_end
   | SearchAll { table_name; at_end; when_clause } ->
       lower_search_unrolled env declarations conditions paragraphs active loc
         table_name None [ when_clause ] at_end
@@ -14719,8 +14750,8 @@ and undeclared_statement_diagnostics ~declarations ~conditions ~occurs ~bound
           (fun arm ->
             List.concat_map
               (fun bind ->
-                if String.equal bind "_" then []
-                else data_id_here stmt.loc bind)
+                if String.equal bind.node "_" then []
+                else data_id_here stmt.loc bind.node)
               arm.arm_binds
             @ recurse ~bound arm.arm_stmts)
           arms
@@ -14729,15 +14760,17 @@ and undeclared_statement_diagnostics ~declarations ~conditions ~occurs ~bound
       undeclared_perform_diagnostics ~declarations ~conditions ~occurs ~bound
         stmt.loc perform
   | MoveStmt (source, target) | MoveDisclosureStmt (source, target) ->
-      operand_here source.loc source.node @ operand_here stmt.loc target
+      operand_here source.loc source.node @ operand_here stmt.loc target.node
   | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       operand_here source.loc source.node
-      @ operand_here stmt.loc dest
+      @ operand_here stmt.loc dest.node
       @ recurse_opt on_size_error
       @ recurse_opt not_on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
-      List.concat_map (data_id_here stmt.loc) (dest :: extra_dests)
+      List.concat_map
+        (fun dest -> data_id_here stmt.loc dest.node)
+        (dest :: extra_dests)
       @ undeclared_arithmetic_diagnostics ~declarations ~conditions ~bound expr
       @ recurse_opt on_size_error
       @ recurse_opt not_on_size_error
@@ -14758,9 +14791,9 @@ and undeclared_statement_diagnostics ~declarations ~conditions ~occurs ~bound
       operand_here stmt.loc source
       @ List.concat_map (operand_here stmt.loc) delimiters
   | SetStmt (SetIndex (id, value)) ->
-      data_id_here stmt.loc id @ operand_here stmt.loc value
+      data_id_here stmt.loc id.node @ operand_here stmt.loc value
   | SetStmt (SetCondition (id, _bool_val)) ->
-      condition_id_here stmt.loc id
+      condition_id_here stmt.loc id.node
   | SearchStmt search ->
       undeclared_search_diagnostics ~declarations ~conditions ~occurs ~bound
         search
@@ -14769,7 +14802,7 @@ and undeclared_statement_diagnostics ~declarations ~conditions ~occurs ~bound
       @
       (match returning with
       | None -> []
-      | Some id -> data_id_here stmt.loc id)
+      | Some id -> data_id_here stmt.loc id.node)
   | MoveCorresponding _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
   | RejectTransactionStmt _ | AcceptStmt | GobackStmt None | ExitCircuitStmt
   | ExitPerformStmt | ContinueStmt ->
@@ -14779,7 +14812,7 @@ and undeclared_perform_diagnostics ~declarations ~conditions ~occurs ~bound loc
     = function
   | PerformParagraph _ | PerformThru _ -> []
   | PerformVarying { varying; from; by; until; body } ->
-      undeclared_data_id_diagnostics declarations conditions loc varying
+      undeclared_data_id_diagnostics declarations conditions loc varying.node
       @ undeclared_operand_diagnostics ~declarations ~conditions ~bound
           from.loc from.node
       @ undeclared_operand_diagnostics ~declarations ~conditions ~bound by.loc
@@ -14792,7 +14825,7 @@ and undeclared_perform_diagnostics ~declarations ~conditions ~occurs ~bound loc
       @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
           ~bound body
   | PerformVaryingMap { key_var; value_var; body; _ } ->
-      let bound = key_var :: value_var :: bound in
+      let bound = key_var.node :: value_var.node :: bound in
       undeclared_statements_diagnostics ~declarations ~conditions ~occurs
         ~bound body
 
@@ -14800,7 +14833,10 @@ and undeclared_search_diagnostics ~declarations ~conditions ~occurs ~bound =
   function
   | SearchBasic { table_name; varying; at_end; when_clauses } ->
       let body_bound =
-        match index_name_for_search occurs table_name varying with
+        match
+          index_name_for_search occurs table_name
+            (Option.map (fun varying -> varying.node) varying)
+        with
         | Some index_name -> index_name :: bound
         | None -> bound
       in

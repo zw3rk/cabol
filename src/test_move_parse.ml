@@ -28,9 +28,9 @@ let () =
             | MoveStmt (src, dest) ->
                 Printf.printf "MOVE statement found:\n";
                 Printf.printf "  Source: %s\n" (show_operand src.node);
-                Printf.printf "  Dest: %s\n" (show_operand dest);
+                Printf.printf "  Dest: %s\n" (show_operand dest.node);
                 Printf.printf "  Dest type: ";
-                (match dest with
+                (match dest.node with
                  | OpIdentifier id -> Printf.printf "OpIdentifier(%s)\n" id
                  | OpQualified (f, r) -> Printf.printf "OpQualified(%s, %s)\n" f r
                  | OpQualifiedArray (f, a, idx) -> 
@@ -49,7 +49,7 @@ let () =
                        match stmt.node with
                        | MoveStmt (src, dest) ->
                            Printf.printf "    AT END MOVE: %s TO %s\n" 
-                             (show_operand src.node) (show_operand dest)
+                             (show_operand src.node) (show_operand dest.node)
                        | _ -> ()
                      ) at_end;
                      List.iter (fun (_cond, stmts) ->
@@ -59,9 +59,9 @@ let () =
                          | MoveStmt (src, dest) ->
                              Printf.printf "    WHEN MOVE found:\n";
                              Printf.printf "      Source: %s\n" (show_operand src.node);
-                             Printf.printf "      Dest: %s\n" (show_operand dest);
+                             Printf.printf "      Dest: %s\n" (show_operand dest.node);
                              Printf.printf "      Dest type: ";
-                             (match dest with
+                             (match dest.node with
                               | OpIdentifier id -> Printf.printf "OpIdentifier(%s)\n" id
                               | OpQualified (f, r) -> Printf.printf "OpQualified(%s, %s)\n" f r
                               | OpQualifiedArray (f, a, idx) -> 

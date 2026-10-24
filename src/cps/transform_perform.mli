@@ -67,7 +67,7 @@ val transform_perform_varying :
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
   ?cps_rest:Cps_ast.term ->
-  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.condition Cabol_common.Ast.node ->
@@ -88,8 +88,8 @@ val transform_perform_varying_map :
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
   ?cps_rest:Cps_ast.term ->
-  key_var:String.t ->
-  value_var:String.t ->
+  key_var:Cabol_common.Ast.identifier Cabol_common.Ast.node ->
+  value_var:Cabol_common.Ast.identifier Cabol_common.Ast.node ->
   map_name:Cabol_common.Ast.identifier ->
   Cabol_common.Ast.statement Cabol_common.Ast.node list ->
   Cps_ast.term

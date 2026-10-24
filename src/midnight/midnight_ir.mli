@@ -771,7 +771,7 @@ val perform_varying_values :
   condition_binding list ->
   (string * Cabol_common.Ast.integer) list ->
   Cabol_common.Ast.loc ->
-  string ->
+  string Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.condition Cabol_common.Ast.node -> perform_varying_plan
@@ -804,7 +804,8 @@ val dynamic_loop_set_varying :
   declaration list ->
   Cabol_common.Ast.loc ->
   expression ->
-  Cabol_common.Ast.identifier -> int -> statement list * diagnostic list
+  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
+  int -> statement list * diagnostic list
 val dynamic_loop_set_varying_expr :
   privacy_env ->
   declaration list ->
@@ -958,7 +959,8 @@ val lower_dynamic_loop_compute_statement :
   Cabol_common.Ast.loc ->
   expression ->
   Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
-  Cabol_common.Ast.identifier list -> statement list * diagnostic list
+  Cabol_common.Ast.identifier Cabol_common.Ast.node list ->
+  statement list * diagnostic list
 val dynamic_loop_guarded_then :
   Cabol_common.Ast.loc -> expression -> statement list -> statement list
 val dynamic_loop_map_value_expression :
@@ -1194,7 +1196,7 @@ val dynamic_loop_unstring_target :
   privacy_env ->
   declaration list ->
   Cabol_common.Ast.loc ->
-  Cabol_common.Ast.identifier -> dynamic_loop_unstring_target
+  Cabol_common.Ast.identifier Cabol_common.Ast.node -> dynamic_loop_unstring_target
 val validate_dynamic_loop_unstring_pointer_context :
   privacy_env ->
   declaration list ->
@@ -1270,7 +1272,7 @@ val lower_dynamic_loop_inspect_tallying :
   declaration list ->
   Cabol_common.Ast.loc ->
   expression ->
-  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
   Cabol_common.Ast.identifier ->
   Cabol_common.Ast.inspect_for -> statement list * diagnostic list
 val lower_dynamic_loop_inspect_replacing :
@@ -1279,7 +1281,7 @@ val lower_dynamic_loop_inspect_replacing :
   declaration list ->
   Cabol_common.Ast.loc ->
   expression ->
-  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
   Cabol_common.Ast.inspect_replacing ->
   Cabol_common.Ast.operand ->
   Cabol_common.Ast.operand -> statement list * diagnostic list
@@ -1480,7 +1482,7 @@ val lower_dynamic_perform_varying :
   declaration list ->
   condition_binding list ->
   Cabol_common.Ast.loc ->
-  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.condition Cabol_common.Ast.node ->
@@ -1866,7 +1868,7 @@ val runtime_unstring_size_diagnostic :
 val target_width_for_unstring :
   declaration list ->
   Cabol_common.Ast.loc ->
-  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
   declaration option * int option * diagnostic list
 val runtime_unstring_pointer_range_guard :
   Cabol_common.Ast.loc -> string -> expression -> int -> statement
@@ -2171,7 +2173,7 @@ val lower_perform_varying :
   paragraph_body list ->
   Cabol_common.Ast.identifier list ->
   Cabol_common.Ast.loc ->
-  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.condition Cabol_common.Ast.node ->

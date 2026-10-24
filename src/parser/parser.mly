@@ -2485,8 +2485,8 @@ when_constr_arm:
     { { arm_tag = tag; arm_binds = binds; arm_stmts = stmts } }
 
 constr_bind:
-  | id = IDENTIFIER { id }
-  | UNDERSCORE { "_" }
+  | id = located_identifier { id }
+  | UNDERSCORE { mk_node "_" $startpos $endpos }
 
 when_constr_arm_list:
   | a = when_constr_arm rest = when_constr_arm_list
@@ -2523,7 +2523,7 @@ perform_statement:
     { mk_node (PerformStmt (PerformThru { from_para; to_para })) $startpos $endpos }
   | PERFORM para = IDENTIFIER
     { mk_node (PerformStmt (PerformParagraph para)) $startpos $endpos }
-  | PERFORM VARYING var = IDENTIFIER
+  | PERFORM VARYING var = located_identifier
     FROM from_val = operand
     BY by_val = operand
     UNTIL until_cond = condition
@@ -2534,7 +2534,7 @@ perform_statement:
                                               by = mk_node by_val $startpos(by_val) $endpos(by_val);
                                               until = until_cond;
                                               body })) $startpos $endpos }
-  | PERFORM VARYING key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
+  | PERFORM VARYING key_var = located_identifier COMMA_DELIM val_var = located_identifier
     IN map_name = IDENTIFIER
     body = nonempty_list(statement)
     END_PERFORM
@@ -2553,7 +2553,7 @@ perform_statement:
    spelling. Both forms parse to the same PerformVaryingMap AST
    and share the transform_perform_varying_map lowering. *)
 for_each_statement:
-  | FOR EACH key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
+  | FOR EACH key_var = located_identifier COMMA_DELIM val_var = located_identifier
     IN map_name = IDENTIFIER
     body = nonempty_list(statement)
     END_FOR
@@ -2575,19 +2575,22 @@ continue_statement:
   | CONTINUE { mk_node ContinueStmt $startpos $endpos }
 
 move_statement:
-  | MOVE CORRESPONDING src = IDENTIFIER TO dest = IDENTIFIER disclosure = disclosure_suffix
+  | MOVE CORRESPONDING src = located_identifier TO dest = located_identifier disclosure = disclosure_suffix
     { mk_node (MoveCorresponding (src, dest, disclosure)) $startpos $endpos }
   | MOVE src = operand TO dest = operand WITH_KW DISCLOSURE
-    { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
+    { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src),
+                                   mk_node dest $startpos(dest) $endpos(dest)))
               $startpos $endpos }
   | DISCLOSE src = operand TO dest = operand
-    { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
+    { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src),
+                                   mk_node dest $startpos(dest) $endpos(dest)))
               $startpos $endpos }
   | DISCLOSE _dest = operand FROM _src = operand
     { raise_semantic "CABOL-DISCLOSURE-DIRECTION" $startpos $endpos
         "DISCLOSE target FROM source is invalid. Use DISCLOSE source TO target or MOVE source TO target WITH DISCLOSURE." }
   | MOVE src = operand TO dest = operand
-    { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
+    { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src),
+                         mk_node dest $startpos(dest) $endpos(dest)))
               $startpos $endpos }
 
 disclosure_suffix:
@@ -2605,7 +2608,7 @@ disclosure_suffix:
 add_statement:
   | ADD src = operand TO dest = operand disclosure = disclosure_suffix
     { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
-                          dest;
+                          dest = mk_node dest $startpos(dest) $endpos(dest);
                           disclosure;
                           on_size_error = None;
                           not_on_size_error = None }) $startpos $endpos }
@@ -2614,7 +2617,7 @@ add_statement:
     END_ADD
     { let (ose, nose) = handlers in
       mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
-                          dest;
+                          dest = mk_node dest $startpos(dest) $endpos(dest);
                           disclosure;
                           on_size_error = ose;
                           not_on_size_error = nose }) $startpos $endpos }
@@ -2622,7 +2625,7 @@ add_statement:
 subtract_statement:
   | SUBTRACT src = operand FROM dest = operand disclosure = disclosure_suffix
     { mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
-                               dest;
+                               dest = mk_node dest $startpos(dest) $endpos(dest);
                                disclosure;
                                on_size_error = None;
                                not_on_size_error = None }) $startpos $endpos }
@@ -2631,7 +2634,7 @@ subtract_statement:
     END_SUBTRACT
     { let (ose, nose) = handlers in
       mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
-                               dest;
+                               dest = mk_node dest $startpos(dest) $endpos(dest);
                                disclosure;
                                on_size_error = ose;
                                not_on_size_error = nose }) $startpos $endpos }
@@ -2642,12 +2645,12 @@ compute_statement:
      stays in [dest] for back-compat with downstream sites that
      only ever cared about one target; the rest go into
      [extra_dests] and the CPS lowering MOVE-shadows them. *)
-  | COMPUTE dest = IDENTIFIER extra_dests = list(IDENTIFIER)
+  | COMPUTE dest = located_identifier extra_dests = list(located_identifier)
     EQUAL expr = arithmetic_expression
     { mk_node (ComputeStmt { dest; extra_dests; expr;
                               on_size_error = None;
                               not_on_size_error = None }) $startpos $endpos }
-  | COMPUTE dest = IDENTIFIER extra_dests = list(IDENTIFIER)
+  | COMPUTE dest = located_identifier extra_dests = list(located_identifier)
     EQUAL expr = arithmetic_expression
     handlers = size_error_handlers
     END_COMPUTE
@@ -2674,12 +2677,12 @@ not_on_size_error_clause:
     { stmts }
 
 inspect_statement:
-  | INSPECT target = IDENTIFIER
-    TALLYING counter = IDENTIFIER
+  | INSPECT target = located_identifier
+    TALLYING counter = located_identifier
     FOR what = inspect_for
     { mk_node (InspectStmt { target; tallying = counter; for_what = what })
               $startpos $endpos }
-  | INSPECT target = IDENTIFIER
+  | INSPECT target = located_identifier
     REPLACING mode = inspect_replacing_mode
     search = operand BY replacement = operand
     { mk_node (InspectReplacingStmt { target; replacing = mode;
@@ -2820,6 +2823,13 @@ signature_where_clause:
 identifier_csv:
   | ids = separated_nonempty_list(COMMA_DELIM, IDENTIFIER) { ids }
 
+(* A bare identifier carrying its own source location, for write
+   destinations and CONSTR binds: CBL-57 points at the written
+   operand, not the statement start. Statement spans built with
+   $startpos/$endpos around these rules are unchanged. *)
+located_identifier:
+  | id = IDENTIFIER { mk_node id $startpos(id) $endpos(id) }
+
 assert_statement:
   | ASSERT atype = assert_clause reason = option(because_clause)
     {
@@ -2900,14 +2910,14 @@ display_statement:
 string_statement:
   | STRING
     sources = nonempty_list(string_source)
-    INTO target = IDENTIFIER
+    INTO target = located_identifier
     pointer = option(string_pointer_clause)
     END_STRING
     { mk_node (StringStmt { sources; target; string_pointer = pointer }) $startpos $endpos }
 
 string_pointer_clause:
-  | WITH_KW POINTER pointer = IDENTIFIER { pointer }
-  | POINTER pointer = IDENTIFIER { pointer }
+  | WITH_KW POINTER pointer = located_identifier { pointer }
+  | POINTER pointer = located_identifier { pointer }
 
 string_source:
   | op = operand DELIMITED BY delimiter = operand
@@ -2920,7 +2930,7 @@ string_source:
 unstring_statement:
   | UNSTRING source = operand
     DELIMITED BY delimiters = separated_nonempty_list(OR, operand)
-    INTO targets = nonempty_list(IDENTIFIER)
+    INTO targets = nonempty_list(located_identifier)
     opts = unstring_options
     END_UNSTRING
     { let (unstring_pointer, tallying) = opts in
@@ -2937,15 +2947,15 @@ unstring_options:
 
 unstring_option:
   | pointer = string_pointer_clause { `Pointer pointer }
-  | TALLYING counter = IDENTIFIER { `Tallying counter }
-  | TALLYING IN counter = IDENTIFIER { `Tallying counter }
+  | TALLYING counter = located_identifier { `Tallying counter }
+  | TALLYING IN counter = located_identifier { `Tallying counter }
 
 set_statement:
-  | SET id = IDENTIFIER TO value = operand
+  | SET id = located_identifier TO value = operand
     { mk_node (SetStmt (SetIndex (id, value))) $startpos $endpos }
-  | SET id = IDENTIFIER TO TRUE
+  | SET id = located_identifier TO TRUE
     { mk_node (SetStmt (SetCondition (id, true))) $startpos $endpos }
-  | SET id = IDENTIFIER TO FALSE
+  | SET id = located_identifier TO FALSE
     { mk_node (SetStmt (SetCondition (id, false))) $startpos $endpos }
 
 search_statement:
@@ -2971,7 +2981,7 @@ search_statement:
       })) $startpos $endpos }
 
 search_varying:
-  | VARYING id = IDENTIFIER { id }
+  | VARYING id = located_identifier { id }
 
 search_at_end:
   | { [] } (* AT END is optional *)
@@ -2997,7 +3007,7 @@ call_using_clause:
   | USING params = nonempty_list(operand) { params }
 
 call_returning_clause:
-  | RETURNING id = IDENTIFIER { id }
+  | RETURNING id = located_identifier { id }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }

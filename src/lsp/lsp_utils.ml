@@ -167,7 +167,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         check_identifier scrutinee stmt.loc;
         List.iter (fun arm ->
           List.iter
-            (fun id -> if id <> "_" then check_identifier id stmt.loc)
+            (fun id -> if id.node <> "_" then check_identifier id.node stmt.loc)
             arm.arm_binds;
           List.iter check_statement arm.arm_stmts
         ) arms;
@@ -180,7 +180,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
             check_identifier from_para stmt.loc;
             check_identifier to_para stmt.loc
         | PerformVarying { varying; from; by; until; body } ->
-            check_identifier varying stmt.loc;
+            check_identifier varying.node stmt.loc;
             check_operand from.loc from.node;
             check_operand by.loc by.node;
             check_condition until;
@@ -189,31 +189,31 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
             check_condition until;
             List.iter check_statement body
         | PerformVaryingMap { key_var; value_var; map_name; body } ->
-            check_identifier key_var stmt.loc;
-            check_identifier value_var stmt.loc;
+            check_identifier key_var.node stmt.loc;
+            check_identifier value_var.node stmt.loc;
             check_identifier map_name stmt.loc;
             List.iter check_statement body)
     (* PerformInline and PerformParagraph removed from AST *)
     | MoveCorresponding (src, dest, _disclosure) ->
-        check_identifier src stmt.loc;
-        check_identifier dest stmt.loc
+        check_identifier src.node stmt.loc;
+        check_identifier dest.node stmt.loc
     | MoveStmt (src, dst)
     | MoveDisclosureStmt (src, dst) ->
         check_operand src.loc src.node;
-        check_operand stmt.loc dst
+        check_operand stmt.loc dst.node
     | AddStmt { source; dest; on_size_error; not_on_size_error; _ } ->
         check_operand source.loc source.node;
-        check_operand stmt.loc dest;
+        check_operand stmt.loc dest.node;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
     | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
         check_operand source.loc source.node;
-        check_operand stmt.loc dest;
+        check_operand stmt.loc dest.node;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
     | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
-        check_identifier dest stmt.loc;
-        List.iter (fun id -> check_identifier id stmt.loc) extra_dests;
+        check_identifier dest.node stmt.loc;
+        List.iter (fun id -> check_identifier id.node stmt.loc) extra_dests;
         check_arith_expr_node expr;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
@@ -267,13 +267,13 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         in
         check_assert atype
     | InspectStmt { target; tallying; for_what } ->
-        check_identifier target stmt.loc;
-        check_identifier tallying stmt.loc;
+        check_identifier target.node stmt.loc;
+        check_identifier tallying.node stmt.loc;
         (match for_what with
          | InspectIdentifier id | InspectAnyAsset id | InspectAll id ->
              check_identifier id stmt.loc)
     | InspectReplacingStmt { target; search; replacement; _ } ->
-        check_identifier target stmt.loc;
+        check_identifier target.node stmt.loc;
         check_operand stmt.loc search;
         check_operand stmt.loc replacement
     | RejectStmt _ -> ()
@@ -281,22 +281,22 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         Option.iter (check_operand stmt.loc) opt_op
     | StringStmt s ->
         List.iter (fun (op, _) -> check_operand stmt.loc op) s.sources;
-        check_identifier s.target stmt.loc
+        check_identifier s.target.node stmt.loc
     | UnstringStmt u ->
         check_operand stmt.loc u.source;
-        List.iter (fun id -> check_identifier id stmt.loc) u.targets
+        List.iter (fun id -> check_identifier id.node stmt.loc) u.targets
     | SetStmt s ->
         (match s with
          | SetIndex (id, op) ->
-             check_identifier id stmt.loc;
+             check_identifier id.node stmt.loc;
              check_operand stmt.loc op
          | SetCondition (id, _) ->
-             check_identifier id stmt.loc)
+             check_identifier id.node stmt.loc)
     | SearchStmt s ->
         (match s with
          | SearchBasic { table_name; varying; when_clauses; _ } ->
              check_identifier table_name stmt.loc;
-             Option.iter (fun v -> check_identifier v stmt.loc) varying;
+             Option.iter (fun v -> check_identifier v.node stmt.loc) varying;
              List.iter (fun (cond, _) -> check_condition cond) when_clauses
          | SearchAll { table_name; when_clause = (cond, _); _ } ->
              check_identifier table_name stmt.loc;
@@ -306,7 +306,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
          | CallIdentifier id -> check_identifier id stmt.loc
          | CallLiteral _ -> ());
         List.iter (check_operand stmt.loc) c.using_params;
-        Option.iter (fun id -> check_identifier id stmt.loc) c.returning
+        Option.iter (fun id -> check_identifier id.node stmt.loc) c.returning
     | RejectTransactionStmt _ | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> ()
   in
 

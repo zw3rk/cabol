@@ -43,7 +43,7 @@ END CONTRACT test-search.
       (match (List.nth stmts 0).node with
        | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses }) ->
            assert_equal "MY-ITEM" table_name;
-           assert_equal (Some "IDX") varying;
+           assert_equal (Some "IDX") (Option.map (fun v -> v.Cabol_common.Ast.node) varying);
            assert_equal 1 (List.length at_end);
            assert_equal 1 (List.length when_clauses)
        | _ -> assert_failure "Expected SEARCH statement")

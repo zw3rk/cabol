@@ -171,7 +171,7 @@ let rec assert_mentions id = function
 let rec perform_mentions id = function
   | PerformParagraph _ | PerformThru _ -> false
   | PerformVarying { varying; from; by; until; body } ->
-      same_ident id varying
+      same_ident id varying.node
       || operand_mentions id from.node
       || operand_mentions id by.node
       || condition_mentions id until
@@ -179,7 +179,7 @@ let rec perform_mentions id = function
   | PerformUntil { until; body } ->
       condition_mentions id until || stmts_mention id body
   | PerformVaryingMap { key_var; value_var; map_name; body } ->
-      same_ident id key_var || same_ident id value_var
+      same_ident id key_var.node || same_ident id value_var.node
       || same_ident id map_name || stmts_mention id body
 
 and stmt_mentions id stmt =
@@ -199,31 +199,31 @@ and stmt_mentions id stmt =
       same_ident id scrutinee
       || List.exists
            (fun arm ->
-             List.exists (same_ident id) arm.arm_binds
+             List.exists (fun b -> same_ident id b.node) arm.arm_binds
              || stmts_mention id arm.arm_stmts)
            arms
       || Option.fold ~none:false ~some:(stmts_mention id) when_other
   | PerformStmt perform -> perform_mentions id perform
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
-      operand_mentions id src.node || operand_mentions id dest
+      operand_mentions id src.node || operand_mentions id dest.node
   | MoveCorresponding (src, dest, _) ->
-      same_ident id src || same_ident id dest
+      same_ident id src.node || same_ident id dest.node
   | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
-      operand_mentions id source.node || operand_mentions id dest
+      operand_mentions id source.node || operand_mentions id dest.node
       || Option.fold ~none:false ~some:(stmts_mention id) on_size_error
       || Option.fold ~none:false ~some:(stmts_mention id) not_on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error;
                   not_on_size_error } ->
-      same_ident id dest || List.exists (same_ident id) extra_dests
+      same_ident id dest.node || List.exists (fun d -> same_ident id d.node) extra_dests
       || arith_mentions id expr
       || Option.fold ~none:false ~some:(stmts_mention id) on_size_error
       || Option.fold ~none:false ~some:(stmts_mention id) not_on_size_error
   | InspectStmt { target; tallying; for_what } ->
-      same_ident id target || same_ident id tallying
+      same_ident id target.node || same_ident id tallying.node
       || inspect_for_mentions id for_what
   | InspectReplacingStmt { target; search; replacement; _ } ->
-      same_ident id target || operand_mentions id search
+      same_ident id target.node || operand_mentions id search
       || operand_mentions id replacement
   | ValidateStmt v -> validate_mentions id v
   | AssertStmt a -> assert_mentions id a
@@ -238,21 +238,21 @@ and stmt_mentions id stmt =
           operand_mentions id op
           || Option.fold ~none:false ~some:(string_delimiter_mentions id) delim)
         s.sources
-      || same_ident id s.target
-      || Option.fold ~none:false ~some:(same_ident id) s.string_pointer
+      || same_ident id s.target.node
+      || Option.fold ~none:false ~some:(fun p -> same_ident id p.node) s.string_pointer
   | UnstringStmt u ->
       operand_mentions id u.source
       || List.exists (operand_mentions id) u.delimiters
-      || List.exists (same_ident id) u.targets
-      || Option.fold ~none:false ~some:(same_ident id) u.unstring_pointer
-      || Option.fold ~none:false ~some:(same_ident id) u.tallying
+      || List.exists (fun t -> same_ident id t.node) u.targets
+      || Option.fold ~none:false ~some:(fun p -> same_ident id p.node) u.unstring_pointer
+      || Option.fold ~none:false ~some:(fun t -> same_ident id t.node) u.tallying
   | SetStmt (SetIndex (name, op)) ->
-      same_ident id name || operand_mentions id op
+      same_ident id name.node || operand_mentions id op
   | SetStmt (SetCondition (name, _)) ->
-      same_ident id name
+      same_ident id name.node
   | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses }) ->
       same_ident id table_name
-      || Option.fold ~none:false ~some:(same_ident id) varying
+      || Option.fold ~none:false ~some:(fun v -> same_ident id v.node) varying
       || stmts_mention id at_end
       || List.exists
            (fun (cond, stmts) ->
@@ -267,7 +267,7 @@ and stmt_mentions id stmt =
        | CallLiteral _ -> false
        | CallIdentifier name -> same_ident id name)
       || List.exists (operand_mentions id) call.using_params
-      || Option.fold ~none:false ~some:(same_ident id) call.returning
+      || Option.fold ~none:false ~some:(fun r -> same_ident id r.node) call.returning
 
 and stmts_mention id stmts =
   List.exists (stmt_mentions id) stmts
@@ -300,34 +300,34 @@ let stmt_immediate_mentions id stmt =
   | EvaluateMatchingStmt { scrutinee; arms; _ } ->
       same_ident id scrutinee
       || List.exists
-           (fun arm -> List.exists (same_ident id) arm.arm_binds)
+           (fun arm -> List.exists (fun b -> same_ident id b.node) arm.arm_binds)
            arms
   | PerformStmt (PerformVarying { varying; from; by; until; _ }) ->
-      same_ident id varying
+      same_ident id varying.node
       || operand_mentions id from.node
       || operand_mentions id by.node
       || condition_immediate_mentions id until
   | PerformStmt (PerformUntil { until; _ }) ->
       condition_immediate_mentions id until
   | PerformStmt (PerformVaryingMap { key_var; value_var; map_name; _ }) ->
-      same_ident id key_var || same_ident id value_var
+      same_ident id key_var.node || same_ident id value_var.node
       || same_ident id map_name
   | PerformStmt (PerformParagraph _ | PerformThru _) -> false
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
-      operand_mentions id src.node || operand_mentions id dest
+      operand_mentions id src.node || operand_mentions id dest.node
   | MoveCorresponding (src, dest, _) ->
-      same_ident id src || same_ident id dest
+      same_ident id src.node || same_ident id dest.node
   | AddStmt { source; dest; _ }
   | SubtractStmt { source; dest; _ } ->
-      operand_mentions id source.node || operand_mentions id dest
+      operand_mentions id source.node || operand_mentions id dest.node
   | ComputeStmt { dest; extra_dests; expr; _ } ->
-      same_ident id dest || List.exists (same_ident id) extra_dests
+      same_ident id dest.node || List.exists (fun d -> same_ident id d.node) extra_dests
       || arith_mentions id expr
   | InspectStmt { target; tallying; for_what } ->
-      same_ident id target || same_ident id tallying
+      same_ident id target.node || same_ident id tallying.node
       || inspect_for_mentions id for_what
   | InspectReplacingStmt { target; search; replacement; _ } ->
-      same_ident id target || operand_mentions id search
+      same_ident id target.node || operand_mentions id search
       || operand_mentions id replacement
   | ValidateStmt v -> validate_mentions id v
   | AssertStmt a -> assert_mentions id a
@@ -339,20 +339,20 @@ let stmt_immediate_mentions id stmt =
           operand_mentions id op
           || Option.fold ~none:false ~some:(string_delimiter_mentions id) delim)
         s.sources
-      || same_ident id s.target
-      || Option.fold ~none:false ~some:(same_ident id) s.string_pointer
+      || same_ident id s.target.node
+      || Option.fold ~none:false ~some:(fun p -> same_ident id p.node) s.string_pointer
   | UnstringStmt u ->
       operand_mentions id u.source
       || List.exists (operand_mentions id) u.delimiters
-      || List.exists (same_ident id) u.targets
-      || Option.fold ~none:false ~some:(same_ident id) u.unstring_pointer
-      || Option.fold ~none:false ~some:(same_ident id) u.tallying
+      || List.exists (fun t -> same_ident id t.node) u.targets
+      || Option.fold ~none:false ~some:(fun p -> same_ident id p.node) u.unstring_pointer
+      || Option.fold ~none:false ~some:(fun t -> same_ident id t.node) u.tallying
   | SetStmt (SetIndex (name, op)) ->
-      same_ident id name || operand_mentions id op
-  | SetStmt (SetCondition (name, _)) -> same_ident id name
+      same_ident id name.node || operand_mentions id op
+  | SetStmt (SetCondition (name, _)) -> same_ident id name.node
   | SearchStmt (SearchBasic { table_name; varying; when_clauses; _ }) ->
       same_ident id table_name
-      || Option.fold ~none:false ~some:(same_ident id) varying
+      || Option.fold ~none:false ~some:(fun v -> same_ident id v.node) varying
       || List.exists
            (fun (cond, _) -> condition_immediate_mentions id cond)
            when_clauses
@@ -364,7 +364,7 @@ let stmt_immediate_mentions id stmt =
        | CallLiteral _ -> false
        | CallIdentifier name -> same_ident id name)
       || List.exists (operand_mentions id) call.using_params
-      || Option.fold ~none:false ~some:(same_ident id) call.returning
+      || Option.fold ~none:false ~some:(fun r -> same_ident id r.node) call.returning
   | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
   | ExitPerformStmt | ContinueStmt ->
       false
@@ -958,11 +958,11 @@ and stmt_bare_mentions id stmt =
       || Option.fold ~none:false ~some:(stmts_bare_mention id) when_other
   | PerformStmt perform -> perform_bare_mentions id perform
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
-      operand_bare_mentions id src.node || operand_bare_mentions id dest
+      operand_bare_mentions id src.node || operand_bare_mentions id dest.node
   | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       operand_bare_mentions id source.node
-      || operand_bare_mentions id dest
+      || operand_bare_mentions id dest.node
       || Option.fold ~none:false ~some:(stmts_bare_mention id) on_size_error
       || Option.fold ~none:false ~some:(stmts_bare_mention id) not_on_size_error
   | ComputeStmt { expr; on_size_error; not_on_size_error; _ } ->
@@ -1280,7 +1280,7 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
   | CallStmt call,
     IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
       (match call.returning, reject_stmt.node with
-       | Some result, RejectStmt reason
+       | Some { node = result; _ }, RejectStmt reason
             when not (stmts_mention result rest_after) ->
            let mk_guard check_term =
              let rest_term = rest_thunk ctx in
@@ -1577,7 +1577,7 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
        | _ -> None)
   | MoveStmt
       ( { node = OpFunctionCall (function_name, function_args); _ },
-        OpIdentifier result ),
+        { node = OpIdentifier result; _ } ),
     IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
       (match reject_stmt.node with
        | RejectStmt reason when not (stmts_mention result rest_after) ->
@@ -1617,8 +1617,8 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
         on_size_error = None; not_on_size_error = None },
     IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
       (match reject_stmt.node with
-       | RejectStmt reason when not (stmts_mention dest rest_after) ->
-           (match condition_with_computed_expr dest expr condition with
+       | RejectStmt reason when not (stmts_mention dest.node rest_after) ->
+           (match condition_with_computed_expr dest.node expr condition with
             | Some fused_condition ->
                 let check =
                   Utils.with_stmt_loc producer_stmt.loc (fun () ->
@@ -1646,8 +1646,8 @@ let try_output_script_count_one_value_guard_fusion ctx
       with
       | ( Some "count-tx-outputs-at-script",
           Some "sum-output-value-at-script",
-          Some count_result,
-          Some sum_result,
+          Some { node = count_result; _ },
+          Some { node = sum_result; _ },
           [count_hash_op],
           [sum_hash_op; policy_op; name_op],
           Some (count_condition, count_reason),
@@ -1732,8 +1732,8 @@ let try_input_script_two_count_one_guard_fusion ctx
       with
       | ( Some "count-tx-inputs-at-script",
           Some "count-tx-inputs-at-script",
-          Some first_result,
-          Some second_result,
+          Some { node = first_result; _ },
+          Some { node = second_result; _ },
           [first_hash_op],
           [second_hash_op],
           Some (first_condition, first_reason),
@@ -1819,10 +1819,10 @@ let try_input_script_two_count_output_value_guard_fusion ctx
           Some "count-tx-inputs-at-script",
           Some "count-tx-outputs-at-script",
           Some "sum-input-value-at-script",
-          Some first_result,
-          Some second_result,
-          Some output_result,
-          Some value_result,
+          Some { node = first_result; _ },
+          Some { node = second_result; _ },
+          Some { node = output_result; _ },
+          Some { node = value_result; _ },
           [first_hash_op],
           [second_hash_op],
           [output_hash_op],
@@ -2137,7 +2137,7 @@ and transform_stmt_body ctx stmt =
                 id)
       in
       (* Handle different destination types *)
-      (match dest with
+      (match dest.node with
        | OpIdentifier id ->
            bind_src id
        | OpArrayAccess (arr, indices) ->
@@ -2168,10 +2168,10 @@ and transform_stmt_body ctx stmt =
       Error.raise (UnsupportedPattern
         "MOVE CORRESPONDING ... WITH DISCLOSURE is only supported by MIDNIGHT-ZKIR-V1")
   | MoveCorresponding (src_record, dest_record, false) ->
-      transform_move_corresponding ctx src_record dest_record
+      transform_move_corresponding ctx src_record.node dest_record.node
   | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let add_body =
-        match dest with
+        match dest.node with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: ADD into a REDEFINES field splices the sum into
                the base field's digits. *)
@@ -2219,7 +2219,7 @@ and transform_stmt_body ctx stmt =
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
   | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let sub_body =
-        match dest with
+        match dest.node with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: SUBTRACT from a REDEFINES field splices the
                difference into the base field's digits. *)
@@ -2300,7 +2300,7 @@ and transform_stmt_body ctx stmt =
       in
       let chain =
         List.fold_right
-          (fun extra acc -> TLet (extra, TVar dest, acc))
+          (fun extra acc -> TLet (extra.node, TVar dest.node, acc))
           extra_dests
           (mk_value VUnit)
       in
@@ -2309,9 +2309,9 @@ and transform_stmt_body ctx stmt =
            base field's digits. Multi-target COMPUTE keeps the legacy
            shadow chain — the extras read [dest] directly, which the
            splice path does not bind. *)
-        match extra_dests, Transform_expr.redefines_splice_write ctx dest expr_term with
+        match extra_dests, Transform_expr.redefines_splice_write ctx dest.node expr_term with
         | [], Some splice -> splice
-        | _ -> TLet (dest, expr_term, chain)
+        | _ -> TLet (dest.node, expr_term, chain)
       in
       wrap_size_error_handlers ctx compute_body not_on_size_error on_size_error
   | ValidateStmt vtype -> Transform_validate.transform_validate ctx vtype
@@ -2332,7 +2332,8 @@ and transform_stmt_body ctx stmt =
   | InspectStmt { target; tallying; for_what } ->
       Transform_validate.transform_inspect ctx target tallying for_what
   | InspectReplacingStmt { target; replacing; search; replacement } ->
-      Transform_validate.transform_inspect_replacing ctx target replacing search replacement
+      Transform_validate.transform_inspect_replacing ctx target replacing
+        search replacement
   | GobackStmt ret -> (
       match ret with
       | Some op -> THalt (Transform_expr.transform_operand ctx op)
@@ -2401,7 +2402,7 @@ and transform_string_stmt ctx s =
         ) (Transform_expr.transform_operand ctx first_op) rest
   in
   let result_term = concat_sources s.sources in
-  TLet (s.target, result_term, mk_value VUnit)
+  TLet (s.target.node, result_term, mk_value VUnit)
 
 (** Transform UNSTRING statement.
 
@@ -2529,18 +2530,19 @@ and transform_unstring_stmt ctx u =
               let pos0 = fresh_var "pos0" in
               TLet (find_fn, find_defn,
                 TLet (pos0, mk_value (VInt 0),
-                  gen_splits pos0 u.targets))))))
+                  gen_splits pos0
+                    (List.map (fun t -> t.node) u.targets)))))))
 
 (** Transform SET statement *)
 and transform_set_stmt ctx = function
   | SetIndex (id, value) ->
       let value_term = Transform_expr.transform_operand ctx value in
-      TLet (id, value_term, mk_value VUnit)
+      TLet (id.node, value_term, mk_value VUnit)
   | SetCondition (id, bool_val) ->
       let rec find_condition = function
         | [] -> None
         | (var_name, conditions) :: rest ->
-            match List.assoc_opt id conditions with
+            match List.assoc_opt id.node conditions with
             | Some true_val -> Some (var_name, true_val)
             | None -> find_condition rest
       in
@@ -2560,7 +2562,7 @@ and transform_set_stmt ctx = function
           TLet (var_name, value_term, mk_value VUnit)
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
-          TLet (id, bool_term, mk_value VUnit)
+          TLet (id.node, bool_term, mk_value VUnit)
 
 (** Transform SEARCH statement *)
 and transform_search_stmt ctx = function
@@ -2584,7 +2586,7 @@ and transform_search_stmt ctx = function
     combinator accumulator plumbing. *)
 and transform_search_unrolled ctx table_name varying when_clauses at_end =
   let index_var = match varying with
-    | Some v -> v
+    | Some v -> v.node
     | None -> table_name ^ "_IDX"
   in
   let occurs_count = find_occurs_count ctx table_name in
@@ -2650,7 +2652,7 @@ and primop_call ~arity primop kname ctx call =
     | None ->
         Error.raise (InvalidCallUsage
           (kname ^ " requires a RETURNING variable"))
-    | Some result ->
+    | Some { node = result; _ } ->
         let arg_terms =
           List.map (Transform_expr.transform_operand ctx) call.using_params
         in
@@ -2717,7 +2719,7 @@ and ternary_primop primop kname = primop_call ~arity:3 primop kname
     parallel FUNCTION surface in [transform_expr.ml] can share it. *)
 and value_of_output_asset ctx call =
   match call.using_params, call.returning with
-  | [n_op; policy_op; name_op], Some result ->
+  | [n_op; policy_op; name_op], Some { node = result; _ } ->
       let n = match n_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -2750,7 +2752,7 @@ and value_of_output_asset ctx call =
     [value-of-output-asset] over [txInfo.inputs[N].resolved.value]. *)
 and value_of_input_asset ctx call =
   match call.using_params, call.returning with
-  | [n_op; policy_op; name_op], Some result ->
+  | [n_op; policy_op; name_op], Some { node = result; _ } ->
       let n =
         match n_op with
         | Cabol_common.Ast.OpInteger n -> n
@@ -2786,7 +2788,7 @@ and value_of_input_asset ctx call =
     verify the exact mint amount before authorising. *)
 and value_of_mint_asset ctx call =
   match call.using_params, call.returning with
-  | [policy_op; name_op], Some result ->
+  | [policy_op; name_op], Some { node = result; _ } ->
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
       TLet (result,
@@ -2805,7 +2807,7 @@ and value_of_mint_asset ctx call =
     enforce Finite bounds at the wallet layer). *)
 and tx_valid_from ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result, Transform_v3_helpers.valid_from_lookup ctx,
         mk_value VUnit)
   | _ ->
@@ -2815,7 +2817,7 @@ and tx_valid_from ctx call =
 
 and tx_valid_to ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result, Transform_v3_helpers.valid_to_lookup ctx,
         mk_value VUnit)
   | _ ->
@@ -2872,7 +2874,7 @@ and validate_time_at_or_after ctx call =
     that publish on-chain values gated by NFT ownership. *)
 and value_spent_of_asset ctx call =
   match call.using_params, call.returning with
-  | [policy_op; name_op], Some result ->
+  | [policy_op; name_op], Some { node = result; _ } ->
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
       TLet (result,
@@ -2893,7 +2895,7 @@ and value_spent_of_asset ctx call =
     owner. *)
 and value_paid_to_pubkey ctx call =
   match call.using_params, call.returning with
-  | [pkh_op; policy_op; name_op], Some result ->
+  | [pkh_op; policy_op; name_op], Some { node = result; _ } ->
       let pkh_data_term    = Transform_expr.lift_operand_to_data ctx pkh_op in
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
@@ -2914,7 +2916,7 @@ and value_paid_to_pubkey ctx call =
     calculations / multi-input acceptance gates. *)
 and count_tx_inputs_at_script ctx call =
   match call.using_params, call.returning with
-  | [hash_op], Some result ->
+  | [hash_op], Some { node = result; _ } ->
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
       TLet (result,
         Transform_v3_helpers.count_inputs_at_script_lookup ctx ~hash_data_term,
@@ -2937,7 +2939,7 @@ and count_tx_inputs_at_script ctx call =
     and [read-reference-input-datum-field-*] (the read half). *)
 and count_tx_reference_inputs ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result,
         Transform_v3_helpers.count_reference_inputs_lookup ctx,
         mk_value VUnit)
@@ -2955,7 +2957,7 @@ and count_tx_reference_inputs ctx call =
     field 1. *)
 and count_tx_reference_inputs_at_script ctx call =
   match call.using_params, call.returning with
-  | [hash_op], Some result ->
+  | [hash_op], Some { node = result; _ } ->
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
       TLet (result,
         Transform_v3_helpers.count_reference_inputs_at_script_lookup ctx
@@ -2977,7 +2979,7 @@ and count_tx_reference_inputs_at_script ctx call =
     PROP-STATE from a coupled proposal spending input. *)
 and read_input_datum_field_int ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -2999,7 +3001,7 @@ and read_input_datum_field_int ctx call =
     same shape as the int variant but unwraps via PUnBData. *)
 and read_input_datum_field_bytes ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3023,7 +3025,7 @@ and read_input_datum_field_bytes ctx call =
     downstream Data-consuming CALLs do not re-wrap it. *)
 and read_input_datum_field_data ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3050,7 +3052,7 @@ and read_input_datum_field_data ctx call =
     PFstPair (PUnConstrData data). *)
 and data_constr_tag ctx call =
   match call.using_params, call.returning with
-  | [data_op], Some result ->
+  | [data_op], Some { node = result; _ } ->
       let data_term = Transform_expr.lift_operand_to_data ctx data_op in
       let pair_var = fresh_var "dct_pair" in
       let tag_var  = fresh_var "dct_tag"  in
@@ -3066,7 +3068,7 @@ and data_constr_tag ctx call =
     raw unwrapped value via [unwrap_op] (PUnIData / PUnBData). *)
 and data_constr_field_walker ~unwrap_op ~kind_label ctx call =
   match call.using_params, call.returning with
-  | [data_op; idx_op], Some result ->
+  | [data_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3126,7 +3128,7 @@ and data_constr_field_bytes ctx call =
     re-lift in [Transform_expr.lift_operand_to_data]. *)
 and data_constr_field_data ctx call =
   match call.using_params, call.returning with
-  | [data_op; idx_op], Some result ->
+  | [data_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3164,7 +3166,7 @@ and data_constr_field_data ctx call =
     Data and return 1 for equality, 0 otherwise. *)
 and data_equals ctx call =
   match call.using_params, call.returning with
-  | [left_op; right_op], Some result ->
+  | [left_op; right_op], Some { node = result; _ } ->
       let left_term = Transform_expr.lift_operand_to_data ctx left_op in
       let right_term = Transform_expr.lift_operand_to_data ctx right_op in
       let k = fresh_cont "deq" in
@@ -3215,7 +3217,7 @@ and resolve_map_decl ctx op =
     reading; use map-contains-key for the checked probe). *)
 and map_value_of_key ctx call =
   match call.using_params, call.returning with
-  | [map_op; key_op], Some result ->
+  | [map_op; key_op], Some { node = result; _ } ->
       let map_decl = resolve_map_decl ctx map_op in
       let map_term = Transform_expr.lift_operand_to_data ctx map_op in
       let key_term = Transform_expr.lift_operand_to_data ctx key_op in
@@ -3250,7 +3252,7 @@ and map_value_of_key ctx call =
     failure). *)
 and map_contains_key ctx call =
   match call.using_params, call.returning with
-  | [map_op; key_op], Some result ->
+  | [map_op; key_op], Some { node = result; _ } ->
       let map_term = Transform_expr.lift_operand_to_data ctx map_op in
       let key_term = Transform_expr.lift_operand_to_data ctx key_op in
       let entries = fresh_var "mck_entries" in
@@ -3273,7 +3275,7 @@ and map_contains_key ctx call =
     (fail-closed). *)
 and map_entry_count ctx call =
   match call.using_params, call.returning with
-  | [map_op], Some result ->
+  | [map_op], Some { node = result; _ } ->
       let map_term = Transform_expr.lift_operand_to_data ctx map_op in
       let entries = fresh_var "mec_entries" in
       bind_primop PUnMapData [map_term] entries
@@ -3289,7 +3291,7 @@ and map_entry_count ctx call =
     integers. *)
 and data_as_integer ctx call =
   match call.using_params, call.returning with
-  | [data_op], Some result ->
+  | [data_op], Some { node = result; _ } ->
       let data_term = Transform_expr.lift_operand_to_data ctx data_op in
       bind_primop PUnIData [data_term] result (mk_value VUnit)
   | _ ->
@@ -3301,7 +3303,7 @@ and data_as_integer ctx call =
     non-bytestring operand fails the transaction (fail-closed). *)
 and data_as_bytestring ctx call =
   match call.using_params, call.returning with
-  | [data_op], Some result ->
+  | [data_op], Some { node = result; _ } ->
       let data_term = Transform_expr.lift_operand_to_data ctx data_op in
       bind_primop PUnBData [data_term] result (mk_value VUnit)
   | _ ->
@@ -3343,7 +3345,7 @@ and count_signatures_in ctx call =
         (fun present_ref -> TVar present_ref))
   in
   match call.using_params, call.returning with
-  | params, Some result when params <> [] ->
+  | params, Some { node = result; _ } when params <> [] ->
       let pairs =
         pairs_of_params params
         |> List.map (fun (present_op, signer_op) ->
@@ -3369,7 +3371,7 @@ and count_signatures_in ctx call =
     an output index. *)
 and count_tx_outputs_at_script ctx call =
   match call.using_params, call.returning with
-  | [hash_op], Some result ->
+  | [hash_op], Some { node = result; _ } ->
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
       TLet (result,
         Transform_v3_helpers.count_outputs_at_script_lookup ctx ~hash_data_term,
@@ -3415,7 +3417,7 @@ and ic_require_own_identity_purpose form_name ctx =
     Data-typed: subsequent uses as CALL arguments are not re-wrapped. *)
 and own_script_credential ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       ic_require_own_identity_purpose "own-script-credential" ctx;
       Utils.mark_data_bound result;
       Transform_v3_helpers.own_script_credential_lookup ctx result
@@ -3432,7 +3434,7 @@ and own_script_credential ctx call =
     yields the currency symbol. *)
 and own_script_hash ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       ic_require_own_identity_purpose "own-script-hash" ctx;
       Transform_v3_helpers.own_script_hash_bytes_lookup ctx result
         (mk_value VUnit)
@@ -3450,7 +3452,7 @@ and own_script_hash ctx call =
     [own-script-credential]. *)
 and script_credential_equals ctx call =
   match call.using_params, call.returning with
-  | [declared_op; context_op], Some result ->
+  | [declared_op; context_op], Some { node = result; _ } ->
       let declared_term =
         Transform_expr.lift_operand_to_data ctx declared_op in
       let context_term =
@@ -3470,7 +3472,7 @@ and script_credential_equals ctx call =
     ScriptCredential.  No SELECT SCRIPT-HASH literal is involved. *)
 and count_tx_outputs_at_own_script ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       ic_require_own_identity_purpose
         "count-tx-outputs-at-own-script" ctx;
       TLet (result,
@@ -3490,7 +3492,7 @@ and count_tx_outputs_at_own_script ctx call =
     running validator's own script credential. *)
 and value_paid_to_own_script ctx call =
   match call.using_params, call.returning with
-  | [policy_op; name_op], Some result ->
+  | [policy_op; name_op], Some { node = result; _ } ->
       ic_require_own_identity_purpose "value-paid-to-own-script" ctx;
       let policy_data_term =
         Transform_expr.lift_operand_to_data ctx policy_op in
@@ -3541,7 +3543,7 @@ and xr_require_rewarding form_name ctx =
     without re-wrapping. *)
 and reward_credential ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       xr_require_rewarding "reward-credential" ctx;
       Utils.mark_data_bound result;
       Transform_v3_helpers.reward_credential_lookup result
@@ -3556,7 +3558,7 @@ and reward_credential ctx call =
     0 entries = no reward claimed by this transaction). *)
 and count_tx_withdrawals ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result, Transform_v3_helpers.count_withdrawals_lookup ctx,
         mk_value VUnit)
   | _ ->
@@ -3575,7 +3577,7 @@ and count_tx_withdrawals ctx call =
     (CBL-32). *)
 and count_tx_inputs ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result,
         Transform_v3_helpers.txinfo_list_count_lookup ctx
           ~prefix:"r4cl_cti_"
@@ -3592,7 +3594,7 @@ and count_tx_inputs ctx call =
     named missing probe). *)
 and count_tx_outputs ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result,
         Transform_v3_helpers.txinfo_list_count_lookup ctx
           ~prefix:"r4cl_cto_"
@@ -3609,7 +3611,7 @@ and count_tx_outputs ctx call =
     REWARDING, or a datum-declared credential elsewhere). *)
 and count_tx_withdrawals_at_credential ctx call =
   match call.using_params, call.returning with
-  | [cred_op], Some result ->
+  | [cred_op], Some { node = result; _ } ->
       let cred_data_term =
         Transform_expr.lift_operand_to_data ctx cred_op in
       TLet (result,
@@ -3626,7 +3628,7 @@ and count_tx_withdrawals_at_credential ctx call =
     probe; missing map = 0). *)
 and sum_withdrawal_lovelace ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result, Transform_v3_helpers.sum_withdrawal_lovelace_lookup ctx,
         mk_value VUnit)
   | _ ->
@@ -3641,7 +3643,7 @@ and sum_withdrawal_lovelace ctx call =
     zero, per the CBL-31/CBL-32 presence-before-amount convention). *)
 and withdrawal_lovelace_at_credential ctx call =
   match call.using_params, call.returning with
-  | [cred_op], Some result ->
+  | [cred_op], Some { node = result; _ } ->
       let cred_data_term =
         Transform_expr.lift_operand_to_data ctx cred_op in
       TLet (result,
@@ -3660,7 +3662,7 @@ and withdrawal_lovelace_at_credential ctx call =
     comes from datum data rather than a bare payment key hash. *)
 and count_tx_outputs_at_address_lovelace_at_least ctx call =
   match call.using_params, call.returning with
-  | [address_op; minimum_op], Some result ->
+  | [address_op; minimum_op], Some { node = result; _ } ->
       let address_data_term =
         Transform_expr.lift_operand_to_data ctx address_op
       in
@@ -3696,7 +3698,7 @@ and count_tx_outputs_at_address_lovelace_at_least ctx call =
     Address equals [address] and whose lovelace quantity is >= [min]. *)
 and count_tx_inputs_at_address_lovelace_at_least ctx call =
   match call.using_params, call.returning with
-  | [address_op; minimum_op], Some result ->
+  | [address_op; minimum_op], Some { node = result; _ } ->
       let address_data_term =
         Transform_expr.lift_operand_to_data ctx address_op
       in
@@ -3732,7 +3734,7 @@ and count_tx_inputs_at_address_lovelace_at_least ctx call =
     equals [address]. *)
 and sum_output_value_at_address ctx call =
   match call.using_params, call.returning with
-  | [address_op; policy_op; name_op], Some result ->
+  | [address_op; policy_op; name_op], Some { node = result; _ } ->
       let address_data_term =
         Transform_expr.lift_operand_to_data ctx address_op
       in
@@ -3771,7 +3773,7 @@ and sum_output_value_at_address ctx call =
     Address equals [address]. *)
 and sum_input_value_at_address ctx call =
   match call.using_params, call.returning with
-  | [address_op; policy_op; name_op], Some result ->
+  | [address_op; policy_op; name_op], Some { node = result; _ } ->
       let address_data_term =
         Transform_expr.lift_operand_to_data ctx address_op
       in
@@ -3795,7 +3797,7 @@ and sum_input_value_at_address ctx call =
     tx, independent of output-index conventions. *)
 and sum_output_value_at_script ctx call =
   match call.using_params, call.returning with
-  | [hash_op; policy_op; name_op], Some result ->
+  | [hash_op; policy_op; name_op], Some { node = result; _ } ->
       let hash_data_term   = Transform_expr.lift_operand_to_data ctx hash_op in
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
@@ -3834,7 +3836,7 @@ and sum_output_value_at_script ctx call =
     declared new state without hardcoding an output index. *)
 and read_output_datum_field_int ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3858,7 +3860,7 @@ and read_output_datum_field_int ctx call =
     state without consuming the oracle UTxO. *)
 and read_reference_input_datum_field_int ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3880,7 +3882,7 @@ and read_reference_input_datum_field_int ctx call =
     — same as the int variant but unwraps via PUnBData. *)
 and read_reference_input_datum_field_bytes ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3904,7 +3906,7 @@ and read_reference_input_datum_field_bytes ctx call =
     downstream Data-consuming CALLs do not re-wrap it. *)
 and read_reference_input_datum_field_data ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3927,7 +3929,7 @@ and read_reference_input_datum_field_data ctx call =
     same as the int variant but unwraps via PUnBData. *)
 and read_output_datum_field_bytes ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3951,7 +3953,7 @@ and read_output_datum_field_bytes ctx call =
     downstream Data-consuming CALLs do not re-wrap it. *)
 and read_output_datum_field_data ctx call =
   match call.using_params, call.returning with
-  | [hash_op; idx_op], Some result ->
+  | [hash_op; idx_op], Some { node = result; _ } ->
       let field_idx = match idx_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -3979,7 +3981,7 @@ and read_output_datum_field_data ctx call =
     individual orders at the CABOL level. *)
 and sum_input_value_at_script ctx call =
   match call.using_params, call.returning with
-  | [hash_op; policy_op; name_op], Some result ->
+  | [hash_op; policy_op; name_op], Some { node = result; _ } ->
       let hash_data_term   = Transform_expr.lift_operand_to_data ctx hash_op in
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
@@ -4013,7 +4015,7 @@ and sum_input_value_at_script ctx call =
 (** [get-current-time] pulls the LINKAGE field CURRENT-TIME / SCR-CURRENT-TIME. *)
 and get_current_time ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       let time_term =
         match Utils.FieldResolver.find_field_in_linkage
           ctx.linkage_fields ctx.linkage_param_names
@@ -4036,7 +4038,7 @@ and get_current_time ctx call =
     a trivial lambda for the UPLC builtin. *)
 and choose_data_call ctx call =
   match call.using_params, call.returning with
-  | [ data_op; b_constr; b_map; b_list; b_int; b_bs; b_str ], Some result ->
+  | [ data_op; b_constr; b_map; b_list; b_int; b_bs; b_str ], Some { node = result; _ } ->
       let data_term = Transform_expr.lift_operand_to_data ctx data_op in
       let branch_terms =
         List.map (Transform_expr.transform_operand ctx)
@@ -4066,7 +4068,7 @@ and choose_data_call ctx call =
     supplies the leading unit itself and returns [x] evaluated eagerly. *)
 and choose_unit_call ctx call =
   match call.using_params, call.returning with
-  | [ x_op ], Some result ->
+  | [ x_op ], Some { node = result; _ } ->
       let x_term = Transform_expr.transform_operand ctx x_op in
       let k = fresh_cont "choose_unit_cont" in
       let r = fresh_var "choose_unit_result" in
@@ -4089,7 +4091,7 @@ and choose_unit_call ctx call =
     compiler supplies the unit argument. *)
 and mk_nil_pair_data_call _ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       let k = fresh_cont "mk_nil_pair_cont" in
       let r = fresh_var "mk_nil_pair_result" in
       TLetCont (k, [ r ],
@@ -4130,7 +4132,7 @@ and vc_runtime_int_operand ctx op label =
     sums. *)
 and sum_output_value_of_asset ctx call =
   match call.using_params, call.returning with
-  | [policy_op; name_op], Some result ->
+  | [policy_op; name_op], Some { node = result; _ } ->
       let lookup =
         if is_empty_literal_operand policy_op
            && is_empty_literal_operand name_op then
@@ -4157,7 +4159,7 @@ and sum_output_value_of_asset ctx call =
     Empty policy/name literals read the reference side's lovelace. *)
 and sum_reference_input_value_of_asset ctx call =
   match call.using_params, call.returning with
-  | [policy_op; name_op], Some result ->
+  | [policy_op; name_op], Some { node = result; _ } ->
       let lookup =
         if is_empty_literal_operand policy_op
            && is_empty_literal_operand name_op then
@@ -4182,7 +4184,7 @@ and sum_reference_input_value_of_asset ctx call =
     resolved value's lovelace quantity. *)
 and sum_input_lovelace ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result, Transform_v3_helpers.sum_input_lovelace_lookup ctx,
         mk_value VUnit)
   | _ ->
@@ -4194,7 +4196,7 @@ and sum_input_lovelace ctx call =
     value's lovelace quantity. *)
 and sum_output_lovelace ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result, Transform_v3_helpers.sum_output_lovelace_lookup ctx,
         mk_value VUnit)
   | _ ->
@@ -4208,7 +4210,7 @@ and sum_output_lovelace ctx call =
     quantity > 0. *)
 and count_tx_outputs_at_script_with_asset ctx call =
   match call.using_params, call.returning with
-  | [hash_op; policy_op; name_op], Some result ->
+  | [hash_op; policy_op; name_op], Some { node = result; _ } ->
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
       let policy_data_term =
         Transform_expr.lift_operand_to_data ctx policy_op
@@ -4230,7 +4232,7 @@ and count_tx_outputs_at_script_with_asset ctx call =
     carries [(policy, name)] with a quantity > 0. *)
 and count_tx_inputs_at_script_with_asset ctx call =
   match call.using_params, call.returning with
-  | [hash_op; policy_op; name_op], Some result ->
+  | [hash_op; policy_op; name_op], Some { node = result; _ } ->
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
       let policy_data_term =
         Transform_expr.lift_operand_to_data ctx policy_op
@@ -4254,7 +4256,7 @@ and count_tx_inputs_at_script_with_asset ctx call =
     bounds when present. *)
 and count_output_assets ctx call =
   match call.using_params, call.returning with
-  | [n_op], Some result ->
+  | [n_op], Some { node = result; _ } ->
       let n = match n_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -4272,7 +4274,7 @@ and count_output_assets ctx call =
     [txInfo.inputs[N].resolved.value]. *)
 and count_input_assets ctx call =
   match call.using_params, call.returning with
-  | [n_op], Some result ->
+  | [n_op], Some { node = result; _ } ->
       let n = match n_op with
         | Cabol_common.Ast.OpInteger n -> n
         | _ ->
@@ -4290,7 +4292,7 @@ and count_input_assets ctx call =
     [txInfo.mint]. *)
 and count_mint_assets ctx call =
   match call.using_params, call.returning with
-  | [], Some result ->
+  | [], Some { node = result; _ } ->
       TLet (result, Transform_v3_helpers.count_mint_assets_lookup ctx,
         mk_value VUnit)
   | _ ->
@@ -4304,7 +4306,7 @@ and count_mint_assets ctx call =
     probe never substitutes a guess for the ledger. *)
 and count_mint_assets_under_policy ctx call =
   match call.using_params, call.returning with
-  | [ policy_op ], Some result ->
+  | [ policy_op ], Some { node = result; _ } ->
       let policy_data_term =
         Transform_expr.lift_operand_to_data ctx policy_op
       in
@@ -4326,7 +4328,7 @@ and count_mint_assets_under_policy ctx call =
     key, i.e. the element's lovelace. *)
 and value_of_nth_input_asset ctx call =
   match call.using_params, call.returning with
-  | [index_op; policy_op; name_op], Some result ->
+  | [index_op; policy_op; name_op], Some { node = result; _ } ->
       let index_term = vc_runtime_int_operand ctx index_op "vni_idx" in
       let policy_data_term =
         Transform_expr.lift_operand_to_data ctx policy_op
@@ -4347,7 +4349,7 @@ and value_of_nth_input_asset ctx call =
     runtime-indexed mirror. *)
 and value_of_nth_output_asset ctx call =
   match call.using_params, call.returning with
-  | [index_op; policy_op; name_op], Some result ->
+  | [index_op; policy_op; name_op], Some { node = result; _ } ->
       let index_term = vc_runtime_int_operand ctx index_op "vno_idx" in
       let policy_data_term =
         Transform_expr.lift_operand_to_data ctx policy_op
@@ -4564,7 +4566,7 @@ and transform_call_stmt ctx call =
            match Datum_schema.resolve name with
            | Some r -> (
                match call.using_params, call.returning with
-               | [], Some result -> (
+               | [], Some { node = result; _ } -> (
                    match Datum_schema.primary_tag r with
                    | Some tag ->
                        TLet (result, mk_value (VInt tag), mk_value VUnit)
@@ -4981,7 +4983,7 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
       bind_primop PEq
         [TVar tag_var; mk_value (VInt arm.arm_tag)] cmp_result
         (TIf (TVar cmp_result,
-              build_arm_body arm.arm_binds arm.arm_stmts,
+              build_arm_body (List.map (fun b -> b.node) arm.arm_binds) arm.arm_stmts,
               rest))
     ) arms other_body
   in
@@ -6556,8 +6558,8 @@ let output_count_value_fusion_hash_operand ctx count_stmt count_if_stmt sum_stmt
       with
       | ( Some "count-tx-outputs-at-script",
           Some "sum-output-value-at-script",
-          Some count_result,
-          Some sum_result,
+          Some { node = count_result; _ },
+          Some { node = sum_result; _ },
           [count_hash_op],
           [sum_hash_op; policy_op; name_op],
           Some (count_condition, _),
@@ -6592,7 +6594,7 @@ let selected_script_credential_use_counts ctx selected_names procedure =
         let counts =
           selected_script_hash_uses_in_operand selected_names src.node counts
         in
-        selected_script_hash_uses_in_operand selected_names dest counts
+        selected_script_hash_uses_in_operand selected_names dest.node counts
     | ComputeStmt { expr; _ } ->
         selected_script_hash_uses_in_arithmetic selected_names expr.node counts
     | IfStmt { then_stmts; else_stmts; _ } ->
@@ -6630,7 +6632,7 @@ let selected_script_credential_use_counts ctx selected_names procedure =
         let counts =
           selected_script_hash_uses_in_operand selected_names source.node counts
         in
-        selected_script_hash_uses_in_operand selected_names dest counts
+        selected_script_hash_uses_in_operand selected_names dest.node counts
     | InspectReplacingStmt { search; replacement; _ } ->
         let counts =
           selected_script_hash_uses_in_operand selected_names search counts
@@ -6841,12 +6843,12 @@ let rec lovelace_lookup_count_in_stmt ctx stmt =
           0 call.using_params
   | MoveStmt (source, dest) | MoveDisclosureStmt (source, dest) ->
       lovelace_lookup_count_in_operand ctx source.node
-      + lovelace_lookup_count_in_operand ctx dest
+      + lovelace_lookup_count_in_operand ctx dest.node
   | MoveCorresponding _ -> 0
   | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       lovelace_lookup_count_in_operand ctx source.node
-      + lovelace_lookup_count_in_operand ctx dest
+      + lovelace_lookup_count_in_operand ctx dest.node
       + Option.fold ~none:0 ~some:(lovelace_lookup_count_in_stmts ctx)
           on_size_error
       + Option.fold
@@ -7031,13 +7033,13 @@ let refuse_script_param_writes ctx proc_div =
       let loc = stmt.loc in
       match stmt.node with
       | MoveStmt (_, dest) | MoveDisclosureStmt (_, dest) ->
-          dest_is_param loc dest
-      | MoveCorresponding (_src, dst, _) -> if is_param dst then refuse loc dst
+          dest_is_param loc dest.node
+      | MoveCorresponding (_src, dst, _) -> if is_param dst.node then refuse loc dst.node
       | AddStmt { dest; _ } | SubtractStmt { dest; _ } ->
-          dest_is_param loc dest
+          dest_is_param loc dest.node
       | ComputeStmt { dest; extra_dests; _ } ->
-          if is_param dest then refuse loc dest;
-          List.iter (fun d -> if is_param d then refuse loc d) extra_dests
+          if is_param dest.node then refuse loc dest.node;
+          List.iter (fun d -> if is_param d.node then refuse loc d.node) extra_dests
       | IfStmt { then_stmts; else_stmts; _ } ->
           List.iter walk then_stmts;
           Option.iter (List.iter walk) else_stmts
@@ -7048,22 +7050,22 @@ let refuse_script_param_writes ctx proc_div =
           List.iter (fun arm -> List.iter walk arm.arm_stmts) arms;
           Option.iter (List.iter walk) when_other
       | PerformStmt (PerformVarying { varying; body; _ }) ->
-          if is_param varying then refuse loc varying;
+          if is_param varying.node then refuse loc varying.node;
           List.iter walk body
       | PerformStmt (PerformUntil { body; _ }) -> List.iter walk body
       | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
-          if is_param key_var then refuse loc key_var;
-          if is_param value_var then refuse loc value_var;
+          if is_param key_var.node then refuse loc key_var.node;
+          if is_param value_var.node then refuse loc value_var.node;
           List.iter walk body
       | PerformStmt _ -> ()
-      | StringStmt { target; _ } -> if is_param target then refuse loc target
+      | StringStmt { target; _ } -> if is_param target.node then refuse loc target.node
       | UnstringStmt { targets; tallying; _ } ->
-          List.iter (fun t -> if is_param t then refuse loc t) targets;
-          Option.iter (fun t -> if is_param t then refuse loc t) tallying
+          List.iter (fun t -> if is_param t.node then refuse loc t.node) targets;
+          Option.iter (fun t -> if is_param t.node then refuse loc t.node) tallying
       | SetStmt (SetIndex (id, _)) | SetStmt (SetCondition (id, _)) ->
-          if is_param id then refuse loc id
+          if is_param id.node then refuse loc id.node
       | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
-          Option.iter (fun v -> if is_param v then refuse loc v) varying;
+          Option.iter (fun v -> if is_param v.node then refuse loc v.node) varying;
           List.iter walk at_end;
           List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses
       | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
@@ -7073,17 +7075,17 @@ let refuse_script_param_writes ctx proc_div =
           (* INSPECT … TALLYING writes the counter (the inspected item
              is read): transform_inspect rebinds it (TLet tally_var).
              Fix round, R4-P1 review finding 2. *)
-          if is_param tallying then refuse loc tallying
+          if is_param tallying.node then refuse loc tallying.node
       | InspectReplacingStmt { target; _ } ->
           (* INSPECT … REPLACING rebinds the target through the
              fix-combinator result (TLet target_var,
              transform_validate.ml). Fix round, R4-P1 review finding 2. *)
-          if is_param target then refuse loc target
+          if is_param target.node then refuse loc target.node
       | CallStmt { returning; _ } ->
           (* CALL … RETURNING rebinds the receiving identifier
              (TLet result, transform_call). Fix round, R4-P1 review
              finding 2. *)
-          Option.iter (fun r -> if is_param r then refuse loc r) returning
+          Option.iter (fun r -> if is_param r.node then refuse loc r.node) returning
       | ValidateStmt _
       | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
       | GobackStmt _ | DisplayStmt _ | ContinueStmt

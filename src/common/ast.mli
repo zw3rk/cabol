@@ -240,37 +240,37 @@ type statement =
         binds for the matching fields, and a body. Sugar over the
         [data-constr-tag] + [data-constr-field-*] CALL family. *)
   | PerformStmt of perform_stmt
-  | MoveStmt of operand node * operand
-  | MoveDisclosureStmt of operand node * operand
-  | MoveCorresponding of identifier * identifier * bool
+  | MoveStmt of operand node * operand node
+  | MoveDisclosureStmt of operand node * operand node
+  | MoveCorresponding of identifier node * identifier node * bool
   | AddStmt of {
       source : operand node;
-      dest : operand;
+      dest : operand node;
       disclosure : bool;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
   | SubtractStmt of {
       source : operand node;
-      dest : operand;
+      dest : operand node;
       disclosure : bool;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
   | ComputeStmt of {
-      dest : identifier;
-      extra_dests : identifier list;
+      dest : identifier node;
+      extra_dests : identifier node list;
       expr : arithmetic_expr node;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
   | InspectStmt of {
-      target : identifier;
-      tallying : identifier;
+      target : identifier node;
+      tallying : identifier node;
       for_what : inspect_for;
     }
   | InspectReplacingStmt of {
-      target : identifier;
+      target : identifier node;
       replacing : inspect_replacing;
       search : operand;
       replacement : operand;
@@ -296,7 +296,7 @@ type statement =
 
 and when_constr_arm = {
   arm_tag : integer;
-  arm_binds : identifier list;
+  arm_binds : identifier node list;
   arm_stmts : statement node list;
 }
 (** One [WHEN CONSTR N (bind, ...) stmts] arm of an
@@ -314,8 +314,8 @@ and inspect_replacing =
 
 and string_stmt = {
   sources : (operand * string_delimiter option) list;
-  target : identifier;
-  string_pointer : identifier option;
+  target : identifier node;
+  string_pointer : identifier node option;
 }
 
 and string_delimiter =
@@ -325,19 +325,19 @@ and string_delimiter =
 and unstring_stmt = {
   source : operand;
   delimiters : operand list;
-  targets : identifier list;
-  unstring_pointer : identifier option;
-  tallying : identifier option;
+  targets : identifier node list;
+  unstring_pointer : identifier node option;
+  tallying : identifier node option;
 }
 
 and set_stmt =
-  | SetIndex of identifier * operand (* SET index TO value *)
-  | SetCondition of identifier * bool (* SET condition-name TO TRUE/FALSE *)
+  | SetIndex of identifier node * operand (* SET index TO value *)
+  | SetCondition of identifier node * bool (* SET condition-name TO TRUE/FALSE *)
 
 and search_stmt =
   | SearchBasic of {
       table_name : identifier;
-      varying : identifier option; (* Optional VARYING clause *)
+      varying : identifier node option; (* Optional VARYING clause *)
       at_end : statement node list;    (* AT END statements *)
       when_clauses : (condition node * statement node list) list; (* WHEN condition statements *)
     }
@@ -350,7 +350,7 @@ and search_stmt =
 and call_stmt = {
   call_target : call_target;
   using_params : operand list;
-  returning : identifier option;
+  returning : identifier node option;
 }
 
 and call_target =
@@ -405,7 +405,7 @@ and perform_stmt =
   | PerformParagraph of identifier
   | PerformThru of { from_para : identifier; to_para : identifier }
   | PerformVarying of {
-      varying : identifier;
+      varying : identifier node;
       from : operand node;
       by : operand node;
       until : condition node;
@@ -416,8 +416,8 @@ and perform_stmt =
       body : statement node list;
     }
   | PerformVaryingMap of {
-      key_var : identifier;
-      value_var : identifier;
+      key_var : identifier node;
+      value_var : identifier node;
       map_name : identifier;
       body : statement node list;
     }

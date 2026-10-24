@@ -152,7 +152,7 @@ let rec validate_statement collector stmt =
   | MoveStmt (_src, dest)
   | MoveDisclosureStmt (_src, dest) ->
       (* Check that we're not moving to a literal *)
-      (match dest with
+      (match dest.node with
        | OpLiteral _ ->
            ErrorCollector.add_error collector stmt.loc "STMT001"
              "Cannot MOVE to a literal value"
@@ -914,7 +914,7 @@ let collect_linkage_writes (data : data_division) proc_div =
   in
   let check_optional_names loc kind = function
     | None -> ()
-    | Some name -> check_name loc kind name
+    | Some name -> check_name loc kind name.node
   in
   (* Subordinates of a group item, searching working storage first
      then linkage records (same order as [transform_move_corresponding]). *)
@@ -956,33 +956,33 @@ let collect_linkage_writes (data : data_division) proc_div =
     let loc = stmt.loc in
     match stmt.node with
     | MoveStmt (_, dest) | MoveDisclosureStmt (_, dest) ->
-        check_operand loc "MOVE" dest
+        check_operand loc "MOVE" dest.node
     | MoveCorresponding (src_record, dest_record, _) ->
-        check_corresponding loc src_record dest_record
+        check_corresponding loc src_record.node dest_record.node
     | AddStmt { dest; on_size_error; not_on_size_error; _ } ->
-        check_operand loc "ADD" dest;
+        check_operand loc "ADD" dest.node;
         walk_optional on_size_error;
         walk_optional not_on_size_error
     | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
-        check_operand loc "SUBTRACT" dest;
+        check_operand loc "SUBTRACT" dest.node;
         walk_optional on_size_error;
         walk_optional not_on_size_error
     | ComputeStmt { dest; extra_dests; on_size_error; not_on_size_error; _ } ->
-        check_names loc "COMPUTE" (dest :: extra_dests);
+        check_names loc "COMPUTE" (dest.node :: List.map (fun d -> d.node) extra_dests);
         walk_optional on_size_error;
         walk_optional not_on_size_error
-    | InspectStmt { tallying; _ } -> check_name loc "INSPECT TALLYING" tallying
+    | InspectStmt { tallying; _ } -> check_name loc "INSPECT TALLYING" tallying.node
     | InspectReplacingStmt { target; _ } ->
-        check_name loc "INSPECT REPLACING" target
+        check_name loc "INSPECT REPLACING" target.node
     | StringStmt { target; string_pointer; _ } ->
-        check_name loc "STRING" target;
+        check_name loc "STRING" target.node;
         check_optional_names loc "STRING POINTER" string_pointer
     | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
-        check_names loc "UNSTRING" targets;
+        check_names loc "UNSTRING" (List.map (fun t -> t.node) targets);
         check_optional_names loc "UNSTRING POINTER" unstring_pointer;
         check_optional_names loc "UNSTRING TALLYING" tallying
-    | SetStmt (SetIndex (id, _)) -> check_name loc "SET" id
-    | SetStmt (SetCondition (id, _)) -> check_name loc "SET" id
+    | SetStmt (SetIndex (id, _)) -> check_name loc "SET" id.node
+    | SetStmt (SetCondition (id, _)) -> check_name loc "SET" id.node
     | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
         check_optional_names loc "SEARCH VARYING" varying;
         List.iter walk at_end;
@@ -991,12 +991,12 @@ let collect_linkage_writes (data : data_division) proc_div =
         List.iter walk at_end;
         List.iter walk stmts
     | PerformStmt (PerformVarying { varying; body; _ }) ->
-        check_name loc "PERFORM VARYING" varying;
+        check_name loc "PERFORM VARYING" varying.node;
         List.iter walk body
     | PerformStmt (PerformUntil { body; _ }) -> List.iter walk body
     | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
-        check_name loc "PERFORM VARYING MAP KEY" key_var;
-        check_name loc "PERFORM VARYING MAP VALUE" value_var;
+        check_name loc "PERFORM VARYING MAP KEY" key_var.node;
+        check_name loc "PERFORM VARYING MAP VALUE" value_var.node;
         List.iter walk body
     | PerformStmt (PerformParagraph _ | PerformThru _) -> ()
     | CallStmt { returning; _ } ->

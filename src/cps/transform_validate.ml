@@ -1387,7 +1387,7 @@ let transform_assert ctx atype =
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
-  let tally_var = lookup_var ctx tallying in
+  let tally_var = lookup_var ctx tallying.node in
   match for_what with
   | InspectIdentifier id ->
       (* Count occurrences of [id] inside [target] using a recursive list
@@ -1454,7 +1454,7 @@ let transform_inspect ctx target tallying for_what =
               reachable by non-OCCURS path). If the intent was to count \
               list iterations of an OCCURS group, that CABOL extension \
               isn't yet implemented — see lode/GAPS.md."
-             target id id))
+             target.node id id))
       else
       let item_var = lookup_var ctx id in
       let project_input_ref = List.mem id ctx.select_utxo_names in
@@ -1546,7 +1546,7 @@ let count_body =
               TApp (mk_value (VBuiltin "lambda"), [
                 TVar acc_param;
                 TLet (count_fn, TVar self_v, count_body)])])])]),
-        with_iter_list ctx target (fun list_var ->
+        with_iter_list ctx target.node (fun list_var ->
           TLet (tally_var,
             TApp (TApp (TVar count_fn, [TVar list_var]),
               [mk_value (VInt 0)]),
@@ -1722,7 +1722,7 @@ let count_body =
               reachable by non-OCCURS path). If the intent was to count \
               list iterations of an OCCURS group, that CABOL extension \
               isn't yet implemented — see lode/GAPS.md."
-             target id id))
+             target.node id id))
       else
       let item_var = lookup_var ctx id in
       let id_is_already_data =
@@ -1774,7 +1774,7 @@ let count_body =
               TApp (mk_value (VBuiltin "lambda"), [mk_var lst_param;
                 TApp (mk_value (VBuiltin "lambda"), [mk_var acc_param;
                   count_body needle_term])])])]),
-          with_iter_list ctx target (fun list_var ->
+          with_iter_list ctx target.node (fun list_var ->
             TLet (tally_var,
               TApp (TApp (TVar count_fn, [TVar list_var]),
                 [mk_value (VInt 0)]),
@@ -1799,7 +1799,7 @@ let count_body =
 let transform_inspect_replacing ctx target replacing search_op replacement_op =
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
-  let target_var = lookup_var ctx target in
+  let target_var = lookup_var ctx target.node in
   let search_term =
     Transform_expr.transform_operand ctx search_op
   in

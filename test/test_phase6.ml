@@ -43,12 +43,12 @@ END CONTRACT test-set.
       
       (* Check first statement is SET *)
       (match (List.nth stmts 0).node with
-       | SetStmt (SetIndex ("MY-VAR", _)) -> ()
+       | SetStmt (SetIndex ({ node = "MY-VAR"; _ }, _)) -> ()
        | _ -> assert_failure "Expected SET MY-VAR statement");
       
       (* Check second statement is SET condition *)
       (match (List.nth stmts 1).node with
-       | SetStmt (SetCondition ("IS-OK", true)) -> ()
+       | SetStmt (SetCondition ({ node = "IS-OK"; _ }, true)) -> ()
        | _ -> assert_failure "Expected SET IS-OK TO TRUE statement")
       
   | Error err ->

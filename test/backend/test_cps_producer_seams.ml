@@ -95,7 +95,7 @@ let loop_controls source =
   List.iter (fun pretty ->
     let ast, text, mappings = compile ~pretty "scalar-loop.cabol" source in
     let moves = List.filter_map (fun (s : A.statement A.node) -> match s.node with
-      | A.MoveStmt ({node=A.OpInteger 0; _}, A.OpIdentifier name) -> Some (name, s.loc)
+      | A.MoveStmt ({node=A.OpInteger 0; _}, {node=A.OpIdentifier name; _}) -> Some (name, s.loc)
       | _ -> None) (loop_statements (statements ast)) in
     assert_equal 2 (List.length moves);
     (* The actual generated parameter order binds call argument identity. *)
@@ -392,7 +392,7 @@ let test_dynamic_index_authored_use _ =
   List.iter (fun pretty ->
     let ast,text,mappings = compile ~pretty filename (read filename) in
     let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
-      | A.MoveStmt (_,A.OpArrayAccess (_, [A.OpIdentifier _])) -> Some s.loc
+      | A.MoveStmt (_, { node = A.OpArrayAccess (_, [A.OpIdentifier _]); _ }) -> Some s.loc
       | _ -> None) (statements ast) |> Option.get in
     let operand = Str.regexp "(builtin subtractInteger)[ \n]+\\((con integer 2)\\)[ \n]+(con integer 1)" in
     (* The fixture has a read and a write conversion. The generated write
@@ -439,8 +439,8 @@ let test_equivalent_array_updates _ =
     List.iter (fun pretty ->
       let ast,text,mappings = compile ~pretty "array-operation.cabol" source in
       let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
-        | A.AddStmt {dest=A.OpArrayAccess _; _}
-        | A.SubtractStmt {dest=A.OpArrayAccess _; _} -> Some s.loc
+        | A.AddStmt {dest={ node = A.OpArrayAccess _; _ }; _}
+        | A.SubtractStmt {dest={ node = A.OpArrayAccess _; _ }; _} -> Some s.loc
         | _ -> None) (statements ast) |> Option.get in
       let conversion = Str.regexp "(builtin subtractInteger)[ \n]+\\((con integer 2)\\)[ \n]+(con integer 1)" in
       let rec conversions start acc =
