@@ -1449,3 +1449,17 @@ paragraph/reject-reason assertions — pins behaviour around it, not the
 AST itself.) Pre-existing; out of the batch charter. Fix direction:
 add an expected-AST (or contract-id/paragraph/shape) oracle over a
 small fixture in an OUnit suite.
+
+## Test flakes under host load (2026-10-24)
+
+### DEBT-FLAKE-1 — `pluc-contained:7:root-before-descendant` depends on a 50 ms wall limit (not fixed)
+
+`test/backend/test_pluc_contained.ml` `test_root_exit_before_descendant`
+runs the `pipe-root` helper with `~wall_seconds:0.05` and asserts that
+the timed-out result's stdout holds the descendant pid. Under host load
+the limit can expire before the helper writes the pid, and the case
+fails with "pipe-holding descendant pid was not captured". Seen once in
+gate r25 (staging merge 10b516049, which changes no spawn code); 5/5
+direct reruns pass. Fix direction: let the helper signal readiness (pid
+written) before the root exits, or raise the wall limit and assert the
+timeout separately.
