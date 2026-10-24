@@ -34,8 +34,7 @@ END CONTRACT test-call.
       (match (List.nth stmts 0).node with
        | CallStmt { call_target = CallLiteral "sha256"; using_params; returning } ->
            assert_equal 1 (List.length using_params);
-           assert_equal (Some "HASH-RESULT")
-             (Option.map (fun (r : Cabol_common.Ast.identifier Cabol_common.Ast.node) -> r.node) returning)
+           assert_equal (Some "HASH-RESULT") returning
        | _ -> assert_failure "Expected CALL statement")
       
   | Error err ->
@@ -172,8 +171,7 @@ END CONTRACT test-call-vc-probes.
              match stmt.node with
              | CallStmt { call_target = CallLiteral name;
                           using_params; returning } ->
-                 Some (name, List.length using_params,
-                 Option.map (fun r -> r.Cabol_common.Ast.node) returning)
+                 Some (name, List.length using_params, returning)
              | _ -> None)
           stmts
       in
@@ -241,8 +239,7 @@ END CONTRACT test-call-ic-identity.
              match stmt.node with
              | CallStmt { call_target = CallLiteral name;
                           using_params; returning } ->
-                 Some (name, List.length using_params,
-                 Option.map (fun r -> r.Cabol_common.Ast.node) returning)
+                 Some (name, List.length using_params, returning)
              | _ -> None)
           stmts
       in
@@ -293,8 +290,7 @@ END CONTRACT test-call-tc-fence.
       let calls = List.filter_map
           (fun s -> match s.node with
              | CallStmt { call_target = CallLiteral name; using_params; returning } ->
-                 Some (name, List.length using_params,
-                 Option.map (fun r -> r.Cabol_common.Ast.node) returning)
+                 Some (name, List.length using_params, returning)
              | _ -> None)
           stmts
       in
@@ -620,8 +616,7 @@ END CONTRACT test-call-xr-rewarding.
              match s.node with
              | CallStmt { call_target = CallLiteral name;
                           using_params; returning } ->
-                 Some (name, List.length using_params,
-                 Option.map (fun r -> r.Cabol_common.Ast.node) returning)
+                 Some (name, List.length using_params, returning)
              | _ -> None)
           stmts
       in

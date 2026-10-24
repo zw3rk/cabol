@@ -180,11 +180,7 @@ let function_writes_in_body ctx body =
     (* LINKAGE writes are invisible to reads (both forms resolve
        LINKAGE reads through field chains over the immutable
        context), so threading them as accumulators would only
-       mistype post-loop reads: exclude them here. Kept after CBL-57
-       (2026-10-24): validated programs can no longer write LINKAGE,
-       but transform-direct unit tests still feed such programs
-       (e.g. the linkage-accumulator CPS pins), so this stays their
-       defined behaviour. *)
+       mistype post-loop reads: exclude them here. *)
     let linkage = linkage_declared_names ctx in
     let is_linkage w =
       List.exists (fun u -> Transform_expr.same_ident u w) linkage
@@ -376,13 +372,13 @@ let collect_body_mutations ?(condition_values = []) stmts =
   let rec collect acc (stmt : statement node) =
     match stmt.node with
     | AddStmt { dest; _ } ->
-        (match dest_var dest.node with Some v -> v :: acc | None -> acc)
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
     | SubtractStmt { dest; _ } ->
-        (match dest_var dest.node with Some v -> v :: acc | None -> acc)
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
     | ComputeStmt { dest; extra_dests; _ } ->
-        dest.node :: List.map (fun d -> d.node) extra_dests @ acc
+        dest :: extra_dests @ acc
     | MoveStmt (_, dest) ->
-        (match dest_var dest.node with Some v -> v :: acc | None -> acc)
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
     | IfStmt { then_stmts; else_stmts; _ } ->
         let acc = List.fold_left collect acc then_stmts in
         (match else_stmts with
@@ -412,13 +408,13 @@ let collect_body_mutations ?(condition_values = []) stmts =
         (match when_other with
          | Some stmts -> List.fold_left collect acc stmts
          | None -> acc)
-    | SetStmt (SetIndex (id, _)) -> id.node :: acc
+    | SetStmt (SetIndex (id, _)) -> id :: acc
     | SetStmt (SetCondition (id, _)) ->
-        parent_of_condition condition_values id.node :: acc
-    | StringStmt { target; _ } -> target.node :: acc
-    | UnstringStmt { targets; _ } -> List.map (fun t -> t.node) targets @ acc
-    | InspectStmt { tallying; _ } -> tallying.node :: acc
-    | InspectReplacingStmt { target; _ } -> target.node :: acc
+        parent_of_condition condition_values id :: acc
+    | StringStmt { target; _ } -> target :: acc
+    | UnstringStmt { targets; _ } -> targets @ acc
+    | InspectStmt { tallying; _ } -> tallying :: acc
+    | InspectReplacingStmt { target; _ } -> target :: acc
     | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
         let acc = List.fold_left collect acc at_end in
         List.fold_left
@@ -431,12 +427,12 @@ let collect_body_mutations ?(condition_values = []) stmts =
         (* DEF-B-07: a CALL's RETURNING variable is rebound inside the
            loop body; without threading it, post-loop reads (and UNTIL
            conditions) saw the stale pre-loop binding. *)
-        (match returning with Some r -> r.node :: acc | None -> acc)
+        (match returning with Some r -> r :: acc | None -> acc)
     | MoveCorresponding (_src_record, dest_record, _) ->
         (* DEF-B-07: MOVE CORRESPONDING writes every same-named
            subordinate of [dest_record]; the record name itself is the
            destination the loop must thread. *)
-        dest_record.node :: acc
+        dest_record :: acc
     | _ -> acc
   in
   List.sort_uniq String.compare (List.fold_left collect [] stmts)
@@ -496,7 +492,7 @@ let make_accumulator_init ctx acc =
   let is_local = List.mem_assoc acc ctx.local_overrides in
   let is_linkage =
     not is_local
-    && Cabol_common.Field_resolver.find_field_hierarchical
+    && Field_resolver.find_field_hierarchical
          ctx.linkage_records ctx.linkage_param_names acc <> None
   in
   if not is_linkage then raw
@@ -575,7 +571,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   (* DEF-B-09: fix-combinator self-applications used the literal binder
      "self", capturable by an exact-case user variable of that name. *)
   let self_v = fresh_var "self" in
-  let counter_var = lookup_var ctx varying.node in
+  let counter_var = lookup_var ctx varying in
   let from_term = Transform_expr.transform_operand ctx from.node in
   let by_term = Transform_expr.transform_operand ctx by.node in
 
@@ -797,7 +793,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
           (Printf.sprintf
             "PERFORM VARYING %s, %s IN %s — %s must be declared \
              MAP-OF KEY TO VALUE"
-            key_var.node value_var.node map_name map_name))
+            key_var value_var map_name map_name))
   in
   (* Resolve the map identifier to its raw Data term BEFORE we
      install the local_overrides for key_var/value_var, otherwise
@@ -818,12 +814,12 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     List.filter
       (fun v ->
          let u = String.uppercase_ascii v in
-         u <> String.uppercase_ascii key_var.node
-         && u <> String.uppercase_ascii value_var.node)
+         u <> String.uppercase_ascii key_var
+         && u <> String.uppercase_ascii value_var)
       mutated in
   let inner_overrides =
-    (key_var.node, key_var.node)
-    :: (value_var.node, value_var.node)
+    (key_var, key_var)
+    :: (value_var, value_var)
     :: List.map (fun acc -> (acc, acc)) accumulators
     @ ctx.local_overrides
   in
@@ -831,10 +827,10 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      types them as DATA, so a downstream CALL "data-constr-tag"
      etc. on them skips the PIData re-lift. *)
   (match map_decl.key_type with
-   | MapData -> Utils.mark_data_bound key_var.node
+   | MapData -> Utils.mark_data_bound key_var
    | _ -> ());
   (match map_decl.value_type with
-   | MapData -> Utils.mark_data_bound value_var.node
+   | MapData -> Utils.mark_data_bound value_var
    | _ -> ());
 
   let body_ctx = {
@@ -864,13 +860,13 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   in
   let bind_key raw_k body =
     match unwrap_op_for map_decl.key_type with
-    | None -> TLet (key_var.node, TVar raw_k, body)
-    | Some op -> bind_primop op [TVar raw_k] key_var.node body
+    | None -> TLet (key_var, TVar raw_k, body)
+    | Some op -> bind_primop op [TVar raw_k] key_var body
   in
   let bind_val raw_v body =
     match unwrap_op_for map_decl.value_type with
-    | None -> TLet (value_var.node, TVar raw_v, body)
-    | Some op -> bind_primop op [TVar raw_v] value_var.node body
+    | None -> TLet (value_var, TVar raw_v, body)
+    | Some op -> bind_primop op [TVar raw_v] value_var body
   in
 
   (* DEF-B-09: freshen the fix-combinator self binder. *)
@@ -1581,7 +1577,7 @@ let mentioned_identifiers statements =
     | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
         let acc =
           List.fold_left
-            (fun a arm -> stmts (List.map (fun b -> b.node) arm.arm_binds @ a) arm.arm_stmts)
+            (fun a arm -> stmts (arm.arm_binds @ a) arm.arm_stmts)
             (scrutinee :: acc) arms
         in
         (match when_other with Some ss -> stmts acc ss | None -> acc)
@@ -1589,37 +1585,37 @@ let mentioned_identifiers statements =
     | PerformStmt (PerformThru _) -> acc
     | PerformStmt (PerformVarying { varying; from; by; until; body }) ->
         stmts
-          (cond (one_op (one_op (varying.node :: acc) from.node) by.node) until.node)
+          (cond (one_op (one_op (varying :: acc) from.node) by.node) until.node)
           body
     | PerformStmt (PerformUntil { until; body }) ->
         stmts (cond acc until.node) body
     | PerformStmt
         (PerformVaryingMap { key_var; value_var; map_name; body }) ->
-        stmts (map_name :: key_var.node :: value_var.node :: acc) body
-    | MoveStmt (s, d) -> one_op (one_op acc s.node) d.node
-    | MoveDisclosureStmt (s, d) -> one_op (one_op acc s.node) d.node
-    | MoveCorresponding (src, dst, _) -> src.node :: dst.node :: acc
+        stmts (map_name :: key_var :: value_var :: acc) body
+    | MoveStmt (s, d) -> one_op (one_op acc s.node) d
+    | MoveDisclosureStmt (s, d) -> one_op (one_op acc s.node) d
+    | MoveCorresponding (src, dst, _) -> src :: dst :: acc
     | AddStmt { source; dest; on_size_error; not_on_size_error; _ } ->
         opt_stmts
-          (opt_stmts (one_op (one_op acc source.node) dest.node) on_size_error)
+          (opt_stmts (one_op (one_op acc source.node) dest) on_size_error)
           not_on_size_error
     | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
         opt_stmts
-          (opt_stmts (one_op (one_op acc source.node) dest.node) on_size_error)
+          (opt_stmts (one_op (one_op acc source.node) dest) on_size_error)
           not_on_size_error
     | ComputeStmt { dest; extra_dests; expr; on_size_error;
                     not_on_size_error; _ } ->
         opt_stmts
           (opt_stmts
-             (arith (dest.node :: List.map (fun d -> d.node) extra_dests @ acc) expr.node)
+             (arith (dest :: extra_dests @ acc) expr.node)
              on_size_error)
           not_on_size_error
     | InspectStmt { target; tallying; for_what } ->
         (match for_what with
         | InspectIdentifier id | InspectAnyAsset id | InspectAll id ->
-            id :: target.node :: tallying.node :: acc)
+            id :: target :: tallying :: acc)
     | InspectReplacingStmt { target; replacing = _; search; replacement } ->
-        one_op (one_op (target.node :: acc) search) replacement
+        one_op (one_op (target :: acc) search) replacement
     | ValidateStmt v -> validate acc v
     | AssertStmt a -> assrt acc a
     | RejectStmt _ -> acc
@@ -1636,21 +1632,21 @@ let mentioned_identifiers statements =
               | _ -> one_op a o)
             acc s.sources
         in
-        let acc = s.target.node :: acc in
-        (match s.string_pointer with Some p -> p.node :: acc | None -> acc)
+        let acc = s.target :: acc in
+        (match s.string_pointer with Some p -> p :: acc | None -> acc)
     | UnstringStmt u ->
         let acc = one_op acc u.source in
         let acc = operands acc u.delimiters in
-        let acc = List.map (fun t -> t.node) u.targets @ acc in
+        let acc = u.targets @ acc in
         let acc =
-          match u.unstring_pointer with Some p -> p.node :: acc | None -> acc
+          match u.unstring_pointer with Some p -> p :: acc | None -> acc
         in
-        (match u.tallying with Some t -> t.node :: acc | None -> acc)
-    | SetStmt (SetIndex (id, o)) -> one_op (id.node :: acc) o
-    | SetStmt (SetCondition (id, _)) -> id.node :: acc
+        (match u.tallying with Some t -> t :: acc | None -> acc)
+    | SetStmt (SetIndex (id, o)) -> one_op (id :: acc) o
+    | SetStmt (SetCondition (id, _)) -> id :: acc
     | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses }) ->
         let acc =
-          match varying with Some v -> v.node :: acc | None -> acc
+          match varying with Some v -> v :: acc | None -> acc
         in
         List.fold_left
           (fun a (c, ss) -> stmts (cond a c.node) ss)
@@ -1666,7 +1662,7 @@ let mentioned_identifiers statements =
           | CallIdentifier id -> id :: acc
         in
         let acc = operands acc c.using_params in
-        (match c.returning with Some id -> id.node :: acc | None -> acc)
+        (match c.returning with Some id -> id :: acc | None -> acc)
     | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> acc
   and stmts acc = function
     | [] -> acc
@@ -2360,7 +2356,7 @@ let build_call ~ctx ?site spec rest =
   in
   let linkage_chain p =
     match
-      Cabol_common.Field_resolver.find_field_hierarchical ctx.linkage_records
+      Field_resolver.find_field_hierarchical ctx.linkage_records
         ctx.linkage_param_names p
     with
     | Some result -> Transform_expr.field_access_from_result ctx result

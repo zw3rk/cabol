@@ -119,21 +119,21 @@ let collect_operand_uses (prog : Ast.program) =
     match stmt.node with
     | Ast.MoveStmt (src, dst) ->
       on_node src;
-      on_operand stmt.loc dst.node
+      on_operand stmt.loc dst
     | Ast.MoveCorresponding (src, dst, _disclosure) ->
-      push src.node stmt.loc; push dst.node stmt.loc
+      push src stmt.loc; push dst stmt.loc
     | Ast.AddStmt s ->
       on_node s.source;
-      on_operand stmt.loc s.dest.node;
+      on_operand stmt.loc s.dest;
       Option.iter (List.iter on_stmt) s.on_size_error;
       Option.iter (List.iter on_stmt) s.not_on_size_error
     | Ast.SubtractStmt s ->
       on_node s.source;
-      on_operand stmt.loc s.dest.node;
+      on_operand stmt.loc s.dest;
       Option.iter (List.iter on_stmt) s.on_size_error;
       Option.iter (List.iter on_stmt) s.not_on_size_error
     | Ast.ComputeStmt s ->
-      push s.dest.node stmt.loc;
+      push s.dest stmt.loc;
       on_arith s.expr;
       Option.iter (List.iter on_stmt) s.on_size_error;
       Option.iter (List.iter on_stmt) s.not_on_size_error
@@ -158,7 +158,7 @@ let collect_operand_uses (prog : Ast.program) =
     | Ast.PerformStmt p ->
       (match p with
        | Ast.PerformVarying v ->
-         push v.varying.node stmt.loc;
+         push v.varying stmt.loc;
          on_operand stmt.loc v.from.node;
          on_operand stmt.loc v.by.node;
          on_cond v.until;
@@ -168,14 +168,14 @@ let collect_operand_uses (prog : Ast.program) =
          List.iter on_stmt u.body
        | _ -> ())
     | Ast.InspectStmt s ->
-      push s.target.node stmt.loc;
-      push s.tallying.node stmt.loc;
+      push s.target stmt.loc;
+      push s.tallying stmt.loc;
       (match s.for_what with
        | Ast.InspectIdentifier id -> push id stmt.loc
        | Ast.InspectAnyAsset id -> push id stmt.loc
        | Ast.InspectAll id -> push id stmt.loc)
     | Ast.InspectReplacingStmt s ->
-      push s.target.node stmt.loc;
+      push s.target stmt.loc;
       on_operand stmt.loc s.search;
       on_operand stmt.loc s.replacement
     | Ast.SearchStmt _ ->
@@ -184,9 +184,7 @@ let collect_operand_uses (prog : Ast.program) =
       ()
     | Ast.CallStmt c ->
       List.iter (on_operand stmt.loc) c.using_params;
-      Option.iter
-        (fun (id : Ast.identifier Ast.node) -> push id.node stmt.loc)
-        c.returning
+      Option.iter (fun id -> push id stmt.loc) c.returning
     | Ast.GobackStmt (Some op) -> on_operand stmt.loc op
     | _ -> ()
   in

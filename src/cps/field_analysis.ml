@@ -31,12 +31,16 @@ let empty_field_info =
     var_encodings = [];
   }
 
-(** Get numeric level from level type.
-
-    Single definition (L11) lives in
-    [Cabol_common.Redefines_utils.level_to_int], shared with the
-    CBL-57 check; aliased here. *)
-let level_to_int = Cabol_common.Redefines_utils.level_to_int
+(** Get numeric level from level type *)
+let level_to_int = function
+  | Level01 -> 1
+  | Level05 -> 5
+  | Level10 -> 10
+  | Level15 -> 15
+  | Level20 -> 20
+  | Level25 -> 25
+  | Level77 -> 77
+  | Level88 -> 88
 
 (** Collect field declarations from DATA sections preserving hierarchy *)
 let collect_field_info (program : Cabol_common.Ast.program) : field_info =

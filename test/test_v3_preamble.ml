@@ -431,7 +431,7 @@ END CONTRACT FIELD-INDEX-CACHE-POSITION.
       in
       let params = List.map (fun (name, _, _) -> name) records in
       let result =
-        Cabol_common.Field_resolver.find_field_hierarchical
+        Cabol_cps.Field_resolver.find_field_hierarchical
           records params "SCR-MINTED"
       in
       (match result with
@@ -446,7 +446,7 @@ END CONTRACT FIELD-INDEX-CACHE-POSITION.
                    ^ "]")
              ~msg:"cached field projection must honor FIELD-INDEX MINT"
              (Some [ Cabol_common.Plutus_v3.TxInfo.mint ])
-             (Cabol_common.Field_resolver.position_chain_for_result
+             (Cabol_cps.Field_resolver.position_chain_for_result
                 records params result))
 
 let with_script_info _c tag fields =

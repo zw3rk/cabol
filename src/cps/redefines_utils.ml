@@ -1,6 +1,6 @@
 (** Utilities for handling REDEFINES clause *)
 
-open Ast
+open Cabol_common.Ast
 
 type field_info = {
   name : string;
@@ -55,20 +55,9 @@ let pic_length pic_str =
   in
   max 1 (scan 0 0 0)
 
-(** Get numeric level from level_number type.
-
-    Single definition (L11): it lives here in cabol.common so both
-    the CPS lowering and the CBL-57 check share it;
-    [Field_analysis.level_to_int] aliases this. *)
-let level_to_int = function
-  | Level01 -> 1
-  | Level05 -> 5
-  | Level10 -> 10
-  | Level15 -> 15
-  | Level20 -> 20
-  | Level25 -> 25
-  | Level77 -> 77
-  | Level88 -> 88
+(** Get numeric level from level_number type *)
+(* L11: single definition lives in Field_analysis; aliased here. *)
+let level_to_int = Field_analysis.level_to_int
 
 (** Build field information with calculated offsets *)
 let build_field_map entries =

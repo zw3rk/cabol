@@ -86,21 +86,21 @@ let rec collect_arith_locs value_map acc expr =
 (** Collect locations from statements *)
 let rec collect_stmt_locs value_map acc stmt =
   match stmt.node with
-  | ComputeStmt { dest; expr; _ } ->
+  | ComputeStmt { dest = id; expr; _ } ->
       (* Track the destination variable *)
-      let acc' = (dest.node, stmt.loc) :: acc in
+      let acc' = (id, stmt.loc) :: acc in
       (* Track the entire COMPUTE expression *)
-      let acc'' = (compute_expr_marker dest.node, stmt.loc) :: acc' in
+      let acc'' = (compute_expr_marker id, stmt.loc) :: acc' in
       (* Track arithmetic operations within *)
       collect_arith_locs value_map acc'' expr
-
+      
   | MoveCorresponding (src, dest, _disclosure) ->
       (* Track both group identifiers *)
-      (src.node, stmt.loc) :: (dest.node, stmt.loc) :: acc
+      (src, stmt.loc) :: (dest, stmt.loc) :: acc
   | MoveStmt (src, dst)
   | MoveDisclosureStmt (src, dst) ->
       (* Track the destination if it's a simple identifier *)
-      let acc' = match dst.node with
+      let acc' = match dst with
         | OpIdentifier id -> (id, stmt.loc) :: acc
         | _ -> acc  (* Skip complex destinations for now *)
       in
@@ -143,7 +143,7 @@ let rec collect_stmt_locs value_map acc stmt =
       let acc' = (scrutinee, stmt.loc) :: acc in
       let acc'' = List.fold_left (fun acc arm ->
         let acc_binds = List.fold_left
-          (fun a id -> if id.node = "_" then a else (id.node, stmt.loc) :: a)
+          (fun a id -> if id = "_" then a else (id, stmt.loc) :: a)
           acc arm.arm_binds
         in
         List.fold_left (collect_stmt_locs value_map) acc_binds arm.arm_stmts
@@ -157,7 +157,7 @@ let rec collect_stmt_locs value_map acc stmt =
       | PerformThru { from_para; to_para } ->
           (from_para, stmt.loc) :: (to_para, stmt.loc) :: acc
       | PerformVarying { varying; until; body; _ } ->
-          let acc' = (varying.node, stmt.loc) :: acc in
+          let acc' = (varying, stmt.loc) :: acc in
           let acc'' = collect_condition_locs value_map acc' until in
           List.fold_left (collect_stmt_locs value_map) acc'' body
       | PerformUntil { until; body } ->
@@ -165,8 +165,8 @@ let rec collect_stmt_locs value_map acc stmt =
           List.fold_left (collect_stmt_locs value_map) acc' body
       | PerformVaryingMap { key_var; value_var; map_name; body } ->
           let acc' =
-            (key_var.node, stmt.loc)
-            :: (value_var.node, stmt.loc)
+            (key_var, stmt.loc)
+            :: (value_var, stmt.loc)
             :: (map_name, stmt.loc)
             :: acc
           in
@@ -185,16 +185,16 @@ let rec collect_stmt_locs value_map acc stmt =
         | OpIdentifier id -> (id, stmt.loc) :: acc
         | _ -> acc
       in
-      (match dest.node with
+      (match dest with
        | OpIdentifier id -> (id, stmt.loc) :: acc'
        | _ -> acc')
   | InspectStmt { target; tallying; for_what } ->
-      let acc' = (target.node, stmt.loc) :: (tallying.node, stmt.loc) :: acc in
+      let acc' = (target, stmt.loc) :: (tallying, stmt.loc) :: acc in
       (match for_what with
        | InspectIdentifier id | InspectAnyAsset id | InspectAll id ->
            (id, stmt.loc) :: acc')
   | InspectReplacingStmt { target; search; replacement; _ } ->
-      let acc' = (target.node, stmt.loc) :: acc in
+      let acc' = (target, stmt.loc) :: acc in
       let acc'' = match search with
         | OpIdentifier id -> (id, stmt.loc) :: acc'
         | _ -> acc'
@@ -274,7 +274,7 @@ let rec collect_stmt_locs value_map acc stmt =
       in
       collect acc atype
   | StringStmt { sources; target; _ } ->
-      let acc' = (target.node, stmt.loc) :: acc in
+      let acc' = (target, stmt.loc) :: acc in
       List.fold_left (fun a (op, _) ->
         match op with
         | OpIdentifier id -> (id, stmt.loc) :: a
@@ -285,17 +285,17 @@ let rec collect_stmt_locs value_map acc stmt =
         | OpIdentifier id -> (id, stmt.loc) :: acc
         | _ -> acc
       in
-      List.fold_left (fun a tgt -> (tgt.node, stmt.loc) :: a) acc' targets
+      List.fold_left (fun a tgt -> (tgt, stmt.loc) :: a) acc' targets
   | SetStmt s -> (
       match s with
-      | SetIndex (id, _) -> (id.node, stmt.loc) :: acc
-      | SetCondition (id, _) -> (id.node, stmt.loc) :: acc)
+      | SetIndex (id, _) -> (id, stmt.loc) :: acc
+      | SetCondition (id, _) -> (id, stmt.loc) :: acc)
   | SearchStmt s -> (
       match s with
       | SearchBasic { table_name; varying; at_end; when_clauses } ->
           let acc' = (table_name, stmt.loc) :: acc in
           let acc'' = match varying with
-            | Some id -> (id.node, stmt.loc) :: acc'
+            | Some id -> (id, stmt.loc) :: acc'
             | None -> acc'
           in
           let acc''' = List.fold_left (collect_stmt_locs value_map) acc'' at_end in
@@ -310,7 +310,7 @@ let rec collect_stmt_locs value_map acc stmt =
           List.fold_left (collect_stmt_locs value_map) acc''' stmts)
   | CallStmt { using_params; returning; _ } ->
       let acc' = match returning with
-        | Some id -> (id.node, stmt.loc) :: acc
+        | Some id -> (id, stmt.loc) :: acc
         | None -> acc
       in
       List.fold_left (fun a op ->

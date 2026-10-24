@@ -211,7 +211,7 @@ let rec check_statement (ctx : check_context) (tbl : sym_table)
   | MoveStmt (src, dest)
   | MoveDisclosureStmt (src, dest) ->
       let src_ty = operand_type tbl src.node in
-      let dest_ty = operand_type tbl dest.node in
+      let dest_ty = operand_type tbl dest in
       (match (src_ty, dest_ty) with
        | (Some Alphanumeric, Some Numeric) ->
            add_warning ctx stmt.loc "TYPE003"
@@ -223,25 +223,25 @@ let rec check_statement (ctx : check_context) (tbl : sym_table)
 
   | AddStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       expect_numeric ctx tbl stmt.loc "ADD" source.node;
-      expect_numeric ctx tbl stmt.loc "ADD" dest.node;
+      expect_numeric ctx tbl stmt.loc "ADD" dest;
       check_optional_stmts ctx tbl on_size_error;
       check_optional_stmts ctx tbl not_on_size_error
 
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       expect_numeric ctx tbl stmt.loc "SUBTRACT" source.node;
-      expect_numeric ctx tbl stmt.loc "SUBTRACT" dest.node;
+      expect_numeric ctx tbl stmt.loc "SUBTRACT" dest;
       check_optional_stmts ctx tbl on_size_error;
       check_optional_stmts ctx tbl not_on_size_error
 
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       (* Type-check every COMPUTE target (multi-target #152). *)
       List.iter (fun id ->
-        match lookup tbl id.node with
+        match lookup tbl id with
         | Some Alphanumeric ->
             add_warning ctx stmt.loc "TYPE005"
               (Printf.sprintf
                  "COMPUTE: destination %s is alphanumeric, expected numeric"
-                 id.node)
+                 id)
         | _ -> ()
       ) (dest :: extra_dests);
       check_expr_numeric ctx tbl stmt.loc "COMPUTE" expr.node;
@@ -249,10 +249,10 @@ let rec check_statement (ctx : check_context) (tbl : sym_table)
       check_optional_stmts ctx tbl not_on_size_error
 
   | SetStmt (SetIndex (id, _value)) ->
-      (match lookup tbl id.node with
+      (match lookup tbl id with
        | Some Alphanumeric ->
            add_warning ctx stmt.loc "TYPE006"
-             (Printf.sprintf "SET: index target '%s' is alphanumeric, expected numeric" id.node)
+             (Printf.sprintf "SET: index target '%s' is alphanumeric, expected numeric" id)
        | _ -> ())
 
   | IfStmt { then_stmts; else_stmts; _ } ->

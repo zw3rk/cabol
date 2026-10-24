@@ -81,12 +81,12 @@ val transform_assert :
   Cabol_common.Ast.assert_type -> Cps_ast.term
 val transform_inspect :
   Transform_context.context ->
-  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
-  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
+  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier ->
   Cabol_common.Ast.inspect_for -> Cps_ast.term
 val transform_inspect_replacing :
   Transform_context.context ->
-  Cabol_common.Ast.identifier Cabol_common.Ast.node ->
+  Cabol_common.Ast.identifier ->
   Cabol_common.Ast.inspect_replacing ->
   Cabol_common.Ast.operand ->
   Cabol_common.Ast.operand -> Cps_ast.term

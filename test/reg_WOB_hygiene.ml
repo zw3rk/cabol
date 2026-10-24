@@ -15,7 +15,7 @@ open OUnit2
    "x(4)" never matched and fell to the length-1 floor — corrupting the
    record-layout offsets build_field_map computes from pic_length. *)
 let test_b13_pic_length_cases _ =
-  let len = Cabol_common.Redefines_utils.pic_length in
+  let len = Cabol_cps.Redefines_utils.pic_length in
   let cases =
     [ ("9(8)", 8);       (* plain repeat *)
       ("X(10)", 10);     (* alphanumeric repeat *)

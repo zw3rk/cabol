@@ -1309,7 +1309,7 @@ let txinfo_list_caches_for_field_caches field_caches =
        else
          None)
 
-(** The exact LINKAGE declaration [Cabol_common.Field_resolver.find_field_hierarchical]
+(** The exact LINKAGE declaration [Field_resolver.find_field_hierarchical]
     selects for a resolution result: the record whose parameter is
     [result.param_name], then the first matching name at each step of
     [result.field_path] — the same first-match order [find_field_path]
@@ -1323,7 +1323,7 @@ let find_selected_declaration linkage_records linkage_param_names result =
   let rec find_record records params =
     match (records, params) with
     | (_, _, entries) :: rest_records, param_name :: rest_params ->
-        if same param_name result.Cabol_common.Field_resolver.param_name then Some entries
+        if same param_name result.Field_resolver.param_name then Some entries
         else find_record rest_records rest_params
     | _ -> None
   in
@@ -1349,7 +1349,7 @@ let find_selected_declaration linkage_records linkage_param_names result =
   in
   match find_record linkage_records linkage_param_names with
   | None -> None
-  | Some entries -> walk entries result.Cabol_common.Field_resolver.field_path
+  | Some entries -> walk entries result.Field_resolver.field_path
 
 (** True when the declaration the hierarchical resolution selected for
     [target] itself carries OCCURS (static or DYNAMIC). A later
@@ -1388,15 +1388,13 @@ let with_iter_list ctx target k =
   | None -> (
       let hierarchical =
         match
-          Cabol_common.Field_resolver.find_field_hierarchical ctx.linkage_records
+          Field_resolver.find_field_hierarchical ctx.linkage_records
             ctx.linkage_param_names target
         with
-        | Some result when result.Cabol_common.Field_resolver.field_path <> []
+        | Some result when result.Field_resolver.field_path <> []
             && selected_declaration_has_occurs ctx.linkage_records
                  ctx.linkage_param_names result ->
-            Some
-              (Utils.FieldResolver.build_field_access result.param_name
-                 result.field_path)
+            Some (Field_resolver.build_field_access_from_result result)
         | Some _ | None -> None
       in
       match hierarchical with

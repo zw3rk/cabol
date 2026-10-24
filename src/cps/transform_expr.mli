@@ -16,10 +16,10 @@ val select_from_cached_fields :
   Cps_ast.term -> int list -> Cps_ast.term
 val cached_linkage_field_access :
   Transform_context.context ->
-  Cabol_common.Field_resolver.resolution_result -> Cps_ast.term option
+  Field_resolver.resolution_result -> Cps_ast.term option
 val field_access_from_result :
   Transform_context.context ->
-  Cabol_common.Field_resolver.resolution_result -> Cps_ast.term
+  Field_resolver.resolution_result -> Cps_ast.term
 type occurs_shape = OccursList | OccursMap | OccursMap2
 val classify_occurs_group :
   Transform_context.context -> string -> occurs_shape

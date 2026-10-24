@@ -295,7 +295,7 @@ let rec show_statement = function
       let arm_strs = List.map (fun arm ->
         Printf.sprintf "    WHEN CONSTR %d (%s)\n        %s"
           arm.arm_tag
-          (String.concat ", " (List.map (fun b -> b.node) arm.arm_binds))
+          (String.concat ", " arm.arm_binds)
           (String.concat "\n        "
              (List.map (fun s -> show_statement s.node) arm.arm_stmts))
       ) arms in
@@ -313,30 +313,30 @@ let rec show_statement = function
         other_str
   | PerformStmt perform -> show_perform_stmt perform
   | MoveStmt (from, to_var) ->
-      Printf.sprintf "MOVE %s TO %s" (show_operand from.node) (show_operand to_var.node)
+      Printf.sprintf "MOVE %s TO %s" (show_operand from.node) (show_operand to_var)
   | MoveDisclosureStmt (from, to_var) ->
       Printf.sprintf "MOVE %s TO %s WITH DISCLOSURE"
-        (show_operand from.node) (show_operand to_var.node)
+        (show_operand from.node) (show_operand to_var)
   | MoveCorresponding (src, dest, disclosure) ->
-      Printf.sprintf "MOVE CORRESPONDING %s TO %s%s" src.node dest.node
+      Printf.sprintf "MOVE CORRESPONDING %s TO %s%s" src dest
         (if disclosure then " WITH DISCLOSURE" else "")
   | AddStmt { source; dest; disclosure; _ } ->
       Printf.sprintf "ADD %s TO %s%s" (show_operand source.node)
-        (show_operand dest.node)
+        (show_operand dest)
         (if disclosure then " WITH DISCLOSURE" else "")
   | SubtractStmt { source; dest; disclosure; _ } ->
       Printf.sprintf "SUBTRACT %s FROM %s%s" (show_operand source.node)
-        (show_operand dest.node)
+        (show_operand dest)
         (if disclosure then " WITH DISCLOSURE" else "")
   | ComputeStmt { dest; extra_dests; expr; _ } ->
       let dests =
         match extra_dests with
-        | [] -> dest.node
-        | _  -> String.concat " " (List.map (fun d -> d.node) (dest :: extra_dests))
+        | [] -> dest
+        | _  -> String.concat " " (dest :: extra_dests)
       in
       Printf.sprintf "COMPUTE %s = %s" dests (show_arithmetic_expr expr.node)
   | InspectStmt { target; tallying; for_what } ->
-      Printf.sprintf "INSPECT %s TALLYING %s FOR %s" target.node tallying.node
+      Printf.sprintf "INSPECT %s TALLYING %s FOR %s" target tallying
         (show_inspect_for for_what)
   | InspectReplacingStmt { target; replacing; search; replacement } ->
       let mode = match replacing with
@@ -344,7 +344,7 @@ let rec show_statement = function
         | ReplacingFirst -> "FIRST"
         | ReplacingLeading -> "LEADING"
       in
-      Printf.sprintf "INSPECT %s REPLACING %s %s BY %s" target.node mode
+      Printf.sprintf "INSPECT %s REPLACING %s %s BY %s" target mode
         (show_operand search) (show_operand replacement)
   | ValidateStmt vtype ->
       Printf.sprintf "VALIDATE %s" (show_validate_type vtype)
@@ -393,34 +393,34 @@ and show_string_stmt s =
   in
   Printf.sprintf "STRING %s INTO %s END-STRING"
     (String.concat " " (List.map show_source s.sources))
-    s.target.node
+    s.target
 
 and show_unstring_stmt u =
   let pointer_part =
     match u.unstring_pointer with
     | None -> ""
-    | Some pointer -> Printf.sprintf " WITH POINTER %s" pointer.node
+    | Some pointer -> Printf.sprintf " WITH POINTER %s" pointer
   in
   let tallying_part =
     match u.tallying with
     | None -> ""
-    | Some counter -> Printf.sprintf " TALLYING %s" counter.node
+    | Some counter -> Printf.sprintf " TALLYING %s" counter
   in
   Printf.sprintf "UNSTRING %s DELIMITED BY %s INTO %s%s%s END-UNSTRING"
     (show_operand u.source)
     (String.concat " OR " (List.map show_operand u.delimiters))
-    (String.concat " " (List.map (fun t -> t.node) u.targets))
+    (String.concat " " u.targets)
     pointer_part tallying_part
 
 and show_set_stmt = function
-  | SetIndex (id, value) -> Printf.sprintf "SET %s TO %s" id.node (show_operand value)
-  | SetCondition (id, true) -> Printf.sprintf "SET %s TO TRUE" id.node
-  | SetCondition (id, false) -> Printf.sprintf "SET %s TO FALSE" id.node
+  | SetIndex (id, value) -> Printf.sprintf "SET %s TO %s" id (show_operand value)
+  | SetCondition (id, true) -> Printf.sprintf "SET %s TO TRUE" id
+  | SetCondition (id, false) -> Printf.sprintf "SET %s TO FALSE" id
 
 and show_search_stmt = function
   | SearchBasic { table_name; varying; at_end; when_clauses } ->
       let varying_part = match varying with
-        | Some v -> Printf.sprintf " VARYING %s" v.node
+        | Some v -> Printf.sprintf " VARYING %s" v
         | None -> ""
       in
       let at_end_part = if at_end = [] then "" else
@@ -456,7 +456,7 @@ and show_call_stmt c =
   in
   let returning_part = match c.returning with
     | None -> ""
-    | Some id -> Printf.sprintf " RETURNING %s" id.node
+    | Some id -> Printf.sprintf " RETURNING %s" id
   in
   Printf.sprintf "CALL %s%s%s" target_str using_part returning_part
 
@@ -467,7 +467,7 @@ and show_perform_stmt = function
   | PerformVarying { varying; from; by; until; body } ->
       Printf.sprintf
         "PERFORM VARYING %s FROM %s BY %s UNTIL %s\n        %s\n    END-PERFORM"
-        varying.node (show_operand from.node) (show_operand by.node)
+        varying (show_operand from.node) (show_operand by.node)
         (show_condition until.node)
         (String.concat "\n        "
            (List.map (fun s -> show_statement s.node) body))
@@ -480,7 +480,7 @@ and show_perform_stmt = function
   | PerformVaryingMap { key_var; value_var; map_name; body } ->
       Printf.sprintf
         "PERFORM VARYING %s, %s IN %s\n        %s\n    END-PERFORM"
-        key_var.node value_var.node map_name
+        key_var value_var map_name
         (String.concat "\n        "
            (List.map (fun s -> show_statement s.node) body))
 

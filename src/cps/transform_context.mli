@@ -63,7 +63,7 @@ type context = {
     list;
   condition_values : (string * (string * string) list) list;
   redefines :
-    (string * (string * Cabol_common.Redefines_types.redefines_info)) list;
+    (string * (string * Redefines_types.redefines_info)) list;
   paragraph_names : string list;
   working_storage_entries :
     Cabol_common.Ast.data_entry Cabol_common.Ast.node list;
