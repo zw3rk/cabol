@@ -1299,10 +1299,15 @@ let check_parses_and_evaluates ~label uplc =
                (String.sub err 0 (min 200 (String.length err))))
             (status = 0)));
   let s14, o14 = eval_uplc uplc (spending_arg 14) in
-  assert_bool (label ^ ": accepts 14") (s14 = 0);
+  let brief output = String.sub output 0 (min 300 (String.length output)) in
+  assert_bool
+    (label ^ ": accepts 14 (status " ^ string_of_int s14 ^ " " ^ brief o14 ^ ")")
+    (s14 = 0);
   assert_equal ~msg:(label ^ ": accept yields unit") accept_unit (first_line o14);
-  let s15, _ = eval_uplc uplc (spending_arg 15) in
-  assert_bool (label ^ ": rejects 15") (s15 <> 0)
+  let s15, o15 = eval_uplc uplc (spending_arg 15) in
+  assert_bool
+    (label ^ ": rejects 15 (status " ^ string_of_int s15 ^ " " ^ brief o15 ^ ")")
+    (s15 <> 0)
 
 let test_f10_nested_if _ =
   require_pluc ();

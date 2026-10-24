@@ -1580,13 +1580,26 @@ the UPLC codegen sanitizer (`src/uplc/codegen_textual.ml`) strips leading
 underscores on output, so CPS keeps the unspellable `__` spelling (f6
 CPS-level pin unchanged) while emitted text starts with a letter; the f7
 non-vacuity pin tracks the sanitized spelling. The CU-229 CPU analysis
-above stands as evidence (bound kept, no change). Guard notes: pluc's
+above stands as evidence (bound kept, no change). The nested f10 case
+needed a second look: its artifacts contain no `__` names and parse
+under every pluc — the gate's "f10-nested-default-O3: accepts 14" failure
+is the stale gate pluc (0.1.0) statically rejecting valid O3 output
+("Type mismatch: Case scrutinee must be constructor, got type 0") while
+the pinned pluc (0.2.0) accepts it. The O3 output is valid: O1 and O3
+artifacts agree on all four probe inputs under the pinned pluc (14
+accepts with unit; 15/0/200 reject with the same evaluation error), so
+this is a stale-toolchain rejection, not a product or load defect — the
+gate must run the pinned toolchain through direnv. Guard notes: pluc's
 `--timeout` is wall-clock (a 3 s guard fired at 3028 ms wall with ~0.5 s
-CPU under load, exit 3); f10 eval is ~0.5 s and nested eval ~0.02 s even
-under load, so the 60 s hang guard keeps 100x+ headroom and needed no
-change. Every acceptance/rejection assertion kept. Evidence: post-fix
-f10 artifact has zero `__cabol` names and parses under the strict gate
-pluc; tests 23/24 pass under the burner with both plucs.
+CPU under load, exit 3), and eval CPU is centiseconds (user+sys round to
+0.00 s on all three f10 artifacts) while wall stretches with contention
+(0.01–1 s), so the 60 s wall guard could false-red under enough load:
+commit `677a2be1a` replaces it with `ulimit -t` 60 CPU seconds (a spin is
+killed with SIGXCPU, exit 152, still nonzero) keeping a 600 s wall only
+as a backstop for stalls that burn no CPU. Every acceptance/rejection
+assertion kept. Evidence: post-fix f10 artifact has zero `__cabol` names
+and parses under the strict gate pluc; test 23 passes under the burner
+with both plucs; test 24 passes under the burner with the pinned pluc.
 
 ### DEBT-FLAKE-5 — parity-audit `run_checked` cleanup crashed with killpg EPERM under load (fixed)
 
