@@ -37,13 +37,16 @@ let get_mtime path =
   try Some (Unix.stat path).Unix.st_mtime
   with Unix.Unix_error _ -> None
 
-(** Read a whole file; the caller owns caching decisions. *)
+(** Read a whole file; the caller owns caching decisions. The channel
+    closes on every path (RESOURCE-2: the old straight-line sequence
+    skipped [close_in] when [really_input_string] raised — e.g. a file
+    truncated after sizing — leaking the descriptor and poisoning the
+    next retry with the same failure). *)
 let read_whole path =
   let ic = open_in path in
-  let len = in_channel_length ic in
-  let content = really_input_string ic len in
-  close_in ic;
-  content
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
 
 (** Read file with caching *)
 let read_file_cached cache path =
