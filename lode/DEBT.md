@@ -1496,6 +1496,21 @@ with the recorded message (plus a capture failure at wall 2.0 in an
 interim variant, proving helper exec tails exceed seconds under load);
 after, 50/50 under the same burn, full `test_pluc_contained` 12/12 OK.
 
+Round-2 follow-up 2026-10-25 (commit `fe19b795a`): the split had dropped
+the stdout assertion on the timed-out run, so the conjunction was no
+longer proved there. Restored: the timed-out run asserts `Timed_out`,
+parses `descendant:group` from the timed-out failure's own stdout, and
+proves the group empty afterwards — excluding the runner's own pid,
+which is provably outside the child group (excluding the descendant
+would hide exactly the leak this proves absent). Walls from measurement
+under a 10-CPU burner (60 runs): spawn-to-pid-written latency max 14 ms
+(p50 6 ms); reap tail after direct SIGKILL max 158 ms (p50 11 ms), kills
+60/60 clean. Wall 0.05 → 0.5 s (~35x margin; the run always lasts the
+full wall, ~0.5 s added). Kill grace 20 s → 1.0 s: a cap, not a wait
+(cleanup ends as soon as the group is empty), covering the worst
+observed reap tail ~6x. Evidence: full `test_pluc_contained` 12/12;
+`root-before-descendant` 50/50 under the burner.
+
 ### DEBT-FLAKE-2 — `BudgetDeadlineTest` wall deadlines raced setup latency (fixed)
 
 Four cases of `scripts/test/cost/test_loop.py` `BudgetDeadlineTest`
@@ -1515,7 +1530,22 @@ race scaffolding latency, and scaffolding git keeps real configured
 timeouts where the frozen remaining would be marginal. Every assertion
 unchanged. Evidence: 11/11 unloaded OK; 15/15 under the same burn OK.
 
-### DEBT-FLAKE-3 — `reg_D9_perform_calls` CU-229 CPU bound under load (no defect; bound stands)
+### DEBT-FLAKE-4 — `pluc-contained:6:timeout-cleanup` parsed a pid from a 50 ms timed-out run (fixed)
+
+Same race as DEBT-FLAKE-1 round 2: the `timeout` helper prints its pid
+right after the root starts and then loops forever, so the run always
+lasts the full wall — but a 50 ms wall could expire before the pid was
+written under load (`int_of_string` on empty stdout). Fixed 2026-10-25
+(commit `fe19b795a`, shared with the FLAKE-1 follow-up): wall 0.05 →
+0.5 s from the same 60-run latency measurement (~35x margin; the run
+always lasts the full wall, ~0.5 s added), kill grace 1.0 s cap for the
+same reap tail. Every assertion unchanged. Evidence: before, 50/50 passes
+under the burner — the race needs a spawn stall above 50 ms and the
+worst observed was 14 ms, so the fix buys margin rather than flipping a
+red test (the pre-fork round-1 failures, 48/50 + 59/60, prove the
+mechanism); after, 50/50 under the same burner.
+
+### DEBT-FLAKE-3 — `reg_D9_perform_calls` gate failures: strict-pluc parse rejection of `__` names, not CPU (fixed; CPU analysis stands)
 
 `test/reg_D9_perform_calls.ml` `test_cu229_compiles` (`cu229_cpu_bound_s`
 = 900.0) was reported over bound under load in a full gate. Measured
@@ -1533,3 +1563,44 @@ nothing in the repo's build/test path sets that variable. The gate
 exceedance was therefore not CPU inflation under load (wall time, e.g.
 `pluc --parse-only` of the 2.8 MB UPLC at 30–270 s wall, is the
 load-sensitive part and is not bounded by this test).
+
+Correction 2026-10-25: the fulltest-r3 gate did not exceed the CPU bound
+at all — 21/27 `reg_D9_perform_calls` tests failed, all with the same
+strict-pluc parse rejection of leading-`__` UPLC binders
+(`...uplc:290:75: Parse error: Unexpected character '_'`), including the
+f10 pair (tests 23/24), the f6/f7/f3/f4 pins, chain parity (test 2), and
+the cu229 parse itself (test 3, which died at `pluc --parse-only` with
+status 1, never reaching any bound). The round-2 re-mint of generated
+shared-function binders (`__cabol_perf_fn_/ret/unit/uw/chunk`) had
+reintroduced illegal leading underscores with a false comment claiming
+`pluc --parse-only` accepts them; the gate pluc models the ledger text
+grammar and rejects them, while the devshell pluc is lenient (which is
+why the tests passed in isolation). Fixed 2026-10-25 (commit `80fdfb0bd`):
+the UPLC codegen sanitizer (`src/uplc/codegen_textual.ml`) strips leading
+underscores on output, so CPS keeps the unspellable `__` spelling (f6
+CPS-level pin unchanged) while emitted text starts with a letter; the f7
+non-vacuity pin tracks the sanitized spelling. The CU-229 CPU analysis
+above stands as evidence (bound kept, no change). Guard notes: pluc's
+`--timeout` is wall-clock (a 3 s guard fired at 3028 ms wall with ~0.5 s
+CPU under load, exit 3); f10 eval is ~0.5 s and nested eval ~0.02 s even
+under load, so the 60 s hang guard keeps 100x+ headroom and needed no
+change. Every acceptance/rejection assertion kept. Evidence: post-fix
+f10 artifact has zero `__cabol` names and parses under the strict gate
+pluc; tests 23/24 pass under the burner with both plucs.
+
+### DEBT-FLAKE-5 — parity-audit `run_checked` cleanup crashed with killpg EPERM under load (fixed)
+
+`make test-language-sample-parity-audit` died with `[Errno 1] Operation
+not permitted` (exit 2) after the content phases passed. Cause: the
+`finally`-block `terminate_group` signalled the child's process group
+unconditionally after every run, catching only `ProcessLookupError`;
+on macOS a group that is already gone (zombies only, no members left, or
+a reused pgid) reports EPERM instead of ESRCH — measured 18/300 on raw
+killpg and 3/300 through `run_checked` under a 10-CPU burner, and the
+first full audit under the burner crashed the same way. Fixed 2026-10-25
+(commit `33b76d199`): a group that is already gone is not an error, EPERM
+is tolerated around the TERM/KILL signals, the child surviving SIGKILL
+fails the run, and a group that still has a live member fails the run
+(verified by pgrep/ps enumeration excluding zombies — a leaked `sleep`
+grandchild was shown to fail the run). Evidence: 300/300 `run_checked`
+loop clean; 10/10 full audits under the burner pass.
