@@ -23,4 +23,4 @@
 (executable
  (name test_parse)
  (modules test_parse)
- (libraries cabol.parser))
+ (libraries cabol.parser cabol.common))

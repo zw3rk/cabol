@@ -662,3 +662,44 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Defects batch TEST-3: the parser dev tools really check — exit 0 on
+; success, 1 on failure. test_parse asserts its named expectations
+; (StringTest contract/paragraphs/reject reason, fixtures must validate,
+; garbage must fail); test_lexer/test_parser print and check positions.
+(rule
+ (alias runtest)
+ (action
+  (run %{exe:../src/parser/test_parse.exe} %{dep:contracts/tiny.cabol}
+    %{dep:contracts/minimal.cabol} %{dep:contracts/simple.cabol})))
+
+(rule
+ (alias runtest)
+ (action
+  (with-accepted-exit-codes 1
+   (run %{exe:../src/parser/test_parse.exe}
+     %{dep:fixtures/parse_tools_invalid.cabol}))))
+
+(rule
+ (alias runtest)
+ (action
+  (run %{exe:../src/parser/test_lexer.exe} %{dep:contracts/tiny.cabol})))
+
+(rule
+ (alias runtest)
+ (action
+  (with-accepted-exit-codes 1
+   (run %{exe:../src/parser/test_lexer.exe}
+     %{dep:fixtures/parse_tools_invalid.cabol}))))
+
+(rule
+ (alias runtest)
+ (action
+  (run %{exe:../src/parser/test_parser.exe} %{dep:contracts/tiny.cabol})))
+
+(rule
+ (alias runtest)
+ (action
+  (with-accepted-exit-codes 1
+   (run %{exe:../src/parser/test_parser.exe}
+     %{dep:fixtures/parse_tools_invalid.cabol}))))
+
