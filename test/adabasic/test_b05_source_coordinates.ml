@@ -202,10 +202,10 @@ let test_claim_uplc_identity _ =
      O3 bool-case delay elision, 2026-10-25: pretty
      bfa829fda28d1d2bdb506bf24fb27e8c ->
      e7ef5876c0a9a64c4526e6eb4e8c5fff. Compact a6dc0e1b74dadcf8481a930f5b0c151b
-     -> 87c7848c4a46a5eab7e2c7a57f2898db. Verdicts, fees and maps proven unchanged per
+     -> d7c8b260c8254b38aafc5a7099716b6a. Verdicts, fees and maps proven unchanged per
      measure+guard equality. *)
   assert_uplc_identity "claim" artifacts "e7ef5876c0a9a64c4526e6eb4e8c5fff"
-    "87c7848c4a46a5eab7e2c7a57f2898db"
+    "d7c8b260c8254b38aafc5a7099716b6a"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -337,9 +337,9 @@ let test_refund_parameter_truth _ =
      O3 bool-case delay elision, 2026-10-25: pretty
      225af39de907d871b27e1f99aae8ebbb ->
      8f9e34bee886926e29a028fa55345ac8. Compact c430e26d67edf3148576b3072a607696
-     -> d7c8b260c8254b38aafc5a7099716b6a. Verdicts proven unchanged per campaign equality. *)
+     -> 87c7848c4a46a5eab7e2c7a57f2898db. Verdicts proven unchanged per campaign equality. *)
   assert_uplc_identity "refund" artifacts "8f9e34bee886926e29a028fa55345ac8"
-    "d7c8b260c8254b38aafc5a7099716b6a"
+    "87c7848c4a46a5eab7e2c7a57f2898db"
 
 let suite =
   "b05-source-coordinates"
