@@ -205,6 +205,29 @@ let r4p1c_params_by_division :
    no other locking is needed. *)
 let r4p1c_reset_params () = Hashtbl.reset r4p1c_params_by_division
 
+(* CBL-57: written-operand locations, recorded additively (no AST type
+   changes). Each statement production with a write target calls
+   [cbl57_record_write_span] with its own location and the written
+   operands' locations in the per-form order documented at the
+   production; the [program] rule consumes the list into
+   [program.write_spans], where the CPS transform (the Cardano
+   lowering, which decides CBL-57) looks it up by statement location.
+
+   Lifetime: same per-parse discipline as [r4p1c_params_by_division]
+   above — [cbl57_reset_write_spans] runs at the
+   [identification_division] reduction, which always precedes any
+   statement reduction of the same parse, so a previous same-process
+   parse can never leak entries. Only refusal-consumed positions are
+   recorded: SEARCH VARYING and VARYING MAP binders install
+   flow-local bindings in the transform and are never refused, so
+   they contribute no entry. *)
+let cbl57_write_spans : (loc * loc list) list ref = ref []
+
+let cbl57_reset_write_spans () = cbl57_write_spans := []
+
+let cbl57_record_write_span stmt_loc targets =
+  cbl57_write_spans := (stmt_loc, targets) :: !cbl57_write_spans
+
 (* Record an entry's source integer level (the entry productions call
    this right after building the description; token-spelled levels
    pass None and stay absent — their ADT value is the source value). *)
@@ -689,7 +712,8 @@ program:
         verification;
         procedure = proc_div;
         end_contract_name = end_name;
-        script_parameters } }
+        script_parameters;
+        write_spans = List.rev !cbl57_write_spans } }
 
 /* IDENTIFICATION DIVISION */
 identification_division:
@@ -711,6 +735,7 @@ identification_division:
          so a previous same-process parse — successful or failed — can
          never leak its section into this one. *)
       r4p1c_reset_params ();
+      cbl57_reset_write_spans ();
       mk_node { contract_id; author; version; date_written;
                 contract_hash; minting_policy;
                 script_purpose = purpose;
@@ -2456,10 +2481,13 @@ evaluate_statement:
   | EVALUATE MATCHING scrutinee = IDENTIFIER
     arms_pair = when_constr_arm_list
     END_EVALUATE
-    { let (arms, other) = arms_pair in
-      mk_node (EvaluateMatchingStmt { scrutinee; arms;
+    (* CBL-57 write_spans order: flattened non-"_" arm binds, arm order. *)
+    { let ((arms, bloc), other) = arms_pair in
+      let stmt = mk_node (EvaluateMatchingStmt { scrutinee; arms;
                                       when_other = other })
-              $startpos $endpos }
+              $startpos $endpos in
+      cbl57_record_write_span stmt.loc (List.map snd bloc);
+      stmt }
   (* QR route landing: the corpus spells a qualified scrutinee
      (`EVALUATE MATCHING HIGHEST-BIDDER OF AUCTION-DATUM`, 6 rows);
      flattens to the base name — the same hierarchical-by-name
@@ -2468,10 +2496,13 @@ evaluate_statement:
       nonempty_list(of_identifier)
     arms_pair = when_constr_arm_list
     END_EVALUATE
-    { let (arms, other) = arms_pair in
-      mk_node (EvaluateMatchingStmt { scrutinee; arms;
+    (* CBL-57 write_spans order: flattened non-"_" arm binds, arm order. *)
+    { let ((arms, bloc), other) = arms_pair in
+      let stmt = mk_node (EvaluateMatchingStmt { scrutinee; arms;
                                       when_other = other })
-              $startpos $endpos }
+              $startpos $endpos in
+      cbl57_record_write_span stmt.loc (List.map snd bloc);
+      stmt }
 
 evaluate_expr:
   | id = IDENTIFIER { id }
@@ -2482,19 +2513,27 @@ when_constr_arm:
   | WHEN CONSTR tag = INTEGER_LITERAL
     LPAREN binds = separated_list(COMMA_DELIM, constr_bind) RPAREN
     stmts = nonempty_list(statement)
-    { { arm_tag = tag; arm_binds = binds; arm_stmts = stmts } }
+    (* CBL-57: arm binds ride alongside (identifier, span) pairs;
+       wildcards ("_") bind nothing and contribute no span. The
+       statement production flattens these into write_spans. *)
+    { ({ arm_tag = tag;
+         arm_binds =
+           List.map (function None -> "_" | Some (id, _) -> id) binds;
+         arm_stmts = stmts },
+       List.filter_map Fun.id binds) }
 
 constr_bind:
-  | id = IDENTIFIER { id }
-  | UNDERSCORE { "_" }
+  | id = IDENTIFIER { Some (id, mk_loc $startpos(id) $endpos(id)) }
+  | UNDERSCORE { None }
 
 when_constr_arm_list:
   | a = when_constr_arm rest = when_constr_arm_list
-    { let (arms, other) = rest in (a :: arms, other) }
+    { let ((arms, locs), other) = rest in
+      let (arm, aloc) = a in ((arm :: arms, aloc @ locs), other) }
   | wo = when_other_clause
-    { ([], Some wo) }
+    { (([], []), Some wo) }
   | a = when_constr_arm
-    { ([a], None) }
+    { let (arm, aloc) = a in (([arm], aloc), None) }
 
 when_clause:
   | WHEN v = value_or_condition stmts = nonempty_list(statement)
@@ -2529,11 +2568,14 @@ perform_statement:
     UNTIL until_cond = condition
     body = nonempty_list(statement)
     END_PERFORM
-    { mk_node (PerformStmt (PerformVarying { varying = var;
+    (* CBL-57 write_spans order: [varying]. *)
+    { let stmt = mk_node (PerformStmt (PerformVarying { varying = var;
                                               from = mk_node from_val $startpos(from_val) $endpos(from_val);
                                               by = mk_node by_val $startpos(by_val) $endpos(by_val);
                                               until = until_cond;
-                                              body })) $startpos $endpos }
+                                              body })) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(var) $endpos(var)];
+      stmt }
   | PERFORM VARYING key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
     IN map_name = IDENTIFIER
     body = nonempty_list(statement)
@@ -2576,19 +2618,31 @@ continue_statement:
 
 move_statement:
   | MOVE CORRESPONDING src = IDENTIFIER TO dest = IDENTIFIER disclosure = disclosure_suffix
-    { mk_node (MoveCorresponding (src, dest, disclosure)) $startpos $endpos }
+    (* CBL-57 write_spans order: [dest record]. *)
+    { let stmt = mk_node (MoveCorresponding (src, dest, disclosure)) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(dest) $endpos(dest)];
+      stmt }
   | MOVE src = operand TO dest = operand WITH_KW DISCLOSURE
-    { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
-              $startpos $endpos }
+    (* CBL-57 write_spans order: [dest]. *)
+    { let stmt = mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
+              $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(dest) $endpos(dest)];
+      stmt }
   | DISCLOSE src = operand TO dest = operand
-    { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
-              $startpos $endpos }
+    (* CBL-57 write_spans order: [dest]. *)
+    { let stmt = mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
+              $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(dest) $endpos(dest)];
+      stmt }
   | DISCLOSE _dest = operand FROM _src = operand
     { raise_semantic "CABOL-DISCLOSURE-DIRECTION" $startpos $endpos
         "DISCLOSE target FROM source is invalid. Use DISCLOSE source TO target or MOVE source TO target WITH DISCLOSURE." }
   | MOVE src = operand TO dest = operand
-    { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
-              $startpos $endpos }
+    (* CBL-57 write_spans order: [dest]. *)
+    { let stmt = mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
+              $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(dest) $endpos(dest)];
+      stmt }
 
 disclosure_suffix:
   | WITH_KW DISCLOSURE { true }
@@ -2604,37 +2658,53 @@ disclosure_suffix:
 
 add_statement:
   | ADD src = operand TO dest = operand disclosure = disclosure_suffix
-    { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
+    (* CBL-57 write_spans order: [dest]. *)
+    { let stmt = mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
                           dest;
                           disclosure;
                           on_size_error = None;
-                          not_on_size_error = None }) $startpos $endpos }
+                          not_on_size_error = None }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(dest) $endpos(dest)];
+      stmt }
   | ADD src = operand TO dest = operand disclosure = disclosure_suffix
     handlers = size_error_handlers
     END_ADD
     { let (ose, nose) = handlers in
-      mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
+      let stmt = mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
                           dest;
                           disclosure;
                           on_size_error = ose;
-                          not_on_size_error = nose }) $startpos $endpos }
+                          not_on_size_error = nose }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(dest) $endpos(dest)];
+      stmt }
 
 subtract_statement:
   | SUBTRACT src = operand FROM dest = operand disclosure = disclosure_suffix
-    { mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
+    (* CBL-57 write_spans order: [dest]. *)
+    { let stmt = mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
                                dest;
                                disclosure;
                                on_size_error = None;
-                               not_on_size_error = None }) $startpos $endpos }
+                               not_on_size_error = None }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(dest) $endpos(dest)];
+      stmt }
   | SUBTRACT src = operand FROM dest = operand disclosure = disclosure_suffix
     handlers = size_error_handlers
     END_SUBTRACT
     { let (ose, nose) = handlers in
-      mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
+      let stmt = mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
                                dest;
                                disclosure;
                                on_size_error = ose;
-                               not_on_size_error = nose }) $startpos $endpos }
+                               not_on_size_error = nose }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(dest) $endpos(dest)];
+      stmt }
+
+(* CBL-57: an identifier paired with its source span, so list-bound
+   write targets (COMPUTE extra_dests, UNSTRING targets) keep their
+   operand locations for write_spans. *)
+located_identifier:
+  | id = IDENTIFIER { (id, mk_loc $startpos(id) $endpos(id)) }
 
 compute_statement:
   (* #152 — multi-target COMPUTE: `COMPUTE A B C = expr` binds
@@ -2642,19 +2712,26 @@ compute_statement:
      stays in [dest] for back-compat with downstream sites that
      only ever cared about one target; the rest go into
      [extra_dests] and the CPS lowering MOVE-shadows them. *)
-  | COMPUTE dest = IDENTIFIER extra_dests = list(IDENTIFIER)
+  | COMPUTE dest = IDENTIFIER extra_dests = list(located_identifier)
     EQUAL expr = arithmetic_expression
-    { mk_node (ComputeStmt { dest; extra_dests; expr;
+    (* CBL-57 write_spans order: [dest; extra_dests...]. *)
+    { let stmt = mk_node (ComputeStmt { dest; extra_dests = List.map fst extra_dests; expr;
                               on_size_error = None;
-                              not_on_size_error = None }) $startpos $endpos }
-  | COMPUTE dest = IDENTIFIER extra_dests = list(IDENTIFIER)
+                              not_on_size_error = None }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc
+        (mk_loc $startpos(dest) $endpos(dest) :: List.map snd extra_dests);
+      stmt }
+  | COMPUTE dest = IDENTIFIER extra_dests = list(located_identifier)
     EQUAL expr = arithmetic_expression
     handlers = size_error_handlers
     END_COMPUTE
     { let (ose, nose) = handlers in
-      mk_node (ComputeStmt { dest; extra_dests; expr;
+      let stmt = mk_node (ComputeStmt { dest; extra_dests = List.map fst extra_dests; expr;
                               on_size_error = ose;
-                              not_on_size_error = nose }) $startpos $endpos }
+                              not_on_size_error = nose }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc
+        (mk_loc $startpos(dest) $endpos(dest) :: List.map snd extra_dests);
+      stmt }
 
 (* Size error handlers: at least one of ON SIZE ERROR or NOT ON SIZE ERROR
    must be present. This avoids a shift/reduce conflict between the bare
@@ -2677,14 +2754,22 @@ inspect_statement:
   | INSPECT target = IDENTIFIER
     TALLYING counter = IDENTIFIER
     FOR what = inspect_for
-    { mk_node (InspectStmt { target; tallying = counter; for_what = what })
-              $startpos $endpos }
+    (* CBL-57 write_spans order: [target; tallying]. *)
+    { let stmt = mk_node (InspectStmt { target; tallying = counter; for_what = what })
+              $startpos $endpos in
+      cbl57_record_write_span stmt.loc
+        [mk_loc $startpos(target) $endpos(target);
+         mk_loc $startpos(counter) $endpos(counter)];
+      stmt }
   | INSPECT target = IDENTIFIER
     REPLACING mode = inspect_replacing_mode
     search = operand BY replacement = operand
-    { mk_node (InspectReplacingStmt { target; replacing = mode;
+    (* CBL-57 write_spans order: [target]. *)
+    { let stmt = mk_node (InspectReplacingStmt { target; replacing = mode;
                                        search; replacement })
-              $startpos $endpos }
+              $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(target) $endpos(target)];
+      stmt }
 
 inspect_for:
   | id = IDENTIFIER { InspectIdentifier id }
@@ -2903,11 +2988,19 @@ string_statement:
     INTO target = IDENTIFIER
     pointer = option(string_pointer_clause)
     END_STRING
-    { mk_node (StringStmt { sources; target; string_pointer = pointer }) $startpos $endpos }
+    (* CBL-57 write_spans order: [target; pointer?]. *)
+    { let stmt = mk_node (StringStmt { sources; target;
+        string_pointer = Option.map fst pointer }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc
+        (mk_loc $startpos(target) $endpos(target)
+         :: (match pointer with None -> [] | Some (_, ploc) -> [ploc]));
+      stmt }
 
 string_pointer_clause:
-  | WITH_KW POINTER pointer = IDENTIFIER { pointer }
-  | POINTER pointer = IDENTIFIER { pointer }
+  | WITH_KW POINTER pointer = IDENTIFIER
+    { (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
+  | POINTER pointer = IDENTIFIER
+    { (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
 
 string_source:
   | op = operand DELIMITED BY delimiter = operand
@@ -2920,11 +3013,20 @@ string_source:
 unstring_statement:
   | UNSTRING source = operand
     DELIMITED BY delimiters = separated_nonempty_list(OR, operand)
-    INTO targets = nonempty_list(IDENTIFIER)
+    INTO targets = nonempty_list(located_identifier)
     opts = unstring_options
     END_UNSTRING
+    (* CBL-57 write_spans order: [targets...; pointer?; tallying?]. *)
     { let (unstring_pointer, tallying) = opts in
-      mk_node (UnstringStmt { source; delimiters; targets; unstring_pointer; tallying }) $startpos $endpos }
+      let stmt = mk_node (UnstringStmt { source; delimiters;
+        targets = List.map fst targets;
+        unstring_pointer = Option.map fst unstring_pointer;
+        tallying = Option.map fst tallying }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc
+        (List.map snd targets
+         @ (match unstring_pointer with None -> [] | Some (_, ploc) -> [ploc])
+         @ (match tallying with None -> [] | Some (_, tloc) -> [tloc]));
+      stmt }
 
 unstring_options:
   | opts = list(unstring_option)
@@ -2937,16 +3039,27 @@ unstring_options:
 
 unstring_option:
   | pointer = string_pointer_clause { `Pointer pointer }
-  | TALLYING counter = IDENTIFIER { `Tallying counter }
-  | TALLYING IN counter = IDENTIFIER { `Tallying counter }
+  | TALLYING counter = IDENTIFIER
+    { `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
+  | TALLYING IN counter = IDENTIFIER
+    { `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
 
 set_statement:
   | SET id = IDENTIFIER TO value = operand
-    { mk_node (SetStmt (SetIndex (id, value))) $startpos $endpos }
+    (* CBL-57 write_spans order: [id]. *)
+    { let stmt = mk_node (SetStmt (SetIndex (id, value))) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(id) $endpos(id)];
+      stmt }
   | SET id = IDENTIFIER TO TRUE
-    { mk_node (SetStmt (SetCondition (id, true))) $startpos $endpos }
+    (* CBL-57 write_spans order: [id]. *)
+    { let stmt = mk_node (SetStmt (SetCondition (id, true))) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(id) $endpos(id)];
+      stmt }
   | SET id = IDENTIFIER TO FALSE
-    { mk_node (SetStmt (SetCondition (id, false))) $startpos $endpos }
+    (* CBL-57 write_spans order: [id]. *)
+    { let stmt = mk_node (SetStmt (SetCondition (id, false))) $startpos $endpos in
+      cbl57_record_write_span stmt.loc [mk_loc $startpos(id) $endpos(id)];
+      stmt }
 
 search_statement:
   | SEARCH table = IDENTIFIER
@@ -2982,12 +3095,16 @@ search_when:
     { (cond, stmts) }
 
 call_statement:
-  | CALL target = call_target 
+  | CALL target = call_target
     params = option(call_using_clause)
     ret = option(call_returning_clause)
+    (* CBL-57 write_spans order: [returning?]. *)
     { let using_params = Option.value params ~default:[] in
-      let returning = ret in
-      mk_node (CallStmt { call_target = target; using_params; returning }) $startpos $endpos }
+      let returning = Option.map fst ret in
+      let stmt = mk_node (CallStmt { call_target = target; using_params; returning }) $startpos $endpos in
+      cbl57_record_write_span stmt.loc
+        (match ret with None -> [] | Some (_, rloc) -> [rloc]);
+      stmt }
 
 call_target:
   | lit = STRING_LITERAL { CallLiteral lit }
@@ -2997,7 +3114,7 @@ call_using_clause:
   | USING params = nonempty_list(operand) { params }
 
 call_returning_clause:
-  | RETURNING id = IDENTIFIER { id }
+  | RETURNING id = IDENTIFIER { (id, mk_loc $startpos(id) $endpos(id)) }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }

@@ -780,6 +780,28 @@ type verification_division = {
     These annotations are metadata for off-chain verification and
     must not affect generated UPLC. *)
 
+(** Written-operand locations per statement (CBL-57, additive carrier).
+
+    The parser records, for every statement with a write target, the
+    statement's own location paired with the source locations of its
+    written operands in a fixed per-form order (documented at each
+    statement production in parser.mly). The AST keeps bare
+    [identifier]/[operand] destinations — no existing constructor or
+    record field changes type — so the CPS transform (the Cardano
+    lowering, which decides CBL-57) looks the written-operand location
+    up by the innermost statement location instead of reading it off a
+    node.
+
+    Keyed by statement location rather than physical identity: every
+    pass between the parser and the lowering (blockchain type
+    expansion, desugaring) preserves locations, so the table survives
+    them. Two inclusions of one copybook produce identical keys and
+    identical operand locations, so even a key collision reports the
+    same diagnostic text. A miss (a form the parser does not record)
+    falls back to the statement location: the refusal stays located,
+    just at the statement start. *)
+type write_spans = (loc * loc list) list
+
 type program = {
   identification : identification_division node;
   environment : environment_division node;
@@ -788,6 +810,7 @@ type program = {
   procedure : procedure_division node;
   end_contract_name : identifier;
   script_parameters : (identifier * loc) list;
+  write_spans : write_spans;
 }
 (** Complete CABOL program
 
@@ -802,7 +825,11 @@ type program = {
     binders of the program entry ([params = params @ ["ctx"]]) so the
     R4-P0 backend seam ([Backend_config.script_params]) can apply sidecar
     values. A parameter name is a compile-time constant: procedures may
-    read it as raw Plutus Data (USAGE DATA semantics) but never write it. *)
+    read it as raw Plutus Data (USAGE DATA semantics) but never write it.
+
+    [write_spans] carries the written-operand locations recorded by the
+    parser for CBL-57 (see [write_spans]); [[]] only if the producer
+    did not record any (never for parser output). *)
 
 (** Helper functions for AST construction *)
 let make_node node loc = { node; loc }
