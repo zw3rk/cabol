@@ -134,20 +134,10 @@ let flatten_with_stack ~source_file:_ root =
   (* Return mappings in order *)
   List.rev !mappings
 
-(* Convert mapping entries to position tracker format *)
-let to_position_tracker_mappings entries =
-  List.filter_map (function
-    | SourceMapping { pos; loc; name; _ } ->
-        Some {
-          Position_tracker.generated_pos = {
-            Position_tracker.line = pos.line;
-            column = pos.column;
-          };
-          source_loc = loc;
-          name;
-        }
-    | ResetMapping _ -> None  (* Resets are encoded differently *)
-  ) entries
+(* YAGNI-4: [to_position_tracker_mappings] lived here, exported in the
+   .mli, but had no call site in [src/] or [test/] — callers needing
+   position-tracker records build them themselves. Removed from both
+   files. *)
 
 (* Debug print mappings *)
 let debug_print_mappings entries =

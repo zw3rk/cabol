@@ -23,8 +23,9 @@ let contains haystack needle =
   n = 0 || loop 0
 
 let suggestions_for line =
-  (* get_context_help drives the same suggestion engine the parser's
-     error formatter uses; exercise the early-star case through it. *)
+  (* suggestions_for_line is the engine the parser's error formatter
+     uses (YAGNI-3 removed the uncalled get_context_help wrapper);
+     exercise the early-star case through it. *)
   Cabol_parser.Syntax_helper.suggestions_for_line line
 
 let test_early_star_suggests_comment_rule _ =
