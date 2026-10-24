@@ -1922,6 +1922,41 @@ builtin the catalogue carries (record the real gap instead — CBL-26);
 expect a variable-length byte PIC or a substring-search (contains)
 intrinsic (neither exists — record per CBL-26).
 
+Note (2026-10-24, DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS, no new CBL
+number; rule broadened 2026-10-24 for the round-1 review, missing-PIC
+fallback and fused-lowering inventory 2026-10-25 for the round-2
+review): an `OCCURS` array element (flat or qualified) at a typed
+`FUNCTION` position unwraps exactly like the other typed reads of
+that element kind — every array is a `List Data`, so the element is
+`unBData`-unwrapped for `PIC X/A` and `unIData`-unwrapped otherwise,
+including a missing `PIC` (`USAGE INTEGER` arrays, PIC-less `LINKAGE`
+`USAGE DATA` arrays), which takes the integer fallback
+(`src/cps/transform_expr.ml`: one shared `array_elem_unwrap_primop`
+decides for both `prepare_native_args` for the native-primop
+builtins and `unwrap_array_arg_by_pic` for the `CONSTR-DATA` tag,
+the `COUNT-SIGNATURES-IN` present flags, and the
+`COUNT-TX-*-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` minimums). The
+unwrap is selected by the element's `PIC`, not by the position: a
+kind-mismatched program still faults. Positions that take `Data`
+(`SERIALISE-DATA`, `EQUALS-DATA`, …, and the `VALUE-OF-*`
+policy/name keys — including the fused `MOVE FUNCTION`/`IF-REJECT`
+guard lowering (`src/cps/transform.ml:1578`) — whose lifts pass
+`OCCURS` elements through raw) keep the raw element. A `PIC X` `OCCURS` array initializes
+each element with `bData`, not `iData`
+(`src/cps/transform_perf.ml`: `wrap_as_data`). A nested `FUNCTION`
+result is passed to the outer builtin as-is — a call result is
+neither a `LINKAGE` read nor an array element, so no second
+automatic unwrap fires: `EQUALS-BYTES(FUNCTION
+UN-B-DATA(WS-ARR(2)), "AB")` succeeds. Recorded exceptions: a
+`LINKAGE` scalar at the `CONSTR-DATA` tag position is still passed
+raw (faults at run time); the `VALUE-OF-*` index is a syntactic
+integer literal and cannot take an array element; unknown
+`FUNCTION` names keep the raw operands and fail loudly downstream.
+DO: pass `WS-SIGNATORY(i)` to `EQUALS-BYTES` directly. DON'T:
+pre-unwrap an element by hand — it is redundant (no second unwrap
+fires on a call result), and a kind-mismatched manual unwrap
+faults.
+
 ---
 
 cost research, strictness equalization (ruling 1 of 2026-10-13), lane family/eq-cabol (2026-10-14), author Claude Sonnet 5.5, reviewed ACCEPT by gpt-6.1-sol (`lode/critical-review/cost-autoresearch/eq-cabol/REVIEW.md`), merged; CBL-48 as proposed. Application-time correction: the proposal said "a declared TAG group of the script info"; the entry states the decoder's scope as the reviewer measured it (named immediate children only; the exclusions are listed). The DO and DON'T were run on the locked vesting fixture with the merged compiler and the guard (`scripts/cost/guard.py matrix --case locked-fc01-cabol`).
@@ -2068,3 +2103,15 @@ In-source form, in the CONFIGURATION SECTION after `COMPILER-TARGET.`: `CHECKING
 ```
 
 **DON'T** — `MOVE 7 TO INPUT-N.` (or any write form above to a LINKAGE item) under `COMPILER-TARGET. CARDANO-UPLC-V3`: it is refused with CBL-57 naming the item.
+
+compiler-backlog lane family/compiler-backlog-20261024 (2026-10-24), commits aa2335dd7 (round 1) and round-2 follow-ups; DEBT-RC-CABOL-BUILTIN-ARGS. Builtin FUNCTION calls are checked at the semantic check (Cabol_validation.Type_checker, codes TYPE007/TYPE008); the unknown-CALL error is located on every transform-running subcommand. Every newly refused program failed before (a wrong-argument artifact, a late codegen failure, a runtime evaluator fault, or an uncaught exception); the fault class did produce artifacts at base — the round-2 probes compiled and then faulted at pluc evaluation — so refusal replaces a faulting artifact, never a working one. The one emitter change is the round-3 Data-position fix (a nested definite-bytestring result lowers with BData instead of IData). Regression: test/reg_RC_builtin_function_args.ml (36 tests: the round-1 pins, the round-1 review's exact probe programs — Boolean-carrying items, native BLS kinds, both AND/OR sides, nested calls, nested call spans — and the round-2 review's three blocking variants — COMPUTE NOT ON SIZE ERROR, identical-call spans, nested bytes at Data — with exact file, line, column and message). Corpus gate: make compile-examples 247 passed / 6 Midnight failures (unchanged from base); 8/8 family manifests compile. The calibration that keeps every compiling corpus program compiling (no program newly refused) is recorded in DEBT-RC-CABOL-BUILTIN-ARGS.
+
+**CBL-58 — Builtin FUNCTION arity and argument kinds check at the semantic check.** Every builtin FUNCTION the Cardano lowering maps is table-driven in the semantic check: 123 spellings — 84 canonical names (one per lowering arm) and 39 aliases — case- and underscore-insensitive, exact arity (variadic LIST-DATA; even >= 2 present-flag/signer pairs for COUNT-SIGNATURES-IN), per-position kinds (Boolean / integer / bytestring / Data / integer-literal / G1-element / G2-element / Miller-loop-result), and the definite UPLC result kind of every entry. The kind rule refuses only a DEFINITE mismatch: a literal of the wrong kind, a nested call whose scalar result kind is definite (ADD-INTEGER yields an integer, SHA-256 a bytestring, BLS12-381-G1-HASHTOGROUP a G1 element, EQ-INTEGER a Boolean), an arity error, or anything but an integer literal at an integer-literal-only position. A DATA ITEM's run-time kind is not fixed by its PICTURE (base programs MOVE TRUE or a G1 element into a numeric item and use it), so data items are UNKNOWN and pass; Data-yielding and unmapped call results pass the same way. Both AND/OR operands and every nested call (arity, kinds, locations) are checked; every diagnostic points at the offending FUNCTION call via program.function_call_spans (the parser records each operand-rule call span; the lowering ignores it). Argument orders to note: SLICE-BYTESTRING takes (start, length, bytes), and BLS scalarMul takes (scalar, element). Midnight programs skip this check (midnight_ir owns the intrinsics). A mismatch refuses with a located diagnostic naming the function, the argument position, the expected kind and the found kind.
+
+**DON'T** — `MOVE FUNCTION INTEGER-TO-BYTES(WS-N, 8, TRUE) TO WS-BS.` refuses: `reg-rc-builtin.cabol:19:9: error: [TYPE007] FUNCTION INTEGER-TO-BYTES: argument 3 must be an integer, but found a Boolean literal` (arguments 1-2 pass: WS-N is UNKNOWN, 8 is an integer; before: compiled, emitting integerToByteString with the arguments in the wrong positions). **DO** — `MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, WS-AMT-CACHE)` still compiles (corpus order). **DO** — `MOVE FUNCTION INTEGER-TO-BYTES(WS-B, 1, WS-N) TO WS-X.` after `MOVE TRUE TO WS-B` still compiles byte-identically (WS-B carries TRUE at run time).
+
+**CBL-59 — Unmapped FUNCTION names refuse at the semantic check.** A FUNCTION name the compiler does not map (e.g. INTEGER-TO-STRING, which has no UPLC builtin) refuses at the semantic check with a located diagnostic (code TYPE008) listing the supported FUNCTION names, instead of dying late in code generation.
+
+**DON'T** — `MOVE FUNCTION INTEGER-TO-STRING(WS-N) TO WS-S.` refuses: `reg-rc-builtin.cabol:19:9: error: [TYPE008] FUNCTION INTEGER-TO-STRING is not mapped by this compiler (no UPLC builtin implements it); supported FUNCTION names: ADD-INTEGER, ...` (before: `error: [BE-CODEGEN] Builtin INTEGER-TO-STRING not yet mapped`).
+
+**CBL-60 — Every transform-running subcommand reports the same located diagnostic.** `cabol cps` on an unknown CALL name died with an uncaught Cabol_cps.Transform_error.Error (exit 2). It now catches the error and reports `CPS transformation error: <file>:<line>:<col>: Invalid CALL usage: Unknown function: <name>`, exiting non-zero — the same located diagnostic `cabol compile` reports (the unknown-CALL error itself now carries the CALL statement's span via raise_located; the message text is unchanged). `cabol parse` stays syntax-only.

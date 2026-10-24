@@ -336,7 +336,16 @@ let baseline_interfaces =
        and checked goal records, the planner arithmetic evidence + scheduler
        transition, and the executor arithmetic checks. syntax/checked/
        planner/reference_executor .mli re-pinned above. *)
-    ("checked.mli", "d2ed2fe556486c33fa0ee973a20af137");
+    (* Empty-token-name lane 2026-10-24 (DEBT-CLG-EMPTY-TOKEN-NAME):
+       re-pinned for the decode_hex_nominal_literal doc note — the empty
+       token_name spelling decodes to the empty byte string; no val added
+       or removed. Assertion strength unchanged (the same exact-digest
+       pin). Digest derived through this test's own pipeline: fresh
+       `dune build @install`, md5 of the installed
+       _build/install/default/lib/cabol/cardalog/checked.mli, which equals
+       the source src/cardalog/checked.mli (the request-variant strip is
+       identity for this file). *)
+    ("checked.mli", "e3617a79359b178acefd7c2591b425f5");
     ("constr_redeemer_head.mli", "3c9cc851bb3881200b69e1d345ea9d96");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
     ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");

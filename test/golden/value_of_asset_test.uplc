@@ -4,48 +4,49 @@
       [(lam f_nullList_19281
          [(lam f_fstPair_19282
             [(lam f_sndPair_19283
-               [(lam Z_19215
-                  (lam ctx_0
-                    (force
-                      (case
-                        [(builtin equalsInteger)
-                          [(force (builtin chooseData))
-                            ctx_0
-                            (lam choose_data_case_18936 (con integer 0))
-                            (lam choose_data_case_18935 (con integer 1))
-                            (lam choose_data_case_18934 (con integer 2))
-                            (lam choose_data_case_18933 (con integer 3))
-                            (lam choose_data_case_18932 (con integer 4))
-                            (lam choose_data_case_18931 (con integer 5))]
-                          (con integer 0)]
-                        (delay (error))
-                        (delay
-                          [(lam v3_ctx_pair_18939
-                             (case
-                               v3_ctx_pair_18939
-                               (lam pv11_pair_a_19227
-                                 (lam pv11_pair_b_19228
-                                   (force
-                                     (case
-                                       [(builtin equalsInteger)
-                                         pv11_pair_a_19227
-                                         (con integer 0)]
-                                       (delay (error))
-                                       (delay
-                                         [(lam v3_ctx_fields_18942
-                                            (force
-                                              (case
-                                                v3_ctx_fields_18942
-                                                (lam pv11_list_h_19277
-                                                  (lam pv11_list_t_19278
-                                                    (delay
-                                                      [(lam v3_shape_tail_355_18944
-                                                         [(lam D_TRANSACTION_18945
-                                                            (force
-                                                              (case
-                                                                v3_shape_tail_355_18944
-                                                                (lam pv11_list_h_19275
-                                                                  (lam pv11_list_t_19276
+               [(lam factor_19284
+                  [(lam Z_19215
+                     (lam ctx_0
+                       (force
+                         (case
+                           [(builtin equalsInteger)
+                             [(force (builtin chooseData))
+                               ctx_0
+                               (lam choose_data_case_18936 (con integer 0))
+                               (lam choose_data_case_18935 (con integer 1))
+                               (lam choose_data_case_18934 (con integer 2))
+                               (lam choose_data_case_18933 (con integer 3))
+                               (lam choose_data_case_18932 (con integer 4))
+                               (lam choose_data_case_18931 (con integer 5))]
+                             (con integer 0)]
+                           (delay (error))
+                           (delay
+                             [(lam v3_ctx_pair_18939
+                                (case
+                                  v3_ctx_pair_18939
+                                  (lam pv11_pair_a_19227
+                                    (lam pv11_pair_b_19228
+                                      (force
+                                        (case
+                                          [(builtin equalsInteger)
+                                            pv11_pair_a_19227
+                                            (con integer 0)]
+                                          (delay (error))
+                                          (delay
+                                            [(lam v3_ctx_fields_18942
+                                               (force
+                                                 (case
+                                                   v3_ctx_fields_18942
+                                                   (lam pv11_list_h_19277
+                                                     (lam pv11_list_t_19278
+                                                       (delay
+                                                         [(lam v3_shape_tail_355_18944
+                                                            [(lam D_TRANSACTION_18945
+                                                               (force
+                                                                 (case
+                                                                   v3_shape_tail_355_18944
+                                                                   (lam pv11_list_h_19275
+                                                                    (lam pv11_list_t_19276
                                                                     (delay
                                                                     [(lam v3_shape_tail_357_18947
                                                                     [(lam D_REDEEMER_18948
@@ -399,34 +400,8 @@
                                                                     [f_tailList_19280
                                                                     lookup_lst_210_19178]])
                                                                     (delay
-                                                                    [Z_19215
-                                                                    (lam lookup_self_194_19187
-                                                                    (lam lookup_lst_195_19188
-                                                                    (force
-                                                                    (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_195_19188]
-                                                                    (delay
-                                                                    [(lam lookup_head_p_197_19190
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_197_19190]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #5151)]]
-                                                                    (delay
-                                                                    [lookup_self_194_19187
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_195_19188]])
-                                                                    (delay
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_197_19190]]))))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_195_19188]])
-                                                                    (delay
-                                                                    (con integer 0))))))
+                                                                    [factor_19284
+                                                                    Z_19215
                                                                     [(builtin unMapData)
                                                                     [f_sndPair_19283
                                                                     lookup_head_p_212_19180]]]))))
@@ -456,34 +431,8 @@
                                                                     [f_tailList_19280
                                                                     lookup_lst_171_19145]])
                                                                     (delay
-                                                                    [Z_19215
-                                                                    (lam lookup_self_155_19154
-                                                                    (lam lookup_lst_156_19155
-                                                                    (force
-                                                                    (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_156_19155]
-                                                                    (delay
-                                                                    [(lam lookup_head_p_158_19157
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_158_19157]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #5151)]]
-                                                                    (delay
-                                                                    [lookup_self_155_19154
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_156_19155]])
-                                                                    (delay
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_158_19157]]))))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_156_19155]])
-                                                                    (delay
-                                                                    (con integer 0))))))
+                                                                    [factor_19284
+                                                                    Z_19215
                                                                     [(builtin unMapData)
                                                                     [f_sndPair_19283
                                                                     lookup_head_p_173_19147]]]))))
@@ -750,17 +699,44 @@
                                                                     [f_headList_19279
                                                                     v3_shape_tail_355_18944]])
                                                                     pv11_list_t_19276])))
-                                                                (delay (error)))))
-                                                           pv11_list_h_19277])
-                                                        pv11_list_t_19278])))
-                                                (delay (error)))))
-                                           pv11_pair_b_19228])))))))
-                            [(builtin unConstrData) ctx_0]])))))
-                 (lam f_19216
-                   [(lam x_19217
-                      [f_19216 (lam v_19218 [x_19217 x_19217 v_19218])])
-                     (lam x_19219
-                       [f_19216 (lam v_19220 [x_19219 x_19219 v_19220])])])])
+                                                                   (delay
+                                                                    (error)))))
+                                                              pv11_list_h_19277])
+                                                           pv11_list_t_19278])))
+                                                   (delay (error)))))
+                                              pv11_pair_b_19228])))))))
+                               [(builtin unConstrData) ctx_0]])))))
+                    (lam f_19216
+                      [(lam x_19217
+                         [f_19216 (lam v_19218 [x_19217 x_19217 v_19218])])
+                        (lam x_19219
+                          [f_19216 (lam v_19220 [x_19219 x_19219 v_19220])])])])
+                 (lam Z_19285
+                   [Z_19285
+                     (lam lookup_self_194_19187
+                       (lam lookup_lst_195_19188
+                         (force
+                           (case
+                             [f_nullList_19281 lookup_lst_195_19188]
+                             (delay
+                               [(lam lookup_head_p_197_19190
+                                  (force
+                                    (case
+                                      [(builtin equalsData)
+                                        [f_fstPair_19282
+                                          lookup_head_p_197_19190]
+                                        [(builtin bData)
+                                          (con bytestring #5151)]]
+                                      (delay
+                                        [lookup_self_194_19187
+                                          [f_tailList_19280
+                                            lookup_lst_195_19188]])
+                                      (delay
+                                        [(builtin unIData)
+                                          [f_sndPair_19283
+                                            lookup_head_p_197_19190]]))))
+                                 [f_headList_19279 lookup_lst_195_19188]])
+                             (delay (con integer 0))))))])])
               (force (force (builtin sndPair)))])
            (force (force (builtin fstPair)))])
         (force (builtin nullList))])

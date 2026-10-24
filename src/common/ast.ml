@@ -811,6 +811,7 @@ type program = {
   end_contract_name : identifier;
   script_parameters : (identifier * loc) list;
   write_spans : write_spans;
+  function_call_spans : (operand * loc) list;
 }
 (** Complete CABOL program
 
@@ -829,7 +830,19 @@ type program = {
 
     [write_spans] carries the written-operand locations recorded by the
     parser for CBL-57 (see [write_spans]); [[]] only if the producer
-    did not record any (never for parser output). *)
+    did not record any (never for parser output).
+
+    [function_call_spans] carries the source span of every FUNCTION-call
+    operand the parser reduced (CBL-58, round-2 finding 5): one
+    (call, span) pair per [operand]-rule FUNCTION reduction, outermost
+    source order. Bare nested operands (call arguments, array indices)
+    have no [node] of their own, so the semantic check resolves a nested
+    call's diagnostic span from this carrier, preferring a candidate
+    inside the enclosing span and falling back to the enclosing span
+    when the call is absent (parser desugars such as word-form MOD build
+    calls without a source span). [[]] for programs without calls; the
+    lowering ignores it, so existing spans and source maps are
+    unchanged. *)
 
 (** Helper functions for AST construction *)
 let make_node node loc = { node; loc }

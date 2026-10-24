@@ -193,9 +193,14 @@ let test_claim_uplc_identity _ =
      PV11b-r2 destructuring, 2026-10-20: pretty
      eecae773b0901e65a3951fb2be80f3b4 ->
      b66ae44dc94ff5cdb568f0d9203610e7. Compact 948d0e71e3e22ce202ca0ce3243add20 ->
-     e1a2c53a875100a021418607782d8aa1. *)
-  assert_uplc_identity "claim" artifacts "b66ae44dc94ff5cdb568f0d9203610e7"
-    "e1a2c53a875100a021418607782d8aa1"
+     e1a2c53a875100a021418607782d8aa1.
+     O3 code factoring, 2026-10-20: pretty
+     b66ae44dc94ff5cdb568f0d9203610e7 ->
+     bfa829fda28d1d2bdb506bf24fb27e8c. Compact e1a2c53a875100a021418607782d8aa1
+     -> a6dc0e1b74dadcf8481a930f5b0c151b. Verdicts, fees and maps proven
+     unchanged against baseline-r6 first. *)
+  assert_uplc_identity "claim" artifacts "bfa829fda28d1d2bdb506bf24fb27e8c"
+    "a6dc0e1b74dadcf8481a930f5b0c151b"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -288,8 +293,11 @@ let test_refund_parameter_truth _ =
   let filename = refund_path in
   let artifacts = compile_public ~filename (read_file filename) in
   let decoded = decode_of artifacts in
+  (* O3 code factoring, 2026-10-20: the shared call repeats the
+     declaration/use spans as argument locations, so the map carries
+     the same truthful coordinates twice. No novel coordinates. *)
   assert_coordinates "refund" "adabasic_parameter_0"
-    [ (3, 1); (6, 31); (6, 31) ]
+    [ (3, 1); (6, 31); (6, 31); (3, 1); (6, 31) ]
     decoded;
   assert_coordinates "refund" "adabasic_parameter_1"
     [ (4, 1); (5, 49); (5, 49) ]
@@ -311,9 +319,14 @@ let test_refund_parameter_truth _ =
      PV11b pair-case, 2026-10-19: pretty b2a1654cc4da29feacca3d548d2e131c
      -> 0923a586a28d547b4180f25d26db65cd. Compact
      4a1fe35069b6d094dba2af5fade23afe ->
-     77d0e83971ab37120d96da35ff38a1f8. *)
-  assert_uplc_identity "refund" artifacts "710850d5f131aba7dfd22831f6cf6fa5"
-    "9e8294a114b650e6164b128a7b605a58"
+     77d0e83971ab37120d96da35ff38a1f8.
+     O3 code factoring, 2026-10-20: pretty 710850d5f131aba7dfd22831f6cf6fa5
+     -> 225af39de907d871b27e1f99aae8ebbb. Compact
+     9e8294a114b650e6164b128a7b605a58 ->
+     c430e26d67edf3148576b3072a607696. Verdicts, fees and maps proven
+     unchanged against baseline-r6 first. *)
+  assert_uplc_identity "refund" artifacts "225af39de907d871b27e1f99aae8ebbb"
+    "c430e26d67edf3148576b3072a607696"
 
 let suite =
   "b05-source-coordinates"

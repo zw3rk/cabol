@@ -42,9 +42,14 @@ let cps_command filename copy_dirs =
   | Ok program ->
       require_type_safe program;
       let cps_prog =
-        Cabol_common.Phase_timings.with_phase
-          Cabol_common.Phase_timings.Transform (fun () ->
-            Cabol_cps.Transform.transform_program program)
+        try
+          Cabol_common.Phase_timings.with_phase
+            Cabol_common.Phase_timings.Transform (fun () ->
+              Cabol_cps.Transform.transform_program program)
+        with Cabol_cps.Transform_error.Error err ->
+          Printf.eprintf "CPS transformation error: %s\n"
+            (Cabol_cps.Transform_error.to_string err);
+          exit 1
       in
       (* CPS command always uses O1 optimization *)
       let optimized_prog =

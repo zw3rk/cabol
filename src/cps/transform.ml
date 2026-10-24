@@ -4660,9 +4660,9 @@ and transform_call_stmt ctx call =
                else
                  (* L13: unknown static CALL refused at compile time with a
                     typed, located error instead of a runtime TError artifact. *)
-                 Error.raise
-                   (InvalidCallUsage
-                      (Printf.sprintf "Unknown function: %s" name))))
+                 Error.raise_located !Utils.current_stmt_loc
+                   (Printf.sprintf "Invalid CALL usage: Unknown function: %s"
+                      name)))
   | CallIdentifier id ->
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare

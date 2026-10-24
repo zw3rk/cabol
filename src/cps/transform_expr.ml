@@ -223,6 +223,32 @@ let find_pic ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** Shared array-element unwrap decision for typed builtin positions
+    (R3: DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS). Returns [Some primop]
+    exactly when [op] reads an OCCURS element
+    ([OpArrayAccess]/[OpQualifiedArray]) — separating "is this operand
+    an array element" from "which PIC does it have" — and [None] for
+    anything else. The primop is the declared element PIC's
+    ([PUnBData] for PIC X/A, [PUnIData] otherwise), INCLUDING a
+    missing PIC (USAGE INTEGER arrays, PIC-less USAGE DATA arrays):
+    every array is a [List Data], so an element read yields Data and
+    must be unwrapped, and [None] PIC falls back to integer — exactly
+    [prepare_native_args]' decision. Both [prepare_native_args] and
+    [unwrap_array_arg_by_pic] call this so they cannot drift apart. *)
+let array_elem_unwrap_primop ctx op =
+  let elem_pic =
+    match op with
+    | OpArrayAccess (arr, _) -> Some (find_pic ctx arr)
+    | OpQualifiedArray (field, _, _) -> Some (find_pic ctx field)
+    | _ -> None
+  in
+  match elem_pic with
+  | None -> None
+  | Some (Some pic)
+    when String.contains pic 'X' || String.contains pic 'A' ->
+      Some PUnBData
+  | Some _ -> Some PUnIData
+
 (** M2: full description lookup, working-storage first (MOVE
     destinations usually live there). *)
 let find_data_desc ctx name =
@@ -1157,7 +1183,7 @@ and transform_operand ctx = function
          so the resulting CPS is closed under the cont-binding
          invariant. *)
       let arg_terms = List.map (transform_operand ctx) args in
-      (* Auto-unwrap LINKAGE leaf fields before native primops.
+      (* Auto-unwrap Data-carrying operands before native primops.
          A LINKAGE PIC X field reaches [transform_operand] as a
          [TSelect] chain producing a [Data] value (B bytes); a
          native primop like [PSha256] / [PVerifyEd25519Signature] /
@@ -1168,12 +1194,19 @@ and transform_operand ctx = function
          For each arg whose source is a LINKAGE leaf, bind the
          data value to a fresh var and apply [PUnBData] (PIC X/A)
          or [PUnIData] (PIC 9/S/V) before passing the unwrapped
-         value to the primop. Non-LINKAGE args pass through —
-         WS scalars are already native and literals are already
-         constants. Special handlers below (VALUE-OF-OUTPUT-ASSET,
-         VALUE-PAID-TO-PUBKEY, …) bypass this since they call
-         [lift_operand_to_data] themselves to keep the Data
-         shape they need. *)
+         value to the primop. OCCURS element reads
+         ([OpArrayAccess] / [OpQualifiedArray]) take the same path:
+         every array is a [List Data] (LINKAGE lists arrive as such;
+         WS arrays are built as such by [build_data_list_init]), so
+         each element is Data regardless of WS/LINKAGE origin — the
+         same rule as [is_linkage_field_expr] — and the element kind
+         is the array's declared PIC — the same rule as
+         [is_bytestring_expr]. Non-array, non-LINKAGE args pass
+         through — WS scalars are already native and literals are
+         already constants. Special handlers below
+         (VALUE-OF-OUTPUT-ASSET, VALUE-PAID-TO-PUBKEY, …) bypass
+         this since they call [lift_operand_to_data] themselves to
+         keep the Data shape they need. *)
       let prepare_native_args body_fn =
         let pic_is_alphanumeric pic =
           String.contains pic 'X' || String.contains pic 'A'
@@ -1194,6 +1227,12 @@ and transform_operand ctx = function
                     Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
                       field records <> None
+                (* OCCURS element reads yield Data regardless of
+                   WS/LINKAGE origin — the same rule as
+                   [is_linkage_field_expr], extended to the qualified
+                   form, which reads through the same
+                   headList/tailList Data path. *)
+                | OpArrayAccess _ | OpQualifiedArray _ -> true
                 | _ -> false
               in
               if not is_linkage then
@@ -1216,6 +1255,20 @@ and transform_operand ctx = function
                       (match find_pic ctx field with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
+                  (* The element kind is the array's declared PIC —
+                     the shared [array_elem_unwrap_primop] decision
+                     (which reads the array name for [OpArrayAccess]
+                     and the field name for [OpQualifiedArray],
+                     matching [operand_type] in validation), including
+                     its integer fallback for a missing PIC. *)
+                  | OpArrayAccess _ as arr_op ->
+                      (match array_elem_unwrap_primop ctx arr_op with
+                       | Some PUnBData -> true
+                       | _ -> false)
+                  | OpQualifiedArray _ as arr_op ->
+                      (match array_elem_unwrap_primop ctx arr_op with
+                       | Some PUnBData -> true
+                       | _ -> false)
                   | _ -> false
                 in
                 let primop = if bs then PUnBData else PUnIData in
@@ -1288,6 +1341,19 @@ and transform_operand ctx = function
                  | Some pic -> String.contains pic 'X'
                             || String.contains pic 'A'
                  | None -> false)
+            | Cabol_common.Ast.OpFunctionCall (fname, _) ->
+                (* A nested call with a definite bytestring result
+                   (SHA-256, APPEND-BYTES, SERIALISE-DATA, ...) lowers
+                   to a raw UPLC bytestring exactly like a string
+                   literal, so it takes BData; any other call result
+                   keeps IData (integers must keep it). *)
+                (match
+                   Cabol_validation.Type_checker.function_result_kind
+                     (Cabol_validation.Type_checker.normalise_function_name
+                        fname)
+                 with
+                | Cabol_validation.Type_checker.RBytes -> true
+                | _ -> false)
             | _ -> false
           in
           let primop =
@@ -1348,30 +1414,50 @@ and transform_operand ctx = function
              "FUNCTION %s: argument shape does not match the arity \
               just checked by expect_args" label))
       in
+      (* OCCURS elements at typed positions unwrap with the shared
+         [array_elem_unwrap_primop] decision — the SAME rule as
+         [prepare_native_args] above, including its integer fallback
+         for a missing PIC. Non-array operands pass through
+         unchanged. *)
+      let unwrap_array_arg_by_pic op raw =
+        match array_elem_unwrap_primop ctx op with
+        | None -> raw
+        | Some primop ->
+            let raw_var = fresh_var "fnarg_arr_data" in
+            let unwrapped = fresh_var "fnarg_arr" in
+            TLet (raw_var, raw,
+              bind_primop primop [TVar raw_var] unwrapped
+                (TVar unwrapped))
+      in
       let unwrap_integer_arg_if_linkage op raw =
-        let needs_unwrap =
-          match op with
-          | Cabol_common.Ast.OpIdentifier id ->
-              Field_resolver.find_field_hierarchical
-                ctx.linkage_records ctx.linkage_param_names id <> None
-              && not (is_value_override ctx id)
-          | Cabol_common.Ast.OpQualified (field, record) ->
-              Field_resolver.resolve_qualified_field
-                ctx.linkage_records ctx.linkage_param_names field [record]
-              <> None
-          | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-              Field_resolver.resolve_qualified_field
-                ctx.linkage_records ctx.linkage_param_names field records
-              <> None
-          | _ -> false
-        in
-        if not needs_unwrap then raw
-        else
-          let raw_var = fresh_var "fnarg_int_data" in
-          let unwrapped = fresh_var "fnarg_int" in
-          TLet (raw_var, raw,
-            bind_primop PUnIData [TVar raw_var] unwrapped
-              (TVar unwrapped))
+        match op with
+        | Cabol_common.Ast.OpArrayAccess _
+        | Cabol_common.Ast.OpQualifiedArray _ ->
+            unwrap_array_arg_by_pic op raw
+        | _ ->
+            let needs_unwrap =
+              match op with
+              | Cabol_common.Ast.OpIdentifier id ->
+                  Field_resolver.find_field_hierarchical
+                    ctx.linkage_records ctx.linkage_param_names id <> None
+                  && not (is_value_override ctx id)
+              | Cabol_common.Ast.OpQualified (field, record) ->
+                  Field_resolver.resolve_qualified_field
+                    ctx.linkage_records ctx.linkage_param_names field [record]
+                  <> None
+              | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+                  Field_resolver.resolve_qualified_field
+                    ctx.linkage_records ctx.linkage_param_names field records
+                  <> None
+              | _ -> false
+            in
+            if not needs_unwrap then raw
+            else
+              let raw_var = fresh_var "fnarg_int_data" in
+              let unwrapped = fresh_var "fnarg_int" in
+              TLet (raw_var, raw,
+                bind_primop PUnIData [TVar raw_var] unwrapped
+                  (TVar unwrapped))
       in
       (* G-B gap-closure (WO-GB-cabol, CC-0100 unlock): the
          BYTESTRING-AND/OR/XOR spellings are the policy-grade bitwise
@@ -1671,7 +1757,9 @@ and transform_operand ctx = function
                    TLetCont (k_constr, [r], TVar r,
                      TLetCont (k_unlist, [fields],
                        TPrimApp (PConstrData,
-                         [transform_operand ctx tag_op; TVar fields],
+                         [unwrap_array_arg_by_pic tag_op
+                            (transform_operand ctx tag_op);
+                          TVar fields],
                          k_constr),
                        TPrimApp (PUnListData, [TVar fields_data], k_unlist))))
              | _ -> invariant_arg_shape "CONSTR-DATA")
@@ -1961,8 +2049,8 @@ and transform_operand ctx = function
            (* outputs[N].value lookup. N must be a literal integer.
               Operands are bytestring-shaped keys; if they're
               already-Data sources (LINKAGE field, SELECT binding,
-              CURRENT-POLICY-ID) pass through unchanged, otherwise
-              PBData-wrap. *)
+              CURRENT-POLICY-ID, OCCURS element) pass through
+              unchanged, otherwise PBData-wrap. *)
            let lift op =
              let raw = transform_operand ctx op in
              let already_data =
@@ -1975,6 +2063,8 @@ and transform_operand ctx = function
                    || Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
                      && not (is_value_override ctx id)
+               | Cabol_common.Ast.OpArrayAccess (_, _)
+               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
                | _ -> false
              in
              if already_data then raw
@@ -1997,6 +2087,11 @@ and transform_operand ctx = function
                   "FUNCTION VALUE-OF-OUTPUT-ASSET expects \
                    (integer-literal, policy, name)"))
        | "VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET" ->
+           (* inputs[N].value lookup. N must be a literal integer.
+              Policy/name operands that are already Data (LINKAGE
+              field, SELECT binding, CURRENT-POLICY-ID, OCCURS
+              element) pass through unchanged, otherwise
+              PBData-wrap. *)
            let lift op =
              let raw = transform_operand ctx op in
              let already_data =
@@ -2009,6 +2104,8 @@ and transform_operand ctx = function
                    || Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
                      && not (is_value_override ctx id)
+               | Cabol_common.Ast.OpArrayAccess (_, _)
+               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
                | _ -> false
              in
              if already_data then raw
@@ -2031,6 +2128,10 @@ and transform_operand ctx = function
                   "FUNCTION VALUE-OF-INPUT-ASSET expects \
                    (integer-literal, policy, name)"))
        | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" ->
+           (* Minted-value lookup. Policy/name operands that are
+              already Data (LINKAGE field, SELECT binding,
+              CURRENT-POLICY-ID, OCCURS element) pass through
+              unchanged, otherwise PBData-wrap. *)
            let lift op =
              let raw = transform_operand ctx op in
              let already_data =
@@ -2043,6 +2144,8 @@ and transform_operand ctx = function
                    || Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
                      && not (is_value_override ctx id)
+               | Cabol_common.Ast.OpArrayAccess (_, _)
+               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
                | _ -> false
              in
              if already_data then raw

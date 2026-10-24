@@ -495,7 +495,9 @@ half; controller applies — this lane does not edit register files):
 > `sum_input_asset/4` (det, summed per-asset totals; **absent assets
 > total zero**). Party is `payment_key_hash` (a `script` party awaits
 > own-identity substrate). `currency_symbol` literals are exactly 56 hex;
-> `token_name` literals 0–64 even-length hex. Every enumeration needs the
+> `token_name` literals 0–64 even-length hex; the empty spelling `""`
+> decodes to the empty byte string (the ledger allows an empty token
+> name — DEBT-CLG-EMPTY-TOKEN-NAME, closed 2026-10-24). Every enumeration needs the
 > relation's finite bound entry (CLG-13); arithmetic only after the Total
 > is bound (CLG-07). Status: checked and reference-executed; **not yet
 > lowered by a public CLI route** — artifacts using them are
@@ -1566,19 +1568,35 @@ residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, m
 
 The CLG-26 minting family gains the per-policy census at the checked
 level: `pred mint_policy_asset_count(currency_symbol::in, integer::out)
-is semidet.` — for a GROUND policy key, the number of mint-fixture rows
-under that decoded policy key (a burn entry counts; a policy absent from
-the mint fixture has NO row — the clause fails closed, never a default 0
-row; an absent mint fixture materializes zero rows).
+is semidet.` — for a GROUND policy key, the number of DISTINCT decoded
+token names under that decoded policy key (a burn entry counts; a policy
+absent from the mint fixture has NO row — the clause fails closed, never
+a default 0 row; an absent mint fixture materializes zero rows).
 The In-keyed policy column follows the `tx_mint_asset` law (CLG-26:
 call only with a bound key and a fresh output variable — `CLOG-E2301`
 otherwise); the count is computed from the shared mint fixture (the same
-rows `tx_mint/3` enumerates), counting every row under the queried
-decoded policy key — repeated decoded token names are not deduplicated
-and increase the count. Reserved
+rows `tx_mint/3` enumerates), deduplicated on the canonicalized
+(policy, token) atoms exactly like `mint_asset_count/1` — repeated
+spellings of one canonical key count once, never inflated. Reserved
 definition (defining it in source is `CLOG-E2508`);
 status: checked and reference-executed, accepted-pending-route (A6),
 the family's standing status.
+
+User decision 2026-10-24 (DEBT-RC-CLG-MINT-COUNT): the distinct-token
+meaning is intended — on chain the mint map holds each (policy, token)
+once, so model and chain agree on every mint fixture the checker accepts.
+Empty token names are accepted (DEBT-CLG-EMPTY-TOKEN-NAME, closed
+2026-10-24): `Checked.decode_hex_nominal_literal` maps the `token_name`
+spelling `""` to the empty byte string, so mint/output/input fixture
+rows, quoted `token_name` literals in rules and source facts, and ground
+`token_name` keys in every keyed mint/value view model the ledger-legal
+empty name; the shared `Hex.decode` contract is unchanged and still
+refuses empty input for every other nominal (policy ids, hashes,
+addresses), and odd-length, non-hex, and 33-byte token names still fail
+with `CLOG-E2513`/`CLOG-E2013` exactly as before. The 2026-10-13
+row-counting implementation is superseded; both counts share
+one deduplication helper (`distinct_mint_asset_keys` in
+`src/cardalog/cardano_relations.ml`) so they cannot drift again.
 
 ```prolog
 pred mint_policy_asset_count(currency_symbol::in, integer::out) is semidet.

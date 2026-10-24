@@ -1096,6 +1096,11 @@ source in a comment (then a line directive). Checked on a small dune
 project: without the fix a private interface change breaks the next link;
 with it both consumers rebuild and run.
 
+Re-checked 2026-10-24 (lane 12, family/compiler-backlog-20261024): a fresh
+change to `src/pascard/ep_compile.ml` (inferred interface) rebuilt its
+consumers on the first `dune build -j 1`; `test_rb01_private_profile` passed.
+**CLOSED.**
+
 ### DEBT-RC-MERGE-GATE: the campaign merge gate did not read the test output until 864d2141c
 
 `lode/language-family/residual-closure-2026-10-05/lane-merge.sh` passed the
@@ -1110,6 +1115,14 @@ is not checked; keep the record short and re-derive it at each stage exit.
 dependent under load); it needs a private temp path.
 
 ### DEBT-RC-KARDA-RAW-INTERNAL: Karda forms that pass the checker and fail in code generation with an internal message
+
+**CLOSED 2026-10-24 (lane 12, commits 1db3d9aad, 8dee5ed8b).** The checker
+(`src/karda/locked_check.ml`) now refuses every form below with a located
+diagnostic (KARD-E2823 / E2828 / E2833; register KRD-44..48); the emitter is
+unchanged, so no artifact changed. The emitter's other internal messages were
+checked one by one; none is reachable from a program that passes `check`
+(inventory: `lode/critical-review/compiler-backlog-20261024/LANE-REPORT.md`). Regression:
+`test/karda/test_karda_locked_internal_refusals.ml`. Original entry:
 
 Two of this class were fixed on 2026-10-13 (`f633e1d24`: `+/` and `&/` over
 an unchecked list; `2336d13d6`: `&/` over a membership vector never
@@ -1129,6 +1142,22 @@ at `check`. See the guard in
 
 ### DEBT-RC-CABOL-BUILTIN-ARGS: CABOL does not check the arguments of builtin FUNCTIONs and CALL names early
 
+**CLOSED 2026-10-24 (lane 12, commits aa2335dd7, 2427b6b9f; register
+CBL-58..60).** The semantic check (`src/validation/type_checker.ml`) checks
+the arity and argument kinds of the 96 mapped builtin FUNCTIONs (TYPE007)
+and refuses unmapped FUNCTION names (TYPE008); the unknown-CALL error is
+located and `cabol cps` reports it like `cabol compile`. Calibration: the
+first strict kind table refused 14 compiling corpus programs (CU-023, -027,
+-045, -050, -051, -056, -114, -123, -124, -127, -145, -226, -229, -230).
+Two causes were errors in the table itself (SLICE-BYTESTRING is (start,
+length, bytes); BLS scalarMul is (scalar, element)). The rest pass Data
+where bytes or an integer is expected (bytes-shaped LINKAGE fields, which the
+lowering unwraps with UnBData, and Data array elements); the check admits
+these, so no compiling program is newly refused. Whether every admitted
+Data-array shape is unwrapped at run time is not yet checked at value level
+(see the follow-up entry DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS once the lane
+review settles it). Original entry:
+
 - `FUNCTION INTEGER-TO-BYTES(WS-N, 8, TRUE)` (arguments in the wrong order)
   compiles; the right order is (big-endian, width, value).
 - `FUNCTION INTEGER-TO-STRING` parses and then fails with
@@ -1137,13 +1166,74 @@ at `check`. See the guard in
   with a diagnostic; `cabol cps` ends with an uncaught
   `Cabol_cps.Transform_error.Error`.
 
+### DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS: Data array elements at typed builtin positions are not unwrapped by the lowering
+
+**OPEN (recorded 2026-10-24, lane 12 round 2; from the round-1 review
+dossier `lode/critical-review/compiler-backlog-20261024/REVIEW.md` and
+its 14-program evidence table).** The semantic check admits Data array
+elements at integer/bytestring builtin positions (they are UNKNOWN to
+the kind check), but the lowering only unwraps scalar/qualified LINKAGE
+operands (`prepare_native_args` in `src/cps/transform_expr.ml`);
+array elements take the unchanged path, so the raw Data value reaches
+the native primop and faults. Confirmed missing unwraps (isolated
+emitted-read probes, each exiting 6; whole-contract reachability is NOT
+established):
+- CU-145:455 — signatory array Data element into EQUALS-BYTES, no
+  `unBData` (the contract also has an earlier initializer fault, which
+  limits end-to-end reachability claims);
+- CU-229:945,960 — nibble/prefix arrays into CONS-BYTES, no `unIData` /
+  `unBData`;
+- CU-230:370,376 — coefficient array into G2-SCALARMUL, no `unIData`;
+  array-fed G2 uncompress likewise lacks `unBData` (the PIC X(1)
+  G2 carrier itself is native and valid).
+The other 11 programs of the table are correct at their sites (`unBData`
+at LINKAGE reads, or native-byte producers such as SERIALISE-DATA /
+APPEND-BYTESTRING results, which need no unwrap).
+Fix direction (a separate lane): the lowering unwraps Data array
+elements at typed builtin positions; that lane changes those programs'
+compiled output. Not fixed in this lane (kind check only).
+
 ### DEBT-RC-CLG-MINT-COUNT: the per-policy mint count does not deduplicate token names
 
-`mint_policy_asset_count/2` (lane r4mv, register CLG-29) counts mint-fixture
-rows under a policy; the whole-mint count next to it deduplicates decoded
+**CLOSED 2026-10-24 by user decision (distinct-token meaning), fix commit dcf4437ec.**
+`mint_policy_asset_count/2` (lane r4mv, register CLG-29) counted mint-fixture
+rows under a policy; the whole-mint count next to it deduplicated decoded
 token names (`src/cardalog/cardano_relations.ml`, about lines 2615-2664).
-The register states the implementation since the review of 2026-10-13.
-Decide which meaning is intended and make the two agree.
+The user decided the distinct-token meaning: both counts now deduplicate on
+the canonicalized (policy, token) atoms through one shared helper
+(`distinct_mint_asset_keys`), so they cannot drift again; register CLG-29
+states the distinct-token meaning with the decision date. Regressions in
+`test/cardalog/test_minting_boundary.ml` pin the gold/silver example
+(3 before, 2 after), the no-repeat, absent-policy, absent-mint, and
+whole-equals-sum-of-per-policy cases. No compiled script changed: neither
+count relation has a CardaLog UPLC lowering, no corpus program declares
+either, and the six `examples/cardalog/*.clog` programs compile
+byte-identically to the integration head.
+
+### DEBT-CLG-EMPTY-TOKEN-NAME: a CardaLog mint fixture cannot hold an empty token name
+
+**CLOSED 2026-10-24, commit aa90a1bf0.** Found by the lane 12b review
+(gpt-6.1-sol, 2026-10-24); pre-existing. A mint fixture row `(P1, "", 1)`
+was refused with `CLOG-E2513: quoted token_name literal must be 0-64
+hexadecimal characters (0-32 bytes)`, on the base 1d2a7b4ca and after the
+distinct-token fix. The message allows 0 characters, but the shared
+decoder `Hex.decode` (`src/common/hex.ml`) returns `None` for the empty
+string. The ledger allows an empty token name (common for NFT and
+single-asset policies), so such a mint could not be modelled at the
+checked or reference level. Fix: `Checked.decode_hex_nominal_literal`
+maps the `token_name` spelling `""` to the empty byte string (fixture
+rows, quoted literals in rules and source facts, and ground keys in
+every keyed mint/value view); `Hex.decode` keeps refusing empty input
+for every other nominal. Regression tests in
+`test/cardalog/test_minting_boundary.ml` (accept with count 1, empty vs
+`"00"` counted as 2 distinct tokens, quoted-literal join, empty policy
+still refused, odd/non-hex/33-byte still refused with the exact prior
+messages) and `test/cardalog/test_value_relations.ml` (empty-name sum);
+model/chain agreement shown by evaluating the compiled
+`mints_exactly_one` residual against a ScriptContext holding
+`(P1, "", 1)` + `(P1, "676f6c64", 2)` with the fixed pluc
+(two-token rejects, each one-token mint accepts — the reference
+evaluator agrees on all three). Register CLG-15/CLG-29 updated.
 
 ### DEBT-RC-REGISTER-COLLISIONS: five register numbers are each used by several rules
 
@@ -1483,3 +1573,127 @@ gate r25 (staging merge 10b516049, which changes no spawn code); 5/5
 direct reruns pass. Fix direction: let the helper signal readiness (pid
 written) before the root exits, or raise the wall limit and assert the
 timeout separately.
+
+## CABOL data-array builtin-args lane (2026-10-24)
+
+### DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS: OCCURS array elements at typed builtin FUNCTION positions fault
+
+**CLOSED 2026-10-24 on lane family/cbl-data-array-unwrap-20261024
+(fix commit 7a21d60b8, regressions bd2114845).** A WORKING-STORAGE
+OCCURS array element is stored as Plutus Data, but
+`prepare_native_args` (`src/cps/transform_expr.ml`) unwrapped only
+scalar/qualified LINKAGE operands, so an array element at a typed
+builtin position reached the primop as raw Data (pluc exit 6). Array
+elements now unwrap exactly like the existing typed reads (always
+Data; `unBData` for PIC X/A, `unIData` otherwise — including a
+missing PIC, which takes the integer fallback); Data positions
+(`lift_data_arg`) keep the raw element. Same encoding defect on the
+storage side: `wrap_as_data` (`src/cps/transform_perf.ml`) wrapped
+every OCCURS initial element with `iData`, so a PIC X array
+(CU-145's `VALUE SPACES`) faulted at init; it now wraps by scalar
+kind. Compiler survey (768 programs pre/post at `-O 1`): 4 changed
+outputs, all authorized — CU-145 (`:455` EQUALS-BYTES plus the
+SIGNATORY init), CU-229 (`:945`/`:960` CONS-BYTES, `:800`/`:803`/
+`:806`/`:809` SLICE-BYTES over WS-R-NEIGHBORS — four further sites
+of the same class the review had missed — plus PIC X inits), CU-230
+(`:301`/`:322`/`:374` G2-UNCOMPRESS, `:370`/`:376` G2-SCALARMUL),
+CU-138 (four PIC X `VALUE SPACES` inits only, no new unwraps).
+Value evidence in `test/reg_CBL_data_array_builtin_args.ml` (9
+pluc-evaluated cases) and the lane scratchpad probes. Register note
+under CBL-47; no new CBL number taken.
+
+**Round-1 review (REVISE,
+`lode/critical-review/cbl-data-array-unwrap/REVIEW.md`) found the
+closure too broad: the `CONSTR-DATA` tag, the
+`COUNT-SIGNATURES-IN` present flags, the
+`COUNT-TX-*-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` minimums, and the
+`VALUE-OF-*` policy/name keys still took raw array Data (pluc exit 6
+while scalars exit 0). Fixed in `3a6ac7554` (new helper
+`unwrap_array_arg_by_pic`, `src/cps/transform_expr.ml:1383` — the
+same PIC rule as `prepare_native_args`, wired into the
+`CONSTR-DATA` tag and `unwrap_integer_arg_if_linkage`; the
+`VALUE-OF-*` local lifts pass `OCCURS` elements through raw, as
+`Data` positions must): regressions in `463a4d878` (14/14
+pluc-evaluated cases; `check_reject` pinned to the script's own
+error term). Compiler survey (768 programs, base `275b67a27` vs new
+HEAD, `-O 1` and default level for changed programs): the same 4
+programs change as round 1 (CU-138 four `iData`→`bData` init wraps
+only; CU-145/229/230 byte-identical to the round-1 post outputs —
+the round-2 arms have no corpus exercisers), zero compile-status
+flips (one base-only 300 s timeout on CU-132 reruns clean on both
+sides and byte-identical: host-load flake). Value evidence for the
+round-2 arms is probe-level (each base exit 6 type mismatch →
+correct value after, at `-O 1` and default): `CONSTR-DATA` tag,
+`COUNT-SIGNATURES-IN` flag (flat and qualified),
+`LOVELACE-AT-LEAST` minimum (count 1), `VALUE-OF-MINT-ASSET`
+policy/name (quantity 7). Recorded exception: a `LINKAGE` scalar at
+the `CONSTR-DATA` tag position still passes raw (faults) — same
+seam, non-array operand, out of the array lane (see REMAINDER).
+Register note broadened to the implementation; no new CBL number.**
+
+**Round-2 review (REVISE,
+`lode/critical-review/cbl-data-array-unwrap/REVIEW-R2.md`) found one
+blocking drift: the round-2 helper treated a missing PIC as "raw"
+while `prepare_native_args` applies the integer fallback, so
+`USAGE INTEGER` arrays and PIC-less LINKAGE Data arrays still
+faulted at the `CONSTR-DATA` tag, the `COUNT-SIGNATURES-IN` flags,
+and the `LOVELACE-AT-LEAST` minimums (pluc exit 6 "Type mismatch:
+Expected integer constant", `-O 1` and default) while `EQ-INTEGER`
+accepted them; plus a nonblocking reject-pin gap (`check_reject`
+accepted other builtin faults such as divide-by-zero). Fixed in
+`9539384ae` (one shared `array_elem_unwrap_primop`,
+`src/cps/transform_expr.ml`, called by both `prepare_native_args`
+and `unwrap_array_arg_by_pic`, so the decisions cannot drift apart);
+reject legs pinned to the script's own error term in `98dd2fb96`
+(all prior assertions kept). Regressions in `98dd2fb96` (21/21
+pluc-evaluated cases: the 14 round-2 cases plus USAGE INTEGER at
+tag/flag/native/minimum, PIC-less LINKAGE Data at tag/flag, and the
+fused `MOVE FUNCTION`/`IF-REJECT` mint guard of
+`src/cps/transform.ml:1578`, whose `VALUE-OF-*` keys travel through
+the existing Data lift unchanged). Compiler survey (768 programs,
+base `275b67a27` vs new HEAD, `-O 1` and default level for changed
+programs): the same 4 programs change as rounds 1-2 (CU-138 four
+`iData`→`bData` init wraps only; CU-145/229/230 byte-identical to
+the round-2 post outputs at both levels — the newly fixed arms have
+no corpus exercisers), zero compile-status flips (the CU-132
+base-only 300 s timeout reruns clean and byte-identical: host-load
+flake). Value evidence for the newly fixed arms is probe-level
+(each base and round-2 exit 6 type mismatch → correct value after,
+at `-O 1` and default). The recorded `LINKAGE`-scalar-at-tag
+exception is unchanged (non-array operand, out of the lane).**
+
+### DEBT-CBL-DATA-ARRAY-REMAINDER: array Data-kind handling outside the builtin seam (open)
+
+Four verified gaps in the same theme but different seams — all fail
+closed at runtime (pluc exit 6), all out of the builtin-args lane
+(the survey gate limits output changes to builtin-position and
+initializer programs):
+- WS OCCURS-group subordinate reads/writes assume a list, but the
+  subordinate is scalar-bound (`build_var_init_list`,
+  `src/cps/transform_perf.ml`; flat read path via
+  `transform_identifier`, `src/cps/transform_expr.ml`). The emitted
+  read walks `headList`/`tailList` over `(con integer 0)` /
+  `(con bytestring #)` → "Expected list constant". Blocks every
+  CU-229 WS-table path (`:692`/`:696` writes, `:857`/`:861` and later
+  reads, `:945`/`:960` CONS sites). Fix direction: represent WS
+  group subordinates as lists (or route them through the OCCURS-group
+  path); re-pin CU-229.
+- MOVE from a PIC X array element unwraps with `unIData`
+  (`src_unwrap_primop` falls through to `_ -> PUnIData`,
+  `src/cps/transform.ml`): `MOVE WS-A(1) TO WS-X` faults
+  `unIData((B ...))`. Fix direction: dispatch on the source PIC like
+  the condition lowering does.
+- MOVE of a bytestring scalar into an array element wraps with
+  `iData` (`ListUpdate`, `src/cps/transform_utils.ml`,
+  integer-only): `MOVE WS-X TO WS-A(1)` faults "Expected integer
+  constant". Fix direction: wrap by destination PIC (`bData` for
+  X/A).
+- A `LINKAGE` scalar at the `CONSTR-DATA` tag position passes raw
+  (`src/cps/transform_expr.ml` `CONSTR-DATA` arm: only array
+  operands route through `unwrap_array_arg_by_pic`, `LINKAGE`
+  scalars keep the pre-existing raw path): `CONSTR-DATA(LK-TAG,
+  ...)` with tag 3 faults "Expected integer constant" before and
+  after the array-lane fix, while the WS scalar works. Same seam as
+  this lane's rule but a non-array operand — the register records
+  it as the stated exception. Fix direction: route the tag through
+  the `LINKAGE` arm of `unwrap_integer_arg_if_linkage` as well.

@@ -227,15 +227,21 @@ let test_unrecorded_shape_module_located_diagnostic _ =
     ~explain:"shape-unrecorded module"
     (artifact "        CALL \"datum-schema-factory_datum_v1\" RETURNING WS-TAG.")
 
-let test_non_family_unknown_call_unchanged _ =
-  (* Additive-only: a CALL name outside the family keeps the pre-existing
-     "Unknown function" compile-time refusal — byte-identical, including
-     its pre-existing (unlocated) InvalidCallUsage rendering. *)
+let test_non_family_unknown_call_located _ =
+  (* DEBT-RC-CABOL-BUILTIN-ARGS: a CALL name outside the family keeps the
+     "Unknown function" compile-time refusal, now with the CALL
+     statement's file/line/column like every transform-running
+     subcommand reports. Exact message equality on the full located
+     rendering (the artifact's CALL sits at line 25, column 8), not a
+     substring: any renumbering of the position or rewording fails
+     here. *)
   match transform_error_text (artifact "        CALL \"frobnicate-xyz\" RETURNING WS-TAG.") with
-  | None -> assert_failure "expected the pre-existing Unknown function error"
+  | None -> assert_failure "expected the Unknown function error"
   | Some msg ->
-      assert_equal ~msg:"non-family CALL refusal unchanged"
-        "Invalid CALL usage: Unknown function: frobnicate-xyz" msg
+      assert_equal ~msg:"non-family CALL refusal: exact located rendering"
+        "datum_schema_hook.cabol:25:8: Invalid CALL usage: Unknown \
+         function: frobnicate-xyz"
+        msg
 
 let test_known_builtin_unaffected _ =
   (* The dispatch table wins over the family: tx-valid-from keeps its
@@ -275,6 +281,6 @@ let () =
            test_missing_returning_rejected_located;
            "unrecorded shape: located diagnostic" >::
            test_unrecorded_shape_module_located_diagnostic;
-           "non-family unknown CALL unchanged" >:: test_non_family_unknown_call_unchanged;
+           "non-family unknown CALL located" >:: test_non_family_unknown_call_located;
            "known builtins unaffected" >:: test_known_builtin_unaffected;
          ])
