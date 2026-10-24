@@ -775,6 +775,7 @@ type program = {
   procedure : procedure_division node;
   end_contract_name : identifier;
   script_parameters : (identifier * loc) list;
+  function_call_spans : (operand * loc) list;
 }
 (** Complete CABOL program.
 
@@ -790,7 +791,11 @@ type program = {
     program entry ([params = params @ ["ctx"]]) so the R4-P0 backend
     seam ([Backend_config.script_params]) can apply sidecar values. A
     parameter name is a compile-time constant: procedures may read it
-    as raw Plutus Data (USAGE DATA semantics) but never write it. *)
+    as raw Plutus Data (USAGE DATA semantics) but never write it.
+
+    [function_call_spans] carries the source span of every FUNCTION-call
+    operand the parser reduced (CBL-58, round-2 finding 5), in outermost
+    source order; the lowering ignores it. *)
 
 (** {1 Helper Functions} *)
 

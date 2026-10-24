@@ -205,6 +205,32 @@ let r4p1c_params_by_division :
    no other locking is needed. *)
 let r4p1c_reset_params () = Hashtbl.reset r4p1c_params_by_division
 
+(* CBL-58 round 2 (review finding 5): source spans of FUNCTION-call
+   operands. The [operand] rule reduces nested calls (call arguments,
+   array indices) to bare operands with no [node], so the span would
+   otherwise be lost and nested-call diagnostics could only reuse the
+   enclosing statement span. The FUNCTION-operand action records each
+   reduced call here; the [program] rule consumes the list into
+   [program.function_call_spans]. Same lifetime discipline as the
+   carrier above: [cbl58_reset_call_spans] runs at the
+   [identification_division] reduction (earliest per-parse hook, always
+   before this parse's FUNCTION reductions and the [program] consume),
+   and the [program] rule clears the table after consuming, so a failed
+   parse can never leak spans into a later same-process parse. Grammar
+   actions run under [Parse.parse_mutex], so no other locking is
+   needed. *)
+let cbl58_call_spans : (operand * loc) list ref = ref []
+
+let cbl58_reset_call_spans () = cbl58_call_spans := []
+
+let cbl58_note_call_span op startpos endpos =
+  cbl58_call_spans := (op, mk_loc startpos endpos) :: !cbl58_call_spans
+
+let cbl58_take_call_spans () =
+  let spans = List.rev !cbl58_call_spans in
+  cbl58_call_spans := [];
+  spans
+
 (* Record an entry's source integer level (the entry productions call
    this right after building the description; token-spelled levels
    pass None and stay absent — their ADT value is the source value). *)
@@ -689,7 +715,8 @@ program:
         verification;
         procedure = proc_div;
         end_contract_name = end_name;
-        script_parameters } }
+        script_parameters;
+        function_call_spans = cbl58_take_call_spans () } }
 
 /* IDENTIFICATION DIVISION */
 identification_division:
@@ -711,6 +738,7 @@ identification_division:
          so a previous same-process parse — successful or failed — can
          never leak its section into this one. *)
       r4p1c_reset_params ();
+      cbl58_reset_call_spans ();
       mk_node { contract_id; author; version; date_written;
                 contract_hash; minting_policy;
                 script_purpose = purpose;
@@ -3154,7 +3182,9 @@ operand:
   | field = IDENTIFIER OF record = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
     { OpQualifiedArray (field, record, indices) }
   | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
-    { OpFunctionCall (fname, args) }
+    { let op = OpFunctionCall (fname, args) in
+      cbl58_note_call_span op $startpos $endpos;
+      op }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
   (* TRUE / FALSE in operand position — needed so CALL can pass Bool

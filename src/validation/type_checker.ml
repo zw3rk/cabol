@@ -303,158 +303,211 @@ and check_optional_stmts ctx tbl = function
     position. KIntLit is an integer literal specifically: the
     VALUE-OF-OUTPUT/INPUT-ASSET index is matched syntactically by the
     lowering, so a numeric data item does not qualify. *)
-type builtin_kind = KBool | KInt | KBytes | KData | KIntLit
+type builtin_kind =
+  | KBool
+  | KInt
+  | KBytes
+  | KData
+  | KIntLit
+  | KG1
+  | KG2
+  | KMlResult
+
+(** Definite UPLC result kind of a builtin FUNCTION call. Scalar
+    results (RBool/RInt/RBytes/RG1/RG2/RMlResult) feed the enclosing
+    kind check exactly like the corresponding literal: the lowering
+    applies the UPLC primop to the raw value
+    (Cabol_cps.Transform_expr.transform_operand maps OpLiteral to
+    VByteString, OpInteger to VInt, OpBool to VBool), so a scalar
+    result at a position expecting another scalar kind certainly
+    faults. RData/RUnknown results are UNKNOWN to this check and
+    always pass (Data-shape flow at builtin positions is the
+    DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS lowering lane, not this check). *)
+type result_kind =
+  | RBool
+  | RInt
+  | RBytes
+  | RG1
+  | RG2
+  | RMlResult
+  | RData
+  | RUnknown
 
 type builtin_arity =
   | Fixed of int
   | Variadic_data
   | Flag_signer_pairs
 
-type builtin_spec = { arity : builtin_arity; kinds : builtin_kind list }
+type builtin_spec = {
+  arity : builtin_arity;
+  kinds : builtin_kind list;
+  result : result_kind;
+}
 
-let b1 k : builtin_spec = { arity = Fixed 1; kinds = [ k ] }
+let b1 k r : builtin_spec = { arity = Fixed 1; kinds = [ k ]; result = r }
 
-let b2 k1 k2 : builtin_spec = { arity = Fixed 2; kinds = [ k1; k2 ] }
+let b2 k1 k2 r : builtin_spec =
+  { arity = Fixed 2; kinds = [ k1; k2 ]; result = r }
 
-let b3 k1 k2 k3 : builtin_spec =
-  { arity = Fixed 3; kinds = [ k1; k2; k3 ] }
+let b3 k1 k2 k3 r : builtin_spec =
+  { arity = Fixed 3; kinds = [ k1; k2; k3 ]; result = r }
 
 (** Canonical (hyphen) spellings of every builtin FUNCTION the Cardano
     lowering maps (Cabol_cps.Transform_expr). Underscore spellings and
     letter case are normalized before lookup. Midnight intrinsics are
-    not listed here: midnight_ir owns them. *)
+    not listed here: midnight_ir owns them. Result kinds mirror the
+    UPLC primop the lowering applies (uplc_ast.ml signatures):
+    hashes/append/slice/cons/complement/shift/rotate/bitwise-bytes/
+    integer-to-bytes/un-b-data/serialise/G1-compress to ByteString;
+    length/index/byte-to-int/un-i-data/counts/sums/validity to Integer;
+    comparisons/verifications/null-list/equals-data/G1-equal/
+    final-verify to Bool; BLS group operations to G1/G2/MlResult;
+    Data constructors and list operations to Data. *)
 let builtin_function_table : (string * builtin_spec) list =
-  let h1 = b1 KBytes in
-  let h3 : builtin_spec = { arity = Fixed 3; kinds = [ KBytes; KBytes; KBytes ] } in
-  let i2 : builtin_spec = { arity = Fixed 2; kinds = [ KInt; KInt ] } in
-  let d1 = b1 KData in
-  let b_elt k : builtin_spec = { arity = Fixed 1; kinds = [ k ] } in
-  [ ("SHA-256", h1);
-    ("SHA2-256", h1);
-    ("SHA256", h1);
-    ("SHA3-256", h1);
-    ("BLAKE2B-256", h1);
-    ("BLAKE2B-224", h1);
-    ("KECCAK-256", h1);
+  let h_bytes = b1 KBytes RBytes in
+  let h_len = b1 KBytes RInt in
+  let h3 : builtin_spec =
+    { arity = Fixed 3; kinds = [ KBytes; KBytes; KBytes ]; result = RBool }
+  in
+  let i_int : builtin_spec =
+    { arity = Fixed 2; kinds = [ KInt; KInt ]; result = RInt }
+  in
+  let i_bool : builtin_spec =
+    { arity = Fixed 2; kinds = [ KInt; KInt ]; result = RBool }
+  in
+  let d_data = b1 KData RData in
+  let d_bool = b1 KData RBool in
+  let d_int = b1 KData RInt in
+  let d_bytes = b1 KData RBytes in
+  let b_elt k r : builtin_spec =
+    { arity = Fixed 1; kinds = [ k ]; result = r }
+  in
+  [ ("SHA-256", h_bytes);
+    ("SHA2-256", h_bytes);
+    ("SHA256", h_bytes);
+    ("SHA3-256", h_bytes);
+    ("BLAKE2B-256", h_bytes);
+    ("BLAKE2B-224", h_bytes);
+    ("KECCAK-256", h_bytes);
     ("VERIFY-ED25519", h3);
     ("VERIFY-ED25519-SIGNATURE", h3);
     ("VERIFY-ECDSA-SECP256K1-SIGNATURE", h3);
     ("VERIFY-SCHNORR-SECP256K1-SIGNATURE", h3);
-    ("APPEND-BYTESTRING", b2 KBytes KBytes);
-    ("APPEND-BYTES", b2 KBytes KBytes);
-    ("SLICE-BYTESTRING", b3 KInt KInt KBytes);
-    ("SLICE-BYTES", b3 KInt KInt KBytes);
-    ("LENGTH-BYTESTRING", h1);
-    ("LENGTH-BYTES", h1);
-    ("EQ-BYTESTRING", b2 KBytes KBytes);
-    ("EQ-BYTES", b2 KBytes KBytes);
-    ("EQUALS-BYTESTRING", b2 KBytes KBytes);
-    ("EQUALS-BYTES", b2 KBytes KBytes);
-    ("LT-BYTESTRING", b2 KBytes KBytes);
-    ("LT-BYTES", b2 KBytes KBytes);
-    ("LESS-THAN-BYTESTRING", b2 KBytes KBytes);
-    ("LESS-THAN-BYTES", b2 KBytes KBytes);
-    ("LE-BYTESTRING", b2 KBytes KBytes);
-    ("LE-BYTES", b2 KBytes KBytes);
-    ("LESS-THAN-EQUALS-BYTESTRING", b2 KBytes KBytes);
-    ("LESS-THAN-EQUALS-BYTES", b2 KBytes KBytes);
-    ("LESS-THAN-OR-EQUAL-BYTESTRING", b2 KBytes KBytes);
-    ("LESS-THAN-OR-EQUAL-BYTES", b2 KBytes KBytes);
-    ("LESS-THAN-EQUAL-BYTESTRING", b2 KBytes KBytes);
-    ("LESS-THAN-EQUAL-BYTES", b2 KBytes KBytes);
-    ("CONS-BYTESTRING", b2 KInt KBytes);
-    ("CONS-BYTES", b2 KInt KBytes);
-    ("INDEX-BYTESTRING", b2 KBytes KInt);
-    ("INDEX-BYTES", b2 KBytes KInt);
-    ("AND-BYTESTRING", b3 KBool KBytes KBytes);
-    ("AND-BYTES", b3 KBool KBytes KBytes);
-    ("OR-BYTESTRING", b3 KBool KBytes KBytes);
-    ("OR-BYTES", b3 KBool KBytes KBytes);
-    ("XOR-BYTESTRING", b3 KBool KBytes KBytes);
-    ("XOR-BYTES", b3 KBool KBytes KBytes);
-    ("COMPLEMENT-BYTESTRING", h1);
-    ("COMPLEMENT-BYTES", h1);
-    ("SHIFT-BYTESTRING", b2 KBytes KInt);
-    ("SHIFT-BYTES", b2 KBytes KInt);
-    ("ROTATE-BYTESTRING", b2 KBytes KInt);
-    ("ROTATE-BYTES", b2 KBytes KInt);
-    ("TEST-BIT-BYTESTRING", b2 KBytes KInt);
-    ("TEST-BIT-BYTES", b2 KBytes KInt);
-    ("WRITE-BIT-BYTESTRING", b3 KBytes KInt KBool);
-    ("WRITE-BIT-BYTES", b3 KBytes KInt KBool);
-    ("REPLICATE-BYTE", i2);
-    ("BYTESTRING-AND", b3 KBool KBytes KBytes);
-    ("BYTESTRING-OR", b3 KBool KBytes KBytes);
-    ("BYTESTRING-XOR", b3 KBool KBytes KBytes);
-    ("INTEGER-TO-BYTESTRING", b3 KBool KInt KInt);
-    ("INTEGER-TO-BYTES", b3 KBool KInt KInt);
-    ("BYTESTRING-TO-INTEGER", b2 KBool KBytes);
-    ("BYTES-TO-INTEGER", b2 KBool KBytes);
-    ("ADD-INTEGER", i2);
-    ("SUBTRACT-INTEGER", i2);
-    ("MULTIPLY-INTEGER", i2);
-    ("DIVIDE-INTEGER", i2);
-    ("QUOTIENT-INTEGER", i2);
-    ("REMAINDER-INTEGER", i2);
-    ("MOD-INTEGER", i2);
-    ("EQ-INTEGER", i2);
-    ("EQUALS-INTEGER", i2);
-    ("LT-INTEGER", i2);
-    ("LESS-THAN-INTEGER", i2);
-    ("LE-INTEGER", i2);
-    ("LESS-THAN-EQUALS-INTEGER", i2);
-    ("LESS-THAN-OR-EQUAL-INTEGER", i2);
-    ("LESS-THAN-EQUAL-INTEGER", i2);
-    ("EQ-DATA", b2 KData KData);
-    ("EQUALS-DATA", b2 KData KData);
-    ("DATA-EQUALS", b2 KData KData);
-    ("I-DATA", b_elt KInt);
-    ("B-DATA", b_elt KBytes);
-    ("LIST-DATA", { arity = Variadic_data; kinds = [ KData ] });
-    ("CONSTR-DATA", b2 KInt KData);
-    ("HEAD-LIST", d1);
-    ("TAIL-LIST", d1);
-    ("NULL-LIST", d1);
-    ("UN-I-DATA", d1);
-    ("UN-B-DATA", d1);
-    ("SERIALISE-DATA", d1);
-    ("SERIALIZE-DATA", d1);
-    ("BLS12-381-G1-ADD", b2 KBytes KBytes);
-    ("BLS12-381-G1-NEG", b_elt KBytes);
-    ("BLS12-381-G1-SCALARMUL", b2 KInt KBytes);
-    ("BLS12-381-G1-EQUAL", b2 KBytes KBytes);
-    ("BLS12-381-G1-HASHTOGROUP", b2 KBytes KBytes);
-    ("BLS12-381-G1-COMPRESS", b_elt KBytes);
-    ("BLS12-381-G1-UNCOMPRESS", b_elt KBytes);
-    ("BLS12-381-G2-ADD", b2 KBytes KBytes);
-    ("BLS12-381-G2-NEG", b_elt KBytes);
-    ("BLS12-381-G2-SCALARMUL", b2 KInt KBytes);
-    ("BLS12-381-G2-EQUAL", b2 KBytes KBytes);
-    ("BLS12-381-G2-HASHTOGROUP", b2 KBytes KBytes);
-    ("BLS12-381-G2-COMPRESS", b_elt KBytes);
-    ("BLS12-381-G2-UNCOMPRESS", b_elt KBytes);
-    ("BLS12-381-MILLERLOOP", b2 KBytes KBytes);
-    ("BLS12-381-MULMLRESULT", b2 KBytes KBytes);
-    ("BLS12-381-FINALVERIFY", b2 KBytes KBytes);
-    ("VALUE-PAID-TO-PUBKEY", b3 KData KData KData);
+    ("APPEND-BYTESTRING", b2 KBytes KBytes RBytes);
+    ("APPEND-BYTES", b2 KBytes KBytes RBytes);
+    ("SLICE-BYTESTRING", b3 KInt KInt KBytes RBytes);
+    ("SLICE-BYTES", b3 KInt KInt KBytes RBytes);
+    ("LENGTH-BYTESTRING", h_len);
+    ("LENGTH-BYTES", h_len);
+    ("EQ-BYTESTRING", b2 KBytes KBytes RBool);
+    ("EQ-BYTES", b2 KBytes KBytes RBool);
+    ("EQUALS-BYTESTRING", b2 KBytes KBytes RBool);
+    ("EQUALS-BYTES", b2 KBytes KBytes RBool);
+    ("LT-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LT-BYTES", b2 KBytes KBytes RBool);
+    ("LESS-THAN-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LESS-THAN-BYTES", b2 KBytes KBytes RBool);
+    ("LE-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LE-BYTES", b2 KBytes KBytes RBool);
+    ("LESS-THAN-EQUALS-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LESS-THAN-EQUALS-BYTES", b2 KBytes KBytes RBool);
+    ("LESS-THAN-OR-EQUAL-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LESS-THAN-OR-EQUAL-BYTES", b2 KBytes KBytes RBool);
+    ("LESS-THAN-EQUAL-BYTESTRING", b2 KBytes KBytes RBool);
+    ("LESS-THAN-EQUAL-BYTES", b2 KBytes KBytes RBool);
+    ("CONS-BYTESTRING", b2 KInt KBytes RBytes);
+    ("CONS-BYTES", b2 KInt KBytes RBytes);
+    ("INDEX-BYTESTRING", b2 KBytes KInt RInt);
+    ("INDEX-BYTES", b2 KBytes KInt RInt);
+    ("AND-BYTESTRING", b3 KBool KBytes KBytes RBytes);
+    ("AND-BYTES", b3 KBool KBytes KBytes RBytes);
+    ("OR-BYTESTRING", b3 KBool KBytes KBytes RBytes);
+    ("OR-BYTES", b3 KBool KBytes KBytes RBytes);
+    ("XOR-BYTESTRING", b3 KBool KBytes KBytes RBytes);
+    ("XOR-BYTES", b3 KBool KBytes KBytes RBytes);
+    ("COMPLEMENT-BYTESTRING", h_bytes);
+    ("COMPLEMENT-BYTES", h_bytes);
+    ("SHIFT-BYTESTRING", b2 KBytes KInt RBytes);
+    ("SHIFT-BYTES", b2 KBytes KInt RBytes);
+    ("ROTATE-BYTESTRING", b2 KBytes KInt RBytes);
+    ("ROTATE-BYTES", b2 KBytes KInt RBytes);
+    ("TEST-BIT-BYTESTRING", b2 KBytes KInt RBool);
+    ("TEST-BIT-BYTES", b2 KBytes KInt RBool);
+    ("WRITE-BIT-BYTESTRING", b3 KBytes KInt KBool RBytes);
+    ("WRITE-BIT-BYTES", b3 KBytes KInt KBool RBytes);
+    ("REPLICATE-BYTE", b2 KInt KInt RBytes);
+    ("BYTESTRING-AND", b3 KBool KBytes KBytes RBytes);
+    ("BYTESTRING-OR", b3 KBool KBytes KBytes RBytes);
+    ("BYTESTRING-XOR", b3 KBool KBytes KBytes RBytes);
+    ("INTEGER-TO-BYTESTRING", b3 KBool KInt KInt RBytes);
+    ("INTEGER-TO-BYTES", b3 KBool KInt KInt RBytes);
+    ("BYTESTRING-TO-INTEGER", b2 KBool KBytes RInt);
+    ("BYTES-TO-INTEGER", b2 KBool KBytes RInt);
+    ("ADD-INTEGER", i_int);
+    ("SUBTRACT-INTEGER", i_int);
+    ("MULTIPLY-INTEGER", i_int);
+    ("DIVIDE-INTEGER", i_int);
+    ("QUOTIENT-INTEGER", i_int);
+    ("REMAINDER-INTEGER", i_int);
+    ("MOD-INTEGER", i_int);
+    ("EQ-INTEGER", i_bool);
+    ("EQUALS-INTEGER", i_bool);
+    ("LT-INTEGER", i_bool);
+    ("LESS-THAN-INTEGER", i_bool);
+    ("LE-INTEGER", i_bool);
+    ("LESS-THAN-EQUALS-INTEGER", i_bool);
+    ("LESS-THAN-OR-EQUAL-INTEGER", i_bool);
+    ("LESS-THAN-EQUAL-INTEGER", i_bool);
+    ("EQ-DATA", b2 KData KData RBool);
+    ("EQUALS-DATA", b2 KData KData RBool);
+    ("DATA-EQUALS", b2 KData KData RBool);
+    ("I-DATA", b_elt KInt RData);
+    ("B-DATA", b_elt KBytes RData);
+    ("LIST-DATA", { arity = Variadic_data; kinds = [ KData ]; result = RData });
+    ("CONSTR-DATA", b2 KInt KData RData);
+    ("HEAD-LIST", d_data);
+    ("TAIL-LIST", d_data);
+    ("NULL-LIST", d_bool);
+    ("UN-I-DATA", d_int);
+    ("UN-B-DATA", d_bytes);
+    ("SERIALISE-DATA", d_bytes);
+    ("SERIALIZE-DATA", d_bytes);
+    ("BLS12-381-G1-ADD", b2 KG1 KG1 RG1);
+    ("BLS12-381-G1-NEG", b_elt KG1 RG1);
+    ("BLS12-381-G1-SCALARMUL", b2 KInt KG1 RG1);
+    ("BLS12-381-G1-EQUAL", b2 KG1 KG1 RBool);
+    ("BLS12-381-G1-HASHTOGROUP", b2 KBytes KBytes RG1);
+    ("BLS12-381-G1-COMPRESS", b_elt KG1 RBytes);
+    ("BLS12-381-G1-UNCOMPRESS", b_elt KBytes RG1);
+    ("BLS12-381-G2-ADD", b2 KG2 KG2 RG2);
+    ("BLS12-381-G2-NEG", b_elt KG2 RG2);
+    ("BLS12-381-G2-SCALARMUL", b2 KInt KG2 RG2);
+    ("BLS12-381-G2-EQUAL", b2 KG2 KG2 RBool);
+    ("BLS12-381-G2-HASHTOGROUP", b2 KBytes KBytes RG2);
+    ("BLS12-381-G2-COMPRESS", b_elt KG2 RBytes);
+    ("BLS12-381-G2-UNCOMPRESS", b_elt KBytes RG2);
+    ("BLS12-381-MILLERLOOP", b2 KG1 KG2 RMlResult);
+    ("BLS12-381-MULMLRESULT", b2 KMlResult KMlResult RMlResult);
+    ("BLS12-381-FINALVERIFY", b2 KMlResult KMlResult RBool);
+    ("VALUE-PAID-TO-PUBKEY", b3 KData KData KData RInt);
     ( "COUNT-SIGNATURES-IN",
-      { arity = Flag_signer_pairs; kinds = [ KInt; KData ] } );
-    ("VALUE-SPENT-OF-ASSET", b2 KData KData);
-    ("COUNT-TX-INPUTS-AT-SCRIPT", d1);
-    ("COUNT-TX-OUTPUTS-AT-SCRIPT", d1);
-    ("SUM-INPUT-VALUE-AT-SCRIPT", b3 KData KData KData);
-    ("SUM-OUTPUT-VALUE-AT-SCRIPT", b3 KData KData KData);
-    ("SUM-OUTPUT-VALUE-AT-ADDRESS", b3 KData KData KData);
-    ("SUM-INPUT-VALUE-AT-ADDRESS", b3 KData KData KData);
+      { arity = Flag_signer_pairs; kinds = [ KInt; KData ]; result = RInt } );
+    ("VALUE-SPENT-OF-ASSET", b2 KData KData RInt);
+    ("COUNT-TX-INPUTS-AT-SCRIPT", d_int);
+    ("COUNT-TX-OUTPUTS-AT-SCRIPT", d_int);
+    ("SUM-INPUT-VALUE-AT-SCRIPT", b3 KData KData KData RInt);
+    ("SUM-OUTPUT-VALUE-AT-SCRIPT", b3 KData KData KData RInt);
+    ("SUM-OUTPUT-VALUE-AT-ADDRESS", b3 KData KData KData RInt);
+    ("SUM-INPUT-VALUE-AT-ADDRESS", b3 KData KData KData RInt);
     ( "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST",
-      b2 KData KInt );
+      b2 KData KInt RInt );
     ( "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST",
-      b2 KData KInt );
-    ("TX-VALID-FROM", { arity = Fixed 0; kinds = [] });
-    ("TX-VALID-TO", { arity = Fixed 0; kinds = [] });
-    ("VALUE-OF-OUTPUT-ASSET", b3 KIntLit KData KData);
-    ("VALUE-OF-INPUT-ASSET", b3 KIntLit KData KData);
-    ("VALUE-OF-MINT-ASSET", b2 KData KData) ]
+      b2 KData KInt RInt );
+    ("TX-VALID-FROM", { arity = Fixed 0; kinds = []; result = RInt });
+    ("TX-VALID-TO", { arity = Fixed 0; kinds = []; result = RInt });
+    ("VALUE-OF-OUTPUT-ASSET", b3 KIntLit KData KData RInt);
+    ("VALUE-OF-INPUT-ASSET", b3 KIntLit KData KData RInt);
+    ("VALUE-OF-MINT-ASSET", b2 KData KData RInt) ]
 
 let supported_function_names : string list =
   List.sort String.compare (List.map fst builtin_function_table)
@@ -465,84 +518,127 @@ let kind_name = function
   | KBytes -> "a bytestring"
   | KData -> "Data"
   | KIntLit -> "an integer literal"
+  | KG1 -> "a G1 element"
+  | KG2 -> "a G2 element"
+  | KMlResult -> "a Miller-loop result"
 
 let normalise_function_name name =
   String.map
     (fun c -> if c = '_' then '-' else c)
     (String.uppercase_ascii name)
 
-(** How an argument operand reads. [None] means the checker cannot
-    classify it (an unknown identifier or a nested FUNCTION call): the
-    kind check skips it and other diagnostics own it. *)
-let classify_operand tbl op : string option =
+let function_result_kind norm : result_kind =
+  match List.assoc_opt norm builtin_function_table with
+  | Some spec -> spec.result
+  | None -> RUnknown
+
+(** A DATA ITEM's run-time kind is not fixed by its PICTURE in CABOL:
+    base programs MOVE TRUE or a G1 element into a numeric item and use
+    it at Boolean and G1 positions (bool-variable, bls-native-variable
+    probes), and the lowering passes non-linkage items through raw
+    (prepare_native_args in Cabol_cps.Transform_expr). Such an operand
+    is UNKNOWN and always passes — except at KIntLit positions, where
+    the lowering matches an integer literal syntactically and anything
+    else fails code generation. This covers identifiers, qualified
+    names, array accesses, condition (88) names and unknown identifiers
+    alike. *)
+let is_data_item_operand = function
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ ->
+      true
+  | OpBool _ | OpInteger _ | OpLiteral _ | OpFunctionCall _ -> false
+
+(** The definite UPLC scalar kind of an argument, when the lowering
+    fixes it: literals (transform_operand in Cabol_cps.Transform_expr
+    maps OpLiteral to VByteString, OpInteger to VInt, OpBool to VBool)
+    and nested FUNCTION calls with scalar UPLC returns. [None] is
+    UNKNOWN and always passes. *)
+type definite_scalar = SBool | SInt | SBytes | SG1 | SG2 | SMlResult
+
+let definite_arg_kind op : definite_scalar option =
   match op with
-  | OpBool _ -> Some "a Boolean literal"
-  | OpInteger _ -> Some "an integer literal"
-  | OpLiteral _ -> Some "a string literal"
-  | OpArrayAccess (id, _) ->
-      Some (Printf.sprintf "a Data array element of %s" id)
+  | OpBool _ -> Some SBool
+  | OpInteger _ -> Some SInt
+  | OpLiteral _ -> Some SBytes
+  | OpFunctionCall (fname, _) -> (
+      match function_result_kind (normalise_function_name fname) with
+      | RBool -> Some SBool
+      | RInt -> Some SInt
+      | RBytes -> Some SBytes
+      | RG1 -> Some SG1
+      | RG2 -> Some SG2
+      | RMlResult -> Some SMlResult
+      | RData | RUnknown -> None)
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ ->
+      None
+
+(** A definite scalar matches the expected kind exactly — except at
+    KData positions, where the lowering lifts integer literals with
+    IData and string literals with BData (lift_data_arg in
+    Cabol_cps.Transform_expr), so those two reach Data positions
+    intact while every other scalar wrapped with IData certainly
+    faults. This keeps the pre-existing Boolean-literal-at-Data
+    refusal and extends it to nested Boolean results. *)
+let scalar_matches expected definite =
+  match expected, definite with
+  | KBool, SBool
+  | KInt, SInt
+  | KBytes, SBytes
+  | KG1, SG1
+  | KG2, SG2
+  | KMlResult, SMlResult ->
+      true
+  | KData, (SInt | SBytes) -> true
+  | KData, (SBool | SG1 | SG2 | SMlResult) -> false
+  | (KBool | KInt | KBytes | KG1 | KG2 | KMlResult), _ -> false
+  | KIntLit, _ -> false
+
+(** How an argument operand reads, for the diagnostic's "found" side.
+    Total: every operand shape has a description. *)
+let describe_operand tbl op : string =
+  match op with
+  | OpBool _ -> "a Boolean literal"
+  | OpInteger _ -> "an integer literal"
+  | OpLiteral _ -> "a string literal"
+  | OpArrayAccess (id, _) -> Printf.sprintf "a Data array element of %s" id
   | OpQualifiedArray (field, _, _) ->
-      Some (Printf.sprintf "a Data array element of %s" field)
+      Printf.sprintf "a Data array element of %s" field
+  | OpFunctionCall (fname, _) -> (
+      match function_result_kind (normalise_function_name fname) with
+      | RBool -> Printf.sprintf "the Boolean result of FUNCTION %s" fname
+      | RInt -> Printf.sprintf "the integer result of FUNCTION %s" fname
+      | RBytes -> Printf.sprintf "the bytestring result of FUNCTION %s" fname
+      | RG1 -> Printf.sprintf "the G1-element result of FUNCTION %s" fname
+      | RG2 -> Printf.sprintf "the G2-element result of FUNCTION %s" fname
+      | RMlResult ->
+          Printf.sprintf "the Miller-loop result of FUNCTION %s" fname
+      | RData -> Printf.sprintf "the Data result of FUNCTION %s" fname
+      | RUnknown -> Printf.sprintf "the result of FUNCTION %s" fname)
   | OpIdentifier id -> (
       match lookup tbl id with
-      | Some Numeric -> Some (Printf.sprintf "numeric data item %s" id)
-      | Some Alphanumeric ->
-          Some (Printf.sprintf "alphanumeric data item %s" id)
-      | Some RawData -> Some (Printf.sprintf "raw Data item %s" id)
-      | Some Group -> Some (Printf.sprintf "group item %s" id)
-      | Some Condition | None -> None)
+      | Some Numeric -> Printf.sprintf "numeric data item %s" id
+      | Some Alphanumeric -> Printf.sprintf "alphanumeric data item %s" id
+      | Some RawData -> Printf.sprintf "raw Data item %s" id
+      | Some Group -> Printf.sprintf "group item %s" id
+      | Some Condition -> Printf.sprintf "condition name %s" id
+      | None -> Printf.sprintf "unknown identifier %s" id)
   | OpQualified (field, _) -> (
       match lookup tbl field with
-      | Some Numeric -> Some (Printf.sprintf "numeric field %s" field)
-      | Some Alphanumeric ->
-          Some (Printf.sprintf "alphanumeric field %s" field)
-      | Some RawData -> Some (Printf.sprintf "raw Data field %s" field)
-      | Some Group -> Some (Printf.sprintf "group field %s" field)
-      | Some Condition | None -> None)
+      | Some Numeric -> Printf.sprintf "numeric field %s" field
+      | Some Alphanumeric -> Printf.sprintf "alphanumeric field %s" field
+      | Some RawData -> Printf.sprintf "raw Data field %s" field
+      | Some Group -> Printf.sprintf "group field %s" field
+      | Some Condition -> Printf.sprintf "condition name %s" field
+      | None -> Printf.sprintf "unknown identifier %s" field)
   | OpQualifiedMulti (field, _) -> (
       match lookup tbl field with
-      | Some Numeric -> Some (Printf.sprintf "numeric field %s" field)
-      | Some Alphanumeric ->
-          Some (Printf.sprintf "alphanumeric field %s" field)
-      | Some RawData -> Some (Printf.sprintf "raw Data field %s" field)
-      | Some Group -> Some (Printf.sprintf "group field %s" field)
-      | Some Condition | None -> None)
-  | OpFunctionCall _ -> None
-
-(** Byte-compatible identifiers. The lowering passes alphanumeric items
-    and quoted strings through as raw bytestrings, and unwraps linkage
-    bytes-shaped fields (PIC X, including USAGE BYTE-STRING / DATA
-    pictures) with UnBData, so every Data-compatible class is admissible
-    here; numerics, integers, Booleans and groups fault in a bytestring
-    slot and refuse. Mirrors [prepare_native_args]/[find_pic]. *)
-let byte_compatible tbl name =
-  match lookup tbl name with
-  | Some Alphanumeric | Some RawData -> true
-  | Some Numeric | Some Group -> false
-  | Some Condition | None -> false
-
-let kind_matches tbl kind op =
-  match kind, op with
-  | KBool, OpBool _ -> true
-  | KBool, _ -> false
-  | KInt, OpInteger _ -> true
-  | KInt, OpIdentifier id -> lookup tbl id = Some Numeric
-  | KInt, (OpQualified (field, _) | OpQualifiedMulti (field, _)) ->
-      lookup tbl field = Some Numeric
-  | KInt, (OpArrayAccess _ | OpQualifiedArray _) -> true
-      (* Array elements read as Data; the lowering passes them through,
-         so they are admissible here even though no unwrap applies. *)
-  | KInt, _ -> false
-  | KBytes, OpLiteral _ -> true
-  | KBytes, OpIdentifier id -> byte_compatible tbl id
-  | KBytes, (OpQualified (field, _) | OpQualifiedMulti (field, _)) ->
-      byte_compatible tbl field
-  | KBytes, (OpArrayAccess _ | OpQualifiedArray _) -> true
-  | KBytes, _ -> false
-  | KData, OpBool _ -> false
-  | KData, _ -> true
-  | KIntLit, OpInteger _ -> true
-  | KIntLit, _ -> false
+      | Some Numeric -> Printf.sprintf "numeric field %s" field
+      | Some Alphanumeric -> Printf.sprintf "alphanumeric field %s" field
+      | Some RawData -> Printf.sprintf "raw Data field %s" field
+      | Some Group -> Printf.sprintf "group field %s" field
+      | Some Condition -> Printf.sprintf "condition name %s" field
+      | None -> Printf.sprintf "unknown identifier %s" field)
 
 let check_function_call ctx tbl loc fname args =
   let norm = normalise_function_name fname in
@@ -578,62 +674,114 @@ let check_function_call ctx tbl loc fname args =
           | Variadic_data -> KData
           | Flag_signer_pairs -> List.nth spec.kinds (i mod 2)
         in
-        List.iteri
-          (fun i arg ->
-            if classify_operand tbl arg <> None
-               && not (kind_matches tbl (expected_kind i) arg)
-            then
-              add_warning ctx loc "TYPE007"
-                (Printf.sprintf
-                   "FUNCTION %s: argument %d must be %s, but found %s" fname
-                   (i + 1)
-                   (kind_name (expected_kind i))
-                   (Option.get (classify_operand tbl arg))))
-          args)
+        (* Refuse only a DEFINITE mismatch: a literal of the wrong
+           kind, a nested call whose scalar result kind is definite, or
+           anything but an integer literal at a KIntLit position.
+           Data items and Data/unknown call results are UNKNOWN and
+           pass (see is_data_item_operand). *)
+        let check_arg i arg =
+          let expected = expected_kind i in
+          let refuse () =
+            add_warning ctx loc "TYPE007"
+              (Printf.sprintf
+                 "FUNCTION %s: argument %d must be %s, but found %s" fname
+                 (i + 1) (kind_name expected) (describe_operand tbl arg))
+          in
+          match expected with
+          | KIntLit -> (
+              match arg with OpInteger _ -> () | _ -> refuse ())
+          | _ when is_data_item_operand arg -> ()
+          | _ -> (
+              match definite_arg_kind arg with
+              | None -> ()
+              | Some definite ->
+                  if not (scalar_matches expected definite) then refuse ())
+        in
+        List.iteri check_arg args)
 
-let rec check_operand_functions ctx tbl loc = function
-  | OpFunctionCall (fname, args) ->
-      check_function_call ctx tbl loc fname args;
-      List.iter (check_operand_functions ctx tbl loc) args
+(** Resolve the span a FUNCTION-call diagnostic points at. Bare nested
+    operands (call arguments, array indices) have no node of their own;
+    [program.function_call_spans] (recorded by the parser's [operand]
+    rule) carries their spans. Prefer a recorded candidate inside the
+    enclosing span (this disambiguates structurally identical calls at
+    different positions); fall back to the enclosing span when the call
+    is absent (parser desugars build calls without a source span). *)
+let resolve_call_loc spans outer op =
+  let within_outer l =
+    l.filename = outer.filename
+    && (outer.line_start, outer.col_start) <= (l.line_start, l.col_start)
+    && (l.line_end, l.col_end) <= (outer.line_end, outer.col_end)
+  in
+  match List.find_opt (fun (o, l) -> o = op && within_outer l) spans with
+  | Some (_, l) -> l
+  | None -> (
+      match List.find_opt (fun (o, _) -> o = op) spans with
+      | Some (_, l) -> l
+      | None -> outer)
+
+let rec check_operand_functions ctx tbl spans loc = function
+  | OpFunctionCall (fname, args) as op ->
+      let call_loc = resolve_call_loc spans loc op in
+      check_function_call ctx tbl call_loc fname args;
+      List.iter (check_operand_functions ctx tbl spans call_loc) args
   | OpArrayAccess (_, idxs) ->
-      List.iter (check_operand_functions ctx tbl loc) idxs
+      List.iter (check_operand_functions ctx tbl spans loc) idxs
   | OpQualifiedArray (_, _, idxs) ->
-      List.iter (check_operand_functions ctx tbl loc) idxs
+      List.iter (check_operand_functions ctx tbl spans loc) idxs
   | _ -> ()
 
-let rec check_arith_functions ctx tbl (node : arithmetic_expr node) =
+let rec check_arith_functions ctx tbl spans (node : arithmetic_expr node) =
   (match node.node with
-  | AEOperand op -> check_operand_functions ctx tbl node.loc op
+  | AEOperand op -> check_operand_functions ctx tbl spans node.loc op
   | AEBinary (left, _, right) ->
-      check_arith_functions ctx tbl left;
-      check_arith_functions ctx tbl right
+      check_arith_functions ctx tbl spans left;
+      check_arith_functions ctx tbl spans right
   | AELengthOf _ -> ());
   ()
 
-let rec check_cond_functions ctx tbl (node : condition node) =
+(** Every condition form is walked so no sub-expression carrying a
+    FUNCTION call is skipped: CondCompare checks both arithmetic
+    sides; CondContainsOp/CondIn check their operand; CondNot/CondAnd/
+    CondOr check every nested condition (both sides of AND/OR);
+    CondIdentifier/CondQualified/CondContains/CondTrue/CondFalse carry
+    no operands (identifier names and Boolean literals only). *)
+let rec check_cond_functions ctx tbl spans (node : condition node) =
   (match node.node with
   | CondCompare (left, _, right) ->
-      check_arith_functions ctx tbl left;
-      check_arith_functions ctx tbl right
+      check_arith_functions ctx tbl spans left;
+      check_arith_functions ctx tbl spans right
   | CondContainsOp (_, op) | CondIn (op, _) ->
-      check_operand_functions ctx tbl node.loc op
-  | CondNot inner | CondAnd (inner, _) | CondOr (inner, _) ->
-      check_cond_functions ctx tbl inner
+      check_operand_functions ctx tbl spans node.loc op
+  | CondNot inner -> check_cond_functions ctx tbl spans inner
+  | CondAnd (left, right) | CondOr (left, right) ->
+      check_cond_functions ctx tbl spans left;
+      check_cond_functions ctx tbl spans right
   | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse
     ->
       ());
   ()
 
-let rec check_stmt_functions ctx tbl (stmt : statement node) : unit =
+(** Every operand/condition-carrying statement form is walked:
+    Move/MoveDisclosure (source node and destination), Add/Subtract
+    (source node, destination, handlers), Compute (expression,
+    handlers), If (condition, branches), Evaluate (subject values,
+    branches), EvaluateMatching (arms), Perform (bounds, conditions,
+    bodies), Set (index value), Search (conditions, bodies), Call
+    (USING params), Goback/Display (value), String/Unstring
+    (sources, delimiters), InspectReplacing (search, replacement),
+    Validate (threshold), Assert (datum/continuing operands, nested).
+    MoveCorresponding/InspectStmt/RejectStmt/RejectTransactionStmt/
+    Accept/Exit/Continue carry identifiers and literals only. *)
+let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
   let loc = stmt.loc in
-  let op_at l o = check_operand_functions ctx tbl l o in
+  let op_at l o = check_operand_functions ctx tbl spans l o in
   let op o = op_at loc o in
-  let arith a = check_arith_functions ctx tbl a in
-  let cond c = check_cond_functions ctx tbl c in
-  let stmts ss = List.iter (check_stmt_functions ctx tbl) ss in
+  let arith a = check_arith_functions ctx tbl spans a in
+  let cond c = check_cond_functions ctx tbl spans c in
+  let stmts ss = List.iter (check_stmt_functions ctx tbl spans) ss in
   let value_or_condition = function
     | ValueCond o -> op o
-    | Condition c -> check_cond_functions ctx tbl c
+    | Condition c -> check_cond_functions ctx tbl spans c
     | RangeCond (low, high) ->
         op low;
         op high
@@ -719,7 +867,7 @@ let rec check_stmt_functions ctx tbl (stmt : statement node) : unit =
   | AssertStmt (AssertOutputDatumConstr (_, _, operands)) ->
       List.iter op operands
   | AssertStmt (AssertWithReason (inner, _)) ->
-      check_stmt_functions ctx tbl { stmt with node = AssertStmt inner }
+      check_stmt_functions ctx tbl spans { stmt with node = AssertStmt inner }
   | AssertStmt (AssertOutputDatumFrom (_, _, replacements)) ->
       List.iter (fun r -> op r.replace_value) replacements
   | AssertStmt (AssertContinuingOutput (_, _, clauses)) ->
@@ -742,11 +890,12 @@ let rec check_stmt_functions ctx tbl (stmt : statement node) : unit =
 let check_function_builtins ctx tbl program =
   if program.environment.node.compiler_target = MidnightZkirV1 then ()
   else begin
+    let spans = program.function_call_spans in
     let rec walk_entry (entry : data_entry node) =
       (match entry.node with
       | DataDescription desc -> (
           match desc.value with
-          | Some value -> check_operand_functions ctx tbl entry.loc value
+          | Some value -> check_operand_functions ctx tbl spans entry.loc value
           | None -> ())
       | ConditionName _ -> ());
       match entry.node with
@@ -763,13 +912,15 @@ let check_function_builtins ctx tbl program =
     List.iter
       (fun para ->
         List.iter
-          (fun sentence -> List.iter (check_stmt_functions ctx tbl) sentence)
+          (fun sentence ->
+            List.iter (check_stmt_functions ctx tbl spans) sentence)
           para.node.sentences)
       program.procedure.node.paragraphs;
     List.iter
       (fun entry ->
         List.iter
-          (fun sentence -> List.iter (check_stmt_functions ctx tbl) sentence)
+          (fun sentence ->
+            List.iter (check_stmt_functions ctx tbl spans) sentence)
           entry.node.entry_sentences)
       program.procedure.node.entry_points
   end
