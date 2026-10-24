@@ -3,50 +3,51 @@
    [(lam f_tailList_18935
       [(lam f_chooseData_18936
          [(lam f_sndPair_18937
-            (lam ctx_0
-              (force
-                (case
-                  [(builtin equalsInteger)
-                    [f_chooseData_18936
-                      ctx_0
-                      (lam choose_data_case_18636 (con integer 0))
-                      (lam choose_data_case_18635 (con integer 1))
-                      (lam choose_data_case_18634 (con integer 2))
-                      (lam choose_data_case_18633 (con integer 3))
-                      (lam choose_data_case_18632 (con integer 4))
-                      (lam choose_data_case_18631 (con integer 5))]
-                    (con integer 0)]
-                  (delay (error))
-                  (delay
-                    [(lam v3_ctx_pair_18639
-                       (case
-                         v3_ctx_pair_18639
-                         (lam pv11_pair_a_18876
-                           (lam pv11_pair_b_18877
-                             (force
-                               (case
-                                 [(builtin equalsInteger)
-                                   pv11_pair_a_18876
-                                   (con integer 0)]
-                                 (delay (error))
-                                 (delay
-                                   [(lam v3_ctx_fields_18642
-                                      (force
-                                        (case
-                                          v3_ctx_fields_18642
-                                          (lam pv11_list_h_18932
-                                            (lam pv11_list_t_18933
-                                              (delay
-                                                [(lam v3_shape_tail_226_18644
-                                                   [(lam TIME_TRANSACTION_18645
-                                                      (force
-                                                        (case
-                                                          v3_shape_tail_226_18644
-                                                          (lam pv11_list_h_18930
-                                                            (lam pv11_list_t_18931
-                                                              (delay
-                                                                [(lam v3_shape_tail_228_18647
-                                                                   [(lam TIME_REDEEMER_18648
+            [(lam factor_18938
+               (lam ctx_0
+                 (force
+                   (case
+                     [(builtin equalsInteger)
+                       [f_chooseData_18936
+                         ctx_0
+                         (lam choose_data_case_18636 (con integer 0))
+                         (lam choose_data_case_18635 (con integer 1))
+                         (lam choose_data_case_18634 (con integer 2))
+                         (lam choose_data_case_18633 (con integer 3))
+                         (lam choose_data_case_18632 (con integer 4))
+                         (lam choose_data_case_18631 (con integer 5))]
+                       (con integer 0)]
+                     (delay (error))
+                     (delay
+                       [(lam v3_ctx_pair_18639
+                          (case
+                            v3_ctx_pair_18639
+                            (lam pv11_pair_a_18876
+                              (lam pv11_pair_b_18877
+                                (force
+                                  (case
+                                    [(builtin equalsInteger)
+                                      pv11_pair_a_18876
+                                      (con integer 0)]
+                                    (delay (error))
+                                    (delay
+                                      [(lam v3_ctx_fields_18642
+                                         (force
+                                           (case
+                                             v3_ctx_fields_18642
+                                             (lam pv11_list_h_18932
+                                               (lam pv11_list_t_18933
+                                                 (delay
+                                                   [(lam v3_shape_tail_226_18644
+                                                      [(lam TIME_TRANSACTION_18645
+                                                         (force
+                                                           (case
+                                                             v3_shape_tail_226_18644
+                                                             (lam pv11_list_h_18930
+                                                               (lam pv11_list_t_18931
+                                                                 (delay
+                                                                   [(lam v3_shape_tail_228_18647
+                                                                    [(lam TIME_REDEEMER_18648
                                                                     (force
                                                                     (case
                                                                     v3_shape_tail_228_18647
@@ -389,109 +390,9 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam EXPIRY_18779
-                                                                    [(lam time_ub_fields_18793
-                                                                    [(lam time_range_end_18798
-                                                                    [(lam time_ub_cl_data_18800
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [f_chooseData_18936
-                                                                    time_ub_cl_data_18800
-                                                                    (lam choose_data_case_18806
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_18805
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_18804
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_18803
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_18802
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_18801
-                                                                    (con bool False))]
-                                                                    (delay
-                                                                    [(lam time_ub_cl_pair_18808
-                                                                    (case
-                                                                    time_ub_cl_pair_18808
-                                                                    (lam pv11_pair_a_18864
-                                                                    (lam pv11_pair_b_18865
-                                                                    (force
-                                                                    (case
-                                                                    pv11_pair_b_18865
-                                                                    (lam pv11_list_h_18878
-                                                                    (lam pv11_list_t_18879
-                                                                    (delay
-                                                                    (error))))
-                                                                    (delay
-                                                                    [(lam time_ub_cl_tag_18809
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    time_ub_cl_tag_18809
-                                                                    (con integer 1)]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    time_ub_cl_tag_18809
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin subtractInteger)
-                                                                    time_range_end_18798
-                                                                    (con integer 1)]
-                                                                    EXPIRY_18779]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    time_range_end_18798
-                                                                    EXPIRY_18779]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    pv11_pair_a_18864])))))))
-                                                                    [(builtin unConstrData)
-                                                                    time_ub_cl_data_18800]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_headList_18934
-                                                                    [f_tailList_18935
-                                                                    time_ub_fields_18793]]])
-                                                                    [(builtin unIData)
-                                                                    [f_headList_18934
-                                                                    [f_sndPair_18937
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_18934
-                                                                    time_ub_fields_18793]]]]]])
-                                                                    [f_sndPair_18937
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_18934
-                                                                    [f_tailList_18935
-                                                                    [f_sndPair_18937
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_18934
-                                                                    [f_tailList_18935
-                                                                    [(force
-                                                                    (builtin dropList))
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_18664]]]]]]]]]])
-                                                                    [(builtin addInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_18934
-                                                                    [f_tailList_18935
-                                                                    link_fields_cached_time_datum_1_18735]]]
-                                                                    (con integer 31536000)]])))))))
+                                                                    [factor_18938
+                                                                    link_fields_cached_time_datum_1_18735
+                                                                    v3_txinfo_fields_18664])))))))
                                                                     (delay
                                                                     (force
                                                                     (case
@@ -503,109 +404,9 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam EXPIRY_18826
-                                                                    [(lam time_ub_fields_18840
-                                                                    [(lam time_range_end_18845
-                                                                    [(lam time_ub_cl_data_18847
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [f_chooseData_18936
-                                                                    time_ub_cl_data_18847
-                                                                    (lam choose_data_case_18853
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_18852
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_18851
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_18850
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_18849
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_18848
-                                                                    (con bool False))]
-                                                                    (delay
-                                                                    [(lam time_ub_cl_pair_18855
-                                                                    (case
-                                                                    time_ub_cl_pair_18855
-                                                                    (lam pv11_pair_a_18866
-                                                                    (lam pv11_pair_b_18867
-                                                                    (force
-                                                                    (case
-                                                                    pv11_pair_b_18867
-                                                                    (lam pv11_list_h_18880
-                                                                    (lam pv11_list_t_18881
-                                                                    (delay
-                                                                    (error))))
-                                                                    (delay
-                                                                    [(lam time_ub_cl_tag_18856
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    time_ub_cl_tag_18856
-                                                                    (con integer 1)]
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    time_ub_cl_tag_18856
-                                                                    (con integer 0)]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin subtractInteger)
-                                                                    time_range_end_18845
-                                                                    (con integer 1)]
-                                                                    EXPIRY_18826]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    (delay
-                                                                    (force
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    time_range_end_18845
-                                                                    EXPIRY_18826]
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))))))))
-                                                                    pv11_pair_a_18866])))))))
-                                                                    [(builtin unConstrData)
-                                                                    time_ub_cl_data_18847]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_headList_18934
-                                                                    [f_tailList_18935
-                                                                    time_ub_fields_18840]]])
-                                                                    [(builtin unIData)
-                                                                    [f_headList_18934
-                                                                    [f_sndPair_18937
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_18934
-                                                                    time_ub_fields_18840]]]]]])
-                                                                    [f_sndPair_18937
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_18934
-                                                                    [f_tailList_18935
-                                                                    [f_sndPair_18937
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_18934
-                                                                    [f_tailList_18935
-                                                                    [(force
-                                                                    (builtin dropList))
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_18664]]]]]]]]]])
-                                                                    [(builtin addInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_18934
-                                                                    [f_tailList_18935
-                                                                    link_fields_cached_time_datum_1_18735]]]
-                                                                    (con integer 31536000)]])))))))
+                                                                    [factor_18938
+                                                                    link_fields_cached_time_datum_1_18735
+                                                                    v3_txinfo_fields_18664])))))))
                                                                     pv11_pair_a_18868])))))))
                                                                     [(builtin unConstrData)
                                                                     time_lb_cl_data_18755]])
@@ -709,13 +510,110 @@
                                                                     (error)))))
                                                                     [f_headList_18934
                                                                     v3_shape_tail_226_18644]])
-                                                                  pv11_list_t_18931])))
-                                                          (delay (error)))))
-                                                     pv11_list_h_18932])
-                                                  pv11_list_t_18933])))
-                                          (delay (error)))))
-                                     pv11_pair_b_18877])))))))
-                      [(builtin unConstrData) ctx_0]])))))
+                                                                    pv11_list_t_18931])))
+                                                             (delay (error)))))
+                                                        pv11_list_h_18932])
+                                                     pv11_list_t_18933])))
+                                             (delay (error)))))
+                                        pv11_pair_b_18877])))))))
+                         [(builtin unConstrData) ctx_0]])))))
+              (lam link_fields_cached_time_datum_1_18939
+                (lam v3_txinfo_fields_18940
+                  [(lam EXPIRY_18779
+                     [(lam time_ub_fields_18793
+                        [(lam time_range_end_18798
+                           [(lam time_ub_cl_data_18800
+                              (force
+                                [(force (builtin ifThenElse))
+                                  [f_chooseData_18936
+                                    time_ub_cl_data_18800
+                                    (lam choose_data_case_18806
+                                      (con bool True))
+                                    (lam choose_data_case_18805
+                                      (con bool False))
+                                    (lam choose_data_case_18804
+                                      (con bool False))
+                                    (lam choose_data_case_18803
+                                      (con bool False))
+                                    (lam choose_data_case_18802
+                                      (con bool False))
+                                    (lam choose_data_case_18801
+                                      (con bool False))]
+                                  (delay
+                                    [(lam time_ub_cl_pair_18808
+                                       (case
+                                         time_ub_cl_pair_18808
+                                         (lam pv11_pair_a_18864
+                                           (lam pv11_pair_b_18865
+                                             (force
+                                               (case
+                                                 pv11_pair_b_18865
+                                                 (lam pv11_list_h_18878
+                                                   (lam pv11_list_t_18879
+                                                     (delay (error))))
+                                                 (delay
+                                                   [(lam time_ub_cl_tag_18809
+                                                      (force
+                                                        (case
+                                                          [(builtin equalsInteger)
+                                                            time_ub_cl_tag_18809
+                                                            (con integer 1)]
+                                                          (delay
+                                                            (force
+                                                              (case
+                                                                [(builtin equalsInteger)
+                                                                  time_ub_cl_tag_18809
+                                                                  (con integer 0)]
+                                                                (delay (error))
+                                                                (delay
+                                                                  (force
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    [(builtin subtractInteger)
+                                                                    time_range_end_18798
+                                                                    (con integer 1)]
+                                                                    EXPIRY_18779]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (con unit ()))))))))
+                                                          (delay
+                                                            (force
+                                                              (case
+                                                                [(builtin lessThanInteger)
+                                                                  time_range_end_18798
+                                                                  EXPIRY_18779]
+                                                                (delay (error))
+                                                                (delay
+                                                                  (con unit ()))))))))
+                                                     pv11_pair_a_18864])))))))
+                                      [(builtin unConstrData)
+                                        time_ub_cl_data_18800]])
+                                  (delay (error))]))
+                             [f_headList_18934
+                               [f_tailList_18935 time_ub_fields_18793]]])
+                          [(builtin unIData)
+                            [f_headList_18934
+                              [f_sndPair_18937
+                                [(builtin unConstrData)
+                                  [f_headList_18934 time_ub_fields_18793]]]]]])
+                       [f_sndPair_18937
+                         [(builtin unConstrData)
+                           [f_headList_18934
+                             [f_tailList_18935
+                               [f_sndPair_18937
+                                 [(builtin unConstrData)
+                                   [f_headList_18934
+                                     [f_tailList_18935
+                                       [(force (builtin dropList))
+                                         (con integer 6)
+                                         v3_txinfo_fields_18940]]]]]]]]]])
+                    [(builtin addInteger)
+                      [(builtin unIData)
+                        [f_headList_18934
+                          [f_tailList_18935
+                            link_fields_cached_time_datum_1_18939]]]
+                      (con integer 31536000)]]))])
            (force (force (builtin sndPair)))])
         (force (builtin chooseData))])
      (force (builtin tailList))])

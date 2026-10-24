@@ -769,13 +769,18 @@ let test_measurement_same_artifact _ =
            PV11b-r2 destructuring (round 2, 2026-10-20): binder cases
            plus unblocked list cases; measured CPU 18,367,266 ->
            17,724,758, memory 76,088 -> 73,160. Accept/reject verdicts
-           unchanged (same-row campaign equality). *)
+           unchanged (same-row campaign equality).
+           O3 code factoring R4 (typical-transaction policy, 2026-10-24):
+           the shared signatory-walk helpers factor at N = 32;
+           measured CPU 17,724,758 -> 17,868,758, memory 73,160 ->
+           74,060. Fee drops (bytes saved dominate); accept/reject
+           verdicts unchanged (R4 vs baseline-r6: no flips, no rises). *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 17724758"
-          17_724_758 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 17868758"
+          17_868_758 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 73160"
-          73_160 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 74060"
+          74_060 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

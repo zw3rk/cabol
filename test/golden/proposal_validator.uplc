@@ -8,48 +8,50 @@
                   [(lam f_chooseData_225015
                      [(lam f_fstPair_225016
                         [(lam f_sndPair_225017
-                           [(lam Z_224921
-                              (lam ctx_0
-                                (force
-                                  (case
-                                    [(builtin equalsInteger)
-                                      [f_chooseData_225015
-                                        ctx_0
-                                        (lam choose_data_case_223135
-                                          (con integer 0))
-                                        (lam choose_data_case_223134
-                                          (con integer 1))
-                                        (lam choose_data_case_223133
-                                          (con integer 2))
-                                        (lam choose_data_case_223132
-                                          (con integer 3))
-                                        (lam choose_data_case_223131
-                                          (con integer 4))
-                                        (lam choose_data_case_223130
-                                          (con integer 5))]
-                                      (con integer 0)]
-                                    (delay (error))
-                                    (delay
-                                      [(lam selected_script_cred_1_223128
-                                         [(lam v3_ctx_pair_223138
-                                            (case
-                                              v3_ctx_pair_223138
-                                              (lam pv11_pair_a_224945
-                                                (lam pv11_pair_b_224946
-                                                  (force
-                                                    (case
-                                                      [(builtin equalsInteger)
-                                                        pv11_pair_a_224945
-                                                        (con integer 0)]
-                                                      (delay (error))
-                                                      (delay
-                                                        [(lam v3_ctx_fields_223141
-                                                           (force
-                                                             (case
-                                                               v3_ctx_fields_223141
-                                                               (lam pv11_list_h_225007
-                                                                 (lam pv11_list_t_225008
-                                                                   (delay
+                           [(lam factor_225020
+                              [(lam factor_225018
+                                 [(lam Z_224921
+                                    (lam ctx_0
+                                      (force
+                                        (case
+                                          [(builtin equalsInteger)
+                                            [f_chooseData_225015
+                                              ctx_0
+                                              (lam choose_data_case_223135
+                                                (con integer 0))
+                                              (lam choose_data_case_223134
+                                                (con integer 1))
+                                              (lam choose_data_case_223133
+                                                (con integer 2))
+                                              (lam choose_data_case_223132
+                                                (con integer 3))
+                                              (lam choose_data_case_223131
+                                                (con integer 4))
+                                              (lam choose_data_case_223130
+                                                (con integer 5))]
+                                            (con integer 0)]
+                                          (delay (error))
+                                          (delay
+                                            [(lam selected_script_cred_1_223128
+                                               [(lam v3_ctx_pair_223138
+                                                  (case
+                                                    v3_ctx_pair_223138
+                                                    (lam pv11_pair_a_224945
+                                                      (lam pv11_pair_b_224946
+                                                        (force
+                                                          (case
+                                                            [(builtin equalsInteger)
+                                                              pv11_pair_a_224945
+                                                              (con integer 0)]
+                                                            (delay (error))
+                                                            (delay
+                                                              [(lam v3_ctx_fields_223141
+                                                                 (force
+                                                                   (case
+                                                                    v3_ctx_fields_223141
+                                                                    (lam pv11_list_h_225007
+                                                                    (lam pv11_list_t_225008
+                                                                    (delay
                                                                     [(lam v3_shape_tail_1521_223143
                                                                     [(lam PROP_TRANSACTION_223144
                                                                     (force
@@ -344,42 +346,26 @@
                                                                     [(lam WS_NEW_AGAINST_uw_1385_223245
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_225011
-                                                                    [f_sndPair_225017
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_223147]]]]
+                                                                    [factor_225020
+                                                                    PROP_REDEEMER_223147
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_225011
-                                                                    [f_sndPair_225017
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_223147]]]]
+                                                                    [factor_225020
+                                                                    PROP_REDEEMER_223147
                                                                     (con integer 1)]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_225011
-                                                                    [f_sndPair_225017
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_223147]]]]
+                                                                    [factor_225020
+                                                                    PROP_REDEEMER_223147
                                                                     (con integer 2)]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_225011
-                                                                    [f_sndPair_225017
-                                                                    [(builtin unConstrData)
-                                                                    PROP_REDEEMER_223147]]]]
+                                                                    [factor_225020
+                                                                    PROP_REDEEMER_223147
                                                                     (con integer 3)]
                                                                     (delay
                                                                     (error))
@@ -388,14 +374,8 @@
                                                                     [f_ifThenElse_225009
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_225011
-                                                                    [f_tailList_225012
-                                                                    [f_tailList_225012
-                                                                    [f_sndPair_225017
-                                                                    [(builtin unConstrData)
-                                                                    PROP_DATUM_223230]]]]]]
+                                                                    [factor_225018
+                                                                    PROP_DATUM_223230
                                                                     (con integer 1)]
                                                                     (delay
                                                                     (con bool True))
@@ -682,14 +662,8 @@
                                                                     [f_ifThenElse_225009
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_225011
-                                                                    [f_tailList_225012
-                                                                    [f_tailList_225012
-                                                                    [f_sndPair_225017
-                                                                    [(builtin unConstrData)
-                                                                    PROP_DATUM_223230]]]]]]
+                                                                    [factor_225018
+                                                                    PROP_DATUM_223230
                                                                     (con integer 1)]
                                                                     (delay
                                                                     (con bool True))
@@ -1348,14 +1322,8 @@
                                                                     [f_ifThenElse_225009
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_225011
-                                                                    [f_tailList_225012
-                                                                    [f_tailList_225012
-                                                                    [f_sndPair_225017
-                                                                    [(builtin unConstrData)
-                                                                    PROP_DATUM_223230]]]]]]
+                                                                    [factor_225018
+                                                                    PROP_DATUM_223230
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (con bool True))
@@ -1844,14 +1812,8 @@
                                                                     [f_ifThenElse_225009
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_225011
-                                                                    [f_tailList_225012
-                                                                    [f_tailList_225012
-                                                                    [f_sndPair_225017
-                                                                    [(builtin unConstrData)
-                                                                    PROP_DATUM_223230]]]]]]
+                                                                    [factor_225018
+                                                                    PROP_DATUM_223230
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (con bool True))
@@ -2646,23 +2608,42 @@
                                                                     (error)))))
                                                                     pv11_list_h_225007])
                                                                     pv11_list_t_225008])))
-                                                               (delay (error)))))
-                                                          pv11_pair_b_224946])))))))
-                                           [(builtin unConstrData) ctx_0]])
-                                        [(builtin constrData)
-                                          (con integer 1)
-                                          [f_mkCons_225010
-                                            [(builtin bData)
-                                              (con bytestring #babababababababababababababababababababababababababababa)]
-                                            [(builtin mkNilData) (con unit ())]]]])))))
-                             (lam f_224922
-                               [(lam x_224923
-                                  [f_224922
-                                    (lam v_224924 [x_224923 x_224923 v_224924])])
-                                 (lam x_224925
-                                   [f_224922
-                                     (lam v_224926
-                                       [x_224925 x_224925 v_224926])])])])
+                                                                    (delay
+                                                                    (error)))))
+                                                                pv11_pair_b_224946])))))))
+                                                 [(builtin unConstrData) ctx_0]])
+                                              [(builtin constrData)
+                                                (con integer 1)
+                                                [f_mkCons_225010
+                                                  [(builtin bData)
+                                                    (con bytestring #babababababababababababababababababababababababababababa)]
+                                                  [(builtin mkNilData)
+                                                    (con unit ())]]]])))))
+                                   (lam f_224922
+                                     [(lam x_224923
+                                        [f_224922
+                                          (lam v_224924
+                                            [x_224923 x_224923 v_224924])])
+                                       (lam x_224925
+                                         [f_224922
+                                           (lam v_224926
+                                             [x_224925 x_224925 v_224926])])])])
+                                (lam PROP_DATUM_225019
+                                  [(builtin equalsInteger)
+                                    [(builtin unIData)
+                                      [f_headList_225011
+                                        [f_tailList_225012
+                                          [f_tailList_225012
+                                            [f_sndPair_225017
+                                              [(builtin unConstrData)
+                                                PROP_DATUM_225019]]]]]]])])
+                             (lam PROP_REDEEMER_225021
+                               [(builtin equalsInteger)
+                                 [(builtin unIData)
+                                   [f_headList_225011
+                                     [f_sndPair_225017
+                                       [(builtin unConstrData)
+                                         PROP_REDEEMER_225021]]]]])])
                           (force (force (builtin sndPair)))])
                        (force (force (builtin fstPair)))])
                     (force (builtin chooseData))])

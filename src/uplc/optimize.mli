@@ -105,7 +105,74 @@ val nulltest_to_list_case : Uplc_ast.term -> Uplc_ast.term
     the nonempty branch binds head and tail with [headList]/[tailList]
     reads on [xs] replaced. *)
 
+val factor_repeated_subtrees : Uplc_ast.term -> Uplc_ast.term
+(** O3-only size-driven code factoring (last in the O3 pipeline, after
+    CSE and [share_forced_builtins]): repeated alpha-equivalent
+    subtrees (bound variables up to renaming, free variables by
+    complete name identity, [TLocated] transparent) become one shared
+    definition bound just inside the forced-builtin prelude, applied
+    at each occurrence site. O0/O1/O2 output is unchanged. *)
+
+type factor_binder_facts = {
+  lam_count : int;
+  let_values : Uplc_ast.term list;
+  heads : int;
+  others : int;
+  self_app : bool;
+  escapes : bool;
+  escape_callee : Uplc_ast.name option;
+  escape_arg : int option;
+}
+(** Structural facts per bound name, read by the factoring
+    multiplicity analysis (and by external analysis probes). *)
+
+val factor_entry_mults :
+  (Uplc_ast.name * factor_binder_facts) list ->
+  ExactNameSet.t ->
+  Uplc_ast.term ->
+  (Uplc_ast.name -> Uplc_ast.term -> int option) ->
+  (Uplc_ast.name * int option) list
+(** Dynamic entry multiplicities per binder ([None] poisons: refuse).
+    The bound function gives the policy iteration count per recursive
+    binder and body. Kept exposed for the analysis probes;
+    [best_factor_candidate] uses the full multiplicity record. *)
+
+val factor_observe_candidates :
+  ExactNameSet.t -> Uplc_ast.term -> (Uplc_ast.term * int * int option) list
+(** Every repeated candidate (first occurrence, syntactic count,
+    dynamic execution total; [None] refuses), largest first, for
+    analysis diagnostics. *)
+
+val factor_typical_loop_iterations : int
+(** Typical-transaction policy bound (user decision 2026-10-24): factor
+    inside re-entered code when the bytes saved cover the added steps
+    for up to N = 32 iterations per loop level. *)
+
+val factor_loop_contacts : int
+(** Round-7 correction (R4-F4, controller ruling 2026-10-24): a loop
+    level's step body is charged 33 contacts per evaluation of its
+    site (32 iterations plus the terminal contact); nested levels
+    multiply (33 x 33). *)
+
+val factor_steps_per_call : int -> int
+(** Measured added CEK steps per call of a [k]-parameter shared
+    definition: 3k (fixed pluc, k = 1..8). *)
+
+val factor_defn_binding_steps : int -> int
+(** Measured added CEK steps for the shared definition's own binding:
+    3, charged once in every profitability branch. *)
+
+val factor_lovelace_per_cek_step : float
+(** Pinned CEK-step price (6.9236 lovelace per step). *)
+
+val factor_lovelace_per_byte : float
+(** Pinned script-byte price (44 lovelace per byte). *)
+
 val optimize_at_level :
   Cabol_common.Optimization_level.t ->
   Uplc_ast.term ->
   Uplc_ast.term
+
+val optimize_o3_without_factor : Uplc_ast.term -> Uplc_ast.term
+(** O3 with the factoring pass disabled (paired factoring control for
+    the factoring regressions: every other O3 pass still runs). *)

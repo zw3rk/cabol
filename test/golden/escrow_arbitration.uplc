@@ -4,48 +4,49 @@
       [(lam f_tailList_20648
          [(lam f_dropList_20649
             [(lam f_sndPair_20650
-               [(lam Z_20578
-                  (lam ctx_0
-                    (force
-                      (case
-                        [(builtin equalsInteger)
-                          [(force (builtin chooseData))
-                            ctx_0
-                            (lam choose_data_case_20317 (con integer 0))
-                            (lam choose_data_case_20316 (con integer 1))
-                            (lam choose_data_case_20315 (con integer 2))
-                            (lam choose_data_case_20314 (con integer 3))
-                            (lam choose_data_case_20313 (con integer 4))
-                            (lam choose_data_case_20312 (con integer 5))]
-                          (con integer 0)]
-                        (delay (error))
-                        (delay
-                          [(lam v3_ctx_pair_20320
-                             (case
-                               v3_ctx_pair_20320
-                               (lam pv11_pair_a_20592
-                                 (lam pv11_pair_b_20593
-                                   (force
-                                     (case
-                                       [(builtin equalsInteger)
-                                         pv11_pair_a_20592
-                                         (con integer 0)]
-                                       (delay (error))
-                                       (delay
-                                         [(lam v3_ctx_fields_20323
-                                            (force
-                                              (case
-                                                v3_ctx_fields_20323
-                                                (lam pv11_list_h_20644
-                                                  (lam pv11_list_t_20645
-                                                    (delay
-                                                      [(lam v3_shape_tail_285_20325
-                                                         [(lam SCRIPT_TRANSACTION_20326
-                                                            (force
-                                                              (case
-                                                                v3_shape_tail_285_20325
-                                                                (lam pv11_list_h_20642
-                                                                  (lam pv11_list_t_20643
+               [(lam factor_20651
+                  [(lam Z_20578
+                     (lam ctx_0
+                       (force
+                         (case
+                           [(builtin equalsInteger)
+                             [(force (builtin chooseData))
+                               ctx_0
+                               (lam choose_data_case_20317 (con integer 0))
+                               (lam choose_data_case_20316 (con integer 1))
+                               (lam choose_data_case_20315 (con integer 2))
+                               (lam choose_data_case_20314 (con integer 3))
+                               (lam choose_data_case_20313 (con integer 4))
+                               (lam choose_data_case_20312 (con integer 5))]
+                             (con integer 0)]
+                           (delay (error))
+                           (delay
+                             [(lam v3_ctx_pair_20320
+                                (case
+                                  v3_ctx_pair_20320
+                                  (lam pv11_pair_a_20592
+                                    (lam pv11_pair_b_20593
+                                      (force
+                                        (case
+                                          [(builtin equalsInteger)
+                                            pv11_pair_a_20592
+                                            (con integer 0)]
+                                          (delay (error))
+                                          (delay
+                                            [(lam v3_ctx_fields_20323
+                                               (force
+                                                 (case
+                                                   v3_ctx_fields_20323
+                                                   (lam pv11_list_h_20644
+                                                     (lam pv11_list_t_20645
+                                                       (delay
+                                                         [(lam v3_shape_tail_285_20325
+                                                            [(lam SCRIPT_TRANSACTION_20326
+                                                               (force
+                                                                 (case
+                                                                   v3_shape_tail_285_20325
+                                                                   (lam pv11_list_h_20642
+                                                                    (lam pv11_list_t_20643
                                                                     (delay
                                                                     [(lam v3_shape_tail_287_20328
                                                                     [(lam ESCROW_REDEEMER_20329
@@ -334,32 +335,20 @@
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_20647
-                                                                    [f_sndPair_20650
-                                                                    [(builtin unConstrData)
-                                                                    ESCROW_REDEEMER_20329]]]]
+                                                                    [factor_20651
+                                                                    ESCROW_REDEEMER_20329
                                                                     (con bytestring #52454c45415345)]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_20647
-                                                                    [f_sndPair_20650
-                                                                    [(builtin unConstrData)
-                                                                    ESCROW_REDEEMER_20329]]]]
+                                                                    [factor_20651
+                                                                    ESCROW_REDEEMER_20329
                                                                     (con bytestring #524546554e44)]
                                                                     (delay
                                                                     (force
                                                                     (case
-                                                                    [(builtin equalsByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_20647
-                                                                    [f_sndPair_20650
-                                                                    [(builtin unConstrData)
-                                                                    ESCROW_REDEEMER_20329]]]]
+                                                                    [factor_20651
+                                                                    ESCROW_REDEEMER_20329
                                                                     (con bytestring #415242495452415445)]
                                                                     (delay
                                                                     (error))
@@ -788,17 +777,24 @@
                                                                     (error)))))
                                                                     pv11_list_h_20642])
                                                                     pv11_list_t_20643])))
-                                                                (delay (error)))))
-                                                           pv11_list_h_20644])
-                                                        pv11_list_t_20645])))
-                                                (delay (error)))))
-                                           pv11_pair_b_20593])))))))
-                            [(builtin unConstrData) ctx_0]])))))
-                 (lam f_20579
-                   [(lam x_20580
-                      [f_20579 (lam v_20581 [x_20580 x_20580 v_20581])])
-                     (lam x_20582
-                       [f_20579 (lam v_20583 [x_20582 x_20582 v_20583])])])])
+                                                                   (delay
+                                                                    (error)))))
+                                                              pv11_list_h_20644])
+                                                           pv11_list_t_20645])))
+                                                   (delay (error)))))
+                                              pv11_pair_b_20593])))))))
+                               [(builtin unConstrData) ctx_0]])))))
+                    (lam f_20579
+                      [(lam x_20580
+                         [f_20579 (lam v_20581 [x_20580 x_20580 v_20581])])
+                        (lam x_20582
+                          [f_20579 (lam v_20583 [x_20582 x_20582 v_20583])])])])
+                 (lam ESCROW_REDEEMER_20652
+                   [(builtin equalsByteString)
+                     [(builtin unBData)
+                       [f_headList_20647
+                         [f_sndPair_20650
+                           [(builtin unConstrData) ESCROW_REDEEMER_20652]]]]])])
               (force (force (builtin sndPair)))])
            (force (builtin dropList))])
         (force (builtin tailList))])

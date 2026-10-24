@@ -1,52 +1,53 @@
 (program 1.1.0
 [(lam f_headList_9612
    [(lam f_tailList_9613
-      (lam ctx_0
-        (force
-          (case
-            [(builtin equalsInteger)
-              [(force (builtin chooseData))
-                ctx_0
-                (lam choose_data_case_9388 (con integer 0))
-                (lam choose_data_case_9387 (con integer 1))
-                (lam choose_data_case_9386 (con integer 2))
-                (lam choose_data_case_9385 (con integer 3))
-                (lam choose_data_case_9384 (con integer 4))
-                (lam choose_data_case_9383 (con integer 5))]
-              (con integer 0)]
-            (delay (error))
-            (delay
-              [(lam v3_ctx_pair_9391
-                 (case
-                   v3_ctx_pair_9391
-                   (lam pv11_pair_a_9560
-                     (lam pv11_pair_b_9561
-                       (force
-                         (case
-                           [(builtin equalsInteger)
-                             pv11_pair_a_9560
-                             (con integer 0)]
-                           (delay (error))
-                           (delay
-                             [(lam v3_ctx_fields_9394
-                                (force
-                                  (case
-                                    v3_ctx_fields_9394
-                                    (lam pv11_list_h_9610
-                                      (lam pv11_list_t_9611
-                                        (delay
-                                          [(lam v3_shape_tail_229_9396
-                                             [(lam v3txInfo_9397
-                                                (force
-                                                  (case
-                                                    v3_shape_tail_229_9396
-                                                    (lam pv11_list_h_9608
-                                                      (lam pv11_list_t_9609
-                                                        (delay
-                                                          [(lam v3_shape_tail_231_9399
-                                                             [(lam v3redeemer_9400
-                                                                (force
-                                                                  (case
+      [(lam factor_9614
+         (lam ctx_0
+           (force
+             (case
+               [(builtin equalsInteger)
+                 [(force (builtin chooseData))
+                   ctx_0
+                   (lam choose_data_case_9388 (con integer 0))
+                   (lam choose_data_case_9387 (con integer 1))
+                   (lam choose_data_case_9386 (con integer 2))
+                   (lam choose_data_case_9385 (con integer 3))
+                   (lam choose_data_case_9384 (con integer 4))
+                   (lam choose_data_case_9383 (con integer 5))]
+                 (con integer 0)]
+               (delay (error))
+               (delay
+                 [(lam v3_ctx_pair_9391
+                    (case
+                      v3_ctx_pair_9391
+                      (lam pv11_pair_a_9560
+                        (lam pv11_pair_b_9561
+                          (force
+                            (case
+                              [(builtin equalsInteger)
+                                pv11_pair_a_9560
+                                (con integer 0)]
+                              (delay (error))
+                              (delay
+                                [(lam v3_ctx_fields_9394
+                                   (force
+                                     (case
+                                       v3_ctx_fields_9394
+                                       (lam pv11_list_h_9610
+                                         (lam pv11_list_t_9611
+                                           (delay
+                                             [(lam v3_shape_tail_229_9396
+                                                [(lam v3txInfo_9397
+                                                   (force
+                                                     (case
+                                                       v3_shape_tail_229_9396
+                                                       (lam pv11_list_h_9608
+                                                         (lam pv11_list_t_9609
+                                                           (delay
+                                                             [(lam v3_shape_tail_231_9399
+                                                                [(lam v3redeemer_9400
+                                                                   (force
+                                                                    (case
                                                                     v3_shape_tail_231_9399
                                                                     (lam pv11_list_h_9606
                                                                     (lam pv11_list_t_9607
@@ -351,11 +352,8 @@
                                                                     (force
                                                                     (case
                                                                     [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_9612
-                                                                    [f_tailList_9613
-                                                                    [f_tailList_9613
-                                                                    link_fields_cached_contract_datum_1_9487]]]]
+                                                                    [factor_9614
+                                                                    link_fields_cached_contract_datum_1_9487]
                                                                     [(builtin unIData)
                                                                     [f_headList_9612
                                                                     [f_tailList_9613
@@ -365,11 +363,8 @@
                                                                     (delay
                                                                     (error))))))))
                                                                     [(builtin addInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_9612
-                                                                    [f_tailList_9613
-                                                                    [f_tailList_9613
-                                                                    link_fields_cached_contract_datum_1_9487]]]]
+                                                                    [factor_9614
+                                                                    link_fields_cached_contract_datum_1_9487]
                                                                     [(builtin unIData)
                                                                     [f_headList_9612
                                                                     link_fields_cached_contract_datum_1_9487]]]])
@@ -378,11 +373,8 @@
                                                                     [f_headList_9612
                                                                     [f_tailList_9613
                                                                     link_fields_cached_contract_datum_1_9487]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_9612
-                                                                    [f_tailList_9613
-                                                                    [f_tailList_9613
-                                                                    link_fields_cached_contract_datum_1_9487]]]]]])
+                                                                    [factor_9614
+                                                                    link_fields_cached_contract_datum_1_9487]]])
                                                                     [(builtin addInteger)
                                                                     [(builtin unIData)
                                                                     [f_headList_9612
@@ -392,11 +384,8 @@
                                                                     [f_tailList_9613
                                                                     link_fields_cached_contract_datum_1_9487]]]]])
                                                                     [(builtin addInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_9612
-                                                                    [f_tailList_9613
-                                                                    [f_tailList_9613
-                                                                    link_fields_cached_contract_datum_1_9487]]]]
+                                                                    [factor_9614
+                                                                    link_fields_cached_contract_datum_1_9487]
                                                                     (con integer 3)]])
                                                                     [(builtin addInteger)
                                                                     [(builtin unIData)
@@ -487,14 +476,19 @@
                                                                     pv11_list_t_9607])))
                                                                     (delay
                                                                     (error)))))
-                                                               [f_headList_9612
-                                                                 v3_shape_tail_229_9396]])
-                                                            pv11_list_t_9609])))
-                                                    (delay (error)))))
-                                               pv11_list_h_9610])
-                                            pv11_list_t_9611])))
-                                    (delay (error)))))
-                               pv11_pair_b_9561])))))))
-                [(builtin unConstrData) ctx_0]])))))
+                                                                  [f_headList_9612
+                                                                    v3_shape_tail_229_9396]])
+                                                               pv11_list_t_9609])))
+                                                       (delay (error)))))
+                                                  pv11_list_h_9610])
+                                               pv11_list_t_9611])))
+                                       (delay (error)))))
+                                  pv11_pair_b_9561])))))))
+                   [(builtin unConstrData) ctx_0]])))))
+        (lam link_fields_cached_contract_datum_1_9615
+          [(builtin unIData)
+            [f_headList_9612
+              [f_tailList_9613
+                [f_tailList_9613 link_fields_cached_contract_datum_1_9615]]]])])
      (force (builtin tailList))])
   (force (builtin headList))])
