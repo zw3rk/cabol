@@ -922,9 +922,14 @@ let test_source_mutation_changes_public_artifact _ =
          3939bd704ad33fc2960fe31edd53eb7a.
          PV11b-r2 destructuring, 2026-10-20: baseline
          3939bd704ad33fc2960fe31edd53eb7a ->
-         558760441457cdd6144b8bdffc686440. *)
+         558760441457cdd6144b8bdffc686440.
+         O3 code factoring R4 (typical-transaction policy, 2026-10-24):
+         baseline 558760441457cdd6144b8bdffc686440 ->
+         41b9b7d399f778de58d629be1b9d07ba (shared walk factored at
+         N = 32; fee drops; verdicts unchanged per R4 vs baseline-r6
+         equality). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "558760441457cdd6144b8bdffc686440"
+        ~printer:(fun s -> s) "41b9b7d399f778de58d629be1b9d07ba"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -934,9 +939,12 @@ let test_source_mutation_changes_public_artifact _ =
          f0b78371e0454541f1ed1883faaf3678.
          PV11b-r2 destructuring, 2026-10-20: mutant
          f0b78371e0454541f1ed1883faaf3678 ->
-         68b32d77a59a38f2eea0976ba83064b9. *)
+         68b32d77a59a38f2eea0976ba83064b9.
+         O3 code factoring R4 (typical-transaction policy, 2026-10-24):
+         mutant 68b32d77a59a38f2eea0976ba83064b9 ->
+         56e6490a8cfe4dcf9ef6afb1a7764d2d. *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "68b32d77a59a38f2eea0976ba83064b9"
+        ~printer:(fun s -> s) "56e6490a8cfe4dcf9ef6afb1a7764d2d"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
