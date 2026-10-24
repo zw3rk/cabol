@@ -137,6 +137,12 @@ val factor_entry_mults :
     binder and body. Kept exposed for the analysis probes;
     [best_factor_candidate] uses the full multiplicity record. *)
 
+val factor_observe_candidates :
+  ExactNameSet.t -> Uplc_ast.term -> (Uplc_ast.term * int * int option) list
+(** Every repeated candidate (first occurrence, syntactic count,
+    dynamic execution total; [None] refuses), largest first, for
+    analysis diagnostics. *)
+
 val factor_typical_loop_iterations : int
 (** Typical-transaction policy bound (user decision 2026-10-24): factor
     inside re-entered code when the bytes saved cover the added steps

@@ -3694,11 +3694,13 @@ let factor_entry_mults facts rec_set core bound_of =
   let entries, _, _ = factor_analyze_multiplicity facts rec_set core bound_of in
   entries
 
-let best_factor_candidate prelude_names core =
+let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
   (* Round-5 multiplicity analysis (review R3): entries with value
      flow (alias/carrier sharing, derived closures, callee invocation
      counts), absolute invocation counts for escaping literals, and
-     the resolvable callees. *)
+     the resolvable callees. [~collect] observes every repeated
+     candidate (first occurrence, count, total multiplicity) for
+     analysis diagnostics; [None] totals refuse. *)
   let facts = factor_collect_binders core in
   let rec_set = factor_recursive_set_from_facts facts core in
   (* Round-4 policy bound: every recursive loop body counts
@@ -3762,11 +3764,11 @@ let best_factor_candidate prelude_names core =
     | _ -> None
   in
   let counts = ref Cse.TermMap.empty in
-  (* [in_rec] tracks recursive/re-entered bodies; [mult] is the dynamic
-     execution multiplicity at this point ([None] poisons: an unknown
-     bound sits above). At a recursive lambda the body multiplicity
-     becomes entries * BOUND (replacing the path multiplicity: the
-     entries already count absolute executions). *)
+  (* [in_rec] tracks recursive/re-entered bodies; [mult] is the
+     dynamic execution multiplicity at this point ([None] poisons).
+     At a recursive lambda the path multiplicity times the policy
+     bound applies; escaping literals thread their invocation count;
+     [flow] refuses deferred work under opaque receivers. *)
   let rec walk in_rec mult flow term =
     if
       (not (is_factor_trivial term))
@@ -3794,16 +3796,17 @@ let best_factor_candidate prelude_names core =
         | Lambda (name, body) ->
             (* A let-binding: the body runs once per binding
                evaluation (path multiplicity). The bound value
-               side scales by the entry multiplicity: one-shot
-               and thunk call-counted sums, pure data one;
-               unknown (poisoned) bindings refuse (F1c). *)
+               side scales by the entry multiplicity: one-shot,
+               thunk and own-body call-counted sums, pure strict
+               data one. A poisoned ([None]) entry keeps the path
+               multiplicity but poisons the flow (F1c refined):
+               strict positions evaluate once per binding
+               evaluation, while deferred ([Delay]/[Lambda]) work
+               that could re-execute per downstream use refuses. *)
             walk in_rec mult flow body;
-            let mult_a =
-              match entry_of name with
-              | Some e -> mul2 mult (Some e)
-              | None -> None
-            in
-            walk in_rec mult_a flow x
+            (match entry_of name with
+            | Some e -> walk in_rec (mul2 mult (Some e)) flow x
+            | None -> walk in_rec mult FlowPoison x)
         | _ ->
             walk in_rec mult FlowInherit f;
             let xflow =
@@ -3892,6 +3895,7 @@ let best_factor_candidate prelude_names core =
   Cse.TermMap.iter
     (fun key (count, first, _any_rec, total_mult) ->
       if count >= 2 then begin
+        collect (first, count, total_mult);
         (* F1: occurrences inside a recursive/re-entered body run many
            times per syntactic site (hot-loop +2.65%). Factoring there
            is allowed only when the round-4 policy fee rule holds (see
@@ -3981,6 +3985,21 @@ let best_factor_candidate prelude_names core =
       end)
     !counts;
   !best
+
+(** Every repeated candidate (first occurrence, syntactic count,
+    dynamic execution total; [None] refuses), largest first. Runs the
+    same selection as [best_factor_candidate] but discards the winner:
+    analysis diagnostics (which rule refuses which candidate). *)
+let factor_observe_candidates prelude_names core =
+  let acc = ref [] in
+  ignore
+    (best_factor_candidate
+       ~collect:(fun c -> acc := c :: !acc)
+       prelude_names core);
+  List.sort
+    (fun (f1, _, _) (f2, _, _) ->
+      compare (factor_flat_bits f2) (factor_flat_bits f1))
+    !acc
 
 (** First free-occurrence span of each parameter inside one matched
     occurrence, by complete name identity (a binder that is exactly the
