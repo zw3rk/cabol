@@ -1119,11 +1119,20 @@ at `check`. See the guard in
 
 ### DEBT-RC-CLG-MINT-COUNT: the per-policy mint count does not deduplicate token names
 
-`mint_policy_asset_count/2` (lane r4mv, register CLG-29) counts mint-fixture
-rows under a policy; the whole-mint count next to it deduplicates decoded
+**CLOSED 2026-10-24 by user decision (distinct-token meaning), fix commit dcf4437ec.**
+`mint_policy_asset_count/2` (lane r4mv, register CLG-29) counted mint-fixture
+rows under a policy; the whole-mint count next to it deduplicated decoded
 token names (`src/cardalog/cardano_relations.ml`, about lines 2615-2664).
-The register states the implementation since the review of 2026-10-13.
-Decide which meaning is intended and make the two agree.
+The user decided the distinct-token meaning: both counts now deduplicate on
+the canonicalized (policy, token) atoms through one shared helper
+(`distinct_mint_asset_keys`), so they cannot drift again; register CLG-29
+states the distinct-token meaning with the decision date. Regressions in
+`test/cardalog/test_minting_boundary.ml` pin the gold/silver example
+(3 before, 2 after), the no-repeat, absent-policy, absent-mint, and
+whole-equals-sum-of-per-policy cases. No compiled script changed: neither
+count relation has a CardaLog UPLC lowering, no corpus program declares
+either, and the six `examples/cardalog/*.clog` programs compile
+byte-identically to the integration head.
 
 ### DEBT-RC-REGISTER-COLLISIONS: five register numbers are each used by several rules
 

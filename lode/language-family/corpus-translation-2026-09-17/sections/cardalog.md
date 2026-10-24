@@ -1566,19 +1566,26 @@ residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, m
 
 The CLG-26 minting family gains the per-policy census at the checked
 level: `pred mint_policy_asset_count(currency_symbol::in, integer::out)
-is semidet.` — for a GROUND policy key, the number of mint-fixture rows
-under that decoded policy key (a burn entry counts; a policy absent from
-the mint fixture has NO row — the clause fails closed, never a default 0
-row; an absent mint fixture materializes zero rows).
+is semidet.` — for a GROUND policy key, the number of DISTINCT decoded
+token names under that decoded policy key (a burn entry counts; a policy
+absent from the mint fixture has NO row — the clause fails closed, never
+a default 0 row; an absent mint fixture materializes zero rows).
 The In-keyed policy column follows the `tx_mint_asset` law (CLG-26:
 call only with a bound key and a fresh output variable — `CLOG-E2301`
 otherwise); the count is computed from the shared mint fixture (the same
-rows `tx_mint/3` enumerates), counting every row under the queried
-decoded policy key — repeated decoded token names are not deduplicated
-and increase the count. Reserved
+rows `tx_mint/3` enumerates), deduplicated on the canonicalized
+(policy, token) atoms exactly like `mint_asset_count/2` — repeated
+spellings of one canonical key count once, never inflated. Reserved
 definition (defining it in source is `CLOG-E2508`);
 status: checked and reference-executed, accepted-pending-route (A6),
 the family's standing status.
+
+User decision 2026-10-24 (DEBT-RC-CLG-MINT-COUNT): the distinct-token
+meaning is intended — on chain the mint map holds each (policy, token)
+once, so model and chain agree for every well-formed mint. The
+2026-10-13 row-counting implementation is superseded; both counts share
+one deduplication helper (`distinct_mint_asset_keys` in
+`src/cardalog/cardano_relations.ml`) so they cannot drift again.
 
 ```prolog
 pred mint_policy_asset_count(currency_symbol::in, integer::out) is semidet.
