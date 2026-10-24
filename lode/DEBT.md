@@ -1076,6 +1076,11 @@ source in a comment (then a line directive). Checked on a small dune
 project: without the fix a private interface change breaks the next link;
 with it both consumers rebuild and run.
 
+Re-checked 2026-10-24 (lane 12, family/compiler-backlog-20261024): a fresh
+change to `src/pascard/ep_compile.ml` (inferred interface) rebuilt its
+consumers on the first `dune build -j 1`; `test_rb01_private_profile` passed.
+**CLOSED.**
+
 ### DEBT-RC-MERGE-GATE: the campaign merge gate did not read the test output until 864d2141c
 
 `lode/language-family/residual-closure-2026-10-05/lane-merge.sh` passed the
@@ -1090,6 +1095,14 @@ is not checked; keep the record short and re-derive it at each stage exit.
 dependent under load); it needs a private temp path.
 
 ### DEBT-RC-KARDA-RAW-INTERNAL: Karda forms that pass the checker and fail in code generation with an internal message
+
+**CLOSED 2026-10-24 (lane 12, commits 1db3d9aad, 8dee5ed8b).** The checker
+(`src/karda/locked_check.ml`) now refuses every form below with a located
+diagnostic (KARD-E2823 / E2828 / E2833; register KRD-44..48); the emitter is
+unchanged, so no artifact changed. The emitter's other internal messages were
+checked one by one; none is reachable from a program that passes `check`
+(inventory: `lode/critical-review/compiler-backlog-20261024/LANE-REPORT.md`). Regression:
+`test/karda/test_karda_locked_internal_refusals.ml`. Original entry:
 
 Two of this class were fixed on 2026-10-13 (`f633e1d24`: `+/` and `&/` over
 an unchecked list; `2336d13d6`: `&/` over a membership vector never
@@ -1108,6 +1121,22 @@ at `check`. See the guard in
 `lode/language-family/cost-autoresearch-2026-10-13/PLAN.md`.
 
 ### DEBT-RC-CABOL-BUILTIN-ARGS: CABOL does not check the arguments of builtin FUNCTIONs and CALL names early
+
+**CLOSED 2026-10-24 (lane 12, commits aa2335dd7, 2427b6b9f; register
+CBL-58..60).** The semantic check (`src/validation/type_checker.ml`) checks
+the arity and argument kinds of the 96 mapped builtin FUNCTIONs (TYPE007)
+and refuses unmapped FUNCTION names (TYPE008); the unknown-CALL error is
+located and `cabol cps` reports it like `cabol compile`. Calibration: the
+first strict kind table refused 14 compiling corpus programs (CU-023, -027,
+-045, -050, -051, -056, -114, -123, -124, -127, -145, -226, -229, -230).
+Two causes were errors in the table itself (SLICE-BYTESTRING is (start,
+length, bytes); BLS scalarMul is (scalar, element)). The rest pass Data
+where bytes or an integer is expected (bytes-shaped LINKAGE fields, which the
+lowering unwraps with UnBData, and Data array elements); the check admits
+these, so no compiling program is newly refused. Whether every admitted
+Data-array shape is unwrapped at run time is not yet checked at value level
+(see the follow-up entry DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS once the lane
+review settles it). Original entry:
 
 - `FUNCTION INTEGER-TO-BYTES(WS-N, 8, TRUE)` (arguments in the wrong order)
   compiles; the right order is (big-endian, width, value).
