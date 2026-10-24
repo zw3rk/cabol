@@ -1,7 +1,15 @@
-(** Hierarchical field resolution for CABOL programs *)
+(** Hierarchical field resolution for CABOL programs.
 
-open Cabol_common.Ast
-open Cps_ast
+    Pure-AST half of the LINKAGE name resolver shared by the CPS
+    lowering and the CBL-57 LINKAGE-write check: both sides call the
+    same [find_field_hierarchical] / [resolve_qualified_field] /
+    [linkage_name_exists], so a written name and a read reference can
+    never resolve differently. Lives in cabol.common because cabol.cps
+    already depends on cabol.validation (the reverse edge would be a
+    cycle). The CPS-term half ([build_field_access_from_result]) stays
+    with the lowering in {!Transform_expr}. *)
+
+open Ast
 
 (** Field resolution result *)
 type resolution_result = {
@@ -68,14 +76,9 @@ let find_field_hierarchical linkage_records linkage_param_names field_name =
   in
   check_records linkage_records linkage_param_names
 
-(** Build nested field access from a resolution result *)
-let build_field_access_from_result result =
-  let rec build acc = function
-    | [] -> acc
-    | fname :: rest -> build (TSelect (acc, fname)) rest
-  in
-  build (mk_var result.param_name) result.field_path
-
+(** CPS-term access from a resolution result lives with the lowering
+    ([Transform_expr.field_access_from_result]), not here: it needs
+    the CPS AST, which cabol.common must not depend on. *)
 let position_chain_for_result linkage_records linkage_param_names result =
   let rec find_entries records params =
     match records, params with

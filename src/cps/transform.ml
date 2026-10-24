@@ -783,7 +783,7 @@ let linkage_leaf_cache_candidate ctx id =
   else
     match
       ( Transform_expr.find_pic ctx id,
-        Field_resolver.find_field_hierarchical
+        Cabol_common.Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id )
     with
     | Some _, Some result -> Some result
@@ -794,14 +794,14 @@ let linkage_field_cache_candidate ctx id =
     None
   else
     match
-      Field_resolver.find_field_hierarchical
+      Cabol_common.Field_resolver.find_field_hierarchical
         ctx.linkage_records ctx.linkage_param_names id
     with
     | Some result when result.field_path <> [] -> Some (id, result)
     | Some _ | None -> None
 
 let linkage_field_cache_candidates ctx =
-  Field_resolver.flatten_linkage_fields ctx.linkage_records
+  Cabol_common.Field_resolver.flatten_linkage_fields ctx.linkage_records
   |> List.concat_map (fun (_record_name, fields) ->
        List.map (fun (field_name, _pos) -> field_name) fields)
   |> List.fold_left
@@ -832,7 +832,7 @@ let linkage_record_fields_term _ctx param_name =
 let dedup_linkage_record_params candidates =
   let rec go seen acc = function
     | [] -> List.rev acc
-    | (result : Field_resolver.resolution_result) :: rest ->
+    | (result : Cabol_common.Field_resolver.resolution_result) :: rest ->
         if List.exists (same_ident result.param_name) seen then
           go seen acc rest
         else
@@ -843,12 +843,12 @@ let dedup_linkage_record_params candidates =
 let linkage_record_cache_stmt_candidates ctx stmt rest =
   let candidates = linkage_field_cache_candidates ctx in
   candidates
-  |> List.filter (fun (id, (result : Field_resolver.resolution_result)) ->
+  |> List.filter (fun (id, (result : Cabol_common.Field_resolver.resolution_result)) ->
        stmt_immediate_mentions id stmt
        && not (linkage_record_cache_already_bound ctx result.param_name)
        && List.exists
             (fun (later_id,
-                  (later_result : Field_resolver.resolution_result)) ->
+                  (later_result : Cabol_common.Field_resolver.resolution_result)) ->
                same_ident result.param_name later_result.param_name
                && stmts_mention later_id rest)
             candidates)
@@ -2036,10 +2036,10 @@ and transform_stmt_body ctx stmt =
         match src.node with
         | OpArrayAccess _ -> true
         | OpIdentifier id ->
-            Field_resolver.find_field_hierarchical
+            Cabol_common.Field_resolver.find_field_hierarchical
               ctx.linkage_records ctx.linkage_param_names id <> None
         | OpQualified (field, record) ->
-            Field_resolver.resolve_qualified_field
+            Cabol_common.Field_resolver.resolve_qualified_field
               ctx.linkage_records ctx.linkage_param_names field [record] <> None
         | _ -> false
       in
@@ -2666,10 +2666,10 @@ and primop_call ~arity primop kname ctx call =
           | op :: rest_ops, raw :: rest_raws ->
               let is_linkage = match op with
                 | Cabol_common.Ast.OpIdentifier id ->
-                    Field_resolver.find_field_hierarchical
+                    Cabol_common.Field_resolver.find_field_hierarchical
                       ctx.linkage_records ctx.linkage_param_names id <> None
                 | Cabol_common.Ast.OpQualified (field, record) ->
-                    Field_resolver.resolve_qualified_field
+                    Cabol_common.Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
                       field [record] <> None
                 | _ -> false
@@ -4838,7 +4838,7 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
         | _ :: _ as linkage_record_candidates ->
             let bindings =
               List.map
-                (fun (result : Field_resolver.resolution_result) ->
+                (fun (result : Cabol_common.Field_resolver.resolution_result) ->
                    let param_name = result.param_name in
                    let cache_var =
                      fresh_var
@@ -5169,7 +5169,7 @@ let transform_data_division ?(script_params = []) data_div =
     (* DEF-B-03: also register the elementary subordinates of group
        REDEFINES, so YEAR under `01 DATE-REC REDEFINES WS-DATE` extracts
        from WS-DATE instead of reading a 0-initialized WS binding. *)
-    Redefines_utils.build_full_redefines_map entries
+    Cabol_common.Redefines_utils.build_full_redefines_map entries
   in
 
   (* Process working storage entries to get variable names and initial values *)

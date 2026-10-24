@@ -4,6 +4,9 @@
  (modules
   ast
   ast_pp
+  field_resolver
+  redefines_types
+  redefines_utils
   hex
   optimization_level
   check_policy

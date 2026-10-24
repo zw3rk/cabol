@@ -237,12 +237,12 @@ let test_b03_o3_parity _ =
    redefines map. *)
 let test_b03_group_subordinates_registered _ =
   let entries = (parse group_read_source).data.node.working_storage in
-  let full = Cabol_cps.Redefines_utils.build_full_redefines_map entries in
+  let full = Cabol_common.Redefines_utils.build_full_redefines_map entries in
   (match List.assoc_opt "YEAR" full with
    | Some (base, info) ->
        assert_bool "YEAR must overlay DATE-FULL" (base = "DATE-FULL");
-       assert_equal ~printer:string_of_int 0 info.Cabol_cps.Redefines_types.offset;
-       assert_equal ~printer:string_of_int 4 info.Cabol_cps.Redefines_types.length
+       assert_equal ~printer:string_of_int 0 info.Cabol_common.Redefines_types.offset;
+       assert_equal ~printer:string_of_int 4 info.Cabol_common.Redefines_types.length
    | None ->
        assert_failure
          "DEF-B-03: group REDEFINES subordinate YEAR not registered")

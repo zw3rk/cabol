@@ -40,17 +40,17 @@ END CONTRACT review-redefines.
 let test_h1_redefines_at_base_offset _ =
   let prog = parse redefines_source in
   let field_map =
-    Cabol_cps.Redefines_utils.build_field_map prog.data.node.working_storage
+    Cabol_common.Redefines_utils.build_field_map prog.data.node.working_storage
   in
-  let redef_map = Cabol_cps.Redefines_utils.build_redefines_map field_map in
+  let redef_map = Cabol_common.Redefines_utils.build_redefines_map field_map in
   let year_off =
     match List.assoc_opt "YEAR" redef_map with
-    | Some (_, info) -> info.Cabol_cps.Redefines_types.offset
+    | Some (_, info) -> info.Cabol_common.Redefines_types.offset
     | None -> assert_failure "YEAR missing from redefines map"
   in
   let copy_off =
     match List.assoc_opt "DATE-COPY" redef_map with
-    | Some (_, info) -> info.Cabol_cps.Redefines_types.offset
+    | Some (_, info) -> info.Cabol_common.Redefines_types.offset
     | None -> assert_failure "DATE-COPY missing from redefines map"
   in
   assert_equal ~msg:"YEAR overlays DATE-FULL at relative offset 0, not 8"

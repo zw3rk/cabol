@@ -186,7 +186,7 @@ let transform_validate ctx = function
          sides of the equality are Data-typed. *)
       let pkh_term = Transform_expr.transform_identifier ctx id in
       let is_linkage =
-        Field_resolver.find_field_hierarchical
+        Cabol_common.Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id <> None
       in
       let pkh_to_check =
@@ -379,7 +379,7 @@ let transform_validate ctx = function
 
       let start_k = (fun time_eff_start ->
                                     let dl_var = fresh_var "deadline" in
-                                       let dl_is_data = Field_resolver.find_field_hierarchical
+                                       let dl_is_data = Cabol_common.Field_resolver.find_field_hierarchical
                                          ctx.linkage_records ctx.linkage_param_names id <> None in
                                        TLet (dl_var, deadline_timestamp,
                                          Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
@@ -447,7 +447,7 @@ let transform_validate ctx = function
                                   ~value_var:"time_range_end" ~dir:(-1)
                                   (fun time_eff_end ->
                                     let exp_var = fresh_var "expiry" in
-                                       let exp_is_data = Field_resolver.find_field_hierarchical
+                                       let exp_is_data = Cabol_common.Field_resolver.find_field_hierarchical
                                          ctx.linkage_records ctx.linkage_param_names id <> None in
                                        TLet (exp_var, expiry_timestamp,
                                          Transform_expr.maybe_unwrap_int exp_is_data exp_var (fun exp_ref ->
@@ -490,7 +490,7 @@ let transform_validate ctx = function
                                     ~value_var:"time_range_end" ~dir:(-1)
                                     (fun time_eff_end ->
                                       let dl_var = fresh_var "deadline" in
-                                         let dl_is_data = Field_resolver.find_field_hierarchical
+                                         let dl_is_data = Cabol_common.Field_resolver.find_field_hierarchical
                                            ctx.linkage_records ctx.linkage_param_names id <> None in
                                          TLet (dl_var, deadline_timestamp,
                                            Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
@@ -554,7 +554,7 @@ let validate_time_at_or_before_fence ctx bound_op =
   let bound_is_data =
     match bound_op with
     | OpIdentifier id ->
-        Field_resolver.find_field_hierarchical
+        Cabol_common.Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id <> None
     | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
     | OpQualifiedArray _ ->
@@ -667,7 +667,7 @@ let validate_time_at_or_after_fence ctx bound_op =
   let bound_is_data =
     match bound_op with
     | OpIdentifier id ->
-        Field_resolver.find_field_hierarchical
+        Cabol_common.Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id <> None
     | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
     | OpQualifiedArray _ ->
@@ -789,7 +789,7 @@ let lift_identifier_to_data ctx id result_var body =
           (fun (name, _) ->
              String.uppercase_ascii name = String.uppercase_ascii id)
           ctx.script_params
-     || Field_resolver.find_field_hierarchical
+     || Cabol_common.Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id <> None
   then
     TLet (result_var, Transform_expr.transform_identifier ctx id, body)
@@ -1098,14 +1098,14 @@ let transform_assert ctx atype =
               id = "CURRENT-POLICY-ID"
               || List.mem id ctx.select_utxo_names
               || List.mem id ctx.select_script_names
-              || Field_resolver.find_field_hierarchical
+              || Cabol_common.Field_resolver.find_field_hierarchical
                    ctx.linkage_records ctx.linkage_param_names id <> None
           | Cabol_common.Ast.OpQualified (field, record) ->
-              Field_resolver.resolve_qualified_field
+              Cabol_common.Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field [record]
               <> None
           | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-              Field_resolver.resolve_qualified_field
+              Cabol_common.Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field records
               <> None
           | Cabol_common.Ast.OpArrayAccess (_, _)
@@ -1411,11 +1411,11 @@ let transform_inspect ctx target tallying for_what =
          TVar that the structural validator catches as a free
          variable. Fail early with a useful message instead. *)
       let id_field_path =
-        Field_resolver.find_field_hierarchical
+        Cabol_common.Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id
       in
       let id_path_crosses_occurs =
-        Field_resolver.find_occurs_parent
+        Cabol_common.Field_resolver.find_occurs_parent
           ctx.linkage_records ctx.linkage_param_names id <> None
       in
       let is_ws_name n =
@@ -1679,11 +1679,11 @@ let count_body =
          free TVar. Reject before that happens with a useful
          message. *)
       let id_field_path =
-        Field_resolver.find_field_hierarchical
+        Cabol_common.Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id
       in
       let id_path_crosses_occurs =
-        Field_resolver.find_occurs_parent
+        Cabol_common.Field_resolver.find_occurs_parent
           ctx.linkage_records ctx.linkage_param_names id <> None
       in
       let is_ws_name n =

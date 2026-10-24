@@ -1,7 +1,10 @@
-(** Hierarchical field resolution for CABOL programs *)
+(** Hierarchical field resolution for CABOL programs.
 
-open Cabol_common.Ast
-open Cps_ast
+    Pure-AST half of the LINKAGE name resolver shared by the CPS
+    lowering and the CBL-57 LINKAGE-write check (see the .ml for why
+    it lives in cabol.common). *)
+
+open Ast
 
 (** Field resolution result *)
 type resolution_result = {
@@ -15,9 +18,6 @@ val find_field_hierarchical :
   string list -> 
   string -> 
   resolution_result option
-
-(** Build nested field access from a resolution result *)
-val build_field_access_from_result : resolution_result -> term
 
 (** Resolve the positional field chain for a hierarchical field result.
     Explicit [FIELD-INDEX] positions take precedence over declaration order. *)

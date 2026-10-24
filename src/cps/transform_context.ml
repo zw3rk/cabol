@@ -90,7 +90,7 @@ type context = {
   (** Full linkage records for hierarchical field resolution *)
   condition_values : (string * (string * string) list) list;
   (** Condition name mappings: variable -> (condition name, value) list *)
-  redefines : (string * (string * Redefines_types.redefines_info)) list;
+  redefines : (string * (string * Cabol_common.Redefines_types.redefines_info)) list;
   (** REDEFINES mappings: redefining field -> (base field, extraction info) *)
   paragraph_names : string list;
   (** Paragraph names in declaration order — needed for PERFORM THRU *)

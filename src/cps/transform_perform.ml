@@ -496,7 +496,7 @@ let make_accumulator_init ctx acc =
   let is_local = List.mem_assoc acc ctx.local_overrides in
   let is_linkage =
     not is_local
-    && Field_resolver.find_field_hierarchical
+    && Cabol_common.Field_resolver.find_field_hierarchical
          ctx.linkage_records ctx.linkage_param_names acc <> None
   in
   if not is_linkage then raw
@@ -2360,7 +2360,7 @@ let build_call ~ctx ?site spec rest =
   in
   let linkage_chain p =
     match
-      Field_resolver.find_field_hierarchical ctx.linkage_records
+      Cabol_common.Field_resolver.find_field_hierarchical ctx.linkage_records
         ctx.linkage_param_names p
     with
     | Some result -> Transform_expr.field_access_from_result ctx result

@@ -70,7 +70,7 @@ let select_from_cached_fields fields_term position_chain =
   go fields_term position_chain
 
 let cached_linkage_field_access ctx
-    (result : Field_resolver.resolution_result) =
+    (result : Cabol_common.Field_resolver.resolution_result) =
   match
     List.find_opt
       (fun cache ->
@@ -80,7 +80,7 @@ let cached_linkage_field_access ctx
   | None -> None
   | Some cache -> (
       match
-        Field_resolver.position_chain_for_result
+        Cabol_common.Field_resolver.position_chain_for_result
           ctx.linkage_records ctx.linkage_param_names result
       with
       | Some (_ :: _ as position_chain) ->
@@ -91,10 +91,15 @@ let cached_linkage_field_access ctx
       | Some [] | None -> None)
 
 let field_access_from_result ctx
-    (result : Field_resolver.resolution_result) =
+    (result : Cabol_common.Field_resolver.resolution_result) =
   match cached_linkage_field_access ctx result with
   | Some term -> term
-  | None -> Field_resolver.build_field_access_from_result result
+  | None ->
+      (* Single definition: [Utils.FieldResolver.build_field_access]
+         is the same TSelect chain the pre-move [Field_resolver]
+         exposed; [Transform_v3_helpers] calls it directly too. *)
+      Utils.FieldResolver.build_field_access result.param_name
+        result.field_path
 
 (** Classification for an OCCURS group's underlying Plutus representation. *)
 type occurs_shape =
@@ -196,9 +201,9 @@ let generate_numeric_extraction base_term total_len offset length =
 (** Total display width of a REDEFINES base field: from its PIC, or —
     when the base has no PIC (unknown group layout) — the minimal
     layout that keeps the authored window flush right. *)
-let redefines_base_total_len (info : Redefines_types.redefines_info) =
+let redefines_base_total_len (info : Cabol_common.Redefines_types.redefines_info) =
   match info.base_pic with
-  | Some pic -> Redefines_utils.pic_length pic
+  | Some pic -> Cabol_common.Redefines_utils.pic_length pic
   | None -> info.offset + info.length
 
 (** Look up the PIC string for a top-level identifier across the
@@ -452,7 +457,7 @@ let rec transform_identifier ctx id =
        | Some (name, _loc) -> mk_var name
        | None -> (
            match
-             Field_resolver.find_field_hierarchical ctx.linkage_records
+             Cabol_common.Field_resolver.find_field_hierarchical ctx.linkage_records
                ctx.linkage_param_names id
            with
            | Some result ->
@@ -521,15 +526,15 @@ and transform_operand ctx = function
                 || List.mem id ctx.select_utxo_names
                 || List.mem id ctx.select_script_names
                 || List.mem id ctx.linkage_param_names
-                || Field_resolver.find_field_hierarchical
+                || Cabol_common.Field_resolver.find_field_hierarchical
                      ctx.linkage_records ctx.linkage_param_names id <> None
                    && not (is_value_override ctx id)
             | Cabol_common.Ast.OpQualified (field, record) ->
-                Field_resolver.resolve_qualified_field
+                Cabol_common.Field_resolver.resolve_qualified_field
                   ctx.linkage_records ctx.linkage_param_names field [record]
                 <> None
             | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-                Field_resolver.resolve_qualified_field
+                Cabol_common.Field_resolver.resolve_qualified_field
                   ctx.linkage_records ctx.linkage_param_names field records
                 <> None
             | Cabol_common.Ast.OpArrayAccess _ -> true
@@ -612,7 +617,7 @@ and transform_operand ctx = function
               TApp (TApp (TVar walker_fn, [TVar entries_var]),
                             [key_data])))
       | None ->
-      match Field_resolver.find_occurs_parent
+      match Cabol_common.Field_resolver.find_occurs_parent
               ctx.linkage_records ctx.linkage_param_names arr with
       | Some occurs_info ->
           (* Sub-field of OCCURS group: split access at group boundary.
@@ -759,7 +764,7 @@ and transform_operand ctx = function
                     match idx with
                     | OpIdentifier id ->
                         (not (List.mem_assoc id ctx.local_overrides))
-                        && Field_resolver.find_field_hierarchical
+                        && Cabol_common.Field_resolver.find_field_hierarchical
                              ctx.linkage_records ctx.linkage_param_names id
                            <> None
                     | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
@@ -847,7 +852,7 @@ and transform_operand ctx = function
              so the fallback uses the bare term. *)
           let arr_raw = transform_identifier ctx arr in
           let arr_is_linkage =
-            Field_resolver.find_field_hierarchical
+            Cabol_common.Field_resolver.find_field_hierarchical
               ctx.linkage_records ctx.linkage_param_names arr <> None
           in
           let arr_term =
@@ -897,7 +902,7 @@ and transform_operand ctx = function
                   match idx with
                   | OpIdentifier id ->
                       (not (List.mem_assoc id ctx.local_overrides))
-                      && Field_resolver.find_field_hierarchical
+                      && Cabol_common.Field_resolver.find_field_hierarchical
                            ctx.linkage_records ctx.linkage_param_names id
                          <> None
                   | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
@@ -970,7 +975,7 @@ and transform_operand ctx = function
                 (fun acc_term idx -> generate_list_access acc_term idx)
                 arr_term indices)
   | OpQualified (field, record) ->
-      (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [record] with
+      (match Cabol_common.Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [record] with
       | Some result ->
           r1_reject_linkage_read ctx (field ^ " OF " ^ record);
           field_access_from_result ctx result
@@ -995,13 +1000,13 @@ and transform_operand ctx = function
            in
            if record_has_field then
              mk_var (Transform_perf.qualified_field_name record field)
-           else if Field_resolver.base_record_exists
+           else if Cabol_common.Field_resolver.base_record_exists
                         ctx.linkage_records ctx.linkage_param_names record then
              (* DEF-B-12: the record exists but has no such field — a
                 located diagnostic instead of a confusing downstream
                 free-variable failure. *)
              field_not_found_located (field ^ " OF " ^ record)
-           else if Field_resolver.linkage_name_exists
+           else if Cabol_common.Field_resolver.linkage_name_exists
                      ctx.linkage_records ctx.linkage_param_names record then
              (* C-1: [record] is a LINKAGE item below the 01 level and
                 no declaration of [field] sits under it. Falling back
@@ -1010,17 +1015,17 @@ and transform_operand ctx = function
            else
              transform_identifier ctx field)
   | OpQualifiedMulti (field, records) -> (
-      match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
+      match Cabol_common.Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
       | Some result ->
           r1_reject_linkage_read ctx
             (field ^ " OF " ^ String.concat " OF " records);
           field_access_from_result ctx result
       | None ->
           if List.exists
-               (Field_resolver.linkage_name_exists
+               (Cabol_common.Field_resolver.linkage_name_exists
                   ctx.linkage_records ctx.linkage_param_names)
                records
-             && Field_resolver.linkage_name_exists
+             && Cabol_common.Field_resolver.linkage_name_exists
                   ctx.linkage_records ctx.linkage_param_names field
           then
             qualification_unresolved
@@ -1037,7 +1042,7 @@ and transform_operand ctx = function
          1-based literal/dynamic indexing over the unwrapped list. *)
       let arr_raw = TSelect (transform_identifier ctx record, field) in
       let arr_is_linkage =
-        Field_resolver.find_field_hierarchical
+        Cabol_common.Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names record <> None
       in
       let field_term =
@@ -1078,7 +1083,7 @@ and transform_operand ctx = function
           match idx with
           | OpIdentifier id ->
               (not (List.mem_assoc id ctx.local_overrides))
-              && Field_resolver.find_field_hierarchical
+              && Cabol_common.Field_resolver.find_field_hierarchical
                    ctx.linkage_records ctx.linkage_param_names id <> None
           | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
           | OpArrayAccess _ -> true
@@ -1183,15 +1188,15 @@ and transform_operand ctx = function
           | op :: rest_args, raw :: rest_raws ->
               let is_linkage = match op with
                 | OpIdentifier id ->
-                    Field_resolver.find_field_hierarchical
+                    Cabol_common.Field_resolver.find_field_hierarchical
                       ctx.linkage_records ctx.linkage_param_names id <> None
                     && not (is_value_override ctx id)
                 | OpQualified (field, record) ->
-                    Field_resolver.resolve_qualified_field
+                    Cabol_common.Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
                       field [record] <> None
                 | OpQualifiedMulti (field, records) ->
-                    Field_resolver.resolve_qualified_field
+                    Cabol_common.Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
                       field records <> None
                 | _ -> false
@@ -1255,14 +1260,14 @@ and transform_operand ctx = function
               || Utils.is_data_bound id
               || List.mem id ctx.select_utxo_names
               || List.mem id ctx.select_script_names
-              || Field_resolver.find_field_hierarchical
+              || Cabol_common.Field_resolver.find_field_hierarchical
                    ctx.linkage_records ctx.linkage_param_names id <> None
                  && not (is_value_override ctx id)
           | Cabol_common.Ast.OpQualified (field, record) ->
-              Field_resolver.resolve_qualified_field
+              Cabol_common.Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field [record] <> None
           | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-              Field_resolver.resolve_qualified_field
+              Cabol_common.Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field records <> None
           | Cabol_common.Ast.OpArrayAccess (_, _)
           | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
@@ -1352,15 +1357,15 @@ and transform_operand ctx = function
         let needs_unwrap =
           match op with
           | Cabol_common.Ast.OpIdentifier id ->
-              Field_resolver.find_field_hierarchical
+              Cabol_common.Field_resolver.find_field_hierarchical
                 ctx.linkage_records ctx.linkage_param_names id <> None
               && not (is_value_override ctx id)
           | Cabol_common.Ast.OpQualified (field, record) ->
-              Field_resolver.resolve_qualified_field
+              Cabol_common.Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field [record]
               <> None
           | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-              Field_resolver.resolve_qualified_field
+              Cabol_common.Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field records
               <> None
           | _ -> false
@@ -1972,7 +1977,7 @@ and transform_operand ctx = function
                    || id = "CURRENT-SPENDING-UTXO"
                    || List.mem id ctx.select_utxo_names
                    || List.mem id ctx.select_script_names
-                   || Field_resolver.find_field_hierarchical
+                   || Cabol_common.Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
                      && not (is_value_override ctx id)
                | _ -> false
@@ -2006,7 +2011,7 @@ and transform_operand ctx = function
                    || id = "CURRENT-SPENDING-UTXO"
                    || List.mem id ctx.select_utxo_names
                    || List.mem id ctx.select_script_names
-                   || Field_resolver.find_field_hierarchical
+                   || Cabol_common.Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
                      && not (is_value_override ctx id)
                | _ -> false
@@ -2040,7 +2045,7 @@ and transform_operand ctx = function
                    || id = "CURRENT-SPENDING-UTXO"
                    || List.mem id ctx.select_utxo_names
                    || List.mem id ctx.select_script_names
-                   || Field_resolver.find_field_hierarchical
+                   || Cabol_common.Field_resolver.find_field_hierarchical
                         ctx.linkage_records ctx.linkage_param_names id <> None
                      && not (is_value_override ctx id)
                | _ -> false
@@ -2092,13 +2097,13 @@ let is_linkage_field_expr ctx expr =
          with UnIData / UnBData. *)
       not (List.mem_assoc id ctx.local_overrides)
       && (id = "CURRENT-POLICY-ID"
-          || Field_resolver.find_field_hierarchical
+          || Cabol_common.Field_resolver.find_field_hierarchical
                ctx.linkage_records ctx.linkage_param_names id <> None)
   | AEOperand (OpQualified (field, record)) ->
-      Field_resolver.resolve_qualified_field
+      Cabol_common.Field_resolver.resolve_qualified_field
         ctx.linkage_records ctx.linkage_param_names field [record] <> None
   | AEOperand (OpQualifiedMulti (field, records)) ->
-      Field_resolver.resolve_qualified_field
+      Cabol_common.Field_resolver.resolve_qualified_field
         ctx.linkage_records ctx.linkage_param_names field records <> None
   | AEOperand (OpArrayAccess (_, _)) -> true
   | _ -> false
@@ -2219,14 +2224,14 @@ let lift_operand_to_data ctx op =
         || Utils.is_data_bound id
         || List.mem id ctx.select_utxo_names
         || List.mem id ctx.select_script_names
-        || Field_resolver.find_field_hierarchical
+        || Cabol_common.Field_resolver.find_field_hierarchical
              ctx.linkage_records ctx.linkage_param_names id <> None
            && not (is_value_override ctx id)
     | Cabol_common.Ast.OpQualified (field, record) ->
-        Field_resolver.resolve_qualified_field
+        Cabol_common.Field_resolver.resolve_qualified_field
           ctx.linkage_records ctx.linkage_param_names field [record] <> None
     | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-        Field_resolver.resolve_qualified_field
+        Cabol_common.Field_resolver.resolve_qualified_field
           ctx.linkage_records ctx.linkage_param_names field records <> None
     | Cabol_common.Ast.OpArrayAccess (_, _) ->
         (* Array element reads via OpArrayAccess yield Data values
@@ -2707,7 +2712,7 @@ and transform_condition_identifier ctx cond_name var_name =
             for integer conditions, PUnBData for bytestring
             conditions. The wrap is a no-op for WS variables. *)
          let var_is_linkage =
-           Field_resolver.find_field_hierarchical
+           Cabol_common.Field_resolver.find_field_hierarchical
              ctx.linkage_records ctx.linkage_param_names var_for_conditions
            <> None
            && not (is_value_override ctx var_for_conditions)
@@ -2798,7 +2803,7 @@ and transform_omitted_probe ctx var_name =
             TPrimApp (PEq, [TVar tag; mk_value (VInt 1)], k)))))
   in
   match
-    Field_resolver.find_field_hierarchical ctx.linkage_records
+    Cabol_common.Field_resolver.find_field_hierarchical ctx.linkage_records
       ctx.linkage_param_names var_name
   with
   | None -> undefined ()
