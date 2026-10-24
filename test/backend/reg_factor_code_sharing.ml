@@ -672,7 +672,9 @@ let test_factor_name_collision _ =
     reviewer's r2 probes to the policy: at 32 iterations per level the
     fee must not rise (pluc fee before/after plus equal values); at 100
     iterations only the value must stay equal (a fee rise there is
-    allowed by the policy, so no fee assertion). Absolute value pins
+    allowed by the policy, so no fee assertion). Each probe runs both
+    routes: the direct pass and the full O3 pipeline (value kept on
+    both; fee non-rise on both at 32). Absolute value pins
     are omitted on purpose: the property under test is before/after
     equality (values) and non-rise (fees), not the loop arithmetic. *)
 
@@ -742,6 +744,19 @@ let assert_fee_no_rise ~label before after =
        fee_after)
     (fee_after <= fee_before)
 
+(** Full-O3 route for a probe: through the whole O3 pipeline the
+    value stays equal; at the policy size the fee must not rise. *)
+let assert_o3_same_value ~label before =
+  let o3 =
+    Opt.optimize_at_level Cabol_common.Optimization_level.O3 before
+  in
+  assert_same_value ~label:(label ^ " O3") before o3;
+  o3
+
+let assert_o3_fee_no_rise ~label before =
+  let o3 = assert_o3_same_value ~label before in
+  assert_fee_no_rise ~label:(label ^ " O3") before o3
+
 (** R4: a closure passed as a value (here, to an applier). Round 3
     kept it recursive with an unchanged inner duplicate. Under the
     round-4 typical-transaction policy (user decision 2026-10-24) an
@@ -761,7 +776,8 @@ let test_fixpoint_passed_loop_refused _ =
   let term = app applier (lamn "id" 303 (lamn "y" 304 (varn "y" 304))) in
   let rw = Opt.factor_repeated_subtrees term in
   assert_same_value ~label:"fixpoint-passed loop" term rw;
-  assert_fee_no_rise ~label:"fixpoint-passed loop" term rw
+  assert_fee_no_rise ~label:"fixpoint-passed loop" term rw;
+  assert_o3_fee_no_rise ~label:"fixpoint-passed loop" term
 
 (** Reviewer probe arithmetic spine over [t] (r2 [big], seven levels
     unless stated otherwise). *)
@@ -809,13 +825,15 @@ let test_r4_thunk_loop_32 _ =
   let before = forced_thunk 701 32 29 in
   let after = Opt.factor_repeated_subtrees before in
   assert_same_value ~label:"thunk loop 32" before after;
-  assert_fee_no_rise ~label:"thunk loop 32" before after
+  assert_fee_no_rise ~label:"thunk loop 32" before after;
+  assert_o3_fee_no_rise ~label:"thunk loop 32" before
 
 let test_r4_thunk_loop_100 _ =
   (* Policy: at 100 iterations only the value must stay equal. *)
   let before = forced_thunk 701 100 29 in
   let after = Opt.factor_repeated_subtrees before in
-  assert_same_value ~label:"thunk loop 100" before after
+  assert_same_value ~label:"thunk loop 100" before after;
+  ignore (assert_o3_same_value ~label:"thunk loop 100" before)
 
 (** Nested forced-thunk loops (F1a, 32x32 and 100x100): one delayed
     body forced in the inner loop. *)
@@ -835,7 +853,8 @@ let test_r4_nested_thunk_32 _ =
   let before = nested_thunk 32 32 29 in
   let after = Opt.factor_repeated_subtrees before in
   assert_same_value ~label:"nested thunk 32x32" before after;
-  assert_fee_no_rise ~label:"nested thunk 32x32" before after
+  assert_fee_no_rise ~label:"nested thunk 32x32" before after;
+  assert_o3_fee_no_rise ~label:"nested thunk 32x32" before
 
 let test_r4_nested_thunk_100 _ =
   (* 100x100 iterations exceed the pluc budget; the reference evaluator
@@ -843,7 +862,8 @@ let test_r4_nested_thunk_100 _ =
      100. *)
   let before = nested_thunk 100 100 29 in
   let after = Opt.factor_repeated_subtrees before in
-  assert_same_value ~label:"nested thunk 100x100" before after
+  assert_same_value ~label:"nested thunk 100x100" before after;
+  ignore (assert_o3_same_value ~label:"nested thunk 100x100" before)
 
 (** Forwarded continuation (F1b probe): the callee calls [wk] once and
     also forwards it to a driver that invokes it on every iteration. *)
@@ -881,13 +901,15 @@ let test_r4_forwarded_kont_32 _ =
   let before = kont_forwarded 741 32 29 in
   let after = Opt.factor_repeated_subtrees before in
   assert_same_value ~label:"forwarded kont 32" before after;
-  assert_fee_no_rise ~label:"forwarded kont 32" before after
+  assert_fee_no_rise ~label:"forwarded kont 32" before after;
+  assert_o3_fee_no_rise ~label:"forwarded kont 32" before
 
 let test_r4_forwarded_kont_100 _ =
   (* Policy: at 100 iterations only the value must stay equal. *)
   let before = kont_forwarded 741 100 29 in
   let after = Opt.factor_repeated_subtrees before in
-  assert_same_value ~label:"forwarded kont 100" before after
+  assert_same_value ~label:"forwarded kont 100" before after;
+  ignore (assert_o3_same_value ~label:"forwarded kont 100" before)
 
 (** Eager-let continuation (F1b probe): the callee resolution must not
     drop the hundred earlier invocations hidden in a beta-redex. *)
@@ -915,13 +937,15 @@ let test_r4_eager_let_kont_32 _ =
   let before = kont_eager_let 761 32 29 in
   let after = Opt.factor_repeated_subtrees before in
   assert_same_value ~label:"eager-let kont 32" before after;
-  assert_fee_no_rise ~label:"eager-let kont 32" before after
+  assert_fee_no_rise ~label:"eager-let kont 32" before after;
+  assert_o3_fee_no_rise ~label:"eager-let kont 32" before
 
 let test_r4_eager_let_kont_100 _ =
   (* Policy: at 100 iterations only the value must stay equal. *)
   let before = kont_eager_let 761 100 29 in
   let after = Opt.factor_repeated_subtrees before in
-  assert_same_value ~label:"eager-let kont 100" before after
+  assert_same_value ~label:"eager-let kont 100" before after;
+  ignore (assert_o3_same_value ~label:"eager-let kont 100" before)
 
 (** Call-guard probe (F1c): a [k]-parameter wrapper called at [sites]
     static sites, with two repeated expressions in its body. *)
@@ -957,13 +981,15 @@ let test_r4_call_guard_3 _ =
   let before = call_guard 781 3 32 in
   let after = Opt.factor_repeated_subtrees before in
   assert_same_value ~label:"call guard 3x32" before after;
-  assert_fee_no_rise ~label:"call guard 3x32" before after
+  assert_fee_no_rise ~label:"call guard 3x32" before after;
+  assert_o3_fee_no_rise ~label:"call guard 3x32" before
 
 let test_r4_call_guard_4 _ =
-  let before = call_guard 791 4 9 in
+  let before = call_guard 791 4 32 in
   let after = Opt.factor_repeated_subtrees before in
-  assert_same_value ~label:"call guard 4x9" before after;
-  assert_fee_no_rise ~label:"call guard 4x9" before after
+  assert_same_value ~label:"call guard 4x32" before after;
+  assert_fee_no_rise ~label:"call guard 4x32" before after;
+  assert_o3_fee_no_rise ~label:"call guard 4x32" before
 
 (** Round-4 policy model: the measured per-call steps (3k for
     k = 1..8), the once-charged 3-step definition binding, and the
