@@ -1,11 +1,15 @@
 (** Structural validation for UPLC - Additional checks for common patterns
-    
+
     This module performs deeper structural validation including:
-    1. Scott-encoded data structure validation
-    2. Common pattern detection and validation
-    3. Recursive function structure validation
-    4. Performance warnings
-*)
+    1. Common pattern detection and validation
+    2. Recursive function structure validation
+    3. Performance warnings
+
+    (DEAD-3: the [InefficientPattern]/[InvalidScottEncoding]/
+    [UnguardedRecursion] constructors were classified and printed but
+    never built by any checker, so they — and their arms — are gone.
+    No Scott-encoding validation remains; the recursion checker reports
+    only [MissingDelayInRecursion].) *)
 
 open Uplc_ast
 
@@ -15,12 +19,9 @@ type structural_issue =
   | FreeVariable of name  (* Unbound variable — always a compiler bug *)
   | DuplicateBinderUnique of unique * name * name
   | RedundantForceDelay
-  | InefficientPattern of string
   | MissingErrorHandler of string
   | DeepNesting of int * int  (* actual, recommended max *)
   | LargeConstant of string * int  (* description, size *)
-  | UnguardedRecursion of string
-  | InvalidScottEncoding of string
   | MissingDelayInRecursion
   | ExcessiveBuiltinApplications of int
   | UnreachableCode of string
@@ -314,18 +315,15 @@ let validate_structure term =
     | FreeVariable _ -> SevError
     | DuplicateBinderUnique _ -> SevError
     | RedundantForceDelay -> Warning
-    | InefficientPattern _ -> Warning
     | DeepNesting _ -> Warning
     | LargeConstant _ -> Warning
     | ExcessiveBuiltinApplications _ -> Warning
     | MissingErrorHandler _ -> Warning
-    | InvalidScottEncoding _ -> SevError
     (* DEF-A-08 / decision D-3: demoted from SevError. The pattern
        [\_. f (x x)] matches legal UPLC that merely looks like a Y
        combinator application, so an error here rejects valid programs;
        it is advisory only. *)
     | MissingDelayInRecursion -> Warning
-    | UnguardedRecursion _ -> SevError
     | UnreachableCode _ -> Warning
   in
   
@@ -343,18 +341,12 @@ let string_of_structural_issue = function
         (string_of_name first) (string_of_name duplicate)
   | RedundantForceDelay ->
       "Redundant force-delay pattern (can be simplified)"
-  | InefficientPattern desc ->
-      Printf.sprintf "Inefficient pattern: %s" desc
   | MissingErrorHandler desc ->
       Printf.sprintf "Missing error handler: %s" desc
   | DeepNesting (actual, max) ->
       Printf.sprintf "Deep nesting detected: %d levels (recommended max: %d)" actual max
   | LargeConstant (desc, size) ->
       Printf.sprintf "Large constant %s: %d elements/bytes" desc size
-  | UnguardedRecursion desc ->
-      Printf.sprintf "Unguarded recursion: %s" desc
-  | InvalidScottEncoding desc ->
-      Printf.sprintf "Invalid Scott encoding: %s" desc
   | MissingDelayInRecursion ->
       "Missing delay in recursive call (will cause infinite loop)"
   | ExcessiveBuiltinApplications count ->

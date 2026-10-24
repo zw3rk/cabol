@@ -51,14 +51,6 @@ let get_error_help error_msg =
       Some "Undefined identifier - check spelling and declaration"
   | msg
     when try
-           let _ = Str.search_forward (Str.regexp "< TOTAL-PRICE") msg 0 in
-           true
-         with Not_found -> false ->
-      Some
-        "The < operator might not be recognized here. Try 'IS LESS THAN' \
-         instead"
-  | msg
-    when try
            let _ = Str.search_forward (Str.regexp "COMPUTE") msg 0 in
            true
          with Not_found -> false ->

@@ -2,7 +2,6 @@
 
 type optimization_stats = {
   mutable substitutions : int;
-  mutable dead_code_eliminated : int;
   mutable constants_folded : int;
   mutable field_accesses_optimized : int;
   mutable array_accesses_optimized : int;

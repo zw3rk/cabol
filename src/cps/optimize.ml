@@ -21,10 +21,11 @@ let disabled_passes () =
 let pass_enabled name = not (List.mem name (disabled_passes ()))
 let gate name pass term = if pass_enabled name then pass term else term
 
-(** Optimization statistics *)
+(** Optimization statistics (DEAD-2: the [dead_code_eliminated] field
+    is gone — it was written once by [reset_stats] and never updated
+    or read anywhere in [src/] or [test/]). *)
 type optimization_stats = {
   mutable substitutions: int;
-  mutable dead_code_eliminated: int;
   mutable constants_folded: int;
   mutable field_accesses_optimized: int;
   mutable array_accesses_optimized: int;
@@ -32,7 +33,6 @@ type optimization_stats = {
 
 let stats = {
   substitutions = 0;
-  dead_code_eliminated = 0;
   constants_folded = 0;
   field_accesses_optimized = 0;
   array_accesses_optimized = 0;
@@ -40,7 +40,6 @@ let stats = {
 
 let reset_stats () =
   stats.substitutions <- 0;
-  stats.dead_code_eliminated <- 0;
   stats.constants_folded <- 0;
   stats.field_accesses_optimized <- 0;
   stats.array_accesses_optimized <- 0
