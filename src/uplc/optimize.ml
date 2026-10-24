@@ -2409,6 +2409,13 @@ let factor_collect_binders core =
         walk `Safe body
     | Apply (f, x) -> (
         match view f with
+        | Lambda _ when is_z_combinator f ->
+            (* Round 6: an inline fixpoint application [Z step] is a
+               loop site, not a let-binding: the combinator halves are
+               code, and the step function is an escaping literal
+               (never a bound value). *)
+            walk `Safe f;
+            walk (`Arg (None, Some 0)) x
         | Lambda _ ->
             (* Direct let-binding: the bound value is not escaping
                into a call (its dynamics follow the bound name's
@@ -3064,6 +3071,11 @@ let factor_literal_params core =
         walk false body
     | Apply (f, x) -> (
         match view f with
+        | Lambda _ when is_z_combinator f ->
+            (* Round 6: an inline fixpoint application [Z step] is a
+               loop site, not a redex: the step function escapes. *)
+            walk false f;
+            walk true x
         | Lambda _ ->
             (* Direct beta redex: the argument is a bound value
                evaluated once, not an escaping closure. *)
@@ -3266,6 +3278,581 @@ let factor_recursive_set_from_facts facts core =
     enclosing re-entrant context, nested loops multiply, and
     transactions within that size always pay less. *)
 
+(** Round-6 fixpoint-combinator loop levels (controller ruling
+    2026-10-24): the strict fixpoint combinator is a loop
+    constructor, whether inline or let-bound.
+
+    The pipeline emits exactly one fixpoint shape,
+    [Z = (lam f [(lam x [f (lam v [x x v])])
+    (lam x [f (lam v [x x v])])])], alpha-equivalence identified by
+    [is_z_combinator] and never by a binder name. Every recursion in
+    all five frontends routes through CPS [VBuiltin "fix"], lowered
+    at [codegen_textual.ml:224] (CABOL via [cps/transform_v3_helpers.ml]
+    and [cps/transform_expr.ml], Karda via [karda/locked_emit.ml],
+    [karda/value_view.ml] and [karda/array_core.ml], AdaBasic via
+    [adabasic/residual.ml], CardaLog via [cardalog/fc03_fixture_cps.ml]
+    and siblings, PasCard via [pascard/value_predicates.ml],
+    [pascard/bound_coll.ml] and [pascard/ep_decode.ml]); the
+    identical shape is shared by [list_helpers.ml:14] for the list
+    builtins (used at [codegen_textual.ml:344,349,354]), and repeated
+    occurrences are hoisted to one let-binding by [share_z_combinator].
+
+    For [[Z (lam self (lam a1 ... (lam an body)))]] the step body is
+    ONE loop level: under the policy it runs at most 32 times per
+    evaluation of the Z application site, times the site's own
+    multiplicity (nested levels multiply). The 32 counts the initial
+    f-contact as one of the 32 (unfolding [[Z F]] applies [F] once,
+    and each recursive self-call re-applies [F] once; round-6 charges
+    the full 32 per level and never rounds the f-invocation away).
+    Upper-bound conditions, else [None]: [self] is used only in head
+    position of saturated calls (exactly [n] arguments — partial and
+    over-application are escapes); on every execution path through
+    one invocation of the body at most ONE call of [self] happens
+    (linear recursion — a body that can call [self] twice on one
+    path, e.g. a tree walk, is not bounded by 32 per level);
+    [self] does not escape (not passed as an argument, stored in a
+    data/pair/case value, returned, forced as a value, or captured
+    by a closure that escapes). A let-bound [Z] used only in head
+    position of applications to a step-function literal is a loop
+    constructor at every such site; if [Z] itself escapes (passed as
+    an argument, stored, returned), the name is not a constructor
+    and the sites it reaches keep the round-5 treatment ([None]).
+    Mutual recursion follows the same rules per member: an inner
+    step body may call an enclosing self only on inner exit paths
+    (paths with no inner self-call, at most one outer call per
+    path — the CPS exit-continuation shape), and never on a path
+    that also calls its own self (that would fire per inner
+    execution: unbounded). Round-5 F1a/F1b/F1c protections are
+    unchanged: a closure passed to a non-fixpoint callee still uses
+    the receiving parameter's invocation count or [None], and a
+    callback passed into a Z loop body still needs that callback's
+    own bound (its literal keeps the unresolvable-receiver [None]).
+
+    The check is path-sensitive (branch maxima for if/case,
+    sums for sequences) over strict positions only: a self-call
+    under a non-strict [Delay] or a nested capturing closure is
+    deferred/duplicated work and refuses, except for the immediate
+    strict conditional branches ([Force] of an if/case of delays,
+    mirroring the candidate walk) and one-shot beta-redex lets
+    ([(lam h B) ARG] applied once: [B] runs once, helper
+    applications scale by the helper's firing count). Case-branch
+    closures descend (applied once by case semantics). Capturing
+    lambdas in any other position refuse. *)
+
+(** A validated fixpoint loop site. *)
+type factor_zsite_info = {
+  zsi_arity : int;
+  zsi_body : term;
+  zsi_outers : (name * int) list;
+}
+
+(** Fixpoint-constructor facts for one multiplicity analysis: the
+    let-bound combinator names and the validated step-function
+    selves (step self name set; arities live with the sites). *)
+type factor_zinfo = {
+  zi_ctors : ExactNameSet.t;
+  zi_valid : ExactNameSet.t;
+}
+
+(** Let-bound fixpoint constructors: names whose single bound value
+    is the strict Z shape ([is_z_combinator], alpha-equivalence),
+    used only in head position (every [Var] occurrence is an
+    application head; anything else is an escape and the name is not
+    a constructor). *)
+let factor_z_ctor_names facts =
+  List.fold_left
+    (fun acc (n, f) ->
+      match f.let_values with
+      | [ v ]
+        when f.lam_count = 1 && f.others = 0 && is_z_combinator v
+             && not (ExactNameSet.mem n (free_name_set v)) ->
+          ExactNameSet.add n acc
+      | _ -> acc)
+    ExactNameSet.empty facts
+
+(** True when [term] is a use of a fixpoint constructor: a [Var]
+    bound to one ([ctors]), or the combinator itself inline. *)
+let factor_z_head ctors term =
+  match view term with
+  | Var n -> ExactNameSet.mem n ctors
+  | _ -> is_z_combinator term
+
+(** Peel a step function [lam self (lam a1 ... (lam an body))] into
+    its self binder, parameter count and body. *)
+let factor_z_peel_step term =
+  match view term with
+  | Lambda (self, rest) ->
+      let rec peel acc t =
+        match view t with
+        | Lambda (p, b) -> peel (p :: acc) b
+        | _ -> (List.rev acc, t)
+      in
+      let _, body = peel [] rest in
+      Some (self, body)
+  | _ -> None
+
+(** Per-path self-call counts through one step-body execution:
+    [zc_own] max calls of the step's own self on any path;
+    [zc_exits] per-outer-name max calls on own-free (exit) paths;
+    [zc_recs] per-outer-name max calls on paths that do call self.
+    [None] refuses (unbounded or escaping). *)
+type factor_zcount = {
+  zc_own : int;
+  zc_exits : (name * int) list;
+  zc_recs : (name * int) list;
+}
+
+let factor_z_zero = { zc_own = 0; zc_exits = []; zc_recs = [] }
+
+let factor_z_add a b =
+  List.fold_left
+    (fun acc (n, k) ->
+      match List.assoc_opt n acc with
+      | Some k' -> (n, k + k') :: List.remove_assoc n acc
+      | None -> (n, k) :: acc)
+    a b
+
+let factor_z_max a b =
+  List.fold_left
+    (fun acc (n, k) ->
+      match List.assoc_opt n acc with
+      | Some k' -> (n, max k k') :: List.remove_assoc n acc
+      | None -> (n, k) :: acc)
+    a b
+
+let factor_z_scale k a =
+  if k <= 0 then []
+  else if k = 1 then a
+  else List.map (fun (n, v) -> (n, k * v)) a
+
+(** Cap for scaled helper counts: absurd counts refuse (fail closed). *)
+let factor_z_cap = 1_000_000
+
+let factor_z_add_count a b =
+  match (a, b) with
+  | Some x, Some y ->
+      if x.zc_own > factor_z_cap - y.zc_own then None
+      else
+        Some
+          {
+            zc_own = x.zc_own + y.zc_own;
+            zc_exits = factor_z_add x.zc_exits y.zc_exits;
+            zc_recs =
+              factor_z_add
+                (factor_z_max x.zc_exits x.zc_recs)
+                (factor_z_max y.zc_exits y.zc_recs);
+          }
+  | _ -> None
+
+let factor_z_max_count a b =
+  match (a, b) with
+  | Some x, Some y ->
+      Some
+        {
+          zc_own = max x.zc_own y.zc_own;
+          zc_exits = factor_z_max x.zc_exits y.zc_exits;
+          zc_recs = factor_z_max x.zc_recs y.zc_recs;
+        }
+  | _ -> None
+
+(** Strict-position helper-use classifier for one-shot redex lets:
+    [(strict head applications of [h] in [B], has escaping use)].
+    Occurrences under a non-strict delay, a non-branch closure, a
+    case scrutinee, in argument position, or inside a nested loop
+    body are escaping ([true]: the firing count is unbounded);
+    occurrences shadowed by an inner binder of the same exact name
+    are a different variable. Counts above the cap fail closed. *)
+let factor_z_helper_uses h b ~strict ~in_branch ~shadow ~is_site =
+  let rec go strict in_branch shadow term =
+    match view term with
+    | Var n ->
+        if n = h && not (ExactNameSet.mem n shadow) then (0, true)
+        else (0, false)
+    | Lambda (n, body) ->
+        if n = h then (0, false)
+        else if in_branch then go strict false shadow body
+        else if ExactNameSet.mem n (free_name_set body) then
+          (* A non-branch closure mentioning [h]: deferred firings. *)
+          (0, true)
+        else (0, false)
+    | Delay t ->
+        if strict then go true in_branch shadow t
+        else if ExactNameSet.mem h (free_name_set t) then (0, true)
+        else (0, false)
+    | Force t -> go strict in_branch shadow t
+    | Case (s, brs) ->
+        let ks, bads =
+          List.split
+            (List.map
+               (fun br -> go strict true shadow br)
+               (s :: brs))
+        in
+        (List.fold_left ( + ) 0 ks, List.exists Fun.id bads)
+    | Apply _ as app -> (
+        let head, args = factor_app_spine app in
+        match view head with
+        | Var n when n = h && not (ExactNameSet.mem n shadow) ->
+            if not strict then (0, true)
+            else
+              let ks, bads =
+                List.split (List.map (go strict in_branch shadow) args)
+              in
+              (1 + List.fold_left ( + ) 0 ks, List.exists Fun.id bads)
+        | _ ->
+            if is_site head args then
+              (* Nested loop body: occurrences inside fire per inner
+                 execution — escaping for the helper count. *)
+              let bad =
+                List.exists
+                  (fun a ->
+                    ExactNameSet.mem h (free_name_set a))
+                  args
+              in
+              (0, bad)
+            else
+              let ks, bads =
+                List.split
+                  (List.map
+                     (go strict in_branch shadow)
+                     ((match view head with Var _ -> [] | _ -> [ head ])
+                     @ args))
+              in
+              (List.fold_left ( + ) 0 ks, List.exists Fun.id bads))
+    | _ -> (0, false)
+  in
+  let k, bad = go strict in_branch shadow b in
+  if k > factor_z_cap then (0, true) else (k, bad)
+
+(** Path-sensitive self-call check through one step-body execution.
+    [own]/[arity] is the step's own self binder; [outers] the
+    enclosing steps' selves (name with arity); [strict] marks
+    positions evaluated once per body execution; [in_branch] marks
+    case-branch bodies (applied once by case semantics); [shadow]
+    tracks binders shadowing our selves; [validate] validates nested
+    loop sites (memoized by step-self name). *)
+let rec factor_z_check ~ctors ~own ~arity ~outers ~strict ~in_branch
+    ~shadow ~validate term =
+  let live n = n = own || List.mem_assoc n outers in
+  let live_here n =
+    live n && not (ExactNameSet.mem n shadow)
+  in
+  let arity_of n = if n = own then arity else List.assoc n outers in
+  let happens t =
+    List.exists
+      (fun n -> ExactNameSet.mem n (free_name_set t))
+      (List.filter
+         (fun n -> not (ExactNameSet.mem n shadow))
+         (own :: List.map fst outers))
+  in
+  let rec check strict in_branch shadow term =
+    match view term with
+    | Var n ->
+        if live_here n then None (* bare self value: escapes *)
+        else Some factor_z_zero
+    | Lambda (h, b) ->
+        if h = own || List.mem_assoc h outers then
+          (* Shadowing binder: occurrences inside refer to it. *)
+          Some factor_z_zero
+        else if in_branch then
+          (* Case-branch closure: applied once by case semantics on
+             the taken path. *)
+          check strict false shadow b
+        else if happens b then None
+        else Some factor_z_zero
+    | Delay t ->
+        if strict then check true in_branch shadow t
+        else if happens t then None
+        else Some factor_z_zero
+    | Force t -> (
+        match factor_ite_branches t with
+        | Some (c, tb, eb) ->
+            let cond = check strict in_branch shadow c in
+            let taken =
+              factor_z_max_count
+                (check true in_branch shadow tb)
+                (check true in_branch shadow eb)
+            in
+            factor_z_add_count cond taken
+        | None -> (
+            match view t with
+            | Case (s, brs)
+              when List.for_all
+                     (fun b ->
+                       match view b with Delay _ -> true | _ -> false)
+                     brs ->
+                let scrut = check strict in_branch shadow s in
+                let branches =
+                  List.fold_left
+                    (fun acc b ->
+                      match view b with
+                      | Delay inner ->
+                          factor_z_max_count acc
+                            (check true in_branch shadow inner)
+                      | _ -> None)
+                    (Some factor_z_zero) brs
+                in
+                factor_z_add_count scrut branches
+            | _ -> check strict in_branch shadow t))
+    | Case (s, brs) ->
+        let scrut = check strict false shadow s in
+        let branches =
+          List.fold_left
+            (fun acc b ->
+              factor_z_max_count acc (check strict true shadow b))
+            (Some factor_z_zero) brs
+        in
+        factor_z_add_count scrut branches
+    | Apply _ as app -> (
+        let head, args = factor_app_spine app in
+        let is_site =
+          match args with
+          | step :: _ when factor_z_head ctors head -> (
+              match factor_z_peel_step step with
+              | Some _ -> true
+              | None -> false)
+          | _ -> false
+        in
+        if is_site then factor_z_nested head args
+        else
+          match (view head, args) with
+          | Lambda _, [ _ ] ->
+              factor_z_redex head args
+          | Lambda _, _ ->
+              if happens app then None else Some factor_z_zero
+          | Var n, _ when live_here n ->
+              if not strict then None
+              else if List.length args <> arity_of n then None
+              else
+                let counts =
+                  List.fold_left
+                    (fun acc a ->
+                      factor_z_add_count acc (check strict in_branch shadow a))
+                    (Some factor_z_zero) args
+                in
+                let delta =
+                  if n = own then
+                    { zc_own = 1; zc_exits = []; zc_recs = [] }
+                  else
+                    {
+                      zc_own = 0;
+                      zc_exits = [ (n, 1) ];
+                      zc_recs = [ (n, 1) ];
+                    }
+                in
+                factor_z_add_count counts (Some delta)
+          | _ ->
+              let parts =
+                match view head with Var _ -> args | _ -> head :: args
+              in
+              List.fold_left
+                (fun acc t ->
+                  factor_z_add_count acc (check strict in_branch shadow t))
+                (Some factor_z_zero) parts)
+    | Constant _ | Builtin _ | Error -> Some factor_z_zero
+    (* Unreachable: [view] strips every [TLocated]. *)
+    | TLocated _ -> Some factor_z_zero
+  and factor_z_nested head args =
+    (* A nested loop site [Z2 step2 rest...]: the site evaluates once
+       per execution here; the inner body is validated in its own
+       right (inner first). Inner rec-path calls of our selves would
+       fire per inner execution: refuse. Inner exit-path calls fire
+       at most once per site evaluation: they join our counts. *)
+    match args with
+    | [] -> Some factor_z_zero
+    | step :: rest -> (
+        match factor_z_peel_step step with
+        | Some (self2, _) -> (
+            match validate self2 with
+            | None ->
+                if happens step then None
+                else
+                  List.fold_left
+                    (fun acc t ->
+                      factor_z_add_count acc
+                        (check strict in_branch shadow t))
+                    (Some factor_z_zero) (head :: rest)
+            | Some c2 ->
+                let bad_rec =
+                  List.exists
+                    (fun (n, k) -> k > 0 && live_here n)
+                    c2.zc_recs
+                in
+                if bad_rec then None
+                else
+                  let exit_or_rec c =
+                    factor_z_max c.zc_exits c.zc_recs
+                  in
+                  let inner =
+                    {
+                      zc_own =
+                        (match List.assoc_opt own c2.zc_exits with
+                        | Some k -> k
+                        | None -> 0);
+                      zc_exits = exit_or_rec c2;
+                      zc_recs = exit_or_rec c2;
+                    }
+                  in
+                  let outer_parts =
+                    List.fold_left
+                      (fun acc t ->
+                        factor_z_add_count acc
+                          (check strict in_branch shadow t))
+                      (Some factor_z_zero)
+                      (head :: rest)
+                  in
+                  let parts =
+                    List.fold_left
+                      (fun acc (n, k) ->
+                        if live_here n then
+                          factor_z_add_count acc
+                            (Some
+                               {
+                                 zc_own = 0;
+                                 zc_exits = [ (n, k) ];
+                                 zc_recs = [ (n, k) ];
+                               })
+                        else acc)
+                      outer_parts inner.zc_exits
+                  in
+                  factor_z_add_count parts
+                    (Some
+                       {
+                         zc_own = inner.zc_own;
+                         zc_exits = [];
+                         zc_recs = [];
+                       }))
+        | None ->
+            List.fold_left
+              (fun acc t ->
+                factor_z_add_count acc (check strict in_branch shadow t))
+              (Some factor_z_zero) (head :: args))
+  and factor_z_redex head args =
+    (* One-shot beta-redex let [(lam h B) ARG]: [B] runs once, [ARG]
+       evaluates once. Helper applications inside [B] re-fire [ARG]'s
+       value: scaled by the helper firing count when the value can
+       call our selves. *)
+    match (view head, args) with
+    | Lambda (h, b), [ arg ] ->
+        let shadow' =
+          if h = own || List.mem_assoc h outers then
+            ExactNameSet.add h shadow
+          else shadow
+        in
+        let cB = check strict in_branch shadow' b in
+        (match view arg with
+        | Lambda (_, hbody) ->
+            if not (happens hbody) then factor_z_add_count (Some factor_z_zero) cB
+            else
+              let k, bad =
+                factor_z_helper_uses h b ~strict ~in_branch ~shadow:shadow'
+                  ~is_site:(fun hd _ -> factor_z_head ctors hd)
+              in
+              if bad then None
+              else
+                (match
+                   factor_z_check ~ctors ~own ~arity ~outers ~strict:true
+                     ~in_branch:false ~shadow ~validate hbody
+                 with
+                | None -> None
+                | Some fire ->
+                    let scaled =
+                      {
+                        zc_own = k * fire.zc_own;
+                        zc_exits = factor_z_scale k fire.zc_exits;
+                        zc_recs = factor_z_scale k fire.zc_recs;
+                      }
+                    in
+                    factor_z_add_count cB (Some scaled))
+        | _ ->
+            let cA = check strict in_branch shadow arg in
+            if not (happens arg) then factor_z_add_count cA cB
+            else if ExactNameSet.mem h (free_name_set b) then None
+            else factor_z_add_count cA cB)
+    | _ -> None
+  in
+  check strict in_branch shadow term
+
+(** Collect every fixpoint loop site in [core]: applications whose
+    head is a fixpoint constructor (let-bound name or inline shape)
+    and whose first argument is a step-function lambda. Each site
+    records its textual enclosing-site stack (outers) for validation
+    order. *)
+let factor_z_collect_sites ctors core =
+  let sites = ref [] in
+  let rec collect outers term =
+    match view term with
+    | Apply _ as app -> (
+        let head, args = factor_app_spine app in
+        match args with
+        | step :: rest when factor_z_head ctors head -> (
+            match factor_z_peel_step step with
+            | Some (self, body) ->
+                let arity =
+                  let rec count acc t =
+                    match view t with
+                    | Lambda (_, b) -> count (acc + 1) b
+                    | _ -> acc
+                  in
+                  count 0 (match view step with Lambda (_, r) -> r | _ -> step)
+                in
+                sites := (self, { zsi_arity = arity; zsi_body = body; zsi_outers = outers }) :: !sites;
+                collect ((self, arity) :: outers) body;
+                List.iter (collect outers) rest
+            | None -> List.iter (collect outers) (head :: args))
+        | _ ->
+            let parts =
+              match view head with Var _ -> args | _ -> head :: args
+            in
+            List.iter (collect outers) parts)
+    | Lambda (_, b) -> collect outers b
+    | Delay t | Force t -> collect outers t
+    | Case (s, brs) ->
+        collect outers s;
+        List.iter (collect outers) brs
+    | _ -> ()
+  in
+  collect [] core;
+  !sites
+
+(** Validate every collected site, innermost first through memoized
+    recursion: a site is valid when its step body checks with at most
+    one own-self call on any path. Returns the constructor set and
+    the valid step-self set. *)
+let factor_z_validate_all facts core =
+  let ctors = factor_z_ctor_names facts in
+  let sites = factor_z_collect_sites ctors core in
+  let table = Hashtbl.create 16 in
+  let rec validate self =
+    match Hashtbl.find_opt table self with
+    | Some v -> v
+    | None -> (
+        Hashtbl.add table self None;
+        let v =
+          match List.assoc_opt self sites with
+          | None -> None
+          | Some info ->
+              (match
+                 factor_z_check ~ctors ~own:self ~arity:info.zsi_arity
+                   ~outers:info.zsi_outers ~strict:true ~in_branch:false
+                   ~shadow:ExactNameSet.empty ~validate info.zsi_body
+               with
+              | Some c when c.zc_own <= 1 -> Some c
+              | _ -> None)
+        in
+        Hashtbl.replace table self v;
+        v)
+  in
+  List.iter (fun (self, _) -> ignore (validate self)) sites;
+  let valid =
+    List.fold_left
+      (fun acc (self, _) ->
+        match Hashtbl.find_opt table self with
+        | Some (Some _) -> ExactNameSet.add self acc
+        | _ -> acc)
+      ExactNameSet.empty sites
+  in
+  { zi_ctors = ctors; zi_valid = valid }
+
 (** Dynamic execution frames (round 5): the enclosing scaling
     contexts at a use site. [FrameRec]: an enclosing recursive binder
     (policy bound times its entry); [FrameLet]: an enclosing
@@ -3299,7 +3886,8 @@ type factor_walk_flow = FlowInherit | FlowPoison
     (one-shot/thunk bodies re-execute per use; strict values once per
     binding evaluation; untrackable carriers push nothing — their
     sources are credited through the forwarding edges instead). *)
-let factor_all_entries rec_set trackable lit_params core =
+let factor_all_entries ?(zvalid = ExactNameSet.empty) rec_set trackable
+    lit_params core =
   let table = ref [] in
   let add n entry =
     let prev = try List.assoc n !table with Not_found -> [] in
@@ -3331,14 +3919,19 @@ let factor_all_entries rec_set trackable lit_params core =
            knot) needs both frames: invocations through the receiving
            parameter AND the policy bound per self-iteration. Either
            alone undercounts (the nested-loop alias/callback
-           regressions). *)
+           regressions). Round 6: a validated fixpoint step body
+           executes per site evaluation (the invocation-count frame
+           alone); the recursive-body frame would charge the policy
+           bound a second time for the same level. *)
         let estack' =
           let with_lit =
             if ExactNameSet.mem name lit_params then FrameLit name :: estack
             else estack
           in
-          if ExactNameSet.mem name rec_set then
-            FrameRec (name, body) :: with_lit
+          if
+            ExactNameSet.mem name rec_set
+            && not (ExactNameSet.mem name zvalid)
+          then FrameRec (name, body) :: with_lit
           else with_lit
         in
         walk (name :: binders) estack' false body
@@ -3389,10 +3982,23 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
     | None -> `No
   in
   (* Static inputs: callees, literals, call sites, rows. *)
-  let callees = factor_callee_table facts rec_set bound_of in
+  (* Round 6: fixpoint constructors are not countable callees (the
+     combinator re-enters its argument per recursive call — no finite
+     per-body count exists); loop sites through them are handled by
+     [zinfo] below, and everything they reach keeps the round-5
+     unresolvable-receiver treatment. *)
+  let zinfo = factor_z_validate_all facts core in
+  let callees =
+    List.filter
+      (fun (n, _) -> not (ExactNameSet.mem n zinfo.zi_ctors))
+      (factor_callee_table facts rec_set bound_of)
+  in
   let lit_params, lit_dups = factor_literal_params core in
   let sites = factor_call_sites core in
-  let rows = factor_all_entries rec_set trackable lit_params core in
+  let rows =
+    factor_all_entries ~zvalid:zinfo.zi_valid rec_set trackable lit_params
+      core
+  in
   let get_rows n = try List.assoc n rows with Not_found -> [] in
   (* Per-literal receiving (callee, argument index); ambiguous names
      and unresolvable receivers refuse ([None]). *)
@@ -3428,7 +4034,7 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
       sites;
     !table
   in
-  let cinv_rel_of =
+  let cinv_rel_of_base =
     let table =
       ExactNameSet.fold
         (fun q acc ->
@@ -3447,6 +4053,15 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
         lit_params []
     in
     fun q -> try List.assoc q table with Not_found -> None
+  in
+  (* Round 6: a validated step body runs at most 32 times per
+     evaluation of its Z application site (the initial f-contact
+     counts as one of the 32); the site's own multiplicity scales it
+     at the use site. *)
+  let cinv_rel_of q =
+    if ExactNameSet.mem q zinfo.zi_valid then
+      Some factor_typical_loop_iterations
+    else cinv_rel_of_base q
   in
   (* Carrier/derived edges from let-bound values (F1a). *)
   let carry_edges = ref [] in
@@ -3665,8 +4280,11 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
   in
   (* Absolute invocation counts for escaping literals (F1b): the
      callee entry (all static call sites — an over-approximation per
-     site, the sound direction) times the parameter count. *)
-  let cinv_abs =
+     site, the sound direction) times the parameter count. Round 6: a
+     validated step body runs at most 32 times per evaluation of its
+     Z application site; the candidate walk multiplies by the path
+     multiplicity at the site (nested levels multiply). *)
+  let cinv_abs_base =
     ExactNameSet.fold
       (fun q acc ->
         let v =
@@ -3685,13 +4303,23 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
         (q, v) :: acc)
       lit_params []
   in
-  (entry_map, cinv_abs, callees)
+  let cinv_abs =
+    List.map
+      (fun (q, v) ->
+        if ExactNameSet.mem q zinfo.zi_valid then
+          (q, Some factor_typical_loop_iterations)
+        else (q, v))
+      cinv_abs_base
+  in
+  (entry_map, cinv_abs, callees, zinfo)
 
 (** Dynamic entry multiplicities per binder ([None] poisons). Kept for
     the analysis probes; [best_factor_candidate] uses the full
     multiplicity record. *)
 let factor_entry_mults facts rec_set core bound_of =
-  let entries, _, _ = factor_analyze_multiplicity facts rec_set core bound_of in
+  let entries, _, _, _ =
+    factor_analyze_multiplicity facts rec_set core bound_of
+  in
   entries
 
 let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
@@ -3715,7 +4343,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
      entry in the map flows through unchanged (F1c): the policy 32 is
      only for the justified structural case, never a fallback for a
      poisoned count. *)
-  let entry_map, cinv_abs, callees =
+  let entry_map, cinv_abs, callees, zinfo =
     factor_analyze_multiplicity facts rec_set core bound_of
   in
   let entry_of name =
@@ -3734,24 +4362,50 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
      evaluation); [FlowPoison] refuses deferred work while staying
      transparent to strict positions. *)
   let factor_arg_flow_state head prefix_len arg =
-    match view head with
-    | Var g -> (
-        match List.assoc_opt g callees with
-        | Some cal when prefix_len < List.length cal.cal_params ->
-            let inv = List.nth cal.cal_invs prefix_len in
-            if inv = Some 0 then FlowInherit
-            else if factor_contains_lazy arg then FlowPoison
-            else FlowInherit
-        | _ ->
-            (* Unresolvable receiver — but a saturated first-order
-               builtin application (including the hoisted
-               forced-builtin prelude calls) is strict either way. *)
-            if factor_saturated_head_args head (prefix_len + 1) then FlowInherit
-            else FlowPoison)
-    | Lambda _ -> FlowInherit
-    | _ ->
-        if factor_saturated_head_args head (prefix_len + 1) then FlowInherit
-        else FlowPoison
+    (* Round 6: the step function of a validated fixpoint loop site
+       evaluates with the site (its body is bounded separately to 32
+       per site evaluation through its invocation count); strict extra
+       arguments evaluate once per site evaluation. Lazy extras fall
+       through below (a callback passed into a Z loop body still needs
+       that callback's own bound). *)
+    let zhead, zprefix = factor_app_spine head in
+    let zstep =
+      match zprefix with
+      | first :: _ -> (
+          match view first with
+          | Lambda (s, _) when ExactNameSet.mem s zinfo.zi_valid -> Some s
+          | _ -> None)
+      | [] -> (
+          match view arg with
+          | Lambda (s, _) when ExactNameSet.mem s zinfo.zi_valid -> Some s
+          | _ -> None)
+    in
+    let zsite =
+      match zstep with
+      | Some _ when factor_z_head zinfo.zi_ctors zhead -> true
+      | _ -> false
+    in
+    if zsite && zprefix = [] then FlowInherit
+    else if zsite && not (factor_contains_lazy arg) then FlowInherit
+    else
+      match view head with
+      | Var g -> (
+          match List.assoc_opt g callees with
+          | Some cal when prefix_len < List.length cal.cal_params ->
+              let inv = List.nth cal.cal_invs prefix_len in
+              if inv = Some 0 then FlowInherit
+              else if factor_contains_lazy arg then FlowPoison
+              else FlowInherit
+          | _ ->
+              (* Unresolvable receiver — but a saturated first-order
+                 builtin application (including the hoisted
+                 forced-builtin prelude calls) is strict either way. *)
+              if factor_saturated_head_args head (prefix_len + 1) then FlowInherit
+              else FlowPoison)
+      | Lambda _ -> FlowInherit
+      | _ ->
+          if factor_saturated_head_args head (prefix_len + 1) then FlowInherit
+          else FlowPoison
   in
   (* Capped multiplication (overflow poisons to [None]: refuse). *)
   let mult_cap = 1_000_000_000_000 in
@@ -3793,7 +4447,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
     (match view term with
     | Apply (f, x) -> (
         match view f with
-        | Lambda (name, body) ->
+        | Lambda (name, body) when not (is_z_combinator f) ->
             (* A let-binding: the body runs once per binding
                evaluation (path multiplicity). The bound value
                side scales by the entry multiplicity: one-shot,
@@ -3807,6 +4461,13 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
             (match entry_of name with
             | Some e -> walk in_rec (mul2 mult (Some e)) flow x
             | None -> walk in_rec mult FlowPoison x)
+        | Lambda _ ->
+            (* Round 6: an inline fixpoint application [Z step] is a
+               loop site, not a let-binding. A validated step reaches
+               its invocation count through the literal case below;
+               anything else keeps the round-5 refusal there. *)
+            walk in_rec mult FlowInherit f;
+            walk in_rec mult FlowInherit x
         | _ ->
             walk in_rec mult FlowInherit f;
             let xflow =
@@ -3829,16 +4490,27 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
                    multiplicities, times the callee entry) — never
                    once per binding evaluation, and never a blanket
                    32. A literal that is also a loop body additionally
-                   charges the policy bound per self-iteration. *)
+                   charges the policy bound per self-iteration.
+                   Round 6: a validated fixpoint step body is charged
+                   exactly 32 per site evaluation — the walk already
+                   multiplies by the path multiplicity at the site. *)
                 let m' =
-                  if ExactNameSet.mem name rec_set then
+                  if ExactNameSet.mem name zinfo.zi_valid then Some m
+                  else if ExactNameSet.mem name rec_set then
                     mul2 (Some m) (Some factor_typical_loop_iterations)
                   else Some m
                 in
                 walk true (mul2 mult m') FlowInherit body
             | Some None -> walk true None FlowInherit body
             | None ->
-                if ExactNameSet.mem name rec_set then
+                if ExactNameSet.mem name zinfo.zi_valid then
+                  (* Round 6 fallback: a validated step outside the
+                     invocation table still charges one level. *)
+                  let mult' =
+                    mul2 mult (Some factor_typical_loop_iterations)
+                  in
+                  walk true mult' FlowInherit body
+                else if ExactNameSet.mem name rec_set then
                   (* Re-entrant body: the policy product over enclosing
                      re-entrant contexts (the path) times this level's
                      N = 32; nested loops multiply. *)
