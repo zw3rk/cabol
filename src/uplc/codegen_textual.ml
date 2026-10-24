@@ -10,23 +10,12 @@ open Uplc_ast
 let uplc_reserved =
   [ "I"; "B"; "con"; "lam"; "builtin"; "delay"; "force"; "error"; "program" ]
 
-(** Sanitize variable names for UPLC: replace hyphens with underscores,
-    strip leading underscores so the name starts with a letter, and
-    suffix the (lowercased) UPLC reserved words. The ledger text grammar
-    ([pluc --parse-only]) rejects leading underscores, so generated CPS
-    binders — which use a leading double underscore to stay unspellable
-    in COBOL — are stripped here; the unique suffix the printer adds
-    keeps distinct binders distinct. *)
+(** Sanitize variable names for UPLC: replace hyphens with underscores and
+    suffix the (lowercased) UPLC reserved words. It does NOT strip
+    non-identifier characters generally and does not enforce a leading
+    letter — the textual printer tolerates the result. *)
 let sanitize_name name =
   let name = String.map (function '-' -> '_' | c -> c) name in
-  let length = String.length name in
-  let start = ref 0 in
-  while !start < length && name.[!start] = '_' do incr start done;
-  let name =
-    if !start >= length then "v" ^ name
-    else if !start = 0 then name
-    else String.sub name !start (length - !start)
-  in
   if List.mem name uplc_reserved then name ^ "_v"
   else name
 
