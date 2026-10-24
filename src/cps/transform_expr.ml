@@ -1507,6 +1507,20 @@ and transform_operand ctx = function
               TPrimApp (PLengthOfByteString, [TVar a], k_len_a))))
       in
       let gb_fail_closed_bitwise ~label op =
+        (* Unreachable through [Transform.transform_program]: the
+           [Type_checker.check_program] guard in
+           [transform_program_with_locations] refuses a wrong-arity
+           builtin call first (TYPE007, at the call's own span, with
+           this same parameter description carried in the builtin
+           table). Kept, not deleted: this is the fail-closed backstop
+           for any lowering that bypasses the guard. No such caller
+           exists today — [transform_program_unlocked] is called only
+           by the guarded [transform_program_with_locations], is
+           absent from [transform.mli], and this FUNCTION-lowering
+           entry is not exported from [transform_expr.mli] — but a
+           future in-library caller lowering without the guard still
+           gets a located refusal instead of a raw primop arity
+           failure. *)
         if List.length args <> 3 then
           Error.raise_located !Utils.current_stmt_loc
             (Printf.sprintf

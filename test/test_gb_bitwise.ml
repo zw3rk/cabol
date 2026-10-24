@@ -314,6 +314,12 @@ let test_gb_length_mismatch_located _ =
      bitwise operands must be equal length; CABOL never pads or truncates"
     29 8 code
 
+(* The early TYPE007 arity check (Cabol_validation.Type_checker, via the
+   Transform.transform_program guard) fires before the lowering's own
+   gb_fail_closed_bitwise arity branch, so the diagnostic carries the
+   checker's "error: [TYPE007]" prefix and points at the call's own
+   span (the FUNCTION keyword, column 13) rather than the statement
+   span — with the lowering's parameter description carried over. *)
 let test_gb_arity_located _ =
   let code =
     gb_contract ~contract_id:"gb-xor-arity"
@@ -323,9 +329,10 @@ let test_gb_arity_located _ =
 |}
   in
   gb_expect_located_error
-    "FUNCTION BYTESTRING-XOR expects 3 arguments (extend-to-left flag, \
-     left bytestring, right bytestring)"
-    29 8 code
+    "error: [TYPE007] FUNCTION BYTESTRING-XOR expects 3 arguments \
+     (extend-to-left flag, left bytestring, right bytestring), but \
+     found 2"
+    29 13 code
 
 let test_gb_i2bs_width_overflow_located _ =
   let code =
