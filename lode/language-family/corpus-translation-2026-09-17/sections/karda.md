@@ -1681,3 +1681,35 @@ In-source form, a header line in the style of `imports:`: ``unchecked:`ledgerCon
 **DO** — `karda compile --unchecked=ledger-context`: the accepting context accepts and a closure `Constr 2 []` accepts; a rewarding context still rejects by check.
 
 **DON'T** — `--unchecked=fault-guards` keeps the datum-arity check and the kind check of a user field that is read on some paths only or not at all; a bytes deadline only changes its reject kind.
+
+compiler-backlog lane family/compiler-backlog-20261024 (2026-10-24), commit 1db3d9aad; DEBT-RC-KARDA-RAW-INTERNAL. Five locked-surface shapes passed the checker and died in code generation with a raw internal message (no code, no span); the checker now refuses each with a located diagnostic. The emitter is unchanged, so no emitted artifact changes: every newly refused program failed closed before, without an artifact. Regression: test/karda/test_karda_locked_internal_refusals.ml (11 tests: 8 located refusals with code, line and column pins, 2 narrowness controls, CLI exit status over 5 repros). Value semantics of the neighboring accepted forms stand on test_karda_byte_views_route, test_karda_reduce_unchecked, test_karda_reduce_membership and test_karda_validity_upper (all green on the lane compiler with the fixed evaluator).
+
+**KRD-44 — Byte views refuse a data-list head (extends KRD-33 and KRD-34).** A byte view's byte operand must be a shape the emitter lowers: a declared bytes-shaped datum field, a quoted-string byte operand, another byte view's byte result, a bound name, or a nominal field (decode-at-the-use). `first[…]` reads a data-list head, not a byte value, and the emitter has no lowering for it, so it refuses located with KARD-E2833, naming the view and the head: read the bytes through a declared bytes-shaped field (cast the cell and read the field) instead of `first`.
+
+**DON'T** — `n:bytes[`len(first constrFields ctx`redeemer)];` refuses: `KARD-E2833 line 3, column 10-line 3, column 49: bytes[`len(…)] reads a byte value — …; this operand reads `first[…]` (the head of a data list), not a byte value: read the bytes through a declared bytes-shaped field (cast the cell and read the field) instead of `first` (KRD-09)` (before: `locked_surface: emit_as_rawbytes on a non-bytes operand`). The same rule refuses `bytes[`at(first …; 0)]`, `bytes[`slice(first …)]` and `bytes[`concat(first …; y)]` at the view's span.
+
+**DO** — `bytes[`len("ab")]` and `bytes[`len(datum`asset_name)]` (a declared bytes-shaped field) still compile; the bytewise-equality and length rows of test_karda_byte_views_route are unchanged.
+
+**KRD-45 — Integer positions refuse a data-list head (extends KRD-09).** An integer position — an addition operand, an integer comparison side, a byte view's index/length argument — must be a shape the emitter lowers as an integer: an integer-valued expression, a bound name, or a nominal field (decode-at-the-use). `first[…]` reads a data-list head, not an integer, so it refuses located with KARD-E2823 (comparisons and addition) or KARD-E2833 (byte-view index/length): bind the integer first, or read it through a declared integer field.
+
+**DON'T** — `require["x"; first constrFields ctx`redeemer >= 0]` refuses: `KARD-E2823 line 3, column 48-line 3, column 50: integer comparisons hold between integer widths (PosixTime and integer); this side reads `first[…]` (the head of a data list), not an integer: bind the integer first, or read it through a declared integer field (KRD-09)` (before: `locked_surface: emit_as_int on a non-integer operand`). The same rule refuses `1 + first …` (addition) and `bytes[`at("ab"; first …)]` (index) at their spans.
+
+**DO** — fences of one endpoint against an integer bound still compile, and the bound rows of test_karda_validity_upper accept and reject as pinned there.
+
+**KRD-46 — Reductions refuse a data-list head (extends KRD-08).** `+/` and `&/` reduce a fused membership vector or count an unknown-width list. `first[…]` reads one element, not a vector, so it refuses located with KARD-E2828.
+
+**DON'T** — `n:+/first constrFields ctx`redeemer;` refuses: `KARD-E2828 line 3, column 5-line 3, column 7: the +/ reduction reduces a Boolean vector or an integer list; `first[…]` reads a data-list head, not a vector: reduce a vector (as in &/signed) or count an unknown list (as in +/datum`field) — a list head is neither (KRD-08)` (before: `locked_surface: reduce over a non-vector operand`).
+
+**DO** — `+/datum`data` over an unchecked list still compiles and sums at run time (test_karda_reduce_unchecked); `&/signed` over a bound membership vector still compiles and folds (test_karda_reduce_membership).
+
+**KRD-47 — Reductions refuse an unfused vector name (extends KRD-08).** A reduction fuses through bound names to the underlying membership vector. A Boolean vector passed through a lambda parameter does not fuse — the parameter's binding materializes nothing — so the emitter would meet an unbound name. It refuses located with KARD-E2828, naming the parameter: reduce the vector where it is built, or apply the helper to the membership test directly.
+
+**DON'T** — `allHold:{[mask] &/mask}; … allHold[signed]` (with `signed:(datum`signers) in tx`signatories`) refuses: `KARD-E2828 line 2, column 17-line 2, column 19: this reduction's operand is a Boolean vector passed through the name `mask`: a vector passed through a lambda parameter (or any name the checker cannot fuse) does not fuse to the underlying membership test — reduce the vector where it is built (as in &/signed), or apply the helper to the membership test directly (as in allHold[(datum`signers) in tx`signatories]) (KRD-08)` (before: `locked_surface: unbound name mask`).
+
+**DO** — `allHold[(datum`signers) in tx`signatories]` still compiles (the helper applied to a direct vector fuses); `&/signed` at the definition site still compiles and folds (test_karda_reduce_membership).
+
+**KRD-48 — A validity fence takes one endpoint (extends KRD-09).** A fence compares one validity endpoint against an integer bound; the emitter walks one endpoint against the bound and has no two-endpoint lowering. Comparing two endpoints refuses located with KARD-E2823.
+
+**DON'T** — `require["fence"; tx[`validity;`from] >= tx[`validity;`to]]` refuses: `KARD-E2823 line 3, column 40-line 3, column 42: a validity fence compares one endpoint against an integer bound (as in tx[`validity;`from] >= 1790000000); two endpoints do not compare with each other: compare one endpoint against an integer bound instead (KRD-09)` (before: `locked_surface: two validity fence operands`).
+
+**DO** — `tx[`validity;`from] >= 1790000000` and the symmetric upper fence still compile, accept and reject as pinned in test_karda_validity_upper.
