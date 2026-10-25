@@ -1659,6 +1659,49 @@ RAISED with the heartbeat stopped (log
 under the 10-CPU burner pass (logs `audit_burn_r4_1..10.log`) plus 1/1
 without the burner (exit 0, ~105 s, log `audit_noburn_r4.log`).
 
+Follow-up 2026-10-25, R2 review (commits `b7f366f30`, `3f77897b7`): the
+narrow review showed the R1 rule still failed open and hid diagnostics.
+(1) Every nonzero `ps` exit read as "absent", so an injected exit 2
+"Cannot get process list" let a leaking command RETURN 0 (and with signal
+EPERM also injected the heartbeat kept running). Only a confirmed
+disappearance reads as absent now, measured on this host: `ps -o
+pgid=,stat= -p PID` for a gone pid exits 1 with empty stdout and stderr;
+an out-of-range pid also exits 1 but with an error on stderr; a zombie
+exits 0 with a Z state; a live pid exits 0 with its pgid and state. Any
+other exit code, any stderr, an unparseable line, an exception or a
+timeout raises AuditError naming the failed inspection, failing the run
+after cleanup. This supersedes the R1 sentence above: a ps lookup "saying
+the pid is gone" is no longer enough — exactly exit 1 with no output
+counts as gone. (2) A cleanup inspection failure used to replace the
+command's own failure: an exit 7 with a diagnostic, and an output-cap
+violation, each reported only "pgrep inspection failed". The command's
+own outcome is now reported first — exit code with stdout/stderr head, or
+the output-policy message — with the cleanup failure attached; the run
+still fails. (3) The `ps` state check no longer trusts pgrep grouping
+alone: pgid and state are read in one `ps -o pgid=,stat=` call and a pid
+counts as a live member only if its pgid is still the group and it is not
+a zombie, so a recycled pid cannot report as a leak. A single-field ps
+success line (only stubs answering the old format produce one; the real
+call always prints both columns) falls back to confirming membership with
+getpgid instead of trusting pgrep. Cleanup has one aggregate deadline:
+all inspections and waits share 30 s (individual inspections keep 10 s
+limits); expiring it raises AuditError and fails the run. The post-reap
+`killpg` recycled-PGID race stays theoretical and is accepted: once the
+root is reaped, the pgid could in principle be recycled before the
+unconditional SIGKILL lands on an unrelated group, but the window is one
+syscall after the reap observation, no occurrence was ever observed, and
+skipping the signal would leave real leaked descendants running, which
+round 4 item 2 forbids. The harness self-test regresses all of this
+in-process: ps-error and ps-error-and-EPERM fail naming the ps
+inspection (heartbeat stopped where signals work); exit 7 and the
+output-cap violation report the primary failure first with the cleanup
+failure attached; a recycled pid is not a member, a same-group live pid
+is, a zombie is not. Evidence: reviewer r2 probes and the round-1 probe
+at the new HEAD (no scenario RETURNED 0 with a leak; heartbeats stopped
+where signals are delivered; primary failures shown); `make
+test-language-sample-parity-self-test` passes; 5/5 full audits under the
+10-CPU burner pass plus 1/1 without (logs `scratchpad/takeover/flakes/r5/`).
+
 ### DEBT-UPLC-TEXT-LEADING-UNDERSCORE — generated UPLC binders print with a leading underscore (open)
 
 `src/cps/transform_perform.ml` mints generated shared-function binders
