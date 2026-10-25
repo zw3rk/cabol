@@ -71,12 +71,29 @@ val bool_case_delay_elision : Uplc_ast.term -> Uplc_ast.term
     [(case C A B)] (and the one-branch form [(force (case C (delay
     A)))] becomes [(case C A)]) exactly when [C] is statically known
     to evaluate to a Bool ([typeof_env], the PV11b static types) and
-    every branch is a [Delay]. Sound because a Bool case passes no
+    every branch is a [Delay]. Sound because a Bool [case] passes no
     arguments to the selected branch and evaluates only that branch;
     refused for every other scrutinee shape (pair, list cons,
     Constr/SOP, Data, unknown types), any non-[Delay] branch, any
     other branch count, and any [Force] not directly over the [Case].
     Source locations move with the case and the unwrapped branches. *)
+
+val choosedata_kind_test : Uplc_ast.term -> Uplc_ast.term
+(** O3-only chooseData kind-test rewrite (choosedata,
+    [CABOL_DEBUG_UPLC_DISABLE] name ["choosedata"]): an
+    [equalsInteger] comparison of the in-tree 7-argument chooseData
+    emission (six lambdas over integer constants) against an integer
+    constant folds to the real 6-argument chooseData over five Bool
+    constants (R1, either argument order); any other 7-argument site
+    whose six branches are lambdas over constants drops the lambdas
+    (R2). Sound because the real builtin selects by Data kind and
+    the selected lambda ignores its argument; refused shapes (a
+    branch that is not a lambda over a constant, other argument
+    counts, an unforced head, a non-constant [k]) are left
+    physically unchanged (a 7-argument site in head position of a
+    further application — an over-applied spine — is likewise
+    refused). Top-down (R1 before R2 at each node), one application
+    idempotent. *)
 
 val taillist_chain_to_droplist : Uplc_ast.term -> Uplc_ast.term
 (** PV11 O3-only: k >= 3 directly nested tailList applications become
