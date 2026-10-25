@@ -1545,7 +1545,7 @@ worst observed was 14 ms, so the fix buys margin rather than flipping a
 red test (the pre-fork round-1 failures, 48/50 + 59/60, prove the
 mechanism); after, 50/50 under the same burner.
 
-### DEBT-FLAKE-3 — `reg_D9_perform_calls` gate failures: strict-pluc parse rejection of `__` names, not CPU (fixed; CPU analysis stands)
+### DEBT-FLAKE-3 — `reg_D9_perform_calls` gate failures: wall-clock `pluc --timeout` guard under load, not CPU (fixed; CPU analysis stands)
 
 `test/reg_D9_perform_calls.ml` `test_cu229_compiles` (`cu229_cpu_bound_s`
 = 900.0) was reported over bound under load in a full gate. Measured
@@ -1564,42 +1564,51 @@ exceedance was therefore not CPU inflation under load (wall time, e.g.
 `pluc --parse-only` of the 2.8 MB UPLC at 30–270 s wall, is the
 load-sensitive part and is not bounded by this test).
 
-Correction 2026-10-25: the fulltest-r3 gate did not exceed the CPU bound
-at all — 21/27 `reg_D9_perform_calls` tests failed, all with the same
-strict-pluc parse rejection of leading-`__` UPLC binders
-(`...uplc:290:75: Parse error: Unexpected character '_'`), including the
-f10 pair (tests 23/24), the f6/f7/f3/f4 pins, chain parity (test 2), and
-the cu229 parse itself (test 3, which died at `pluc --parse-only` with
-status 1, never reaching any bound). The round-2 re-mint of generated
-shared-function binders (`__cabol_perf_fn_/ret/unit/uw/chunk`) had
-reintroduced illegal leading underscores with a false comment claiming
-`pluc --parse-only` accepts them; the gate pluc models the ledger text
-grammar and rejects them, while the devshell pluc is lenient (which is
-why the tests passed in isolation). Fixed 2026-10-25 (commit `80fdfb0bd`):
-the UPLC codegen sanitizer (`src/uplc/codegen_textual.ml`) strips leading
-underscores on output, so CPS keeps the unspellable `__` spelling (f6
-CPS-level pin unchanged) while emitted text starts with a letter; the f7
-non-vacuity pin tracks the sanitized spelling. The CU-229 CPU analysis
-above stands as evidence (bound kept, no change). The nested f10 case
-needed a second look: its artifacts contain no `__` names and parse
-under every pluc — the gate's "f10-nested-default-O3: accepts 14" failure
-is the stale gate pluc (0.1.0) statically rejecting valid O3 output
-("Type mismatch: Case scrutinee must be constructor, got type 0") while
-the pinned pluc (0.2.0) accepts it. The O3 output is valid: O1 and O3
-artifacts agree on all four probe inputs under the pinned pluc (14
+Correction 2026-10-25, revised round 3: the `Parse error: Unexpected
+character '_'` failures on f10/f7/cu229 artifacts did not come from the
+gate toolchain — they came from runs that bypassed direnv and used the
+defective ambient-PATH pluc. Under the fixed pinned pluc
+(`/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`,
+version 0.2.0) leading-underscore binders parse: the controller probe
+`(program 1.1.0 [(lam __x __x) (con integer 1)])` evaluates to
+`(con integer 1)` (replicated round 3 through direnv, PROBE_EXIT:0), and
+`reg_D9_perform_calls` passed in the staging gates r26, r27b and r28,
+which run under direnv with that pluc. Commit `80fdfb0bd` (codegen
+`sanitize_name` stripping leading underscores, the
+`transform_perform.ml` comment change, and the f7 pin change) was
+therefore a product naming change on a false premise and outside this
+lane; it was reverted with `git revert` (commit `51fc47151`), restoring
+`__cabol_perf_fn_*` output, the `__cabol_perf_fn_` f7 pin, and both
+comments. The CU-229 CPU analysis above stands as evidence (bound kept,
+no change). The nested f10 case: its artifacts contain no `__` names and
+parse under every pluc — the gate's "f10-nested-default-O3: accepts 14"
+failure is the stale gate pluc (0.1.0) statically rejecting valid O3
+output ("Type mismatch: Case scrutinee must be constructor, got type 0")
+while the pinned pluc (0.2.0) accepts it. The O3 output is valid: O1 and
+O3 artifacts agree on all four probe inputs under the pinned pluc (14
 accepts with unit; 15/0/200 reject with the same evaluation error), so
 this is a stale-toolchain rejection, not a product or load defect — the
-gate must run the pinned toolchain through direnv. Guard notes: pluc's
-`--timeout` is wall-clock (a 3 s guard fired at 3028 ms wall with ~0.5 s
-CPU under load, exit 3), and eval CPU is centiseconds (user+sys round to
-0.00 s on all three f10 artifacts) while wall stretches with contention
-(0.01–1 s), so the 60 s wall guard could false-red under enough load:
-commit `677a2be1a` replaces it with `ulimit -t` 60 CPU seconds (a spin is
-killed with SIGXCPU, exit 152, still nonzero) keeping a 600 s wall only
-as a backstop for stalls that burn no CPU. Every acceptance/rejection
-assertion kept. Evidence: post-fix f10 artifact has zero `__cabol` names
-and parses under the strict gate pluc; test 23 passes under the burner
-with both plucs; test 24 passes under the burner with the pinned pluc.
+gate must run the pinned toolchain through direnv. Guard notes (the real
+load flake): pluc's `--timeout` is wall-clock (a 3 s guard fired at 3028
+ms wall with ~0.5 s CPU under load, exit 3), and eval CPU is centiseconds
+(user+sys round to 0.00 s on all three f10 artifacts) while wall stretches
+with contention (0.01–1 s), so the 60 s wall guard could false-red under
+enough load: commit `677a2be1a` replaces it with `ulimit -t` 60 CPU
+seconds (a spin is killed with SIGXCPU, exit 152, still nonzero) keeping
+a 600 s wall only as a backstop for stalls that burn no CPU. Every
+acceptance/rejection assertion kept. Evidence (round 3, post-revert,
+through direnv with the pinned pluc): the probe evaluates; 27/27
+`reg_D9_perform_calls` tests pass sequentially — 25 in one per-test loop
+(tests 0-2, 4-23, 25, 26), test 24 solo (582 s wall under lane
+contention), cu229 solo (27 s wall, cpu=4.8 s, 2.8 MB artifact "Parsing
+successful."); test 23 passes twice under the 10-CPU burner (11 s, 7 s
+wall); test 24 passes under the burner (3661 s wall, exit 0; two earlier
+attempts hit 1500 s and 3000 s timeouts with no failure output on a host
+at load 44-70 on 10 cores — OCaml stdout is block-buffered to file, so a
+killed run shows no progress). The suite lists 27 cases numbered 0-26
+(the f10 pair is 23/24); one single full-suite run hit `timeout` 1500
+inside cu229 while other lanes' test processes contended the host,
+superseded by these same-binary split runs.
 
 ### DEBT-FLAKE-5 — parity-audit `run_checked` cleanup crashed with killpg EPERM under load (fixed)
 
@@ -1617,3 +1626,19 @@ fails the run, and a group that still has a live member fails the run
 (verified by pgrep/ps enumeration excluding zombies — a leaked `sleep`
 grandchild was shown to fail the run). Evidence: 300/300 `run_checked`
 loop clean; 10/10 full audits under the burner pass.
+
+### DEBT-UPLC-TEXT-LEADING-UNDERSCORE — generated UPLC binders print with a leading underscore (open)
+
+`src/cps/transform_perform.ml` mints generated shared-function binders
+with a double-underscore prefix (`__cabol_perf_fn_*`,
+`__cabol_perf_ret`, ...); `src/uplc/codegen_textual.ml` prints them
+verbatim, so emitted UPLC text contains leading-underscore names. The
+pinned pluc (0.2.0) accepts them (round-3 probe through direnv; staging
+gates r26/r27b/r28), but it is unchecked whether the reference Plutus
+textual grammar and other tools accept a leading underscore: neither the
+Plutus `uplc` executable nor `aiken uplc` is in the dev shell (checked
+round 3 via `command -v` under direnv; only the pinned pluc is present).
+If the reference grammar/tools reject it, fix the naming in its own lane
+with an output survey (a generated-binder prefix that stays unspellable
+in COBOL yet letter-led in text) — do not change naming in a flake lane.
+No behavior change here.
