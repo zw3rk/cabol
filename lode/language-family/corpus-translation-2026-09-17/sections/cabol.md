@@ -1947,15 +1947,33 @@ each element with `bData`, not `iData`
 result is passed to the outer builtin as-is — a call result is
 neither a `LINKAGE` read nor an array element, so no second
 automatic unwrap fires: `EQUALS-BYTES(FUNCTION
-UN-B-DATA(WS-ARR(2)), "AB")` succeeds. Recorded exceptions: a
-`LINKAGE` scalar at the `CONSTR-DATA` tag position is still passed
-raw (faults at run time); the `VALUE-OF-*` index is a syntactic
+UN-B-DATA(WS-ARR(2)), "AB")` succeeds. Recorded exceptions: the
+`VALUE-OF-*` index is a syntactic
 integer literal and cannot take an array element; unknown
 `FUNCTION` names keep the raw operands and fail loudly downstream.
 DO: pass `WS-SIGNATORY(i)` to `EQUALS-BYTES` directly. DON'T:
 pre-unwrap an element by hand — it is redundant (no second unwrap
 fires on a call result), and a kind-mismatched manual unwrap
 faults.
+
+Note (2026-10-25, DEBT-CBL-DATA-ARRAY-REMAINDER, no new CBL number;
+the 2026-10-24 `LINKAGE`-scalar-tag exception above is lifted): a
+`WORKING-STORAGE` `OCCURS`-group subordinate is itself a table
+column — it initializes as a list of N element defaults (N =
+nearest enclosing `OCCURS` count) and its indexed reads/writes walk
+that list like a flat `OCCURS` leaf
+(`src/cps/transform_perf.ml`: `build_var_init_list`). `MOVE` from an
+`OCCURS` element unwraps with the element `PIC`'s primop (`unBData`
+for `PIC X/A`; `src/cps/transform.ml`, through the one shared
+`array_elem_unwrap_primop` decision), and `MOVE` of a scalar into an
+element wraps with the destination `PIC`'s constructor (`bData` for
+`PIC X/A`; `src/cps/transform_utils.ml` `ListUpdate`, whose new
+`array_elem_wrap_primop` sibling delegates to that same decision). A
+`LINKAGE` scalar at the `CONSTR-DATA` tag position now unwraps
+(`WS` scalars stay raw). DO: index `WS` table subordinates
+(`WS-R-NIBBLE (WS-K)`), move across the scalar/element boundary in
+either kind. DON'T: hand-wrap an element being stored — the
+destination arm wraps once already, and a second wrap faults.
 
 ---
 

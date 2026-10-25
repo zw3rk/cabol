@@ -1642,7 +1642,7 @@ flake). Value evidence for the newly fixed arms is probe-level
 at `-O 1` and default). The recorded `LINKAGE`-scalar-at-tag
 exception is unchanged (non-array operand, out of the lane).**
 
-### DEBT-CBL-DATA-ARRAY-REMAINDER: array Data-kind handling outside the builtin seam (open)
+### DEBT-CBL-DATA-ARRAY-REMAINDER: array Data-kind handling outside the builtin seam (closed 2026-10-25)
 
 Four verified gaps in the same theme but different seams — all fail
 closed at runtime (pluc exit 6), all out of the builtin-args lane
@@ -1657,23 +1657,58 @@ initializer programs):
   CU-229 WS-table path (`:692`/`:696` writes, `:857`/`:861` and later
   reads, `:945`/`:960` CONS sites). Fix direction: represent WS
   group subordinates as lists (or route them through the OCCURS-group
-  path); re-pin CU-229.
+  path); re-pin CU-229. FIXED 2026-10-25: `build_var_init_list`
+  binds each subordinate as a list of N element defaults (N =
+  nearest enclosing OCCURS count) — the same `List Data`
+  representation a flat OCCURS leaf gets (fix commit `a519e1ffe`).
 - MOVE from a PIC X array element unwraps with `unIData`
   (`src_unwrap_primop` falls through to `_ -> PUnIData`,
   `src/cps/transform.ml`): `MOVE WS-A(1) TO WS-X` faults
-  `unIData((B ...))`. Fix direction: dispatch on the source PIC like
-  the condition lowering does.
+  `unIData((B ...))`. FIXED 2026-10-25: the fallthrough dispatches
+  on the element PIC through the shared `array_elem_unwrap_primop`
+  decision (`unBData` for PIC X/A; fix commit `a519e1ffe`).
 - MOVE of a bytestring scalar into an array element wraps with
   `iData` (`ListUpdate`, `src/cps/transform_utils.ml`,
   integer-only): `MOVE WS-X TO WS-A(1)` faults "Expected integer
-  constant". Fix direction: wrap by destination PIC (`bData` for
-  X/A).
+  constant". FIXED 2026-10-25: the destination arm wraps with the
+  destination PIC's constructor through the new
+  `array_elem_wrap_primop` sibling (delegates to the single shared
+  element-kind decision); `ListUpdate` takes an optional wrap primop
+  defaulting to `iData` (fix commit `a519e1ffe`).
 - A `LINKAGE` scalar at the `CONSTR-DATA` tag position passes raw
   (`src/cps/transform_expr.ml` `CONSTR-DATA` arm: only array
   operands route through `unwrap_array_arg_by_pic`, `LINKAGE`
   scalars keep the pre-existing raw path): `CONSTR-DATA(LK-TAG,
   ...)` with tag 3 faults "Expected integer constant" before and
-  after the array-lane fix, while the WS scalar works. Same seam as
-  this lane's rule but a non-array operand — the register records
-  it as the stated exception. Fix direction: route the tag through
-  the `LINKAGE` arm of `unwrap_integer_arg_if_linkage` as well.
+  after the array-lane fix, while the WS scalar works. FIXED
+  2026-10-25: the tag routes through `unwrap_integer_arg_if_linkage`
+  (array operands keep the element-PIC rule, `LINKAGE` scalars
+  unwrap, WS scalars stay raw; fix commit `a519e1ffe`).
+
+Value evidence and regressions: `test/reg_CBL_data_array_remainder.ml`
+(commit `4f0f84b8f`) pins all four per gap with pluc-backed
+accept/reject legs and exact unwrap counts; only CU-229 changes
+output repo-wide (its WS-table sites now evaluate; isolated
+write/read/CONS shapes ACCEPT post-fix, faulted at base).
+
+Open remainder (same theme, adjacent seams — all fail closed at
+runtime, none blocks the four shapes above):
+- MOVE from an `OpQualifiedArray` source (`LK-F OF LK-DATUM(1)`) to a
+  scalar binds raw Data: `src_needs_unwrap` (`src/cps/transform.ml`)
+  covers only the flat `OpArrayAccess` form. Extend the G2 arm when a
+  corpus program needs it.
+- MOVE array-element to array-element double-wraps (`iData`/`bData`
+  over Data): `MOVE WS-I(1) TO WS-J(2)` faults "Expected integer
+  constant" (verified 2026-10-25). Needs a Data-passthrough (or
+  unwrap-then-wrap) in the array-destination arm.
+- MOVE array-element to a `USAGE DATA` destination unwraps into a
+  Data-keeping var: `MOVE WS-I(1) TO WS-DATA` faults "Expected data
+  constant" (verified 2026-10-25). Needs the `dest_keeps_data`
+  Data-passthrough the `M2` arm already gives linkage groups.
+- Whole-program CU-229 ACCEPT: a hand-built one-step branch proof
+  never satisfies the `EVALUATE MATCHING` redeemer tag check — the
+  `WHEN OTHER` ("FORESTRY REDEEMER NOT RECOGNISED") error fires at
+  the identical site at base and with the fix (preamble and match
+  lowering untouched), so execution never reaches the table. The
+  table lowerings themselves are proven in isolation; constructing a
+  reaching input needs the redeemer-bind contract settled first.
