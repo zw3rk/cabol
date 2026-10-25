@@ -218,7 +218,10 @@ let test_branch_accept_stays_accept _ =
      Accept unchanged).
      PV11b-r2 destructuring, 2026-10-20: 6078637 / 26007 -> 5170041 /
      23183 (binder cases plus unblocked list cases; verdict Accept
-     unchanged). *)
+     unchanged).
+     O3 bool-case delay elision, 2026-10-25: 5170041 / 23183 ->
+     4786041 / 21183 (force over Bool case with all-delay branches
+     elided: -12 force+delay steps; verdict Accept unchanged). *)
   let src = branch_accept_src (read fixture) in
   let _, (code, stdout, stderr) =
     check_case_raw "branch-accept/short-txinfo" src short_arg
@@ -227,9 +230,9 @@ let test_branch_accept_stays_accept _ =
     (classify "branch-accept/short-txinfo" (code, stdout, stderr));
   let cpu, mem = parse_costs "branch-accept/short-txinfo" stdout in
   assert_equal ~msg:"branch-accept/short-txinfo cpu" ~printer:string_of_int
-    5170041 cpu;
+    4786041 cpu;
   assert_equal ~msg:"branch-accept/short-txinfo mem" ~printer:string_of_int
-    23183 mem
+    20783 mem
 
 let test_empty_signers_reject_check _ =
   let src = read fixture in

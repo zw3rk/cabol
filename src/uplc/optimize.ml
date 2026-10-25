@@ -4,7 +4,8 @@ open Uplc_ast
 
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
-    fbprelude, factor, pv11case, pv11drop, pv11pair, pv11list. Unset (or empty)
+    fbprelude, factor, pv11case, pv11drop, pv11pair, pv11list, lazycase.
+    Unset (or empty)
     disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one
     pass. Read from the environment on every query (never cached), like
@@ -1272,9 +1273,15 @@ let rec map_with_env env try_node term =
                the type. The body is traversed directly — going
                through the [Lambda] case below would drop the
                just-bound name. Wrappers around the lambda are
-               preserved on rebuild. *)
+               preserved on rebuild. The environment is inferred from
+               the REWRITTEN argument [x'] (the term actually emitted
+               below): rewriting can expose type information the
+               original lacks — e.g. lazycase turns [force (case ...)]
+               (opaque to [typeof_env]) into a known-Bool case — and
+               typing [x] would leave a body site for a second
+               application, breaking idempotence. *)
             let env_body =
-              match typeof_env env x with
+              match typeof_env env x' with
               | Some t -> (pn, t) :: remove_name pn env
               | None -> remove_name pn env
             in
@@ -1392,6 +1399,71 @@ let try_ifthenelse_to_case env node =
     inner one cannot break an outer one's conditions), then try this
     node. *)
 let ifthenelse_to_case term = map_with_env [] try_ifthenelse_to_case term
+
+(** O3-only Bool-case delay elision (lazycase): [(force (case C (delay
+    A) (delay B)))] becomes [(case C A B)], and the one-branch form
+    [(force (case C (delay A)))] becomes [(case C A)] — but ONLY when
+    [C] is statically known to evaluate to a Bool
+    ([is_known_bool_condition], the PV11b static types) and EVERY
+    branch is a [Delay].
+
+    SOUNDNESS (probed against pluc 0.2.0): a Bool [case] passes no
+    arguments to the selected branch and evaluates only that branch —
+    [(case (con bool True) (error) (con integer 1))] gives 1 while
+    [(case (con bool True) (con integer 0) (error))] fails with the
+    error term, and [(force (case (con bool True) (delay (error))
+    (delay (con integer 1))))] gives 1. The branch count is unchanged,
+    so the selected branch is the same before and after ([False]
+    takes branch 0 with one or two branches, [True] takes branch 1
+    with two); forcing the selected delay evaluates exactly the same
+    term as taking the bare branch, and the unselected branches stay
+    unevaluated on both sides.
+
+    REFUSED (unsound or unknown): every scrutinee that is not a known
+    Bool — notably values whose branches receive fields (pair, list
+    cons, Constr/SOP, Data): a delayed branch applied to fields fails
+    where the bare term would not. Also refused: an unknown-type
+    scrutinee, a branch that is not a [Delay], a branch count other
+    than one or two, and a [Force] not directly over the [Case].
+
+    Each elided site saves 12 bits in the flat encoding (one force
+    and two delay nodes) and one force plus one delay CEK step (32,000
+    CPU, 200 memory) every time it runs.
+
+    Source locations: the outer [Force]'s location (or, when the force
+    itself carries none, the one between the force and the case) stays
+    on the rebuilt [Case], and each removed [Delay]'s outer location
+    stays on its unwrapped branch, so [uplc.map] stays consistent. *)
+let try_bool_case_delay_elision env node =
+  let outer_loc, bare = strip_outer_loc node in
+  match bare with
+  | Force t -> (
+      let case_loc, case_bare = strip_outer_loc t in
+      match case_bare with
+      | Case (c, branches)
+        when
+          (List.length branches = 1 || List.length branches = 2)
+          && is_known_bool_condition env c -> (
+          let unwrap_branch branch =
+            match strip_outer_loc branch with
+            | loc, Delay inner -> Some (with_outer_loc loc inner)
+            | _ -> None
+          in
+          let unwrapped = List.map unwrap_branch branches in
+          if List.for_all Option.is_some unwrapped then
+            let branches' = List.map Option.get unwrapped in
+            let loc =
+              match outer_loc with Some _ -> outer_loc | None -> case_loc
+            in
+            Some (with_outer_loc loc (Case (c, branches')))
+          else None)
+      | _ -> None)
+  | _ -> None
+
+(** Bottom-up with the beta-redex environment (see [map_with_env]):
+    children first, then try this node. *)
+let bool_case_delay_elision term =
+  map_with_env [] try_bool_case_delay_elision term
 
 (** Head of a tailList application: exactly [(force (builtin
     tailList))] (the generated shape), looking through [TLocated]
@@ -4940,8 +5012,14 @@ let optimize_o3_term ~factor term =
     |> timed ~round:0 "zshare" (gate "zshare" share_z_combinator) (* Share Z combinator before other passes *)
     |> fixpoint 1               (* Run standard passes to fixpoint *)
     (* PV11: single-shot case/dropList shaping after the fixpoint and
-       before CSE + share_forced_builtins (builtins still inline). *)
+       before CSE + share_forced_builtins (builtins still inline).
+       lazycase runs immediately after pv11case: it consumes the
+       force-over-case-with-delays shape verbatim, before pv11pair and
+       pv11list convert the pair/list-derived sites (whose branches are
+       no longer bare delays). Neither pass requires delay branches,
+       so both still fire on the elided shapes. *)
     |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
+    |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
     |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
     |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)

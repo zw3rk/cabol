@@ -86,10 +86,13 @@ All five compilers target Plutus V3 at protocol version 11: the emitted
 UPLC 1.1.0 program uses the `case` term and the `dropList` builtin, so it
 needs a PV11 evaluator (the fixed `pluc` accepts both). At O3 only (the
 default for every language), after the optimizer fixpoint and before CSE
-and builtin sharing, four rewrites run. An `ifThenElse` whose condition is
+and builtin sharing, five rewrites run. An `ifThenElse` whose condition is
 known to evaluate to a Bool (constant, Bool-returning builtin, or variable
 bound by a beta redex to a known-Bool expression) and whose branches are
 total values becomes a `case` (False branch first, outer `force` kept);
+immediately after, a `force` directly over a `case` on a known-`Bool`
+condition whose every branch is a `delay` drops the `force` and the
+`delay`s (one or two branches; off with `CABOL_DEBUG_UPLC_DISABLE=lazycase`);
 3 or more directly nested `tailList` applications become one `dropList`
 plus the failure-preserving final `tailList`; a beta redex binding a
 variable of known `Pair` type whose body projects that variable at least
