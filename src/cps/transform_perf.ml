@@ -98,11 +98,22 @@ let scalar_default (desc : Cabol_common.Ast.data_description) =
               Transform_utils.mk_value (Cps_ast.VInt 0)
           | _ -> empty_bs ()))
 
-let default_value_of_desc (desc : Cabol_common.Ast.data_description) =
+let default_value_of_desc ?(inherited_occurs : int option = None)
+    (desc : Cabol_common.Ast.data_description) =
   let scalar = scalar_default desc in
   match desc.occurs with
   | Some (n, _idx) when n > 0 -> build_data_list_init n scalar
-  | _ -> scalar
+  | _ -> (
+      (* DEBT-CBL-DATA-ARRAY-REMAINDER G1: a subordinate of an OCCURS
+         group is itself a table column — read and written through the
+         flat indexed path ([OpArrayAccess] over the subordinate name),
+         which walks a [List Data]. Bind it as a list of N element
+         defaults, exactly like a flat OCCURS leaf, where N is the
+         nearest enclosing OCCURS count. The entry's own OCCURS still
+         wins (nested OCCURS keeps its own count). *)
+      match inherited_occurs with
+      | Some n when n > 0 -> build_data_list_init n scalar
+      | _ -> scalar)
 
 (** Construct an internal qualified name for a WS subordinate
     [<record>_q_<field>]. The literal [_q_] separator survives the
@@ -121,18 +132,24 @@ let qualified_field_name record field = record ^ "_q_" ^ field
     WS-DST.ALPHA) without one shadowing the other — [OpQualified]
     references resolve to the qualified name, while bare references
     pick up whichever was last bound (shadowing semantics, used by
-    contracts where a name is unique). *)
+    contracts where a name is unique).
+
+    A subordinate of an OCCURS group is bound as a list of N element
+    defaults — the same [List Data] representation a flat OCCURS leaf
+    gets — where N is the nearest enclosing OCCURS count
+    (DEBT-CBL-DATA-ARRAY-REMAINDER G1). Indexed reads and writes over
+    the subordinate name then walk a list, as they already assume. *)
 let build_var_init_list entries =
-  let rec collect ?qualifier acc entries =
+  let rec collect ?qualifier ?(occurs_n : int option = None) acc entries =
     List.fold_left
       (fun acc entry ->
         match entry.Cabol_common.Ast.node with
         | Cabol_common.Ast.DataDescription desc ->
-            let acc = (desc.name, default_value_of_desc desc) :: acc in
+            let init = default_value_of_desc ~inherited_occurs:occurs_n desc in
+            let acc = (desc.name, init) :: acc in
             let acc =
               match qualifier with
-              | Some q -> (qualified_field_name q desc.name,
-                           default_value_of_desc desc) :: acc
+              | Some q -> (qualified_field_name q desc.name, init) :: acc
               | None -> acc
             in
             (* Use this entry's own name as the qualifier for its
@@ -144,7 +161,16 @@ let build_var_init_list entries =
               | Some q -> q
               | None -> desc.name
             in
-            collect ~qualifier:sub_qualifier acc desc.subordinates
+            (* A subordinate inherits the nearest enclosing OCCURS
+               count (G1): the entry's own OCCURS wins, otherwise the
+               count already in force stays in force. *)
+            let sub_occurs =
+              match desc.Cabol_common.Ast.occurs with
+              | Some (n, _idx) when n > 0 -> Some n
+              | _ -> occurs_n
+            in
+            collect ~qualifier:sub_qualifier ~occurs_n:sub_occurs acc
+              desc.subordinates
         | Cabol_common.Ast.ConditionName _ -> acc)
       acc entries
   in

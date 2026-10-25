@@ -249,6 +249,23 @@ let array_elem_unwrap_primop ctx op =
       Some PUnBData
   | Some _ -> Some PUnIData
 
+(** Wrap-side sibling of [array_elem_unwrap_primop] (DEBT-CBL-DATA-
+    ARRAY-REMAINDER G3). Returns [Some primop] exactly when [op] reads
+    an OCCURS element, where [primop] is the [PIData]/[PBData]
+    constructor that stores a native scalar into an element of the
+    array's declared PIC ([PBData] for PIC X/A, [PIData] otherwise,
+    including a missing PIC). Delegates the element-kind decision to
+    [array_elem_unwrap_primop] itself — there is exactly one PIC
+    rule — mapping the unwrap primop to its dual wrap constructor,
+    the same bytes→B / else→I convention as
+    [Transform_perf.wrap_as_data]. [None] for anything that is not an
+    array element. *)
+let array_elem_wrap_primop ctx op =
+  match array_elem_unwrap_primop ctx op with
+  | Some PUnBData -> Some PBData
+  | Some _ -> Some PIData
+  | None -> None
+
 (** M2: full description lookup, working-storage first (MOVE
     destinations usually live there). *)
 let find_data_desc ctx name =
@@ -1770,8 +1787,16 @@ and transform_operand ctx = function
                  TLet (fields_data, lift_data_arg fields_op,
                    TLetCont (k_constr, [r], TVar r,
                      TLetCont (k_unlist, [fields],
+                       (* The tag shares the integer-position
+                          helper (DEBT-CBL-DATA-ARRAY-REMAINDER G4):
+                          array tags unwrap with the element PIC's
+                          primop (the same [unwrap_array_arg_by_pic]
+                          rule as before), and a LINKAGE scalar tag —
+                          raw Data [I n] from the script context —
+                          unwraps with [PUnIData]. WS scalars and
+                          literals stay raw (native). *)
                        TPrimApp (PConstrData,
-                         [unwrap_array_arg_by_pic tag_op
+                         [unwrap_integer_arg_if_linkage tag_op
                             (transform_operand ctx tag_op);
                           TVar fields],
                          k_constr),

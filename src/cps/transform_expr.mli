@@ -42,6 +42,21 @@ val redefines_splice_write :
 val find_pic :
   Transform_context.context ->
   string -> Cabol_common.Ast.picture_string option
+
+(** Shared array-element unwrap decision (DEBT-CBL-DATA-ARRAY-
+    BUILTIN-ARGS R3): [Some primop] exactly when [op] is an OCCURS
+    element read, [None] otherwise. *)
+val array_elem_unwrap_primop :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cps_ast.primop option
+
+(** Wrap-side sibling of the item above (DEBT-CBL-DATA-ARRAY-
+    REMAINDER G3): [Some primop] exactly when [op] is an OCCURS
+    element, the [PIData]/[PBData] constructor for the array's
+    declared PIC. *)
+val array_elem_wrap_primop :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cps_ast.primop option
 val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option

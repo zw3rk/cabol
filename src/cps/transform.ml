@@ -2056,6 +2056,16 @@ and transform_stmt_body ctx stmt =
             (match Transform_expr.find_pic ctx field with
              | Some pic when pic_is_alphanumeric pic -> PUnBData
              | _ -> PUnIData)
+        (* DEBT-CBL-DATA-ARRAY-REMAINDER G2: an OCCURS element is raw
+           Data ([List Data] at either origin), so unwrap with the
+           element PIC's primop — the same shared decision the typed
+           builtins use — instead of the integer fallthrough. A PIC
+           X/A element unwraps with [PUnBData]; a missing PIC keeps
+           the integer fallback. *)
+        | (OpArrayAccess _ | OpQualifiedArray _) as arr_op -> (
+            match Transform_expr.array_elem_unwrap_primop ctx arr_op with
+            | Some p -> p
+            | None -> PUnIData)
         | _ -> PUnIData
       in
       let bind_scalar id value =
@@ -2141,17 +2151,29 @@ and transform_stmt_body ctx stmt =
        | OpIdentifier id ->
            bind_src id
        | OpArrayAccess (arr, indices) ->
+           (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
+              the destination array's kind — a bytestring scalar moved
+              into a PIC X/A array wraps with [bData], not [iData]
+              (the [ListUpdate] default, kept for integer arrays). The
+              wrap primop is the wrap-side sibling of the shared
+              element decision, so reads and writes cannot drift
+              apart. *)
+           let wrap_data =
+             match Transform_expr.array_elem_wrap_primop ctx dest with
+             | Some p -> p
+             | None -> PIData
+           in
            (match indices with
             | [idx] ->
                 let arr_term = Transform_expr.transform_identifier ctx arr in
                 let idx_term = Transform_expr.transform_operand ctx idx in
                 (match idx with
                  | OpInteger n ->
-                     ListUpdate.update_at_index arr_term n src_term arr
-                       (mk_value VUnit)
+                     ListUpdate.update_at_index ~wrap_data arr_term n
+                       src_term arr (mk_value VUnit)
                  | _ ->
-                     ListUpdate.update_at_dynamic_index arr_term idx_term src_term arr
-                       (mk_value VUnit))
+                     ListUpdate.update_at_dynamic_index ~wrap_data arr_term
+                       idx_term src_term arr (mk_value VUnit))
             | _ ->
                 Error.raise (UnsupportedPattern "Multi-dimensional array assignment not yet implemented"))
        | OpQualified (field, record) ->
