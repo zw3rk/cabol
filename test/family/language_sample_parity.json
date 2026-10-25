@@ -281,7 +281,7 @@
       },
       "stderr": {
        "mode": "exact",
-       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22872\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22871\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22870\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22869\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22868\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22867\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_22810\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 141 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 234 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_t_23125\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_23124\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22872\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22871\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22870\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22869\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22868\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_22867\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_22810\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 49 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 54 (consider optimizing)\n"
+       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22872\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22871\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22870\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22869\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22868\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_22867\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_22810\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 141 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 234 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_t_23125\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_23124\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_22810\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 49 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 54 (consider optimizing)\n"
       },
       "expected_files": [
        "{artifact}"
@@ -289,8 +289,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 35024,
-      "sha256": "661dfb8f822cf6e04e54d33d907a28eeaa2837ac00cb6e7527be41b19fcccd58"
+      "length": 34220,
+      "sha256": "02893eb04b3709327f3a26fa4d7df5f6fa0ca26c9a3402c8772a5c95d3e17c9f"
      },
      "version_command": {
       "argv": [

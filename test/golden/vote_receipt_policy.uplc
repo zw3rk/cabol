@@ -4,16 +4,13 @@
       [(lam Z_9528
          (lam ctx_0
            (case
-             [(builtin equalsInteger)
-               [(force (builtin chooseData))
-                 ctx_0
-                 (lam choose_data_case_9365 (con integer 0))
-                 (lam choose_data_case_9364 (con integer 1))
-                 (lam choose_data_case_9363 (con integer 2))
-                 (lam choose_data_case_9362 (con integer 3))
-                 (lam choose_data_case_9361 (con integer 4))
-                 (lam choose_data_case_9360 (con integer 5))]
-               (con integer 0)]
+             [(force (builtin chooseData))
+               ctx_0
+               (con bool True)
+               (con bool False)
+               (con bool False)
+               (con bool False)
+               (con bool False)]
              (error)
              [(lam v3_ctx_pair_9368
                 (case
@@ -50,23 +47,14 @@
                                                                    (lam pv11_list_t_9577
                                                                     (error)))
                                                                  (case
-                                                                   [(builtin equalsInteger)
-                                                                    [(force
+                                                                   [(force
                                                                     (builtin chooseData))
                                                                     VRP_TRANSACTION_9374
-                                                                    (lam choose_data_case_9387
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_9386
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_9385
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_9384
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_9383
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_9382
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                    (error)
                                                                    [(lam v3_txinfo_pair_9390
                                                                     (case
@@ -164,23 +152,14 @@
                                                                     pv11_list_t_9545]
                                                                     (error)
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
                                                                     SCRIPT_INFO_9380
-                                                                    (lam choose_data_case_9432
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_9431
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_9430
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_9429
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_9428
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_9427
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_mint_pair_9435
                                                                     (case
@@ -205,23 +184,14 @@
                                                                     (lam pv11_list_t_9541
                                                                     (error)))
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
                                                                     v3_mint_currency_data_9441
-                                                                    (lam choose_data_case_9448
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_9447
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_9446
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_9445
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_9444
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_9443
-                                                                    (con integer 5))]
-                                                                    (con integer 4)]
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool True)]
                                                                     (error)
                                                                     [(lam v3_mint_currency_bytes_9451
                                                                     (case

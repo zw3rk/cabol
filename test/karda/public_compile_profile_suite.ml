@@ -932,9 +932,14 @@ let test_source_mutation_changes_public_artifact _ =
          41b9b7d399f778de58d629be1b9d07ba ->
          f99c2c114e2d10c100445c8c7e142cb5 (force over Bool case with
          all-delay branches elided; fee drops; verdicts unchanged per
+         measure+guard equality).
+         O3 choosedata kind-test, 2026-10-25: baseline
+         f99c2c114e2d10c100445c8c7e142cb5 ->
+         e57a807736ffd71fdff32bc4c361f919 (kind tests become real
+         6-argument chooseData; fee drops; verdicts unchanged per
          measure+guard equality). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "f99c2c114e2d10c100445c8c7e142cb5"
+        ~printer:(fun s -> s) "e57a807736ffd71fdff32bc4c361f919"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -951,9 +956,13 @@ let test_source_mutation_changes_public_artifact _ =
          O3 bool-case delay elision, 2026-10-25: mutant
          56e6490a8cfe4dcf9ef6afb1a7764d2d ->
          de7dc3cdbe2d34d3e911f701fe461fb8 (same rewrite on the
+         mutated source).
+         O3 choosedata kind-test, 2026-10-25: mutant
+         de7dc3cdbe2d34d3e911f701fe461fb8 ->
+         3e91bbf2761ec5445155c714605e6530 (same rewrite on the
          mutated source). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "de7dc3cdbe2d34d3e911f701fe461fb8"
+        ~printer:(fun s -> s) "3e91bbf2761ec5445155c714605e6530"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =

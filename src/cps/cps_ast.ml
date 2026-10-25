@@ -54,7 +54,9 @@ type primop =
   (* Data dispatch / sequencing / list primitives (H5 exposure). *)
   | PChooseData      (* in-tree: Data + 6 branch thunks (constr, map, list,
                         int, bytestring, string); the on-chain Plutus
-                        chooseData is the scrutinee + 5 branches. *)
+                        chooseData is the scrutinee + 5 branches and
+                        returns the selected branch value (the O3
+                        choosedata pass rewrites to that form). *)
   | PChooseUnit      (* Unit -> a -> a *)
   | PMkNilPairData   (* Unit -> List (Pair Data Data) *)
   (* List operations *)

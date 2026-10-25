@@ -1,16 +1,13 @@
 (program 1.1.0
 (lam ctx_0
   (case
-    [(builtin equalsInteger)
-      [(force (builtin chooseData))
-        ctx_0
-        (lam choose_data_case_6026 (con integer 0))
-        (lam choose_data_case_6025 (con integer 1))
-        (lam choose_data_case_6024 (con integer 2))
-        (lam choose_data_case_6023 (con integer 3))
-        (lam choose_data_case_6022 (con integer 4))
-        (lam choose_data_case_6021 (con integer 5))]
-      (con integer 0)]
+    [(force (builtin chooseData))
+      ctx_0
+      (con bool True)
+      (con bool False)
+      (con bool False)
+      (con bool False)
+      (con bool False)]
     (error)
     [(lam v3_ctx_pair_6029
        (case
@@ -45,23 +42,14 @@
                                                           (lam pv11_list_t_6200
                                                             (error)))
                                                         (case
-                                                          [(builtin equalsInteger)
-                                                            [(force
-                                                               (builtin chooseData))
-                                                              v3txInfo_6035
-                                                              (lam choose_data_case_6048
-                                                                (con integer 0))
-                                                              (lam choose_data_case_6047
-                                                                (con integer 1))
-                                                              (lam choose_data_case_6046
-                                                                (con integer 2))
-                                                              (lam choose_data_case_6045
-                                                                (con integer 3))
-                                                              (lam choose_data_case_6044
-                                                                (con integer 4))
-                                                              (lam choose_data_case_6043
-                                                                (con integer 5))]
-                                                            (con integer 0)]
+                                                          [(force
+                                                             (builtin chooseData))
+                                                            v3txInfo_6035
+                                                            (con bool True)
+                                                            (con bool False)
+                                                            (con bool False)
+                                                            (con bool False)
+                                                            (con bool False)]
                                                           (error)
                                                           [(lam v3_txinfo_pair_6051
                                                              (case
@@ -159,23 +147,14 @@
                                                                     pv11_list_t_6168]
                                                                     (error)
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
                                                                     SCRIPT_INFO_6041
-                                                                    (lam choose_data_case_6093
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_6092
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_6091
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_6090
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_6089
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_6088
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_si_pair_6096
                                                                     (case
@@ -206,23 +185,14 @@
                                                                     (lam pv11_list_t_6162
                                                                     (error)))
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
                                                                     v3_maybeDatum_6105
-                                                                    (lam choose_data_case_6112
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_6111
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_6110
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_6109
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_6108
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_6107
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_md_pair_6115
                                                                     (case

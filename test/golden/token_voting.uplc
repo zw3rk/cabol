@@ -1,49 +1,52 @@
 (program 1.1.0
-[(lam f_ifThenElse_30830
-   [(lam f_headList_30831
-      [(lam f_tailList_30832
-         [(lam f_dropList_30833
-            [(lam f_chooseData_30834
-               [(lam f_sndPair_30835
-                  [(lam factor_30838
-                     [(lam factor_30836
-                        (lam ctx_0
-                          (case
-                            [(builtin equalsInteger)
-                              [f_chooseData_30834
-                                ctx_0
-                                (lam choose_data_case_30380 (con integer 0))
-                                (lam choose_data_case_30379 (con integer 1))
-                                (lam choose_data_case_30378 (con integer 2))
-                                (lam choose_data_case_30377 (con integer 3))
-                                (lam choose_data_case_30376 (con integer 4))
-                                (lam choose_data_case_30375 (con integer 5))]
-                              (con integer 0)]
-                            (error)
-                            [(lam v3_ctx_pair_30383
-                               (case
-                                 v3_ctx_pair_30383
-                                 (lam pv11_pair_a_30754
-                                   (lam pv11_pair_b_30755
-                                     (case
-                                       [(builtin equalsInteger)
-                                         pv11_pair_a_30754
-                                         (con integer 0)]
-                                       (error)
-                                       [(lam v3_ctx_fields_30386
-                                          (case
-                                            v3_ctx_fields_30386
-                                            (lam pv11_list_h_30828
-                                              (lam pv11_list_t_30829
-                                                [(lam v3_shape_tail_483_30388
-                                                   [(lam VOTE_TRANSACTION_30389
-                                                      (case
-                                                        v3_shape_tail_483_30388
-                                                        (lam pv11_list_h_30826
-                                                          (lam pv11_list_t_30827
-                                                            [(lam v3_shape_tail_485_30391
-                                                               [(lam VOTE_REDEEMER_30392
-                                                                  (case
+[(lam f_headList_30830
+   [(lam f_tailList_30831
+      [(lam f_dropList_30832
+         [(lam f_chooseData_30833
+            [(lam f_sndPair_30834
+               [(lam factor_30852
+                  [(lam factor_30850
+                     [(lam factor_30848
+                        [(lam factor_30846
+                           [(lam factor_30844
+                              [(lam factor_30842
+                                 [(lam factor_30840
+                                    [(lam factor_30838
+                                       [(lam factor_30835
+                                          (lam ctx_0
+                                            (case
+                                              [f_chooseData_30833
+                                                ctx_0
+                                                (con bool True)
+                                                (con bool False)
+                                                (con bool False)
+                                                (con bool False)
+                                                (con bool False)]
+                                              (error)
+                                              [(lam v3_ctx_pair_30383
+                                                 (case
+                                                   v3_ctx_pair_30383
+                                                   (lam pv11_pair_a_30754
+                                                     (lam pv11_pair_b_30755
+                                                       (case
+                                                         [(builtin equalsInteger)
+                                                           pv11_pair_a_30754
+                                                           (con integer 0)]
+                                                         (error)
+                                                         [(lam v3_ctx_fields_30386
+                                                            (case
+                                                              v3_ctx_fields_30386
+                                                              (lam pv11_list_h_30828
+                                                                (lam pv11_list_t_30829
+                                                                  [(lam v3_shape_tail_483_30388
+                                                                    [(lam VOTE_TRANSACTION_30389
+                                                                    (case
+                                                                    v3_shape_tail_483_30388
+                                                                    (lam pv11_list_h_30826
+                                                                    (lam pv11_list_t_30827
+                                                                    [(lam v3_shape_tail_485_30391
+                                                                    [(lam VOTE_REDEEMER_30392
+                                                                    (case
                                                                     v3_shape_tail_485_30391
                                                                     (lam pv11_list_h_30824
                                                                     (lam pv11_list_t_30825
@@ -55,22 +58,13 @@
                                                                     (lam pv11_list_t_30823
                                                                     (error)))
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [f_chooseData_30834
+                                                                    [f_chooseData_30833
                                                                     VOTE_TRANSACTION_30389
-                                                                    (lam choose_data_case_30402
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_30401
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_30400
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_30399
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_30398
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_30397
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_txinfo_pair_30405
                                                                     (case
@@ -168,22 +162,13 @@
                                                                     pv11_list_t_30791]
                                                                     (error)
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [f_chooseData_30834
+                                                                    [f_chooseData_30833
                                                                     SCRIPT_INFO_30395
-                                                                    (lam choose_data_case_30447
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_30446
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_30445
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_30444
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_30443
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_30442
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_si_pair_30450
                                                                     (case
@@ -214,22 +199,13 @@
                                                                     (lam pv11_list_t_30785
                                                                     (error)))
                                                                     (case
-                                                                    [(builtin equalsInteger)
-                                                                    [f_chooseData_30834
+                                                                    [f_chooseData_30833
                                                                     v3_maybeDatum_30459
-                                                                    (lam choose_data_case_30466
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_30465
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_30464
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_30463
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_30462
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_30461
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_md_pair_30469
                                                                     (case
@@ -254,43 +230,39 @@
                                                                     (lam pv11_list_t_30781
                                                                     (error)))
                                                                     (case
-                                                                    [factor_30838
+                                                                    [factor_30840
                                                                     VOTE_REDEEMER_30392
                                                                     (con integer 0)]
                                                                     (case
-                                                                    [factor_30838
+                                                                    [factor_30840
                                                                     VOTE_REDEEMER_30392
                                                                     (con integer 1)]
                                                                     (case
-                                                                    [factor_30838
+                                                                    [factor_30840
                                                                     VOTE_REDEEMER_30392
                                                                     (con integer 2)]
                                                                     (error)
                                                                     (force
-                                                                    [factor_30836
-                                                                    PROPOSAL_DATUM_30475
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    [factor_30838
+                                                                    PROPOSAL_DATUM_30475]
+                                                                    (delay
+                                                                    (error))
                                                                     (delay
                                                                     [(lam link_fields_cached_proposal_datum_7_30479
                                                                     [(lam time_lb_fields_30492
                                                                     [(lam time_range_start_30497
                                                                     [(lam time_lb_cl_data_30499
-                                                                    (force
-                                                                    [f_ifThenElse_30830
-                                                                    [f_chooseData_30834
+                                                                    (case
+                                                                    [f_chooseData_30833
                                                                     time_lb_cl_data_30499
-                                                                    (lam choose_data_case_30505
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_30504
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_30503
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_30502
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_30501
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_30500
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_lb_cl_pair_30507
                                                                     (case
                                                                     time_lb_cl_pair_30507
@@ -312,188 +284,63 @@
                                                                     (con integer 0)]
                                                                     (error)
                                                                     (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_tailList_30832
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]
+                                                                    [factor_30852
+                                                                    link_fields_cached_proposal_datum_7_30479
                                                                     [(builtin addInteger)
                                                                     time_range_start_30497
                                                                     (con integer 1)]]
                                                                     (error)
+                                                                    [factor_30835
+                                                                    VOTE_REDEEMER_30392
+                                                                    link_fields_cached_proposal_datum_7_30479]))
                                                                     (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin addInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 2)
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 3)
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 3)
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 2)
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_sndPair_30835
-                                                                    [(builtin unConstrData)
-                                                                    VOTE_REDEEMER_30392]]]]]
-                                                                    (con integer 2)]
-                                                                    (error)
-                                                                    (con unit ()))
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_sndPair_30835
-                                                                    [(builtin unConstrData)
-                                                                    VOTE_REDEEMER_30392]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))
-                                                                    (error))))
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_tailList_30832
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]
+                                                                    [factor_30852
+                                                                    link_fields_cached_proposal_datum_7_30479
                                                                     time_range_start_30497]
                                                                     (error)
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin addInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 2)
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 3)
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 3)
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 2)
-                                                                    link_fields_cached_proposal_datum_7_30479]]]]]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_sndPair_30835
-                                                                    [(builtin unConstrData)
-                                                                    VOTE_REDEEMER_30392]]]]]
-                                                                    (con integer 2)]
-                                                                    (error)
-                                                                    (con unit ()))
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_sndPair_30835
-                                                                    [(builtin unConstrData)
-                                                                    VOTE_REDEEMER_30392]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))
-                                                                    (error)))))
+                                                                    [factor_30835
+                                                                    VOTE_REDEEMER_30392
+                                                                    link_fields_cached_proposal_datum_7_30479])))
                                                                     pv11_pair_a_30744])))))
                                                                     [(builtin unConstrData)
-                                                                    time_lb_cl_data_30499]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
+                                                                    time_lb_cl_data_30499]]))
+                                                                    [f_headList_30830
+                                                                    [f_tailList_30831
                                                                     time_lb_fields_30492]]])
                                                                     [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_sndPair_30835
+                                                                    [f_headList_30830
+                                                                    [f_sndPair_30834
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_30831
+                                                                    [f_headList_30830
                                                                     time_lb_fields_30492]]]]]])
-                                                                    [f_sndPair_30835
+                                                                    [f_sndPair_30834
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_30831
-                                                                    [f_sndPair_30835
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_30408]]]]]]]]])
-                                                                    [f_sndPair_30835
+                                                                    [f_headList_30830
+                                                                    [factor_30842
+                                                                    v3_txinfo_fields_30408]]]]])
+                                                                    [f_sndPair_30834
                                                                     [(builtin unConstrData)
                                                                     PROPOSAL_DATUM_30475]]])]))
                                                                     (force
-                                                                    [factor_30836
-                                                                    PROPOSAL_DATUM_30475
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    [factor_30838
+                                                                    PROPOSAL_DATUM_30475]
+                                                                    (delay
+                                                                    (error))
                                                                     (delay
                                                                     [(lam time_ub_fields_30626
                                                                     [(lam time_range_end_30631
                                                                     [(lam time_ub_cl_data_30633
-                                                                    (force
-                                                                    [f_ifThenElse_30830
-                                                                    [f_chooseData_30834
+                                                                    (case
+                                                                    [f_chooseData_30833
                                                                     time_ub_cl_data_30633
-                                                                    (lam choose_data_case_30639
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_30638
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_30637
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_30636
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_30635
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_30634
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_ub_cl_pair_30641
                                                                     (case
                                                                     time_ub_cl_pair_30641
@@ -519,57 +366,41 @@
                                                                     [(builtin subtractInteger)
                                                                     time_range_end_30631
                                                                     (con integer 1)]
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_tailList_30832
-                                                                    [f_sndPair_30835
-                                                                    [(builtin unConstrData)
-                                                                    PROPOSAL_DATUM_30475]]]]]]]
+                                                                    [factor_30844
+                                                                    PROPOSAL_DATUM_30475]]
                                                                     (error)
                                                                     (con unit ())))
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     time_range_end_30631
-                                                                    [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_tailList_30832
-                                                                    [f_sndPair_30835
-                                                                    [(builtin unConstrData)
-                                                                    PROPOSAL_DATUM_30475]]]]]]]
+                                                                    [factor_30844
+                                                                    PROPOSAL_DATUM_30475]]
                                                                     (error)
                                                                     (con unit ()))))
                                                                     pv11_pair_a_30746])))))
                                                                     [(builtin unConstrData)
-                                                                    time_ub_cl_data_30633]])
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
+                                                                    time_ub_cl_data_30633]]))
+                                                                    [f_headList_30830
+                                                                    [f_tailList_30831
                                                                     time_ub_fields_30626]]])
                                                                     [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_sndPair_30835
+                                                                    [f_headList_30830
+                                                                    [f_sndPair_30834
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_30831
+                                                                    [f_headList_30830
                                                                     time_ub_fields_30626]]]]]])
-                                                                    [f_sndPair_30835
+                                                                    [f_sndPair_30834
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_sndPair_30835
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
-                                                                    (con integer 6)
-                                                                    v3_txinfo_fields_30408]]]]]]]]]])]))
+                                                                    [f_headList_30830
+                                                                    [f_tailList_30831
+                                                                    [factor_30842
+                                                                    v3_txinfo_fields_30408]]]]]])]))
                                                                     [(lam link_fields_cached_proposal_datum_207_30663
                                                                     [(lam sig_expected_216_30665
                                                                     [(lam sig_list_30675
                                                                     (force
-                                                                    [f_ifThenElse_30830
+                                                                    [(force
+                                                                    (builtin ifThenElse))
                                                                     (case
                                                                     sig_list_30675
                                                                     (lam pv11_list_h_30778
@@ -691,13 +522,14 @@
                                                                     (con bool False))
                                                                     (delay
                                                                     (force
-                                                                    [f_ifThenElse_30830
+                                                                    [(force
+                                                                    (builtin ifThenElse))
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
+                                                                    [f_headList_30830
+                                                                    [f_tailList_30831
+                                                                    [f_dropList_30832
                                                                     (con integer 4)
                                                                     link_fields_cached_proposal_datum_207_30663]]]]
                                                                     (con integer 0)]
@@ -709,9 +541,9 @@
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
+                                                                    [f_headList_30830
+                                                                    [f_tailList_30831
+                                                                    [f_dropList_30832
                                                                     (con integer 2)
                                                                     link_fields_cached_proposal_datum_207_30663]]]]
                                                                     (con integer 0)]
@@ -719,9 +551,9 @@
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
+                                                                    [f_headList_30830
+                                                                    [f_tailList_30831
+                                                                    [f_dropList_30832
                                                                     (con integer 3)
                                                                     link_fields_cached_proposal_datum_207_30663]]]]
                                                                     (con integer 0)]
@@ -730,14 +562,14 @@
                                                                     (delay
                                                                     (error))]))
                                                                     [(builtin unListData)
-                                                                    [f_headList_30831
-                                                                    [f_tailList_30832
-                                                                    [f_dropList_30833
+                                                                    [f_headList_30830
+                                                                    [f_tailList_30831
+                                                                    [f_dropList_30832
                                                                     (con integer 7)
                                                                     v3_txinfo_fields_30408]]]]])
-                                                                    [f_headList_30831
+                                                                    [f_headList_30830
                                                                     link_fields_cached_proposal_datum_207_30663]])
-                                                                    [f_sndPair_30835
+                                                                    [f_sndPair_30834
                                                                     [(builtin unConstrData)
                                                                     PROPOSAL_DATUM_30475]]])))
                                                                     pv11_list_h_30782])
@@ -749,7 +581,7 @@
                                                                     pv11_list_h_30786])
                                                                     pv11_list_t_30787]))
                                                                     (error)))
-                                                                    [f_headList_30831
+                                                                    [f_headList_30830
                                                                     v3_si_fields_30453]])
                                                                     pv11_list_t_30789]))
                                                                     (error)))
@@ -793,39 +625,114 @@
                                                                     pv11_list_h_30824])
                                                                     pv11_list_t_30825]))
                                                                     (error)))
-                                                                 pv11_list_h_30826])
-                                                              pv11_list_t_30827]))
-                                                        (error)))
-                                                     pv11_list_h_30828])
-                                                  pv11_list_t_30829]))
-                                            (error)))
-                                         pv11_pair_b_30755])))))
-                              [(builtin unConstrData) ctx_0]])))
-                       (lam PROPOSAL_DATUM_30837
-                         [f_ifThenElse_30830
-                           (case
-                             [(builtin equalsInteger)
+                                                                    pv11_list_h_30826])
+                                                                    pv11_list_t_30827]))
+                                                                    (error)))
+                                                                    pv11_list_h_30828])
+                                                                    pv11_list_t_30829]))
+                                                              (error)))
+                                                           pv11_pair_b_30755])))))
+                                                [(builtin unConstrData) ctx_0]])))
+                                         (lam VOTE_REDEEMER_30836
+                                           (lam link_fields_cached_proposal_datum_7_30837
+                                             (case
+                                               [(builtin lessThanInteger)
+                                                 [(builtin addInteger)
+                                                   [factor_30848
+                                                     link_fields_cached_proposal_datum_7_30837]
+                                                   [factor_30850
+                                                     link_fields_cached_proposal_datum_7_30837]]
+                                                 [(builtin unIData)
+                                                   [f_headList_30830
+                                                     [f_tailList_30831
+                                                       link_fields_cached_proposal_datum_7_30837]]]]
+                                               (case
+                                                 [(builtin lessThanInteger)
+                                                   [factor_30850
+                                                     link_fields_cached_proposal_datum_7_30837]
+                                                   [factor_30848
+                                                     link_fields_cached_proposal_datum_7_30837]]
+                                                 (case
+                                                   [factor_30846
+                                                     VOTE_REDEEMER_30836
+                                                     (con integer 2)]
+                                                   (error)
+                                                   (con unit ()))
+                                                 (case
+                                                   [factor_30846
+                                                     VOTE_REDEEMER_30836
+                                                     (con integer 1)]
+                                                   (error)
+                                                   (con unit ())))
+                                               (error))))])
+                                      (lam PROPOSAL_DATUM_30839
+                                        (case
+                                          [(builtin equalsInteger)
+                                            [(builtin unIData)
+                                              [f_headList_30830
+                                                [f_tailList_30831
+                                                  [f_dropList_30832
+                                                    (con integer 4)
+                                                    [f_sndPair_30834
+                                                      [(builtin unConstrData)
+                                                        PROPOSAL_DATUM_30839]]]]]]
+                                            (con integer 0)]
+                                          (con bool True)
+                                          (con bool False)))])
+                                   (lam VOTE_REDEEMER_30841
+                                     [(builtin equalsInteger)
+                                       [(builtin unIData)
+                                         [f_headList_30830
+                                           [f_sndPair_30834
+                                             [(builtin unConstrData)
+                                               VOTE_REDEEMER_30841]]]]])])
+                                (lam v3_txinfo_fields_30843
+                                  [f_sndPair_30834
+                                    [(builtin unConstrData)
+                                      [f_headList_30830
+                                        [f_tailList_30831
+                                          [f_dropList_30832
+                                            (con integer 6)
+                                            v3_txinfo_fields_30843]]]]])])
+                             (lam PROPOSAL_DATUM_30845
                                [(builtin unIData)
-                                 [f_headList_30831
-                                   [f_tailList_30832
-                                     [f_dropList_30833
-                                       (con integer 4)
-                                       [f_sndPair_30835
+                                 [f_headList_30830
+                                   [f_tailList_30831
+                                     [f_tailList_30831
+                                       [f_sndPair_30834
                                          [(builtin unConstrData)
-                                           PROPOSAL_DATUM_30837]]]]]]
-                               (con integer 0)]
-                             (con bool True)
-                             (con bool False))
-                           (delay (error))])])
-                    (lam VOTE_REDEEMER_30839
-                      [(builtin equalsInteger)
-                        [(builtin unIData)
-                          [f_headList_30831
-                            [f_sndPair_30835
-                              [(builtin unConstrData) VOTE_REDEEMER_30839]]]]])])
-                 (force (force (builtin sndPair)))])
-              (force (builtin chooseData))])
-           (force (builtin dropList))])
-        (force (builtin tailList))])
-     (force (builtin headList))])
-  (force (builtin ifThenElse))])
+                                           PROPOSAL_DATUM_30845]]]]]])])
+                          (lam VOTE_REDEEMER_30847
+                            [(builtin equalsInteger)
+                              [(builtin unIData)
+                                [f_headList_30830
+                                  [f_tailList_30831
+                                    [f_sndPair_30834
+                                      [(builtin unConstrData)
+                                        VOTE_REDEEMER_30847]]]]]])])
+                       (lam link_fields_cached_proposal_datum_7_30849
+                         [(builtin unIData)
+                           [f_headList_30830
+                             [f_tailList_30831
+                               [f_dropList_30832
+                                 (con integer 2)
+                                 link_fields_cached_proposal_datum_7_30849]]]])])
+                    (lam link_fields_cached_proposal_datum_7_30851
+                      [(builtin unIData)
+                        [f_headList_30830
+                          [f_tailList_30831
+                            [f_dropList_30832
+                              (con integer 3)
+                              link_fields_cached_proposal_datum_7_30851]]]])])
+                 (lam link_fields_cached_proposal_datum_7_30853
+                   [(builtin lessThanInteger)
+                     [(builtin unIData)
+                       [f_headList_30830
+                         [f_tailList_30831
+                           [f_tailList_30831
+                             link_fields_cached_proposal_datum_7_30853]]]]])])
+              (force (force (builtin sndPair)))])
+           (force (builtin chooseData))])
+        (force (builtin dropList))])
+     (force (builtin tailList))])
+  (force (builtin headList))])

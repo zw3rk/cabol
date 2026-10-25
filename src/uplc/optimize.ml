@@ -4,7 +4,8 @@ open Uplc_ast
 
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
-    fbprelude, factor, pv11case, pv11drop, pv11pair, pv11list, lazycase.
+    fbprelude, factor, pv11case, pv11drop, pv11pair, pv11list, lazycase,
+    choosedata.
     Unset (or empty)
     disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one
@@ -1127,6 +1128,10 @@ let static_arity = function
   | Bls12_381_G2_scalarMul | Bls12_381_G2_equal | Bls12_381_G2_hashToGroup
   | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify ->
       Some 2
+  (* Plutus' real chooseData arity: the scrutinee plus FIVE branches.
+     The in-tree O1 7-argument emission (data plus six lambdas) is
+     deliberately unknown here, so it never acquires a static type. *)
+  | ChooseData -> Some 6
   | SliceByteString | VerifyEd25519Signature
   | VerifyEcdsaSecp256k1Signature | VerifySchnorrSecp256k1Signature
   | AndByteString | OrByteString | XorByteString | WriteBitByteString
@@ -1187,6 +1192,27 @@ let static_builtin_result b arg_tys =
     | ChooseUnit -> (
         match arg_tys with
         | [ Some SUnit; x_ty ] -> x_ty
+        | _ -> None)
+    (* Real-arity chooseData returns exactly one of its branches, so a
+       6-argument application whose five branches share a known type
+       has that type — notably the R1 result (five Bool branches) is
+       a known Bool, so [pv11case] and [lazycase] still apply to the
+       kind checks that consume it. The scrutinee type is not
+       required: a non-Data scrutinee fails identically on both sides
+       of every consumer rewrite. The 7-argument emission never
+       reaches this rule ([static_arity] gives it no arity). *)
+    | ChooseData -> (
+        match arg_tys with
+        | [ _; b0; b1; b2; b3; b4 ] -> (
+            match (b0, b1, b2, b3, b4) with
+            | ( Some t0,
+                Some t1,
+                Some t2,
+                Some t3,
+                Some t4 )
+              when t0 = t1 && t1 = t2 && t2 = t3 && t3 = t4 ->
+                Some t0
+            | _ -> None)
         | _ -> None)
     | _ -> None
 
@@ -1464,6 +1490,246 @@ let try_bool_case_delay_elision env node =
     children first, then try this node. *)
 let bool_case_delay_elision term =
   map_with_env [] try_bool_case_delay_elision term
+
+(** O3-only chooseData kind-test rewrite (choosedata,
+    [CABOL_DEBUG_UPLC_DISABLE] name ["choosedata"]).
+
+    The in-tree O1 emission uses the 7-argument convention
+    ([codegen_textual.ml PChooseData]): [(force (builtin chooseData))
+    d (lam x0 c0) .. (lam x5 c5)] where every branch is a lambda that
+    ignores its argument. Plutus' real chooseData has arity 6 (the
+    Data plus FIVE branches: constr, map, list, int, bytestring) and
+    returns the selected branch value; the 7th term argument is then
+    an ordinary application of that value. Two rules, R1 first:
+
+    R1: [(builtin equalsInteger) X k] and the argument-swapped form
+    [(builtin equalsInteger) k X], where [X] is the 7-argument shape
+    above with every [ci], [i] = 0..5, an integer constant and [k]
+    an integer constant, becomes [(force (builtin chooseData)) d
+    (con bool (c0 = k)) .. (con bool (c4 = k))]. The sixth body
+    [c5] must also be an integer constant even though it is
+    dropped: otherwise the rewrite changes [is_total] of the term
+    (see below) and dead-binding cleanup can erase an unused kind
+    test, turning a failure into a success.
+
+    TOTALITY RULE: the pass must never change [is_total] of a
+    rewritten term. Every accepted shape is total on both sides
+    (all six branch bodies are constants, hence values; the
+    consumed builtins are modelled total), so dropping the sixth
+    branch and the equalsInteger layer preserves totality. Every
+    refused shape is left physically unchanged, so totality is
+    trivially preserved there too.
+
+    R2: the 7-argument shape with every [ci] a constant (any type),
+    when R1 does not apply, becomes [(force (builtin chooseData)) d
+    c0 .. c4].
+
+    SOUNDNESS (probed against pluc 0.2.0): the real builtin selects
+    branch [i] by the kind of [d] ([i] in 0..4; the sixth lambda is
+    never selected — it is the argument of the selected one), and the
+    selected lambda ignores its argument and returns the constant
+    [ci]. So the old value is exactly [ci] (R2), respectively
+    [(ci = k)] (R1, since the old program compares the kind index
+    against [k]). Constants are values: passing them eagerly as the
+    five branch arguments evaluates nothing new — no new failure or
+    divergence — and the unselected branches stay unevaluated on both
+    sides. The dropped sixth branch is unreachable from a Data
+    scrutinee; a non-Data scrutinee fails identically before and
+    after.
+
+    REFUSED (left physically unchanged): a branch that is not a
+    lambda over a constant — a delay (the old program applies the
+    selected branch and fails on a non-function where the bare delay
+    would succeed), an error, a body that uses its parameter, or any
+    other non-constant body (eager evaluation could fail or diverge
+    where the old program never evaluates that branch); a chooseData
+    with other than 7 term arguments (6 is the rewritten or foreign
+    form, 8 or more is over-applied and fails in pluc — and a
+    7-argument site in head position of a further application, the
+    prefix of such an over-applied spine, is likewise refused); a
+    head that is not exactly one force over [(builtin chooseData)]
+    (bare or
+    over-forced heads fail in pluc while the rewritten form could
+    succeed); a non-constant [k] (R1 cannot fold the comparison —
+    the inner site independently gets the R2 form).
+
+    Each rewritten site saves about 20 flat bytes (six lambdas and
+    the equalsInteger node, minus five bare constants) plus the
+    builtin-application CEK steps of the removed layer.
+
+    Source locations: the rewritten application keeps the outer
+    consumed node's location (the equalsInteger for R1, the
+    chooseData application for R2; as with [lazycase], an inner
+    consumed node's location is dropped), and each new branch keeps
+    its old lambda's location wrapped around the constant's own
+    location. The traversal is top-down — R1 is tried at a node
+    before descending — so an R1 candidate's inner site is never
+    R2-rewritten first (bottom-up would destroy the 7-argument shape
+    the parent R1 needs). Outputs contain no 7-argument shape, so one
+    application is idempotent. Matching is purely syntactic (no
+    [typeof_env] queries), so there is no environment-staleness
+    concern. *)
+let choosedata_head term =
+  match forced_builtin_head term with
+  | Some (ChooseData, 1) -> true
+  | _ -> false
+
+let equals_integer_head term =
+  match forced_builtin_head term with
+  | Some (EqualsInteger, 0) -> true
+  | _ -> false
+
+(** An in-tree emission branch [(lam x BODY)]: [Some (lam_loc,
+    body)] with wrappers kept on [body]. *)
+let match_choose_branch branch =
+  match strip_outer_loc branch with
+  | lam_loc, Lambda (_, body) -> Some (lam_loc, body)
+  | _ -> None
+
+let const_of_branch body =
+  match strip_outer_loc body with _, Constant c -> Some c | _ -> None
+
+(** The 7-argument emission: [Some (head, d, (lam_loc, body)
+    list)] with exactly six lambda branches. *)
+let match_choose7 term =
+  match apply_spine term with
+  | head, args
+    when List.length args = 7 && choosedata_head head -> (
+      match List.map match_choose_branch (List.tl args) with
+      | [ b0; b1; b2; b3; b4; b5 ]
+        when List.for_all Option.is_some [ b0; b1; b2; b3; b4; b5 ] ->
+          Some (head, List.hd args, List.map Option.get [ b0; b1; b2; b3; b4; b5 ])
+      | _ -> None)
+  | _ -> None
+
+let int_of_branch body =
+  match const_of_branch body with
+  | Some (Integer z) -> Some z
+  | _ -> None
+
+(** Try the R1 kind-test fold at one node: [Some (chead, d,
+    bools)] with the original chooseData head and scrutinee and the
+    five new Bool branch bodies. Either argument order. All SIX
+    branch bodies must be integer constants (the sixth is dropped
+    but still checked): otherwise the rewrite would change
+    [is_total] of the term, letting dead-binding cleanup erase an
+    unused kind test and turn a failure into a success. *)
+let match_r1 node =
+  match apply_spine node with
+  | head, [ a; b ] when equals_integer_head head -> (
+      let sided x k =
+        match (match_choose7 x, strip_outer_loc k) with
+        | ( Some (chead, d, [ b0; b1; b2; b3; b4; b5 ]),
+            (_, Constant (Integer kval)) ) -> (
+            let first5 = [ b0; b1; b2; b3; b4 ] in
+            match
+              ( List.map (fun (_, body) -> int_of_branch body) first5,
+                int_of_branch (snd b5) )
+            with
+            | ( [ c0; c1; c2; c3; c4 ],
+                Some _ )
+              when List.for_all Option.is_some [ c0; c1; c2; c3; c4 ] ->
+                let ints = List.map Option.get [ c0; c1; c2; c3; c4 ] in
+                let bools =
+                  List.map2
+                    (fun (lam_loc, body) ci ->
+                      match strip_outer_loc body with
+                      | const_loc, Constant (Integer _) ->
+                          with_outer_loc lam_loc
+                            (with_outer_loc const_loc
+                               (Constant (Bool (Z.equal ci kval))))
+                      | _ -> assert false (* [int_of_branch] just matched *))
+                    first5 ints
+                in
+                Some (chead, d, bools)
+            | _ -> None)
+        | _ -> None
+      in
+      (match sided a b with Some _ as r -> r | None -> sided b a))
+  | _ -> None
+
+(** A branch body usable by R2: any constant, wrappers kept. *)
+let is_const_body body =
+  match strip_outer_loc body with _, Constant _ -> true | _ -> false
+
+(** Try the R2 lambda-drop at one node: [Some (head, d, consts)]
+    with the five unwrapped constant branches (each keeps its own
+    wrappers under its old lambda's location). *)
+let match_r2 node =
+  match match_choose7 node with
+  | Some (chead, d, branches) -> (
+      match branches with
+      | [ _; _; _; _; _; _ ]
+        when List.for_all (fun (_, body) -> is_const_body body) branches ->
+          let consts =
+            List.map
+              (fun (lam_loc, body) -> with_outer_loc lam_loc body)
+              (List.filteri (fun i _ -> i < 5) branches)
+          in
+          Some (chead, d, consts)
+      | _ -> None)
+  | None -> None
+
+(** Build [(force (builtin chooseData)) d b0 .. b4] reusing the
+    original head and scrutinee (their locations survive), wrapped in
+    the outer consumed node's location. *)
+let rebuild_choose6 outer chead d branches =
+  let spine = List.fold_left (fun acc b -> Apply (acc, b)) chead (d :: branches) in
+  with_outer_loc outer spine
+
+(** Top-down: try R1 then R2 at this node (R1 priority: a rewritten
+    parent is never revisited as an R2 child), then descend — into
+    the rebuilt node when a rule fired (the scrutinee may nest
+    further sites), else into the original children. Physical
+    identity is preserved when nothing changes.
+
+    A node in head position of a further application ([head_pos])
+    is never rewritten: a 7-argument site there is the prefix of an
+    over-applied spine, which fails in pluc, so the refused
+    over-application shape stays byte-identical (nested sites inside
+    the scrutinee are still visited normally). *)
+let rec choosedata_rewrite_at ~head_pos term =
+  let outer, _ = strip_outer_loc term in
+  let rewritten =
+    if head_pos then None
+    else
+      match match_r1 term with
+      | Some (chead, d, bools) -> Some (rebuild_choose6 outer chead d bools)
+      | None -> (
+          match match_r2 term with
+          | Some (chead, d, consts) -> Some (rebuild_choose6 outer chead d consts)
+          | None -> None)
+  in
+  (match rewritten with
+  | Some rw -> choosedata_descend_at ~head_pos:false rw
+  | None -> choosedata_descend_at ~head_pos term)
+
+and choosedata_descend_at ~head_pos term =
+  match term with
+  | TLocated (loc, inner) ->
+      let inner' = choosedata_rewrite_at ~head_pos inner in
+      if inner' == inner then term else TLocated (loc, inner')
+  | Apply (f, x) ->
+      let f' = choosedata_rewrite_at ~head_pos:true f
+      and x' = choosedata_rewrite_at ~head_pos:false x in
+      if f' == f && x' == x then term else Apply (f', x')
+  | Lambda (n, body) ->
+      let body' = choosedata_rewrite_at ~head_pos:false body in
+      if body' == body then term else Lambda (n, body')
+  | Delay t ->
+      let t' = choosedata_rewrite_at ~head_pos:false t in
+      if t' == t then term else Delay t'
+  | Force t ->
+      let t' = choosedata_rewrite_at ~head_pos:false t in
+      if t' == t then term else Force t'
+  | Case (c, bs) ->
+      let c' = choosedata_rewrite_at ~head_pos:false c in
+      let bs' = List.map (choosedata_rewrite_at ~head_pos:false) bs in
+      if c' == c && List.for_all2 ( == ) bs' bs then term else Case (c', bs')
+  | (Var _ | Constant _ | Error | Builtin _) as leaf -> leaf
+
+(** O3-only entry point (see the block comment above). *)
+let choosedata_kind_test term = choosedata_rewrite_at ~head_pos:false term
 
 (** Head of a tailList application: exactly [(force (builtin
     tailList))] (the generated shape), looking through [TLocated]
@@ -4988,7 +5254,11 @@ let rec node_count = function
 let optimize_o3_term ~factor term =
   (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE.
      [timed] is the default-off per-pass timer (CABOL_PHASE_TIMINGS=1);
-     round 0 is outside the fixpoint loop. *)
+     round 0 is outside the fixpoint loop. Single-shot passes run in
+     dependency order: choosedata before pv11case because R1 results
+     are known-Bool conditions pv11case consumes (running after would
+     miss the composition in this run — none of these passes loops),
+     then lazycase on pv11case's output as before. *)
   let module PT = Cabol_common.Phase_timings in
   let timed ~round name pass term = PT.with_pass ~round name (fun () -> pass term) in
   let rec fixpoint round term =
@@ -5013,11 +5283,28 @@ let optimize_o3_term ~factor term =
     |> fixpoint 1               (* Run standard passes to fixpoint *)
     (* PV11: single-shot case/dropList shaping after the fixpoint and
        before CSE + share_forced_builtins (builtins still inline).
-       lazycase runs immediately after pv11case: it consumes the
-       force-over-case-with-delays shape verbatim, before pv11pair and
-       pv11list convert the pair/list-derived sites (whose branches are
-       no longer bare delays). Neither pass requires delay branches,
-       so both still fire on the elided shapes. *)
+       choosedata runs first: its R1 results are known-Bool
+       chooseData applications that pv11case consumes as ifThenElse
+       conditions (single-shot, so running after would miss the
+       composition). lazycase runs immediately after pv11case: it
+       consumes the force-over-case-with-delays shape verbatim,
+       before pv11pair and pv11list convert the pair/list-derived
+       sites (whose branches are no longer bare delays). Neither pass
+       requires delay branches, so both still fire on the elided
+       shapes.
+       choosedata must stay before pv11pair/pv11list for the other
+       direction too: a 7-argument emission has no static type
+       ([static_arity] gives chooseData arity 6), so pv11pair/pv11list
+       cannot fire on it — only the choosedata R2 shape (five bare
+       constants) is a known pair/list. A reorder cannot make whole
+       O3 idempotent for such newly typed consumers: pv11pair/pv11list
+       build a beta redex [[(lam p (case p ...)) E]] after the
+       fixpoint beta loop already ran, so only a second O3 run
+       inlines it (values equal, CPU/memory lower). Closing that
+       needs another beta/deadbind round after the single-shot
+       passes — a pipeline-wide change, recorded in
+       DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT, not done here. *)
+    |> timed ~round:0 "choosedata" (gate "choosedata" choosedata_kind_test)
     |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
     |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)

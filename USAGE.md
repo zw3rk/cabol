@@ -86,7 +86,12 @@ All five compilers target Plutus V3 at protocol version 11: the emitted
 UPLC 1.1.0 program uses the `case` term and the `dropList` builtin, so it
 needs a PV11 evaluator (the fixed `pluc` accepts both). At O3 only (the
 default for every language), after the optimizer fixpoint and before CSE
-and builtin sharing, five rewrites run. An `ifThenElse` whose condition is
+and builtin sharing, six rewrites run. A `chooseData` kind test in the
+in-tree 7-argument emission (six lambdas over constants) drops the lambdas
+for Plutus' real 6-argument form, and an `equalsInteger` comparison of such
+a test (integer-constant branches) against an integer constant folds to a
+6-argument `chooseData` over five `Bool` constants (either argument order;
+off with `CABOL_DEBUG_UPLC_DISABLE=choosedata`); an `ifThenElse` whose condition is
 known to evaluate to a Bool (constant, Bool-returning builtin, or variable
 bound by a beta redex to a known-Bool expression) and whose branches are
 total values becomes a `case` (False branch first, outer `force` kept);
