@@ -4,48 +4,49 @@
       [(lam f_tailList_20648
          [(lam f_dropList_20649
             [(lam f_sndPair_20650
-               [(lam factor_20651
-                  [(lam Z_20578
-                     (lam ctx_0
-                       (case
-                         [(builtin equalsInteger)
-                           [(force (builtin chooseData))
-                             ctx_0
-                             (lam choose_data_case_20317 (con integer 0))
-                             (lam choose_data_case_20316 (con integer 1))
-                             (lam choose_data_case_20315 (con integer 2))
-                             (lam choose_data_case_20314 (con integer 3))
-                             (lam choose_data_case_20313 (con integer 4))
-                             (lam choose_data_case_20312 (con integer 5))]
-                           (con integer 0)]
-                         (error)
-                         [(lam v3_ctx_pair_20320
-                            (case
-                              v3_ctx_pair_20320
-                              (lam pv11_pair_a_20592
-                                (lam pv11_pair_b_20593
-                                  (case
-                                    [(builtin equalsInteger)
-                                      pv11_pair_a_20592
-                                      (con integer 0)]
-                                    (error)
-                                    [(lam v3_ctx_fields_20323
-                                       (case
-                                         v3_ctx_fields_20323
-                                         (lam pv11_list_h_20644
-                                           (lam pv11_list_t_20645
-                                             [(lam v3_shape_tail_285_20325
-                                                [(lam SCRIPT_TRANSACTION_20326
+               [(lam factor_20662
+                  [(lam factor_20660
+                     [(lam factor_20658
+                        [(lam factor_20656
+                           [(lam factor_20651
+                              [(lam Z_20578
+                                 (lam ctx_0
+                                   (case
+                                     [(force (builtin chooseData))
+                                       ctx_0
+                                       (con bool True)
+                                       (con bool False)
+                                       (con bool False)
+                                       (con bool False)
+                                       (con bool False)]
+                                     (error)
+                                     [(lam v3_ctx_pair_20320
+                                        (case
+                                          v3_ctx_pair_20320
+                                          (lam pv11_pair_a_20592
+                                            (lam pv11_pair_b_20593
+                                              (case
+                                                [(builtin equalsInteger)
+                                                  pv11_pair_a_20592
+                                                  (con integer 0)]
+                                                (error)
+                                                [(lam v3_ctx_fields_20323
                                                    (case
-                                                     v3_shape_tail_285_20325
-                                                     (lam pv11_list_h_20642
-                                                       (lam pv11_list_t_20643
-                                                         [(lam v3_shape_tail_287_20328
-                                                            [(lam ESCROW_REDEEMER_20329
+                                                     v3_ctx_fields_20323
+                                                     (lam pv11_list_h_20644
+                                                       (lam pv11_list_t_20645
+                                                         [(lam v3_shape_tail_285_20325
+                                                            [(lam SCRIPT_TRANSACTION_20326
                                                                (case
-                                                                 v3_shape_tail_287_20328
-                                                                 (lam pv11_list_h_20640
-                                                                   (lam pv11_list_t_20641
+                                                                 v3_shape_tail_285_20325
+                                                                 (lam pv11_list_h_20642
+                                                                   (lam pv11_list_t_20643
+                                                                    [(lam v3_shape_tail_287_20328
+                                                                    [(lam ESCROW_REDEEMER_20329
+                                                                    (case
+                                                                    v3_shape_tail_287_20328
+                                                                    (lam pv11_list_h_20640
+                                                                    (lam pv11_list_t_20641
                                                                     [(lam v3_shape_tail_289_20331
                                                                     [(lam SCRIPT_INFO_20332
                                                                     (case
@@ -54,23 +55,14 @@
                                                                     (lam pv11_list_t_20639
                                                                     (error)))
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
                                                                     SCRIPT_TRANSACTION_20326
-                                                                    (lam choose_data_case_20339
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_20338
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_20337
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_20336
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_20335
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_20334
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_txinfo_pair_20342
                                                                     (case
@@ -168,23 +160,14 @@
                                                                     pv11_list_t_20607]
                                                                     (error)
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
                                                                     SCRIPT_INFO_20332
-                                                                    (lam choose_data_case_20384
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_20383
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_20382
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_20381
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_20380
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_20379
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_si_pair_20387
                                                                     (case
@@ -215,23 +198,14 @@
                                                                     (lam pv11_list_t_20601
                                                                     (error)))
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [(force
                                                                     (builtin chooseData))
                                                                     v3_maybeDatum_20396
-                                                                    (lam choose_data_case_20403
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_20402
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_20401
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_20400
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_20399
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_20398
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_md_pair_20406
                                                                     (case
@@ -256,15 +230,15 @@
                                                                     (lam pv11_list_t_20597
                                                                     (error)))
                                                                     (case
-                                                                    [factor_20651
+                                                                    [factor_20658
                                                                     ESCROW_REDEEMER_20329
                                                                     (con bytestring #52454c45415345)]
                                                                     (case
-                                                                    [factor_20651
+                                                                    [factor_20658
                                                                     ESCROW_REDEEMER_20329
                                                                     (con bytestring #524546554e44)]
                                                                     (case
-                                                                    [factor_20651
+                                                                    [factor_20658
                                                                     ESCROW_REDEEMER_20329
                                                                     (con bytestring #415242495452415445)]
                                                                     (error)
@@ -272,24 +246,16 @@
                                                                     [(lam time_lb_fields_20429
                                                                     [(lam time_range_start_20434
                                                                     [(lam time_lb_cl_data_20436
-                                                                    (force
-                                                                    [f_ifThenElse_20646
+                                                                    (case
                                                                     [(force
                                                                     (builtin chooseData))
                                                                     time_lb_cl_data_20436
-                                                                    (lam choose_data_case_20442
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_20441
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_20440
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_20439
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_20438
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_20437
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_lb_cl_pair_20444
                                                                     (case
                                                                     time_lb_cl_pair_20444
@@ -311,166 +277,30 @@
                                                                     (con integer 0)]
                                                                     (error)
                                                                     (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_dropList_20649
-                                                                    (con integer 2)
-                                                                    link_fields_cached_escrow_datum_1_20416]]]]
+                                                                    [factor_20660
+                                                                    link_fields_cached_escrow_datum_1_20416
                                                                     [(builtin addInteger)
                                                                     time_range_start_20434
                                                                     (con integer 1)]]
                                                                     (error)
-                                                                    (force
-                                                                    [f_ifThenElse_20646
-                                                                    [Z_20578
-                                                                    (lam contains_rec_20472
-                                                                    (lam elem_20473
-                                                                    (lam lst_20474
+                                                                    [factor_20651
+                                                                    ESCROW_REDEEMER_20329
+                                                                    Z_20578
+                                                                    link_fields_cached_escrow_datum_1_20416
+                                                                    v3_txinfo_fields_20345]))
                                                                     (case
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lst_20474]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_20473
-                                                                    [f_headList_20647
-                                                                    lst_20474]]
-                                                                    [contains_rec_20472
-                                                                    elem_20473
-                                                                    [f_tailList_20648
-                                                                    lst_20474]]
-                                                                    (con bool True))
-                                                                    (con bool False)))))
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_tailList_20648
-                                                                    link_fields_cached_escrow_datum_1_20416]]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_dropList_20649
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_20345]]]]]
-                                                                    (delay
-                                                                    (force
-                                                                    [f_ifThenElse_20646
-                                                                    (force
-                                                                    [f_ifThenElse_20646
-                                                                    (case
-                                                                    [(builtin equalsByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_sndPair_20650
-                                                                    [(builtin unConstrData)
-                                                                    ESCROW_REDEEMER_20329]]]]]
-                                                                    (con bytestring #504159)]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_sndPair_20650
-                                                                    [(builtin unConstrData)
-                                                                    ESCROW_REDEEMER_20329]]]]]
-                                                                    (con bytestring #524546554e44)]
-                                                                    (con bool True)
-                                                                    (con bool False)))
-                                                                    (delay
-                                                                    (con bool False))])
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))]))
-                                                                    (delay
-                                                                    (error))])))
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_dropList_20649
-                                                                    (con integer 2)
-                                                                    link_fields_cached_escrow_datum_1_20416]]]]
+                                                                    [factor_20660
+                                                                    link_fields_cached_escrow_datum_1_20416
                                                                     time_range_start_20434]
                                                                     (error)
-                                                                    (force
-                                                                    [f_ifThenElse_20646
-                                                                    [Z_20578
-                                                                    (lam contains_rec_20511
-                                                                    (lam elem_20512
-                                                                    (lam lst_20513
-                                                                    (case
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lst_20513]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_20512
-                                                                    [f_headList_20647
-                                                                    lst_20513]]
-                                                                    [contains_rec_20511
-                                                                    elem_20512
-                                                                    [f_tailList_20648
-                                                                    lst_20513]]
-                                                                    (con bool True))
-                                                                    (con bool False)))))
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_tailList_20648
-                                                                    link_fields_cached_escrow_datum_1_20416]]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_dropList_20649
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_20345]]]]]
-                                                                    (delay
-                                                                    (force
-                                                                    [f_ifThenElse_20646
-                                                                    (force
-                                                                    [f_ifThenElse_20646
-                                                                    (case
-                                                                    [(builtin equalsByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_sndPair_20650
-                                                                    [(builtin unConstrData)
-                                                                    ESCROW_REDEEMER_20329]]]]]
-                                                                    (con bytestring #504159)]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_sndPair_20650
-                                                                    [(builtin unConstrData)
-                                                                    ESCROW_REDEEMER_20329]]]]]
-                                                                    (con bytestring #524546554e44)]
-                                                                    (con bool True)
-                                                                    (con bool False)))
-                                                                    (delay
-                                                                    (con bool False))])
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (con unit ()))]))
-                                                                    (delay
-                                                                    (error))]))))
+                                                                    [factor_20651
+                                                                    ESCROW_REDEEMER_20329
+                                                                    Z_20578
+                                                                    link_fields_cached_escrow_datum_1_20416
+                                                                    v3_txinfo_fields_20345])))
                                                                     pv11_pair_a_20584])))))
                                                                     [(builtin unConstrData)
-                                                                    time_lb_cl_data_20436]])
-                                                                    (delay
-                                                                    (error))]))
+                                                                    time_lb_cl_data_20436]]))
                                                                     [f_headList_20647
                                                                     [f_tailList_20648
                                                                     time_lb_fields_20429]]])
@@ -495,71 +325,29 @@
                                                                     ESCROW_DATUM_20412]]])
                                                                     (force
                                                                     [f_ifThenElse_20646
-                                                                    [Z_20578
-                                                                    (lam contains_rec_20543
-                                                                    (lam elem_20544
-                                                                    (lam lst_20545
-                                                                    (case
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lst_20545]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_20544
-                                                                    [f_headList_20647
-                                                                    lst_20545]]
-                                                                    [contains_rec_20543
-                                                                    elem_20544
-                                                                    [f_tailList_20648
-                                                                    lst_20545]]
-                                                                    (con bool True))
-                                                                    (con bool False)))))
+                                                                    [factor_20656
+                                                                    Z_20578
                                                                     [f_headList_20647
                                                                     [f_sndPair_20650
                                                                     [(builtin unConstrData)
                                                                     ESCROW_DATUM_20412]]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_dropList_20649
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_20345]]]]]
+                                                                    [factor_20662
+                                                                    v3_txinfo_fields_20345]]
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
                                                                     (error))]))
                                                                     (force
                                                                     [f_ifThenElse_20646
-                                                                    [Z_20578
-                                                                    (lam contains_rec_20566
-                                                                    (lam elem_20567
-                                                                    (lam lst_20568
-                                                                    (case
-                                                                    [(force
-                                                                    (builtin nullList))
-                                                                    lst_20568]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_20567
-                                                                    [f_headList_20647
-                                                                    lst_20568]]
-                                                                    [contains_rec_20566
-                                                                    elem_20567
-                                                                    [f_tailList_20648
-                                                                    lst_20568]]
-                                                                    (con bool True))
-                                                                    (con bool False)))))
+                                                                    [factor_20656
+                                                                    Z_20578
                                                                     [f_headList_20647
                                                                     [f_tailList_20648
                                                                     [f_sndPair_20650
                                                                     [(builtin unConstrData)
                                                                     ESCROW_DATUM_20412]]]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_20647
-                                                                    [f_tailList_20648
-                                                                    [f_dropList_20649
-                                                                    (con integer 7)
-                                                                    v3_txinfo_fields_20345]]]]]
+                                                                    [factor_20662
+                                                                    v3_txinfo_fields_20345]]
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
@@ -616,26 +404,125 @@
                                                                     SCRIPT_TRANSACTION_20326]])))
                                                                     pv11_list_h_20640])
                                                                     pv11_list_t_20641]))
+                                                                    (error)))
+                                                                    pv11_list_h_20642])
+                                                                    pv11_list_t_20643]))
                                                                  (error)))
-                                                              pv11_list_h_20642])
-                                                           pv11_list_t_20643]))
+                                                              pv11_list_h_20644])
+                                                           pv11_list_t_20645]))
                                                      (error)))
-                                                  pv11_list_h_20644])
-                                               pv11_list_t_20645]))
-                                         (error)))
-                                      pv11_pair_b_20593])))))
-                           [(builtin unConstrData) ctx_0]])))
-                    (lam f_20579
-                      [(lam x_20580
-                         [f_20579 (lam v_20581 [x_20580 x_20580 v_20581])])
-                        (lam x_20582
-                          [f_20579 (lam v_20583 [x_20582 x_20582 v_20583])])])])
-                 (lam ESCROW_REDEEMER_20652
-                   [(builtin equalsByteString)
-                     [(builtin unBData)
-                       [f_headList_20647
-                         [f_sndPair_20650
-                           [(builtin unConstrData) ESCROW_REDEEMER_20652]]]]])])
+                                                  pv11_pair_b_20593])))))
+                                       [(builtin unConstrData) ctx_0]])))
+                                (lam f_20579
+                                  [(lam x_20580
+                                     [f_20579
+                                       (lam v_20581 [x_20580 x_20580 v_20581])])
+                                    (lam x_20582
+                                      [f_20579
+                                        (lam v_20583 [x_20582 x_20582 v_20583])])])])
+                             (lam ESCROW_REDEEMER_20652
+                               (lam Z_20653
+                                 (lam link_fields_cached_escrow_datum_1_20654
+                                   (lam v3_txinfo_fields_20655
+                                     (force
+                                       [f_ifThenElse_20646
+                                         [Z_20653
+                                           (lam contains_rec_20472
+                                             (lam elem_20473
+                                               (lam lst_20474
+                                                 (case
+                                                   [(force (builtin nullList))
+                                                     lst_20474]
+                                                   (case
+                                                     [(builtin equalsData)
+                                                       elem_20473
+                                                       [f_headList_20647
+                                                         lst_20474]]
+                                                     [contains_rec_20472
+                                                       elem_20473
+                                                       [f_tailList_20648
+                                                         lst_20474]]
+                                                     (con bool True))
+                                                   (con bool False)))))
+                                           [f_headList_20647
+                                             [f_tailList_20648
+                                               [f_tailList_20648
+                                                 link_fields_cached_escrow_datum_1_20654]]]
+                                           [(builtin unListData)
+                                             [f_headList_20647
+                                               [f_tailList_20648
+                                                 [f_dropList_20649
+                                                   (con integer 7)
+                                                   v3_txinfo_fields_20655]]]]]
+                                         (delay
+                                           (force
+                                             [f_ifThenElse_20646
+                                               (force
+                                                 [f_ifThenElse_20646
+                                                   (case
+                                                     [(builtin equalsByteString)
+                                                       [(builtin unBData)
+                                                         [f_headList_20647
+                                                           [f_tailList_20648
+                                                             [f_sndPair_20650
+                                                               [(builtin unConstrData)
+                                                                 ESCROW_REDEEMER_20652]]]]]
+                                                       (con bytestring #504159)]
+                                                     (con bool True)
+                                                     (con bool False))
+                                                   (delay
+                                                     (case
+                                                       [(builtin equalsByteString)
+                                                         [(builtin unBData)
+                                                           [f_headList_20647
+                                                             [f_tailList_20648
+                                                               [f_sndPair_20650
+                                                                 [(builtin unConstrData)
+                                                                   ESCROW_REDEEMER_20652]]]]]
+                                                         (con bytestring #524546554e44)]
+                                                       (con bool True)
+                                                       (con bool False)))
+                                                   (delay (con bool False))])
+                                               (delay (error))
+                                               (delay (con unit ()))]))
+                                         (delay (error))])))))])
+                          (lam Z_20657
+                            [Z_20657
+                              (lam contains_rec_20543
+                                (lam elem_20544
+                                  (lam lst_20545
+                                    (case
+                                      [(force (builtin nullList)) lst_20545]
+                                      (case
+                                        [(builtin equalsData)
+                                          elem_20544
+                                          [f_headList_20647 lst_20545]]
+                                        [contains_rec_20543
+                                          elem_20544
+                                          [f_tailList_20648 lst_20545]]
+                                        (con bool True))
+                                      (con bool False)))))])])
+                       (lam ESCROW_REDEEMER_20659
+                         [(builtin equalsByteString)
+                           [(builtin unBData)
+                             [f_headList_20647
+                               [f_sndPair_20650
+                                 [(builtin unConstrData) ESCROW_REDEEMER_20659]]]]])])
+                    (lam link_fields_cached_escrow_datum_1_20661
+                      [(builtin lessThanInteger)
+                        [(builtin unIData)
+                          [f_headList_20647
+                            [f_tailList_20648
+                              [f_dropList_20649
+                                (con integer 2)
+                                link_fields_cached_escrow_datum_1_20661]]]]])])
+                 (lam v3_txinfo_fields_20663
+                   [(builtin unListData)
+                     [f_headList_20647
+                       [f_tailList_20648
+                         [f_dropList_20649
+                           (con integer 7)
+                           v3_txinfo_fields_20663]]]])])
               (force (force (builtin sndPair)))])
            (force (builtin dropList))])
         (force (builtin tailList))])

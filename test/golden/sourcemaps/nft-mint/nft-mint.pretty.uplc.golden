@@ -3,13 +3,7 @@
     [(lam factor_10106
       [(lam Z_10048
         (lam ctx_0
-          (case [(builtin equalsInteger) [(force (builtin chooseData)) ctx_0 (lam choose_data_case_9888
-                (con integer 0)) (lam choose_data_case_9887
-                (con integer 1)) (lam choose_data_case_9886
-                (con integer 2)) (lam choose_data_case_9885
-                (con integer 3)) (lam choose_data_case_9884
-                (con integer 4)) (lam choose_data_case_9883
-                (con integer 5))] (con integer 0)] (error) [(lam v3_ctx_pair_9891
+          (case [(force (builtin chooseData)) ctx_0 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_ctx_pair_9891
             (case v3_ctx_pair_9891 (lam pv11_pair_a_10058
               (lam pv11_pair_b_10059
                 (case [(builtin equalsInteger) pv11_pair_a_10058 (con integer 0)] (error) [(lam v3_ctx_fields_9894
@@ -27,13 +21,7 @@
                                         [(lam v3_scriptInfo_9903
                                           (case v3_shape_tail_216_9902 (lam pv11_list_h_10096
                                             (lam pv11_list_t_10097
-                                              (error))) (case [(builtin equalsInteger) [(force (builtin chooseData)) NFT_TRANSACTION_9897 (lam choose_data_case_9910
-                                                (con integer 0)) (lam choose_data_case_9909
-                                                (con integer 1)) (lam choose_data_case_9908
-                                                (con integer 2)) (lam choose_data_case_9907
-                                                (con integer 3)) (lam choose_data_case_9906
-                                                (con integer 4)) (lam choose_data_case_9905
-                                                (con integer 5))] (con integer 0)] (error) [(lam v3_txinfo_pair_9913
+                                              (error))) (case [(force (builtin chooseData)) NFT_TRANSACTION_9897 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_txinfo_pair_9913
                                             (case v3_txinfo_pair_9913 (lam pv11_pair_a_10056
                                               (lam pv11_pair_b_10057
                                                 (case [(builtin equalsInteger) pv11_pair_a_10056 (con integer 0)] (error) [(lam v3_txinfo_fields_9916
@@ -84,13 +72,7 @@
                                                                                                                                           [(lam v3_shape_tail_165_9946
                                                                                                                                             (case v3_shape_tail_165_9946 (lam pv11_list_h_10064
                                                                                                                                               (lam pv11_list_t_10065
-                                                                                                                                                (case [(force (builtin nullList)) pv11_list_t_10065] (error) (case [(builtin equalsInteger) [(force (builtin chooseData)) v3_scriptInfo_9903 (lam choose_data_case_9955
-                                                                                                                                                      (con integer 0)) (lam choose_data_case_9954
-                                                                                                                                                      (con integer 1)) (lam choose_data_case_9953
-                                                                                                                                                      (con integer 2)) (lam choose_data_case_9952
-                                                                                                                                                      (con integer 3)) (lam choose_data_case_9951
-                                                                                                                                                      (con integer 4)) (lam choose_data_case_9950
-                                                                                                                                                      (con integer 5))] (con integer 0)] (error) [(lam v3_mint_pair_9958
+                                                                                                                                                (case [(force (builtin nullList)) pv11_list_t_10065] (error) (case [(force (builtin chooseData)) v3_scriptInfo_9903 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_mint_pair_9958
                                                                                                                                                   (case v3_mint_pair_9958 (lam pv11_pair_a_10054
                                                                                                                                                     (lam pv11_pair_b_10055
                                                                                                                                                       (case [(builtin equalsInteger) pv11_pair_a_10054 (con integer 0)] (error) [(lam v3_mint_fields_9961
@@ -100,13 +82,7 @@
                                                                                                                                                               [(lam v3_mint_currency_data_9964
                                                                                                                                                                 (case v3_shape_tail_121_9963 (lam pv11_list_h_10060
                                                                                                                                                                   (lam pv11_list_t_10061
-                                                                                                                                                                    (error))) (case [(builtin equalsInteger) [(force (builtin chooseData)) v3_mint_currency_data_9964 (lam choose_data_case_9971
-                                                                                                                                                                      (con integer 0)) (lam choose_data_case_9970
-                                                                                                                                                                      (con integer 1)) (lam choose_data_case_9969
-                                                                                                                                                                      (con integer 2)) (lam choose_data_case_9968
-                                                                                                                                                                      (con integer 3)) (lam choose_data_case_9967
-                                                                                                                                                                      (con integer 4)) (lam choose_data_case_9966
-                                                                                                                                                                      (con integer 5))] (con integer 4)] (error) [(lam v3_mint_currency_bytes_9974
+                                                                                                                                                                    (error))) (case [(force (builtin chooseData)) v3_mint_currency_data_9964 (con bool False) (con bool False) (con bool False) (con bool False) (con bool True)] (error) [(lam v3_mint_currency_bytes_9974
                                                                                                                                                                   (case [(builtin equalsData) v3_mint_currency_data_9964 [(builtin bData) v3_mint_currency_bytes_9974]] (error) (case [(builtin equalsInteger) [Z_10048 (lam self_25_9977
                                                                                                                                                                         (lam lst_7_9978
                                                                                                                                                                           (lam acc_8_9979

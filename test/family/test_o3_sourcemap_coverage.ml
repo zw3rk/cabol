@@ -110,7 +110,15 @@ let suite =
          span) and CURRENT_SPENDING_UTXO / v3_maybeDatum (the list-case
          scrutinee takes the first replaced read's argument location
          when the null-test argument node is unlocated). *)
-      ~map_args:source_map ~min_names:119;
+      (* O3 chooseData kind test, 2026-10-25: 119 -> 115. Vanished:
+         choose_data_case (the binder of the 7-argument form's branch
+         lambdas) and the kind constants 3, 4, 5 that R1 folds into
+         Bool constants. Method: O3 maps with the pass on vs
+         CABOL_DEBUG_UPLC_DISABLE=choosedata (off = 119 = the old
+         floor), decoded to (source span, name) pairs; every vanished
+         pair's span still maps under other names (zero dead spans in
+         all five maps). *)
+      ~map_args:source_map ~min_names:115;
     "adabasic" >:: test_fixture ~lang:"adabasic"
       ~exe:"_build/default/src/adabasic/adabasic_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.abas"
@@ -125,6 +133,9 @@ let suite =
          memoized reads the shared definition absorbs); every vanished
          span still maps under other names (zero dead spans). The new
          factor binder adds one named entry. *)
+      (* O3 chooseData kind test, 2026-10-25: 106 -> 104 measured, at
+         the floor. Vanished: choose_data_case and the f_ifThenElse
+         prelude binding (no remaining call site); zero dead spans. *)
       ~map_args:source_map ~min_names:104;
     "karda" >:: test_fixture ~lang:"karda"
       ~exe:"_build/default/src/karda/karda_main.exe"
@@ -139,7 +150,10 @@ let suite =
          projection leaves); all spans survive. The elaborator
          temporary lk_shape_head_9 keeps its span via the scrutinee
          read-arg carry. *)
-      ~map_args:karda_map ~min_names:101;
+      (* O3 chooseData kind test, 2026-10-25: 101 -> 96. Vanished:
+         choose_data_case and the kind constants 2, 3, 4, 5 (R1 folds
+         them into Bool constants); all spans survive. *)
+      ~map_args:karda_map ~min_names:96;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.pascard"
@@ -148,7 +162,10 @@ let suite =
       (* PV11b: 107 -> 105. Vanished: f_fstPair, f_headList, f_sndPair,
          f_tailList, fstPair, sndPair (unneeded preludes and removed
          projection leaves); the single (generated 0:0) span survives. *)
-      ~map_args:source_map ~min_names:105;
+      (* O3 chooseData kind test, 2026-10-25: 105 -> 101. Vanished:
+         choose_data_case and the kind constants 3, 4, 5; the single
+         span survives. *)
+      ~map_args:source_map ~min_names:101;
     "cardalog" >:: test_fixture ~lang:"cardalog"
       ~exe:"_build/default/src/cardalog/cardalog_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.clog"
@@ -159,7 +176,10 @@ let suite =
          its prelude is still hoisted) and the sixteen ll_r_*
          lowering temporaries (their spans re-lit via the scrutinee
          read-arg carry). *)
-      ~map_args:source_map ~min_names:118;
+      (* O3 chooseData kind test, 2026-10-25: 118 -> 113. Vanished:
+         choose_data_case and the kind constants 2, 3, 4, 5 at seven
+         kind-test sites; all spans survive. *)
+      ~map_args:source_map ~min_names:113;
   ]
 
 let () = run_test_tt_main suite

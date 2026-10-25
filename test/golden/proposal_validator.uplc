@@ -13,22 +13,13 @@
                                  [(lam Z_224921
                                     (lam ctx_0
                                       (case
-                                        [(builtin equalsInteger)
-                                          [f_chooseData_225015
-                                            ctx_0
-                                            (lam choose_data_case_223135
-                                              (con integer 0))
-                                            (lam choose_data_case_223134
-                                              (con integer 1))
-                                            (lam choose_data_case_223133
-                                              (con integer 2))
-                                            (lam choose_data_case_223132
-                                              (con integer 3))
-                                            (lam choose_data_case_223131
-                                              (con integer 4))
-                                            (lam choose_data_case_223130
-                                              (con integer 5))]
-                                          (con integer 0)]
+                                        [f_chooseData_225015
+                                          ctx_0
+                                          (con bool True)
+                                          (con bool False)
+                                          (con bool False)
+                                          (con bool False)
+                                          (con bool False)]
                                         (error)
                                         [(lam selected_script_cred_1_223128
                                            [(lam v3_ctx_pair_223138
@@ -66,22 +57,13 @@
                                                                     (lam pv11_list_t_225002
                                                                     (error)))
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [f_chooseData_225015
                                                                     PROP_TRANSACTION_223144
-                                                                    (lam choose_data_case_223157
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_223156
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_223155
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_223154
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_223153
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_223152
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_txinfo_pair_223160
                                                                     (case
@@ -178,22 +160,13 @@
                                                                     pv11_list_t_224970]
                                                                     (error)
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [f_chooseData_225015
                                                                     SCRIPT_INFO_223150
-                                                                    (lam choose_data_case_223202
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_223201
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_223200
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_223199
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_223198
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_223197
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_si_pair_223205
                                                                     (case
@@ -224,22 +197,13 @@
                                                                     (lam pv11_list_t_224964
                                                                     (error)))
                                                                     (case
-                                                                    [(builtin equalsInteger)
                                                                     [f_chooseData_225015
                                                                     v3_maybeDatum_223214
-                                                                    (lam choose_data_case_223221
-                                                                    (con integer 0))
-                                                                    (lam choose_data_case_223220
-                                                                    (con integer 1))
-                                                                    (lam choose_data_case_223219
-                                                                    (con integer 2))
-                                                                    (lam choose_data_case_223218
-                                                                    (con integer 3))
-                                                                    (lam choose_data_case_223217
-                                                                    (con integer 4))
-                                                                    (lam choose_data_case_223216
-                                                                    (con integer 5))]
-                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
                                                                     (error)
                                                                     [(lam v3_md_pair_223224
                                                                     (case
@@ -298,23 +262,15 @@
                                                                     [(lam time_lb_fields_223261
                                                                     [(lam time_range_start_223266
                                                                     [(lam time_lb_cl_data_223268
-                                                                    (force
-                                                                    [f_ifThenElse_225009
+                                                                    (case
                                                                     [f_chooseData_225015
                                                                     time_lb_cl_data_223268
-                                                                    (lam choose_data_case_223274
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_223273
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223272
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223271
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223270
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223269
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_lb_cl_pair_223276
                                                                     (case
                                                                     time_lb_cl_pair_223276
@@ -515,9 +471,7 @@
                                                                     pv11_list_t_225000]]]]]]])))
                                                                     pv11_pair_a_224927])))))
                                                                     [(builtin unConstrData)
-                                                                    time_lb_cl_data_223268]])
-                                                                    (delay
-                                                                    (error))]))
+                                                                    time_lb_cl_data_223268]]))
                                                                     [f_headList_225011
                                                                     [f_tailList_225012
                                                                     time_lb_fields_223261]]])
@@ -555,23 +509,15 @@
                                                                     [(lam time_lb_fields_223491
                                                                     [(lam time_range_start_223496
                                                                     [(lam time_lb_cl_data_223498
-                                                                    (force
-                                                                    [f_ifThenElse_225009
+                                                                    (case
                                                                     [f_chooseData_225015
                                                                     time_lb_cl_data_223498
-                                                                    (lam choose_data_case_223504
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_223503
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223502
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223501
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223500
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223499
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_lb_cl_pair_223506
                                                                     (case
                                                                     time_lb_cl_pair_223506
@@ -607,23 +553,15 @@
                                                                     [(lam time_ub_fields_223536
                                                                     [(lam time_range_end_223541
                                                                     [(lam time_ub_cl_data_223543
-                                                                    (force
-                                                                    [f_ifThenElse_225009
+                                                                    (case
                                                                     [f_chooseData_225015
                                                                     time_ub_cl_data_223543
-                                                                    (lam choose_data_case_223549
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_223548
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223547
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223546
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223545
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223544
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_ub_cl_pair_223551
                                                                     (case
                                                                     time_ub_cl_pair_223551
@@ -824,9 +762,7 @@
                                                                     pv11_list_t_225000]]]]]]])))
                                                                     pv11_pair_a_224929])))))
                                                                     [(builtin unConstrData)
-                                                                    time_ub_cl_data_223543]])
-                                                                    (delay
-                                                                    (error))]))
+                                                                    time_ub_cl_data_223543]]))
                                                                     [f_headList_225011
                                                                     [f_tailList_225012
                                                                     time_ub_fields_223536]]])
@@ -860,23 +796,15 @@
                                                                     [(lam time_ub_fields_223767
                                                                     [(lam time_range_end_223772
                                                                     [(lam time_ub_cl_data_223774
-                                                                    (force
-                                                                    [f_ifThenElse_225009
+                                                                    (case
                                                                     [f_chooseData_225015
                                                                     time_ub_cl_data_223774
-                                                                    (lam choose_data_case_223780
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_223779
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223778
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223777
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223776
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_223775
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_ub_cl_pair_223782
                                                                     (case
                                                                     time_ub_cl_pair_223782
@@ -1077,9 +1005,7 @@
                                                                     pv11_list_t_225000]]]]]]])))
                                                                     pv11_pair_a_224931])))))
                                                                     [(builtin unConstrData)
-                                                                    time_ub_cl_data_223774]])
-                                                                    (delay
-                                                                    (error))]))
+                                                                    time_ub_cl_data_223774]]))
                                                                     [f_headList_225011
                                                                     [f_tailList_225012
                                                                     time_ub_fields_223767]]])
@@ -1102,9 +1028,7 @@
                                                                     v3_txinfo_fields_223163]]]]]]]]]])))
                                                                     pv11_pair_a_224933])))))
                                                                     [(builtin unConstrData)
-                                                                    time_lb_cl_data_223498]])
-                                                                    (delay
-                                                                    (error))]))
+                                                                    time_lb_cl_data_223498]]))
                                                                     [f_headList_225011
                                                                     [f_tailList_225012
                                                                     time_lb_fields_223491]]])
@@ -1142,23 +1066,15 @@
                                                                     [(lam time_lb_fields_223997
                                                                     [(lam time_range_start_224002
                                                                     [(lam time_lb_cl_data_224004
-                                                                    (force
-                                                                    [f_ifThenElse_225009
+                                                                    (case
                                                                     [f_chooseData_225015
                                                                     time_lb_cl_data_224004
-                                                                    (lam choose_data_case_224010
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_224009
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_224008
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_224007
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_224006
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_224005
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_lb_cl_pair_224012
                                                                     (case
                                                                     time_lb_cl_pair_224012
@@ -1543,9 +1459,7 @@
                                                                     pv11_list_t_225000]]]]]]]))))
                                                                     pv11_pair_a_224935])))))
                                                                     [(builtin unConstrData)
-                                                                    time_lb_cl_data_224004]])
-                                                                    (delay
-                                                                    (error))]))
+                                                                    time_lb_cl_data_224004]]))
                                                                     [f_headList_225011
                                                                     [f_tailList_225012
                                                                     time_lb_fields_223997]]])
@@ -1583,23 +1497,15 @@
                                                                     [(lam time_ub_fields_224416
                                                                     [(lam time_range_end_224421
                                                                     [(lam time_ub_cl_data_224423
-                                                                    (force
-                                                                    [f_ifThenElse_225009
+                                                                    (case
                                                                     [f_chooseData_225015
                                                                     time_ub_cl_data_224423
-                                                                    (lam choose_data_case_224429
-                                                                    (con bool True))
-                                                                    (lam choose_data_case_224428
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_224427
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_224426
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_224425
-                                                                    (con bool False))
-                                                                    (lam choose_data_case_224424
-                                                                    (con bool False))]
-                                                                    (delay
+                                                                    (con bool True)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)]
+                                                                    (error)
                                                                     [(lam time_ub_cl_pair_224431
                                                                     (case
                                                                     time_ub_cl_pair_224431
@@ -2158,9 +2064,7 @@
                                                                     PROP_REDEEMER_223147]]])))
                                                                     pv11_pair_a_224937])))))
                                                                     [(builtin unConstrData)
-                                                                    time_ub_cl_data_224423]])
-                                                                    (delay
-                                                                    (error))]))
+                                                                    time_ub_cl_data_224423]]))
                                                                     [f_headList_225011
                                                                     [f_tailList_225012
                                                                     time_ub_fields_224416]]])
