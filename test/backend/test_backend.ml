@@ -2219,18 +2219,20 @@ let test_eval_data_misc_builtins _ =
   let d_list = Data (DataList [ I Z.one ]) in
   let d_i = Data (I (Z.of_int 5)) in
   let d_b = Data (B (Bytes.of_string "x")) in
-  (* Corrected arity: scrutinee + six branches (constr/map/list/int/
-     bytestring/string) = 7. The string branch is accepted but
-     unreachable here — this backend's Data model has no String
-     variant. *)
+  (* Real Plutus arity: scrutinee + five branches
+     (constr/map/list/int/bytestring) = 6 term arguments; the builtin
+     returns the selected branch value. The in-tree 7-argument
+     emission adds a sixth, unreachable string branch; the O3
+     choosedata pass rewrites to this real form (see
+     [Optimize.choosedata_kind_test] and its pluc-backed
+     regressions). *)
   let choose d =
-    let a1 = Apply (Builtin ChooseData, Constant d) in
-    let a2 = Apply (a1, Constant (Integer (Z.of_int 0))) in
-    let a3 = Apply (a2, Constant (Integer (Z.of_int 1))) in
-    let a4 = Apply (a3, Constant (Integer (Z.of_int 2))) in
-    let a5 = Apply (a4, Constant (Integer (Z.of_int 3))) in
-    let a6 = Apply (a5, Constant (Integer (Z.of_int 4))) in
-    Apply (a6, Constant (Integer (Z.of_int 5)))
+    let a0 = Apply (Force (Builtin ChooseData), Constant d) in
+    let a1 = Apply (a0, Constant (Integer (Z.of_int 0))) in
+    let a2 = Apply (a1, Constant (Integer (Z.of_int 1))) in
+    let a3 = Apply (a2, Constant (Integer (Z.of_int 2))) in
+    let a4 = Apply (a3, Constant (Integer (Z.of_int 3))) in
+    Apply (a4, Constant (Integer (Z.of_int 4)))
   in
   expect_int ~msg:"chooseData constr → 0" (choose d_case) 0;
   expect_int ~msg:"chooseData map → 1" (choose d_map) 1;
