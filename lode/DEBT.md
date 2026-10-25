@@ -1542,17 +1542,249 @@ small fixture in an OUnit suite.
 
 ## Test flakes under host load (2026-10-24)
 
-### DEBT-FLAKE-1 — `pluc-contained:7:root-before-descendant` depends on a 50 ms wall limit (not fixed)
+### DEBT-FLAKE-1 — `pluc-contained:7:root-before-descendant` depended on a 50 ms wall limit (fixed)
 
 `test/backend/test_pluc_contained.ml` `test_root_exit_before_descendant`
-runs the `pipe-root` helper with `~wall_seconds:0.05` and asserts that
+ran the `pipe-root` helper with `~wall_seconds:0.05` and asserted that
 the timed-out result's stdout holds the descendant pid. Under host load
-the limit can expire before the helper writes the pid, and the case
-fails with "pipe-holding descendant pid was not captured". Seen once in
+the limit could expire before the helper wrote the pid, and the case
+failed with "pipe-holding descendant pid was not captured". Seen once in
 gate r25 (staging merge 10b516049, which changes no spawn code); 5/5
-direct reruns pass. Fix direction: let the helper signal readiness (pid
-written) before the root exits, or raise the wall limit and assert the
-timeout separately.
+direct reruns pass.
+
+Fixed 2026-10-24 (commit `aebec3a75`): the proof is split. The
+short-lived-descendant run captures the pid and proves reaping with no
+timeout pressure (60 s cap, completes at EOF), while the `pipe-root`
+run asserts only the `Timed_out` kind at the original 50 ms wall —
+scheduling-independent, since the supervisor's pipes are open from
+spawn. The `pipe-root` descendant is forked rather than re-executed,
+and the kill grace is a 20 s cap covering init's reap tail. All
+assertions kept. Evidence: before, 48/50 + 59/60 under a 10-CPU burner
+with the recorded message (plus a capture failure at wall 2.0 in an
+interim variant, proving helper exec tails exceed seconds under load);
+after, 50/50 under the same burn, full `test_pluc_contained` 12/12 OK.
+
+Round-2 follow-up 2026-10-25 (commit `fe19b795a`): the split had dropped
+the stdout assertion on the timed-out run, so the conjunction was no
+longer proved there. Restored: the timed-out run asserts `Timed_out`,
+parses `descendant:group` from the timed-out failure's own stdout, and
+proves the group empty afterwards — excluding the runner's own pid,
+which is provably outside the child group (excluding the descendant
+would hide exactly the leak this proves absent). Walls from measurement
+under a 10-CPU burner (60 runs): spawn-to-pid-written latency max 14 ms
+(p50 6 ms); reap tail after direct SIGKILL max 158 ms (p50 11 ms), kills
+60/60 clean. Wall 0.05 → 0.5 s (~35x margin; the run always lasts the
+full wall, ~0.5 s added). Kill grace 20 s → 1.0 s: a cap, not a wait
+(cleanup ends as soon as the group is empty), covering the worst
+observed reap tail ~6x. Evidence: full `test_pluc_contained` 12/12;
+`root-before-descendant` 50/50 under the burner.
+
+### DEBT-FLAKE-2 — `BudgetDeadlineTest` wall deadlines raced setup latency (fixed)
+
+Four cases of `scripts/test/cost/test_loop.py` `BudgetDeadlineTest`
+used real wall-clock deadlines against real-subprocess setup phases
+whose latency under host load is unbounded: 30/30 class runs under a
+10-CPU burner failed 29 (exhaustion_between_setup 29/30 — `LoopError`
+from `claim_branch` or a wrong-phase "during setup" reason as the 1 s
+budget burned in fixture/setup git; every_phase 12/30 and
+git_operations 2/30 — discard as the 30/60 s budgets burned before
+judging; retry_shares 1/30 — budget-exhausted from the second snapshot's
+mocked ~1 s real budget). The `loop.py` deadline machinery
+(`cap_timeout`, `_deadline_budget`, `build_slot` allowance) is correct
+in all four cases — no product change. Fixed 2026-10-24 (commit
+`0a540c443`, test-timing only): the monotonic clock is frozen
+(precedent in-file) so deadline decisions and per-phase caps cannot
+race scaffolding latency, and scaffolding git keeps real configured
+timeouts where the frozen remaining would be marginal. Every assertion
+unchanged. Evidence: 11/11 unloaded OK; 15/15 under the same burn OK.
+
+### DEBT-FLAKE-4 — `pluc-contained:6:timeout-cleanup` parsed a pid from a 50 ms timed-out run (fixed)
+
+Same race as DEBT-FLAKE-1 round 2: the `timeout` helper prints its pid
+right after the root starts and then loops forever, so the run always
+lasts the full wall — but a 50 ms wall could expire before the pid was
+written under load (`int_of_string` on empty stdout). Fixed 2026-10-25
+(commit `fe19b795a`, shared with the FLAKE-1 follow-up): wall 0.05 →
+0.5 s from the same 60-run latency measurement (~35x margin; the run
+always lasts the full wall, ~0.5 s added), kill grace 1.0 s cap for the
+same reap tail. Every assertion unchanged. Evidence: before, 50/50 passes
+under the burner — the race needs a spawn stall above 50 ms and the
+worst observed was 14 ms, so the fix buys margin rather than flipping a
+red test (the pre-fork round-1 failures, 48/50 + 59/60, prove the
+mechanism); after, 50/50 under the same burner.
+
+### DEBT-FLAKE-3 — `reg_D9_perform_calls` gate failures: wall-clock `pluc --timeout` guard under load, not CPU (fixed; CPU analysis stands)
+
+`test/reg_D9_perform_calls.ml` `test_cu229_compiles` (`cu229_cpu_bound_s`
+= 900.0) was reported over bound under load in a full gate. Measured
+2026-10-24: the reported time is process-tree CPU (`Unix.times`
+utime+stime+cutime+cstime — the parent plus the reaped forked compile
+child; sleeping/waiting excluded, proved by CPU ~5 s against wall
+34–278 s): isolated 5.0/4.8/4.9 s CPU (wall 86/55/34 s), loaded
+(10-CPU burner) 5.2/5.3/5.2 s CPU (wall 211/263/278 s). Load-invariant
+with ~175x headroom, so load cannot inflate it past the bound and no
+change was made. The only in-repo path found to `dt > 900` is the pasted-form
+blowup via an ambient `CABOL_DEBUG_PERFORM_CALL_BUDGET` override
+(DEBT-D9): with the override forced on, the forked child burns past a
+60 s CPU cap and dies (404 s wall). That establishes only that the
+overridden build burns more than 60 s CPU — it does not establish that an
+uncapped run exceeds 900 s ("sails past 900 s" is an extrapolation from a
+run the cap killed, not a measured exceedance), and "only path" covers the
+paths examined, not a proven exclusivity;
+nothing in the repo's build/test path sets that variable. The gate
+exceedance was therefore not CPU inflation under load (wall time, e.g.
+`pluc --parse-only` of the 2.8 MB UPLC at 30–270 s wall, is the
+load-sensitive part and is not bounded by this test).
+
+Correction 2026-10-25, revised round 3: the `Parse error: Unexpected
+character '_'` failures on f10/f7/cu229 artifacts did not come from the
+gate toolchain — they came from runs that bypassed direnv and used the
+defective ambient-PATH pluc. Under the fixed pinned pluc
+(`/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`,
+version 0.2.0) leading-underscore binders parse: the controller probe
+`(program 1.1.0 [(lam __x __x) (con integer 1)])` evaluates to
+`(con integer 1)` (replicated round 3 through direnv, PROBE_EXIT:0), and
+`reg_D9_perform_calls` passed in the staging gates r26, r27b and r28,
+which run under direnv with that pluc. Commit `80fdfb0bd` (codegen
+`sanitize_name` stripping leading underscores, the
+`transform_perform.ml` comment change, and the f7 pin change) was
+therefore a product naming change on a false premise and outside this
+lane; it was reverted with `git revert` (commit `51fc47151`), restoring
+`__cabol_perf_fn_*` output, the `__cabol_perf_fn_` f7 pin, and both
+comments. The CU-229 CPU analysis above stands as evidence (bound kept,
+no change). The nested f10 case: its artifacts contain no `__` names and
+parse under every pluc — the gate's "f10-nested-default-O3: accepts 14"
+failure is the stale gate pluc (0.1.0) statically rejecting valid O3
+output ("Type mismatch: Case scrutinee must be constructor, got type 0")
+while the pinned pluc (0.2.0) accepts it. The O3 output is valid: O1 and
+O3 artifacts agree on all four probe inputs under the pinned pluc (14
+accepts with unit; 15/0/200 reject with the same evaluation error), so
+this is a stale-toolchain rejection, not a product or load defect — the
+gate must run the pinned toolchain through direnv. Guard notes (the real
+load flake): pluc's `--timeout` is wall-clock (a 3 s guard fired at 3028
+ms wall with ~0.5 s CPU under load, exit 3), and eval CPU is centiseconds
+(user+sys round to 0.00 s on all three f10 artifacts) while wall stretches
+with contention (0.01–1 s), so the 60 s wall guard could false-red under
+enough load: commit `677a2be1a` replaces it with `ulimit -t` 60 CPU
+seconds (a spin is killed with SIGXCPU, exit 152, still nonzero) keeping
+a 600 s wall only as a backstop for stalls that burn no CPU. Every
+acceptance/rejection assertion kept. Evidence (round 3, post-revert,
+through direnv with the pinned pluc): the probe evaluates; 27/27
+`reg_D9_perform_calls` tests pass sequentially — 25 in one per-test loop
+(tests 0-2, 4-23, 25, 26), test 24 solo (582 s wall under lane
+contention), cu229 solo (27 s wall, cpu=4.8 s, 2.8 MB artifact "Parsing
+successful."); test 23 passes twice under the 10-CPU burner (11 s, 7 s
+wall); test 24 passes under the burner (3661 s wall, exit 0; two earlier
+attempts hit 1500 s and 3000 s timeouts with no failure output on a host
+at load 44-70 on 10 cores — OCaml stdout is block-buffered to file, so a
+killed run shows no progress). The suite lists 27 cases numbered 0-26
+(the f10 pair is 23/24); one single full-suite run hit `timeout` 1500
+inside cu229 while other lanes' test processes contended the host,
+superseded by these same-binary split runs.
+
+### DEBT-FLAKE-5 — parity-audit `run_checked` cleanup crashed with killpg EPERM under load (fixed)
+
+`make test-language-sample-parity-audit` died with `[Errno 1] Operation
+not permitted` (exit 2) after the content phases passed. Cause: the
+`finally`-block `terminate_group` signalled the child's process group
+unconditionally after every run, catching only `ProcessLookupError`;
+on macOS a group that is already gone (zombies only, no members left, or
+a reused pgid) reports EPERM instead of ESRCH — measured 18/300 on raw
+killpg and 3/300 through `run_checked` under a 10-CPU burner, and the
+first full audit under the burner crashed the same way. Fixed 2026-10-25
+(commit `33b76d199`): a group that is already gone is not an error, EPERM
+is tolerated around the TERM/KILL signals, the child surviving SIGKILL
+fails the run, and a group that still has a live member fails the run
+(verified by pgrep/ps enumeration excluding zombies — a leaked `sleep`
+grandchild was shown to fail the run). Evidence: 300/300 `run_checked`
+loop clean; 10/10 full audits under the burner pass.
+
+Follow-up 2026-10-25, R1 review (commits `f8ffbc0b6`, `443fd26a9`,
+`8349e7c6b`): the reviewer's probe showed two gaps in the `33b76d199`
+fix. (1) Liveness inspection failed open: any pgrep/ps exception, timeout
+or failed lookup (e.g. a real pgrep exit 3 "Cannot get process list") read
+as "group empty", so a leaked live descendant passed while its heartbeat
+kept advancing. Only confirmed absence reads as empty now (pgrep exit 1;
+a ps lookup saying the pid is gone or a zombie); any other exit, exception
+or timeout raises AuditError naming the failed command, failing the run
+after cleanup. (2) A group with a live member after the root exited raised
+without terminating the members, and the SIGKILL was skipped once TERM had
+reaped the root, so descendants kept running. Cleanup now always runs
+first (SIGTERM to the group, short bounded wait, SIGKILL to the group;
+ESRCH and the macOS zombie-only/gone EPERM tolerated as before) whether
+the root is still running or not, the group is verified empty, and only
+then is the kept live-after-exit failure raised. The harness self-test
+(`make test-language-sample-parity-self-test`) regresses the probe
+scenarios in-process: a SIGTERM-ignoring heartbeat grandchild fails with
+"live member after exit" and its heartbeat stops; a clean command returns
+0; pgrep exit 3 and a pgrep timeout each fail naming the pgrep inspection.
+Evidence: reviewer probe vs the fixed HEAD — BASE normal RETURNED 0 with
+the heartbeat stopped, HEAD normal RAISED "live member after exit" with
+the heartbeat stopped, pgrep-timeout/pgrep-error/ps-timeout each RAISED
+naming the failed inspection with the heartbeat stopped, members-visible
+RAISED with the heartbeat stopped (log
+`scratchpad/takeover/flakes/parity_probe_head_r4.log`); 10/10 full audits
+under the 10-CPU burner pass (logs `audit_burn_r4_1..10.log`) plus 1/1
+without the burner (exit 0, ~105 s, log `audit_noburn_r4.log`).
+
+Follow-up 2026-10-25, R2 review (commits `b7f366f30`, `3f77897b7`): the
+narrow review showed the R1 rule still failed open and hid diagnostics.
+(1) Every nonzero `ps` exit read as "absent", so an injected exit 2
+"Cannot get process list" let a leaking command RETURN 0 (and with signal
+EPERM also injected the heartbeat kept running). Only a confirmed
+disappearance reads as absent now, measured on this host: `ps -o
+pgid=,stat= -p PID` for a gone pid exits 1 with empty stdout and stderr;
+an out-of-range pid also exits 1 but with an error on stderr; a zombie
+exits 0 with a Z state; a live pid exits 0 with its pgid and state. Any
+other exit code, any stderr, an unparseable line, an exception or a
+timeout raises AuditError naming the failed inspection, failing the run
+after cleanup. This supersedes the R1 sentence above: a ps lookup "saying
+the pid is gone" is no longer enough — exactly exit 1 with no output
+counts as gone. (2) A cleanup inspection failure used to replace the
+command's own failure: an exit 7 with a diagnostic, and an output-cap
+violation, each reported only "pgrep inspection failed". The command's
+own outcome is now reported first — exit code with stdout/stderr head, or
+the output-policy message — with the cleanup failure attached; the run
+still fails. (3) The `ps` state check no longer trusts pgrep grouping
+alone: pgid and state are read in one `ps -o pgid=,stat=` call and a pid
+counts as a live member only if its pgid is still the group and it is not
+a zombie, so a recycled pid cannot report as a leak. A single-field ps
+success line (only stubs answering the old format produce one; the real
+call always prints both columns) falls back to confirming membership with
+getpgid instead of trusting pgrep. Cleanup has one aggregate deadline:
+all inspections and waits share 30 s (individual inspections keep 10 s
+limits); expiring it raises AuditError and fails the run. The post-reap
+`killpg` recycled-PGID race stays theoretical and is accepted: once the
+root is reaped, the pgid could in principle be recycled before the
+unconditional SIGKILL lands on an unrelated group, but the window is one
+syscall after the reap observation, no occurrence was ever observed, and
+skipping the signal would leave real leaked descendants running, which
+round 4 item 2 forbids. The harness self-test regresses all of this
+in-process: ps-error and ps-error-and-EPERM fail naming the ps
+inspection (heartbeat stopped where signals work); exit 7 and the
+output-cap violation report the primary failure first with the cleanup
+failure attached; a recycled pid is not a member, a same-group live pid
+is, a zombie is not. Evidence: reviewer r2 probes and the round-1 probe
+at the new HEAD (no scenario RETURNED 0 with a leak; heartbeats stopped
+where signals are delivered; primary failures shown); `make
+test-language-sample-parity-self-test` passes; 5/5 full audits under the
+10-CPU burner pass plus 1/1 without (logs `scratchpad/takeover/flakes/r5/`).
+
+### DEBT-UPLC-TEXT-LEADING-UNDERSCORE — generated UPLC binders print with a leading underscore (open)
+
+`src/cps/transform_perform.ml` mints generated shared-function binders
+with a double-underscore prefix (`__cabol_perf_fn_*`,
+`__cabol_perf_ret`, ...); `src/uplc/codegen_textual.ml` prints them
+verbatim, so emitted UPLC text contains leading-underscore names. The
+pinned pluc (0.2.0) accepts them (round-3 probe through direnv; staging
+gates r26/r27b/r28), but it is unchecked whether the reference Plutus
+textual grammar and other tools accept a leading underscore: neither the
+Plutus `uplc` executable nor `aiken uplc` is in the dev shell (checked
+round 3 via `command -v` under direnv; only the pinned pluc is present).
+If the reference grammar/tools reject it, fix the naming in its own lane
+with an output survey (a generated-binder prefix that stays unspellable
+in COBOL yet letter-led in text) — do not change naming in a flake lane.
+No behavior change here.
 
 ## CABOL data-array builtin-args lane (2026-10-24)
 
