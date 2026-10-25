@@ -204,14 +204,17 @@ let builtin_arity = function
   (* PV11 / CIP-132: dropList takes the count plus the list. *)
   | Uplc_ast.DropList -> 2
   (* Data *)
-  (* H5: the on-chain Plutus builtin is chooseData :: Data -> a -> a -> a ->
-     a -> a — the scrutinee plus FIVE branch thunks (constr, map, list,
-     int, bytestring), arity 6 (mkApp6 in the plutus-core benchmarks; the
-     last polymorphic [a] in the PlutusTx signature is the result type).
-     The 7-argument shape here is the in-tree emission convention: this
-     backend emits an extra, currently unreachable, string branch, and the
-     builtin applies the selected thunk to unit itself. *)
-  | Uplc_ast.ChooseData -> 7
+  (* The on-chain Plutus builtin is chooseData :: Data -> a -> a -> a ->
+     a -> a — the scrutinee plus FIVE branches (constr, map, list, int,
+     bytestring), arity 6, returning the selected branch VALUE; any
+     further application is an ordinary application of that value.
+     The 7-argument shape is the in-tree O1 emission convention (the
+     Data plus six lambdas over branch values, constr through string):
+     under the real arity the builtin saturates at six arguments and
+     the selected branch lambda is then applied to the sixth branch
+     argument, which it ignores, recovering the value. Both shapes
+     agree here and in pluc. *)
+  | Uplc_ast.ChooseData -> 6
   | Uplc_ast.ConstrData -> 2
   | Uplc_ast.MapData | Uplc_ast.ListData | Uplc_ast.IData
   | Uplc_ast.BData | Uplc_ast.UnConstrData | Uplc_ast.UnMapData
@@ -940,21 +943,20 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
              Uplc_ast.Data k, Uplc_ast.Data v)))
   | Uplc_ast.MkPairData, _ ->
       Error (Step_fail "mkPairData: expected two Data")
-  | Uplc_ast.ChooseData, [ d; c; m; l; i; by; _st ] -> (
-      (* The reducer yields the selected branch thunk; the Apply case
-         binds it to unit (Plutus applies the branch inside the
-         builtin). *)
+  | Uplc_ast.ChooseData, [ d; c; m; l; i; by ] -> (
+      (* Real Plutus semantics: return the selected branch VALUE
+         as-is — no unit application inside the builtin. A 7th
+         argument (the in-tree O1 emission's sixth branch) is an
+         ordinary application handled by the generic Apply path: the
+         selected branch is a lambda that ignores it. NOTE: this
+         backend's Data model has no String variant, so a sixth
+         branch is unreachable from a Data scrutinee. *)
       match d with
       | VConst (Uplc_ast.Data (Uplc_ast.Constr _)) -> Ok c
       | VConst (Uplc_ast.Data (Uplc_ast.Map _)) -> Ok m
       | VConst (Uplc_ast.Data (Uplc_ast.DataList _)) -> Ok l
       | VConst (Uplc_ast.Data (Uplc_ast.I _)) -> Ok i
       | VConst (Uplc_ast.Data (Uplc_ast.B _)) -> Ok by
-      (* NOTE: this backend's Data model has no String variant, so the
-         string branch is unreachable from a Data scrutinee today. Plutus
-         chooseData itself takes only five branches (constr, map, list,
-         int, bytestring); the sixth is this backend's emission convention,
-         accepted at arity 7 to match the code this compiler emits. *)
       | _ -> Error (Step_fail "chooseData: non-Data scrutinee"))
   | _ ->
       (* Unreachable for the builtins implemented above; arity support is
@@ -1032,19 +1034,6 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                                   (Step_fail
                                      "ifThenElse: non-bool condition"))
                         | _ -> Error (Step_fail "ifThenElse: bad arity")))
-                | Uplc_ast.ChooseData -> (
-                    (* Plutus chooseData applies the selected
-                       branch thunk to unit itself; the reducer
-                       yields the branch closure, so bind the
-                       unit argument here. *)
-                    match reduce_builtin b acc' with
-                    | Error e -> Error e
-                    | Ok (VClosure (env', n, body)) ->
-                        with_scope obs (scope_name n) (fun () ->
-                            eval obs steps
-                              (extend env' n (VConst Uplc_ast.Unit))
-                              body)
-                    | Ok v -> Ok v)
                 | _ -> reduce_builtin b acc'))
           else Error (Step_fail "builtin: over-applied"))
       | VConst _ -> Error (Step_fail "applied non-function (constant)")

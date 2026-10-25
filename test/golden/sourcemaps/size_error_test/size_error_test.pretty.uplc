@@ -1,11 +1,5 @@
 (program 1.1.0 (lam ctx_0
-  (case [(builtin equalsInteger) [(force (builtin chooseData)) ctx_0 (lam choose_data_case_4239
-        (con integer 0)) (lam choose_data_case_4238
-        (con integer 1)) (lam choose_data_case_4237
-        (con integer 2)) (lam choose_data_case_4236
-        (con integer 3)) (lam choose_data_case_4235
-        (con integer 4)) (lam choose_data_case_4234
-        (con integer 5))] (con integer 0)] (error) [(lam v3_ctx_pair_4242
+  (case [(force (builtin chooseData)) ctx_0 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_ctx_pair_4242
     (case v3_ctx_pair_4242 (lam pv11_pair_a_4346
       (lam pv11_pair_b_4347
         (case [(builtin equalsInteger) pv11_pair_a_4346 (con integer 0)] (error) [(lam v3_ctx_fields_4245
@@ -23,13 +17,7 @@
                                 [(lam SCRIPT_INFO_4254
                                   (case v3_shape_tail_130_4253 (lam pv11_list_h_4390
                                     (lam pv11_list_t_4391
-                                      (error))) (case [(builtin equalsInteger) [(force (builtin chooseData)) SCRIPT_TRANSACTION_RECORD_4248 (lam choose_data_case_4261
-                                        (con integer 0)) (lam choose_data_case_4260
-                                        (con integer 1)) (lam choose_data_case_4259
-                                        (con integer 2)) (lam choose_data_case_4258
-                                        (con integer 3)) (lam choose_data_case_4257
-                                        (con integer 4)) (lam choose_data_case_4256
-                                        (con integer 5))] (con integer 0)] (error) [(lam v3_txinfo_pair_4264
+                                      (error))) (case [(force (builtin chooseData)) SCRIPT_TRANSACTION_RECORD_4248 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_txinfo_pair_4264
                                     (case v3_txinfo_pair_4264 (lam pv11_pair_a_4344
                                       (lam pv11_pair_b_4345
                                         (case [(builtin equalsInteger) pv11_pair_a_4344 (con integer 0)] (error) [(lam v3_txinfo_fields_4267
@@ -80,13 +68,7 @@
                                                                                                                                   [(lam v3_shape_tail_79_4297
                                                                                                                                     (case v3_shape_tail_79_4297 (lam pv11_list_h_4358
                                                                                                                                       (lam pv11_list_t_4359
-                                                                                                                                        (case [(force (builtin nullList)) pv11_list_t_4359] (error) (case [(builtin equalsInteger) [(force (builtin chooseData)) SCRIPT_INFO_4254 (lam choose_data_case_4306
-                                                                                                                                              (con integer 0)) (lam choose_data_case_4305
-                                                                                                                                              (con integer 1)) (lam choose_data_case_4304
-                                                                                                                                              (con integer 2)) (lam choose_data_case_4303
-                                                                                                                                              (con integer 3)) (lam choose_data_case_4302
-                                                                                                                                              (con integer 4)) (lam choose_data_case_4301
-                                                                                                                                              (con integer 5))] (con integer 0)] (error) [(lam v3_si_pair_4309
+                                                                                                                                        (case [(force (builtin nullList)) pv11_list_t_4359] (error) (case [(force (builtin chooseData)) SCRIPT_INFO_4254 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_si_pair_4309
                                                                                                                                           (case v3_si_pair_4309 (lam pv11_pair_a_4342
                                                                                                                                             (lam pv11_pair_b_4343
                                                                                                                                               (case [(builtin equalsInteger) pv11_pair_a_4342 (con integer 1)] (error) [(lam v3_si_fields_4312
@@ -100,13 +82,7 @@
                                                                                                                                                               [(lam v3_maybeDatum_4318
                                                                                                                                                                 (case v3_shape_tail_32_4317 (lam pv11_list_h_4352
                                                                                                                                                                   (lam pv11_list_t_4353
-                                                                                                                                                                    (error))) (case [(builtin equalsInteger) [(force (builtin chooseData)) v3_maybeDatum_4318 (lam choose_data_case_4325
-                                                                                                                                                                      (con integer 0)) (lam choose_data_case_4324
-                                                                                                                                                                      (con integer 1)) (lam choose_data_case_4323
-                                                                                                                                                                      (con integer 2)) (lam choose_data_case_4322
-                                                                                                                                                                      (con integer 3)) (lam choose_data_case_4321
-                                                                                                                                                                      (con integer 4)) (lam choose_data_case_4320
-                                                                                                                                                                      (con integer 5))] (con integer 0)] (error) [(lam v3_md_pair_4328
+                                                                                                                                                                    (error))) (case [(force (builtin chooseData)) v3_maybeDatum_4318 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_md_pair_4328
                                                                                                                                                                   (case v3_md_pair_4328 (lam pv11_pair_a_4340
                                                                                                                                                                     (lam pv11_pair_b_4341
                                                                                                                                                                       (case [(builtin equalsInteger) pv11_pair_a_4340 (con integer 0)] (error) [(lam v3_md_fields_4331

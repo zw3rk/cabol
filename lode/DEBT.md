@@ -1909,3 +1909,76 @@ initializer programs):
   this lane's rule but a non-array operand — the register records
   it as the stated exception. Fix direction: route the tag through
   the `LINKAGE` arm of `unwrap_integer_arg_if_linkage` as well.
+
+## O3 choosedata kind-test lane (2026-10-25)
+
+### DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION: totality analysis assumes well-typed builtin arguments (open)
+
+`Builtin_domain.may_fail` (`src/uplc/builtin_domain.ml:14`)
+models only out-of-domain failures (empty list, wrong Data tag,
+division by zero, malformed key/point/length, …) and returns
+`false` for every other builtin — including `chooseData` and
+`equalsInteger`, which fail in pluc on ill-typed arguments
+(non-Data scrutinee, non-integer comparison operand). So
+`Optimize.is_total` (`src/uplc/optimize.ml:256`) treats an
+ill-typed builtin application as total, and dead-binding/beta
+passes erase it when its value is unused, turning a rejection
+into an acceptance. Verified predating this lane at `93fe731d1`
+(controller) and at head (lane session 1, fixed pluc 0.2.0):
+probes in `scratchpad/takeover/choosedata/ctl/tot/probe.ml`
+- `six_const`: `[(lam unused (con integer 9)) [equalsInteger
+  <7-arg chooseData over (con integer 0), six constant bodies>
+  (con integer 0)]]` — in: `Type mismatch: Expected data
+  constant` (rc=6); full-O3 out: `(con integer 9)` (rc=0);
+- `eqbs`: `[(lam unused (con integer 9)) [equalsInteger
+  (con bytestring #) (con integer 0)]]` — in: `Type mismatch:
+  Expected integer constant` (rc=6); full-O3 out:
+  `(con integer 9)` (rc=0).
+The invariant this relies on: the compilers emit well-typed
+builtin arguments, so no reachable program trips the gap.
+Consequence if that invariant breaks: any unused ill-typed
+builtin application is silently erased and a failing script
+succeeds. Fix direction: extend the may-fail table (or
+`is_total`) with ill-typed-argument failures, or make
+dead-binding elimination keep unused applications whose
+builtin could fail on its actual argument types; re-pin every
+O3 golden whose output changes. Not fixed here: the
+choosedata pass itself is sound under the same invariant and
+adds its own totality rule (it never changes `is_total` of a
+rewritten term — see the `choosedata` doc comment in
+`src/uplc/optimize.ml`), with regressions in
+`test/backend/reg_choosedata_kind_test.ml`.
+
+### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (open)
+
+The single-shot passes after the fixpoint (`choosedata`,
+`pv11case`, `lazycase`, `pv11pair`, `pv11list` in
+`optimize_o3_term`, `src/uplc/optimize.ml`) can compose only in
+one run, and the composed shape is not fully reduced in that
+run: `pv11pair`/`pv11list` build a beta redex `[(lam p (case p
+...)) E]` after the fixpoint beta loop already ran, so a second
+O3 run inlines it — values equal, CPU/memory strictly lower.
+The choosedata lane extends the inputs that hit this: a
+7-argument emission has no static type (`static_arity` gives
+chooseData arity 6, so `typeof_env` is `None`), and only the R2
+shape (five bare constants) is a known pair/list that
+`pv11pair`/`pv11list` consume. Verified in lane session 1 with
+`scratchpad/takeover/choosedata/idempotency_probe.ml` (direct
+`typeof_env`/`optimize_at_level` probes, same shapes as the
+reviewer's `r2_composed_{pair,list}.old.uplc`):
+- pair: 7-arg E `unknown`, 6-arg E `(pair int int)`,
+  pv11-before-choosedata fires `false`; O3 once 25 nodes
+  `Success(8)`, O3 twice 22 nodes `Success(8)`;
+- list: 7-arg E `unknown`, 6-arg E `(list int)`,
+  pv11list-before-choosedata fires `false`; O3 once 22 nodes
+  `Success(6)`, O3 twice 19 nodes `Success(6)`;
+- with `CABOL_DEBUG_UPLC_DISABLE=choosedata` both are idempotent
+  (37/37 and 34/34 nodes), i.e. base-like behavior.
+A pure reorder cannot fix it (pv11 before choosedata provably
+does not fire — the 7-argument scrutinee is untyped). Closing it
+needs another beta/deadbind round after the single-shot passes,
+a pipeline-wide change to every O3 output: not done here, no
+corpus effect from this entry. Fix direction: run one
+beta+deadbind fixpoint after `pv11list` (before CSE) and re-pin
+every O3 golden whose fee falls; confirm the full corpus judge
+still shows no rise and no verdict flip.

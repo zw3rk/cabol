@@ -354,11 +354,15 @@ let rec generate_term_with_origin origin env = function
             | [ list ] -> List_helpers.generate_list_length list
             | _ -> failwith "PListLength expects exactly 1 argument")
         | PChooseData -> (
-            (* H5: chooseData takes the inspected Data plus six *branch
-               lambdas* (constr/map/list/int/bytestring/string). The CALL
-               surface is eager, so each compiled branch value is wrapped
-               in a trivial lambda; the builtin applies the selected one
-               to unit, recovering the value. *)
+            (* In-tree 7-argument convention: the inspected Data plus
+               six *branch lambdas* (constr/map/list/int/bytestring/
+               string). The CALL surface is eager, so each compiled
+               branch value is wrapped in a trivial lambda. Plutus'
+               real chooseData has arity 6 and returns the selected
+               branch value; the selected lambda (which ignores its
+               argument) is then applied to the sixth branch,
+               recovering the value. The O3 choosedata pass rewrites
+               this to the real 6-argument form. *)
             match List.map (generate_term_with_origin origin env) args with
             | [ data_term; b_constr; b_map; b_list; b_int; b_bs; b_str ] ->
                 let branch t = Lambda (fresh_name "choose_data_case", t) in

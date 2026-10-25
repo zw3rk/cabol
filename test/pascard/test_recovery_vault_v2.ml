@@ -344,12 +344,17 @@ let test_v2_fc05_retained_artifact_evidence _ =
        2e5992ae236a37d68384561c147c8c52 -> ff7f169e436a722f87ae1ffe32831df6,
        pretty 36,699 -> 35,859, compact 29,201 -> 28,361,
        map 14,849 -> 14,114 (verdict unchanged per measure+guard
-       equality; fees fall). *)
-    { fingerprint = "ff7f169e436a722f87ae1ffe32831df6";
+       equality; fees fall).
+       O3 choosedata kind-test, 2026-10-25: re-pinned fingerprint
+       ff7f169e436a722f87ae1ffe32831df6 -> 4d28bd8bfd561b2491cb400d11bf1bdb,
+       pretty 35,859 -> 35,043, compact 28,361 -> 28,133,
+       map 14,114 -> 13,945 (verdict unchanged per measure+guard equality;
+       fees fall). *)
+    { fingerprint = "4d28bd8bfd561b2491cb400d11bf1bdb";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 35859;
-      compact_chars = 28361;
-      map_chars = 14114 }
+      pretty_chars = 35043;
+      compact_chars = 28133;
+      map_chars = 13945 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -554,11 +559,14 @@ let test_v2_fc05_retained_artifact_evidence _ =
      sha 2e68880d -> 3dce2fc1 (verdict unchanged per guard equality).
      O3 bool-case delay elision, 2026-10-25: flat candidate 805 ->
      751, sha 3dce2fc1 -> fedf1028 (verdict unchanged per guard
-     equality). *)
-  assert_equal ~printer:string_of_int 751
+     equality).
+     O3 choosedata kind-test, 2026-10-25: flat candidate 751 ->
+     736, sha fedf1028 -> f858260f (verdict unchanged per guard
+     equality; fee basis of the pass). *)
+  assert_equal ~printer:string_of_int 736
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "fedf1028ebe08a2558b567ac0f5b68aeb982c2f23d987bff961d7b86c7e08ead"
+    "f858260f9fddf162d63f908c4ccbb0f18e02dbdf5ede0b6d36fe504d73f03479"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -655,11 +663,15 @@ let test_v2_fc05_retained_artifact_evidence _ =
      17,158,722 (-1,024,000: 32 force+delay steps), memory 73,961 ->
      67,561 (-6,400); Cancel CPU 6,520,520 -> 6,200,520 (-320,000:
      10 steps), memory 24,906 -> 22,906 (-2,000) (verdict unchanged
-     per measure+guard equality; fees fall). *)
+     per measure+guard equality; fees fall).
+     O3 choosedata kind-test, 2026-10-25: Claim CPU 17,158,722 ->
+     16,994,389 (-164,333), memory 67,561 -> 66,860 (-701); Cancel
+     unchanged (verdict unchanged per measure+guard equality; fees
+     fall). *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    17158722 claim_cpu;
+    16994389 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    67561 claim_memory;
+    66860 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
     6200520 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
