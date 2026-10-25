@@ -2744,15 +2744,20 @@ let check_set_parent_write ctx ~target cond parent =
     Only [DataDescription] entries count, at any level including
     LINKAGE 01 record names; [ConditionName] (88-level) entries are not
     data names, and FILLER (any case) is excluded. One diagnostic per
-    clashing name, in WORKING-STORAGE source order: every clash raises,
-    each reported at the later of its two declarations, naming both
-    declaration positions. The later declaration is always the LINKAGE
-    one: the grammar fixes the DATA DIVISION section order
-    (WORKING-STORAGE before LINKAGE in [data_division]), so in the
-    parser's production order after COPY expansion every LINKAGE
-    declaration follows every WORKING-STORAGE declaration. Line/column
-    comparison across files would misorder COPY-book declarations
-    (finding R4-1), so no line number is ever compared. *)
+    clashing name, in WORKING-STORAGE source order (by each name's
+    first WORKING-STORAGE declaration): declarations are grouped by
+    case-insensitive name, so a name declared twice in one section
+    still raises exactly one diagnostic (finding R5-1). Each diagnostic
+    is located at the FIRST LINKAGE declaration of its name, spelled as
+    the first WORKING-STORAGE declaration spells it, and names EVERY
+    declaration of that name in both sections, each list in declaration
+    order. The later declaration is always the LINKAGE one: the grammar
+    fixes the DATA DIVISION section order (WORKING-STORAGE before
+    LINKAGE in [data_division]), so in the parser's production order
+    after COPY expansion every LINKAGE declaration follows every
+    WORKING-STORAGE declaration. Line/column comparison across files
+    would misorder COPY-book declarations (finding R4-1), so no line
+    number is ever compared. *)
 let ws_linkage_declared_names entries =
   let rec walk acc entries =
     List.fold_left
@@ -2782,39 +2787,69 @@ let check_ws_linkage_clashes ctx =
           record @ ws_linkage_declared_names entries)
         ctx.linkage_records
     in
-    let render_pos ~here loc =
-      if String.equal loc.filename here then
-        Printf.sprintf "(%d:%d)" loc.line_start loc.col_start
-      else
-        Printf.sprintf "(%s:%d:%d)" loc.filename loc.line_start
-          loc.col_start
+    (* Group declarations by case-insensitive name ([same_ident]),
+       keeping first-appearance order of groups and declaration order
+       within each group. One clashing spelling declared twice in one
+       section is still one name (finding R5-1). *)
+    let group_by_ident decls =
+      List.fold_left
+        (fun groups (name, loc) ->
+          let rec add = function
+            | [] -> [ (name, [ loc ]) ]
+            | ((first, locs) as group) :: rest ->
+                if same_ident first name then (first, locs @ [ loc ]) :: rest
+                else group :: add rest
+          in
+          add groups)
+        [] decls
+    in
+    let ws_groups = group_by_ident ws_names in
+    let linkage_groups = group_by_ident linkage_names in
+    (* A single-location section keeps today's exact text (`(9:3)` or
+       its file-qualified form); several locations join with ", ". *)
+    let render_list ~here locs =
+      "("
+      ^ String.concat ", "
+          (List.map
+             (fun loc ->
+               if String.equal loc.filename here then
+                 Printf.sprintf "%d:%d" loc.line_start loc.col_start
+               else
+                 Printf.sprintf "%s:%d:%d" loc.filename loc.line_start
+                   loc.col_start)
+             locs)
+      ^ ")"
     in
     (* The LINKAGE declaration is always the later one (see the doc
-       comment above), so it is the primary location; both positions
-       are named relative to it. Every clash is collected — decision A
-       wants one diagnostic per clashing name — in WORKING-STORAGE
-       source order. *)
+       comment above). One diagnostic per clashing name (decision A as
+       refined for R5-1): located at the FIRST LINKAGE declaration of
+       that name, spelled as the first WORKING-STORAGE declaration
+       spells it, naming EVERY declaration of that name in both
+       sections, each list in declaration order. Diagnostics stay
+       ordered by the first WORKING-STORAGE declaration of each
+       name. *)
     let clashes =
       List.filter_map
-        (fun (name, ws_loc) ->
+        (fun (ws_name, ws_locs) ->
           match
             List.find_opt
-              (fun (other, _) -> same_ident other name)
-              linkage_names
+              (fun (linkage_name, _) -> same_ident linkage_name ws_name)
+              linkage_groups
           with
           | None -> None
-          | Some (_, linkage_loc) ->
+          | Some (_, linkage_locs) ->
+              let linkage_loc = List.hd linkage_locs in
               Some
                 ( linkage_loc,
                   Printf.sprintf
                     "%s is declared in both WORKING-STORAGE %s and \
                      LINKAGE %s; rename one (an unqualified %s is \
                      ambiguous)."
-                    name
-                    (render_pos ~here:linkage_loc.filename ws_loc)
-                    (render_pos ~here:linkage_loc.filename linkage_loc)
-                    name ))
-        ws_names
+                    ws_name
+                    (render_list ~here:linkage_loc.filename ws_locs)
+                    (render_list ~here:linkage_loc.filename linkage_locs)
+                    ws_name ))
+        ws_groups
     in
     (match clashes with
     | [] -> ()
