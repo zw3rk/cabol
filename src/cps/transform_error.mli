@@ -20,14 +20,17 @@ type t =
         generic "CPS transformation error:" prefix (it carries its own
         registered code); the LSP maps it to a ranged CBL-57
         diagnostic. *)
-  | DuplicateWsLinkage of Cabol_common.Ast.loc * string
+  | DuplicateWsLinkage of (Cabol_common.Ast.loc * string) list
     (** CBL-61 (user decision 2026-10-25): a data name declared in both
-        WORKING-STORAGE and LINKAGE on the Cardano target. Carries the
-        later declaration's location and the bare diagnostic body naming
-        both declarations (the ["error: [CBL-61]"] wrapper is added by
-        [to_string]). Raised once per program, before lowering, before
-        any CBL-57 refusal of that name. Same CLI/LSP treatment as
-        [LinkageWrite] (bare print; ranged CBL-61 diagnostic). *)
+        WORKING-STORAGE and LINKAGE on the Cardano target. Carries one
+        (later declaration's location, bare diagnostic body naming both
+        declarations) pair per clashing name, in WORKING-STORAGE source
+        order (the ["error: [CBL-61]"] wrapper is added by [to_string],
+        one line per pair). Raised once per program, before lowering,
+        before any CBL-57 refusal of those names. Same CLI/LSP treatment
+        as [LinkageWrite] (bare print; one ranged CBL-61 diagnostic per
+        pair). The transform can only raise one error, so the full list
+        rides in the one error. *)
   | Located of Cabol_common.Ast.loc option * string
     (** Free-form message tagged with the source location of the
         statement being transformed (when known), so errors raised deep

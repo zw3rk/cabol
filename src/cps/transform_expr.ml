@@ -2595,14 +2595,17 @@ let classify_write_target ctx id =
     statement they lower, keyed into [ctx.cbl57_span_stmts]) — two
     COPY-expansions of one copybook line share one structural location
     but are distinct nodes, so identical locations from different
-    expansions cannot collide. Falls back to the statement location
-    lookup ([!Utils.current_stmt_loc] into [ctx.cbl57_spans], preferring
-    an entry that records the requested target — expansions of one line
-    with different REPLACING can record different target counts), then
-    to the statement location when the parser recorded no entry (a form
-    without refusal-consumed positions), and to [dummy_loc] when no
-    statement is being lowered: the refusal stays located either
-    way. *)
+    expansions cannot collide. Desugaring re-keys each rebuilt
+    statement's entry to the rebuilt node (see [Desugar]), so rebuilt
+    statements resolve to their own entry here — the "operand's own
+    location from the rebuilt statement". Falls back to the statement
+    location lookup ([!Utils.current_stmt_loc] into [ctx.cbl57_spans])
+    only when exactly one recorded statement has that location (an
+    ambiguous key shared by several expansions must never resolve to
+    another expansion's entry), then to the statement location when the
+    parser recorded no entry (a form without refusal-consumed
+    positions), and to [dummy_loc] when no statement is being lowered:
+    the refusal stays located either way. *)
 let write_operand_loc ctx ~target =
   let stmt_loc =
     match !Utils.current_stmt_loc with
@@ -2622,16 +2625,12 @@ let write_operand_loc ctx ~target =
   match by_node with
   | Some l -> l
   | None -> (
-      match
-        List.find_opt
-          (fun (l, locs) -> l = stmt_loc && List.length locs > target)
-          ctx.cbl57_spans
-      with
-      | None -> stmt_loc
-      | Some (_, locs) -> (
+      match List.filter (fun (l, _) -> l = stmt_loc) ctx.cbl57_spans with
+      | [ (_, locs) ] -> (
           match List.nth_opt locs target with
           | Some l -> l
-          | None -> stmt_loc))
+          | None -> stmt_loc)
+      | _ -> stmt_loc)
 
 let linkage_refusal_message ~written ~linkage =
   if same_ident written linkage then
@@ -2745,10 +2744,15 @@ let check_set_parent_write ctx ~target cond parent =
     Only [DataDescription] entries count, at any level including
     LINKAGE 01 record names; [ConditionName] (88-level) entries are not
     data names, and FILLER (any case) is excluded. One diagnostic per
-    clashing name: the first clash in WORKING-STORAGE source order
-    raises, reported at the later of the two declarations (by
-    line/column; a tie reports the LINKAGE declaration, which the
-    grammar always places later), naming both declaration positions. *)
+    clashing name, in WORKING-STORAGE source order: every clash raises,
+    each reported at the later of its two declarations, naming both
+    declaration positions. The later declaration is always the LINKAGE
+    one: the grammar fixes the DATA DIVISION section order
+    (WORKING-STORAGE before LINKAGE in [data_division]), so in the
+    parser's production order after COPY expansion every LINKAGE
+    declaration follows every WORKING-STORAGE declaration. Line/column
+    comparison across files would misorder COPY-book declarations
+    (finding R4-1), so no line number is ever compared. *)
 let ws_linkage_declared_names entries =
   let rec walk acc entries =
     List.fold_left
@@ -2785,35 +2789,36 @@ let check_ws_linkage_clashes ctx =
         Printf.sprintf "(%s:%d:%d)" loc.filename loc.line_start
           loc.col_start
     in
-    let rec find = function
-      | [] -> ()
-      | (name, ws_loc) :: rest -> (
+    (* The LINKAGE declaration is always the later one (see the doc
+       comment above), so it is the primary location; both positions
+       are named relative to it. Every clash is collected — decision A
+       wants one diagnostic per clashing name — in WORKING-STORAGE
+       source order. *)
+    let clashes =
+      List.filter_map
+        (fun (name, ws_loc) ->
           match
             List.find_opt
               (fun (other, _) -> same_ident other name)
               linkage_names
           with
-          | None -> find rest
+          | None -> None
           | Some (_, linkage_loc) ->
-              let ws_later =
-                ws_loc.line_start > linkage_loc.line_start
-                || (ws_loc.line_start = linkage_loc.line_start
-                   && ws_loc.col_start > linkage_loc.col_start)
-              in
-              let at = if ws_later then ws_loc else linkage_loc in
-              Error.raise
-                (Error.DuplicateWsLinkage
-                   ( at,
-                     Printf.sprintf
-                       "%s is declared in both WORKING-STORAGE %s and \
-                        LINKAGE %s; rename one (an unqualified %s is \
-                        ambiguous)."
-                       name
-                       (render_pos ~here:at.filename ws_loc)
-                       (render_pos ~here:at.filename linkage_loc)
-                       name )))
+              Some
+                ( linkage_loc,
+                  Printf.sprintf
+                    "%s is declared in both WORKING-STORAGE %s and \
+                     LINKAGE %s; rename one (an unqualified %s is \
+                     ambiguous)."
+                    name
+                    (render_pos ~here:linkage_loc.filename ws_loc)
+                    (render_pos ~here:linkage_loc.filename linkage_loc)
+                    name ))
+        ws_names
     in
-    find ws_names)
+    (match clashes with
+    | [] -> ()
+    | _ -> Error.raise (Error.DuplicateWsLinkage clashes)))
 
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData

@@ -253,21 +253,22 @@ let analyze_document ~filename content =
                                 ~code:(`String "CBL-57")
                                 ~message;
                             ]
-                  | Cabol_cps.Transform_error.DuplicateWsLinkage
-                      (loc, message) ->
-                      (* CBL-61: the transform carries the later
-                         declaration's location — surface it as a
-                         ranged diagnostic with the registered code. *)
+                  | Cabol_cps.Transform_error.DuplicateWsLinkage pairs ->
+                      (* CBL-61: the transform carries one (later
+                         declaration location, message) pair per
+                         clashing name — surface one ranged diagnostic
+                         per name with the registered code. *)
                       diags :=
                         !diags
-                        @ [
-                              Diagnostic.create ()
-                                ~range:(Lsp_protocol.ast_loc_to_range loc)
-                                ~severity:DiagnosticSeverity.Error
-                                ~source:"cabol"
-                                ~code:(`String "CBL-61")
-                                ~message;
-                            ]
+                        @ List.map
+                              (fun (loc, message) ->
+                                Diagnostic.create ()
+                                  ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                  ~severity:DiagnosticSeverity.Error
+                                  ~source:"cabol"
+                                  ~code:(`String "CBL-61")
+                                  ~message)
+                              pairs
                   | _ ->
                       diags :=
                         !diags

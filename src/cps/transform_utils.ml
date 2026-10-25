@@ -32,9 +32,9 @@ let current_stmt_loc : Cabol_common.Ast.loc option ref = ref None
     the direct PERFORM lowering paths use), restored afterwards. The
     CBL-57/CBL-61 refusal layer reads it to key written-operand
     locations by physical identity of the statement node, so two
-    COPY-expansions sharing one source location cannot collide; a miss
-    (a statement the parser did not record, or one desugaring rebuilt)
-    falls back to the location. *)
+    COPY-expansions sharing one source location cannot collide (desugaring
+    re-keys rebuilt statements, so they still hit); a miss (a statement
+    the parser did not record) falls back to the location. *)
 let current_stmt_node
     : Cabol_common.Ast.statement Cabol_common.Ast.node option ref =
   ref None
