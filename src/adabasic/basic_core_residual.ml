@@ -576,7 +576,46 @@ let contains_function supply span =
     (lambda self
        (lambda needle (lambda xs (lambda callback walk))))
 
-let rec lower_boolean supply ~contains_var ~signers_var
+(** CONST sharing for Boolean signer bodies (script-size lane). A keyhash
+    the condition uses more than once is applied to the shared [contains]
+    walk and the decoded signatories once, and every leaf applies that
+    partial application to its own continuation, so the literal is emitted
+    once instead of once per leaf. The shared unit is deliberately the
+    two-argument partial application rather than the bare constant: CPS
+    [optimize_term] substitutes [TValue] bindings at every use and UPLC
+    [beta_reduce] inlines every total weight-1 argument, so a bare
+    [let c = <bytes>] would not survive optimization; the partial
+    application (node weight 5) is never node-profitable to inline back
+    at 2+ uses, so O3 keeps the sharing. The partial applications are
+    pure lambda applications — total, no decode, no test — and they run
+    after the purpose guard, the spent-ref guard and every context
+    decode, before the unchanged Boolean tree, so every check keeps its
+    order and outcome. A keyhash used once keeps its inline literal. *)
+let const_share_min_bytes = 4
+
+let boolean_const_key pkh = Bytes.to_string pkh
+
+let rec boolean_const_uses acc (expression : Core.expr) =
+  let expression = strip expression in
+  match expression.node with
+  | Core.Transaction_signed_by { signer } -> (
+      match keyhash_literal signer with
+      | Some pkh when Bytes.length pkh >= const_share_min_bytes ->
+          let key = boolean_const_key pkh in
+          let rec bump = function
+            | [] -> [ (key, pkh, 1) ]
+            | (known, bytes, count) :: rest ->
+                if String.equal known key then
+                  (known, bytes, count + 1) :: rest
+                else (known, bytes, count) :: bump rest
+          in
+          bump acc
+      | _ -> acc)
+  | Core.Binary ((Core.And | Core.Or), left, right) ->
+      boolean_const_uses (boolean_const_uses acc left) right
+  | _ -> acc
+
+let rec lower_boolean supply ~contains_var ~signers_var ~shared
     (expression : Core.expr) continue =
   let expression = strip expression in
   let sp = Runtime.builder_span expression.span in
@@ -586,19 +625,37 @@ let rec lower_boolean supply ~contains_var ~signers_var
       | None -> invalid_arg "checked Boolean signer lost its keyhash literal"
       | Some pkh ->
           let result = fresh supply "boolean_leaf_result" expression.span in
-          Builder.app sp (Builder.var sp contains_var)
-            [ Builder.value sp (Cabol_cps.Cps_ast.VByteString (Bytes.copy pkh));
-              Builder.var sp signers_var;
-              lambda result (continue (Builder.var sp result)) ])
+          let needle head =
+            Builder.app sp head
+              [ lambda result (continue (Builder.var sp result)) ]
+          in
+          (match
+             List.find_opt
+               (fun (key, _, _) ->
+                 String.equal key (boolean_const_key pkh))
+               shared
+           with
+          | Some (_, shared_var, _) ->
+              needle (Builder.var sp shared_var)
+          | None ->
+              Builder.app sp (Builder.var sp contains_var)
+                [ Builder.value sp
+                    (Cabol_cps.Cps_ast.VByteString (Bytes.copy pkh));
+                  Builder.var sp signers_var;
+                  lambda result (continue (Builder.var sp result)) ]))
   | Core.Binary (Core.And, left, right) ->
-      lower_boolean supply ~contains_var ~signers_var left (fun left_result ->
+      lower_boolean supply ~contains_var ~signers_var ~shared left
+        (fun left_result ->
           Builder.if_ sp left_result
-            (lower_boolean supply ~contains_var ~signers_var right continue)
+            (lower_boolean supply ~contains_var ~signers_var ~shared right
+               continue)
             (continue (Builder.bool sp false)))
   | Core.Binary (Core.Or, left, right) ->
-      lower_boolean supply ~contains_var ~signers_var left (fun left_result ->
+      lower_boolean supply ~contains_var ~signers_var ~shared left
+        (fun left_result ->
           Builder.if_ sp left_result (continue (Builder.bool sp true))
-            (lower_boolean supply ~contains_var ~signers_var right continue))
+            (lower_boolean supply ~contains_var ~signers_var ~shared right
+               continue))
   | _ -> invalid_arg "unsupported checked Boolean residual node"
 
 (** Validate a fixed-length Data field list and project one of its fields in a
@@ -727,17 +784,43 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
   let signers_var = fresh supply "signatories" require_span in
   let contains_var = fresh supply "contains" require_span in
   let accept_sp = Runtime.builder_span accept_span in
+  (* One shared partial application per keyhash used more than once:
+     [shared_const = contains <pkh> signatories]. Allocated after the
+     walk binders (first-use order) so every name is fresh and recorded
+     for the source map exactly once. *)
+  let require_sp = Runtime.builder_span require_span in
+  let shared =
+    List.filter_map
+      (fun (key, pkh, count) ->
+        if count >= 2 then
+          Some (key, fresh supply "shared_const" require_span, pkh)
+        else None)
+      (boolean_const_uses [] condition)
+  in
   let condition_body =
-    lower_boolean supply ~contains_var ~signers_var condition (fun result ->
+    lower_boolean supply ~contains_var ~signers_var ~shared condition
+      (fun result ->
         Builder.if_ (Runtime.builder_span condition.span) result
           (Builder.halt accept_sp (Builder.unit accept_sp))
           (Builder.error (Runtime.builder_span condition.span)
              "AdaBasic Boolean REQUIRE failed"))
   in
+  let with_shared =
+    List.fold_right
+      (fun (_, shared_var, pkh) body ->
+        Builder.let_ require_sp shared_var
+          (Builder.app require_sp
+             (Builder.var require_sp contains_var)
+             [ Builder.value require_sp
+                 (Cabol_cps.Cps_ast.VByteString (Bytes.copy pkh));
+               Builder.var require_sp signers_var ])
+          body)
+      shared condition_body
+  in
   let checked =
     Builder.let_ (Runtime.builder_span require_span) contains_var
       (contains_function supply require_span)
-      condition_body
+      with_shared
   in
   let decoded =
     decode_signatories supply require_span ~context_var ~signers_var checked
