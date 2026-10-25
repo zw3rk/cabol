@@ -1555,10 +1555,14 @@ child; sleeping/waiting excluded, proved by CPU ~5 s against wall
 34–278 s): isolated 5.0/4.8/4.9 s CPU (wall 86/55/34 s), loaded
 (10-CPU burner) 5.2/5.3/5.2 s CPU (wall 211/263/278 s). Load-invariant
 with ~175x headroom, so load cannot inflate it past the bound and no
-change was made. The only in-repo path to `dt > 900` is the pasted-form
+change was made. The only in-repo path found to `dt > 900` is the pasted-form
 blowup via an ambient `CABOL_DEBUG_PERFORM_CALL_BUDGET` override
 (DEBT-D9): with the override forced on, the forked child burns past a
-60 s CPU cap and dies (404 s wall), so an uncapped run sails past 900 s;
+60 s CPU cap and dies (404 s wall). That establishes only that the
+overridden build burns more than 60 s CPU — it does not establish that an
+uncapped run exceeds 900 s ("sails past 900 s" is an extrapolation from a
+run the cap killed, not a measured exceedance), and "only path" covers the
+paths examined, not a proven exclusivity;
 nothing in the repo's build/test path sets that variable. The gate
 exceedance was therefore not CPU inflation under load (wall time, e.g.
 `pluc --parse-only` of the 2.8 MB UPLC at 30–270 s wall, is the
@@ -1626,6 +1630,34 @@ fails the run, and a group that still has a live member fails the run
 (verified by pgrep/ps enumeration excluding zombies — a leaked `sleep`
 grandchild was shown to fail the run). Evidence: 300/300 `run_checked`
 loop clean; 10/10 full audits under the burner pass.
+
+Follow-up 2026-10-25, R1 review (commits `f8ffbc0b6`, `443fd26a9`,
+`8349e7c6b`): the reviewer's probe showed two gaps in the `33b76d199`
+fix. (1) Liveness inspection failed open: any pgrep/ps exception, timeout
+or failed lookup (e.g. a real pgrep exit 3 "Cannot get process list") read
+as "group empty", so a leaked live descendant passed while its heartbeat
+kept advancing. Only confirmed absence reads as empty now (pgrep exit 1;
+a ps lookup saying the pid is gone or a zombie); any other exit, exception
+or timeout raises AuditError naming the failed command, failing the run
+after cleanup. (2) A group with a live member after the root exited raised
+without terminating the members, and the SIGKILL was skipped once TERM had
+reaped the root, so descendants kept running. Cleanup now always runs
+first (SIGTERM to the group, short bounded wait, SIGKILL to the group;
+ESRCH and the macOS zombie-only/gone EPERM tolerated as before) whether
+the root is still running or not, the group is verified empty, and only
+then is the kept live-after-exit failure raised. The harness self-test
+(`make test-language-sample-parity-self-test`) regresses the probe
+scenarios in-process: a SIGTERM-ignoring heartbeat grandchild fails with
+"live member after exit" and its heartbeat stops; a clean command returns
+0; pgrep exit 3 and a pgrep timeout each fail naming the pgrep inspection.
+Evidence: reviewer probe vs the fixed HEAD — BASE normal RETURNED 0 with
+the heartbeat stopped, HEAD normal RAISED "live member after exit" with
+the heartbeat stopped, pgrep-timeout/pgrep-error/ps-timeout each RAISED
+naming the failed inspection with the heartbeat stopped, members-visible
+RAISED with the heartbeat stopped (log
+`scratchpad/takeover/flakes/parity_probe_head_r4.log`); 10/10 full audits
+under the 10-CPU burner pass (logs `audit_burn_r4_1..10.log`) plus 1/1
+without the burner (exit 0, ~105 s, log `audit_noburn_r4.log`).
 
 ### DEBT-UPLC-TEXT-LEADING-UNDERSCORE — generated UPLC binders print with a leading underscore (open)
 
