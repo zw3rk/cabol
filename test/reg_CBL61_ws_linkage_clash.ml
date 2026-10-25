@@ -12,9 +12,10 @@
     Name equality is the compiler's own case-insensitive comparison.
     Only data-description names count, at any level including LINKAGE
     01 record names; level-88 condition names are not data names, and
-    FILLER (any case) is excluded. One diagnostic per clashing name
-    (the first clash in WORKING-STORAGE source order raises), reported
-    at the later of the two declarations and naming both.
+    FILLER (any case) is excluded. One diagnostic per clashing name, in
+    WORKING-STORAGE source order (the single error carries every clash);
+    each is reported at its LINKAGE declaration — always the later one,
+    since the grammar fixes the section order — and names both.
 
     This file also pins round-3 review findings 4 and 5 at the
     regression level: VARYING counter refusals carry the operand
@@ -78,15 +79,16 @@ let assert_valid ~label program =
               (List.map Cabol_validation.Validator.format_validation_error
                  errors)))
 
-(* Lower [program] and return the CBL-61 refusal (location, message). *)
-let lower_cbl61_refusal ~label program =
+(* Lower [program] and return the CBL-61 refusals: one (location,
+   message) pair per clashing name, in WORKING-STORAGE source order. *)
+let lower_cbl61_refusals ~label program =
   match
     (try
        let _ = Cabol_cps.Transform.transform_program program in
        None
      with Cabol_cps.Transform_error.Error
-            (Cabol_cps.Transform_error.DuplicateWsLinkage (loc, message)) ->
-       Some (loc, message)
+            (Cabol_cps.Transform_error.DuplicateWsLinkage pairs) ->
+       Some pairs
           | Cabol_cps.Transform_error.Error err ->
             assert_failure
               (Printf.sprintf "%s: expected CBL-61 refusal, got: %s" label
@@ -96,7 +98,17 @@ let lower_cbl61_refusal ~label program =
       assert_failure
         (Printf.sprintf "%s: expected CBL-61 refusal, the program lowered"
            label)
-  | Some refusal -> refusal
+  | Some refusals -> refusals
+
+(* Lower [program] and return the single CBL-61 refusal (location,
+   message); the program must clash on exactly one name. *)
+let lower_cbl61_refusal ~label program =
+  match lower_cbl61_refusals ~label program with
+  | [ refusal ] -> refusal
+  | pairs ->
+      assert_failure
+        (Printf.sprintf "%s: expected exactly one CBL-61 refusal, got %d" label
+           (List.length pairs))
 
 (* Lower [program] and expect success (used for the allowed-shape
    controls: no CBL-61 and no CBL-57). *)
@@ -114,9 +126,10 @@ let assert_lowers ~label program =
         (Printf.sprintf "%s: expected no refusal, got: %s" label err)
 
 (* The program must be refused with CBL-61 naming [name], reported at
-   the later of its WORKING-STORAGE declaration ([ws_marker], ending
-   at the declared name) and its LINKAGE declaration ([lk_marker])
-   and naming both. *)
+   its LINKAGE declaration ([lk_marker], ending at the declared name) —
+   always the later one, since the grammar fixes WORKING-STORAGE before
+   LINKAGE — and naming both the WORKING-STORAGE declaration
+   ([ws_marker]) and the LINKAGE one. *)
 let assert_cbl61_refused_at ~label ~name ~ws_marker ~lk_marker source =
   let program = parse_source ~filename:(label ^ ".cabol") source in
   assert_valid ~label program;
@@ -128,11 +141,7 @@ let assert_cbl61_refused_at ~label ~name ~ws_marker ~lk_marker source =
   in
   let ws_line, ws_col = line_col_of source ws_idx in
   let lk_line, lk_col = line_col_of source lk_idx in
-  let expected_line, expected_col =
-    if ws_line > lk_line || (ws_line = lk_line && ws_col > lk_col) then
-      (ws_line, ws_col)
-    else (lk_line, lk_col)
-  in
+  let expected_line, expected_col = (lk_line, lk_col) in
   let (loc, actual_message) = lower_cbl61_refusal ~label program in
   assert_equal ~printer:string_of_int expected_line
     loc.Cabol_common.Ast.line_start ~msg:(label ^ ": error line");
@@ -598,12 +607,13 @@ let read_file_text path =
       really_input ic buf 0 n;
       Bytes.to_string buf)
 
-(* LINKAGE-first order via a COPY-book: the LINKAGE declaration lives
-   in the copybook (early line numbers of its own file) while the
-   WORKING-STORAGE declaration comes later in the main file — the
-   error is reported at the WORKING-STORAGE declaration, naming
-   both. *)
-let t_linkage_first _ =
+(* LINKAGE via a COPY-book: the LINKAGE declaration lives in the
+   copybook (early line numbers of its own file) while the
+   WORKING-STORAGE declaration is inline in the main file. The primary
+   location is still the LINKAGE declaration — declaration order after
+   COPY expansion, never a cross-file line-number comparison (finding
+   R4-1) — naming both. *)
+let t_linkage_copybook _ =
   let copy_dir =
     resolve_fixture_dir "clash_linkage.cpy"
       [ "test/fixtures/cbl61_span"; "fixtures/cbl61_span" ]
@@ -628,28 +638,27 @@ let t_linkage_first _ =
              (Cabol_parser.Parse.format_error err))
     | Ok program -> program
   in
-  assert_valid ~label:"cbl61-linkage-first" program;
+  assert_valid ~label:"cbl61-linkage-copybook" program;
   let ws_idx = index_after source 0 "01 N" + 3 in
   let ws_line, ws_col = line_col_of source ws_idx in
   let cpy_text = read_file_text (Filename.concat copy_dir "clash_linkage.cpy") in
   let lk_idx = index_after cpy_text 0 "15 N" + 3 in
   let lk_line, lk_col = line_col_of cpy_text lk_idx in
-  let (loc, actual_message) = lower_cbl61_refusal ~label:"cbl61-linkage-first" program in
-  assert_equal ~printer:string_of_int ws_line loc.Cabol_common.Ast.line_start
-    ~msg:"error at the WORKING-STORAGE declaration line";
-  assert_equal ~printer:string_of_int ws_col loc.Cabol_common.Ast.col_start
-    ~msg:"error at the WORKING-STORAGE declaration column";
+  let (loc, actual_message) = lower_cbl61_refusal ~label:"cbl61-linkage-copybook" program in
   (* The copybook location carries the path the parser opened (the
-     copy directory joined with the copybook name); the main file is a
-     temp path, so the two never coincide. *)
+     copy directory joined with the copybook name). *)
   let cpy_path = Filename.concat copy_dir "clash_linkage.cpy" in
-  assert_bool "error in the main file, not the copybook"
-    (loc.Cabol_common.Ast.filename <> cpy_path);
+  assert_equal cpy_path loc.Cabol_common.Ast.filename
+    ~msg:"error in the copybook LINKAGE declaration";
+  assert_equal ~printer:string_of_int lk_line loc.Cabol_common.Ast.line_start
+    ~msg:"error at the LINKAGE declaration line";
+  assert_equal ~printer:string_of_int lk_col loc.Cabol_common.Ast.col_start
+    ~msg:"error at the LINKAGE declaration column";
   assert_equal
     (Printf.sprintf
-       "N is declared in both WORKING-STORAGE (%d:%d) and LINKAGE \
-        (%s:%d:%d); rename one (an unqualified N is ambiguous)."
-       ws_line ws_col cpy_path lk_line lk_col)
+       "N is declared in both WORKING-STORAGE (%s:%d:%d) and LINKAGE \
+        (%d:%d); rename one (an unqualified N is ambiguous)."
+       path ws_line ws_col lk_line lk_col)
     actual_message ~msg:"error message names both declarations"
 
 (* Finding 5: two inclusions of one copybook line with different
@@ -717,11 +726,376 @@ let t_copy_collision _ =
   assert_equal (linkage_refusal_msg "N") actual_message
     ~msg:"expansion operand message"
 
+(* Finding R4-1, reviewer copy_later: WORKING-STORAGE declares N
+   inline while the LINKAGE declaration comes from a copybook whose
+   line numbers are smaller (linkage_n.cpy line 1). Program order after
+   COPY expansion puts the LINKAGE declaration later, so the primary
+   location is the copybook (1:6), naming both declarations exactly. *)
+let t_copy_later _ =
+  let copy_dir =
+    resolve_fixture_dir "linkage_n.cpy"
+      [ "test/fixtures/cbl61_span"; "fixtures/cbl61_span" ]
+  in
+  let source =
+    cardano_program ~contract:"CBL61-COPY-LATER"
+      ~ws:"01 WS-A PIC 9(4) VALUE 0.\n01 N PIC 9(4) VALUE 0.\n"
+      ~linkage:
+        ("01 SCRIPT-CONTEXT.\n05 FILLER PIC X(1).\n05 FILLER PIC X(1).\n05 \
+          SCRIPT-INFO.\n10 INPUT-DATA.\n   COPY linkage_n.\n")
+      ~stmts:"    ACCEPT.\n"
+  in
+  let path = Filename.temp_file "reg_cbl61_copy_later" ".cabol" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  let program =
+    match Cabol_parser.Parse.parse_file ~copy_dirs:[ copy_dir ] path with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "copy program must parse: %s"
+             (Cabol_parser.Parse.format_error err))
+    | Ok program -> program
+  in
+  assert_valid ~label:"cbl61-copy-later" program;
+  let ws_idx = index_after source 0 "01 N" + 3 in
+  let ws_line, ws_col = line_col_of source ws_idx in
+  let cpy_path = Filename.concat copy_dir "linkage_n.cpy" in
+  let cpy_text = read_file_text cpy_path in
+  let lk_idx = index_after cpy_text 0 "15 N" + 3 in
+  let lk_line, lk_col = line_col_of cpy_text lk_idx in
+  assert_equal 1 lk_line ~msg:"copybook N line";
+  assert_equal 6 lk_col ~msg:"copybook N column";
+  let (loc, actual_message) =
+    lower_cbl61_refusal ~label:"cbl61-copy-later" program
+  in
+  assert_equal cpy_path loc.Cabol_common.Ast.filename
+    ~msg:"primary location in the LINKAGE copybook";
+  assert_equal ~printer:string_of_int lk_line
+    loc.Cabol_common.Ast.line_start ~msg:"primary location line";
+  assert_equal ~printer:string_of_int lk_col
+    loc.Cabol_common.Ast.col_start ~msg:"primary location column";
+  assert_equal
+    (Printf.sprintf
+       "N is declared in both WORKING-STORAGE (%s:%d:%d) and LINKAGE (%d:%d); \
+        rename one (an unqualified N is ambiguous)."
+       path ws_line ws_col lk_line lk_col)
+    actual_message ~msg:"error message names both declarations"
+
+(* Finding R4-1, reviewer copy_earlier (converse): WORKING-STORAGE
+   declares N via a padded copybook (copy_ws_padded.cpy line 41, past
+   the main file's LINKAGE declaration) while LINKAGE declares N
+   inline. The primary location is still the LINKAGE declaration —
+   the line-number comparison that reported the copybook was the
+   bug. *)
+let t_copy_earlier _ =
+  let copy_dir =
+    resolve_fixture_dir "copy_ws_padded.cpy"
+      [ "test/fixtures/cbl61_span"; "fixtures/cbl61_span" ]
+  in
+  let source =
+    cardano_program ~contract:"CBL61-COPY-EARLIER"
+      ~ws:"   COPY copy_ws_padded.\n"
+      ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 M PIC 9(4).\n")
+      ~stmts:"    ACCEPT.\n"
+  in
+  let path = Filename.temp_file "reg_cbl61_copy_earlier" ".cabol" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  let program =
+    match Cabol_parser.Parse.parse_file ~copy_dirs:[ copy_dir ] path with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "copy program must parse: %s"
+             (Cabol_parser.Parse.format_error err))
+    | Ok program -> program
+  in
+  assert_valid ~label:"cbl61-copy-earlier" program;
+  let cpy_path = Filename.concat copy_dir "copy_ws_padded.cpy" in
+  let cpy_text = read_file_text cpy_path in
+  let ws_idx = index_after cpy_text 0 "01 N" + 3 in
+  let ws_line, ws_col = line_col_of cpy_text ws_idx in
+  assert_equal 41 ws_line ~msg:"copybook N line (padded past the main file)";
+  let lk_idx = index_after source 0 "15 N" + 3 in
+  let lk_line, lk_col = line_col_of source lk_idx in
+  let (loc, actual_message) =
+    lower_cbl61_refusal ~label:"cbl61-copy-earlier" program
+  in
+  assert_equal path loc.Cabol_common.Ast.filename
+    ~msg:"primary location in the main file LINKAGE declaration";
+  assert_equal ~printer:string_of_int lk_line
+    loc.Cabol_common.Ast.line_start ~msg:"primary location line";
+  assert_equal ~printer:string_of_int lk_col
+    loc.Cabol_common.Ast.col_start ~msg:"primary location column";
+  assert_equal
+    (Printf.sprintf
+       "N is declared in both WORKING-STORAGE (%s:%d:%d) and LINKAGE (%d:%d); \
+        rename one (an unqualified N is ambiguous)."
+       cpy_path ws_line ws_col lk_line lk_col)
+    actual_message ~msg:"error message names both declarations"
+
+(* Finding R4-3: two clashing names (reviewer two_clashes). One
+   diagnostic per name, in WORKING-STORAGE source order; CBL-61 still
+   fires before any CBL-57 of those names (each MOVE below would be a
+   LINKAGE write on its own). *)
+let two_clash_source ~contract =
+  cardano_program ~contract
+    ~ws:"01 N PIC 9(4) VALUE 0.\n01 M PIC 9(4) VALUE 0.\n"
+    ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 M PIC 9(4).\n")
+    ~stmts:"    MOVE 7 TO N.\n    MOVE 8 TO M.\n    ACCEPT.\n"
+
+let assert_refusals ~label expected program =
+  let refusals = lower_cbl61_refusals ~label program in
+  assert_equal ~printer:string_of_int (List.length expected)
+    (List.length refusals)
+    ~msg:(label ^ ": one diagnostic per clashing name");
+  List.iter2
+    (fun (name, ws_pos, lk_pos) (loc, actual_message) ->
+      let ws_line, ws_col = ws_pos in
+      let lk_line, lk_col = lk_pos in
+      assert_equal ~printer:string_of_int lk_line
+        loc.Cabol_common.Ast.line_start
+        ~msg:(label ^ ": " ^ name ^ " error line");
+      assert_equal ~printer:string_of_int lk_col
+        loc.Cabol_common.Ast.col_start
+        ~msg:(label ^ ": " ^ name ^ " error column");
+      assert_equal
+        (cbl61_msg name (ws_line, ws_col) (lk_line, lk_col))
+        actual_message
+        ~msg:(label ^ ": " ^ name ^ " error message"))
+    expected refusals
+
+let two_clash_positions source =
+  let pos marker = line_col_of source (index_after source 0 marker + 3) in
+  [ ("N", pos "01 N", pos "15 N"); ("M", pos "01 M", pos "15 M") ]
+
+let t_two_clashes _ =
+  let source = two_clash_source ~contract:"CBL61-TWO" in
+  let program = parse_source ~filename:"cbl61-two.cabol" source in
+  assert_valid ~label:"cbl61-two" program;
+  assert_refusals ~label:"cbl61-two" (two_clash_positions source) program
+
+(* Finding R4-3 with three clashing names: the same one-per-name
+   contract at larger arity, still in declaration order. *)
+let three_clash_source ~contract =
+  cardano_program ~contract
+    ~ws:"01 N PIC 9(4) VALUE 0.\n01 M PIC 9(4) VALUE 0.\n01 O PIC 9(4) VALUE 0.\n"
+    ~linkage:
+      (linkage_block "   15 N PIC 9(4).\n   15 M PIC 9(4).\n   15 O PIC 9(4).\n")
+    ~stmts:"    MOVE 7 TO N.\n    MOVE 8 TO M.\n    MOVE 9 TO O.\n    ACCEPT.\n"
+
+let three_clash_positions source =
+  let pos marker = line_col_of source (index_after source 0 marker + 3) in
+  [
+    ("N", pos "01 N", pos "15 N");
+    ("M", pos "01 M", pos "15 M");
+    ("O", pos "01 O", pos "15 O");
+  ]
+
+let t_three_clashes _ =
+  let source = three_clash_source ~contract:"CBL61-THREE" in
+  let program = parse_source ~filename:"cbl61-three.cabol" source in
+  assert_valid ~label:"cbl61-three" program;
+  assert_refusals ~label:"cbl61-three" (three_clash_positions source) program
+
+let cli_cbl61_line (name, (ws_line, ws_col), (lk_line, lk_col)) path =
+  Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line lk_col
+    (cbl61_msg name (ws_line, ws_col) (lk_line, lk_col))
+
+(* CLI with several clashing names: compile fails (rc 1) and prints
+   one located CBL-61 line per name, in declaration order. *)
+let assert_cli_fails_with_cbl61_lines ~label source positions =
+  let status, path, err = run_cli_compile ~label source in
+  assert_bool (label ^ ": CLI must exit non-zero") (status <> 0);
+  let expected_lines = List.map (fun pos -> cli_cbl61_line pos path) positions in
+  List.iter
+    (fun expected_line ->
+      let found =
+        try
+          ignore (Str.search_forward (Str.regexp_string expected_line) err 0);
+          true
+        with Not_found -> false
+      in
+      assert_bool
+        (Printf.sprintf "%s: expected exact CLI line %S in stderr:\n%s" label
+           expected_line err)
+        found)
+    expected_lines;
+  (* Lines arrive in declaration order on consecutive stderr lines. *)
+  let expected_block = String.concat "\n" expected_lines in
+  let found =
+    try
+      ignore (Str.search_forward (Str.regexp_string expected_block) err 0);
+      true
+    with Not_found -> false
+  in
+  assert_bool
+    (Printf.sprintf "%s: expected ordered CLI block %S in stderr:\n%s" label
+       expected_block err)
+    found
+
+let t_two_clashes_cli _ =
+  let source = two_clash_source ~contract:"CBL61-TWO-CLI" in
+  assert_cli_fails_with_cbl61_lines ~label:"cbl61-two-cli" source
+    (two_clash_positions source)
+
+let t_three_clashes_cli _ =
+  let source = three_clash_source ~contract:"CBL61-THREE-CLI" in
+  assert_cli_fails_with_cbl61_lines ~label:"cbl61-three-cli" source
+    (three_clash_positions source)
+
+let assert_lsp_cbl61s ~label source expected =
+  let _, diagnostics =
+    Cabol_lsp.Diagnostics.analyze_document ~filename:(label ^ ".cabol") source
+  in
+  let cbl61 =
+    List.filter
+      (fun (diagnostic : Lsp.Types.Diagnostic.t) ->
+        diagnostic.code = Some (`String "CBL-61"))
+      diagnostics
+  in
+  assert_equal ~printer:string_of_int (List.length expected)
+    (List.length cbl61)
+    ~msg:(label ^ ": one LSP diagnostic per clashing name");
+  List.iter2
+    (fun (name, (ws_line, ws_col), (lk_line, lk_col))
+         (diagnostic : Lsp.Types.Diagnostic.t) ->
+      assert_equal
+        (cbl61_msg name (ws_line, ws_col) (lk_line, lk_col))
+        diagnostic.message
+        ~msg:(label ^ ": LSP CBL-61 message");
+      assert_equal (lk_line - 1) diagnostic.range.start.line
+        ~msg:(label ^ ": LSP range start line");
+      assert_equal lk_col diagnostic.range.start.character
+        ~msg:(label ^ ": LSP range start character"))
+    expected cbl61
+
+let t_two_clashes_lsp _ =
+  let source = two_clash_source ~contract:"CBL61-TWO-LSP" in
+  assert_lsp_cbl61s ~label:"cbl61-two-lsp" source (two_clash_positions source)
+
+let t_three_clashes_lsp _ =
+  let source = three_clash_source ~contract:"CBL61-THREE-LSP" in
+  assert_lsp_cbl61s ~label:"cbl61-three-lsp" source
+    (three_clash_positions source)
+
+(* Finding R4-2: double inclusion with UNTIL NOT (reviewer
+   copy_vary_not). The second expansion makes the VARYING counter a
+   LINKAGE item; desugaring rebuilds that statement, and the refusal
+   must report the second expansion's own counter — the same position
+   the single-inclusion control reports. *)
+let vary_program ~contract ~copybook =
+  cardano_program ~contract
+    ~ws:"01 WS-I PIC 9(4) VALUE 0.\n01 WS-A PIC 9(4) VALUE 0.\n"
+    ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 M PIC 9(4).\n")
+    ~stmts:
+      (Printf.sprintf
+         "    COPY %s REPLACING ==VARYING TARGET== BY ==VARYING WS-I==.\n    COPY %s REPLACING ==TARGET== BY ==N==.\n    ACCEPT.\n"
+         copybook copybook)
+
+let assert_vary_copy_refused ~label ~copybook path copy_dir =
+  let program =
+    match Cabol_parser.Parse.parse_file ~copy_dirs:[ copy_dir ] path with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: copy program must parse: %s" label
+             (Cabol_parser.Parse.format_error err))
+    | Ok program -> program
+  in
+  assert_valid ~label program;
+  (* The post-replacement text of the second expansion names its own
+     counter position: `PERFORM VARYING N ...`. *)
+  let cpy_text =
+    read_file_text (Filename.concat copy_dir (copybook ^ ".cpy"))
+  in
+  let expanded =
+    Str.global_replace (Str.regexp_string "TARGET") "N" cpy_text
+  in
+  let n_idx =
+    index_after expanded 0 "VARYING N" + String.length "VARYING N" - 1
+  in
+  let expected_line, expected_col = line_col_of expanded n_idx in
+  let (loc, actual_message) =
+    match
+      (try
+         let _ = Cabol_cps.Transform.transform_program program in
+         None
+       with Cabol_cps.Transform_error.Error
+              (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->
+         Some (loc, message)
+            | Cabol_cps.Transform_error.Error err ->
+              assert_failure
+                (Printf.sprintf "%s: expected CBL-57 refusal, got: %s" label
+                   (Cabol_cps.Transform_error.to_string err)))
+    with
+    | None ->
+        assert_failure
+          (Printf.sprintf "%s: expected CBL-57 refusal, the program lowered"
+             label)
+    | Some refusal -> refusal
+  in
+  assert_equal ~printer:string_of_int expected_line
+    loc.Cabol_common.Ast.line_start
+    ~msg:(label ^ ": expansion operand line");
+  assert_equal ~printer:string_of_int expected_col
+    loc.Cabol_common.Ast.col_start
+    ~msg:(label ^ ": expansion operand column");
+  assert_equal (linkage_refusal_msg "N") actual_message
+    ~msg:(label ^ ": expansion operand message")
+
+let write_copy_source ~label ~copybook source =
+  let copy_dir =
+    resolve_fixture_dir
+      (copybook ^ ".cpy")
+      [ "test/fixtures/cbl61_span"; "fixtures/cbl61_span" ]
+  in
+  let path = Filename.temp_file label ".cabol" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  (path, copy_dir)
+
+let t_copy_vary_not _ =
+  let source = vary_program ~contract:"CBL61-VARY-NOT" ~copybook:"vary_target" in
+  let path, copy_dir =
+    write_copy_source ~label:"reg_cbl61_vary_not" ~copybook:"vary_target"
+      source
+  in
+  assert_vary_copy_refused ~label:"cbl61-vary-not" ~copybook:"vary_target"
+    path copy_dir
+
+(* Finding R4-2, second rebuilt shape: the desugar rebuild is
+   triggered by a NOT in the loop body (a nested IF) rather than in
+   UNTIL — the parent PERFORM still keeps its own span entry, so the
+   second expansion's LINKAGE counter is reported. *)
+let t_copy_vary_body_not _ =
+  let source =
+    vary_program ~contract:"CBL61-VARY-BODY-NOT" ~copybook:"vary_body_not"
+  in
+  let path, copy_dir =
+    write_copy_source ~label:"reg_cbl61_vary_body_not"
+      ~copybook:"vary_body_not" source
+  in
+  assert_vary_copy_refused ~label:"cbl61-vary-body-not"
+    ~copybook:"vary_body_not" path copy_dir
+
 let suite =
   "cbl61_ws_linkage_clash" >::: [
     "WS-first order refused at the LINKAGE declaration" >:: t_ws_first;
-    "LINKAGE-first order via COPY refused at the WS declaration"
-    >:: t_linkage_first;
+    "LINKAGE via COPY refused at the copybook declaration"
+    >:: t_linkage_copybook;
+    "COPY later LINKAGE primary at the copybook" >:: t_copy_later;
+    "COPY earlier WS primary still at LINKAGE" >:: t_copy_earlier;
+    "two clashing names refuse both" >:: t_two_clashes;
+    "three clashing names refuse all" >:: t_three_clashes;
+    "CLI two clashing names two lines" >:: t_two_clashes_cli;
+    "CLI three clashing names three lines" >:: t_three_clashes_cli;
+    "LSP two clashing names two diagnostics" >:: t_two_clashes_lsp;
+    "LSP three clashing names three diagnostics" >:: t_three_clashes_lsp;
+    "COPY double inclusion UNTIL NOT reports own counter"
+    >:: t_copy_vary_not;
+    "COPY double inclusion body NOT reports own counter"
+    >:: t_copy_vary_body_not;
     "nested levels clash" >:: t_nested;
     "case variants of the same name clash" >:: t_case_variant;
     "WS 88 with LINKAGE data compiles" >:: t_88_ws;

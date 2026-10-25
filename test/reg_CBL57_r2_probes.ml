@@ -127,9 +127,9 @@ let line_col_of source idx =
 (* Lower [source] through the real pipeline and return the first
    CBL-61 refusal: validation must be clean first (the clash is a
    declaration error the validator does not cover), then the transform
-   raises [DuplicateWsLinkage] for the first clash in WORKING-STORAGE
+   raises [DuplicateWsLinkage] carrying every clash in WORKING-STORAGE
    source order, before lowering (hence before any CBL-57 refusal of
-   that name). *)
+   those names). *)
 let lower_cbl61_refusal ~needle source =
   let program = parse_source ~filename:(needle ^ ".cabal") source in
   (match validate_source ~filename:(needle ^ ".cabal") source with
@@ -146,7 +146,7 @@ let lower_cbl61_refusal ~needle source =
        let _ = Cabol_cps.Transform.transform_program program in
        None
      with Cabol_cps.Transform_error.Error
-            (Cabol_cps.Transform_error.DuplicateWsLinkage (loc, message)) ->
+            (Cabol_cps.Transform_error.DuplicateWsLinkage ((loc, message) :: _)) ->
        Some (loc, message)
           | Cabol_cps.Transform_error.Error err ->
             assert_failure
@@ -165,9 +165,11 @@ let cbl61_msg name (ws_line, ws_col) (lk_line, lk_col) =
     name ws_line ws_col lk_line lk_col name
 
 (* The program must be refused with CBL-61 naming [name], reported at
-   the later of its WORKING-STORAGE declaration ([ws_marker], ending
-   at the declared name) and its LINKAGE declaration ([lk_marker]) and
-   naming both. *)
+   its LINKAGE declaration ([lk_marker], ending at the declared name) —
+   the LINKAGE declaration is always the later one (the grammar fixes
+   the section order, so no line number is compared) — and naming both
+   the WORKING-STORAGE declaration ([ws_marker]) and the LINKAGE
+   one. *)
 let assert_cbl61_refused_at ~needle ~name ~ws_marker ~lk_marker source =
   let ws_idx =
     index_after source 0 ws_marker + String.length ws_marker - 1
@@ -177,11 +179,7 @@ let assert_cbl61_refused_at ~needle ~name ~ws_marker ~lk_marker source =
   in
   let ws_line, ws_col = line_col_of source ws_idx in
   let lk_line, lk_col = line_col_of source lk_idx in
-  let expected_line, expected_col =
-    if ws_line > lk_line || (ws_line = lk_line && ws_col > lk_col) then
-      (ws_line, ws_col)
-    else (lk_line, lk_col)
-  in
+  let expected_line, expected_col = (lk_line, lk_col) in
   let (loc, actual_message) = lower_cbl61_refusal ~needle source in
   assert_equal ~printer:string_of_int expected_line
     loc.Cabol_common.Ast.line_start

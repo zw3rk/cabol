@@ -601,7 +601,9 @@
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL61_ws_linkage_clash)
  (deps ../src/cabol.exe fixtures/cbl61_span/clash_linkage.cpy
-  fixtures/cbl61_span/span_write.cpy)
+  fixtures/cbl61_span/span_write.cpy fixtures/cbl61_span/linkage_n.cpy
+  fixtures/cbl61_span/copy_ws_padded.cpy fixtures/cbl61_span/vary_target.cpy
+  fixtures/cbl61_span/vary_body_not.cpy)
  (action
   (chdir %{workspace_root}
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
