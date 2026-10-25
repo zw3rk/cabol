@@ -892,18 +892,25 @@ def check_output_policy(text: str, policy: dict[str, Any], label: str) -> None:
 def _live_group_members(pgid: int) -> list[int]:
     """Pids in process group [pgid] that are not zombies.
 
-    An empty result means the group is gone: on macOS, killpg on a group
-    with only zombies or no members left (or a reused pgid) raises EPERM
-    instead of ESRCH, so existence alone cannot tell a live group from a
-    dead one — membership with liveness can.
+    Fail closed: only confirmed absence reads as empty — pgrep exit 1
+    (no match), or a ps lookup that says the pid is gone or a zombie.
+    Any inspection failure (a pgrep/ps exception or timeout, or a pgrep
+    exit other than 0/1 such as exit 3 "Cannot get process list") raises
+    AuditError naming the failed command, so a leaked live descendant
+    can never pass as "group empty". Callers run group cleanup before
+    this raises out of run_checked via the finally block.
     """
     try:
         probe = subprocess.run(["pgrep", "-g", str(pgid)],
                                capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError) as exc:
+        die(f"process group {pgid}: pgrep inspection failed: {exc}")
+        raise
+    if probe.returncode == 1:
         return []
     if probe.returncode != 0:
-        return []
+        die(f"process group {pgid}: pgrep inspection failed: "
+            f"exit {probe.returncode}: {probe.stderr.strip()}")
     members = []
     for token in probe.stdout.split():
         if not token.isdigit():
@@ -911,8 +918,9 @@ def _live_group_members(pgid: int) -> list[int]:
         try:
             state = subprocess.run(["ps", "-o", "stat=", "-p", token],
                                    capture_output=True, text=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
-            continue
+        except (OSError, subprocess.SubprocessError) as exc:
+            die(f"process group {pgid}: ps inspection failed for pid {token}: {exc}")
+            raise
         if state.returncode != 0:
             continue
         if state.stdout.strip() and not state.stdout.strip().startswith("Z"):
