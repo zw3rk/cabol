@@ -12,9 +12,24 @@ module O = Cabol_common.Optimization_level
    gate); evaluate both on fixed inputs with the reference evaluator and
    require equal outcomes (compile success and accept/reject).
 
+   Call-site arguments ([TContApp]/[TApp]/[TPrimApp] positions) sometimes
+   carry free continuation names of in-scope continuations, in the three
+   F1-R2 regression shapes from test_located_cps.ml: (a) a [TPrimApp]
+   argument whose result continuation is in scope; (b) the
+   lambda-argument form whose body calls an in-scope continuation;
+   (c) multi-parameter calls (up to three parameters) where any one
+   position — not only the first — may be the carrying one. The summary
+   line therefore also reports the F1-R2 power survey: [contarg_terms]
+   (valid terms with a continuation-name-carrying argument),
+   [rule2b_sites] (rule-2B inline sites seeing such an argument), and
+   [f1r2_declined] (sites where the F1-R2 guard,
+   [Optimize.args_conts_safe_in_body] as mirrored by
+   [arg_cont_captured_here], declines the inline).
+
    Seeded and reproducible. [SHRINK_DIFF_SEEDS]/[SHRINK_DIFF_START] resize
    the run (suite default 200; the lane ran 5,000 in scratch).
-   [SHRINK_DIFF_LOG] names a file receiving counts and every divergence.
+   [SHRINK_DIFF_LOG] names a file receiving counts and every divergence
+   (each with its input term and shrunk CPS).
    [SHRINK_DIFF_DUMP] names a directory receiving the first 50 valid terms'
    on/off UPLC pairs plus a manifest for pluc confirmation. *)
 
@@ -66,7 +81,10 @@ let gen_value rng env =
   | _ -> TVar (pick_list rng env.vars)
 
 let gen_params rng =
-  let n = 1 + Random.State.int rng 2 in
+  (* Up to three parameters, mirroring the three-parameter F1-R2 regression
+     (f1r2_arg_capture3_input): multi-parameter continuations let a
+     continuation-name-carrying argument sit in a non-first position. *)
+  let n = 1 + Random.State.int rng 3 in
   let rec loop acc =
     if List.length acc >= n then acc
     else
@@ -74,6 +92,28 @@ let gen_params rng =
       if List.mem v acc then loop acc else loop (v :: acc)
   in
   loop []
+
+(* Lambda-argument form whose body calls an in-scope continuation (shape
+   (b) of the F1-R2 regressions: the argument as a whole then carries a
+   free continuation name). Flat — a primapp or jump over plain values —
+   so it never grows the term and always terminates. The arity-1 branch
+   covers [TPrimApp]'s single-result continuation; otherwise the body
+   jumps to an in-scope continuation of any arity with the right number
+   of plain-value arguments. *)
+let gen_lambda_forced rng env =
+  let p = pick_array rng var_pool in
+  let body_env = { env with vars = p :: env.vars } in
+  let v () = gen_value rng body_env in
+  let body =
+    match arity1_conts env with
+    | _ :: _ ->
+        let c = pick_list rng (arity1_conts env) in
+        TPrimApp (PChooseUnit, [ v (); v () ], c)
+    | [] ->
+        let c, n = pick_cont rng env in
+        TContApp (c, List.init n (fun _ -> v ()))
+  in
+  TApp (TValue (VBuiltin "lambda"), [ TVar p; body ])
 
 let rec gen_term rng depth env =
   if depth <= 0 then gen_leaf rng env
@@ -103,7 +143,7 @@ let rec gen_term rng depth env =
         TLetCont (c, params, defn, rest)
     | 3 ->
         let c, n = pick_cont rng env in
-        TContApp (c, List.init n (fun _ -> gen_value rng env))
+        TContApp (c, List.init n (fun _ -> gen_arg rng env depth))
     | 4 -> (
         match arity1_conts env with
         | [] -> gen_leaf rng env
@@ -111,8 +151,8 @@ let rec gen_term rng depth env =
             let c = pick_list rng names in
             let op, args =
               if Random.State.bool rng then
-                (PChooseUnit, [ gen_value rng env; gen_value rng env ])
-              else (PAdd, [ gen_value rng env; gen_value rng env ])
+                (PChooseUnit, [ gen_arg rng env depth; gen_arg rng env depth ])
+              else (PAdd, [ gen_arg rng env depth; gen_arg rng env depth ])
             in
             TPrimApp (op, args, c))
     | 5 ->
@@ -132,7 +172,7 @@ let rec gen_term rng depth env =
            bare variable, so no fix-combinator loop can hang evaluation).
            The function child may itself be a jump, mirroring the F3
            probe shapes. *)
-        TApp (gen_term rng (depth - 1) env, [ gen_value rng env ])
+        TApp (gen_term rng (depth - 1) env, [ gen_arg rng env depth ])
     | _ -> gen_leaf rng env
 
 and gen_leaf rng env =
@@ -145,12 +185,54 @@ and gen_leaf rng env =
     | 1 -> TError "gen-leaf"
     | 2 ->
         let c, n = pick_cont rng env in
-        TContApp (c, List.init n (fun _ -> gen_value rng env))
+        TContApp (c, List.init n (fun _ -> gen_arg rng env 0))
     | _ -> (
         match arity1_conts env with
         | [] -> THalt v
         | names ->
-            TPrimApp (PChooseUnit, [ v; v ], pick_list rng names))
+            TPrimApp
+              (PChooseUnit, [ gen_arg rng env 0; gen_arg rng env 0 ],
+               pick_list rng names))
+
+(* A call-site argument ([TContApp]/[TApp]/[TPrimApp] positions, never a
+   condition or halted value). Usually a plain value, but sometimes one
+   of the F1-R2 shapes so the argument carries a free continuation name
+   of an in-scope continuation while continuation-name reuse across
+   scopes (the shared [cont_pool]) still lets a continuation body rebind
+   it at the substitution site:
+
+   (a) a [TPrimApp] argument whose result continuation is in scope
+       (the f1r2_arg_capture_input shape; in a multi-parameter call any
+       position — not only the first — may carry it, cf. (c));
+   (b) the lambda-argument form whose body calls an in-scope
+       continuation (the f1r2_arg_capture_lambda_input shape);
+   (c) falls out of (a)/(b): every argument position is drawn
+       independently, so in a multi-parameter call any one of them may
+       be the continuation-name-carrying one.
+
+   Every name comes from [env], so generated arguments only ever mention
+   bound variables and continuations and pass the validity check. *)
+and gen_arg rng env depth =
+  match Random.State.int rng 10 with
+  | 0 | 1 -> (
+      match arity1_conts env with
+      | [] -> gen_value rng env
+      | names ->
+          let c = pick_list rng names in
+          let op, args =
+            if Random.State.bool rng then
+              (PChooseUnit, [ gen_value rng env; gen_value rng env ])
+            else (PAdd, [ gen_value rng env; gen_value rng env ])
+          in
+          TPrimApp (op, args, c))
+  | 2 when env.conts <> [] -> gen_lambda_forced rng env
+  | 3 when env.conts <> [] && depth > 0 ->
+      let p = pick_array rng var_pool in
+      TApp
+        ( TValue (VBuiltin "lambda"),
+          [ TVar p; gen_term rng (depth - 1) { env with vars = p :: env.vars } ]
+        )
+  | _ -> gen_value rng env
 
 let gen_body seed =
   let rng = Random.State.make [| seed; 0x9E3779B9 |] in
@@ -160,6 +242,151 @@ let gen_body seed =
   let inner = gen_term rng max_depth env in
   TLetCont
     ("k", [ "x" ], TVar "x", TLetCont ("h", [ "y" ], TVar "y", inner))
+
+module CSet = Set.Make (String)
+
+(* Free continuation names of [term] relative to [bound]. Mirrors
+   [Cps_validator.free_conts], except [TLetCont] scope is precise
+   (nonrecursive: its name binds in its rest only, not its definition —
+   matching the generator and the optimizer's use counters). Generated
+   arguments never use their own binder in definition position, so the
+   two walks agree on every generated argument. *)
+let rec free_conts_of_term bound = function
+  | TLocated (_, t) -> free_conts_of_term bound t
+  | TValue _ | TVar _ | TError _ -> CSet.empty
+  | TLet (_, e1, e2) ->
+      CSet.union (free_conts_of_term bound e1) (free_conts_of_term bound e2)
+  | TLetCont (k, _, defn, rest) ->
+      CSet.union
+        (free_conts_of_term bound defn)
+        (free_conts_of_term (CSet.add k bound) rest)
+  | TApp (f, args) ->
+      List.fold_left
+        (fun acc t -> CSet.union acc (free_conts_of_term bound t))
+        (free_conts_of_term bound f) args
+  | TContApp (k, args) ->
+      let here = if CSet.mem k bound then CSet.empty else CSet.singleton k in
+      List.fold_left
+        (fun acc t -> CSet.union acc (free_conts_of_term bound t))
+        here args
+  | TPrimApp (_, args, k) ->
+      let here = if CSet.mem k bound then CSet.empty else CSet.singleton k in
+      List.fold_left
+        (fun acc t -> CSet.union acc (free_conts_of_term bound t))
+        here args
+  | TIf (c, t, e) ->
+      CSet.union (free_conts_of_term bound c)
+        (CSet.union (free_conts_of_term bound t) (free_conts_of_term bound e))
+  | TSelect (r, _) -> free_conts_of_term bound r
+  | THalt t -> free_conts_of_term bound t
+
+(* Does [arg] carry a free continuation name — i.e. would the name
+   resolve to an enclosing binding once the argument is placed at a call
+   site? Internal [TLetCont] binders are accounted for by the walk. *)
+let arg_carries_cont arg =
+  not (CSet.is_empty (free_conts_of_term CSet.empty arg))
+
+(* Test-only mirror of [Optimize.arg_cont_captured_in_body]
+   (src/cps/optimize.ml): a free continuation name of [arg] is captured
+   when [arg] is substituted for [param] in [cont_body] and a free
+   occurrence of [param] sits under a [TLetCont] binder naming that
+   continuation. Kept in sync with the optimizer by hand; src/ is frozen
+   for this lane, so the survey cannot call it directly. *)
+let arg_cont_captured_here param arg cont_body =
+  let fc = free_conts_of_term CSet.empty arg in
+  if CSet.is_empty fc then false
+  else
+    let rec walk under shadowed = function
+      | TLocated (_, t) -> walk under shadowed t
+      | TVar y -> y = param && (not shadowed) && under
+      | TValue _ | TError _ -> false
+      | TLet (y, t1, t2) ->
+          walk under shadowed t1
+          || walk under (shadowed || y = param) t2
+      | TLetCont (h, params, defn, rest) ->
+          walk under (shadowed || List.mem param params) defn
+          || walk (under || CSet.mem h fc) shadowed rest
+      | TApp (f, args) -> (
+          match (f, args) with
+          | TValue (VBuiltin "lambda"), [ TVar p; body ] ->
+              p <> param && walk under shadowed body
+          | _ ->
+              walk under shadowed f || List.exists (walk under shadowed) args)
+      | TContApp (_, args) -> List.exists (walk under shadowed) args
+      | TPrimApp (_, args, _) -> List.exists (walk under shadowed) args
+      | TIf (c, tt, e) ->
+          walk under shadowed c || walk under shadowed tt
+          || walk under shadowed e
+      | TSelect (record, _) -> walk under shadowed record
+      | THalt tt -> walk under shadowed tt
+    in
+    walk false false cont_body
+
+(* F1-R2 survey over one valid body. Counts: whether any call-site
+   argument ([TContApp]/[TPrimApp]/value-position [TApp] arguments; the
+   lambda-constructor [TApp (VBuiltin "lambda", [TVar p; body])] is a
+   binder plus body rather than a call, so its body is recursed into but
+   not counted as an argument) carries a free continuation name; how many
+   rule-2B sites (single [TContApp] use, no [TPrimApp] uses, matching
+   arity, non-identity body — the structural preconditions of rule 2B in
+   [shrink_term]) see such an argument; and at how many of those the
+   F1-R2 guard would decline the inline. *)
+let survey_body body =
+  let has_carrying_arg = ref false in
+  let sites = ref 0 in
+  let declined = ref 0 in
+  let note_arg a = if arg_carries_cont a then has_carrying_arg := true in
+  let rec walk term =
+    match term with
+    | TContApp (_, args) ->
+        List.iter (fun a -> note_arg a; walk a) args
+    | TPrimApp (_, args, _) ->
+        List.iter (fun a -> note_arg a; walk a) args
+    | TApp (f, args) -> (
+        match (f, args) with
+        | TValue (VBuiltin "lambda"), [ TVar _; body ] -> walk body
+        | _ ->
+            walk f;
+            List.iter (fun a -> note_arg a; walk a) args)
+    | TLetCont (k, params, cont_body, rest) ->
+        walk cont_body;
+        walk rest;
+        let is_identity =
+          match cont_body with
+          | TVar y -> (match params with [ x ] -> x = y | _ -> false)
+          | _ -> false
+        in
+        if
+          (not is_identity)
+          && Optimize.count_contapp_uses k rest = 1
+          && Optimize.count_primapp_uses k rest = 0
+        then (
+          match Optimize.find_contapp_args k rest with
+          | Some args when List.length args = List.length params ->
+              if List.exists arg_carries_cont args then (
+                incr sites;
+                if
+                  not
+                    (List.for_all2
+                       (fun param arg ->
+                         not (arg_cont_captured_here param arg cont_body))
+                       params args)
+                then incr declined)
+          | _ -> ())
+    | TLocated (_, t) -> walk t
+    | TLet (_, e1, e2) ->
+        walk e1;
+        walk e2
+    | TIf (c, t, e) ->
+        walk c;
+        walk t;
+        walk e
+    | TSelect (r, _) -> walk r
+    | THalt t -> walk t
+    | TValue _ | TVar _ | TError _ -> ()
+  in
+  walk body;
+  (!has_carrying_arg, !sites, !declined)
 
 let make_input body : Cabol_backend.Backend_input.t =
   {
@@ -344,14 +571,33 @@ let test_shrink_differential _ =
              (show off_side));
         emit
           (Printf.sprintf "seed %d term: %s" seed
-             (Cabol_cps.Cps_pp.term_to_string body))))
+             (Cabol_cps.Cps_pp.term_to_string body));
+        emit
+          (Printf.sprintf "seed %d shrunk: %s" seed
+             (Cabol_cps.Cps_pp.term_to_string
+                (Cabol_cps.Optimize.shrink_fixpoint body)))))
     valid_bodies off_full;
+  (* F1-R2 power survey over the valid bodies: terms with a
+     continuation-name-carrying call-site argument, rule-2B sites seeing
+     such an argument, and sites where the F1-R2 guard
+     (args_conts_safe_in_body, mirrored by arg_cont_captured_here)
+     declines the inline. *)
+  let survey_terms = ref 0 in
+  let survey_sites = ref 0 in
+  let survey_declined = ref 0 in
+  List.iter
+    (fun (_, body) ->
+      let has, sites, declined = survey_body body in
+      if has then incr survey_terms;
+      survey_sites := !survey_sites + sites;
+      survey_declined := !survey_declined + declined)
+    valid_bodies;
   let summary =
     Printf.sprintf
-      "seeds=%d start=%d valid=%d skipped=%d agreed=%d divergences=%d dumped=%d shrink_fired=%d artifacts_differ=%d ok=%d noart=%d exn=%d accept_evals=%d reject_evals=%d"
+      "seeds=%d start=%d valid=%d skipped=%d agreed=%d divergences=%d dumped=%d shrink_fired=%d artifacts_differ=%d ok=%d noart=%d exn=%d accept_evals=%d reject_evals=%d contarg_terms=%d rule2b_sites=%d f1r2_declined=%d"
       seeds seed_start !valid !skipped !agreed (List.length !divergences) !dumped
       !shrink_fired !artifacts_differ !hist_ok !hist_noart !hist_exn !hist_accept
-      !hist_reject
+      !hist_reject !survey_terms !survey_sites !survey_declined
   in
   emit summary;
   (match log_path with
