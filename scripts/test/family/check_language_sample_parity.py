@@ -80,6 +80,12 @@ ALLOWED_EVIDENCE_STATUS = {
 }
 MAX_OUTPUT = 2_000_000
 PUBLIC_TIMEOUT = 600
+# Individual inspection calls (pgrep/ps) each keep a 10 s limit, and one
+# run_checked cleanup pass shares a 30 s aggregate deadline across all of
+# its inspections, signals and waits. Expiring the aggregate deadline
+# fails the run instead of hanging it.
+INSPECTION_TIMEOUT = 10
+CLEANUP_TIMEOUT = 30
 CLI_BUILD_TARGETS = (
     "src/pascard/pascard_main.exe",
     "src/adabasic/adabasic_main.exe",
@@ -889,20 +895,85 @@ def check_output_policy(text: str, policy: dict[str, Any], label: str) -> None:
                 f"{label}: output does not match declared regex")
 
 
-def _live_group_members(pgid: int) -> list[int]:
+def _pid_is_live_member(token: str, pgid: int, timeout: float) -> bool:
+    """One ps lookup: True only for a live member of [pgid].
+
+    Fail closed: only a confirmed disappearance reads as absent — the
+    lookup exits 1 with no output at all (measured on this host: a gone
+    pid gives exit 1 with empty stdout and stderr, while an out-of-range
+    pid gives exit 1 with an error on stderr; a zombie gives exit 0 with
+    a Z state). Any other exit code, any stderr, an unparseable line, an
+    exception or a timeout raises AuditError naming the failed command.
+    """
+    try:
+        state = subprocess.run(["ps", "-o", "pgid=,stat=", "-p", token],
+                               capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        die(f"process group {pgid}: ps inspection failed for pid {token}: {exc}")
+        raise
+    if state.returncode == 1 and not state.stdout.strip() and not state.stderr.strip():
+        return False
+    if state.returncode != 0:
+        die(f"process group {pgid}: ps inspection failed for pid {token}: "
+            f"exit {state.returncode}: {state.stderr.strip()}")
+        raise
+    if state.stderr.strip():
+        die(f"process group {pgid}: ps inspection failed for pid {token}: "
+            f"unexpected stderr: {state.stderr.strip()}")
+        raise
+    fields = state.stdout.split()
+    if len(fields) == 1:
+        # No pgid column. Real `ps -o pgid=,stat=` always prints both
+        # columns on success; only stubs answering the old single-field
+        # format land here. Never trust the possibly-stale pgrep result
+        # alone: confirm membership with getpgid instead.
+        stat = fields[0]
+        if stat.startswith("Z"):
+            return False
+        try:
+            actual = os.getpgid(int(token))
+        except ProcessLookupError:
+            return False
+        except OSError as exc:
+            die(f"process group {pgid}: getpgid inspection failed "
+                f"for pid {token}: {exc}")
+            raise
+        return actual == pgid
+    if len(fields) != 2:
+        die(f"process group {pgid}: ps inspection failed for pid {token}: "
+            f"unparseable output: {state.stdout.strip()!r}")
+        raise
+    try:
+        actual = int(fields[0])
+    except ValueError:
+        die(f"process group {pgid}: ps inspection failed for pid {token}: "
+            f"unparseable pgid: {fields[0]!r}")
+        raise
+    if actual != pgid:
+        # The pid was recycled into another group between enumeration
+        # and lookup: not a member of this group.
+        return False
+    return not fields[1].startswith("Z")
+
+
+def _live_group_members(pgid: int, timeout: float = INSPECTION_TIMEOUT) -> list[int]:
     """Pids in process group [pgid] that are not zombies.
 
     Fail closed: only confirmed absence reads as empty — pgrep exit 1
-    (no match), or a ps lookup that says the pid is gone or a zombie.
-    Any inspection failure (a pgrep/ps exception or timeout, or a pgrep
-    exit other than 0/1 such as exit 3 "Cannot get process list") raises
-    AuditError naming the failed command, so a leaked live descendant
-    can never pass as "group empty". Callers run group cleanup before
-    this raises out of run_checked via the finally block.
+    (no match), or a ps lookup that says the pid is gone (exit 1 with no
+    output) or a zombie (Z state). Any inspection failure (a pgrep/ps
+    exception or timeout, a pgrep exit other than 0/1 such as exit 3
+    "Cannot get process list", any other ps exit code, any ps stderr, or
+    an unparseable ps line) raises AuditError naming the failed command,
+    so a leaked live descendant can never pass as "group empty". A pid
+    counts only if its current pgid is still this group and it is not a
+    zombie, so a pid recycled into another group cannot report as a live
+    member. Callers run group cleanup before this raises out of
+    run_checked via the finally block.
     """
     try:
         probe = subprocess.run(["pgrep", "-g", str(pgid)],
-                               capture_output=True, text=True, timeout=10)
+                               capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError) as exc:
         die(f"process group {pgid}: pgrep inspection failed: {exc}")
         raise
@@ -911,19 +982,12 @@ def _live_group_members(pgid: int) -> list[int]:
     if probe.returncode != 0:
         die(f"process group {pgid}: pgrep inspection failed: "
             f"exit {probe.returncode}: {probe.stderr.strip()}")
+        raise
     members = []
     for token in probe.stdout.split():
         if not token.isdigit():
             continue
-        try:
-            state = subprocess.run(["ps", "-o", "stat=", "-p", token],
-                                   capture_output=True, text=True, timeout=10)
-        except (OSError, subprocess.SubprocessError) as exc:
-            die(f"process group {pgid}: ps inspection failed for pid {token}: {exc}")
-            raise
-        if state.returncode != 0:
-            continue
-        if state.stdout.strip() and not state.stdout.strip().startswith("Z"):
+        if _pid_is_live_member(token, pgid, timeout):
             members.append(int(token))
     return members
 
@@ -1726,6 +1790,91 @@ def run_self_test() -> None:
                         f"self-test pgrep timeout failed for the wrong reason: {exc}")
             else:
                 die("self-test pgrep timeout unexpectedly passed")
+
+        # ps-error and ps-error-and-EPERM (R2 review): a ps exit other
+        # than a confirmed disappearance (exit 1 with no output) is an
+        # inspection failure. The run still fails closed after cleanup,
+        # including when signal delivery is denied too.
+        def ps_error(argv: Any, *args: Any, **kwargs: Any) -> Any:
+            if argv and argv[0] == "ps":
+                return subprocess.CompletedProcess(
+                    argv, 2, "", "Cannot get process list")
+            return real_run(argv, *args, **kwargs)
+
+        ps_beat = temp / "self-test-ps-error-heartbeat"
+        ps_pidfile = temp / "self-test-ps-error.pid"
+        with mock_patch.object(subprocess, "run", side_effect=ps_error):
+            try:
+                run_checked(leaker_command(ps_beat, ps_pidfile),
+                            temp, "self-test.ps-error")
+            except AuditError as exc:
+                require("ps inspection failed" in str(exc),
+                        f"self-test ps error failed for the wrong reason: {exc}")
+            else:
+                die("self-test ps error unexpectedly passed")
+        ps_leaked = int(ps_pidfile.read_text(encoding="utf-8").strip())
+        ps_before = ps_beat.read_text(encoding="utf-8").strip()
+        time.sleep(0.4)
+        require(ps_beat.read_text(encoding="utf-8").strip() == ps_before,
+                "self-test ps error heartbeat kept advancing after cleanup")
+        try:
+            os.kill(ps_leaked, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+        def deny_killpg(pgid: int, sig: int) -> None:
+            raise PermissionError("injected EPERM")
+
+        eperm_beat = temp / "self-test-ps-error-eperm-heartbeat"
+        eperm_pidfile = temp / "self-test-ps-error-eperm.pid"
+        with mock_patch.object(subprocess, "run", side_effect=ps_error), \
+                mock_patch.object(os, "killpg", side_effect=deny_killpg):
+            try:
+                run_checked(leaker_command(eperm_beat, eperm_pidfile),
+                            temp, "self-test.ps-error-eperm")
+            except AuditError as exc:
+                require("ps inspection failed" in str(exc),
+                        f"self-test ps error+EPERM failed for the wrong reason: {exc}")
+            else:
+                die("self-test ps error+EPERM unexpectedly passed")
+        # Signals were denied, so only the fail-closed verdict is
+        # asserted here; the leaked grandchild is killed directly.
+        eperm_leaked = int(eperm_pidfile.read_text(encoding="utf-8").strip())
+        try:
+            os.kill(eperm_leaked, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+        # PID reuse (R2 review): a pid recycled into another group is not
+        # a live member of the requested group; a zombie is not live.
+        me_pid = os.getpid()
+        me_pgid = os.getpgid(me_pid)
+        foreign_pgid = me_pgid + 2 ** 30
+
+        def pid_reuse_lookup(argv: Any, *args: Any, **kwargs: Any) -> Any:
+            if argv and argv[0] == "pgrep":
+                return subprocess.CompletedProcess(argv, 0, f"{me_pid}\n", "")
+            if argv and argv[0] == "ps":
+                return subprocess.CompletedProcess(
+                    argv, 0, f"{me_pgid} S\n", "")
+            return real_run(argv, *args, **kwargs)
+
+        def zombie_lookup(argv: Any, *args: Any, **kwargs: Any) -> Any:
+            if argv and argv[0] == "pgrep":
+                return subprocess.CompletedProcess(argv, 0, f"{me_pid}\n", "")
+            if argv and argv[0] == "ps":
+                return subprocess.CompletedProcess(
+                    argv, 0, f"{me_pgid} Z+\n", "")
+            return real_run(argv, *args, **kwargs)
+
+        with mock_patch.object(subprocess, "run", side_effect=pid_reuse_lookup):
+            require(_live_group_members(foreign_pgid) == [],
+                    "self-test PID reuse: recycled pid reported as a live member")
+            require(_live_group_members(me_pgid) == [me_pid],
+                    "self-test PID reuse: same-group live pid missed")
+        with mock_patch.object(subprocess, "run", side_effect=zombie_lookup):
+            require(_live_group_members(me_pgid) == [],
+                    "self-test PID reuse: zombie counted as a live member")
 
         require(completeness_report(all_green).startswith(
             "SAMPLE-PARITY-COMPLETENESS-GREEN\n"),
