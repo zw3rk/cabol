@@ -382,10 +382,67 @@ let t_false_shadow _ =
   assert_cbl61_refused_at ~needle:"false_shadow" ~name:"N" ~ws_marker:"01 N"
     ~lk_marker:"15 N" (read_fixture "false_shadow.cabal")
 
+(* false_corresponding declares N twice in WORKING-STORAGE (the
+   SRC-GROUP and DST-GROUP subordinates): finding R5-1 groups the two
+   declarations into exactly one diagnostic at the LINKAGE declaration,
+   naming both WORKING-STORAGE positions in declaration order. *)
 let t_false_corresponding _ =
-  assert_cbl61_refused_at ~needle:"false_corresponding" ~name:"N"
-    ~ws_marker:"05 N" ~lk_marker:"15 N"
-    (read_fixture "false_corresponding.cabal")
+  let source = read_fixture "false_corresponding.cabal" in
+  let ws_marker = "05 N" in
+  let ws_first =
+    index_after source 0 ws_marker + String.length ws_marker - 1
+  in
+  let ws_second =
+    index_after source (ws_first + 1) ws_marker + String.length ws_marker
+    - 1
+  in
+  let lk_idx = index_after source 0 "15 N" + String.length "15 N" - 1 in
+  let ws1_line, ws1_col = line_col_of source ws_first in
+  let ws2_line, ws2_col = line_col_of source ws_second in
+  let lk_line, lk_col = line_col_of source lk_idx in
+  let program =
+    parse_source ~filename:"false_corresponding.cabal" source
+  in
+  (match validate_source ~filename:"false_corresponding.cabal" source with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid _ ->
+      assert_failure "false_corresponding: expected clean validation");
+  let (loc, actual_message) =
+    match
+      (try
+         let _ = Cabol_cps.Transform.transform_program program in
+         None
+       with Cabol_cps.Transform_error.Error
+              (Cabol_cps.Transform_error.DuplicateWsLinkage pairs) ->
+         Some pairs
+            | Cabol_cps.Transform_error.Error err ->
+              assert_failure
+                (Printf.sprintf "false_corresponding: expected CBL-61, got: %s"
+                   (Cabol_cps.Transform_error.to_string err)))
+    with
+    | None ->
+        assert_failure
+          "false_corresponding: expected CBL-61 refusal, the program lowered"
+    | Some [ refusal ] -> refusal
+    | Some pairs ->
+        assert_failure
+          (Printf.sprintf
+             "false_corresponding: expected exactly one CBL-61 refusal, got \
+              %d"
+             (List.length pairs))
+  in
+  assert_equal ~printer:string_of_int lk_line
+    loc.Cabol_common.Ast.line_start
+    ~msg:"false_corresponding: error line";
+  assert_equal ~printer:string_of_int lk_col
+    loc.Cabol_common.Ast.col_start
+    ~msg:"false_corresponding: error column";
+  assert_equal
+    (Printf.sprintf
+       "N is declared in both WORKING-STORAGE (%d:%d, %d:%d) and LINKAGE \
+        (%d:%d); rename one (an unqualified N is ambiguous)."
+       ws1_line ws1_col ws2_line ws2_col lk_line lk_col)
+    actual_message ~msg:"false_corresponding: error message"
 
 (* Round-2 review probes: each compiles and evaluates exactly as at
    base (byte-identical -O1 and default UPLC against the base
