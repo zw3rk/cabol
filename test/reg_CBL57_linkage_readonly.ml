@@ -49,8 +49,8 @@ WORKING-STORAGE SECTION.
    05 WS-F1 PIC 9(4) VALUE 0.
    05 WS-F2 PIC 9(4) VALUE 0.
 01 WS-G2.
-   05 G-F1 PIC 9(4) VALUE 0.
-   05 G-F2 PIC 9(4) VALUE 0.
+   05 WS-H1 PIC 9(4) VALUE 0.
+   05 WS-H2 PIC 9(4) VALUE 0.
 01 WS-TABLE.
    05 WS-ROW PIC 9(4) OCCURS 5 TIMES.
 01 WS-MAP MAP-OF BYTESTRING TO INTEGER.
@@ -71,6 +71,9 @@ LINKAGE SECTION.
    15 INPUT-V PIC 9(4).
    15 INPUT-A PIC 9(4) OCCURS 5 TIMES.
 10 INPUT-GROUP.
+   15 G-F1 PIC 9(4).
+   15 G-F2 PIC 9(4).
+10 INPUT-GROUP-SRC.
    15 G-F1 PIC 9(4).
    15 G-F2 PIC 9(4).
 10 INPUT-ORIG-DATA.
@@ -301,9 +304,13 @@ let t_call_returning _ =
 let t_move_corresponding _ =
   (* Round 3: the transform raises the first refusal — the destination
      record at the dest-record operand. (The validator used to also
-     emit one hit per matching leaf; the transform fails fast.) *)
-  assert_refused ~needle:"MOVE CORRESPONDING" ~name:"INPUT-GROUP"
-    (program_of_stmts "    MOVE CORRESPONDING WS-G2 TO INPUT-GROUP.\n")
+     emit one hit per matching leaf; the transform fails fast.)
+     Round 5 (CBL-61): the source is LINKAGE too — a WORKING-STORAGE
+     source with matching leaf names would declare the same names in
+     both sections, which is itself a CBL-61 error now. *)
+  assert_refused ~needle:"TO INPUT-GROUP" ~name:"INPUT-GROUP"
+    (program_of_stmts
+       "    MOVE CORRESPONDING INPUT-GROUP-SRC TO INPUT-GROUP.\n")
 
 let t_subordinate _ =
   assert_refused ~needle:"MOVE 7 TO G-F1" ~name:"G-F1"

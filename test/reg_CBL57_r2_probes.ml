@@ -16,8 +16,14 @@
     the filesystem level; contents are byte-identical, restored from
     their blobs). The seven review probe programs
     (linkage-ro-REVIEW round 2) are verbatim fixtures with the
-    base-compiler -O1 UPLC: each must compile byte-identically at
-    head. map_local_data.cabal is the review probe with blank lines
+    base-compiler -O1 UPLC. Round 5 (CBL-61, user decision
+    2026-10-25): the fixtures declaring the same data name in both
+    WORKING-STORAGE and LINKAGE (false_shadow, false_corresponding,
+    inspect_ws_shadow, inspect_replace_ws_shadow, search_local_write,
+    map_local_write) refuse with CBL-61 at the LINKAGE declaration —
+    their base -O1 pins are deleted — while the rest still compile
+    byte-identically at head. map_local_data.cabal is the review probe
+    with blank lines
     removed (its -O1 output is byte-identical to the reviewer's base
     artifact, which is what the test pins).
 
@@ -25,13 +31,16 @@
     has), each with its test: MOVE/ADD/SUBTRACT/COMPUTE/SET/STRING/
     UNSTRING/INSPECT destinations, PERFORM VARYING counter
     (reg_CBL57_linkage_readonly), MOVE CORRESPONDING dest group
-    (t_move_corresponding there, t_false_corresponding here), PERFORM
-    VARYING counter rebound through the WS table (t_false_shadow
-    here), SEARCH index (t_search_local_* here — always a flow-local
-    binding, never refused), VARYING MAP key/value (t_map_local_* here
-    — always flow-local bindings, never refused), CALL RETURNING
-    (t_call_returning there), CALL USING params are reads on every
-    builtin (no test — reads never refuse), 88 SET parent
+    (t_move_corresponding there; t_false_corresponding here now refuses
+    CBL-61 — it declares the written name in both sections),
+    PERFORM VARYING counter rebound through the WS table (t_false_shadow
+    here — likewise CBL-61 now), SEARCH index (t_search_local here —
+    always a flow-local binding, never refused; t_search_local_write
+    declares the written name in both sections, CBL-61), VARYING MAP
+    key/value (t_map_local and t_map_local_data here — always flow-local
+    bindings, never refused; t_map_local_write likewise CBL-61), CALL
+    RETURNING (t_call_returning there), CALL USING params are reads on
+    every builtin (no test — reads never refuse), 88 SET parent
     (t_set_condition there, t_set_88_ws_parent_allowed here), CONSTR
     arm_binds (t_missing_match here). *)
 
@@ -95,6 +104,95 @@ let alias_msg name base =
     "%s redefines LINKAGE item %s (read-only transaction input); MOVE it \
      into a WORKING-STORAGE item and write that."
     name base
+
+(* 1-based line, 0-based column of [needle] at/after [start] — the
+   lexer reports a token where it starts. *)
+let index_after source start needle =
+  let n = String.length needle in
+  let rec find i =
+    if i + n > String.length source then invalid_arg ("not found: " ^ needle)
+    else if String.sub source i n = needle then i
+    else find (i + 1)
+  in
+  find start
+
+let line_col_of source idx =
+  let before = String.sub source 0 idx in
+  let line = 1 + (List.length (String.split_on_char '\n' before) - 1) in
+  let bol =
+    match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0
+  in
+  (line, idx - bol)
+
+(* Lower [source] through the real pipeline and return the first
+   CBL-61 refusal: validation must be clean first (the clash is a
+   declaration error the validator does not cover), then the transform
+   raises [DuplicateWsLinkage] for the first clash in WORKING-STORAGE
+   source order, before lowering (hence before any CBL-57 refusal of
+   that name). *)
+let lower_cbl61_refusal ~needle source =
+  let program = parse_source ~filename:(needle ^ ".cabal") source in
+  (match validate_source ~filename:(needle ^ ".cabal") source with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      assert_failure
+        (Printf.sprintf "%s: expected clean validation before lowering, got: %s"
+           needle
+           (String.concat "; "
+              (List.map Cabol_validation.Validator.format_validation_error
+                 errors))));
+  match
+    (try
+       let _ = Cabol_cps.Transform.transform_program program in
+       None
+     with Cabol_cps.Transform_error.Error
+            (Cabol_cps.Transform_error.DuplicateWsLinkage (loc, message)) ->
+       Some (loc, message)
+          | Cabol_cps.Transform_error.Error err ->
+            assert_failure
+              (Printf.sprintf "%s: expected CBL-61 refusal, got: %s" needle
+                 (Cabol_cps.Transform_error.to_string err)))
+  with
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: expected CBL-61 refusal, the program lowered" needle)
+  | Some refusal -> refusal
+
+let cbl61_msg name (ws_line, ws_col) (lk_line, lk_col) =
+  Printf.sprintf
+    "%s is declared in both WORKING-STORAGE (%d:%d) and LINKAGE (%d:%d); \
+     rename one (an unqualified %s is ambiguous)."
+    name ws_line ws_col lk_line lk_col name
+
+(* The program must be refused with CBL-61 naming [name], reported at
+   the later of its WORKING-STORAGE declaration ([ws_marker], ending
+   at the declared name) and its LINKAGE declaration ([lk_marker]) and
+   naming both. *)
+let assert_cbl61_refused_at ~needle ~name ~ws_marker ~lk_marker source =
+  let ws_idx =
+    index_after source 0 ws_marker + String.length ws_marker - 1
+  in
+  let lk_idx =
+    index_after source 0 lk_marker + String.length lk_marker - 1
+  in
+  let ws_line, ws_col = line_col_of source ws_idx in
+  let lk_line, lk_col = line_col_of source lk_idx in
+  let expected_line, expected_col =
+    if ws_line > lk_line || (ws_line = lk_line && ws_col > lk_col) then
+      (ws_line, ws_col)
+    else (lk_line, lk_col)
+  in
+  let (loc, actual_message) = lower_cbl61_refusal ~needle source in
+  assert_equal ~printer:string_of_int expected_line
+    loc.Cabol_common.Ast.line_start
+    ~msg:(Printf.sprintf "%s: error line" needle);
+  assert_equal ~printer:string_of_int expected_col
+    loc.Cabol_common.Ast.col_start
+    ~msg:(Printf.sprintf "%s: error column" needle);
+  assert_equal
+    (cbl61_msg name (ws_line, ws_col) (lk_line, lk_col))
+    actual_message
+    ~msg:(Printf.sprintf "%s: error message" needle)
 
 (* Lower [source] through the real pipeline and return the first
    CBL-57 refusal: validation must be clean first (the refusal lives
@@ -277,23 +375,50 @@ let assert_compiles_as_base source_name =
     (source_name ^ ": default optimization also compiles")
     (String.length default_uplc > 0)
 
-let t_false_shadow _ = assert_compiles_as_base "false_shadow"
-let t_false_corresponding _ = assert_compiles_as_base "false_corresponding"
+(* Round 5 (CBL-61, user decision 2026-10-25): these fixtures declare
+   the same data name in WORKING-STORAGE and LINKAGE, so they are
+   refused at the later (LINKAGE) declaration — before any CBL-57
+   refusal of that name. The r2/r3 "compiles as at base" expectation is
+   superseded by the user decision; the fixtures stay verbatim. *)
+let t_false_shadow _ =
+  assert_cbl61_refused_at ~needle:"false_shadow" ~name:"N" ~ws_marker:"01 N"
+    ~lk_marker:"15 N" (read_fixture "false_shadow.cabal")
+
+let t_false_corresponding _ =
+  assert_cbl61_refused_at ~needle:"false_corresponding" ~name:"N"
+    ~ws_marker:"05 N" ~lk_marker:"15 N"
+    (read_fixture "false_corresponding.cabal")
 
 (* Round-2 review probes: each compiles and evaluates exactly as at
    base (byte-identical -O1 and default UPLC against the base
    artifacts — verified in the lane report; byte-pinned here at -O1
    with a default compile alongside). *)
 let t_corresponding_no_match _ = assert_compiles_as_base "corresponding_no_match"
-let t_inspect_ws_shadow _ = assert_compiles_as_base "inspect_ws_shadow"
+
+let t_inspect_ws_shadow _ =
+  assert_cbl61_refused_at ~needle:"inspect_ws_shadow" ~name:"N"
+    ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (read_fixture "inspect_ws_shadow.cabal")
 
 let t_inspect_replace_ws_shadow _ =
-  assert_compiles_as_base "inspect_replace_ws_shadow"
+  assert_cbl61_refused_at ~needle:"inspect_replace_ws_shadow" ~name:"S"
+    ~ws_marker:"01 S" ~lk_marker:"15 S"
+    (read_fixture "inspect_replace_ws_shadow.cabal")
 
 let t_search_local _ = assert_compiles_as_base "search_local"
-let t_search_local_write _ = assert_compiles_as_base "search_local_write"
+
+let t_search_local_write _ =
+  assert_cbl61_refused_at ~needle:"search_local_write" ~name:"N"
+    ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (read_fixture "search_local_write.cabal")
+
 let t_map_local _ = assert_compiles_as_base "map_local"
-let t_map_local_write _ = assert_compiles_as_base "map_local_write"
+
+let t_map_local_write _ =
+  assert_cbl61_refused_at ~needle:"map_local_write" ~name:"N"
+    ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (read_fixture "map_local_write.cabal")
+
 let t_map_local_data _ = assert_compiles_as_base "map_local_data"
 
 let valid_program_of_stmts stmts =
@@ -381,16 +506,16 @@ let suite =
     "WS alias over LINKAGE refused naming both" >:: t_missing_alias;
     "REDEFINES chain refused at ultimate LINKAGE item" >:: t_alias_chain;
     "deep subordinate of alias refused" >:: t_alias_deep;
-    "false_shadow compiles as at base" >:: t_false_shadow;
-    "false_corresponding compiles as at base" >:: t_false_corresponding;
+    "false_shadow refused as CBL-61" >:: t_false_shadow;
+    "false_corresponding refused as CBL-61" >:: t_false_corresponding;
     "corresponding_no_match compiles as at base" >:: t_corresponding_no_match;
-    "inspect_ws_shadow compiles as at base" >:: t_inspect_ws_shadow;
-    "inspect_replace_ws_shadow compiles as at base"
+    "inspect_ws_shadow refused as CBL-61" >:: t_inspect_ws_shadow;
+    "inspect_replace_ws_shadow refused as CBL-61"
     >:: t_inspect_replace_ws_shadow;
     "search_local compiles as at base" >:: t_search_local;
-    "search_local_write compiles as at base" >:: t_search_local_write;
+    "search_local_write refused as CBL-61" >:: t_search_local_write;
     "map_local compiles as at base" >:: t_map_local;
-    "map_local_write compiles as at base" >:: t_map_local_write;
+    "map_local_write refused as CBL-61" >:: t_map_local_write;
     "map_local_data compiles as at base" >:: t_map_local_data;
     "VARYING over WS item allowed" >:: t_varying_ws_allowed;
     "SEARCH index over WS item allowed" >:: t_search_ws_allowed;
