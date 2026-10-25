@@ -1639,6 +1639,94 @@ def run_self_test() -> None:
         for cell in all_green:
             cell["state"] = "example"
             cell["gaps"] = []
+        # run_checked cleanup regressions (R1 review): liveness
+        # inspection fails closed, and a group with a live member after
+        # the root exits is killed first and still fails the run.
+        from unittest.mock import patch as mock_patch
+
+        real_run = subprocess.run
+
+        def leaker_command(beat: Path, pidfile: Path) -> list[str]:
+            grandchild = (
+                "import os, signal, sys, time\n"
+                "from pathlib import Path\n"
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+                "beat = Path(sys.argv[1])\n"
+                "for _ in range(2400):\n"
+                "    tmp = beat.with_suffix('.new')\n"
+                "    tmp.write_text(str(time.monotonic_ns()))\n"
+                "    os.replace(tmp, beat)\n"
+                "    time.sleep(0.05)\n"
+            )
+            root = (
+                "import subprocess, sys, time\n"
+                "from pathlib import Path\n"
+                "grandchild = subprocess.Popen(\n"
+                f"    [sys.executable, '-c', {grandchild!r}, sys.argv[1]],\n"
+                "    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                f"Path({str(pidfile)!r}).write_text(str(grandchild.pid))\n"
+                "while not Path(sys.argv[1]).exists():\n"
+                "    time.sleep(0.01)\n"
+                "print(grandchild.pid, flush=True)\n"
+            )
+            return [sys.executable, "-c", root, str(beat)]
+
+        leak_beat = temp / "self-test-leak-heartbeat"
+        leak_pidfile = temp / "self-test-leak.pid"
+        try:
+            run_checked(leaker_command(leak_beat, leak_pidfile),
+                        temp, "self-test.cleanup-leak")
+        except AuditError as exc:
+            require("live member after exit" in str(exc),
+                    f"self-test leaked descendant failed for the wrong reason: {exc}")
+        else:
+            die("self-test leaked descendant unexpectedly passed")
+        leaked_pid = int(leak_pidfile.read_text(encoding="utf-8").strip())
+        before = leak_beat.read_text(encoding="utf-8").strip()
+        time.sleep(0.4)
+        require(leak_beat.read_text(encoding="utf-8").strip() == before,
+                "self-test leaked descendant heartbeat kept advancing after cleanup")
+        try:
+            os.kill(leaked_pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+        clean = run_checked([sys.executable, "-c", "pass"],
+                            temp, "self-test.clean")
+        require(clean.returncode == 0,
+                f"self-test clean run_checked failed: {clean.returncode}")
+
+        def pgrep_error(argv: Any, *args: Any, **kwargs: Any) -> Any:
+            if argv and argv[0] == "pgrep":
+                return subprocess.CompletedProcess(
+                    argv, 3, "", "Cannot get process list")
+            return real_run(argv, *args, **kwargs)
+
+        with mock_patch.object(subprocess, "run", side_effect=pgrep_error):
+            try:
+                run_checked([sys.executable, "-c", "pass"],
+                            temp, "self-test.pgrep-error")
+            except AuditError as exc:
+                require("pgrep inspection failed" in str(exc),
+                        f"self-test pgrep error failed for the wrong reason: {exc}")
+            else:
+                die("self-test pgrep error unexpectedly passed")
+
+        def pgrep_timeout(argv: Any, *args: Any, **kwargs: Any) -> Any:
+            if argv and argv[0] == "pgrep":
+                raise subprocess.TimeoutExpired(argv, 10)
+            return real_run(argv, *args, **kwargs)
+
+        with mock_patch.object(subprocess, "run", side_effect=pgrep_timeout):
+            try:
+                run_checked([sys.executable, "-c", "pass"],
+                            temp, "self-test.pgrep-timeout")
+            except AuditError as exc:
+                require("pgrep inspection failed" in str(exc),
+                        f"self-test pgrep timeout failed for the wrong reason: {exc}")
+            else:
+                die("self-test pgrep timeout unexpectedly passed")
+
         require(completeness_report(all_green).startswith(
             "SAMPLE-PARITY-COMPLETENESS-GREEN\n"),
             "self-test all-example report was mislabeled RED")
