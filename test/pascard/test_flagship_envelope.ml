@@ -260,9 +260,12 @@ let test_native_artifact_and_sizes _ =
          O3 bool-case delay elision, 2026-10-25: force over Bool case
          with all-delay branches elided: pretty 62,259 -> 35,023,
          compact 45,999 -> 27,843, flat 1,026 -> 676,
-         cbor 1,032 -> 682. *)
+         cbor 1,032 -> 682.
+         Cost-exp run 4 (one-compare), 2026-10-25: pretty 35,023 ->
+         36,833 (O3 factoring reshuffle around the single compare),
+         compact 27,843 -> 27,239, flat 676 -> 653, cbor 682 -> 659. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 35023; ceiling = 30000 } -> ()
+       | E.Ceiling_exceeded { observed = 36833; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -273,7 +276,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 27843; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 27239; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -284,7 +287,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 676; ceiling = 600 } -> ()
+       | E.Ceiling_exceeded { observed = 653; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -295,7 +298,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 682; ceiling = 620 } -> ()
+       | E.Ceiling_exceeded { observed = 659; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
