@@ -27,6 +27,18 @@ let var_counter = ref 0
     back to the statement that produced them. *)
 let current_stmt_loc : Cabol_common.Ast.loc option ref = ref None
 
+(** Innermost statement node currently being transformed. Set alongside
+    [current_stmt_loc] by [with_stmt_node] (which [transform_stmt] and
+    the direct PERFORM lowering paths use), restored afterwards. The
+    CBL-57/CBL-61 refusal layer reads it to key written-operand
+    locations by physical identity of the statement node, so two
+    COPY-expansions sharing one source location cannot collide; a miss
+    (a statement the parser did not record, or one desugaring rebuilt)
+    falls back to the location. *)
+let current_stmt_node
+    : Cabol_common.Ast.statement Cabol_common.Ast.node option ref =
+  ref None
+
 (** [name -> loc] side-table populated by [fresh_var]. Copied by
     [Transform.transform_program_with_locations] to enrich the AST-derived
     loc_map with locations for synthetic names that don't exist in the AST.
@@ -62,7 +74,8 @@ let reset_var_counter () =
   var_counter := 0;
   Hashtbl.clear fresh_var_locs;
   Hashtbl.clear data_bound_names;
-  current_stmt_loc := None
+  current_stmt_loc := None;
+  current_stmt_node := None
 
 (** Spelling of the fresh temporaries the TxInfo legacy decode allocates
     ([unpack_constr_fields] / [extract_txinfo_field] in
@@ -87,6 +100,30 @@ let with_stmt_loc loc body =
     with e -> current_stmt_loc := saved; raise e
   in
   current_stmt_loc := saved;
+  result
+
+(** Run [body ()] with [current_stmt_loc] set to the statement's
+    location and [current_stmt_node] set to the statement node itself.
+    Used by [transform_stmt] and by the direct PERFORM lowering paths
+    in [Transform.transform_stmts_with_tail], which bypass
+    [transform_stmt] (they thread the rest of the statement list, so
+    they cannot go through it) but lower checks — the CBL-57 VARYING
+    counter refusal — that need the innermost statement's location
+    (and node) exactly as [transform_stmt] would have set them. *)
+let with_stmt_node stmt body =
+  let saved_loc = !current_stmt_loc in
+  let saved_node = !current_stmt_node in
+  current_stmt_loc := Some stmt.Cabol_common.Ast.loc;
+  current_stmt_node := Some stmt;
+  let result =
+    try body ()
+    with e ->
+      current_stmt_loc := saved_loc;
+      current_stmt_node := saved_node;
+      raise e
+  in
+  current_stmt_loc := saved_loc;
+  current_stmt_node := saved_node;
   result
 
 let fresh_cont prefix = fresh_var (prefix ^ "_k")

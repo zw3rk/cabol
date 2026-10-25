@@ -96,6 +96,13 @@ val check_set_parent_write :
 val refuse_linkage_write_at :
   Transform_context.context ->
   target:int -> written:string -> linkage:string -> unit
+
+(** CBL-61 (user decision 2026-10-25): refuse a data name declared in
+    both WORKING-STORAGE and LINKAGE, reported at the later
+    declaration and naming both. Runs on declarations, before
+    lowering, so it fires before any CBL-57 refusal of that name.
+    No-op when CBL-57 is inactive (non-Cardano target). *)
+val check_ws_linkage_clashes : Transform_context.context -> unit
 val find_pic :
   Transform_context.context ->
   string -> Cabol_common.Ast.picture_string option

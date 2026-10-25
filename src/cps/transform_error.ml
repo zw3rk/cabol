@@ -20,6 +20,14 @@ type t =
         generic "CPS transformation error:" prefix (it carries its own
         registered code); the LSP maps it to a ranged CBL-57
         diagnostic. *)
+  | DuplicateWsLinkage of Cabol_common.Ast.loc * string
+    (** CBL-61 (user decision 2026-10-25): a data name declared in both
+        WORKING-STORAGE and LINKAGE on the Cardano target. Carries the
+        later declaration's location and the bare diagnostic body naming
+        both declarations (the ["error: [CBL-61]"] wrapper is added by
+        [to_string]). Raised once per program, before lowering, before
+        any CBL-57 refusal of that name. Same CLI/LSP treatment as
+        [LinkageWrite] (bare print; ranged CBL-61 diagnostic). *)
   | Located of Cabol_common.Ast.loc option * string
     (** A free-form message tagged with the source location of the
         statement being transformed (when known). Used for errors that
@@ -56,6 +64,10 @@ let to_string = function
       Printf.sprintf "Invalid CALL usage: %s" msg
   | LinkageWrite (loc, msg) ->
       Printf.sprintf "%s:%d:%d: error: [CBL-57] %s"
+        loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
+        loc.Cabol_common.Ast.col_start msg
+  | DuplicateWsLinkage (loc, msg) ->
+      Printf.sprintf "%s:%d:%d: error: [CBL-61] %s"
         loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
         loc.Cabol_common.Ast.col_start msg
   | Located (Some loc, msg) ->

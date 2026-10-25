@@ -71,9 +71,22 @@ let desugar_value_or_condition (vc : value_or_condition node) =
     Non-nesting / non-condition statements pass through unchanged; this
     walker is best-effort normalization, so an unhandled nested form
     simply leaves its conditions for the CPS transform's [NOT] handling
-    (still correct, just un-simplified). *)
+    (still correct, just un-simplified).
+
+    Physical-identity preservation (CBL-57 finding 5): the parser
+    records written-operand locations keyed by the statement node it
+    built, and the CPS transform looks them up by physical identity
+    ([==]) so two COPY-expansions sharing one source location cannot
+    collide. Rebuilding every nesting statement would break that key,
+    so a statement whose desugared form is structurally equal to the
+    original keeps the original node (hence its identity); only a
+    statement desugaring actually changes is rebuilt. Either way the
+    lowered meaning is identical. *)
 let rec desugar_stmt (s : statement node) : statement node =
-  let at node = { s with node } in
+  let at node =
+    let rebuilt = { s with node } in
+    if rebuilt = s then s else rebuilt
+  in
   match s.node with
   | IfStmt { condition; then_stmts; else_stmts } ->
       at

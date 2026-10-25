@@ -50,6 +50,20 @@ val is_data_bound : string -> bool
     statement transforms compose correctly. *)
 val with_stmt_loc : Cabol_common.Ast.loc -> (unit -> 'a) -> 'a
 
+(** Innermost statement node currently being transformed. The
+    CBL-57/CBL-61 refusal layer reads it to key written-operand
+    locations by physical identity; a miss falls back to
+    [current_stmt_loc]. *)
+val current_stmt_node
+  : Cabol_common.Ast.statement Cabol_common.Ast.node option ref
+
+(** Run [body ()] with [current_stmt_loc] set to the statement's
+    location and [current_stmt_node] set to the statement node itself.
+    Restores both (even on exception) so nested statement transforms
+    compose correctly. *)
+val with_stmt_node
+  : Cabol_common.Ast.statement Cabol_common.Ast.node -> (unit -> 'a) -> 'a
+
 (** Create basic CPS terms *)
 val mk_var : var -> term
 val mk_value : value -> term

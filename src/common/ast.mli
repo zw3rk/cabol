@@ -780,14 +780,16 @@ type write_spans = (loc * loc list) list
     up by the innermost statement location instead of reading it off a
     node.
 
-    Keyed by statement location rather than physical identity: every
-    pass between the parser and the lowering (blockchain type
-    expansion, desugaring) preserves locations, so the table survives
-    them. Two inclusions of one copybook produce identical keys and
-    identical operand locations, so even a key collision reports the
-    same diagnostic text. A miss (a form the parser does not record)
-    falls back to the statement location: the refusal stays located,
-    just at the statement start. *)
+    Keyed by statement location: the location key is the fallback (see
+    [write_span_stmts]); among location matches the lookup prefers an
+    entry that records the requested target. A miss (a form the parser
+    does not record) falls back to the statement location: the refusal
+    stays located, just at the statement start. *)
+
+type write_span_stmts = (statement node * loc list) list
+(** Written-operand locations per statement node (CBL-57 finding 5,
+    additive carrier): the primary lookup key, by physical identity,
+    with [write_spans] as the location fallback. *)
 
 type program = {
   identification : identification_division node;
@@ -798,6 +800,7 @@ type program = {
   end_contract_name : identifier;
   script_parameters : (identifier * loc) list;
   write_spans : write_spans;
+  write_span_stmts : write_span_stmts;
   function_call_spans : (operand * loc) list;
 }
 (** Complete CABOL program.
@@ -819,6 +822,11 @@ type program = {
     [write_spans] carries the written-operand locations recorded by the
     parser for CBL-57 (see [write_spans]); [[]] only if the producer
     did not record any (never for parser output).
+
+    [write_span_stmts] carries the same entries keyed by the statement
+    node the parser built (see [write_span_stmts]): the primary lookup
+    key, by physical identity, with [write_spans] as the location
+    fallback.
 
     [function_call_spans] carries the source span of every FUNCTION-call
     operand the parser reduced (CBL-58, round-2 finding 5), in outermost

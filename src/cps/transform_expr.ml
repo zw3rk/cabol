@@ -2548,12 +2548,21 @@ let linkage_base_of ctx name =
     review's search_local / map_local probes compile and evaluate
     correctly at base), so writes to it are never refused. Loop
     ACCUMULATORS also sit in [local_overrides] but are NOT listed
-    here. Compared case-insensitively like COBOL references. *)
+    here.
+
+    The exemption uses exactly the lowering's lookup: a write is
+    exempt only when the lowering writes the binder. [transform_identifier]
+    resolves overrides with the case-sensitive [List.assoc_opt] (and
+    binds the written spelling), so a write to [N] when only [n] is
+    bound does not reach the binder — the review's
+    [search_case_observe] probe ([SEARCH WS-ROW VARYING n ... MOVE 7
+    TO N] with LINKAGE [N]) is a lost write and must be refused.
+    Matching is therefore exact (case-sensitive) on both the override
+    lookup and the binder list. *)
 let is_iteration_binder ctx name =
-  let want = String.uppercase_ascii name in
-  List.exists
-    (fun b -> String.uppercase_ascii b = want)
-    ctx.iteration_binders
+  match List.assoc_opt name ctx.local_overrides with
+  | Some _ -> List.mem name ctx.iteration_binders
+  | None -> false
 
 let classify_write_target ctx id =
   let rec follow seen name =
@@ -2580,24 +2589,49 @@ let classify_write_target ctx id =
   follow [] id
 
 (** [write_operand_loc ctx ~target] is the [target]-th written-operand
-    location of the innermost statement ([!Utils.current_stmt_loc],
-    which [transform_stmt] sets for the statement it lowers, keyed
-    into [ctx.cbl57_spans]). Falls back to the statement location when
-    the parser recorded no entry (a form without refusal-consumed
-    positions), and to [dummy_loc] when no statement is being lowered:
-    the refusal stays located either way. *)
+    location of the innermost statement: by physical identity of the
+    statement node first ([!Utils.current_stmt_node], which
+    [transform_stmt] and the direct PERFORM lowering paths set for the
+    statement they lower, keyed into [ctx.cbl57_span_stmts]) — two
+    COPY-expansions of one copybook line share one structural location
+    but are distinct nodes, so identical locations from different
+    expansions cannot collide. Falls back to the statement location
+    lookup ([!Utils.current_stmt_loc] into [ctx.cbl57_spans], preferring
+    an entry that records the requested target — expansions of one line
+    with different REPLACING can record different target counts), then
+    to the statement location when the parser recorded no entry (a form
+    without refusal-consumed positions), and to [dummy_loc] when no
+    statement is being lowered: the refusal stays located either
+    way. *)
 let write_operand_loc ctx ~target =
   let stmt_loc =
     match !Utils.current_stmt_loc with
     | Some l -> l
     | None -> dummy_loc
   in
-  match List.assoc_opt stmt_loc ctx.cbl57_spans with
-  | None -> stmt_loc
-  | Some locs -> (
-      match List.nth_opt locs target with
-      | Some l -> l
-      | None -> stmt_loc)
+  let by_node =
+    match !Utils.current_stmt_node with
+    | None -> None
+    | Some stmt -> (
+        match
+          List.find_opt (fun (n, _) -> n == stmt) ctx.cbl57_span_stmts
+        with
+        | None -> None
+        | Some (_, locs) -> List.nth_opt locs target)
+  in
+  match by_node with
+  | Some l -> l
+  | None -> (
+      match
+        List.find_opt
+          (fun (l, locs) -> l = stmt_loc && List.length locs > target)
+          ctx.cbl57_spans
+      with
+      | None -> stmt_loc
+      | Some (_, locs) -> (
+          match List.nth_opt locs target with
+          | Some l -> l
+          | None -> stmt_loc))
 
 let linkage_refusal_message ~written ~linkage =
   if same_ident written linkage then
@@ -2695,6 +2729,91 @@ let check_set_parent_write ctx ~target cond parent =
             refuse base
         | _ -> ())
     | WorkingStorage | Undeclared -> ()
+
+(** CBL-61 (user decision 2026-10-25): a data name declared in both
+    WORKING-STORAGE and LINKAGE is a located compile error on the
+    Cardano target (same gate as CBL-57; Midnight unaffected).
+
+    Either section alone resolves an unqualified name, but the two
+    resolutions disagree (plain reads resolve LINKAGE-first while the
+    WS-only [lookup_var] resolves WS-first), so the name is
+    ambiguous. The check runs on declarations, before lowering, so it
+    fires before any CBL-57 refusal of that name.
+
+    Name equality is the compiler's own [same_ident]
+    (case-insensitive: COBOL names are case-insensitive, DEF-B-10).
+    Only [DataDescription] entries count, at any level including
+    LINKAGE 01 record names; [ConditionName] (88-level) entries are not
+    data names, and FILLER (any case) is excluded. One diagnostic per
+    clashing name: the first clash in WORKING-STORAGE source order
+    raises, reported at the later of the two declarations (by
+    line/column; a tie reports the LINKAGE declaration, which the
+    grammar always places later), naming both declaration positions. *)
+let ws_linkage_declared_names entries =
+  let rec walk acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let acc =
+              if same_ident desc.name "FILLER" then acc
+              else (desc.name, entry.loc) :: acc
+            in
+            walk acc desc.subordinates
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  List.rev (walk [] entries)
+
+let check_ws_linkage_clashes ctx =
+  if ctx.cbl57_active then (
+    let ws_names = ws_linkage_declared_names ctx.working_storage_entries in
+    let linkage_names =
+      List.concat_map
+        (fun (record_name, record_loc, entries) ->
+          let record =
+            if same_ident record_name "FILLER" then []
+            else [ (record_name, record_loc) ]
+          in
+          record @ ws_linkage_declared_names entries)
+        ctx.linkage_records
+    in
+    let render_pos ~here loc =
+      if String.equal loc.filename here then
+        Printf.sprintf "(%d:%d)" loc.line_start loc.col_start
+      else
+        Printf.sprintf "(%s:%d:%d)" loc.filename loc.line_start
+          loc.col_start
+    in
+    let rec find = function
+      | [] -> ()
+      | (name, ws_loc) :: rest -> (
+          match
+            List.find_opt
+              (fun (other, _) -> same_ident other name)
+              linkage_names
+          with
+          | None -> find rest
+          | Some (_, linkage_loc) ->
+              let ws_later =
+                ws_loc.line_start > linkage_loc.line_start
+                || (ws_loc.line_start = linkage_loc.line_start
+                   && ws_loc.col_start > linkage_loc.col_start)
+              in
+              let at = if ws_later then ws_loc else linkage_loc in
+              Error.raise
+                (Error.DuplicateWsLinkage
+                   ( at,
+                     Printf.sprintf
+                       "%s is declared in both WORKING-STORAGE %s and \
+                        LINKAGE %s; rename one (an unqualified %s is \
+                        ambiguous)."
+                       name
+                       (render_pos ~here:at.filename ws_loc)
+                       (render_pos ~here:at.filename linkage_loc)
+                       name )))
+    in
+    find ws_names)
 
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData

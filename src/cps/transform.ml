@@ -1992,7 +1992,7 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     fix combinators we synthesise for loops, INSPECT, SEARCH, etc.)
     the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
-  Utils.with_stmt_loc stmt.loc (fun () ->
+  Utils.with_stmt_node stmt (fun () ->
       TLocated (stmt.loc, transform_stmt_body ctx stmt))
 
 and transform_stmt_body ctx stmt =
@@ -4709,15 +4709,23 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
            default, so mid-function exits keep sequencing. *)
         match cps_tail, s.node with
         | Some kapp, PerformStmt (PerformVarying { varying; from; by; until; body }) ->
-            Transform_perform.transform_perform_varying transform_stmts
-              ctx ~rest_stmts:[] ~cps_rest:kapp varying from by until body
+            (* CBL-57 (finding 4): this path bypasses [transform_stmt]
+               and its location scope — scope the statement here, as
+               [transform_stmt] would have, so the VARYING counter
+               refusal carries the operand's location. *)
+            Utils.with_stmt_node s (fun () ->
+                Transform_perform.transform_perform_varying
+                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                  varying from by until body)
         | Some kapp, PerformStmt (PerformUntil { until; body }) ->
-            Transform_perform.transform_perform_until transform_stmts
-              ctx ~rest_stmts:[] ~cps_rest:kapp until body
+            Utils.with_stmt_node s (fun () ->
+                Transform_perform.transform_perform_until transform_stmts
+                  ctx ~rest_stmts:[] ~cps_rest:kapp until body)
         | Some kapp, PerformStmt (PerformVaryingMap { key_var; value_var; map_name; body }) ->
-            Transform_perform.transform_perform_varying_map transform_stmts
-              ctx ~rest_stmts:[] ~cps_rest:kapp ~key_var ~value_var
-              ~map_name body
+            Utils.with_stmt_node s (fun () ->
+                Transform_perform.transform_perform_varying_map
+                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                  ~key_var ~value_var ~map_name body)
         | _ -> transform_stmt ctx s)
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
@@ -4861,9 +4869,15 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   let tail_stmts ctx' ss =
                     transform_stmts_with_tail ?cps_tail ctx' ss
                   in
-                  Transform_perform.transform_perform_stmt_with_rest
-                    transform_stmts ~tail_stmts ?cps_rest:cps_tail
-                    ~site:s.loc ctx ~rest_stmts:rest p
+                  (* CBL-57 (finding 4): this path bypasses
+                     [transform_stmt] and its location scope — scope the
+                     statement here, as [transform_stmt] would have, so
+                     every refusal (notably the VARYING counter) carries
+                     the operand's location on every route. *)
+                  Utils.with_stmt_node s (fun () ->
+                      Transform_perform.transform_perform_stmt_with_rest
+                        transform_stmts ~tail_stmts ?cps_rest:cps_tail
+                        ~site:s.loc ctx ~rest_stmts:rest p)
               | _ ->
                   let s_term = transform_stmt ctx s in
                   let rest_term = go ctx rest in
@@ -7244,8 +7258,18 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
         prog.environment.node.compiler_target
         = Cabol_common.Ast.CardanoUplcV3;
       cbl57_spans = prog.write_spans;
+      cbl57_span_stmts = prog.write_span_stmts;
     }
   in
+
+  (* CBL-61 (user decision 2026-10-25): a data name declared in both
+     WORKING-STORAGE and LINKAGE is ambiguous (reads resolve
+     LINKAGE-first, the WS-only lookup resolves WS-first) — refuse at
+     the later declaration, naming both, before lowering (hence before
+     any CBL-57 refusal of that name). Declaration-only: no write need
+     be present. *)
+  Transform_expr.check_ws_linkage_clashes ctx;
+
 
   (* A parameter is a compile-time constant (SUB-PARAM-1): refuse every
      procedure write to a SCRIPT-PARAMETERS name before lowering. *)

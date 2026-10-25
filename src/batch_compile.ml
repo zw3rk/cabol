@@ -27,8 +27,10 @@ let compile_cardano_file (opts : compile_options) file output_file program =
   let cps_prog, synthetic_loc_map =
     try Cabol_cps.Transform.transform_program_with_locations program with
     | Cabol_cps.Transform_error.Error
-        (Cabol_cps.Transform_error.LinkageWrite _ as err) ->
-        (* CBL-57 carries its own registered file:line:col: form
+        (Cabol_cps.Transform_error.LinkageWrite _ as err)
+      | Cabol_cps.Transform_error.Error
+        (Cabol_cps.Transform_error.DuplicateWsLinkage _ as err) ->
+        (* CBL-57/CBL-61 carry their own registered file:line:col: form
            (Transform_error.to_string); print it bare, exactly as the
            compile/run/blueprint paths do. *)
         Printf.eprintf "%s\n" (Cabol_cps.Transform_error.to_string err);

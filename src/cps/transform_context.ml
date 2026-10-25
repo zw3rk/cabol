@@ -207,8 +207,14 @@ type context = {
   cbl57_spans : write_spans;
   (** Written-operand locations by statement location
       ([program.write_spans], filled by the parser). The CBL-57 refusal
-      looks the written operand's location up here by the innermost
-      statement location. *)
+      falls back to this lookup when the statement node misses in
+      [cbl57_span_stmts]. *)
+  cbl57_span_stmts : Cabol_common.Ast.write_span_stmts;
+  (** Written-operand locations by statement node
+      ([program.write_span_stmts], filled by the parser). The CBL-57
+      refusal looks the written operand's location up here first, by
+      physical identity of the innermost statement node, so identical
+      locations from different COPY-expansions cannot collide. *)
   iteration_binders : string list;
   (** Names bound as iteration variables by the enclosing SEARCH
       VARYING index / PERFORM VARYING MAP key+value constructs — the
@@ -259,6 +265,7 @@ let empty_context =
     check_policy = Cabol_common.Check_policy.all_on;
     cbl57_active = false;
     cbl57_spans = [];
+    cbl57_span_stmts = [];
     iteration_binders = [];
   }
 

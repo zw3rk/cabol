@@ -253,6 +253,21 @@ let analyze_document ~filename content =
                                 ~code:(`String "CBL-57")
                                 ~message;
                             ]
+                  | Cabol_cps.Transform_error.DuplicateWsLinkage
+                      (loc, message) ->
+                      (* CBL-61: the transform carries the later
+                         declaration's location — surface it as a
+                         ranged diagnostic with the registered code. *)
+                      diags :=
+                        !diags
+                        @ [
+                              Diagnostic.create ()
+                                ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                ~severity:DiagnosticSeverity.Error
+                                ~source:"cabol"
+                                ~code:(`String "CBL-61")
+                                ~message;
+                            ]
                   | _ ->
                       diags :=
                         !diags
