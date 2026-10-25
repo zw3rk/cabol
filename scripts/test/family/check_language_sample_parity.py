@@ -938,16 +938,18 @@ def run_checked(argv: list[str], root: Path, label: str) -> subprocess.Completed
         )
 
         def terminate_group() -> None:
+            # Always complete bounded cleanup of the whole group first —
+            # whether the root is still running or already exited — and
+            # only then report. A run whose group still had a live member
+            # after the root exited still FAILS (verdict kept), but the
+            # members are killed before the failure is raised.
+            live_after_exit = False
+            inspection_error: AuditError | None = None
             if proc.poll() is not None:
-                # Child already exited: only a lingering group (leaked
-                # grandchildren) still needs attention. A group that is
-                # already gone — ESRCH, or EPERM for a zombie-only or
-                # reused pgid on macOS — is not an error, but a group
-                # that still has a live member fails the run.
-                if _live_group_members(proc.pid):
-                    die(f"{label}: process group {proc.pid} still has a "
-                        f"live member after exit")
-                return
+                try:
+                    live_after_exit = bool(_live_group_members(proc.pid))
+                except AuditError as exc:
+                    inspection_error = exc
             try:
                 os.killpg(proc.pid, signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
@@ -959,22 +961,30 @@ def run_checked(argv: list[str], root: Path, label: str) -> subprocess.Completed
                     except subprocess.TimeoutExpired:
                         pass
             time.sleep(0.05)
-            if proc.poll() is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass
-                else:
-                    if proc.poll() is None:
-                        try:
-                            proc.wait(timeout=1)
-                        except subprocess.TimeoutExpired:
-                            pass
+            # SIGKILL the group even when TERM already reaped the root:
+            # descendants that outlive the root would otherwise keep
+            # running. ESRCH — and the macOS EPERM for a zombie-only or
+            # gone group — just mean there is nothing left to signal.
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+            else:
+                if proc.poll() is None:
+                    try:
+                        proc.wait(timeout=1)
+                    except subprocess.TimeoutExpired:
+                        pass
             if proc.poll() is None:
                 die(f"{label}: command did not exit after SIGKILL")
+            if inspection_error is not None:
+                raise inspection_error
             if _live_group_members(proc.pid):
                 die(f"{label}: process group {proc.pid} still has a "
                     f"live member after kill")
+            if live_after_exit:
+                die(f"{label}: process group {proc.pid} still has a "
+                    f"live member after exit")
 
         previous_handlers: dict[int, Any] = {}
 
