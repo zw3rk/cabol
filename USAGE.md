@@ -239,8 +239,11 @@ when nothing writes it — an unqualified reference is ambiguous:
 prog.cabol:10:11: error: [CBL-61] N is declared in both WORKING-STORAGE (8:11) and LINKAGE (10:11); rename one (an unqualified N is ambiguous).
 ```
 
-reported at the later declaration, naming both. Comparison is
-case-insensitive. Register entry: CBL-61 in
+reported at the first LINKAGE declaration of that name, spelled as
+the first WORKING-STORAGE declaration spells it, naming every
+declaration of that name in both sections (each list in declaration
+order; a name declared twice in one section still raises exactly one
+diagnostic). Comparison is case-insensitive. Register entry: CBL-61 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Subcommands
