@@ -1770,7 +1770,7 @@ where signals are delivered; primary failures shown); `make
 test-language-sample-parity-self-test` passes; 5/5 full audits under the
 10-CPU burner pass plus 1/1 without (logs `scratchpad/takeover/flakes/r5/`).
 
-### DEBT-UPLC-TEXT-LEADING-UNDERSCORE — generated UPLC binders print with a leading underscore (open)
+### DEBT-UPLC-TEXT-LEADING-UNDERSCORE — generated UPLC binders print with a leading underscore (closed 2026-10-25: accepted by the reference grammar)
 
 `src/cps/transform_perform.ml` mints generated shared-function binders
 with a double-underscore prefix (`__cabol_perf_fn_*`,
@@ -1785,6 +1785,17 @@ If the reference grammar/tools reject it, fix the naming in its own lane
 with an output survey (a generated-binder prefix that stays unspellable
 in COBOL yet letter-led in text) — do not change naming in a flake lane.
 No behavior change here.
+
+Closed 2026-10-25 (controller check, no code change): the reference
+Plutus textual grammar accepts a leading underscore. Plutus 1.63.0.0
+`plutus-core/src/PlutusCore/Name/Unique.hs`:
+`isIdentifierStartingChar c = isAscii c && isAlpha c || c == '_'`
+(the parser in `PlutusCore/Parser/ParserCommon.hs` uses it for unquoted
+names). `aiken` 1.1.24 (`/nix/store/vmwrjgd5…-aiken-1.1.24`, outside the
+dev shell) evaluates `(program 1.1.0 [(lam __x __x) (con integer 1)])`
+to `(con integer 1)` and `aiken uplc fmt` parses the real 1.38 MB
+CU-229 O3 artifact (names such as `__cabol_perf_chunk_APPLY_FORK_3031_1098992`)
+with rc 0. pluc 0.2.0 accepts them (above). No naming change is needed.
 
 ## CABOL data-array builtin-args lane (2026-10-24)
 
