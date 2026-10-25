@@ -1816,37 +1816,6 @@ def run_self_test() -> None:
         require(clean.returncode == 0,
                 f"self-test clean run_checked failed: {clean.returncode}")
 
-        def pgrep_error(argv: Any, *args: Any, **kwargs: Any) -> Any:
-            if argv and argv[0] == "pgrep":
-                return subprocess.CompletedProcess(
-                    argv, 3, "", "Cannot get process list")
-            return real_run(argv, *args, **kwargs)
-
-        with mock_patch.object(subprocess, "run", side_effect=pgrep_error):
-            try:
-                run_checked([sys.executable, "-c", "pass"],
-                            temp, "self-test.pgrep-error")
-            except AuditError as exc:
-                require("pgrep inspection failed" in str(exc),
-                        f"self-test pgrep error failed for the wrong reason: {exc}")
-            else:
-                die("self-test pgrep error unexpectedly passed")
-
-        def pgrep_timeout(argv: Any, *args: Any, **kwargs: Any) -> Any:
-            if argv and argv[0] == "pgrep":
-                raise subprocess.TimeoutExpired(argv, 10)
-            return real_run(argv, *args, **kwargs)
-
-        with mock_patch.object(subprocess, "run", side_effect=pgrep_timeout):
-            try:
-                run_checked([sys.executable, "-c", "pass"],
-                            temp, "self-test.pgrep-timeout")
-            except AuditError as exc:
-                require("pgrep inspection failed" in str(exc),
-                        f"self-test pgrep timeout failed for the wrong reason: {exc}")
-            else:
-                die("self-test pgrep timeout unexpectedly passed")
-
         # ps-error and ps-error-and-EPERM (R2 review): a ps exit other
         # than a confirmed disappearance (exit 1 with no output) is an
         # inspection failure. The run still fails closed after cleanup,
@@ -1900,6 +1869,37 @@ def run_self_test() -> None:
             os.kill(eperm_leaked, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
+
+        def pgrep_error(argv: Any, *args: Any, **kwargs: Any) -> Any:
+            if argv and argv[0] == "pgrep":
+                return subprocess.CompletedProcess(
+                    argv, 3, "", "Cannot get process list")
+            return real_run(argv, *args, **kwargs)
+
+        with mock_patch.object(subprocess, "run", side_effect=pgrep_error):
+            try:
+                run_checked([sys.executable, "-c", "pass"],
+                            temp, "self-test.pgrep-error")
+            except AuditError as exc:
+                require("pgrep inspection failed" in str(exc),
+                        f"self-test pgrep error failed for the wrong reason: {exc}")
+            else:
+                die("self-test pgrep error unexpectedly passed")
+
+        def pgrep_timeout(argv: Any, *args: Any, **kwargs: Any) -> Any:
+            if argv and argv[0] == "pgrep":
+                raise subprocess.TimeoutExpired(argv, 10)
+            return real_run(argv, *args, **kwargs)
+
+        with mock_patch.object(subprocess, "run", side_effect=pgrep_timeout):
+            try:
+                run_checked([sys.executable, "-c", "pass"],
+                            temp, "self-test.pgrep-timeout")
+            except AuditError as exc:
+                require("pgrep inspection failed" in str(exc),
+                        f"self-test pgrep timeout failed for the wrong reason: {exc}")
+            else:
+                die("self-test pgrep timeout unexpectedly passed")
 
         # PID reuse (R2 review): a pid recycled into another group is not
         # a live member of the requested group; a zombie is not live.
