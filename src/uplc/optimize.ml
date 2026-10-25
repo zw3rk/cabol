@@ -5291,7 +5291,19 @@ let optimize_o3_term ~factor term =
        before pv11pair and pv11list convert the pair/list-derived
        sites (whose branches are no longer bare delays). Neither pass
        requires delay branches, so both still fire on the elided
-       shapes. *)
+       shapes.
+       choosedata must stay before pv11pair/pv11list for the other
+       direction too: a 7-argument emission has no static type
+       ([static_arity] gives chooseData arity 6), so pv11pair/pv11list
+       cannot fire on it — only the choosedata R2 shape (five bare
+       constants) is a known pair/list. A reorder cannot make whole
+       O3 idempotent for such newly typed consumers: pv11pair/pv11list
+       build a beta redex [[(lam p (case p ...)) E]] after the
+       fixpoint beta loop already ran, so only a second O3 run
+       inlines it (values equal, CPU/memory lower). Closing that
+       needs another beta/deadbind round after the single-shot
+       passes — a pipeline-wide change, recorded in
+       DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT, not done here. *)
     |> timed ~round:0 "choosedata" (gate "choosedata" choosedata_kind_test)
     |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
     |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
