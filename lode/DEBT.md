@@ -1959,6 +1959,16 @@ adds its own totality rule (it never changes `is_total` of a
 rewritten term — see the `choosedata` doc comment in
 `src/uplc/optimize.ml`), with regressions in
 `test/backend/reg_choosedata_kind_test.ml`.
+Third probe (shrinkdiff-r2 lane, fixed pluc 0.2.0): `chooseUnit`
+with a non-unit first argument, result unused —
+`letcont k1(r) = halt(0) in chooseUnit(3, ()) -> k1`
+(CPS shrink keeps it on both sides: rule 2D declines the
+may-fail primop and rule 2B never applies to a primop use, so
+shrink on/off UPLC is byte-identical). Unoptimized: the reference
+evaluator reports `Failure("chooseUnit: non-unit arg")` and pluc
+reports `Type mismatch: Expected unit constant`; full-O3 output on
+both sides is `(con integer 0)` (rc=0). Same invariant, same
+consequence; no fix here.
 
 ### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (open)
 
