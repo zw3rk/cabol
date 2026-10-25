@@ -956,7 +956,8 @@ def _pid_is_live_member(token: str, pgid: int, timeout: float) -> bool:
     return not fields[1].startswith("Z")
 
 
-def _live_group_members(pgid: int, timeout: float = INSPECTION_TIMEOUT) -> list[int]:
+def _live_group_members(pgid: int, timeout: float = INSPECTION_TIMEOUT,
+                        cleanup_deadline: float | None = None) -> list[int]:
     """Pids in process group [pgid] that are not zombies.
 
     Fail closed: only confirmed absence reads as empty — pgrep exit 1
@@ -968,8 +969,10 @@ def _live_group_members(pgid: int, timeout: float = INSPECTION_TIMEOUT) -> list[
     so a leaked live descendant can never pass as "group empty". A pid
     counts only if its current pgid is still this group and it is not a
     zombie, so a pid recycled into another group cannot report as a live
-    member. Callers run group cleanup before this raises out of
-    run_checked via the finally block.
+    member. When [cleanup_deadline] is set, the whole scan shares that
+    aggregate deadline with the surrounding cleanup pass: expiring it
+    raises AuditError and fails the run. Callers run group cleanup before
+    this raises out of run_checked via the finally block.
     """
     try:
         probe = subprocess.run(["pgrep", "-g", str(pgid)],
@@ -985,6 +988,10 @@ def _live_group_members(pgid: int, timeout: float = INSPECTION_TIMEOUT) -> list[
         raise
     members = []
     for token in probe.stdout.split():
+        if cleanup_deadline is not None and time.monotonic() >= cleanup_deadline:
+            die(f"process group {pgid}: cleanup exceeded the "
+                f"{CLEANUP_TIMEOUT}s aggregate deadline")
+            raise
         if not token.isdigit():
             continue
         if _pid_is_live_member(token, pgid, timeout):
@@ -1001,17 +1008,33 @@ def run_checked(argv: list[str], root: Path, label: str) -> subprocess.Completed
             start_new_session=True,
         )
 
-        def terminate_group() -> None:
+        def terminate_group(cleanup_deadline: float) -> None:
             # Always complete bounded cleanup of the whole group first —
             # whether the root is still running or already exited — and
             # only then report. A run whose group still had a live member
             # after the root exited still FAILS (verdict kept), but the
-            # members are killed before the failure is raised.
+            # members are killed before the failure is raised. Every
+            # inspection, wait and sleep shares [cleanup_deadline]: when
+            # it expires the run fails instead of hanging.
+            def remaining() -> float:
+                return cleanup_deadline - time.monotonic()
+
+            def check_deadline() -> None:
+                if remaining() <= 0:
+                    die(f"{label}: cleanup exceeded the "
+                        f"{CLEANUP_TIMEOUT}s aggregate deadline")
+
+            def bounded(seconds: float) -> float:
+                return max(0.05, min(seconds, remaining()))
+
             live_after_exit = False
             inspection_error: AuditError | None = None
             if proc.poll() is not None:
+                check_deadline()
                 try:
-                    live_after_exit = bool(_live_group_members(proc.pid))
+                    live_after_exit = bool(_live_group_members(
+                        proc.pid, timeout=bounded(INSPECTION_TIMEOUT),
+                        cleanup_deadline=cleanup_deadline))
                 except AuditError as exc:
                     inspection_error = exc
             try:
@@ -1020,30 +1043,40 @@ def run_checked(argv: list[str], root: Path, label: str) -> subprocess.Completed
                 pass
             else:
                 if proc.poll() is None:
+                    check_deadline()
                     try:
-                        proc.wait(timeout=0.5)
+                        proc.wait(timeout=bounded(0.5))
                     except subprocess.TimeoutExpired:
                         pass
-            time.sleep(0.05)
+            check_deadline()
+            time.sleep(min(0.05, remaining()))
             # SIGKILL the group even when TERM already reaped the root:
             # descendants that outlive the root would otherwise keep
             # running. ESRCH — and the macOS EPERM for a zombie-only or
             # gone group — just mean there is nothing left to signal.
+            # Theoretical race: once the root is reaped, the pgid could
+            # be recycled before this signal lands on an unrelated group.
+            # Accepted (see DEBT-FLAKE-5): skipping the signal would leave
+            # real leaked descendants running, which round 4 item 2
+            # forbids, and no occurrence was ever observed.
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
                 pass
             else:
                 if proc.poll() is None:
+                    check_deadline()
                     try:
-                        proc.wait(timeout=1)
+                        proc.wait(timeout=bounded(1))
                     except subprocess.TimeoutExpired:
                         pass
             if proc.poll() is None:
                 die(f"{label}: command did not exit after SIGKILL")
+            check_deadline()
             if inspection_error is not None:
                 raise inspection_error
-            if _live_group_members(proc.pid):
+            if _live_group_members(proc.pid, timeout=bounded(INSPECTION_TIMEOUT),
+                                   cleanup_deadline=cleanup_deadline):
                 die(f"{label}: process group {proc.pid} still has a "
                     f"live member after kill")
             if live_after_exit:
@@ -1053,34 +1086,57 @@ def run_checked(argv: list[str], root: Path, label: str) -> subprocess.Completed
         previous_handlers: dict[int, Any] = {}
 
         def interrupted(signum: int, _frame: Any) -> None:
-            terminate_group()
             die(f"{label}: supervisor received signal {signum}")
 
         for signum in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
             previous_handlers[signum] = signal.signal(signum, interrupted)
         deadline = time.monotonic() + PUBLIC_TIMEOUT
+        primary_failure: str | None = None
+        cleanup_errors: list[str] = []
         try:
             while proc.poll() is None:
                 size = (os.fstat(stdout_file.fileno()).st_size +
                         os.fstat(stderr_file.fileno()).st_size)
                 if size > MAX_OUTPUT:
-                    terminate_group()
-                    die(f"{label}: command exceeded the {MAX_OUTPUT}-byte output cap")
+                    primary_failure = (f"{label}: command exceeded the "
+                                       f"{MAX_OUTPUT}-byte output cap")
+                    break
                 if time.monotonic() >= deadline:
-                    terminate_group()
-                    die(f"{label}: command timed out after {PUBLIC_TIMEOUT}s")
+                    primary_failure = (f"{label}: command timed out after "
+                                       f"{PUBLIC_TIMEOUT}s")
+                    break
                 time.sleep(0.02)
         finally:
             for signum, handler in previous_handlers.items():
                 signal.signal(signum, handler)
-            terminate_group()
+            try:
+                terminate_group(time.monotonic() + CLEANUP_TIMEOUT)
+            except AuditError as exc:
+                cleanup_errors.append(str(exc))
         stdout_file.seek(0)
         stderr_file.seek(0)
         try:
             stdout = stdout_file.read().decode("utf-8")
             stderr = stderr_file.read().decode("utf-8")
         except UnicodeDecodeError as exc:
-            die(f"{label}: command output is not UTF-8: {exc}")
+            if primary_failure is None:
+                primary_failure = f"{label}: command output is not UTF-8: {exc}"
+        if primary_failure is None and cleanup_errors:
+            # The command's own outcome is the primary context; the
+            # cleanup failure is attached to it. The run still fails.
+            primary_failure = (
+                f"{label}: command exited {proc.returncode} "
+                f"(stdout={stdout[:1000]!r} stderr={stderr[:1000]!r})"
+            )
+        if primary_failure is not None and cleanup_errors:
+            die(f"{primary_failure} (cleanup also failed: "
+                f"{'; '.join(cleanup_errors)})")
+        if primary_failure is not None:
+            die(primary_failure)
+        if cleanup_errors:
+            # Unreachable: any cleanup error sets a primary above, so a
+            # bare cleanup failure never passes silently.
+            die(f"{label}: cleanup failed: {'; '.join(cleanup_errors)}")
         require(len(stdout.encode()) + len(stderr.encode()) <= MAX_OUTPUT,
                 f"{label}: command produced too much output")
         return subprocess.CompletedProcess(argv, proc.returncode, stdout, stderr)
@@ -1875,6 +1931,44 @@ def run_self_test() -> None:
         with mock_patch.object(subprocess, "run", side_effect=zombie_lookup):
             require(_live_group_members(me_pgid) == [],
                     "self-test PID reuse: zombie counted as a live member")
+
+        # Primary-failure preservation (R2 review): a command that fails
+        # on its own still reports its own failure first when cleanup
+        # inspection also fails; the run still fails.
+        def pgrep_broken(argv: Any, *args: Any, **kwargs: Any) -> Any:
+            if argv and argv[0] == "pgrep":
+                return subprocess.CompletedProcess(
+                    argv, 3, "", "Cannot get process list")
+            return real_run(argv, *args, **kwargs)
+
+        with mock_patch.object(subprocess, "run", side_effect=pgrep_broken):
+            try:
+                run_checked([sys.executable, "-c",
+                             "import sys; "
+                             "print('primary diagnostic', file=sys.stderr); "
+                             "sys.exit(7)"],
+                            temp, "self-test.exit-7-cleanup-error")
+            except AuditError as exc:
+                require("exited 7" in str(exc)
+                        and "primary diagnostic" in str(exc)
+                        and "pgrep inspection failed" in str(exc),
+                        f"self-test exit-7 cleanup error hid the primary failure: {exc}")
+            else:
+                die("self-test exit-7 cleanup error unexpectedly passed")
+
+        with mock_patch.object(subprocess, "run", side_effect=pgrep_broken):
+            try:
+                run_checked([sys.executable, "-c",
+                             "import time; "
+                             "print('x' * 3000000, flush=True); "
+                             "time.sleep(60)"],
+                            temp, "self-test.output-cap-cleanup-error")
+            except AuditError as exc:
+                require("output cap" in str(exc)
+                        and "pgrep inspection failed" in str(exc),
+                        f"self-test output-cap cleanup error hid the primary failure: {exc}")
+            else:
+                die("self-test output-cap cleanup error unexpectedly passed")
 
         require(completeness_report(all_green).startswith(
             "SAMPLE-PARITY-COMPLETENESS-GREEN\n"),
