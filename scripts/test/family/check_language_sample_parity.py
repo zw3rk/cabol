@@ -901,7 +901,9 @@ def run_checked(argv: list[str], root: Path, label: str) -> subprocess.Completed
         def terminate_group() -> None:
             try:
                 os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
+                # macOS reports a just-exited group as EPERM rather than
+                # ESRCH; either way there is nothing left to signal.
                 return
             if proc.poll() is None:
                 try:
@@ -911,7 +913,8 @@ def run_checked(argv: list[str], root: Path, label: str) -> subprocess.Completed
             time.sleep(0.05)
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
+                # Same just-exited-group race as above.
                 return
             if proc.poll() is None:
                 proc.wait(timeout=1)
