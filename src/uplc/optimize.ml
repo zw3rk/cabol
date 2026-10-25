@@ -1504,9 +1504,21 @@ let bool_case_delay_elision term =
 
     R1: [(builtin equalsInteger) X k] and the argument-swapped form
     [(builtin equalsInteger) k X], where [X] is the 7-argument shape
-    above with every [ci] an integer constant and [k] an integer
-    constant, becomes [(force (builtin chooseData)) d (con bool
-    (c0 = k)) .. (con bool (c4 = k))].
+    above with every [ci], [i] = 0..5, an integer constant and [k]
+    an integer constant, becomes [(force (builtin chooseData)) d
+    (con bool (c0 = k)) .. (con bool (c4 = k))]. The sixth body
+    [c5] must also be an integer constant even though it is
+    dropped: otherwise the rewrite changes [is_total] of the term
+    (see below) and dead-binding cleanup can erase an unused kind
+    test, turning a failure into a success.
+
+    TOTALITY RULE: the pass must never change [is_total] of a
+    rewritten term. Every accepted shape is total on both sides
+    (all six branch bodies are constants, hence values; the
+    consumed builtins are modelled total), so dropping the sixth
+    branch and the equalsInteger layer preserves totality. Every
+    refused shape is left physically unchanged, so totality is
+    trivially preserved there too.
 
     R2: the 7-argument shape with every [ci] a constant (any type),
     when R1 does not apply, becomes [(force (builtin chooseData)) d
@@ -1597,16 +1609,25 @@ let int_of_branch body =
 
 (** Try the R1 kind-test fold at one node: [Some (chead, d,
     bools)] with the original chooseData head and scrutinee and the
-    five new Bool branch bodies. Either argument order. *)
+    five new Bool branch bodies. Either argument order. All SIX
+    branch bodies must be integer constants (the sixth is dropped
+    but still checked): otherwise the rewrite would change
+    [is_total] of the term, letting dead-binding cleanup erase an
+    unused kind test and turn a failure into a success. *)
 let match_r1 node =
   match apply_spine node with
   | head, [ a; b ] when equals_integer_head head -> (
       let sided x k =
         match (match_choose7 x, strip_outer_loc k) with
-        | Some (chead, d, [ b0; b1; b2; b3; b4; _ ]), (_, Constant (Integer kval)) -> (
+        | ( Some (chead, d, [ b0; b1; b2; b3; b4; b5 ]),
+            (_, Constant (Integer kval)) ) -> (
             let first5 = [ b0; b1; b2; b3; b4 ] in
-            match List.map (fun (_, body) -> int_of_branch body) first5 with
-            | [ c0; c1; c2; c3; c4 ]
+            match
+              ( List.map (fun (_, body) -> int_of_branch body) first5,
+                int_of_branch (snd b5) )
+            with
+            | ( [ c0; c1; c2; c3; c4 ],
+                Some _ )
               when List.for_all Option.is_some [ c0; c1; c2; c3; c4 ] ->
                 let ints = List.map Option.get [ c0; c1; c2; c3; c4 ] in
                 let bools =

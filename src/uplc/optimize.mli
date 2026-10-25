@@ -82,18 +82,20 @@ val choosedata_kind_test : Uplc_ast.term -> Uplc_ast.term
 (** O3-only chooseData kind-test rewrite (choosedata,
     [CABOL_DEBUG_UPLC_DISABLE] name ["choosedata"]): an
     [equalsInteger] comparison of the in-tree 7-argument chooseData
-    emission (six lambdas over integer constants) against an integer
-    constant folds to the real 6-argument chooseData over five Bool
-    constants (R1, either argument order); any other 7-argument site
-    whose six branches are lambdas over constants drops the lambdas
-    (R2). Sound because the real builtin selects by Data kind and
-    the selected lambda ignores its argument; refused shapes (a
-    branch that is not a lambda over a constant, other argument
-    counts, an unforced head, a non-constant [k]) are left
-    physically unchanged (a 7-argument site in head position of a
-    further application — an over-applied spine — is likewise
-    refused). Top-down (R1 before R2 at each node), one application
-    idempotent. *)
+    emission (six lambdas over integer constants, every ci i=0..5)
+    against an integer constant folds to the real 6-argument
+    chooseData over five Bool constants (R1, either argument
+    order); any other 7-argument site whose six branches are
+    lambdas over constants drops the lambdas (R2). Sound because
+    the real builtin selects by Data kind and the selected lambda
+    ignores its argument; the pass never changes [is_total] of a
+    rewritten term. Refused shapes (a branch that is not a lambda
+    over a constant — including a non-integer sixth body for R1 —,
+    other argument counts, an unforced head, a non-constant [k])
+    are left physically unchanged (a 7-argument site in head
+    position of a further application — an over-applied spine — is
+    likewise refused). Top-down (R1 before R2 at each node), one
+    application idempotent. *)
 
 val taillist_chain_to_droplist : Uplc_ast.term -> Uplc_ast.term
 (** PV11 O3-only: k >= 3 directly nested tailList applications become

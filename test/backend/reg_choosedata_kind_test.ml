@@ -5,11 +5,18 @@
     (lam x0 c0) .. (lam x5 c5)]:
 
     - R1: [[(builtin equalsInteger) X k]] and the argument-swapped
-      form (every [ci] an integer constant, [k] an integer constant)
-      becomes [(force (builtin chooseData)) d (con bool (c0 = k)) ..
-      (con bool (c4 = k))], for k = 0, 2 and 4;
+      form (every [ci], i = 0..5, an integer constant, [k] an integer
+      constant) becomes [(force (builtin chooseData)) d (con bool
+      (c0 = k)) .. (con bool (c4 = k))], for k = 0, 2 and 4 (the
+      sixth body is dropped but still checked: a non-integer sixth
+      body refuses R1, since dropping it would change [is_total]
+      and let dead-binding cleanup erase an unused kind test);
     - R2: any other 7-argument site with every [ci] a constant (any
-      type) becomes [(force (builtin chooseData)) d c0 .. c4].
+      type, all six) becomes [(force (builtin chooseData)) d c0 .. c4].
+
+    Totality rule: the pass never changes [Optimize.is_total] of a
+    rewritten term; every positive and refused shape below asserts
+    it.
 
     Covered here, each over all five Data kinds (Constr, Map, List,
     I, B):
@@ -18,14 +25,22 @@
       with integer and with Bool branches — exact shapes, identical
       reference-evaluator values before/after, identical pluc values
       before/after, pluc exit 0 both sides, CPU/memory/witness-bytes
-      no higher after;
+      no higher after, totality preserved;
     - refused: a delay branch, an error body, a body that uses its
-      parameter, 6 or 8 term arguments, a non-constant k (the R1 fold
-      is refused; the inner site independently gets the R2 form), a
-      bare chooseData head, an over-forced head — physically unchanged
-      (except the documented R2-under-refused-R1 case, asserted
-      exactly), equal verdicts both sides through the reference
-      evaluator and pluc;
+      parameter, a non-integer sixth body under equalsInteger (R1
+      refused at pass level), 6 or 8 term arguments, a non-constant
+      k (the R1 fold is refused; the inner site independently gets
+      the R2 form), a bare chooseData head, an over-forced head —
+      physically unchanged (except the documented R2-under-refused-R1
+      case, asserted exactly), equal verdicts both sides through the
+      reference evaluator and pluc, totality preserved;
+    - full-O3 review counterexample: [(lam unused (con integer 9))
+      [equalsInteger <7-arg over (con integer 0) with (lam f
+      (error)) as the sixth branch> (con integer 0)]] keeps its
+      failure through full O3 with the pass enabled, plus the
+      six-constant control (same shape with six integer constants
+      over Constr data: R1 fires, both sides accept with the same
+      value);
     - composition: a kind check guarding an error branch still gets
       the pv11case/lazycase case/delay elision through full O3;
     - the R1 result is statically Bool ([typeof_env]), one
@@ -240,6 +255,14 @@ let assert_same_pluc_value ~label before after =
     assert_equal ~msg:(label ^ ": pluc value") v_before v_after)
   else skip_if true "pluc not on PATH"
 
+(** The pass must never change [is_total] of a rewritten term:
+    an accepted shape is total on both sides, a refused shape is
+    physically unchanged. *)
+let assert_totality_kept ~label before after =
+  assert_equal ~msg:(label ^ ": is_total preserved")
+    ~printer:string_of_bool (Opt.is_total before)
+    (Opt.is_total after)
+
 (** CPU, memory, and double-CBOR witness bytes of a closed accepting
     term through pluc. Skips when pluc is not on PATH. *)
 let costs_of_term ~label term =
@@ -381,6 +404,7 @@ let test_r1 ~swap k _ =
       assert_bool (label ^ ": no 7-arg site remains") (not (exists_choose_arity 7 rw));
       assert_bool (label ^ ": 6-arg site present") (exists_choose_arity 6 rw);
       assert_bool (label ^ ": equalsInteger gone") (not (has_equals_integer rw));
+      assert_totality_kept ~label term rw;
       assert_same_value ~label term rw;
       assert_same_pluc_value ~label term rw;
       assert_no_flop ~label term rw;
@@ -399,6 +423,7 @@ let test_r2_int _ =
         apply_n choose_head [ d; int 0; int 1; int 2; int 3; int 4 ]
       in
       assert_bool (label ^ ": exact shape") (rw = expected);
+      assert_totality_kept ~label term rw;
       assert_same_value ~label term rw;
       assert_same_pluc_value ~label term rw;
       assert_no_flop ~label term rw;
@@ -413,6 +438,7 @@ let test_r2_bool _ =
       let rw = Opt.choosedata_kind_test term in
       let expected = apply_n choose_head [ d; tru; fls; fls; fls; fls ] in
       assert_bool (label ^ ": exact shape") (rw = expected);
+      assert_totality_kept ~label term rw;
       assert_same_value ~label term rw;
       assert_same_pluc_value ~label term rw;
       assert_no_flop ~label term rw;
@@ -433,6 +459,7 @@ let test_idempotent _ =
   assert_bool "idempotence: no 7-arg site remains" (not (exists_choose_arity 7 once));
   let twice = Opt.choosedata_kind_test once in
   assert_bool "idempotence: second pass is a no-op" (twice == once);
+  assert_totality_kept ~label:"idempotence" term once;
   assert_same_value ~label:"idempotence" term once;
   assert_no_flop ~label:"idempotence" term once;
   assert_costs_no_rise ~label:"idempotence" term once
@@ -471,6 +498,7 @@ let test_located_wrappers_kept _ =
           :: [ int 1; int 2; int 3; int 4 ]) )
   in
   assert_bool "located: exact shape" (rw = expected);
+  assert_totality_kept ~label:"located" term rw;
   assert_same_value ~label:"located" term rw;
   assert_no_flop ~label:"located" term rw
 
@@ -479,6 +507,7 @@ let test_located_wrappers_kept _ =
 let assert_refused ~label term =
   let rw = Opt.choosedata_kind_test term in
   assert_bool (label ^ ": must not rewrite") (rw == term);
+  assert_totality_kept ~label term rw;
   assert_same_value ~label term rw
 
 let test_delay_branch_refused _ =
@@ -556,6 +585,7 @@ let test_nonconstant_k_refused _ =
   in
   assert_bool "non-constant k: R1 refused, inner R2 exact shape" (rw = expected);
   assert_bool "non-constant k: equalsInteger stays" (has_equals_integer rw);
+  assert_totality_kept ~label:"non-constant k" term rw;
   assert_same_value ~label:"non-constant k" term rw;
   assert_same_pluc_value ~label:"non-constant k" term rw;
   assert_no_flop ~label:"non-constant k" term rw
@@ -603,6 +633,9 @@ let test_composition_case_elision _ =
   assert_bool "composition: no 7-arg site remains" (not (exists_choose_arity 7 rw));
   assert_bool "composition: no force-case-delay remains" (not (has_force_case_all_delay rw));
   assert_bool "composition: equalsInteger gone" (not (has_equals_integer rw));
+  assert_totality_kept ~label:"composition pass-level"
+    (r1_term 0 constr_data)
+    (Opt.choosedata_kind_test (r1_term 0 constr_data));
   assert_same_value ~label:"composition" term rw;
   assert_no_flop ~label:"composition" term rw;
   assert_costs_no_rise ~label:"composition" term rw
@@ -659,6 +692,138 @@ let test_disabled_pass_keeps_shape_and_costs _ =
        fee_enabled)
     (fee_enabled < fee_disabled)
 
+(* R1 with a non-integer sixth body: refused at pass level.
+   Dropping (lam f (error)) would change is_total from false to
+   true and let dead-binding cleanup erase an unused kind test. *)
+let test_r1_sixth_error_refused _ =
+  List.iter
+    (fun (kind, d) ->
+      let label = Printf.sprintf "R1 sixth-error %s" kind in
+      let branches =
+        List.map (fun c -> lam "cd" (int c)) [ 0; 1; 2; 3; 4 ]
+        @ [ lam "f" U.Error ]
+      in
+      let term =
+        app
+          (app (U.Builtin U.EqualsInteger)
+             (apply_n choose_head (d :: branches)))
+          (int 0)
+      in
+      assert_refused ~label term;
+      (* The sixth branch is the ignored argument of the selected
+         lambda, so over Data it never runs: both sides accept. *)
+      assert_no_flop ~label term (Opt.choosedata_kind_test term);
+      List.iter
+        (fun swap ->
+          let swapped =
+            if swap then
+              app
+                (app (U.Builtin U.EqualsInteger) (int 0))
+                (apply_n choose_head (d :: branches))
+            else term
+          in
+          let rw = Opt.choosedata_kind_test swapped in
+          assert_bool
+            (Printf.sprintf "%s swap=%b: must not rewrite" label swap)
+            (rw == swapped);
+          assert_totality_kept ~label:(label ^ " swapped") swapped rw)
+        [ false; true ])
+    data_kinds
+
+(* Review counterexample through full O3 with the pass enabled:
+   [(lam unused (con integer 9)) [equalsInteger <7-arg over
+   (con integer 0) with (lam f (error)) sixth> (con integer 0)]].
+   The old term is non-total, base O3 keeps the failure, and fixed
+   O3 must keep it too (before the fix the pass dropped the error
+   lambda, the result became total, and dead-binding cleanup
+   returned (con integer 9)). *)
+let test_full_o3_sixth_error_keeps_failure _ =
+  let d = int 0 in
+  let branches =
+    List.map (fun c -> lam "cd" (int c)) [ 0; 1; 2; 3; 4 ]
+    @ [ lam "f" U.Error ]
+  in
+  let cmp =
+    app
+      (app (U.Builtin U.EqualsInteger)
+         (apply_n choose_head (d :: branches)))
+      (int 0)
+  in
+  let term = app (lam "unused" (int 9)) cmp in
+  let pass_rw = Opt.choosedata_kind_test cmp in
+  assert_bool "review: pass-level R1 refused" (pass_rw == cmp);
+  assert_totality_kept ~label:"review pass-level" cmp pass_rw;
+  assert_bool "review: cmp is non-total" (not (Opt.is_total cmp));
+  let rw = o3 term in
+  assert_bool "review: full O3 keeps the failure" (not (Opt.is_total rw));
+  assert_same_value ~label:"review full O3" term rw;
+  if pluc_on_path () then (
+    let rc_before = pluc_exit ~label:"review before" term in
+    let rc_after = pluc_exit ~label:"review full O3" rw in
+    assert_bool
+      (Printf.sprintf "review: must fail before (rc=%d)" rc_before)
+      (rc_before <> 0);
+    assert_bool
+      (Printf.sprintf "review: must still fail after full O3 (rc=%d)" rc_after)
+      (rc_after <> 0))
+  else skip_if true "pluc not on PATH"
+
+(* Six-constant control for the review counterexample: the same
+   outer shape with six integer-constant bodies over Constr data.
+   R1 fires at pass level and both sides accept with the same
+   value through full O3. *)
+let test_full_o3_six_constant_control _ =
+  let d = constr_data in
+  let cmp = r1_term 0 d in
+  let term = app (lam "unused" (int 9)) cmp in
+  let pass_rw = Opt.choosedata_kind_test cmp in
+  assert_bool "control: pass-level R1 fires" (pass_rw != cmp);
+  assert_bool "control: no 7-arg site remains" (not (exists_choose_arity 7 pass_rw));
+  assert_totality_kept ~label:"control pass-level" cmp pass_rw;
+  assert_bool "control: cmp is total" (Opt.is_total cmp);
+  assert_bool "control: rewritten cmp is total" (Opt.is_total pass_rw);
+  let rw = o3 term in
+  assert_same_value ~label:"control full O3" term rw;
+  assert_no_flop ~label:"control full O3" term rw;
+  assert_same_pluc_value ~label:"control full O3" term rw
+
+(* Totality sweep: every positive and refused shape keeps is_total
+   through the pass. *)
+let test_totality_preserved_all_shapes _ =
+  let k_expr = app (app (U.Builtin U.AddInteger) (int 1)) (int 1) in
+  let shapes =
+    [ ("R1 k=0", r1_term 0 constr_data);
+      ("R1 k=2 swapped", r1_term ~swap:true 2 constr_data);
+      ("R1 k=4", r1_term 4 i_data);
+      ("R2 int", choose7_ints constr_data 0 1 2 3 4 5);
+      ("R2 bool",
+       choose7_branches constr_data [ tru; fls; fls; fls; fls; tru ]);
+      ( "R1 sixth-error",
+        app
+          (app (U.Builtin U.EqualsInteger)
+             (apply_n choose_head
+                (constr_data
+                :: (List.map (fun c -> lam "cd" (int c)) [ 0; 1; 2; 3; 4 ]
+                   @ [ lam "f" U.Error ]))))
+          (int 0) );
+      ( "delay branch",
+        apply_n choose_head
+          (constr_data
+          :: U.Delay (int 0)
+          :: List.map (fun c -> lam "cd" (int c)) [ 1; 2; 3; 4; 5 ]) );
+      ( "six args",
+        apply_n choose_head [ constr_data; int 0; int 1; int 2; int 3; int 4 ] );
+      ( "non-constant k",
+        app
+          (app (U.Builtin U.EqualsInteger)
+             (choose7_ints constr_data 0 1 2 3 4 5))
+          k_expr ) ]
+  in
+  List.iter
+    (fun (label, term) ->
+      assert_totality_kept ~label term (Opt.choosedata_kind_test term))
+    shapes
+
 let suite =
   "choosedata kind-test rewrite" >::: [
     "R1 k=0 forward" >:: test_r1 ~swap:false 0;
@@ -675,6 +840,10 @@ let suite =
     "delay branch refused" >:: test_delay_branch_refused;
     "error body refused" >:: test_error_body_refused;
     "param body refused" >:: test_param_body_refused;
+    "R1 sixth-error refused" >:: test_r1_sixth_error_refused;
+    "full O3 sixth-error keeps failure" >:: test_full_o3_sixth_error_keeps_failure;
+    "full O3 six-constant control" >:: test_full_o3_six_constant_control;
+    "totality preserved all shapes" >:: test_totality_preserved_all_shapes;
     "six args refused" >:: test_six_args_refused;
     "eight args refused" >:: test_eight_args_refused;
     "non-constant k refused" >:: test_nonconstant_k_refused;
