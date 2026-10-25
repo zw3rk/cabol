@@ -500,6 +500,19 @@
  (action
   (run %{test})))
 
+; DEBT-CBL-DATA-ARRAY-REMAINDER: WS OCCURS-group subordinates read and
+; written as lists (G1), MOVE from a PIC X array element unwraps with
+; unBData (G2), MOVE of bytes into an array element wraps with bData
+; (G3), LINKAGE scalar CONSTR-DATA tag unwraps (G4). Evaluated with the
+; real pluc on PATH (fail closed when absent).
+(test
+ (name reg_CBL_data_array_remainder)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL_data_array_remainder)
+ (action
+  (run %{test})))
+
 
 ; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
 ;   area measured at lex_start_p). C-10 revised 2026-10-02: '*' after any
