@@ -951,22 +951,6 @@ let args_conts_safe_in_body params args cont_body =
     (fun param arg -> not (arg_cont_captured_in_body param arg cont_body))
     params args
 
-(** Capture-safe iff inlining the continuation [k]'s body (binding
-    [params]) at its call site cannot capture a free variable of any
-    call-site argument under a binder in [cont_body]. *)
-let cont_inline_is_safe k params cont_body body =
-  match find_contapp_args k body with
-  | Some args when List.length args = List.length params ->
-      args_avoid_params params args
-      && List.for_all2
-           (fun param arg -> substitution_is_safe param arg cont_body)
-           params args
-      && args_conts_safe_in_body params args cont_body
-      && body_vars_safe_at_use_site k params cont_body body
-      && cont_names_safe_at_use_site k cont_body body
-  | Some _ -> false  (* arity mismatch — leave the binding intact *)
-  | None -> true
-
 (** Conservative "cannot be safely dropped" analysis: true when evaluating
     [term] can abort the script ([TError], [THalt], a [TSelect] Data
     destructuring), diverge (a variable-headed application — the calling
@@ -978,7 +962,7 @@ let cont_inline_is_safe k params cont_body body =
     happily deleted mid-sequence statements whose [TIf] wrapped a [THalt]
     branch or a mutating loop (DEF-B-02). Like [uplc/optimize.ml]'s
     [is_total], a false positive only declines a rewrite — it never
-    changes program semantics. *)
+    changes program semantics. Rule 2B reuses it below (seed 860). *)
 let rec cps_may_fail term =
   match term with
   | TLocated (_, term) -> cps_may_fail term
@@ -996,6 +980,51 @@ let rec cps_may_fail term =
   | TIf (c, t, e) ->
       cps_may_fail c || cps_may_fail t || cps_may_fail e
   | TValue _ | TVar _ -> false
+
+(** Totality guard for rule 2B call-site arguments: every argument that
+    can fail or jump ([cps_may_fail]) must still be evaluated first
+    on-shrink. The CPS the compiler implements is call-by-value:
+    codegen emits [Apply (cont, arg)] for [TContApp], and both the
+    reference evaluator and pluc evaluate every argument before the
+    jump. Substituting [params := args] into [cont_body] must therefore
+    not drop a failing argument (an unused parameter, seed 860: a
+    rejecting script became accepting) nor move one into a branch the
+    inputs skip (the conditional-move variant). A false positive only
+    declines a rewrite — it never changes program semantics. The narrow
+    exception keeps one obviously sound shape: a failing argument whose
+    parameter occurs exactly once, as the halted value itself
+    ([cont_body] is [THalt (TVar param)] through locations). Halting
+    evaluates its value first, with nothing that can fail or jump
+    evaluated before it, so the failure is preserved on both sides. *)
+let args_total_or_strict_halt_use params args cont_body =
+  List.for_all2
+    (fun param arg ->
+      (not (cps_may_fail arg))
+      || (count_occurrences param cont_body = 1
+         && (match view cont_body with
+            | THalt halted -> (
+                match view halted with TVar q -> q = param | _ -> false)
+            | _ -> false)))
+    params args
+
+(** Capture-safe and totality-safe iff inlining the continuation [k]'s
+    body (binding [params]) at its call site preserves semantics: no
+    call-site argument's free variable or continuation name is captured
+    under a binder in [cont_body], and no failing argument is dropped
+    or moved across a branch (see [args_total_or_strict_halt_use]). *)
+let cont_inline_is_safe k params cont_body body =
+  match find_contapp_args k body with
+  | Some args when List.length args = List.length params ->
+      args_avoid_params params args
+      && List.for_all2
+           (fun param arg -> substitution_is_safe param arg cont_body)
+           params args
+      && args_conts_safe_in_body params args cont_body
+      && args_total_or_strict_halt_use params args cont_body
+      && body_vars_safe_at_use_site k params cont_body body
+      && cont_names_safe_at_use_site k cont_body body
+  | Some _ -> false  (* arity mismatch — leave the binding intact *)
+  | None -> true
 
 (** O3 CPS shrinking reductions.
     These target administrative overhead from the CPS transform itself.
@@ -1018,15 +1047,24 @@ let rec shrink_term term =
       inherit_locations cont_body body'
   (* 2B: Immediate continuation inlining.
      TLetCont(k, params, cont_body, body) where k is used exactly once in
-     a TContApp position and NEVER in TPrimApp position. *)
+     a TContApp position and NEVER in TPrimApp position.
+     Soundness (seed 860): the compiler's CPS is call-by-value — every
+     TContApp argument is evaluated before the jump — so the inline must
+     not drop a failing argument (unused parameter) or move one into a
+     branch the inputs skip. [cont_inline_is_safe] therefore declines
+     the inline when any call-site argument can fail or jump
+     ([cps_may_fail], shared with rule 2D), except the single sound
+     shape of a failing argument used exactly once as the halted value
+     itself (see [args_total_or_strict_halt_use]). *)
   | TLetCont (k, params, cont_body, body) ->
       let contapp_uses = count_contapp_uses k body in
       let primapp_uses = count_primapp_uses k body in
       if contapp_uses = 1 && primapp_uses = 0
          && cont_inline_is_safe k params cont_body body then
         (* Inline: replace TContApp(k, args) with cont_body[params:=args].
-           Guarded by cont_inline_is_safe so inlining cannot capture a
-           call-site argument's free variable under a cont_body binder. *)
+           Guarded by cont_inline_is_safe so inlining can neither capture
+           a call-site argument's free variable under a cont_body binder
+           nor drop or relocate a failing argument. *)
         let inlined = inline_cont k params cont_body body in
         shrink_term inlined
       else
