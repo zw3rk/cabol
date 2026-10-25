@@ -551,6 +551,91 @@ let test_shrink_2b_declines_lambda_argument_continuation_capture _ =
         (Cabol_backend.Eval_reference.is_failure outcome))
     [ Optimization_level.O1; O2; O3 ]
 
+(* Rule 2B totality probe (a) — minimized seed-860 shape (shrinkdiff-r2):
+   the continuation parameter [p] is unused and the call-site argument
+   fails ([TError]). The CPS the compiler implements is call-by-value:
+   codegen emits [Apply (lam p body, error)] and both the reference
+   evaluator and pluc evaluate the argument before the jump, so the
+   off-shrink script rejects. Rule 2B substituted without a totality
+   check, dropped the failing argument, and the shrunk script accepted.
+   Must reject at every level. *)
+let seed860_unused_param_failing_arg_input =
+  TLetCont
+    ("k", [ "p" ], THalt (TValue (VInt 0)),
+     TContApp ("k", [ TError "seed860-unused-arg" ]))
+
+let test_shrink_2b_seed860_unused_param_must_reject _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level Cabol_uplc.Uplc_ast.Unit
+          seed860_unused_param_failing_arg_input
+      in
+      assert_bool
+        (Printf.sprintf "%s seed860 unused-param probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Rule 2B totality probe (b) — conditional-move variant (shrinkdiff-r2):
+   [p] occurs exactly once but only inside the then-branch of a [TIf]
+   on the program parameter [ctx]; the call-site argument fails. Applied
+   to [false] the taken branch never uses [p], but call-by-value still
+   evaluates the argument before the jump, so the off-shrink script
+   rejects. Inlining moves the failing argument into the untaken branch
+   and the shrunk script accepts. Must reject at every level. *)
+let condmove_branch_input =
+  TLetCont
+    ( "k",
+      [ "p" ],
+      TIf (TVar "ctx", THalt (TVar "p"), THalt (TValue (VInt 0))),
+      TContApp ("k", [ TError "condmove-arg" ]) )
+
+let test_shrink_2b_condmove_branch_must_reject _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level (Cabol_uplc.Uplc_ast.Bool false)
+          condmove_branch_input
+      in
+      assert_bool
+        (Printf.sprintf "%s condmove probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Rule 2B totality positive control (c) — strict single use
+   (shrinkdiff-r2): [p] occurs exactly once, as the halted value itself.
+   The failing argument is still evaluated before the jump off-shrink
+   and as the halted value on-shrink, so both sides reject and the
+   inline stays sound. Asserts the shrunk shape is inlined, so the
+   totality guard is not too broad. *)
+let strict_single_use_input =
+  TLetCont
+    ("k", [ "p" ], THalt (TVar "p"),
+     TContApp ("k", [ TError "strict-arg" ]))
+
+let test_shrink_2b_inlines_strict_single_use _ =
+  assert_equal ~msg:"strict single halt-use must still inline"
+    ~printer:Cps_pp.term_to_string
+    (THalt (TError "strict-arg"))
+    (Optimize.shrink_fixpoint strict_single_use_input)
+
+(* Rule 2B totality positive control (d) — total argument, unused
+   parameter (shrinkdiff-r2): dropping a value argument cannot drop a
+   failure, so the inline stays sound. Asserts the shrunk shape is
+   inlined, so the totality guard is not too broad. *)
+let total_arg_unused_param_input =
+  TLetCont
+    ("k", [ "p" ], THalt (TValue (VInt 0)),
+     TContApp ("k", [ TValue (VInt 7) ]))
+
+let test_shrink_2b_inlines_total_unused_arg _ =
+  assert_equal ~msg:"total unused argument must still inline"
+    ~printer:Cps_pp.term_to_string
+    (THalt (TValue (VInt 0)))
+    (Optimize.shrink_fixpoint total_arg_unused_param_input)
+
 (* Review probe F3-R2 (default-O3 lane round 2): a primitive use of
    the outer [k] sits in a [TApp] function child. The continuation-use
    counters must visit that child, like the find/path/rewrite helpers,
@@ -653,6 +738,14 @@ let suite =
          >:: test_shrink_2b_declines_argument_continuation_capture3;
          "shrink 2B declines lambda argument continuation capture"
          >:: test_shrink_2b_declines_lambda_argument_continuation_capture;
+         "shrink 2B seed860 unused-param probe must reject"
+         >:: test_shrink_2b_seed860_unused_param_must_reject;
+         "shrink 2B condmove branch probe must reject"
+         >:: test_shrink_2b_condmove_branch_must_reject;
+         "shrink 2B inlines strict single halt-use"
+         >:: test_shrink_2b_inlines_strict_single_use;
+         "shrink 2B inlines total unused argument"
+         >:: test_shrink_2b_inlines_total_unused_arg;
          "shrink counts continuation use in TApp function"
          >:: test_shrink_counts_continuation_use_in_app_function;
          "shrink counts continuation use in shadowed TApp function"
