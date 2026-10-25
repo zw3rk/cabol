@@ -1697,3 +1697,17 @@ initializer programs):
   this lane's rule but a non-array operand — the register records
   it as the stated exception. Fix direction: route the tag through
   the `LINKAGE` arm of `unwrap_integer_arg_if_linkage` as well.
+
+### DEBT-CBL57-POINTER-TALLYING-IGNORED: the lowering ignores STRING/UNSTRING POINTER and UNSTRING TALLYING IN (open)
+
+`STRING ... WITH POINTER p`, `UNSTRING ... WITH POINTER p` and
+`UNSTRING ... TALLYING IN t` lower to the same UPLC with the clause
+as without it (removing the clause is byte-identical — the r3
+`option_controls.py` probe): the pointer/count is never updated.
+CBL-57 still refuses a `LINKAGE` item in those positions (user
+decision 2026-10-25: the target counts as a write — a `LINKAGE`
+pointer/count the user meant and lost), and the CBL-57 register text
+says so. Fix direction (a later lane): either implement the clause
+(thread the pointer/count through the lowering) or refuse the clause
+itself with a located diagnostic; re-pin the `option_controls`
+programs either way.

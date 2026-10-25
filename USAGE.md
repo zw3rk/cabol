@@ -221,6 +221,20 @@ ENTRY-POINT USING arguments and GOBACK RETURNING outputs, and writing
 them is legitimate. Register entry: CBL-57 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## A name in both WORKING-STORAGE and LINKAGE is an error (CBL-61)
+
+On the Cardano target, a data name declared in both `WORKING-STORAGE`
+and `LINKAGE` (any level, `FILLER` excluded) is a compile error even
+when nothing writes it — an unqualified reference is ambiguous:
+
+```
+prog.cabol:10:11: error: [CBL-61] N is declared in both WORKING-STORAGE (8:11) and LINKAGE (10:11); rename one (an unqualified N is ambiguous).
+```
+
+reported at the later declaration, naming both. Comparison is
+case-insensitive. Register entry: CBL-61 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Subcommands
 
 ### Midnight product commands
