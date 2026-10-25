@@ -4,13 +4,7 @@
       [(lam f_sndPair_18937
         [(lam factor_18938
           (lam ctx_0
-            (case [(builtin equalsInteger) [f_chooseData_18936 ctx_0 (lam choose_data_case_18636
-                  (con integer 0)) (lam choose_data_case_18635
-                  (con integer 1)) (lam choose_data_case_18634
-                  (con integer 2)) (lam choose_data_case_18633
-                  (con integer 3)) (lam choose_data_case_18632
-                  (con integer 4)) (lam choose_data_case_18631
-                  (con integer 5))] (con integer 0)] (error) [(lam v3_ctx_pair_18639
+            (case [f_chooseData_18936 ctx_0 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_ctx_pair_18639
               (case v3_ctx_pair_18639 (lam pv11_pair_a_18876
                 (lam pv11_pair_b_18877
                   (case [(builtin equalsInteger) pv11_pair_a_18876 (con integer 0)] (error) [(lam v3_ctx_fields_18642
@@ -28,13 +22,7 @@
                                           [(lam SCRIPT_INFO_18651
                                             (case v3_shape_tail_230_18650 (lam pv11_list_h_18926
                                               (lam pv11_list_t_18927
-                                                (error))) (case [(builtin equalsInteger) [f_chooseData_18936 v3txInfo_18645 (lam choose_data_case_18658
-                                                  (con integer 0)) (lam choose_data_case_18657
-                                                  (con integer 1)) (lam choose_data_case_18656
-                                                  (con integer 2)) (lam choose_data_case_18655
-                                                  (con integer 3)) (lam choose_data_case_18654
-                                                  (con integer 4)) (lam choose_data_case_18653
-                                                  (con integer 5))] (con integer 0)] (error) [(lam v3_txinfo_pair_18661
+                                                (error))) (case [f_chooseData_18936 v3txInfo_18645 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_txinfo_pair_18661
                                               (case v3_txinfo_pair_18661 (lam pv11_pair_a_18874
                                                 (lam pv11_pair_b_18875
                                                   (case [(builtin equalsInteger) pv11_pair_a_18874 (con integer 0)] (error) [(lam v3_txinfo_fields_18664
@@ -85,13 +73,7 @@
                                                                                                                                             [(lam v3_shape_tail_179_18694
                                                                                                                                               (case v3_shape_tail_179_18694 (lam pv11_list_h_18894
                                                                                                                                                 (lam pv11_list_t_18895
-                                                                                                                                                  (case [(force (builtin nullList)) pv11_list_t_18895] (error) (case [(builtin equalsInteger) [f_chooseData_18936 SCRIPT_INFO_18651 (lam choose_data_case_18703
-                                                                                                                                                        (con integer 0)) (lam choose_data_case_18702
-                                                                                                                                                        (con integer 1)) (lam choose_data_case_18701
-                                                                                                                                                        (con integer 2)) (lam choose_data_case_18700
-                                                                                                                                                        (con integer 3)) (lam choose_data_case_18699
-                                                                                                                                                        (con integer 4)) (lam choose_data_case_18698
-                                                                                                                                                        (con integer 5))] (con integer 0)] (error) [(lam v3_si_pair_18706
+                                                                                                                                                  (case [(force (builtin nullList)) pv11_list_t_18895] (error) (case [f_chooseData_18936 SCRIPT_INFO_18651 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_si_pair_18706
                                                                                                                                                     (case v3_si_pair_18706 (lam pv11_pair_a_18872
                                                                                                                                                       (lam pv11_pair_b_18873
                                                                                                                                                         (case [(builtin equalsInteger) pv11_pair_a_18872 (con integer 1)] (error) [(lam v3_si_fields_18709
@@ -105,13 +87,7 @@
                                                                                                                                                                         [(lam v3_maybeDatum_18715
                                                                                                                                                                           (case v3_shape_tail_132_18714 (lam pv11_list_h_18888
                                                                                                                                                                             (lam pv11_list_t_18889
-                                                                                                                                                                              (error))) (case [(builtin equalsInteger) [f_chooseData_18936 v3_maybeDatum_18715 (lam choose_data_case_18722
-                                                                                                                                                                                (con integer 0)) (lam choose_data_case_18721
-                                                                                                                                                                                (con integer 1)) (lam choose_data_case_18720
-                                                                                                                                                                                (con integer 2)) (lam choose_data_case_18719
-                                                                                                                                                                                (con integer 3)) (lam choose_data_case_18718
-                                                                                                                                                                                (con integer 4)) (lam choose_data_case_18717
-                                                                                                                                                                                (con integer 5))] (con integer 0)] (error) [(lam v3_md_pair_18725
+                                                                                                                                                                              (error))) (case [f_chooseData_18936 v3_maybeDatum_18715 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam v3_md_pair_18725
                                                                                                                                                                             (case v3_md_pair_18725 (lam pv11_pair_a_18870
                                                                                                                                                                               (lam pv11_pair_b_18871
                                                                                                                                                                                 (case [(builtin equalsInteger) pv11_pair_a_18870 (con integer 0)] (error) [(lam v3_md_fields_18728
@@ -125,21 +101,15 @@
                                                                                                                                                                                             [(lam time_lb_fields_18748
                                                                                                                                                                                               [(lam time_range_start_18753
                                                                                                                                                                                                 [(lam time_lb_cl_data_18755
-                                                                                                                                                                                                  (force [(force (builtin ifThenElse)) [f_chooseData_18936 time_lb_cl_data_18755 (lam choose_data_case_18761
-                                                                                                                                                                                                        (con bool True)) (lam choose_data_case_18760
-                                                                                                                                                                                                        (con bool False)) (lam choose_data_case_18759
-                                                                                                                                                                                                        (con bool False)) (lam choose_data_case_18758
-                                                                                                                                                                                                        (con bool False)) (lam choose_data_case_18757
-                                                                                                                                                                                                        (con bool False)) (lam choose_data_case_18756
-                                                                                                                                                                                                        (con bool False))] (delay [(lam time_lb_cl_pair_18763
-                                                                                                                                                                                                      (case time_lb_cl_pair_18763 (lam pv11_pair_a_18868
-                                                                                                                                                                                                        (lam pv11_pair_b_18869
-                                                                                                                                                                                                          (case pv11_pair_b_18869 (lam pv11_list_h_18882
-                                                                                                                                                                                                            (lam pv11_list_t_18883
-                                                                                                                                                                                                              (error))) [(lam time_lb_cl_tag_18764
-                                                                                                                                                                                                            (case [(builtin equalsInteger) time_lb_cl_tag_18764 (con integer 1)] (case [(builtin equalsInteger) time_lb_cl_tag_18764 (con integer 0)] (error) (case [(builtin lessThanInteger) [(builtin unIData) [f_headList_18934 link_fields_cached_time_datum_1_18735]] [(builtin addInteger) time_range_start_18753 (con integer 1)]] (error) [factor_18938 link_fields_cached_time_datum_1_18735 v3_txinfo_fields_18664])) (case [(builtin lessThanInteger) [(builtin unIData) [f_headList_18934 link_fields_cached_time_datum_1_18735]] time_range_start_18753] (error) [factor_18938 link_fields_cached_time_datum_1_18735 v3_txinfo_fields_18664])))
-                                                                                                                                                                                                            pv11_pair_a_18868])))))
-                                                                                                                                                                                                      [(builtin unConstrData) time_lb_cl_data_18755]]) (delay (error))]))
+                                                                                                                                                                                                  (case [f_chooseData_18936 time_lb_cl_data_18755 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam time_lb_cl_pair_18763
+                                                                                                                                                                                                    (case time_lb_cl_pair_18763 (lam pv11_pair_a_18868
+                                                                                                                                                                                                      (lam pv11_pair_b_18869
+                                                                                                                                                                                                        (case pv11_pair_b_18869 (lam pv11_list_h_18882
+                                                                                                                                                                                                          (lam pv11_list_t_18883
+                                                                                                                                                                                                            (error))) [(lam time_lb_cl_tag_18764
+                                                                                                                                                                                                          (case [(builtin equalsInteger) time_lb_cl_tag_18764 (con integer 1)] (case [(builtin equalsInteger) time_lb_cl_tag_18764 (con integer 0)] (error) (case [(builtin lessThanInteger) [(builtin unIData) [f_headList_18934 link_fields_cached_time_datum_1_18735]] [(builtin addInteger) time_range_start_18753 (con integer 1)]] (error) [factor_18938 link_fields_cached_time_datum_1_18735 v3_txinfo_fields_18664])) (case [(builtin lessThanInteger) [(builtin unIData) [f_headList_18934 link_fields_cached_time_datum_1_18735]] time_range_start_18753] (error) [factor_18938 link_fields_cached_time_datum_1_18735 v3_txinfo_fields_18664])))
+                                                                                                                                                                                                          pv11_pair_a_18868])))))
+                                                                                                                                                                                                    [(builtin unConstrData) time_lb_cl_data_18755]]))
                                                                                                                                                                                                   [f_headList_18934 [f_tailList_18935 time_lb_fields_18748]]])
                                                                                                                                                                                                 [(builtin unIData) [f_headList_18934 [f_sndPair_18937 [(builtin unConstrData) [f_headList_18934 time_lb_fields_18748]]]]]])
                                                                                                                                                                                               [f_sndPair_18937 [(builtin unConstrData) [f_headList_18934 [f_sndPair_18937 [(builtin unConstrData) [f_headList_18934 [f_tailList_18935 [(force (builtin dropList)) (con integer 6) v3_txinfo_fields_18664]]]]]]]]])
@@ -185,21 +155,15 @@
                 [(lam time_ub_fields_18793
                   [(lam time_range_end_18798
                     [(lam time_ub_cl_data_18800
-                      (force [(force (builtin ifThenElse)) [f_chooseData_18936 time_ub_cl_data_18800 (lam choose_data_case_18806
-                            (con bool True)) (lam choose_data_case_18805
-                            (con bool False)) (lam choose_data_case_18804
-                            (con bool False)) (lam choose_data_case_18803
-                            (con bool False)) (lam choose_data_case_18802
-                            (con bool False)) (lam choose_data_case_18801
-                            (con bool False))] (delay [(lam time_ub_cl_pair_18808
-                          (case time_ub_cl_pair_18808 (lam pv11_pair_a_18864
-                            (lam pv11_pair_b_18865
-                              (case pv11_pair_b_18865 (lam pv11_list_h_18878
-                                (lam pv11_list_t_18879
-                                  (error))) [(lam time_ub_cl_tag_18809
-                                (case [(builtin equalsInteger) time_ub_cl_tag_18809 (con integer 1)] (case [(builtin equalsInteger) time_ub_cl_tag_18809 (con integer 0)] (error) (case [(builtin lessThanInteger) [(builtin subtractInteger) time_range_end_18798 (con integer 1)] EXPIRY_18779] (error) (con unit ()))) (case [(builtin lessThanInteger) time_range_end_18798 EXPIRY_18779] (error) (con unit ()))))
-                                pv11_pair_a_18864])))))
-                          [(builtin unConstrData) time_ub_cl_data_18800]]) (delay (error))]))
+                      (case [f_chooseData_18936 time_ub_cl_data_18800 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) [(lam time_ub_cl_pair_18808
+                        (case time_ub_cl_pair_18808 (lam pv11_pair_a_18864
+                          (lam pv11_pair_b_18865
+                            (case pv11_pair_b_18865 (lam pv11_list_h_18878
+                              (lam pv11_list_t_18879
+                                (error))) [(lam time_ub_cl_tag_18809
+                              (case [(builtin equalsInteger) time_ub_cl_tag_18809 (con integer 1)] (case [(builtin equalsInteger) time_ub_cl_tag_18809 (con integer 0)] (error) (case [(builtin lessThanInteger) [(builtin subtractInteger) time_range_end_18798 (con integer 1)] EXPIRY_18779] (error) (con unit ()))) (case [(builtin lessThanInteger) time_range_end_18798 EXPIRY_18779] (error) (con unit ()))))
+                              pv11_pair_a_18864])))))
+                        [(builtin unConstrData) time_ub_cl_data_18800]]))
                       [f_headList_18934 [f_tailList_18935 time_ub_fields_18793]]])
                     [(builtin unIData) [f_headList_18934 [f_sndPair_18937 [(builtin unConstrData) [f_headList_18934 time_ub_fields_18793]]]]]])
                   [f_sndPair_18937 [(builtin unConstrData) [f_headList_18934 [f_tailList_18935 [f_sndPair_18937 [(builtin unConstrData) [f_headList_18934 [f_tailList_18935 [(force (builtin dropList)) (con integer 6) v3_txinfo_fields_18940]]]]]]]]]])
