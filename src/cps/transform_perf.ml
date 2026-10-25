@@ -145,11 +145,23 @@ let build_var_init_list entries =
       (fun acc entry ->
         match entry.Cabol_common.Ast.node with
         | Cabol_common.Ast.DataDescription desc ->
-            let init = default_value_of_desc ~inherited_occurs:occurs_n desc in
-            let acc = (desc.name, init) :: acc in
+            (* Build the init term separately for the bare and the
+               qualified binding, exactly like the pre-G1 code did:
+               each construction mints its own fresh variables, so
+               programs that do not use the new list representation
+               keep byte-identical output (no renumbering churn in
+               their pins). Sharing one term would be semantically
+               identical but renumbers every nested-OCCURS program. *)
+            let acc =
+              (desc.name, default_value_of_desc ~inherited_occurs:occurs_n desc)
+              :: acc
+            in
             let acc =
               match qualifier with
-              | Some q -> (qualified_field_name q desc.name, init) :: acc
+              | Some q ->
+                  ( qualified_field_name q desc.name,
+                    default_value_of_desc ~inherited_occurs:occurs_n desc )
+                  :: acc
               | None -> acc
             in
             (* Use this entry's own name as the qualifier for its
