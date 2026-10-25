@@ -24,7 +24,11 @@ module O = Cabol_common.Optimization_level
    [rule2b_sites] (rule-2B inline sites seeing such an argument), and
    [f1r2_declined] (sites where the F1-R2 guard,
    [Optimize.args_conts_safe_in_body] as mirrored by
-   [arg_cont_captured_here], declines the inline).
+   [arg_cont_captured_here], declines the inline), plus
+   [totality_declined] (structural rule-2B sites where the rule-2B
+   totality guard — [Optimize.cps_may_fail] as mirrored by
+   [may_fail_here], with the strict-halt-use exception — declines the
+   inline; seed 860 made this guard necessary).
 
    Seeded and reproducible. [SHRINK_DIFF_SEEDS]/[SHRINK_DIFF_START] resize
    the run (suite default 200; the lane ran 5,000 in scratch).
@@ -322,6 +326,35 @@ let arg_cont_captured_here param arg cont_body =
     in
     walk false false cont_body
 
+let rec strip_locs = function TLocated (_, t) -> strip_locs t | t -> t
+
+(* Test-only mirror of [Optimize.cps_may_fail] (src/cps/optimize.ml):
+   conservative "cannot be safely dropped" analysis. Kept in sync by
+   hand; the survey counts declines by the rule-2B totality guard. *)
+let rec may_fail_here = function
+  | TLocated (_, t) -> may_fail_here t
+  | TError _ | THalt _ -> true
+  | TContApp _ | TPrimApp _ -> true
+  | TSelect _ -> true
+  | TApp (f, args) -> (
+      match strip_locs f with
+      | TVar _ -> true
+      | _ -> may_fail_here f || List.exists may_fail_here args)
+  | TLet (_, t1, t2) | TLetCont (_, _, t1, t2) ->
+      may_fail_here t1 || may_fail_here t2
+  | TIf (c, t, e) ->
+      may_fail_here c || may_fail_here t || may_fail_here e
+  | TValue _ | TVar _ -> false
+
+(* Test-only mirror of the rule-2B totality exception
+   ([Optimize.args_total_or_strict_halt_use]): a failing argument whose
+   parameter occurs exactly once, as the halted value itself. *)
+let is_halt_var_use_here param cont_body =
+  match strip_locs cont_body with
+  | THalt halted -> (
+      match strip_locs halted with TVar q -> q = param | _ -> false)
+  | _ -> false
+
 (* F1-R2 survey over one valid body. Counts: whether any call-site
    argument ([TContApp]/[TPrimApp]/value-position [TApp] arguments; the
    lambda-constructor [TApp (VBuiltin "lambda", [TVar p; body])] is a
@@ -329,12 +362,16 @@ let arg_cont_captured_here param arg cont_body =
    not counted as an argument) carries a free continuation name; how many
    rule-2B sites (single [TContApp] use, no [TPrimApp] uses, matching
    arity, non-identity body — the structural preconditions of rule 2B in
-   [shrink_term]) see such an argument; and at how many of those the
-   F1-R2 guard would decline the inline. *)
+   [shrink_term]) see such an argument; at how many of those the
+   F1-R2 guard would decline the inline; and at how many structural
+   rule-2B sites (whether or not they see a carrying argument) the
+   rule-2B totality guard ([cps_may_fail], mirrored by [may_fail_here])
+   declines the inline. *)
 let survey_body body =
   let has_carrying_arg = ref false in
   let sites = ref 0 in
   let declined = ref 0 in
+  let totality_declined = ref 0 in
   let note_arg a = if arg_carries_cont a then has_carrying_arg := true in
   let rec walk term =
     match term with
@@ -363,6 +400,18 @@ let survey_body body =
         then (
           match Optimize.find_contapp_args k rest with
           | Some args when List.length args = List.length params ->
+              (* Rule-2B totality-guard reach over every structural site:
+                 the guard declines unless each failing argument is total
+                 or is the single halted value itself. *)
+              if
+                not
+                  (List.for_all2
+                     (fun param arg ->
+                       (not (may_fail_here arg))
+                       || (Optimize.count_occurrences param cont_body = 1
+                          && is_halt_var_use_here param cont_body))
+                     params args)
+              then incr totality_declined;
               if List.exists arg_carries_cont args then (
                 incr sites;
                 if
@@ -386,7 +435,7 @@ let survey_body body =
     | TValue _ | TVar _ | TError _ -> ()
   in
   walk body;
-  (!has_carrying_arg, !sites, !declined)
+  (!has_carrying_arg, !sites, !declined, !totality_declined)
 
 let make_input body : Cabol_backend.Backend_input.t =
   {
@@ -579,25 +628,30 @@ let test_shrink_differential _ =
     valid_bodies off_full;
   (* F1-R2 power survey over the valid bodies: terms with a
      continuation-name-carrying call-site argument, rule-2B sites seeing
-     such an argument, and sites where the F1-R2 guard
+     such an argument, sites where the F1-R2 guard
      (args_conts_safe_in_body, mirrored by arg_cont_captured_here)
+     declines the inline, and structural rule-2B sites where the
+     rule-2B totality guard (cps_may_fail, mirrored by may_fail_here)
      declines the inline. *)
   let survey_terms = ref 0 in
   let survey_sites = ref 0 in
   let survey_declined = ref 0 in
+  let survey_totality_declined = ref 0 in
   List.iter
     (fun (_, body) ->
-      let has, sites, declined = survey_body body in
+      let has, sites, declined, totality = survey_body body in
       if has then incr survey_terms;
       survey_sites := !survey_sites + sites;
-      survey_declined := !survey_declined + declined)
+      survey_declined := !survey_declined + declined;
+      survey_totality_declined := !survey_totality_declined + totality)
     valid_bodies;
   let summary =
     Printf.sprintf
-      "seeds=%d start=%d valid=%d skipped=%d agreed=%d divergences=%d dumped=%d shrink_fired=%d artifacts_differ=%d ok=%d noart=%d exn=%d accept_evals=%d reject_evals=%d contarg_terms=%d rule2b_sites=%d f1r2_declined=%d"
+      "seeds=%d start=%d valid=%d skipped=%d agreed=%d divergences=%d dumped=%d shrink_fired=%d artifacts_differ=%d ok=%d noart=%d exn=%d accept_evals=%d reject_evals=%d contarg_terms=%d rule2b_sites=%d f1r2_declined=%d totality_declined=%d"
       seeds seed_start !valid !skipped !agreed (List.length !divergences) !dumped
       !shrink_fired !artifacts_differ !hist_ok !hist_noart !hist_exn !hist_accept
       !hist_reject !survey_terms !survey_sites !survey_declined
+      !survey_totality_declined
   in
   emit summary;
   (match log_path with
