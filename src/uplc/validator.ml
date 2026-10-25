@@ -122,12 +122,13 @@ let builtin_arity = function
   | DropList -> 2
   
   (* Data operations *)
-  (* DEF-A-02: chooseData is applied to the scrutinee plus six branch
-     lambdas (constr/map/list/integer/bytestring/string) — the same
-     7-term-arg convention the codegen documents and emits
-     (codegen_textual.ml PChooseData). The old arity 6 false-rejected
-     every fully-applied chooseData once count_builtin_args learned to
-     look through Force. *)
+  (* chooseData is applied to the scrutinee plus six branch lambdas
+     (constr/map/list/integer/bytestring/string) — the in-tree
+     7-term-arg emission convention the codegen documents and emits
+     (codegen_textual.ml PChooseData). Plutus' real arity is 6; this
+     check only refuses MORE arguments than the arity, so a real
+     6-argument application already passes, and 7 is kept so the O1
+     7-argument emission still validates. *)
   | ChooseData -> 7
   | ConstrData -> 2
   | MapData | ListData | IData | BData -> 1

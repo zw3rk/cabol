@@ -178,6 +178,17 @@ let compile_isolated ~label ~source ~budget level =
       (try Sys.remove err_path with Sys_error _ -> ());
       uplc
 
+(** Hang guard for pluc evaluation: CPU seconds via [ulimit -t], not wall
+    clock. Measured eval CPU is centiseconds (user+sys round to 0.00 s on
+    all three f10 artifacts), while wall stretches arbitrarily with host
+    contention, so a wall-clock guard false-reds under load. 60 CPU seconds
+    is thousands-fold headroom yet catches a spin as fast as the old wall
+    guard did unloaded; the 600 s wall remains only as a backstop for
+    stalls that burn no CPU. A hang still exits nonzero, so every
+    accept/reject verdict is unchanged. *)
+let eval_uplc_cpu_seconds = 60
+let eval_uplc_wall_seconds = 600
+
 let eval_uplc uplc_text arg =
   let uplc_path = Filename.temp_file "reg_d9_" ".uplc" in
   Fun.protect
@@ -196,7 +207,8 @@ let eval_uplc uplc_text arg =
         (fun () ->
           let status =
             Sys.command
-              (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+              (Printf.sprintf "ulimit -t %d; pluc --timeout %d %s --arg %s > %s 2>%s"
+                 eval_uplc_cpu_seconds eval_uplc_wall_seconds
                  (Filename.quote uplc_path) (Filename.quote arg)
                  (Filename.quote stdout_path)
                  (Filename.quote stderr_path))
@@ -1285,10 +1297,15 @@ let check_parses_and_evaluates ~label uplc =
                (String.sub err 0 (min 200 (String.length err))))
             (status = 0)));
   let s14, o14 = eval_uplc uplc (spending_arg 14) in
-  assert_bool (label ^ ": accepts 14") (s14 = 0);
+  let brief output = String.sub output 0 (min 300 (String.length output)) in
+  assert_bool
+    (label ^ ": accepts 14 (status " ^ string_of_int s14 ^ " " ^ brief o14 ^ ")")
+    (s14 = 0);
   assert_equal ~msg:(label ^ ": accept yields unit") accept_unit (first_line o14);
-  let s15, _ = eval_uplc uplc (spending_arg 15) in
-  assert_bool (label ^ ": rejects 15") (s15 <> 0)
+  let s15, o15 = eval_uplc uplc (spending_arg 15) in
+  assert_bool
+    (label ^ ": rejects 15 (status " ^ string_of_int s15 ^ " " ^ brief o15 ^ ")")
+    (s15 <> 0)
 
 let test_f10_nested_if _ =
   require_pluc ();

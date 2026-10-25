@@ -937,9 +937,17 @@ let test_source_mutation_changes_public_artifact _ =
          f99c2c114e2d10c100445c8c7e142cb5 ->
          1de9c900e68ee6e2bc699510f776a7eb (validity range emits one
          deadline compare whose bound the closure flag chooses; verdicts
-         unchanged per guard and independent review). *)
+         unchanged per guard and independent review).
+         O3 choosedata kind-test, 2026-10-25: baseline
+         f99c2c114e2d10c100445c8c7e142cb5 ->
+         e57a807736ffd71fdff32bc4c361f919 (kind tests become real
+         6-argument chooseData; fee drops; verdicts unchanged per
+         measure+guard equality).
+         Merge, 2026-10-25: baseline f99c2c114e2d10c100445c8c7e142cb5 ->
+         e77fdd1b7e562f83ffe9821306cc068d (one-compare + choosedata
+         combined). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "1de9c900e68ee6e2bc699510f776a7eb"
+        ~printer:(fun s -> s) "e77fdd1b7e562f83ffe9821306cc068d"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -956,13 +964,20 @@ let test_source_mutation_changes_public_artifact _ =
          O3 bool-case delay elision, 2026-10-25: mutant
          56e6490a8cfe4dcf9ef6afb1a7764d2d ->
          de7dc3cdbe2d34d3e911f701fe461fb8 (same rewrite on the
+         mutated source).
+         O3 choosedata kind-test, 2026-10-25: mutant
+         de7dc3cdbe2d34d3e911f701fe461fb8 ->
+         3e91bbf2761ec5445155c714605e6530 (same rewrite on the
          mutated source). *)
       (* Cost-exp run 4 (one-compare), 2026-10-25: mutant
          de7dc3cdbe2d34d3e911f701fe461fb8 ->
          d43657ff961497006418c3f0dfbb5790 (same single-compare rewrite;
-         the mutant keeps the validity range check). *)
+         the mutant keeps the validity range check).
+         Merge, 2026-10-25: mutant de7dc3cdbe2d34d3e911f701fe461fb8 ->
+         36f2d019cdebaa6ce5c793f231ca74b9 (one-compare + choosedata
+         combined; the mutant keeps the validity range check). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "d43657ff961497006418c3f0dfbb5790"
+        ~printer:(fun s -> s) "36f2d019cdebaa6ce5c793f231ca74b9"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =

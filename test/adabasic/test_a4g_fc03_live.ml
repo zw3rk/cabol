@@ -778,13 +778,17 @@ let test_measurement_same_artifact _ =
            O3 bool-case delay elision, 2026-10-25: measured CPU
            17,868,758 -> 16,844,758 (-1,024,000: 32 force+delay steps),
            memory 74,060 -> 67,660 (-6,400; verdicts unchanged per campaign
-           equality). *)
+           equality).
+           O3 choosedata kind-test, 2026-10-25: kind tests become
+           real 6-argument chooseData; measured CPU 16,844,758 ->
+           16,136,611, memory 67,660 -> 64,657 (verdicts unchanged
+           per campaign equality). *)
         assert_equal ~printer:string_of_int
           ~msg:"FC03 PluC CPU baseline drift: expected 17868758"
-          16_844_758 cpu;
+          16_136_611 cpu;
         assert_equal ~printer:string_of_int
           ~msg:"FC03 PluC memory baseline drift: expected 67660"
-          67_660 memory;
+          64_657 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

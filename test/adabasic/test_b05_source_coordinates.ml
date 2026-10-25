@@ -215,9 +215,19 @@ let test_claim_uplc_identity _ =
      cd674463c8e228aedaa574830b1ba8bd. Compact d7c8b260c8254b38aafc5a7099716b6a
      -> 891f76010efe50bc016519bcc8868268. Validity compares 2 -> 1
      (bound chosen by the closure flag); signer leaves unchanged; verdicts
-     unchanged per guard (8,963 rows, no flips) and independent review. *)
-  assert_uplc_identity "claim" artifacts "cd674463c8e228aedaa574830b1ba8bd"
-    "891f76010efe50bc016519bcc8868268"
+     unchanged per guard (8,963 rows, no flips) and independent review.
+     O3 choosedata kind-test, 2026-10-25: pretty
+     e7ef5876c0a9a64c4526e6eb4e8c5fff ->
+     a69b400a96d782492ddca72f709fde91. Compact d7c8b260c8254b38aafc5a7099716b6a
+     -> abf3d9ea9aff15f0baefef334cb273cd. Verdicts and maps proven unchanged per
+     measure+guard equality.
+     Merge, 2026-10-25: pretty e7ef5876c0a9a64c4526e6eb4e8c5fff ->
+     d6195309fe6db773858cc74e9e2528f3 (one-compare + choosedata combined).
+     Compact d7c8b260c8254b38aafc5a7099716b6a ->
+     927dc2ea3dced894f81206147df8e657. Coordinates unchanged (O1, this
+     lane's single-mapping shape holds); verdicts unchanged. *)
+  assert_uplc_identity "claim" artifacts "d6195309fe6db773858cc74e9e2528f3"
+    "927dc2ea3dced894f81206147df8e657"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -357,9 +367,17 @@ let test_refund_parameter_truth _ =
      8f9e34bee886926e29a028fa55345ac8 ->
      b0c9c3788b684a0af8c3e03355085546. Compact 87c7848c4a46a5eab7e2c7a57f2898db
      -> 2e8b17eb10b1c0bda699646a8baa6bb1. Validity compares 2 -> 1;
-     verdicts unchanged per guard (8,963 rows, no flips) and review. *)
-  assert_uplc_identity "refund" artifacts "b0c9c3788b684a0af8c3e03355085546"
-    "2e8b17eb10b1c0bda699646a8baa6bb1"
+     verdicts unchanged per guard (8,963 rows, no flips) and review.
+     O3 choosedata kind-test, 2026-10-25: pretty
+     8f9e34bee886926e29a028fa55345ac8 ->
+     92dbd423a5188c658c9756255c7d3632. Compact 87c7848c4a46a5eab7e2c7a57f2898db
+     -> baff4ffb7bf01d686eff1d05c306b69a. Verdicts proven unchanged per campaign equality.
+     Merge, 2026-10-25: pretty 8f9e34bee886926e29a028fa55345ac8 ->
+     44041a48e804573f1827d17a256af0fc (one-compare + choosedata combined).
+     Compact 87c7848c4a46a5eab7e2c7a57f2898db ->
+     a0d2f4fe540b2fcc30318e24d3f45387. Verdicts unchanged. *)
+  assert_uplc_identity "refund" artifacts "44041a48e804573f1827d17a256af0fc"
+    "a0d2f4fe540b2fcc30318e24d3f45387"
 
 let suite =
   "b05-source-coordinates"

@@ -221,7 +221,10 @@ let test_branch_accept_stays_accept _ =
      unchanged).
      O3 bool-case delay elision, 2026-10-25: 5170041 / 23183 ->
      4786041 / 21183 (force over Bool case with all-delay branches
-     elided: -12 force+delay steps; verdict Accept unchanged). *)
+     elided: -12 force+delay steps; verdict Accept unchanged).
+     O3 choosedata kind-test, 2026-10-25: 4786041 / 21183 ->
+     4293042 / 18680 (kind tests become real 6-argument chooseData;
+     verdict Accept unchanged). *)
   let src = branch_accept_src (read fixture) in
   let _, (code, stdout, stderr) =
     check_case_raw "branch-accept/short-txinfo" src short_arg
@@ -230,9 +233,9 @@ let test_branch_accept_stays_accept _ =
     (classify "branch-accept/short-txinfo" (code, stdout, stderr));
   let cpu, mem = parse_costs "branch-accept/short-txinfo" stdout in
   assert_equal ~msg:"branch-accept/short-txinfo cpu" ~printer:string_of_int
-    4786041 cpu;
+    4293042 cpu;
   assert_equal ~msg:"branch-accept/short-txinfo mem" ~printer:string_of_int
-    20783 mem
+    18680 mem
 
 let test_empty_signers_reject_check _ =
   let src = read fixture in
