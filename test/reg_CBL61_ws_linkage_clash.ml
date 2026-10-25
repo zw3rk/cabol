@@ -13,9 +13,13 @@
     Only data-description names count, at any level including LINKAGE
     01 record names; level-88 condition names are not data names, and
     FILLER (any case) is excluded. One diagnostic per clashing name, in
-    WORKING-STORAGE source order (the single error carries every clash);
-    each is reported at its LINKAGE declaration — always the later one,
-    since the grammar fixes the section order — and names both.
+    WORKING-STORAGE source order (the single error carries every clash):
+    declarations group by case-insensitive name, so a name declared
+    twice in one section still raises exactly one diagnostic (finding
+    R5-1). Each is located at its FIRST LINKAGE declaration — always
+    the later section, since the grammar fixes the section order —
+    spelled as the first WORKING-STORAGE declaration spells it, naming
+    every declaration of that name in both sections.
 
     This file also pins round-3 review findings 4 and 5 at the
     regression level: VARYING counter refusals carry the operand
@@ -506,7 +510,7 @@ let cabol_exe =
   | Some path -> path
   | None -> failwith "CABOL_REVIEW_CLI is not set"
 
-let run_cli_compile ~label source =
+let run_cli_argv ~label source argv_of_path =
   let path = Filename.temp_file label ".cabol" in
   let oc = open_out path in
   output_string oc source;
@@ -514,7 +518,7 @@ let run_cli_compile ~label source =
   let err_path = Filename.temp_file label ".err" in
   let pid =
     Unix.create_process cabol_exe
-      [| cabol_exe; "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" |]
+      (Array.of_list (cabol_exe :: argv_of_path path))
       Unix.stdin Unix.stdout
       (Unix.openfile err_path [ Unix.O_WRONLY ] 0o600)
   in
@@ -534,6 +538,10 @@ let run_cli_compile ~label source =
         Bytes.to_string buf)
   in
   (status, path, err)
+
+let run_cli_compile ~label source =
+  run_cli_argv ~label source (fun path ->
+      [ "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" ])
 
 let assert_cli_fails_with ~label source expected_of_path =
   let status, path, err = run_cli_compile ~label source in
@@ -1079,6 +1087,361 @@ let t_copy_vary_body_not _ =
   assert_vary_copy_refused ~label:"cbl61-vary-body-not"
     ~copybook:"vary_body_not" path copy_dir
 
+(* Finding R5-1: one diagnostic per clashing NAME, not per
+   declaration. Declarations group by the compiler's own
+   case-insensitive name equality; each diagnostic is located at the
+   FIRST LINKAGE declaration of its name, spelled as the first
+   WORKING-STORAGE declaration spells it, naming EVERY declaration of
+   that name in both sections, each list in declaration order. A
+   single-location section keeps today's exact text, so the pins above
+   do not change. *)
+
+let render_positions positions =
+  "("
+  ^ String.concat ", "
+      (List.map
+         (fun (line, col) -> Printf.sprintf "%d:%d" line col)
+         positions)
+  ^ ")"
+
+let cbl61_msg_multi name ws_poss lk_poss =
+  Printf.sprintf
+    "%s is declared in both WORKING-STORAGE %s and LINKAGE %s; rename \
+     one (an unqualified %s is ambiguous)."
+    name
+    (render_positions ws_poss)
+    (render_positions lk_poss)
+    name
+
+(* Positions (line, 0-based column of the name's last character) of
+   every occurrence of [needle] in [source], in order. Every needle
+   below ends at the declared name. *)
+let all_positions source needle =
+  let off = String.length needle - 1 in
+  let rec go i acc =
+    match
+      (try Some (index_after source i needle) with Invalid_argument _ -> None)
+    with
+    | None -> List.rev acc
+    | Some idx -> go (idx + 1) (line_col_of source (idx + off) :: acc)
+  in
+  go 0 []
+
+(* Reviewer R5 input shape: WS declares the name twice (G1.N, G2.n —
+   one name case-insensitively) while LINKAGE declares it once. *)
+let dup_ws_source ~contract =
+  cardano_program ~contract
+    ~ws:"01 G1.\n   05 N PIC 9(4).\n01 G2.\n   05 n PIC 9(4).\n"
+    ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 M PIC 9(4).\n")
+    ~stmts:"    ACCEPT.\n"
+
+(* Duplicate LINKAGE name: WS declares N once, LINKAGE declares it in
+   two groups — one diagnostic at the FIRST LINKAGE N, naming both
+   LINKAGE locations. *)
+let dup_lk_source ~contract =
+  cardano_program ~contract
+    ~ws:"01 WS-A PIC 9(4) VALUE 0.\n01 N PIC 9(4) VALUE 0.\n"
+    ~linkage:
+      ("01 SCRIPT-CONTEXT.\n05 FILLER PIC X(1).\n05 FILLER PIC \
+        X(1).\n05 SCRIPT-INFO.\n10 INPUT-DATA.\n   15 L-GRP-A.\n      \
+        20 N PIC 9(4).\n   15 L-GRP-B.\n      20 N PIC 9(4).\n")
+    ~stmts:"    ACCEPT.\n"
+
+(* Duplicates in both sections: WS declares the name twice and LINKAGE
+   declares it twice — still one diagnostic, naming all four. *)
+let dup_both_source ~contract =
+  cardano_program ~contract
+    ~ws:"01 G1.\n   05 N PIC 9(4).\n01 G2.\n   05 n PIC 9(4).\n"
+    ~linkage:
+      ("01 SCRIPT-CONTEXT.\n05 FILLER PIC X(1).\n05 FILLER PIC \
+        X(1).\n05 SCRIPT-INFO.\n10 INPUT-DATA.\n   15 L-GRP-A.\n      \
+        20 N PIC 9(4).\n   15 L-GRP-B.\n      20 n PIC 9(4).\n")
+    ~stmts:"    ACCEPT.\n"
+
+(* Two different names, one of them duplicated in WS: exactly two
+   diagnostics, ordered by each name's first WS declaration. *)
+let two_names_one_dup_source ~contract =
+  cardano_program ~contract
+    ~ws:
+      "01 G1.\n   05 N PIC 9(4).\n01 G2.\n   05 M PIC 9(4).\n01 G3.\n   \
+       05 N PIC 9(4).\n"
+    ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 M PIC 9(4).\n")
+    ~stmts:"    ACCEPT.\n"
+
+(* Case variants duplicated in both sections: WS N/n, LINKAGE N/n —
+   one diagnostic spelled as the first WS declaration spells it. *)
+let case_dup_source ~contract =
+  cardano_program ~contract
+    ~ws:"01 G1.\n   05 N PIC 9(4).\n01 G2.\n   05 n PIC 9(4).\n"
+    ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 n PIC 9(4).\n")
+    ~stmts:"    ACCEPT.\n"
+
+(* A multi-location clash: (name, every WS position, every LINKAGE
+   position); the diagnostic location is the first LINKAGE
+   position. *)
+let assert_multi_refusals ~label expected program =
+  let refusals = lower_cbl61_refusals ~label program in
+  assert_equal ~printer:string_of_int (List.length expected)
+    (List.length refusals)
+    ~msg:(label ^ ": one diagnostic per clashing name");
+  List.iter2
+    (fun (name, ws_poss, lk_poss) (loc, actual_message) ->
+      let lk_line, lk_col = List.hd lk_poss in
+      assert_equal
+        (label ^ ".cabol")
+        loc.Cabol_common.Ast.filename
+        ~printer:(fun value -> value)
+        ~msg:(label ^ ": " ^ name ^ " diagnostic file");
+      assert_equal ~printer:string_of_int lk_line
+        loc.Cabol_common.Ast.line_start
+        ~msg:(label ^ ": " ^ name ^ " error line");
+      assert_equal ~printer:string_of_int lk_col
+        loc.Cabol_common.Ast.col_start
+        ~msg:(label ^ ": " ^ name ^ " error column");
+      assert_equal
+        (cbl61_msg_multi name ws_poss lk_poss)
+        actual_message
+        ~msg:(label ^ ": " ^ name ^ " error message"))
+    expected refusals
+
+(* --- R5-1 one-diagnostic-per-name tests --- *)
+
+let dup_ws_expected source =
+  [
+    ( "N",
+      all_positions source "05 N" @ all_positions source "05 n"
+        |> List.sort compare,
+      all_positions source "15 N" );
+  ]
+
+let t_dup_ws_name _ =
+  let source = dup_ws_source ~contract:"CBL61-DUPWS" in
+  let program = parse_source ~filename:"cbl61-dupws.cabol" source in
+  assert_valid ~label:"cbl61-dupws" program;
+  assert_multi_refusals ~label:"cbl61-dupws" (dup_ws_expected source)
+    program
+
+let dup_lk_expected source =
+  [ ("N", all_positions source "01 N", all_positions source "20 N") ]
+
+let t_dup_lk_name _ =
+  let source = dup_lk_source ~contract:"CBL61-DUPLK" in
+  let program = parse_source ~filename:"cbl61-duplk.cabol" source in
+  assert_valid ~label:"cbl61-duplk" program;
+  assert_multi_refusals ~label:"cbl61-duplk" (dup_lk_expected source)
+    program
+
+let dup_both_expected source =
+  [
+    ( "N",
+      all_positions source "05 N" @ all_positions source "05 n"
+        |> List.sort compare,
+      all_positions source "20 N" @ all_positions source "20 n"
+        |> List.sort compare );
+  ]
+
+let t_dup_both_sections _ =
+  let source = dup_both_source ~contract:"CBL61-DUPBOTH" in
+  let program = parse_source ~filename:"cbl61-dupboth.cabol" source in
+  assert_valid ~label:"cbl61-dupboth" program;
+  assert_multi_refusals ~label:"cbl61-dupboth" (dup_both_expected source)
+    program
+
+let two_names_one_dup_expected source =
+  [
+    ("N", all_positions source "05 N", all_positions source "15 N");
+    ("M", all_positions source "05 M", all_positions source "15 M");
+  ]
+
+let t_two_names_one_dup _ =
+  let source = two_names_one_dup_source ~contract:"CBL61-TWODUP" in
+  let program = parse_source ~filename:"cbl61-twodup.cabol" source in
+  assert_valid ~label:"cbl61-twodup" program;
+  assert_multi_refusals ~label:"cbl61-twodup"
+    (two_names_one_dup_expected source)
+    program
+
+let case_dup_expected source =
+  [
+    ( "N",
+      all_positions source "05 N" @ all_positions source "05 n"
+        |> List.sort compare,
+      all_positions source "15 N" @ all_positions source "15 n"
+        |> List.sort compare );
+  ]
+
+let t_case_dup _ =
+  let source = case_dup_source ~contract:"CBL61-CASEDUP" in
+  let program = parse_source ~filename:"cbl61-casedup.cabol" source in
+  assert_valid ~label:"cbl61-casedup" program;
+  assert_multi_refusals ~label:"cbl61-casedup" (case_dup_expected source)
+    program
+
+let count_occurrences needle haystack =
+  let re = Str.regexp_string needle in
+  let rec go i acc =
+    try go (Str.search_forward re haystack i + 1) (acc + 1)
+    with Not_found -> acc
+  in
+  go 0 0
+
+(* The CLI route prints exactly one located CBL-61 line per clashing
+   name; for the R5 shapes there is exactly one line in total. *)
+let assert_cli_multi_cbl61 ~label source argv_of_path expected =
+  let status, path, err = run_cli_argv ~label source argv_of_path in
+  assert_bool (label ^ ": CLI must exit non-zero") (status <> 0);
+  assert_equal ~printer:string_of_int 1
+    (count_occurrences "[CBL-61]" err)
+    ~msg:(label ^ ": exactly one CBL-61 line, got:\n" ^ err);
+  List.iter
+    (fun (name, ws_poss, lk_poss) ->
+      let lk_line, lk_col = List.hd lk_poss in
+      let expected_line =
+        Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line lk_col
+          (cbl61_msg_multi name ws_poss lk_poss)
+      in
+      let found =
+        try
+          ignore (Str.search_forward (Str.regexp_string expected_line) err 0);
+          true
+        with Not_found -> false
+      in
+      assert_bool
+        (Printf.sprintf "%s: expected exact CLI line %S in stderr:\n%s" label
+           expected_line err)
+        found)
+    expected
+
+let t_dup_ws_cli _ =
+  let source = dup_ws_source ~contract:"CBL61-DUPWS-CLI" in
+  assert_cli_multi_cbl61 ~label:"cbl61-dupws-cli" source
+    (fun path -> [ "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" ])
+    (dup_ws_expected source)
+
+let t_dup_lk_cli _ =
+  let source = dup_lk_source ~contract:"CBL61-DUPLK-CLI" in
+  assert_cli_multi_cbl61 ~label:"cbl61-duplk-cli" source
+    (fun path -> [ "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" ])
+    (dup_lk_expected source)
+
+let t_dup_both_cli _ =
+  let source = dup_both_source ~contract:"CBL61-DUPBOTH-CLI" in
+  assert_cli_multi_cbl61 ~label:"cbl61-dupboth-cli" source
+    (fun path -> [ "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" ])
+    (dup_both_expected source)
+
+let t_two_names_one_dup_cli _ =
+  let source = two_names_one_dup_source ~contract:"CBL61-TWODUP-CLI" in
+  (* Two clashing names: two CBL-61 lines, ordered by first WS
+     declaration. *)
+  let status, path, err =
+    run_cli_argv ~label:"cbl61-twodup-cli" source (fun path ->
+        [ "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" ])
+  in
+  assert_bool "cbl61-twodup-cli: CLI must exit non-zero" (status <> 0);
+  assert_equal ~printer:string_of_int 2
+    (count_occurrences "[CBL-61]" err)
+    ~msg:("cbl61-twodup-cli: exactly two CBL-61 lines, got:\n" ^ err);
+  let expected_lines =
+    List.map
+      (fun (name, ws_poss, lk_poss) ->
+        let lk_line, lk_col = List.hd lk_poss in
+        Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line lk_col
+          (cbl61_msg_multi name ws_poss lk_poss))
+      (two_names_one_dup_expected source)
+  in
+  let expected_block = String.concat "\n" expected_lines in
+  let found =
+    try
+      ignore
+        (Str.search_forward (Str.regexp_string expected_block) err 0);
+      true
+    with Not_found -> false
+  in
+  assert_bool
+    (Printf.sprintf
+       "cbl61-twodup-cli: expected ordered CLI block %S in stderr:\n%s"
+       expected_block err)
+    found
+
+let t_case_dup_cli _ =
+  let source = case_dup_source ~contract:"CBL61-CASEDUP-CLI" in
+  assert_cli_multi_cbl61 ~label:"cbl61-casedup-cli" source
+    (fun path -> [ "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" ])
+    (case_dup_expected source)
+
+(* Reviewer R5 input on every CLI route: compile, run, blueprint and
+   batch each fail with exactly the one CBL-61 line. *)
+let dup_ws_route_argv = function
+  | "compile" ->
+      fun path -> [ "compile"; path; "-o"; path ^ ".uplc"; "-O"; "1" ]
+  | "run" -> fun path -> [ "run"; path ]
+  | "blueprint" ->
+      fun path -> [ "blueprint"; path; "-o"; path ^ ".json" ]
+  | "batch" ->
+      fun path -> [ "batch"; path; "--output-dir"; path ^ ".batch-out" ]
+  | route -> invalid_arg ("unknown route: " ^ route)
+
+let t_dup_ws_route route _ =
+  let label = "cbl61-dupws-" ^ route in
+  let source = dup_ws_source ~contract:"CBL61-DUPWS-ROUTE" in
+  assert_cli_multi_cbl61 ~label source (dup_ws_route_argv route)
+    (dup_ws_expected source)
+
+(* LSP route for R5-1: one ranged CBL-61 diagnostic per clashing name,
+   at the first LINKAGE declaration of that name. *)
+let assert_lsp_multi_cbl61s ~label source expected =
+  let _, diagnostics =
+    Cabol_lsp.Diagnostics.analyze_document ~filename:(label ^ ".cabol") source
+  in
+  let cbl61 =
+    List.filter
+      (fun (diagnostic : Lsp.Types.Diagnostic.t) ->
+        diagnostic.code = Some (`String "CBL-61"))
+      diagnostics
+  in
+  assert_equal ~printer:string_of_int (List.length expected)
+    (List.length cbl61)
+    ~msg:(label ^ ": one LSP diagnostic per clashing name");
+  List.iter2
+    (fun (name, ws_poss, lk_poss)
+         (diagnostic : Lsp.Types.Diagnostic.t) ->
+      assert_equal
+        (cbl61_msg_multi name ws_poss lk_poss)
+        diagnostic.message
+        ~msg:(label ^ ": LSP CBL-61 message");
+      let lk_line, lk_col = List.hd lk_poss in
+      assert_equal (lk_line - 1) diagnostic.range.start.line
+        ~msg:(label ^ ": LSP range start line");
+      assert_equal lk_col diagnostic.range.start.character
+        ~msg:(label ^ ": LSP range start character"))
+    expected cbl61
+
+let t_dup_ws_lsp _ =
+  let source = dup_ws_source ~contract:"CBL61-DUPWS-LSP" in
+  assert_lsp_multi_cbl61s ~label:"cbl61-dupws-lsp" source
+    (dup_ws_expected source)
+
+let t_dup_lk_lsp _ =
+  let source = dup_lk_source ~contract:"CBL61-DUPLK-LSP" in
+  assert_lsp_multi_cbl61s ~label:"cbl61-duplk-lsp" source
+    (dup_lk_expected source)
+
+let t_dup_both_lsp _ =
+  let source = dup_both_source ~contract:"CBL61-DUPBOTH-LSP" in
+  assert_lsp_multi_cbl61s ~label:"cbl61-dupboth-lsp" source
+    (dup_both_expected source)
+
+let t_two_names_one_dup_lsp _ =
+  let source = two_names_one_dup_source ~contract:"CBL61-TWODUP-LSP" in
+  assert_lsp_multi_cbl61s ~label:"cbl61-twodup-lsp" source
+    (two_names_one_dup_expected source)
+
+let t_case_dup_lsp _ =
+  let source = case_dup_source ~contract:"CBL61-CASEDUP-LSP" in
+  assert_lsp_multi_cbl61s ~label:"cbl61-casedup-lsp" source
+    (case_dup_expected source)
+
 let suite =
   "cbl61_ws_linkage_clash" >::: [
     "WS-first order refused at the LINKAGE declaration" >:: t_ws_first;
@@ -1115,6 +1478,30 @@ let suite =
     "LSP last-statement VARYING at the counter range" >:: t_vary_last_lsp;
     "LSP IF-nested VARYING at the counter range" >:: t_vary_nested_lsp;
     "LSP shows CBL-61 at the later declaration" >:: t_cbl61_lsp;
+    "R5 duplicate WS name one refusal" >:: t_dup_ws_name;
+    "R5 duplicate LINKAGE name one refusal at first" >:: t_dup_lk_name;
+    "R5 duplicates in both sections one refusal" >:: t_dup_both_sections;
+    "R5 two names one duplicated two refusals" >:: t_two_names_one_dup;
+    "R5 case-variant duplicates one refusal" >:: t_case_dup;
+    "R5 CLI duplicate WS name one line" >:: t_dup_ws_cli;
+    "R5 CLI duplicate LINKAGE name one line" >:: t_dup_lk_cli;
+    "R5 CLI duplicates in both sections one line" >:: t_dup_both_cli;
+    "R5 CLI two names one duplicated two lines" >:: t_two_names_one_dup_cli;
+    "R5 CLI case-variant duplicates one line" >:: t_case_dup_cli;
+    "R5 compile route duplicate WS name one line"
+    >:: t_dup_ws_route "compile";
+    "R5 run route duplicate WS name one line" >:: t_dup_ws_route "run";
+    "R5 blueprint route duplicate WS name one line"
+    >:: t_dup_ws_route "blueprint";
+    "R5 batch route duplicate WS name one line"
+    >:: t_dup_ws_route "batch";
+    "R5 LSP duplicate WS name one diagnostic" >:: t_dup_ws_lsp;
+    "R5 LSP duplicate LINKAGE name one diagnostic" >:: t_dup_lk_lsp;
+    "R5 LSP duplicates in both sections one diagnostic"
+    >:: t_dup_both_lsp;
+    "R5 LSP two names one duplicated two diagnostics"
+    >:: t_two_names_one_dup_lsp;
+    "R5 LSP case-variant duplicates one diagnostic" >:: t_case_dup_lsp;
     "CLI reports CBL-61 and fails" >:: t_cbl61_cli;
     "CLI followed VARYING at the counter" >:: t_vary_followed_cli;
     "CLI last-statement VARYING at the counter" >:: t_vary_last_cli;
