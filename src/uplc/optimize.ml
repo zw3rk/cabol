@@ -247,25 +247,131 @@ let subst_name_is_safe target replacement body =
    re-exports the same table so the two analyses cannot drift. *)
 let builtin_may_fail = Builtin_domain.may_fail
 
-(** Conservatively total: no [Error] and no possibly-failing builtin
-    anywhere in the term. A total term yields the same result whether
-    evaluated eagerly or lazily, so it is safe for an optimization to
-    move it across a Delay boundary. Over-approximates (an unapplied
-    failing builtin is itself a harmless value) — safe, since a false
-    "non-total" only declines a rewrite. *)
+(** Sound totality (r3, blocking review): an application is total only
+    when its head is known to evaluate to a function whose body is total
+    for that argument, and a force only of a delay of a total term or of
+    a legal builtin type instantiation. Unknown variables in head
+    position (lambda parameters, case-branch binders, free names) are
+    NOT total heads; a variable in argument or value position stays
+    total (evaluating a variable never fails). A false "non-total" only
+    declines a rewrite — safe. Trace stays total (it never fails; the
+    base pipeline already moves total traces under Delay and drops
+    unused ones, so beta2 stays consistent with base). *)
+
+(** Early mirrors of the PV11 tables below (kept in sync by
+    construction): [total_builtin_type_vars] mirrors
+    [builtin_type_vars], [total_static_arity] mirrors [static_arity]. *)
+let total_builtin_type_vars = function
+  | FstPair | SndPair | ChooseList -> 2
+  | IfThenElse | ChooseUnit | Trace | MkCons | HeadList | TailList
+  | NullList | DropList | ChooseData ->
+      1
+  | _ -> 0
+
+let total_static_arity = function
+  | LengthOfByteString | ComplementByteString | Sha2_256 | Sha3_256
+  | Blake2b_256 | Blake2b_224 | Keccak_256 | EncodeUtf8 | DecodeUtf8
+  | FstPair | SndPair | HeadList | TailList | NullList | MapData
+  | ListData | IData | BData | UnConstrData | UnMapData | UnListData
+  | UnIData | UnBData | MkNilData | MkNilPairData | SerialiseData
+  | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
+  | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress ->
+      Some 1
+  | AddInteger | SubtractInteger | MultiplyInteger | DivideInteger
+  | QuotientInteger | RemainderInteger | ModInteger | EqualsInteger
+  | LessThanInteger | LessThanEqualsInteger | TestBitByteString
+  | AppendByteString | ConsByteString | IndexByteString | EqualsByteString
+  | LessThanByteString | LessThanEqualsByteString | ByteStringToInteger
+  | ShiftByteString | RotateByteString | ReplicateByte | AppendString
+  | EqualsString | ChooseUnit | Trace | MkCons | DropList | ConstrData
+  | EqualsData | MkPairData | Bls12_381_G1_add | Bls12_381_G1_scalarMul
+  | Bls12_381_G1_equal | Bls12_381_G1_hashToGroup | Bls12_381_G2_add
+  | Bls12_381_G2_scalarMul | Bls12_381_G2_equal | Bls12_381_G2_hashToGroup
+  | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify ->
+      Some 2
+  | ChooseData -> Some 6
+  | SliceByteString | VerifyEd25519Signature
+  | VerifyEcdsaSecp256k1Signature | VerifySchnorrSecp256k1Signature
+  | AndByteString | OrByteString | XorByteString | WriteBitByteString
+  | IntegerToByteString ->
+      Some 3
+  | _ -> None
+
+let total_strip_outer_loc term =
+  let rec go outer = function
+    | TLocated (loc, inner) ->
+        let outer = match outer with None -> Some loc | Some _ -> outer in
+        go outer inner
+    | t -> (outer, t)
+  in
+  go None term
+
+let total_apply_spine term =
+  let rec go args = function
+    | TLocated (_, t) -> go args t
+    | Apply (f, x) -> go (x :: args) f
+    | head -> (head, args)
+  in
+  go [] term
+
+let total_forced_builtin_head term =
+  let rec go n t =
+    match total_strip_outer_loc t with
+    | (_, Force inner) -> go (n + 1) inner
+    | (_, Builtin b) -> Some (b, n)
+    | _ -> None
+  in
+  go 0 term
+
 let rec is_total = function
   | TLocated (_, term) -> is_total term
   | Error -> false
   | Builtin b -> not (builtin_may_fail b)
-  | Apply (f, x) -> is_total f && is_total x
+  | Var _ | Constant _ -> true
   | Lambda (_, body) -> is_total body
   | Delay t -> is_total t
-  | Force t -> is_total t
+  | Force t -> is_total_force t
+  | Apply _ as app ->
+      let head, args = total_apply_spine app in
+      List.for_all is_total args && is_total_head head args
   (* PV11: a case evaluates its scrutinee and exactly one branch; all of
      them must be total for the case itself to be total. *)
   | Case (scrutinee, branches) ->
       is_total scrutinee && List.for_all is_total branches
-  | Var _ | Constant _ -> true
+
+and is_total_force t =
+  match total_strip_outer_loc t with
+  | (_, Delay u) -> is_total u
+  | _ -> (
+      match total_forced_builtin_head (Force t) with
+      | Some (b, m) -> m >= 1 && m <= total_builtin_type_vars b
+      | None -> false)
+
+and is_total_head head args =
+  match total_strip_outer_loc head with
+  | (_, Builtin b) ->
+      if total_builtin_type_vars b <> 0 then false
+      else total_check_arity b args
+  | _ -> (
+      match total_forced_builtin_head head with
+      | Some (b, n) ->
+          if n <> total_builtin_type_vars b then false
+          else total_check_arity b args
+      | None -> (
+          match total_strip_outer_loc head with
+          | (_, Lambda (_, body)) ->
+              if List.length args = 1 then is_total body else false
+          | (_, Var _) -> false
+          | _ -> false))
+
+and total_check_arity b args =
+  match total_static_arity b with
+  | None -> false
+  | Some ar -> (
+      let n = List.length args in
+      if n < ar then true
+      else if n = ar then not (builtin_may_fail b)
+      else false)
 
 (** Does [name] occur in a position that is always evaluated when the
     enclosing term is evaluated? UPLC application is call-by-value, so
