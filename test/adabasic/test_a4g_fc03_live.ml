@@ -782,13 +782,18 @@ let test_measurement_same_artifact _ =
            O3 choosedata kind-test, 2026-10-25: kind tests become
            real 6-argument chooseData; measured CPU 16,844,758 ->
            16,136,611, memory 67,660 -> 64,657 (verdicts unchanged
-           per campaign equality). *)
+           per campaign equality).
+           O3 beta2 single-shot cleanup, 2026-10-26: measured CPU
+           16,136,611 -> 15,752,611, memory 64,657 -> 62,257 (beta2
+           inlines post-pv11 redexes; verdicts unchanged;
+           CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old
+           costs). *)
         assert_equal ~printer:string_of_int
           ~msg:"FC03 PluC CPU baseline drift: expected 17868758"
-          16_136_611 cpu;
+          15_752_611 cpu;
         assert_equal ~printer:string_of_int
           ~msg:"FC03 PluC memory baseline drift: expected 67660"
-          64_657 memory;
+          62_257 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);
