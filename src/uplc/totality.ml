@@ -239,12 +239,13 @@ and is_total_case scrutinee branches =
 
 (** Instrumentation for lane 34 (DEBT-UPLC-TOTALITY-PRECISION-STRING):
     default-off counting of [is_total] queries that return false, by
-    asking pass and by shape class, plus — for each such query —
-    whether the pre-lane-33 analysis would still have called the term
-    total (i.e. the old analysis would have let the totality-gated
-    rewrite through). Enable with [CABOL_TOTALITY_TRACE=1]; the table
-    goes to stderr at process exit. When the variable is unset,
-    [asked] is exactly [is_total] (one [getenv] probe, no counting).
+    asking pass and by decline-reason class, plus — for each such
+    query — whether the pre-lane-33 analysis would still have called
+    the term total (i.e. the old analysis would have let the
+    totality-gated rewrite through). Enable with
+    [CABOL_TOTALITY_TRACE=1]; the table goes to stderr at process
+    exit. When the variable is unset, [asked] is exactly [is_total]
+    (one [getenv] probe, no counting).
 
     Shape classes mirror the work-order taxonomy:
     - [VarHead]: application whose spine head is a variable
@@ -274,6 +275,11 @@ type false_class =
   | CaseNonConst
   | CaseBranchArity
   | ChooseData7
+  | LambdaHead
+  | DelayHead
+  | CaseHead
+  | BuiltinHead
+  | ForceHead
   | Other
 
 let string_of_false_class = function
@@ -282,21 +288,51 @@ let string_of_false_class = function
   | CaseNonConst -> "case_nonconst_scrut"
   | CaseBranchArity -> "case_branch_arity"
   | ChooseData7 -> "choosedata_7"
+  | LambdaHead -> "lambda_head"
+  | DelayHead -> "delay_head"
+  | CaseHead -> "case_head"
+  | BuiltinHead -> "builtin_head"
+  | ForceHead -> "force_head"
   | Other -> "other"
 
-let classify_false term =
+(** Decline-reason classification: names the rule that makes [is_total]
+    answer false, not the query's top shape. When an argument (or the
+    scrutinee, or a delay/lambda body) is already non-total, the reason
+    lies inside it and we recurse; otherwise the head/branch rule
+    declined. Only called on terms with [is_total term = false]. *)
+let rec classify_decline term =
   match snd (strip_loc term) with
   | Apply _ as app -> (
       let head, args = apply_spine app in
-      match forced_builtin_head head with
-      | Some (b, _) when b = ChooseData && List.length args >= 6 -> ChooseData7
-      | _ -> (match snd (strip_loc head) with Var _ -> VarHead | _ -> Other))
-  | Force t -> (match snd (strip_loc t) with Delay _ -> Other | _ -> ForceNonDelay)
-  | Case (scrutinee, _) -> (
-      match snd (strip_loc scrutinee) with
-      | Constant _ -> CaseBranchArity
-      | _ -> CaseNonConst)
+      match List.find_opt (fun arg -> not (is_total arg)) args with
+      | Some bad -> classify_decline bad
+      | None -> classify_head head args)
+  | Force t -> (
+      match snd (strip_loc t) with Delay u -> classify_decline u | _ -> ForceNonDelay)
+  | Lambda (_, body) -> classify_decline body
+  | Delay t -> classify_decline t
+  | Case (scrutinee, _) ->
+      if not (is_total scrutinee) then classify_decline scrutinee
+      else
+        (match snd (strip_loc scrutinee) with
+        | Constant _ -> CaseBranchArity
+        | _ -> CaseNonConst)
   | _ -> Other
+
+and classify_head head args =
+  match forced_builtin_head head with
+  | Some (b, _) when b = ChooseData && List.length args >= 6 -> ChooseData7
+  | Some _ -> BuiltinHead
+  | _ -> (
+      match snd (strip_loc head) with
+      | Var _ -> VarHead
+      | Lambda _ -> LambdaHead
+      | Delay _ -> DelayHead
+      | Case _ -> CaseHead
+      | Force _ -> ForceHead
+      | _ -> Other)
+
+let classify_false = classify_decline
 
 (** Pre-lane-33 reference analysis (trace comparison only, never a
     rewrite decision): [7158dfc47~1], with [builtin_may_fail] as
@@ -322,6 +358,31 @@ let trace_table : (string * false_class, trace_counters) Hashtbl.t = Hashtbl.cre
 
 let trace_active () = Sys.getenv_opt "CABOL_TOTALITY_TRACE" <> None
 
+(** Term sampling for the measurement step: when
+    [CABOL_TOTALITY_TRACE_TERMS=1] (and tracing is active), the first
+    [max_term_samples] old-would-perform terms per (asker, class) are
+    printed to stderr, truncated to [term_sample_len] characters, so
+    the measurement can see which shapes the old analysis let
+    through. Sampling never affects a rewrite decision. *)
+let max_term_samples = 3
+
+let term_sample_len = 2000
+
+let term_samples : (string * false_class, int) Hashtbl.t = Hashtbl.create 64
+
+let maybe_sample_term asker class_ term =
+  if Sys.getenv_opt "CABOL_TOTALITY_TRACE_TERMS" = None then ()
+  else
+    let key = (asker, class_) in
+    let n = match Hashtbl.find_opt term_samples key with Some n -> n | None -> 0 in
+    if n < max_term_samples then begin
+      Hashtbl.replace term_samples key (n + 1);
+      let s = Uplc_pp.string_of_term term in
+      let s = if String.length s > term_sample_len then String.sub s 0 term_sample_len ^ "…" else s in
+      Printf.eprintf "[CABOL_TOTALITY_TRACE] sample %s/%s old-would-perform: %s\n" asker
+        (string_of_false_class class_) s
+    end
+
 let record_false asker term =
   let class_ = classify_false term in
   let key = (asker, class_) in
@@ -334,7 +395,10 @@ let record_false asker term =
         counters
   in
   counters.false_n <- counters.false_n + 1;
-  if is_total_pre33 term then counters.old_would_perform_n <- counters.old_would_perform_n + 1
+  if is_total_pre33 term then begin
+    counters.old_would_perform_n <- counters.old_would_perform_n + 1;
+    maybe_sample_term asker class_ term
+  end
 
 let dump_trace_stats () =
   let rows = Hashtbl.fold (fun key counters acc -> (key, counters) :: acc) trace_table [] in
