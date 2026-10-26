@@ -1966,17 +1966,21 @@ under OCCURS needs a subscript). Rule CBL-62
 subordinate to one at any depth, in WORKING-STORAGE or LINKAGE,
 referenced WITHOUT a subscript where the lowering reads or writes
 ONE element value refuses at the reference —
-`prog.cabol:22:7: error: [CBL-62] X is a table field (G OCCURS 3);
-write X(n)` (flat leaf: `(A OCCURS 3)`; nested tables name the
-nearest OCCURS item). The check sits at the element-value seam
-(`transform_operand`'s `OpIdentifier` arm and the qualified
-fallbacks) plus the binding sites that bypass operands (MOVE /
-ADD / SUBTRACT / COMPUTE destinations, group-MOVE and MOVE
-CORRESPONDING operands, CALL RETURNING, the EVALUATE MATCHING
-scrutinee, STRING / UNSTRING / INSPECT element positions, the
-88-level variable). PERFORM-level lowerings bypassed `transform_stmt`
-so UNTIL / from / by errors were unlocated; they now run under the
-PERFORM's span (this also locates pre-existing UNTIL diagnostics).
+`prog.cabol:22:17: error: [CBL-62] X is a table field (G OCCURS 3);
+use X(n)` (flat leaf: `(A OCCURS 3)`; nested tables name the
+nearest OCCURS item; written operands report the recorded operand
+span as CBL-57 does, expression references their own span, other bare
+statement operands the statement span). The check sits at the
+element-value seam (`transform_operand`'s `OpIdentifier` arm and the
+resolved qualified arms, whole-Data FUNCTION arguments exempted) plus
+the binding sites that bypass operands (MOVE / ADD / SUBTRACT /
+COMPUTE destinations, group-MOVE and MOVE CORRESPONDING operands,
+CALL RETURNING, the EVALUATE MATCHING scrutinee, STRING / UNSTRING /
+INSPECT element positions, the 88-level variable, SET and PERFORM
+VARYING destinations). PERFORM-level lowerings bypassed
+`transform_stmt` so UNTIL / from / by errors were unlocated; they now
+run under the PERFORM's span (this also locates pre-existing UNTIL
+diagnostics).
 Whole-table positions stay legal: the SEARCH / SEARCH ALL table name,
 LENGTH OF, CONTAINS / IN, the DISPLAY trace, the INSPECT tallying
 target (which traverses the target as a whole list by construction),

@@ -253,16 +253,17 @@ subscript at a position where the lowering reads or writes ONE element
 value is a compile error. A table field is a data item described with
 `OCCURS` (a flat `OCCURS` leaf or an `OCCURS` group) or any item
 subordinate to one, at any depth. `MOVE 7 TO X` with `05 X` under
-`01 G OCCURS 3 TIMES` fails with, for example (the reference's
-statement location)
+`01 G OCCURS 3 TIMES` fails with, for example (at the written
+operand; expression references report their own span, other bare
+statement operands fall back to the statement span)
 
 ```
-prog.cabol:22:7: error: [CBL-62] X is a table field (G OCCURS 3); write X(n)
+prog.cabol:22:17: error: [CBL-62] X is a table field (G OCCURS 3); use X(n)
 ```
 
 instead. Whole-table positions stay legal (the `SEARCH` table name,
-`LENGTH OF`, `CONTAINS`, the `DISPLAY` trace, the `INSPECT` tallying
-target), and subscripted reads/writes are unchanged. At write
+`LENGTH OF`, `CONTAINS`, the `DISPLAY` trace of a table itself, the
+`INSPECT` tallying target), and subscripted reads/writes are unchanged. At write
 positions the CBL-57 refusal fires first (a LINKAGE write is CBL-57
 whether or not it is subscripted). Under `COMPILER-TARGET.
 MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-62 in
