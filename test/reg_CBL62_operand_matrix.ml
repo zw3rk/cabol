@@ -291,6 +291,44 @@ let linkage_exploded_root =
     "10 INPUT-DATA OCCURS 3 TIMES.";
     "15 X PIC 9 VALUE 7." ]
 
+(* Reviewer MATCHING probes: a scalar Data field under a plain
+   INPUT-DATA root, carrying the Constr under test. *)
+let linkage_with_D =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 D USAGE DATA." ]
+
+(* Reviewer qualifier probes (R4 finding 2): G-table-X first,
+   H-scalar-X last. *)
+let linkage_qual_matching_table =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 G.";
+    "20 X USAGE DATA OCCURS 3 TIMES.";
+    "15 H.";
+    "20 X USAGE DATA." ]
+
+(* Reverse order: G-scalar-X first, H-table-X last. *)
+let linkage_qual_matching_scalar =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 G.";
+    "20 X USAGE DATA.";
+    "15 H.";
+    "20 X USAGE DATA OCCURS 3 TIMES." ]
+
 (* ---------- refusal assertions ---------- *)
 
 let refuse_source ~label ~source =
@@ -349,6 +387,33 @@ let check_cbl57 ~label ~field ~line ~col source =
       assert_failure
         (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
 
+(* OCCURS DYNAMIC tables refuse with the variable-length message
+   (no static count), located at the reference. *)
+let check_cbl62_dyn ~label ~field ~occurs ~line ~col source =
+  let expected =
+    Printf.sprintf
+      "error: [CBL-62] %s is a variable-length table (%s OCCURS DYNAMIC); \
+       use %s(n)"
+      field occurs field
+  in
+  match refuse_source ~label ~source with
+  | Transform_error.Located (Some loc, msg) ->
+      assert_equal ~msg:(label ^ " message") expected msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") col loc.col_start
+  | Transform_error.Located (None, msg) ->
+      assert_failure (label ^ ": CBL-62 without location: " ^ msg)
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
+(* Scalar-alias shapes (REDEFINES own-clause and group-REDEFINES
+   subordinates): reads and writes go through the scalar extraction,
+   so subscripted cells are compile-only like the linkage shapes. *)
+let scalar_alias_shape sname =
+  sname = "redefines" || sname = "redefines-group"
+
 (* Lane-31 shape rules (CBL-63/64/65) ride the StringRule constructor
    with the written operand's location and the rule code. *)
 let check_cbl_shape ~label ~code ~message ~line ~col source =
@@ -406,6 +471,9 @@ let cli_compile_o1 exe source =
 
 type expectation =
   | R62 of string * string * int
+  | R62D of string * string
+      (* OCCURS DYNAMIC table field + nearest DYNAMIC item: the
+         variable-length message carries no static count *)
   | R57
   | RShape of string * string (* lane-31 rule code + full message *)
   | Compiles
@@ -584,6 +652,122 @@ let shape_cond88 =
     eval_ok = true;
   }
 
+(* Reviewer group-REDEFINES probe (R4 finding 1): the 05 X subordinate
+   of the REC REDEFINES group shadows the table field G.X. The read
+   binds the scalar extraction over BASE-N, so both positions compile
+   and see 8 — exactly like the own-clause redefines shape. *)
+let shape_redefines_group =
+  {
+    sname = "redefines-group";
+    ws =
+      [ "01 BASE-N PIC 9 VALUE 8.";
+        "01 REC REDEFINES BASE-N.";
+        "05 X PIC 9.";
+        "01 G OCCURS 3 TIMES.";
+        "05 X PIC 9 VALUE 7.";
+        "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "X";
+    sub = "X(2)";
+    write = "X";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 8;
+    eval_ok = true;
+  }
+
+(* Qualifier-dropping reads with the table declared LAST (R4 finding 2,
+   reverse order): the production flattens `X OF G` to the bare name,
+   which resolves to the table subordinate H.X — refuses, naming the
+   table the bare read binds. Only for qualifier-dropping templates
+   (real qualified reads resolve by the qualifier, not the bare name). *)
+let shape_qdrop_rev =
+  {
+    sname = "qdrop-rev";
+    ws =
+      [ "01 G.";
+        "05 X PIC 9 VALUE 8.";
+        "01 H OCCURS 3 TIMES.";
+        "05 X PIC 9 VALUE 7.";
+        "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "X OF G";
+    sub = "X OF G(2)";
+    write = "X OF G";
+    exp_read = R62 ("X", "H", 3);
+    exp_write = R62 ("X", "H", 3);
+    slot_value = 7;
+    eval_ok = true;
+  }
+
+(* Exploded LINKAGE OCCURS root read bare (R4 finding 4): INPUT-DATA
+   lifts to its own record, so the bare reference reads the whole
+   3-list — an element position refuses, naming the root itself. No
+   loadable datum: compile-only everywhere (like the linkage shapes).
+   DISPLAY stays legal (whole-list trace); see [exp_of]. *)
+let shape_lkroot_bare =
+  {
+    sname = "lkroot-bare";
+    ws = [ "01 N PIC 9." ];
+    linkage = linkage_exploded_root;
+    read = "INPUT-DATA";
+    sub = "INPUT-DATA(2)";
+    write = "INPUT-DATA";
+    exp_read = R62 ("INPUT-DATA", "INPUT-DATA", 3);
+    exp_write = R57;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+(* LINKAGE OCCURS DYNAMIC (R4 finding 5): the script-context field
+   holds a variable-length Data list — an element read refuses with
+   the DYNAMIC message. Writes are CBL-57 (LINKAGE). The item is
+   spelled DY so the matching template's WS D companion (comp_d) does
+   not trip CBL-61, and PIC 9 so the arithmetic templates'
+   numeric-operand rule lets the CBL-62 check run. *)
+let linkage_dynamic =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 DY PIC 9 OCCURS DYNAMIC." ]
+
+let shape_dynlink =
+  {
+    sname = "dynlink";
+    ws = [ "01 N PIC 9." ];
+    linkage = linkage_dynamic;
+    read = "DY";
+    sub = "DY(2)";
+    write = "DY";
+    exp_read = R62D ("DY", "DY");
+    exp_write = R57;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+(* WORKING-STORAGE OCCURS DYNAMIC (R4 finding 5): the declaration is a
+   variable-length table — CBL-62 fires at element positions
+   (including the STRING target, ahead of CBL-63). PIC 9 so the
+   arithmetic templates' numeric-operand rule lets the CBL-62 check
+   run (an alphanumeric item is refused by the template rule first).
+   DISPLAY traces the bound value (legal); see [exp_of]. *)
+let shape_dynws =
+  {
+    sname = "dynws";
+    ws = [ "01 X PIC 9 OCCURS DYNAMIC."; "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "X";
+    sub = "X(2)";
+    write = "X";
+    exp_read = R62D ("X", "X");
+    exp_write = R62D ("X", "X");
+    slot_value = 7;
+    eval_ok = false;
+  }
+
 (* ---------- templates ---------- *)
 
 type kind = R | W
@@ -616,6 +800,10 @@ let default_r_shapes =
     shape_lkroot;
     shape_ambiguous;
     shape_redefines;
+    shape_redefines_group;
+    shape_lkroot_bare;
+    shape_dynlink;
+    shape_dynws;
   ]
 
 (* Bare-IDENTIFIER productions admit no qualified spelling
@@ -624,10 +812,10 @@ let default_r_shapes =
    syntax error on both compilers. Those templates use every shape
    except qual; operand-position templates additionally cover qual.
    VALIDATE SIGNATURE/TIME-RANGE and EVALUATE MATCHING drop their
-   qualifiers before reading, but classify the qualified reference
-   first (refuse_flattened_qualified over read_qual_chains), so
-   val-sig, val-time-after, val-time-before and matching keep the
-   qual shape. *)
+   qualifiers before reading and classify the bare name the read
+   binds ([refuse_flattened_qualified]), in both declaration orders:
+   val-sig, val-time-after, val-time-before and matching use
+   [dropping_r_shapes] instead. *)
 let r_shapes_noqual =
   [
     shape_flat;
@@ -636,7 +824,16 @@ let r_shapes_noqual =
     shape_lkroot;
     shape_ambiguous;
     shape_redefines;
+    shape_redefines_group;
+    shape_lkroot_bare;
+    shape_dynlink;
+    shape_dynws;
   ]
+
+(* Qualifier-dropping templates keep the table-first qual shape (the
+   bare read resolves to the scalar, so it compiles — see [exp_of])
+   and add the table-last order, which refuses. *)
+let dropping_r_shapes = default_r_shapes @ [ shape_qdrop_rev ]
 
 (* Qualified writes are a pre-existing "Qualified field assignment
    ... not yet implemented" Unsupported on base and new alike (pinned
@@ -649,7 +846,25 @@ let default_w_shapes =
     shape_lkroot;
     shape_ambiguous;
     shape_redefines;
+    shape_redefines_group;
+    shape_lkroot_bare;
+    shape_dynlink;
+    shape_dynws;
   ]
+
+(* Arithmetic templates (ADD/SUBTRACT/COMPUTE, plain and scoped)
+   reject a GROUP operand with their own shape rule (TYPE002: operand
+   is a group item, expected numeric) before CBL-62 runs, so the
+   exploded root — a group — never reaches the CBL-62 check there.
+   Those templates use these lists without [shape_lkroot_bare]; the
+   CBL-62 story for groups at arithmetic positions is pinned by
+   [test_r4_root_positions] through FUNCTION ADD-INTEGER, whose
+   arguments have no group pre-check. *)
+let arith_r_shapes =
+  List.filter (fun sh -> sh.sname <> "lkroot-bare") default_r_shapes
+
+let arith_w_shapes =
+  List.filter (fun sh -> sh.sname <> "lkroot-bare") default_w_shapes
 
 (* ---------- read-slot templates ---------- *)
 
@@ -829,7 +1044,7 @@ let r_templates =
       prod = "EvaluateMatchingStmt scrutinee";
       kind = R;
       comps = comp_d;
-      shapes = default_r_shapes;
+      shapes = dropping_r_shapes;
       mk =
         (fun ~slot ~valu:_ ->
           [
@@ -866,7 +1081,7 @@ let r_templates =
       prod = "add_statement source";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = arith_r_shapes;
       mk =
         (fun ~slot ~valu ->
           [
@@ -884,7 +1099,7 @@ let r_templates =
       prod = "subtract_statement source";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = arith_r_shapes;
       mk =
         (fun ~slot ~valu ->
           [
@@ -903,7 +1118,7 @@ let r_templates =
       prod = "compute_statement expr";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = arith_r_shapes;
       mk =
         (fun ~slot ~valu ->
           [
@@ -991,7 +1206,7 @@ let r_templates2 =
       prod = "ValidateStmt ValidateSignature";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = dropping_r_shapes;
       mk =
         (fun ~slot ~valu:_ ->
           [ Printf.sprintf "VALIDATE SIGNATURE OF %s." slot; "ACCEPT." ]);
@@ -1005,7 +1220,7 @@ let r_templates2 =
       prod = "ValidateStmt ValidateTimeAfter";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = dropping_r_shapes;
       mk =
         (fun ~slot ~valu:_ ->
           [ Printf.sprintf "VALIDATE TIME-RANGE IS AFTER %s." slot; "ACCEPT." ]);
@@ -1019,7 +1234,7 @@ let r_templates2 =
       prod = "ValidateStmt ValidateTimeBefore";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = dropping_r_shapes;
       mk =
         (fun ~slot ~valu:_ ->
           [
@@ -1250,7 +1465,8 @@ let r_templates2 =
          traces the whole list (covered by the whole cases); DISPLAY
          of a subordinate reads one element. cond88 is out: DISPLAY
          READY is a pre-existing BE-CPS-WF failure on both compilers
-         (nodiv pin). *)
+         (nodiv pin). The exploded root, the dynamic list and the
+         dynamic scalar trace whole values too (legal, compile-only). *)
       shapes =
         [
           shape_group;
@@ -1258,6 +1474,9 @@ let r_templates2 =
           shape_lkroot;
           shape_ambiguous;
           shape_redefines;
+          shape_lkroot_bare;
+          shape_dynlink;
+          shape_dynws;
         ];
       mk =
         (fun ~slot ~valu:_ ->
@@ -1471,7 +1690,7 @@ let r_templates2 =
       prod = "add_statement handlers";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = arith_r_shapes;
       mk =
         (fun ~slot ~valu ->
           [
@@ -1489,7 +1708,7 @@ let r_templates2 =
       prod = "subtract_statement handlers";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = arith_r_shapes;
       mk =
         (fun ~slot ~valu ->
           [
@@ -1510,7 +1729,7 @@ let r_templates2 =
       prod = "compute_statement handlers";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = arith_r_shapes;
       mk =
         (fun ~slot ~valu ->
           [
@@ -1557,7 +1776,7 @@ let w_templates =
       prod = "add_statement dest";
       kind = W;
       comps = [];
-      shapes = default_w_shapes;
+      shapes = arith_w_shapes;
       mk =
         (fun ~slot ~valu:_ -> [ Printf.sprintf "ADD 1 TO %s." slot; "ACCEPT." ]);
       mk_sub =
@@ -1577,7 +1796,7 @@ let w_templates =
       prod = "subtract_statement dest";
       kind = W;
       comps = [];
-      shapes = default_w_shapes;
+      shapes = arith_w_shapes;
       mk =
         (fun ~slot ~valu:_ ->
           [ Printf.sprintf "SUBTRACT 1 FROM %s." slot; "ACCEPT." ]);
@@ -1862,13 +2081,64 @@ let string_write_redefines tid =
               it is a REDEFINES alias." ))
   | _ -> None
 
+(* Group-REDEFINES subordinates resolve through the lane-31 shape rule
+   to the redefined base (PIC 9), not to the alias message: the
+   pointer/counter positions compile (the scalar extraction is a
+   usable integer), the alphanumeric targets refuse naming the PIC 9
+   base. *)
+let string_write_redefines_group tid =
+  match tid with
+  | "string-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             "STRING INTO target X must be an elementary alphanumeric \
+              (PIC X) item: it is declared as PIC 9." ))
+  | "string-pointer" ->
+      Some
+        (RShape
+           ( "CBL-64",
+             "STRING pointer X (PIC 9) holds at most 9 but must hold 33 \
+              (target size 32 + 1): use PIC 9(2) or larger." ))
+  | "unstring-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             "UNSTRING receiver X must be an elementary alphanumeric \
+              (PIC X) item: it is declared as PIC 9." ))
+  | _ -> None
+
+(* Qualifier-dropping template ids (the productions read the bare
+   name). *)
+let is_dropping_tid tid =
+  match tid with
+  | "matching" | "val-sig" | "val-time-after" | "val-time-before" -> true
+  | _ -> false
+
 let exp_of t sh =
   match t.kind with
+  | R when is_dropping_tid t.tid && sh.sname = "qual" ->
+      (* The shared qual shape declares the table first: the dropping
+         production flattens `X OF G` to the bare name, which resolves
+         to the scalar H.X — compiles (the table-last order is
+         [shape_qdrop_rev]). *)
+      Compiles
+  | R when t.tid = "display"
+           && (sh.sname = "lkroot-bare" || sh.sname = "dynlink"
+              || sh.sname = "dynws") ->
+      (* DISPLAY traces one UPLC value: the exploded root's whole list,
+         the dynamic list, or the bound dynamic scalar — legal in all
+         three cases (like an OCCURS item itself). *)
+      Compiles
   | R -> sh.exp_read
   | W -> (
       match sh.sname with
       | "redefines" -> (
           match string_write_redefines t.tid with
+          | Some exp -> exp
+          | None -> sh.exp_write)
+      | "redefines-group" -> (
+          match string_write_redefines_group t.tid with
           | Some exp -> exp
           | None -> sh.exp_write)
       | _ -> sh.exp_write)
@@ -1887,7 +2157,8 @@ let string_value_rejects tid sname =
   match tid with
   | "string-src" | "unstring-src" | "unstring-delim" -> (
       match sname with
-      | "flat" | "group" | "ambiguous" | "redefines" -> true
+      | "flat" | "group" | "ambiguous" | "redefines" | "redefines-group" ->
+          true
       | _ -> false)
   | _ -> false
 
@@ -2006,6 +2277,10 @@ let test_a t sh _ =
       let off, col = find_slot body slot in
       check_cbl62 ~label ~field ~occurs ~count ~line:(body_start + off)
         ~col source
+  | R62D (field, occurs) ->
+      let off, col = find_slot body slot in
+      check_cbl62_dyn ~label ~field ~occurs ~line:(body_start + off)
+        ~col source
   | R57 ->
       let off, col = find_slot body slot in
       check_cbl57 ~label ~field:slot ~line:(body_start + off) ~col source
@@ -2019,7 +2294,7 @@ let test_a t sh _ =
       | Ok uplc ->
           if string_value_rejects t.tid sh.sname then
             check_rejects ~label ~uplc ~arg:unused_datum_arg
-          else if t.accept then
+          else if t.accept && sh.eval_ok then
             check_accept ~label ~uplc ~arg:unused_datum_arg
           else ())
 
@@ -2034,7 +2309,9 @@ let test_a t sh _ =
 let test_b t sh _ =
   let label = Printf.sprintf "mx-b-%s-%s" t.tid sh.sname in
   let is_linkage_write =
-    t.kind = W && (sh.sname = "linkage" || sh.sname = "lkroot")
+    t.kind = W
+    && (sh.sname = "linkage" || sh.sname = "lkroot"
+       || sh.sname = "lkroot-bare" || sh.sname = "dynlink")
   in
   match t.sub_kind with
   | SubNA ->
@@ -2090,14 +2367,15 @@ let test_b t sh _ =
       match try_compile_uplc ~label ~source with
       | Error msg -> assert_failure (label ^ ": expected compile, got " ^ msg)
       | Ok uplc ->
-          (* The redefines subscript reads through the scalar alias
+          (* A REDEFINES subscript reads through the scalar alias
              (pre-existing quirk, base-identical, pinned separately):
              compile-only here, except STRING/UNSTRING byte positions
              (string_value_rejects), which fault on the scalar. LINKAGE
              shapes have no loadable datum: compile-only. *)
           if string_value_rejects t.tid sh.sname then
             check_rejects ~label ~uplc ~arg:unused_datum_arg
-          else if t.accept && sh.eval_ok && sh.sname <> "redefines" then
+          else if t.accept && sh.eval_ok && not (scalar_alias_shape sh.sname)
+          then
             check_accept ~label ~uplc ~arg:unused_datum_arg
           else ())
 
@@ -3072,6 +3350,587 @@ let test_arm_bind_binder _ =
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"armbind pluc rc" base_eval new_eval
 
+(* The arm bind must be READ: X shadows the WS table field G.X, so
+   the bound scalar (the datum's Constr field) is what the arm sees.
+   Before the binding-kind fix this refused [CBL-62]; both compilers
+   ACCEPT. *)
+let test_arm_bind_binder_reads _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let arg = spending_arg "Constr 0 [Constr 0 [I 8]]" in
+  let source, _ =
+    build ~id:"MX-ARMBINDREAD"
+      ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ]
+      ~linkage:linkage_with_D
+      ~body:
+        [ "EVALUATE MATCHING D WHEN CONSTR 0 (X) IF X IS EQUAL TO 8 \
+           ACCEPT ELSE REJECT END-IF WHEN OTHER REJECT END-EVALUATE." ]
+  in
+  let uplc =
+    match try_compile_uplc ~label:"mx-armbindread" ~source with
+    | Ok u -> u
+    | Error msg -> assert_failure ("mx-armbindread: " ^ msg)
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"armbindread base compiles" 0 base_rc;
+  check_accept ~label:"mx-armbindread-new" ~uplc ~arg;
+  let base_eval, _ = eval_uplc base_out arg in
+  assert_equal ~msg:"armbindread pluc rc" 0 base_eval
+
+(* R4 finding 3 (write): writing the bound name stores into the arm
+   shadow, then reads it back. Compiles and ACCEPTs on both. *)
+let test_r4_pattern_write _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let arg = spending_arg "Constr 0 [Constr 0 [I 8]]" in
+  let source, _ =
+    build ~id:"MX-R4-PATWRITE"
+      ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ]
+      ~linkage:linkage_with_D
+      ~body:
+        [ "EVALUATE MATCHING D WHEN CONSTR 0 (X) MOVE 9 TO X IF X IS \
+           EQUAL TO 9 ACCEPT ELSE REJECT END-IF WHEN OTHER REJECT \
+           END-EVALUATE." ]
+  in
+  let uplc =
+    match try_compile_uplc ~label:"mx-r4-patwrite" ~source with
+    | Ok u -> u
+    | Error msg -> assert_failure ("mx-r4-patwrite: " ^ msg)
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 patwrite base compiles" 0 base_rc;
+  check_accept ~label:"mx-r4-patwrite-new" ~uplc ~arg;
+  let base_eval, _ = eval_uplc base_out arg in
+  assert_equal ~msg:"r4 patwrite pluc rc" 0 base_eval
+
+(* R4 finding 3 (read): the bound name shadows the WS table field.
+   Compiles and ACCEPTs on both. *)
+let test_r4_pattern_shadow _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let arg = spending_arg "Constr 0 [Constr 0 [I 8]]" in
+  let source, _ =
+    build ~id:"MX-R4-PATSHADOW"
+      ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ]
+      ~linkage:linkage_with_D
+      ~body:
+        [ "EVALUATE MATCHING D WHEN CONSTR 0 (X) IF X IS EQUAL TO 8 \
+           ACCEPT ELSE REJECT END-IF WHEN OTHER REJECT END-EVALUATE." ]
+  in
+  let uplc =
+    match try_compile_uplc ~label:"mx-r4-patshadow" ~source with
+    | Ok u -> u
+    | Error msg -> assert_failure ("mx-r4-patshadow: " ^ msg)
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 patshadow base compiles" 0 base_rc;
+  check_accept ~label:"mx-r4-patshadow-new" ~uplc ~arg;
+  let base_eval, _ = eval_uplc base_out arg in
+  assert_equal ~msg:"r4 patshadow pluc rc" 0 base_eval
+
+(* R4 extras2 malformed arms (missing END-EVALUATE continuation): a
+   syntax error on both compilers, unchanged. *)
+let test_r4_matching_bind_malformed _ =
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R4-MALFORMED"
+      ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ]
+      ~linkage:linkage_with_D
+      ~body:
+        [ "EVALUATE MATCHING D WHEN CONSTR 0 (X) IF X IS EQUAL TO 8 \
+           ACCEPT ELSE REJECT END-IF. WHEN OTHER REJECT END-EVALUATE." ]
+  in
+  let new_rc, _ = cli_compile_o1 new_exe source in
+  assert_bool "r4 malformed new refuses" (new_rc <> 0);
+  let base_rc, _ = cli_compile_o1 base_exe source in
+  assert_bool "r4 malformed base refuses" (base_rc <> 0)
+
+(* R4 finding 1: the group-REDEFINES scalar compiles and ACCEPTs. *)
+let test_r4_group_redefines _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-R4-GROUPREDEF"
+      ~ws:
+        [ "01 BASE-N PIC 9 VALUE 8.";
+          "01 REC REDEFINES BASE-N.";
+          "05 X PIC 9.";
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0." ]
+      ~linkage:linkage_unused
+      ~body:[ "IF X IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 groupredef new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 groupredef base compiles" 0 base_rc;
+  check_accept ~label:"mx-r4-groupredef" ~uplc:new_out
+    ~arg:unused_datum_arg;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r4 groupredef pluc rc" 0 base_eval
+
+(* R4 finding 1b: a REDEFINES-alias accumulator in the loop tail reads
+   the scalar extraction, not the shadowed table. Head compiles; the
+   faulting tail matches base (both rc 6). *)
+let test_r4_redefines_loop _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-R4-REDLOOP"
+      ~ws:
+        [ "01 BASE-N PIC 9 VALUE 8.";
+          "01 X REDEFINES BASE-N PIC 9.";
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 I PIC 9." ]
+      ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I IS GREATER THAN 1";
+          "ADD 1 TO X";
+          "END-PERFORM.";
+          "IF X IS EQUAL TO 9 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 redloop new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 redloop base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r4 redloop pluc rc" base_eval new_eval
+
+(* R4 finding 2, table-last: the qualifier-dropping scrutinee reads
+   the bare table — refuses, naming the table the bare read binds.
+   Base compiles the same program (premise). *)
+let test_r4_qualified_matching_table _ =
+  let base_exe = require_base () in
+  let body =
+    [ "EVALUATE MATCHING X OF H WHEN CONSTR 0 () ACCEPT WHEN OTHER \
+       REJECT END-EVALUATE." ]
+  in
+  let source, body_start =
+    build ~id:"MX-R4-QMATCHT" ~ws:[ "01 N PIC 9." ]
+      ~linkage:linkage_qual_matching_table ~body
+  in
+  let off, col = find_slot body "X OF H" in
+  check_cbl62 ~label:"mx-r4-qmatcht" ~field:"X" ~occurs:"X" ~count:3
+    ~line:(body_start + off) ~col source;
+  let base_rc, _ = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 qmatcht base compiles" 0 base_rc
+
+(* R4 finding 2, table-first: the qualifier-dropping scrutinee reads
+   the bare scalar — compiles and ACCEPTs on both. *)
+let test_r4_qualified_matching_scalar _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let arg =
+    spending_arg
+      "Constr 0 [Constr 0 [Constr 0 []], Constr 0 [List [I 7, I 7, I 7]]]"
+  in
+  let body =
+    [ "EVALUATE MATCHING X OF H WHEN CONSTR 0 () ACCEPT WHEN OTHER \
+       REJECT END-EVALUATE." ]
+  in
+  let source, _ =
+    build ~id:"MX-R4-QMATCHS" ~ws:[ "01 N PIC 9." ]
+      ~linkage:linkage_qual_matching_scalar ~body
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 qmatchs new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 qmatchs base compiles" 0 base_rc;
+  check_accept ~label:"mx-r4-qmatchs" ~uplc:new_out ~arg;
+  let base_eval, _ = eval_uplc base_out arg in
+  assert_equal ~msg:"r4 qmatchs pluc rc" 0 base_eval
+
+(* R4 finding 2, VALIDATE TIME: the qualifier-dropping field reads the
+   bare scalar — compiles and ACCEPTs on both. *)
+let test_r4_qualified_validate_time_scalar _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let body = [ "VALIDATE TIME-RANGE IS AFTER X OF G."; "ACCEPT." ] in
+  let source, _ =
+    build ~id:"MX-R4-QVALTIME"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8." ]
+      ~linkage:linkage_unused ~body
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 qvaltime new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 qvaltime base compiles" 0 base_rc;
+  (* The deadline misses the harness range on both compilers: parity,
+     not ACCEPT. *)
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r4 qvaltime pluc rc" base_eval new_eval
+
+(* R4 finding 2, VALIDATE SIGNATURE: the qualifier-dropping key reads
+   the bare scalar — compiles and ACCEPTs on both. *)
+let test_r4_qualified_validate_signature_scalar _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let body = [ "VALIDATE SIGNATURE OF X OF G."; "ACCEPT." ] in
+  let source, _ =
+    build ~id:"MX-R4-QVALSIG"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES.";
+          "05 X PIC X(2) VALUE \"AB\".";
+          "01 H.";
+          "05 X PIC X(2) VALUE \"AB\"." ]
+      ~linkage:linkage_unused ~body
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 qvalsig new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 qvalsig base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r4 qvalsig pluc rc" base_eval new_eval
+
+(* R4 finding 4: the exploded LINKAGE OCCURS root at element positions
+   refuses, naming the root itself. Base compiles the premise. *)
+let test_r4_root_positions =
+  let cases =
+    [ ("compute", [ "COMPUTE N = FUNCTION ADD-INTEGER(INPUT-DATA, 1).";
+                    "ACCEPT." ]);
+      ("condition", [ "IF INPUT-DATA IS EQUAL TO 7 ACCEPT ELSE REJECT \
+                       END-IF." ]);
+      ("matching", [ "EVALUATE MATCHING INPUT-DATA WHEN CONSTR 0 () \
+                       ACCEPT WHEN OTHER REJECT END-EVALUATE." ]) ]
+  in
+  List.map
+    (fun (nm, body) ->
+      nm >:: fun _ ->
+        let base_exe = require_base () in
+        let source, body_start =
+          build ~id:("MX-R4-ROOT-" ^ nm) ~ws:[ "01 N PIC 9." ]
+            ~linkage:linkage_exploded_root ~body
+        in
+        let off, col = find_slot body "INPUT-DATA" in
+        check_cbl62 ~label:("mx-r4-root-" ^ nm) ~field:"INPUT-DATA"
+          ~occurs:"INPUT-DATA" ~count:3 ~line:(body_start + off) ~col
+          source;
+        let base_rc, _ = cli_compile_o1 base_exe source in
+        assert_equal ~msg:("r4 root-" ^ nm ^ " base compiles") 0 base_rc)
+    cases
+
+(* R4 finding 4, whole position: NULL-LIST over the exploded root
+   compiles and ACCEPTs, byte-identical to base. *)
+let test_r4_root_whole _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let arg =
+    spending_arg "List [Constr 0 [I 7], Constr 0 [I 7], Constr 0 [I 7]]"
+  in
+  let body =
+    [ "IF FUNCTION NULL-LIST(INPUT-DATA) REJECT ELSE ACCEPT END-IF." ]
+  in
+  let source, _ =
+    build ~id:"MX-R4-ROOTWHOLE" ~ws:[ "01 N PIC 9." ]
+      ~linkage:linkage_exploded_root ~body
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 rootwhole new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 rootwhole base compiles" 0 base_rc;
+  assert_equal ~msg:"r4 rootwhole identical" base_out new_out;
+  check_accept ~label:"mx-r4-rootwhole" ~uplc:new_out ~arg
+
+(* R4 finding 5: UN-I-DATA over a LINKAGE DYNAMIC list refuses with
+   the DYNAMIC message. Base compiles the premise (then faults). *)
+let test_r4_dynamic_data_un_i _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let body =
+    [ "COMPUTE N = FUNCTION UN-I-DATA(DY)."; "IF N IS EQUAL TO 7 ACCEPT \
+       ELSE REJECT END-IF." ]
+  in
+  let source, body_start =
+    build ~id:"MX-R4-DYNUNI" ~ws:[ "01 N PIC 9." ] ~linkage:linkage_dynamic
+      ~body
+  in
+  let off, col = find_slot body "DY" in
+  check_cbl62_dyn ~label:"mx-r4-dynuni" ~field:"DY" ~occurs:"DY"
+    ~line:(body_start + off) ~col source;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 dynuni base compiles" 0 base_rc;
+  let arg = spending_arg "Constr 0 [List [I 7]]" in
+  let base_eval, _ = eval_uplc base_out arg in
+  assert_bool "r4 dynuni base faults" (base_eval <> 0)
+
+(* R4 finding 5, whole position: NULL-LIST over the dynamic list
+   compiles and ACCEPTs, byte-identical to base. *)
+let test_r4_dynamic_data_whole _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let arg = spending_arg "Constr 0 [List [I 7]]" in
+  let body =
+    [ "IF FUNCTION NULL-LIST(DY) REJECT ELSE ACCEPT END-IF." ]
+  in
+  let source, _ =
+    build ~id:"MX-R4-DYNWHOLE" ~ws:[ "01 N PIC 9." ]
+      ~linkage:linkage_dynamic ~body
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 dynwhole new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 dynwhole base compiles" 0 base_rc;
+  assert_equal ~msg:"r4 dynwhole identical" base_out new_out;
+  check_accept ~label:"mx-r4-dynwhole" ~uplc:new_out ~arg
+
+(* R4 finding 5, precedence: a WS DYNAMIC STRING target is CBL-62
+   (variable-length table), not CBL-63. The G1 base predates the
+   lane-31 shape rules and compiles the premise; the CBL-63-to-CBL-62
+   contrast against staging is covered by the reviewer probe runs
+   (probe_all.json in the session scratch). *)
+let test_r4_dynamic_string_target _ =
+  let base_exe = require_base () in
+  let body = [ "STRING \"A\" INTO X END-STRING."; "ACCEPT." ] in
+  let source, body_start =
+    build ~id:"MX-R4-DYNSTR"
+      ~ws:[ "01 X PIC X OCCURS DYNAMIC." ]
+      ~linkage:linkage_unused ~body
+  in
+  let off, col = find_slot body "X" in
+  check_cbl62_dyn ~label:"mx-r4-dynstr" ~field:"X" ~occurs:"X"
+    ~line:(body_start + off) ~col source;
+  let base_rc, _ = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r4 dynstr base compiles" 0 base_rc
+
+(* Ordered consequence: WS-dynamic scalars newly refuse at element
+   positions (the declaration is a variable-length table). Base
+   compiles the premise. *)
+let test_r4_dynamic_ws_scalar =
+  let cases =
+    [ ("if", [ "IF X IS EQUAL TO 0 ACCEPT ELSE REJECT END-IF." ]);
+      ("write", [ "MOVE 7 TO X."; "ACCEPT." ]) ]
+  in
+  List.map
+    (fun (nm, body) ->
+      nm >:: fun _ ->
+        let base_exe = require_base () in
+        let source, body_start =
+          build ~id:("MX-R4-DYNWS-" ^ nm)
+            ~ws:[ "01 X PIC 9 OCCURS DYNAMIC." ]
+            ~linkage:linkage_unused ~body
+        in
+        let off, col = find_slot body "X" in
+        check_cbl62_dyn ~label:("mx-r4-dynws-" ^ nm) ~field:"X"
+          ~occurs:"X" ~line:(body_start + off) ~col source;
+        let base_rc, _ = cli_compile_o1 base_exe source in
+        assert_equal ~msg:("r4 dynws-" ^ nm ^ " base compiles") 0 base_rc)
+    cases
+
+(* Static-table DATA positions (edges.py batch): element reads refuse
+   with the static message, indexed and whole positions compile with
+   base parity. *)
+let linkage_data_static_3 =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 D USAGE DATA OCCURS 3 TIMES." ]
+
+let test_r4_data_batch =
+  let refuse_cases =
+    [ ("element-un-i", "D", [ "COMPUTE N = FUNCTION UN-I-DATA(D).";
+                              "IF N IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ],
+       6);
+      ("element-mint", "D", [ "COMPUTE N = FUNCTION VALUE-OF-MINT-ASSET(D, \
+                               \"\").";
+                              "IF N IS EQUAL TO 0 ACCEPT ELSE REJECT END-IF." ],
+       0);
+      ("call-mint", "D", [ "CALL \"value-of-mint-asset\" USING D \"\" \
+                             RETURNING N.";
+                            "IF N IS EQUAL TO 0 ACCEPT ELSE REJECT END-IF." ],
+       0) ]
+  in
+  let refuse_tests =
+    List.map
+      (fun (nm, slot, body, base_eval) ->
+        ("r4-data-" ^ nm) >:: fun _ ->
+          require_pluc ();
+          let base_exe = require_base () in
+          let source, body_start =
+            build ~id:("MX-R4-DATA-" ^ nm) ~ws:[ "01 N PIC 9." ]
+              ~linkage:linkage_data_static_3 ~body
+          in
+          let off, col = find_slot body slot in
+          check_cbl62 ~label:("mx-r4-data-" ^ nm) ~field:"D"
+            ~occurs:"D" ~count:3 ~line:(body_start + off) ~col source;
+          let base_rc, base_out = cli_compile_o1 base_exe source in
+          assert_equal ~msg:("r4 data-" ^ nm ^ " base compiles") 0 base_rc;
+          let arg = spending_arg "Constr 0 [List [I 7, I 7, I 7]]" in
+          let got, _ = eval_uplc base_out arg in
+          assert_equal ~msg:("r4 data-" ^ nm ^ " base eval") base_eval got)
+      refuse_cases
+  in
+  let parity_cases =
+    [ ("indexed-un-i", [ "COMPUTE N = FUNCTION UN-I-DATA(D(1)).";
+                         "IF N IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]);
+      ("whole-null", [ "IF FUNCTION NULL-LIST(D) REJECT ELSE ACCEPT \
+                        END-IF." ]) ]
+  in
+  let parity_tests =
+    List.map
+      (fun (nm, body) ->
+        ("r4-data-" ^ nm) >:: fun _ ->
+          require_pluc ();
+          let base_exe = require_base () in
+          let new_exe = require_cli () in
+          let source, _ =
+            build ~id:("MX-R4-DATAP-" ^ nm) ~ws:[ "01 N PIC 9." ]
+              ~linkage:linkage_data_static_3 ~body
+          in
+          let new_rc, new_out = cli_compile_o1 new_exe source in
+          assert_equal ~msg:("r4 data-" ^ nm ^ " new compiles") 0 new_rc;
+          let base_rc, base_out = cli_compile_o1 base_exe source in
+          assert_equal ~msg:("r4 data-" ^ nm ^ " base compiles") 0 base_rc;
+          let arg = spending_arg "Constr 0 [List [I 7, I 7, I 7]]" in
+          let new_eval, _ = eval_uplc new_out arg in
+          let base_eval, _ = eval_uplc base_out arg in
+          assert_equal ~msg:("r4 data-" ^ nm ^ " pluc rc") base_eval
+            new_eval)
+      parity_cases
+  in
+  refuse_tests @ parity_tests
+
+(* Static-table whole positions (extras2 batch): DATA builtins over
+   the whole list compile and agree with base. *)
+let test_r4_whole_static_batch =
+  let ws =
+    [ "01 B PIC X(20)."; "01 N PIC 9.";
+      "01 A PIC 9 OCCURS 3 TIMES VALUE 1." ]
+  in
+  let arg = spending_arg "Constr 0 [List [I 7, I 7, I 7]]" in
+  (* accepts?: eq/call-eq ACCEPT on both; serialise/list/constr-data
+     fault identically on both (pre-existing whole-read behavior —
+     the reviewer runs record the same rc on base and head). *)
+  let cases =
+    [ ("serialise", false, [ "MOVE FUNCTION SERIALISE-DATA(D) TO B.";
+                             "IF FUNCTION EQUALS-BYTES(B, X\"83070707\") \
+                              ACCEPT ELSE REJECT END-IF." ]);
+      ("eq", true, [ "IF FUNCTION EQ-DATA(D, D) ACCEPT ELSE REJECT END-IF." ]);
+      ("list-data", false, [ "IF FUNCTION EQ-DATA(FUNCTION \
+                              HEAD-LIST(FUNCTION LIST-DATA(D)), D) ACCEPT \
+                              ELSE REJECT END-IF." ]);
+      ("constr-data", false, [ "IF FUNCTION EQ-DATA(FUNCTION \
+                                TAIL-LIST(D), FUNCTION TAIL-LIST(D)) ACCEPT \
+                                ELSE REJECT END-IF." ]);
+      ("call-eq", true, [ "CALL \"data-equals\" USING D D RETURNING N.";
+                           "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]) ]
+  in
+  List.map
+    (fun (nm, accepts, body) ->
+      ("r4-whole-static-" ^ nm) >:: fun _ ->
+        require_pluc ();
+        let base_exe = require_base () in
+        let new_exe = require_cli () in
+        let source, _ =
+          build ~id:("MX-R4-WHOLES-" ^ nm) ~ws
+            ~linkage:linkage_data_static_3 ~body
+        in
+        let new_rc, new_out = cli_compile_o1 new_exe source in
+        assert_equal ~msg:("r4 wholes-" ^ nm ^ " new compiles") 0 new_rc;
+        let base_rc, base_out = cli_compile_o1 base_exe source in
+        assert_equal ~msg:("r4 wholes-" ^ nm ^ " base compiles") 0 base_rc;
+        let new_eval, _ = eval_uplc new_out arg in
+        let base_eval, _ = eval_uplc base_out arg in
+        assert_equal ~msg:("r4 wholes-" ^ nm ^ " pluc rc") base_eval
+          new_eval;
+        if accepts then
+          assert_equal ~msg:("r4 wholes-" ^ nm ^ " ACCEPTs") 0 new_eval
+        else ())
+    cases
+
+(* Dynamic-table whole positions (values.py batch): the variable-length
+   list flows whole through DATA builtins on both compilers. *)
+let test_r4_whole_dynamic_batch =
+  let arg = spending_arg "Constr 0 [List [I 7, I 7, I 7]]" in
+  (* head-ok faults identically on both (the reviewer runs record the
+     same rc); the rest ACCEPT. *)
+  let cases =
+    [ ("serialise-ok", true, [ "01 B PIC X." ],
+       [ "MOVE FUNCTION SERIALISE-DATA(DY) TO B.";
+         "IF FUNCTION LENGTH-BYTES(B) IS GREATER THAN 0 ACCEPT ELSE \
+          REJECT END-IF." ]);
+      ("list-ok", true, [ "01 V USAGE DATA." ],
+       [ "MOVE FUNCTION LIST-DATA(DY) TO V."; "DISPLAY V."; "ACCEPT." ]);
+      ("constr-ok", true, [ "01 V USAGE DATA." ],
+       [ "MOVE FUNCTION CONSTR-DATA(0, DY) TO V."; "DISPLAY V.";
+         "ACCEPT." ]);
+      ("head-ok", false, [ "01 N PIC 9." ],
+       [ "MOVE FUNCTION HEAD-LIST(DY) TO N.";
+         "IF N IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]) ]
+  in
+  List.map
+    (fun (nm, accepts, ws, body) ->
+      ("r4-whole-dynamic-" ^ nm) >:: fun _ ->
+        require_pluc ();
+        let base_exe = require_base () in
+        let new_exe = require_cli () in
+        let source, _ =
+          build ~id:("MX-R4-WHOLED-" ^ nm) ~ws ~linkage:linkage_dynamic
+            ~body
+        in
+        let new_rc, new_out = cli_compile_o1 new_exe source in
+        assert_equal ~msg:("r4 wholed-" ^ nm ^ " new compiles") 0 new_rc;
+        let base_rc, base_out = cli_compile_o1 base_exe source in
+        assert_equal ~msg:("r4 wholed-" ^ nm ^ " base compiles") 0 base_rc;
+        let new_eval, _ = eval_uplc new_out arg in
+        let base_eval, _ = eval_uplc base_out arg in
+        assert_equal ~msg:("r4 wholed-" ^ nm ^ " pluc rc") base_eval
+          new_eval;
+        if accepts then
+          assert_equal ~msg:("r4 wholed-" ^ nm ^ " ACCEPTs") 0 new_eval
+        else ())
+    cases
+
+(* Static table subordinates in CALL positions (missed.py dynamic-call
+   probes): the target/using reads refuse; base compiles. *)
+let test_r4_dynamic_call_batch =
+  let cases =
+    [ ("using",
+       [ "01 G OCCURS 3 TIMES.";
+         "05 X PIC 9 VALUE 7.";
+         "01 F PIC X(6) VALUE \"sha256\".";
+         "01 B PIC X(32)." ],
+       [ "CALL F USING X RETURNING B."; "ACCEPT." ], "X", "G", 3);
+      ("target",
+       [ "01 G OCCURS 3 TIMES.";
+         "05 F PIC X(6) VALUE \"sha256\".";
+         "01 B PIC X(32)." ],
+       [ "CALL F USING \"AB\" RETURNING B."; "ACCEPT." ], "F", "G", 3) ]
+  in
+  List.map
+    (fun (nm, ws, body, field, occurs, count) ->
+      ("r4-dynamic-call-" ^ nm) >:: fun _ ->
+        let base_exe = require_base () in
+        let source, body_start =
+          build ~id:("MX-R4-DYNCALL-" ^ nm) ~ws
+            ~linkage:linkage_unused ~body
+        in
+        let off, col = find_slot body field in
+        check_cbl62 ~label:("mx-r4-dyncall-" ^ nm) ~field ~occurs ~count
+          ~line:(body_start + off) ~col source;
+        let base_rc, _ = cli_compile_o1 base_exe source in
+        assert_equal ~msg:("r4 dyncall-" ^ nm ^ " base compiles") 0 base_rc)
+    cases
+
 (* SET-numeric-TO-TRUE and MOVE-to-88 compile on both compilers with
    identical evaluation: not CBL-62 positions (pinned parity, the 88
    write check lives in SET ... TO TRUE on actual 88s, covered by the
@@ -3486,7 +4345,27 @@ let fixed_suite =
       "matrix string-delim numeric divergence"
       >:: test_string_delim_numeric_divergence;
       "matrix movecorr no-match" >:: test_movecorr_nomatch;
+      "matrix arm bind binder reads" >:: test_arm_bind_binder_reads;
+      "matrix r4 pattern write" >:: test_r4_pattern_write;
+      "matrix r4 pattern shadow" >:: test_r4_pattern_shadow;
+      "matrix r4 matching bind malformed" >:: test_r4_matching_bind_malformed;
+      "matrix r4 group redefines" >:: test_r4_group_redefines;
+      "matrix r4 redefines loop" >:: test_r4_redefines_loop;
+      "matrix r4 qualified matching table" >:: test_r4_qualified_matching_table;
+      "matrix r4 qualified matching scalar" >:: test_r4_qualified_matching_scalar;
+      "matrix r4 qualified validate time" >:: test_r4_qualified_validate_time_scalar;
+      "matrix r4 qualified validate signature" >:: test_r4_qualified_validate_signature_scalar;
+      "matrix r4 dynamic data un-i" >:: test_r4_dynamic_data_un_i;
+      "matrix r4 dynamic data whole" >:: test_r4_dynamic_data_whole;
+      "matrix r4 dynamic string target" >:: test_r4_dynamic_string_target;
+      "matrix r4 root whole" >:: test_r4_root_whole;
     ]
+  @ test_r4_root_positions
+  @ test_r4_dynamic_ws_scalar
+  @ test_r4_data_batch
+  @ test_r4_whole_static_batch
+  @ test_r4_whole_dynamic_batch
+  @ test_r4_dynamic_call_batch
 
 let test_stats _ =
   let n_a = List.length a_cells in
