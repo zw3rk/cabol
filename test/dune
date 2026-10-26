@@ -513,6 +513,24 @@
  (action
   (run %{test})))
 
+; CBL-62: unsubscripted table-field references refuse with the located
+; [CBL-62] diagnostic at every element position; whole-table positions
+; (SEARCH, LENGTH OF, CONTAINS, DISPLAY, INSPECT target) and subscripted
+; forms compile and evaluate as before. CLI routes share the text and
+; location (CABOL_REVIEW_CLI); evaluated with the real pluc on PATH
+; (fail closed when absent).
+(test
+ (name reg_CBL62_table_field)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL62_table_field)
+ (deps ../src/cabol.exe)
+ (package cabol)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 
 ; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
 ;   area measured at lex_start_p). C-10 revised 2026-10-02: '*' after any

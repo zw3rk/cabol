@@ -1,0 +1,723 @@
+(** reg_CBL62_table_field — CBL-62: unsubscripted table-field references.
+
+    Round-1 review (REVISE) found G1 breaks unsubscripted references to
+    an OCCURS-group subordinate that worked at base
+    ([lode/critical-review/cbl-data-array-remainder/REVIEW.md]).
+    User decision: an unsubscripted reference to a table field is a
+    located COMPILE ERROR (COBOL: an item under OCCURS needs a
+    subscript). A "table field" is a data item described with OCCURS (a
+    flat OCCURS leaf or an OCCURS group) or any item subordinate to one
+    at any depth, in WORKING-STORAGE or LINKAGE. A reference to a table
+    field WITHOUT a subscript at a position where the lowering reads or
+    writes ONE element value is refused, located at the reference:
+
+    [prog.cabol:22:7: error: [CBL-62] X is a table field (G OCCURS 3);
+    write X(n)]
+
+    Whole-table positions stay legal and unchanged: the SEARCH/SEARCH
+    ALL table name, LENGTH OF, CONTAINS/IN, the DISPLAY trace, the
+    INSPECT tallying target, and subscripted element reads. *)
+
+open OUnit2
+open Cabol_parser
+open Cabol_cps
+
+module Backend = Cabol_backend
+module Opt = Cabol_common.Optimization_level
+
+(* ---------- harness (mirrors reg_CBL_data_array_remainder.ml) ---------- *)
+
+let require_pluc () =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+    assert_failure
+      "reg_CBL62_table_field requires pluc on PATH; refusing to silently skip"
+
+let compile_source ~label ~source level =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      let cps, _synthetic_locs =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        {
+          program = cps;
+          source_files =
+            [ { path = label ^ ".cabol"; content = Some source } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None;
+        }
+      in
+      let config =
+        { (Backend.Backend_config.default ()) with optimization = level }
+      in
+      let outcome = Backend.Compile.compile_from_cps config input in
+      match outcome.artifacts with
+      | Some arts -> arts.Backend.Backend_artifacts.uplc_text
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: compile failed: %s" label
+               (String.concat "; "
+                  (List.map Backend.Diagnostic.to_string
+                     outcome.diagnostics))))
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let eval_uplc uplc_text arg =
+  let uplc_path = Filename.temp_file "reg_cbl62_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let output = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output uplc_text);
+      let stdout_path = Filename.temp_file "reg_cbl62_" ".out" in
+      let stderr_path = Filename.temp_file "reg_cbl62_" ".err" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove stdout_path with Sys_error _ -> ());
+          (try Sys.remove stderr_path with Sys_error _ -> ()))
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+                 (Filename.quote uplc_path) (Filename.quote arg)
+                 (Filename.quote stdout_path)
+                 (Filename.quote stderr_path))
+          in
+          let err =
+            try read_file stderr_path with Sys_error _ -> ""
+          in
+          (status, read_file stdout_path ^ "\n[stderr]\n" ^ err)))
+
+let txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+(* Spending context whose datum is [datum_data] (UPLC Data text). *)
+let spending_arg datum_data =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    txinfo datum_data
+
+(* Datum for programs that never read LINKAGE. *)
+let unused_datum_arg = spending_arg "Constr 0 [Constr 0 [I 0]]"
+
+let check_accept ~label ~uplc ~arg =
+  let status, out = eval_uplc uplc arg in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT (status 0), got %d out %s"
+       label status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0)
+
+(* ---------- fixtures: line-list programs with computed body lines ---------- *)
+
+(* Every body line is indented 7 spaces, so a single-line statement on
+   body index [i] is located at [body_start + i]:7. *)
+let build ~id ~ws ~linkage ~body =
+  let header =
+    [ "IDENTIFICATION DIVISION.";
+      "CONTRACT-ID. " ^ id ^ ".";
+      "SCRIPT-PURPOSE. SPENDING.";
+      "ENVIRONMENT DIVISION.";
+      "CONFIGURATION SECTION.";
+      "COMPILER-TARGET. CARDANO-UPLC-V3.";
+      "DATA DIVISION.";
+      "WORKING-STORAGE SECTION." ]
+  in
+  let middle = [ "PROCEDURE DIVISION."; "MAIN-LOGIC." ] in
+  let trailer = [ "END CONTRACT " ^ id ^ "." ] in
+  let lines =
+    header @ ws @ linkage @ middle
+    @ List.map (fun s -> "       " ^ s) body
+    @ trailer
+  in
+  let body_start =
+    List.length header + List.length ws + List.length linkage
+    + List.length middle + 1
+  in
+  (String.concat "\n" lines ^ "\n", body_start)
+
+let linkage_unused =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 WS-LIMIT PIC 9(5)." ]
+
+let linkage_lk_table =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 LK-DATUM.";
+    "15 LK-I PIC 9(4) OCCURS 3 TIMES." ]
+
+let ws_group_x =
+  [ "01 G OCCURS 3 TIMES.";
+    "05 X PIC 9(4) VALUE 7.";
+    "01 N PIC 9(4)." ]
+
+(* ---------- refusal assertion ---------- *)
+
+let refuse_source ~label ~source =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      match
+        (try
+           let _ = Transform.transform_program_with_locations program in
+           None
+         with Transform_error.Error err -> Some err)
+      with
+      | None ->
+          assert_failure
+            (label ^ ": expected CBL-62 refusal, but compiled clean")
+      | Some err -> err)
+
+let check_cbl62 ~label ~field ~occurs ~count ~line source =
+  let expected =
+    Printf.sprintf
+      "error: [CBL-62] %s is a table field (%s OCCURS %d); write %s(n)"
+      field occurs count field
+  in
+  match refuse_source ~label ~source with
+  | Transform_error.Located (Some loc, msg) ->
+      assert_equal ~msg:(label ^ " message") expected msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") 7 loc.col_start
+  | Transform_error.Located (None, msg) ->
+      assert_failure (label ^ ": CBL-62 without location: " ^ msg)
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
+(* ---------- CBL-62 refusals with exact locations ---------- *)
+
+(* Reviewer shape 1: unsubscripted subordinate at a condition. *)
+let test_unindexed_x _ =
+  let source, body_start =
+    build ~id:"CBL62-UNINDEXED" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "IF X IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-unindexed" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* Reviewer shape 2: qualified form X OF G. *)
+let test_qualified_x_of_g _ =
+  let source, body_start =
+    build ~id:"CBL62-QUALIFIED" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "IF X OF G IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-qualified" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* Reviewer shape 3: 88-level defined under the table field. *)
+let test_88_under_x _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "88 READY VALUE 7.";
+      "01 N PIC 9." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-88" ~ws ~linkage:linkage_unused
+      ~body:[ "IF READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-88" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* Reviewer shape 4: MOVE CORRESPONDING moves the leaves X without
+   subscripts; the diagnostic names the first table-field leaf. *)
+let test_move_corresponding _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 H.";
+      "05 X PIC 9 VALUE 8." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-MOVECORR" ~ws ~linkage:linkage_unused
+      ~body:[ "MOVE CORRESPONDING G TO H." ]
+  in
+  check_cbl62 ~label:"cbl62-movecorr" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* Controller control: flat OCCURS leaf. *)
+let test_flat_leaf _ =
+  let source, body_start =
+    build ~id:"CBL62-FLAT" ~linkage:linkage_unused
+      ~ws:[ "01 A PIC 9(4) OCCURS 3 TIMES VALUE 7." ]
+      ~body:[ "IF A IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-flat" ~field:"A" ~occurs:"A" ~count:3
+    ~line:body_start source
+
+(* PIC X subordinate: the fault used to be "Expected bytestring". *)
+let test_picx_subordinate _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC X(2) VALUE \"AB\"." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-PICX" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "IF FUNCTION EQUALS-BYTES(X, \"AB\") ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-picx" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* Nested tables name the nearest OCCURS item. *)
+let test_nested_nearest _ =
+  let ws =
+    [ "01 G OCCURS 2 TIMES.";
+      "05 H OCCURS 3 TIMES.";
+      "10 Y PIC 9 VALUE 7." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-NESTED" ~ws ~linkage:linkage_unused
+      ~body:[ "IF Y IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-nested" ~field:"Y" ~occurs:"H" ~count:3
+    ~line:body_start source
+
+(* LINKAGE table field, unsubscripted. *)
+let test_linkage_unindexed _ =
+  let source, body_start =
+    build ~id:"CBL62-LINKAGE" ~linkage:linkage_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "IF LK-I IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-linkage" ~field:"LK-I" ~occurs:"LK-I"
+    ~count:3 ~line:body_start source
+
+(* MOVE source and destination. *)
+let test_move_source _ =
+  let source, body_start =
+    build ~id:"CBL62-MOVESRC" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "MOVE X TO N." ]
+  in
+  check_cbl62 ~label:"cbl62-movesrc" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+let test_move_dest _ =
+  let source, body_start =
+    build ~id:"CBL62-MOVEDEST" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "MOVE 9 TO X." ]
+  in
+  check_cbl62 ~label:"cbl62-movedest" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* Group MOVE over an OCCURS group names the group itself. *)
+let test_group_move_occurs _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 H.";
+      "05 Y PIC 9 VALUE 8." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-GROUPMOVE" ~ws ~linkage:linkage_unused
+      ~body:[ "MOVE G TO H." ]
+  in
+  check_cbl62 ~label:"cbl62-groupmove" ~field:"G" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* Arithmetic destinations. *)
+let test_add_dest _ =
+  let source, body_start =
+    build ~id:"CBL62-ADD" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "ADD 1 TO X." ]
+  in
+  check_cbl62 ~label:"cbl62-add" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+let test_compute_dest _ =
+  let source, body_start =
+    build ~id:"CBL62-COMPUTE" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "COMPUTE X = 1." ]
+  in
+  check_cbl62 ~label:"cbl62-compute" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* CALL ... RETURNING into a table field. *)
+let test_call_returning _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 WS-B PIC X(8) VALUE \"abcdefgh\"." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-CALLRET" ~ws ~linkage:linkage_unused
+      ~body:[ "CALL \"sha256\" USING WS-B RETURNING X." ]
+  in
+  check_cbl62 ~label:"cbl62-callret" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* STRING / UNSTRING targets hold one value. *)
+let test_string_target _ =
+  let ws = [ "01 G OCCURS 3 TIMES."; "05 X PIC X(4)." ] in
+  let source, body_start =
+    build ~id:"CBL62-STRING" ~ws ~linkage:linkage_unused
+      ~body:[ "STRING \"AB\" DELIMITED BY SIZE INTO X END-STRING." ]
+  in
+  check_cbl62 ~label:"cbl62-string" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+let test_unstring_target _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC X(4).";
+      "01 WS-S PIC X(5) VALUE \"AB,CD\"." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-UNSTRING" ~ws ~linkage:linkage_unused
+      ~body:[ "UNSTRING WS-S DELIMITED BY \",\" INTO X END-UNSTRING." ]
+  in
+  check_cbl62 ~label:"cbl62-unstring" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* INSPECT needle and tallying counter are element positions; the
+   target itself takes the whole table and stays legal (covered by the
+   positive tests below). *)
+let test_inspect_needle _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 WS-S PIC X(4) VALUE \"ABAB\".";
+      "01 WS-C PIC 9 VALUE 0." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-INSPECT" ~ws ~linkage:linkage_unused
+      ~body:[ "INSPECT WS-S TALLYING WS-C FOR ALL X." ]
+  in
+  check_cbl62 ~label:"cbl62-inspect" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+let test_inspect_tallying _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 0.";
+      "01 WS-S PIC X(4) VALUE \"ABAB\".";
+      "01 WS-N PIC X(1) VALUE \"A\"." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-TALLY" ~ws ~linkage:linkage_unused
+      ~body:[ "INSPECT WS-S TALLYING X FOR ALL WS-N." ]
+  in
+  check_cbl62 ~label:"cbl62-tally" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* EVALUATE subject is UnConstrData'd: one value. *)
+let test_evaluate_subject _ =
+  let source, body_start =
+    build ~id:"CBL62-EVALSUBJ" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "EVALUATE X WHEN 7 ACCEPT WHEN OTHER REJECT END-EVALUATE." ]
+  in
+  check_cbl62 ~label:"cbl62-evalsubj" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* PERFORM UNTIL conditions are located at the PERFORM statement. *)
+let test_until_condition _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 I PIC 9 VALUE 4." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-UNTIL" ~ws ~linkage:linkage_unused
+      ~body:[ "PERFORM UNTIL X IS EQUAL TO 7 ADD 1 TO I END-PERFORM." ]
+  in
+  check_cbl62 ~label:"cbl62-until" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start source
+
+(* ---------- whole-table and subscripted positions still work ---------- *)
+
+(* SEARCH over the table name never resolves an element. *)
+let test_search_table _ =
+  require_pluc ();
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 N PIC 9 VALUE 0." ]
+  in
+  let source, _ =
+    build ~id:"CBL62-SEARCH" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "SEARCH G WHEN X(G_IDX) = 7 MOVE 1 TO N END-SEARCH.";
+          "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-search" ~source Opt.O1 in
+  check_accept ~label:"cbl62-search" ~uplc ~arg:unused_datum_arg
+
+(* LENGTH OF opens the whole list. *)
+let test_length_of _ =
+  require_pluc ();
+  let ws =
+    [ "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+      "01 N PIC 9 VALUE 0." ]
+  in
+  let source, _ =
+    build ~id:"CBL62-LENGTH" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "COMPUTE N = LENGTH OF A.";
+          "IF N IS EQUAL TO 3 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-length" ~source Opt.O1 in
+  check_accept ~label:"cbl62-length" ~uplc ~arg:unused_datum_arg
+
+(* CONTAINS scans the whole list. *)
+let test_contains _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-CONTAINS" ~linkage:linkage_unused
+      ~ws:[ "01 A PIC 9 OCCURS 3 TIMES VALUE 7." ]
+      ~body:[ "IF A CONTAINS 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-contains" ~source Opt.O1 in
+  check_accept ~label:"cbl62-contains" ~uplc ~arg:unused_datum_arg
+
+(* DISPLAY traces the whole list value. *)
+let test_display_table _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-DISPLAY" ~linkage:linkage_unused
+      ~ws:[ "01 A PIC 9 OCCURS 3 TIMES VALUE 7." ]
+      ~body:[ "DISPLAY A."; "ACCEPT." ]
+  in
+  let uplc = compile_source ~label:"cbl62-display" ~source Opt.O1 in
+  check_accept ~label:"cbl62-display" ~uplc ~arg:unused_datum_arg
+
+(* INSPECT TALLYING counts over the whole table (NUMS = 7,11,7,5,7). *)
+let test_inspect_table_target _ =
+  require_pluc ();
+  let ws =
+    [ "01 NUMS PIC 9(5) OCCURS 5 TIMES VALUE ZERO.";
+      "01 WS-COUNT PIC 9(5) VALUE ZERO.";
+      "01 WS-NEEDLE PIC 9(5) VALUE 7." ]
+  in
+  let source, _ =
+    build ~id:"CBL62-INSPTGT" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "MOVE 7 TO NUMS(1).";
+          "MOVE 11 TO NUMS(2).";
+          "MOVE 7 TO NUMS(3).";
+          "MOVE 5 TO NUMS(4).";
+          "MOVE 7 TO NUMS(5).";
+          "INSPECT NUMS TALLYING WS-COUNT FOR ALL WS-NEEDLE.";
+          "IF WS-COUNT IS NOT EQUAL TO 3 REJECT ELSE ACCEPT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-insptgt" ~source Opt.O1 in
+  check_accept ~label:"cbl62-insptgt" ~uplc ~arg:unused_datum_arg
+
+(* Subscripted element reads and writes still evaluate. *)
+let test_indexed_read_write _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-INDEXED" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:
+        [ "MOVE X(2) TO N.";
+          "IF N IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-indexed" ~source Opt.O1 in
+  check_accept ~label:"cbl62-indexed" ~uplc ~arg:unused_datum_arg
+
+(* PERFORM VARYING with subscripted access is unaffected. *)
+let test_perform_varying_indexed _ =
+  require_pluc ();
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 N PIC 9 VALUE 0.";
+      "01 I PIC 9 VALUE 0." ]
+  in
+  let source, _ =
+    build ~id:"CBL62-VARYING" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I IS GREATER THAN 3";
+          "    MOVE X(I) TO N";
+          "END-PERFORM.";
+          "IF N IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-varying" ~source Opt.O1 in
+  check_accept ~label:"cbl62-varying" ~uplc ~arg:unused_datum_arg
+
+(* ---------- CLI routes: same text and location ---------- *)
+
+let require_cli () =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      assert_failure
+        "reg_CBL62_table_field CLI tests require CABOL_REVIEW_CLI; \
+         refusing to silently skip"
+
+let write_temp_cabol ~label source =
+  let path = Filename.temp_file label ".cabol" in
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc source);
+  path
+
+let run_cli exe args =
+  let out_path = Filename.temp_file "reg_cbl62_cli_" ".out" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
+    (fun () ->
+      let cmd =
+        String.concat " "
+          (Filename.quote exe :: List.map Filename.quote args
+         @ [ ">"; Filename.quote out_path; "2>&1" ])
+      in
+      let status = Sys.command cmd in
+      (status, read_file out_path))
+
+let cli_fixture_source () =
+  let source, body_start =
+    build ~id:"CBL62-CLI" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "IF X IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  (source, body_start)
+
+let test_cli_routes _ =
+  let exe = require_cli () in
+  let source, line = cli_fixture_source () in
+  let path = write_temp_cabol ~label:"cbl62_cli" source in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let base = Filename.basename path in
+      let expected =
+        Printf.sprintf
+          "%s:%d:7: error: [CBL-62] X is a table field (G OCCURS 3); \
+           write X(n)"
+          base line
+      in
+      let check ~route status out =
+        assert_bool
+          (Printf.sprintf "cbl62 cli %s: expected nonzero exit, got %d" route
+             status)
+          (status <> 0);
+        assert_bool
+          (Printf.sprintf "cbl62 cli %s: expected %S in %S" route expected
+             out)
+          (let n = String.length expected
+           and h = String.length out in
+           let rec go i =
+             if i + n > h then false
+             else if String.sub out i n = expected then true
+             else go (i + 1)
+           in
+           go 0)
+      in
+      let uplc_path = Filename.temp_file "cbl62_cli_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let status, out =
+            run_cli exe [ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
+          in
+          check ~route:"compile" status out;
+          let status, out = run_cli exe [ "cps"; path ] in
+          check ~route:"cps" status out;
+          let status, out = run_cli exe [ "run"; path ] in
+          check ~route:"run" status out;
+          let status, out = run_cli exe [ "blueprint"; path ] in
+          check ~route:"blueprint" status out);
+      (* Batch names the file twice (its own prefix plus the
+         diagnostic), but the located core is identical. *)
+      let dir = Filename.temp_file "cbl62_batch_" "" in
+      Sys.remove dir;
+      Unix.mkdir dir 0o700;
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove (Filename.concat dir base) with Sys_error _ -> ());
+          (try Unix.rmdir dir with Unix.Unix_error _ -> ()))
+        (fun () ->
+          let dest = Filename.concat dir base in
+          let oc = open_out_bin dest in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc source);
+          let outdir = Filename.concat dir "out" in
+          Unix.mkdir outdir 0o700;
+          let status, out =
+            run_cli exe
+              [ "batch"; Filename.concat dir "*.cabol"; "--output-dir";
+                outdir ]
+          in
+          assert_bool "cbl62 cli batch: expected nonzero exit" (status <> 0);
+          assert_bool
+            (Printf.sprintf "cbl62 cli batch: expected %S in %S" expected out)
+            (let n = String.length expected
+             and h = String.length out in
+             let rec go i =
+               if i + n > h then false
+               else if String.sub out i n = expected then true
+               else go (i + 1)
+             in
+             go 0)))
+
+let suite =
+  "reg_CBL62_table_field"
+  >::: [ "unindexed X is CBL-62" >:: test_unindexed_x;
+         "X OF G is CBL-62" >:: test_qualified_x_of_g;
+         "88 under X is CBL-62" >:: test_88_under_x;
+         "MOVE CORRESPONDING is CBL-62" >:: test_move_corresponding;
+         "flat OCCURS leaf is CBL-62" >:: test_flat_leaf;
+         "PIC X subordinate is CBL-62" >:: test_picx_subordinate;
+         "nested tables name nearest OCCURS" >:: test_nested_nearest;
+         "LINKAGE table field is CBL-62" >:: test_linkage_unindexed;
+         "MOVE source is CBL-62" >:: test_move_source;
+         "MOVE destination is CBL-62" >:: test_move_dest;
+         "group MOVE over OCCURS is CBL-62" >:: test_group_move_occurs;
+         "ADD destination is CBL-62" >:: test_add_dest;
+         "COMPUTE destination is CBL-62" >:: test_compute_dest;
+         "CALL RETURNING is CBL-62" >:: test_call_returning;
+         "STRING target is CBL-62" >:: test_string_target;
+         "UNSTRING target is CBL-62" >:: test_unstring_target;
+         "INSPECT needle is CBL-62" >:: test_inspect_needle;
+         "INSPECT tallying is CBL-62" >:: test_inspect_tallying;
+         "EVALUATE subject is CBL-62" >:: test_evaluate_subject;
+         "UNTIL condition is CBL-62 at PERFORM" >:: test_until_condition;
+         "SEARCH table name still works" >:: test_search_table;
+         "LENGTH OF still works" >:: test_length_of;
+         "CONTAINS still works" >:: test_contains;
+         "DISPLAY table still works" >:: test_display_table;
+         "INSPECT table target still works" >:: test_inspect_table_target;
+         "subscripted read/write still works" >:: test_indexed_read_write;
+         "PERFORM VARYING indexed still works"
+         >:: test_perform_varying_indexed;
+         "CLI routes share text and location" >:: test_cli_routes;
+       ]
+
+let () = run_test_tt_main suite
