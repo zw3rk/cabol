@@ -45,8 +45,9 @@
       transform_operand) and ContinuingValue amount (operand).
     - goback_statement (3090): RETURNING operand.
     - display_statement (3104): operand.
-    - string_statement (3108): sources + delimiter (string_source,
-      3128, operands), target + pointer (bare IDENTIFIER writes).
+    - string_statement (3108): sources + DELIMITED BY (string_source,
+      3128, operands — lowered by the lane-31 COBOL grouping), target
+      + pointer (bare IDENTIFIER writes).
     - unstring_statement (3136): source + delimiters (operands),
       targets + pointer + tallying (bare IDENTIFIER writes).
     - set_statement (3170): index / 88 target (bare IDENTIFIER write),
@@ -89,10 +90,16 @@
       on either compiler (syntax error at the operand in both), so it
       has no template; ContinuingCount (blaster_int_expr through
       transform_operand) is covered.
-    - STRING DELIMITED BY operands are parsed but never lowered (the
-      concat drops every delimiter on both compilers), so there is no
-      delimiter read position; UNSTRING delimiters are lowered and
-      covered.
+    - STRING DELIMITED BY operands are lowered by the lane-31
+      grouping (a sourceless source takes the next delimiter, a
+      trailing group with none is SIZE), so string-delim is a genuine
+      read position through transform_operand. A numeric delimiter
+      faults at run time on the new lowering (base ignored every
+      delimiter), so those cells pin compiles + REJECTs through
+      string_value_rejects with the base-ACCEPTs contrast pinned in
+      fixed_suite; the qual shape is excluded (base/new pluc parity
+      cannot hold where base ignores the delimiter). UNSTRING
+      delimiters are lowered and covered.
     - The flat leaf is named AA so the slot finder never matches
       inside a keyword (single-letter A prefixes ADD and sits inside
       ACCEPT/THAN).
@@ -104,7 +111,10 @@
 
     For each slot and each table shape the matrix generates:
     (a) unsubscripted -> exactly one refusal (CBL-62; CBL-57 for a
-        LINKAGE write; CBL-61 for a clash) at the slot's line:col;
+        LINKAGE write; CBL-61 for a clash; CBL-63/64/65 for the
+        scalar-REDEFINES STRING/UNSTRING write slots, where CBL-62
+        does not fire and the lane-31 shape rules judge the alias)
+        at the slot's line:col;
     (b) subscripted -> compiles and evaluates ACCEPT for element
         positions (bare-identifier positions admit no subscript: both
         compilers refuse; the qual shape has no uniform subscript
@@ -339,6 +349,20 @@ let check_cbl57 ~label ~field ~line ~col source =
       assert_failure
         (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
 
+(* Lane-31 shape rules (CBL-63/64/65) ride the StringRule constructor
+   with the written operand's location and the rule code. *)
+let check_cbl_shape ~label ~code ~message ~line ~col source =
+  match refuse_source ~label ~source with
+  | Transform_error.StringRule (loc, code', msg) ->
+      assert_equal ~msg:(label ^ " code") code code';
+      assert_equal ~msg:(label ^ " message") message msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") col loc.col_start
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
 (* ---------- CLI helpers (new exe + read-only base exe) ---------- *)
 
 let write_temp_cabol ~label source =
@@ -380,7 +404,11 @@ let cli_compile_o1 exe source =
 
 (* ---------- shapes ---------- *)
 
-type expectation = R62 of string * string * int | R57 | Compiles
+type expectation =
+  | R62 of string * string * int
+  | R57
+  | RShape of string * string (* lane-31 rule code + full message *)
+  | Compiles
 
 type shape = {
   sname : string;
@@ -1296,6 +1324,32 @@ let r_templates2 =
       sub_kind = SubOperand;
     };
     {
+      tid = "string-delim";
+      stmt = "STRING";
+      prod = "string_source delimiter";
+      kind = R;
+      comps = comp_wst;
+      (* No qual shape: the qualifier's value feeds lane-31 byte
+         semantics, which base ignores, so base/new pluc parity cannot
+         hold there. Every table shape's delimiter is numeric and
+         faults at run time on the new lowering, so those cells pin
+         compiles + REJECTs through string_value_rejects (accept=false
+         keeps the ACCEPT asserts off); the base-ACCEPTs contrast is
+         pinned in fixed_suite. Bytes delimiters in
+         reg_CBL63_string_unstring. *)
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "STRING \"A\" DELIMITED BY %s INTO WS-T END-STRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
       tid = "call-using";
       stmt = "CALL-USING";
       prod = "call_using_clause";
@@ -1645,6 +1699,25 @@ let w_templates =
       sub_kind = SubNone;
     };
     {
+      tid = "unstring-pointer";
+      stmt = "UNSTRING";
+      prod = "unstring_option pointer";
+      kind = W;
+      comps = comp_wss @ comp_wst;
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "UNSTRING WS-S DELIMITED BY \",\" INTO WS-T \
+                            WITH POINTER %s END-UNSTRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
       tid = "call-returning";
       stmt = "CALL";
       prod = "call_returning_clause";
@@ -1751,8 +1824,79 @@ let ws_of t sh = sh.ws @ t.comps @ valu_comps t.tid sh.slot_value
 let slot_of t sh =
   match t.kind with R -> sh.read | W -> sh.write
 
+(* STRING/UNSTRING write slots on the redefines shape resolve the
+   scalar REDEFINES alias (REDEFINES precedence): CBL-57 and CBL-62 do
+   not fire, so the lane-31 shape rules judge the alias. Every other W
+   template keeps the shape's own exp_write (unaffected positions). *)
+let string_write_redefines tid =
+  match tid with
+  | "string-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             "STRING INTO target X must be an elementary alphanumeric \
+              (PIC X) item: it is a REDEFINES alias." ))
+  | "string-pointer" ->
+      Some
+        (RShape
+           ( "CBL-64",
+             "STRING pointer X must be an integer item large enough to \
+              hold 33 (target size 32 + 1): it is a REDEFINES alias." ))
+  | "unstring-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             "UNSTRING receiver X must be an elementary alphanumeric \
+              (PIC X) item: it is a REDEFINES alias." ))
+  | "unstring-pointer" ->
+      Some
+        (RShape
+           ( "CBL-64",
+             "UNSTRING pointer X must be an integer item large enough \
+              to hold 7 (source size 6 + 1): it is a REDEFINES alias." ))
+  | "unstring-tally" ->
+      Some
+        (RShape
+           ( "CBL-65",
+             "UNSTRING TALLYING IN counter X must be an integer item: \
+              it is a REDEFINES alias." ))
+  | _ -> None
+
 let exp_of t sh =
-  match t.kind with R -> sh.exp_read | W -> sh.exp_write
+  match t.kind with
+  | R -> sh.exp_read
+  | W -> (
+      match sh.sname with
+      | "redefines" -> (
+          match string_write_redefines t.tid with
+          | Some exp -> exp
+          | None -> sh.exp_write)
+      | _ -> sh.exp_write)
+
+(* Lane-31 lowering reads STRING/UNSTRING sources and delimiters as
+   byte strings (length/slice primops on the bound operand). A numeric
+   scalar read, or an OCCURS-element read (elements stay non-bytes in
+   the list), faults at run time where base bound it raw and ACCEPTED.
+   These cells pin compiles + REJECTs (the D1-D3 bytes-only semantics;
+   scalar bytes and literals are covered by
+   reg_CBL63_string_unstring). Applies to (a) scalar reads and (b)
+   element reads; unsubscripted tables refuse at compile time instead,
+   LINKAGE shapes stay compile-only, and the qual shape keeps
+   base/new parity. *)
+let string_value_rejects tid sname =
+  match tid with
+  | "string-src" | "unstring-src" | "unstring-delim" -> (
+      match sname with
+      | "flat" | "group" | "ambiguous" | "redefines" -> true
+      | _ -> false)
+  | _ -> false
+
+let check_rejects ~label ~uplc ~arg =
+  let status, _ = eval_uplc uplc arg in
+  assert_bool
+    (Printf.sprintf "%s: expected runtime REJECT (nonzero), got ACCEPT"
+       label)
+    (status <> 0)
 
 (* Manual substring search (no Str dependency). *)
 let find_sub hay needle =
@@ -1865,11 +2009,18 @@ let test_a t sh _ =
   | R57 ->
       let off, col = find_slot body slot in
       check_cbl57 ~label ~field:slot ~line:(body_start + off) ~col source
+  | RShape (code, message) ->
+      let off, col = find_slot body slot in
+      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+        ~col source
   | Compiles -> (
       match try_compile_uplc ~label ~source with
       | Error msg -> assert_failure (label ^ ": expected compile, got " ^ msg)
       | Ok uplc ->
-          if t.accept then check_accept ~label ~uplc ~arg:unused_datum_arg
+          if string_value_rejects t.tid sh.sname then
+            check_rejects ~label ~uplc ~arg:unused_datum_arg
+          else if t.accept then
+            check_accept ~label ~uplc ~arg:unused_datum_arg
           else ())
 
 (* (b) cell: subscripted compiles (+ ACCEPT for element positions).
@@ -1941,9 +2092,12 @@ let test_b t sh _ =
       | Ok uplc ->
           (* The redefines subscript reads through the scalar alias
              (pre-existing quirk, base-identical, pinned separately):
-             compile-only here. LINKAGE shapes have no loadable datum:
-             compile-only. *)
-          if t.accept && sh.eval_ok && sh.sname <> "redefines" then
+             compile-only here, except STRING/UNSTRING byte positions
+             (string_value_rejects), which fault on the scalar. LINKAGE
+             shapes have no loadable datum: compile-only. *)
+          if string_value_rejects t.tid sh.sname then
+            check_rejects ~label ~uplc ~arg:unused_datum_arg
+          else if t.accept && sh.eval_ok && sh.sname <> "redefines" then
             check_accept ~label ~uplc ~arg:unused_datum_arg
           else ())
 
@@ -1970,21 +2124,15 @@ let test_form_compare t _ =
     build ~id:("MXA-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
       ~body:a_body
   in
-  (* Base refuses numeric tables at these write positions with its
-     own type codes (CBL-63/CBL-64 family: not alphanumeric, not a
-     plain integer item); new CBL-62 fires first. Both refuse. *)
-  let base_refuses_a =
-    [
-      "string-target";
-      "string-pointer";
-      "unstring-target";
-      "unstring-tally";
-    ]
-  in
+  (* Base (cb47f3f91) compiles every unsubscripted cell, including
+     numeric-table write positions: the old lowering binds the table
+     name raw (delimiters ignored, pointer ignored) instead of
+     refusing. New refuses tables first (CBL-62, one diagnostic). The
+     lane-31 staging line refuses the four shape-rule write slots with
+     CBL-63/CBL-64 instead; that contrast is covered by the survey vs
+     the staging head, not by this base pin. *)
   let base_a_rc, _ = cli_compile_o1 base_exe a_source in
-  if List.mem t.tid base_refuses_a then
-    assert_bool (label ^ " base refuses unsubscripted") (base_a_rc <> 0)
-  else assert_equal ~msg:(label ^ " base accepts unsubscripted") 0 base_a_rc;
+  assert_equal ~msg:(label ^ " base accepts unsubscripted") 0 base_a_rc;
   (match t.sub_kind with
   | SubNA -> ()
   | SubNone -> (
@@ -2010,7 +2158,9 @@ let test_form_compare t _ =
       if base_rc = 0 then (
         let base_eval, _ = eval_uplc base_out unused_datum_arg in
         Printf.printf "%s base (b) pluc rc=%d\n" label base_eval;
-        if t.accept then (
+        if string_value_rejects t.tid sh.sname then
+          check_rejects ~label ~uplc:new_out ~arg:unused_datum_arg
+        else if t.accept then (
           let new_eval, _ = eval_uplc new_out unused_datum_arg in
           assert_equal ~msg:(label ^ " ACCEPT") 0 new_eval)
         else ())
@@ -3093,6 +3243,126 @@ let test_order61 tid stmt _ =
            tid
            (Transform_error.to_string err))
 
+(* Rule order CBL-57 > CBL-62 > CBL-63/64/65 on STRING/UNSTRING
+   write slots. INTO/POINTER/receivers/tally are bare IDENTIFIERs (no
+   subscript spelling exists — the (b) matrix cells pin base parse
+   parity), so an unsubscripted table INTO reports exactly one CBL-62,
+   never CBL-63. *)
+let test_order62_string_target _ =
+  let stmt =
+    "STRING \"A\" DELIMITED BY SIZE INTO X END-STRING."
+  in
+  let source, body_start =
+    build ~id:"MX-ORDER62-STRING"
+      ~ws:
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9(4) VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 OUT PIC X(6).";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ stmt; "ACCEPT." ]
+  in
+  let off, col = find_slot [ stmt ] "X" in
+  check_cbl62 ~label:"mx-order62-string" ~field:"X" ~occurs:"G" ~count:3
+    ~line:(body_start + off) ~col source
+
+(* A LINKAGE table in WITH POINTER reports exactly one CBL-57: the
+   pointer is a write (lane 31 threads it through the lowering), so
+   CBL-57 fires before CBL-62 even though the operand is also an
+   unsubscripted table field. *)
+let test_order62_string_pointer_linkage _ =
+  let stmt =
+    "STRING \"A\" DELIMITED BY SIZE INTO OUT WITH POINTER LK-I END-STRING."
+  in
+  let source, body_start =
+    build ~id:"MX-ORDER62-SPTR"
+      ~ws:[ "01 N PIC 9."; "01 OUT PIC X(6)." ]
+      ~linkage:linkage_lk_table
+      ~body:[ stmt; "ACCEPT." ]
+  in
+  let off, col = find_slot [ stmt ] "LK-I" in
+  check_cbl57 ~label:"mx-order62-sptr" ~field:"LK-I"
+    ~line:(body_start + off) ~col source
+
+(* Subscripted elements keep lane-31 behavior: no rule is widened to
+   table elements. An element source compiles (CBL-62 does not fire
+   for elements; CBL-63 never applied to reads) but the lane-31 byte
+   lowering faults on the non-bytes list element, where base bound it
+   raw and ACCEPTED; a group-subordinate PIC X INTO target still
+   passes CBL-63 and ACCEPTs. INTO admits no subscript spelling in the
+   grammar. *)
+let test_element_string_source _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-ELEM-SRC"
+      ~ws:
+        [
+          "01 T PIC X(4) OCCURS 3 TIMES VALUE \"abcd\".";
+          "01 OUT PIC X(6).";
+        ]
+      ~linkage:linkage_unused
+      ~body:
+        [
+          "STRING T(2) DELIMITED BY SIZE INTO OUT END-STRING.";
+          "IF OUT IS EQUAL TO \"abcd\" ACCEPT ELSE REJECT END-IF.";
+        ]
+  in
+  let rc, uplc = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"elem-src new compiles" 0 rc;
+  check_rejects ~label:"mx-elem-src" ~uplc ~arg:unused_datum_arg
+
+let test_element_string_target _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-ELEM-TGT"
+      ~ws:[ "01 GRP."; "05 E PIC X(4)."; "01 N PIC 9 VALUE 0." ]
+      ~linkage:linkage_unused
+      ~body:
+        [
+          "STRING \"AB\" DELIMITED BY SIZE INTO E END-STRING.";
+          "IF E IS EQUAL TO \"AB\" ACCEPT ELSE REJECT END-IF.";
+        ]
+  in
+  let rc, uplc = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"elem-tgt new compiles" 0 rc;
+  check_accept ~label:"mx-elem-tgt" ~uplc ~arg:unused_datum_arg
+
+(* Numeric delimiters: base ignores every STRING delimiter (ACCEPTs);
+   the lane-31 lowering faults at run time (REJECTs). Both compile —
+   the intentional D1-D3 semantic change; string-delim (b) cells stay
+   compile-only for this reason. *)
+let test_string_delim_numeric_divergence _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-DELIMDIV"
+      ~ws:
+        [
+          "01 AA PIC 9(4) OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 WS-T PIC X(6).";
+        ]
+      ~linkage:linkage_unused
+      ~body:
+        [
+          "STRING \"A\" DELIMITED BY AA(2) INTO WS-T END-STRING.";
+          "ACCEPT.";
+        ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"delimdiv base compiles" 0 base_rc;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"delimdiv new compiles" 0 new_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"delimdiv base ACCEPTs" 0 base_eval;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_bool "delimdiv new REJECTs numeric delimiter" (new_eval <> 0)
+
 (* Reviewer corresponding-no-match: the source group slot refuses even
    when the destination record cannot match. *)
 let test_movecorr_nomatch _ =
@@ -3208,6 +3478,13 @@ let fixed_suite =
       "matrix order61 move" >:: test_order61 "move" "MOVE 7 TO LK-I.";
       "matrix order61 inspect"
       >:: test_order61 "inspect" "INSPECT A TALLYING LK-I FOR ALL NEEDLE.";
+      "matrix order62 string-target" >:: test_order62_string_target;
+      "matrix order62 string-pointer-linkage"
+      >:: test_order62_string_pointer_linkage;
+      "matrix element string-source" >:: test_element_string_source;
+      "matrix element string-target" >:: test_element_string_target;
+      "matrix string-delim numeric divergence"
+      >:: test_string_delim_numeric_divergence;
       "matrix movecorr no-match" >:: test_movecorr_nomatch;
     ]
 
