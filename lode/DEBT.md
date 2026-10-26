@@ -2342,3 +2342,41 @@ saturated `ifThenElse` whose two branches are Delays of total terms
 is total; a self-recursive call whose arguments are total and whose
 body is total under that assumption is total — and re-measure flat
 bytes plus test-16 CPU/mem against 468 and 9293143/44675.
+
+## O3 factor code-sharing lane (2026-10-26/27, branch family/cabol-fieldwalk-share-20261027)
+
+### LANE35R2-H5-RETRACTED: the two-step walk share raised fees (closed)
+
+Round-1 H5 (share the two-step TxInfo walk) measured fee
++8.5..+14.3% on the judge corpus and is RETRACTED. Round 2
+implements H2 (kind-test sharing generalized to alpha-equivalence
+with free-variable parameterization) instead.
+
+### LANE35R2-H2-RESULT: factor_repeated_subtrees with alpha-equivalence (shipped)
+
+`factor_repeated_subtrees` (`src/uplc/optimize.ml`) groups
+candidates by alpha-equivalence with free-variable parameterization
+(one helper per shape, free variables passed as arguments,
+continuation explicit where the shape needs one). Judge vs
+baseline-r11: decision KEEP; CABOL fee -4.27%, adabasic -0.32%,
+karda -0.47%, cardalog/pascard 0; no per-program FEE rise in the
+corpus (16 fees fell, 68 unchanged). CPU/memory may rise where the
+fee falls (flagged trade-offs): e.g. the ep unchecked
+branch-accept probe cpu 3861042 -> 4005042 (+3.7%), mem
+15980 -> 16880 (+5.6%), witness bytes 309 -> 304, fee -1.07%.
+Gate: `CABOL_DEBUG_UPLC_DISABLE=factorfree` restores the exact old
+key (fallback output is byte-identical to base on all re-pinned
+suites). Keep-spans holds: all 15 checked programs (5 locked
+fixtures + 10 CABOL corpus) lose no source line from their O3 V3
+maps, factor on vs off.
+
+### DEBT-UPLC-FACTOR-DECODE-ONCE: factored helpers re-walk per call site (open)
+
+The factored helper on the ep branch-accept probe is self-recursive
+through a self-passing first argument and re-walks the TxInfo tail
+per call site (cpu +144k on that probe even as the fee falls via
+-5 witness bytes). A decode-once follow-up — one shared decode of
+the walked structure reused across the helper's call sites instead
+of one walk per site — could keep the byte win while removing the
+cpu/mem rise. Count to beat on the probe: cpu 4005042 / mem 16880
+back toward 3861042 / 15980 with witness bytes at most 304.
