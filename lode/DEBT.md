@@ -1969,6 +1969,18 @@ evaluator reports `Failure("chooseUnit: non-unit arg")` and pluc
 reports `Type mismatch: Expected unit constant`; full-O3 output on
 both sides is `(con integer 0)` (rc=0). Same invariant, same
 consequence; no fix here.
+CPS side (shrinkdiff-r3 lane, fixed pluc 0.2.0): `cps_may_fail`
+(`src/cps/optimize.ml`) likewise models only out-of-domain failures —
+a `TIf` whose condition is total but not a Bool at runtime still fails
+(`src/backend/eval_reference.ml:535-539`
+`Failure("ifThenElse: non-bool condition")`; pluc `Type mismatch`),
+and the analysis answers `false` for it. Example from this lane's M3
+power run (rule-2B totality guard off): the computed-head witness
+applied to `Unit` reports
+`Failure("ifThenElse: non-bool condition")` on both sides (the
+condition is the `Unit` program parameter, total but not a Bool).
+The compiler front-ends emit Bool conditions, so this stays under the
+same well-typed assumption; no fix here.
 
 ### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (open)
 
