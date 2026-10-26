@@ -2082,3 +2082,48 @@ need a second O3 run wherever the single-shot passes build them
 — none remain on the current corpus, but the pipeline still makes
 no idempotence promise beyond the regression inputs
 (`test/backend/reg_beta2_post_single_shot.ml`).
+Round 3 (2026-10-26, reviewer): `fc01-cabol-ref` still changes on a
+second O3 run via the public backend AST — `PUBLIC_O3
+ast_equal=false text_equal=false bytes=5799->5658`, fixed-pluc flat
+`416 -> 407` bytes. Beta2 closed the 739 var-arg leftovers; what
+stays is non-var-arg residuals. Cost-loop hypothesis: a second O3
+pass saves ~2% bytes on this program.
+
+### DEBT-UPLC-TOTALITY-HEAD-AWARE: is_total was head-blind for Apply/Force (closed 2026-10-26)
+
+`Optimize.is_total` (`src/uplc/optimize.ml:326`) and `Cse.is_total`
+(`src/uplc/cse.ml:196`) treated `Var` as total everywhere, so
+`[f h]` counted as total even when `f` is bound to a partial function
+(`f n = 1 / n`), and `Force v` counted as total when `v` is bound to a
+constant. The strictness gate then let beta2 move such calls into
+unselected `Case` branches: reviewer `review_partial_late_unit`
+disabled `Failure("divideInteger: divide by zero")` / pluc exit 6
+vs enabled `Success(unit)` / exit 0; the `Force` witness flipped
+`Cannot force constant value` to `Success(9)`. Well-typed programs;
+not the ill-typed-builtin gap of
+DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION.
+Closed 2026-10-26 by lane family/o3-final-beta-round (r3): an
+application is total only for a known-total head (a syntactic total
+`Lambda`; a builtin chain whose builtin cannot fail and is not
+over-saturated, with legal force count; `Var` heads are never total
+heads), and a force only of a `Delay` of a total term or of a legal
+builtin instantiation (`Force(Builtin)` with `1 <= n <= type_vars`,
+`Force(Delay t)` with `t` total; `Force(Var)` and all other forces are
+non-total). A variable in argument/value position stays total.
+Applied globally in both `is_total`s, closing the same hole in the
+fixpoint beta, dead-binding elimination, let-floating, and CSE
+hoisting (the base pipeline already flipped `var_partial`,
+`unused_app_head`, and `review_dead_late` at `DISABLE=beta2`).
+Corpus effect: none — controller judge vs baseline-r10 keeps
+adabasic -8.64%, cabol -17.32%, cardalog -8.75%, karda -8.45%,
+pascard -8.09% with 0 meaningful per-program diffs vs round-2
+judge-c (guard-compare 0, locked-equal 0). Regressions in
+`test/backend/reg_beta2_post_single_shot.ml` (division + force
+witnesses on vs off agree, both `Failure`/rc 6; Var-headed partial in
+arg kept; total-lambda head and forced-delay-of-total still inline).
+Traces: the reviewer `TRACE: ARG` witness defers a *total* trace
+(`[trace ARG pv11_h]` with `Var` arg). The base pipeline already
+moves total traces under `Delay` and drops unused ones (probed
+`[(lam z (delay z)) [trace ARG 1]]` and `[(lam unused 9) [trace ARG
+1]]`: `DISABLE=beta2` and enabled agree), so beta2 stays consistent
+with base; no trace-specific gate was added.
