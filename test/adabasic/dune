@@ -497,7 +497,7 @@
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
  (deps
   ../../examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas
   ../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas)

@@ -268,39 +268,44 @@ let validity_end_leg supply span ~txinfo_fields_var ~bound_term ~strict
   let closure_kind_ok_k = fresh supply "upper_closure_kind_ok_k" span in
   let closure_kind_ok = fresh supply "upper_closure_kind_ok" span in
   (* Effective-endpoint join and comparison. *)
-  let eff_k = fresh supply "validity_eff_k" span in
-  let eff = fresh supply "validity_eff" span in
+  let _eff_k = fresh supply "validity_eff_k" span in
+  let _eff = fresh supply "validity_eff" span in
   let open_sub_k = fresh supply "validity_open_k" span in
   let open_eff = fresh supply "validity_open_eff" span in
   let compare_k = fresh supply "validity_compare_k" span in
   let ok = fresh supply "validity_ok" span in
   (* [eff < bound] (strict) / [eff <= bound] holds -> success, else the
-     fence is false -> reject. *)
+     fence is false -> reject. Single compare: the bound is chosen by the
+     closure flag, so the UPLC emits one [PLt]/[PLte] whose first argument
+     is [if closed then t else (if open then t - 1 else reject)]. The
+     [PSub] and the open check sit inside the not-closed branch, so the
+     closed path runs neither and the same single compare runs on every
+     deciding path. *)
   let compare_body =
     Builder.letcont sp compare_k [ ok ]
       (Builder.if_ sp (v sp ok) success (Builder.error sp reject))
       (Builder.prim sp (if strict then C.PLt else C.PLte)
-         [ v sp eff; bound_term ] compare_k)
+         [ Builder.if_ sp (v sp is_closed) (v sp t)
+             (Builder.letcont sp is_open_k [ is_open ]
+                (Builder.if_ sp (v sp is_open)
+                   (Builder.letcont sp open_sub_k [ open_eff ]
+                      (v sp open_eff)
+                      (Builder.prim sp C.PSub [ v sp t; i sp 1 ]
+                         open_sub_k))
+                   (Builder.error sp reject))
+                (Builder.prim sp C.PEq [ v sp closure_tag; i sp 0 ]
+                   is_open_k));
+           bound_term ]
+         compare_k)
   in
   (* Closure of a finite upper bound. Constr 1 [] is closed (eff = t);
      Constr 0 [] is open (eff = t - 1). The kind is tested before
      unConstrData, and the field list must be empty. Another tag, a field,
-     or a non-constructor is [reject]. The join continuation sits inside
+     or a non-constructor is [reject]. The single compare sits inside
      the closure test, where [t] and the closure verdicts are in scope. *)
   let closure_tag_body =
     Builder.letcont sp closure_tag_k [ closure_tag ]
-      (Builder.letcont sp is_closed_k [ is_closed ]
-         (Builder.letcont sp eff_k [ eff ] compare_body
-            (Builder.if_ sp (v sp is_closed)
-               (Builder.cont_app sp eff_k [ v sp t ])
-               (Builder.letcont sp is_open_k [ is_open ]
-                  (Builder.if_ sp (v sp is_open)
-                     (Builder.letcont sp open_sub_k [ open_eff ]
-                        (Builder.cont_app sp eff_k [ v sp open_eff ])
-                        (Builder.prim sp C.PSub [ v sp t; i sp 1 ] open_sub_k))
-                     (Builder.error sp reject))
-                  (Builder.prim sp C.PEq [ v sp closure_tag; i sp 0 ]
-                     is_open_k))))
+      (Builder.letcont sp is_closed_k [ is_closed ] compare_body
          (Builder.prim sp C.PEq [ v sp closure_tag; i sp 1 ] is_closed_k))
       (Builder.prim sp C.PFstPair [ v sp closure_pair ] closure_tag_k)
   in

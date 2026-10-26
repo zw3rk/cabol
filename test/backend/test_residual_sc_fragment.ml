@@ -1431,12 +1431,14 @@ let test_validity_private_fallback_and_determinism _ =
   assert_equal a1.uplc_text a2.uplc_text;
   assert_equal a1.uplc_compact_text a2.uplc_compact_text;
   let compact = Option.value ~default:a1.uplc_text a1.uplc_compact_text in
-  (* The inner validity walk now reserves a4g0..a4g52 (priv 0..52, including
-     the strict Bool-closure binders). Odd continuation binders are inlined
+  (* The inner validity walk now reserves a4g0..a4g40 (priv 0..40; the
+     one-compare change of cost-exp run 4 removes the eff join, 12 fewer
+     reserved privates per walk). Odd continuation binders are inlined
      out of the compact text. The outer walk's privates come from the
-     fallback path, whose first emitted binder is a4g53. *)
+     fallback path, whose first emitted binder is a4g41 (same fallback
+     position as a4g53 before the change; region shape unchanged). *)
   assert_bool "fallback private binder is legal and emitted"
-    (contains ~needle:"a4g53" compact)
+    (contains ~needle:"a4g41" compact)
 
 let test_paid_boundaries _ =
   let malformed = data_i 99 in

@@ -281,3 +281,13 @@
  (name test_pluc_data_kinds)
  (modules test_pluc_data_kinds)
  (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
+
+; Cost-exp run 4 one-compare regression: the shared validity-range check
+; emits one deadline compare (closure-flag-chosen bound) through the real
+; AdaBasic compiler, with pluc verdicts for closed/open bounds, deadline
+; equal to the bound, infinities, and a non-0/1 closure tag.
+(test
+ (name test_validity_one_compare)
+ (modules test_validity_one_compare)
+ (libraries cabol.backend cabol.adabasic cabol.kernel cabol.uplc cabol.common
+            ounit2 unix zarith))

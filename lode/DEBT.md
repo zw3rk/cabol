@@ -1921,6 +1921,28 @@ initializer programs):
   it as the stated exception. Fix direction: route the tag through
   the `LINKAGE` arm of `unwrap_integer_arg_if_linkage` as well.
 
+## Cost-exp run 4 review finding (2026-10-25, branch family/cost-exp/r4-review)
+
+### DEBT-R4-VALIDITY-SURPLUS-FIELDS — a finite validity endpoint with surplus fields is accepted (open)
+
+Pre-existing at baseline r8 (`93fe731d1`); unchanged by the run-4
+validity change; recorded per the run-4 review (NONBLOCKING finding, no
+fix in this lane).
+
+`src/adabasic/basic_validity_end_residual.ml` (~348) and
+`src/backend/residual_sc_fragment.ml` (~6193) read the first field of
+the finite endpoint without an arity check. Example:
+`REQUIRE Ctx.ValidityEnd <= Close` with `Close = 9000` and the range
+upper bound `Constr 0 [Constr 1 [I 9000, I 2], Constr 0 []]` (a Finite
+extended with a surplus `I 2` field) accepts at base and head — the
+surplus field is silently ignored and the bound reads as open 9000
+(effective 8999 <= 9000). A strict decoder would reject the malformed
+endpoint. Fix direction: arity-check the Extended/Finite decode on both
+validity paths so surplus fields fail closed. The run-4 regression
+`test/backend/test_validity_one_compare.ml` pins the well-formed
+neighbors (open 9000 accepts, closed 9001 rejects); it does not cover
+the surplus shape.
+
 ## O3 choosedata kind-test lane (2026-10-25)
 
 ### DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION: totality analysis assumes well-typed builtin arguments (open)

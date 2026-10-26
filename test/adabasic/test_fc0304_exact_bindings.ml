@@ -177,6 +177,165 @@ let test_malformed_64_hex_located _ =
   assert_bool "mentions hexadecimal" (includes msg "hexadecimal");
   assert_bool "mentions 64" (includes msg "64")
 
+(* Cost-exp run 4 adabasic-const-bind-once regression: a keyhash used more
+   than once in an AdaBasic Boolean signer REQUIRE is bound once as the
+   partial application [contains <pkh> signatories]; a keyhash used once
+   stays inline. Shape assertions fail at baseline r8 (inlined at every
+   use); the 2-of-3 verdict matrix is identical before and after. *)
+
+let count_occurrences ~needle text =
+  let n = String.length needle in
+  if n = 0 then 0
+  else
+    let count = ref 0 in
+    let limit = String.length text - n in
+    let i = ref 0 in
+    while !i <= limit do
+      if String.sub text !i n = needle then (incr count; i := !i + n)
+      else incr i
+    done;
+    !count
+
+let is_shared_const_char c =
+  (c >= 'a' && c <= 'z')
+  || (c >= 'A' && c <= 'Z')
+  || (c >= '0' && c <= '9')
+  || c = '_'
+
+let distinct_shared_consts text =
+  let marker = "shared_const_" in
+  let m = String.length marker in
+  let names = Hashtbl.create 7 in
+  let limit = String.length text - m in
+  let i = ref 0 in
+  while !i <= limit do
+    if String.sub text !i m = marker then (
+      let j = ref (!i + m) in
+      while !j < String.length text && is_shared_const_char text.[!j] do
+        incr j
+      done;
+      Hashtbl.replace names (String.sub text !i (!j - !i)) ();
+      i := !j)
+    else incr i
+  done;
+  Hashtbl.length names
+
+let single_use_source =
+  "CONTRACT SingleUseSigner\n"
+  ^ "TARGET Cardano.PlutusV3\n"
+  ^ "VALIDATOR Main SPENDING\n"
+  ^ Printf.sprintf "CONST Only AS PaymentKeyHash = \"%s\"\n" a1_hex
+  ^ "REQUIRE TRANSACTION_SIGNED_BY(Only)\n"
+  ^ "ACCEPT\n"
+  ^ "END VALIDATOR\n"
+  ^ "END CONTRACT\n"
+
+let test_port_const_bind_once_shape _ =
+  let src = read_file (env "ADABASIC_FC03_PORT") in
+  let uplc = (assert_arts ~label:"FC03-shape" src).uplc_text in
+  (* Each repeated keyhash appears exactly once: bound, not inlined. *)
+  List.iter
+    (fun (label, hex) ->
+      assert_equal ~msg:(label ^ " bound once") ~printer:string_of_int 1
+        (count_occurrences ~needle:hex uplc))
+    [ ("signer-a", a1_hex); ("signer-b", a2_hex); ("signer-c", a3_hex) ];
+  (* One shared [contains <pkh> signatories] binding per repeated keyhash. *)
+  assert_equal ~msg:"three shared const bindings" ~printer:string_of_int 3
+    (distinct_shared_consts uplc);
+  (* Control: a keyhash used once stays inline, with no shared binding. *)
+  let single = (assert_arts ~label:"single-use" single_use_source).uplc_text in
+  assert_equal ~msg:"single-use keyhash inline" ~printer:string_of_int 1
+    (count_occurrences ~needle:a1_hex single);
+  assert_equal ~msg:"no shared binding for single use" ~printer:string_of_int
+    0
+    (count_occurrences ~needle:"shared_const_" single)
+
+let pluc_require _ =
+  match Sys.getenv_opt "CABOL_REQUIRE_PLUC" with
+  | Some ("1" | "true" | "yes") -> ()
+  | _ -> skip_if true "CABOL_REQUIRE_PLUC is not set"
+
+let pluc_run ~label program data =
+  assert_bool (label ^ ": pluc is required")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  match
+    Cabol_backend.Pluc_process.with_temp_files ~prefix:"abas_const_bind_"
+      (fun input _output ->
+        match Cabol_backend.Pluc_process.try_write_text input program with
+        | Error message -> Error message
+        | Ok () -> (
+            match
+              Cabol_backend.Pluc_process.run_contained ~program:"pluc"
+                ~argv:
+                  [|
+                    "pluc";
+                    "--arg";
+                    Cabol_backend.Pluc_process.data_constant data;
+                    input;
+                  |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Cabol_backend.Pluc_process.Dev_null_stdin
+                ~wall_seconds:30.0 ~term_grace_seconds:0.25
+                ~kill_grace_seconds:0.5
+                ~output_bytes:Cabol_backend.Pluc_process.max_output_bytes
+            with
+            | Error failure ->
+                Error (Cabol_backend.Pluc_process.contained_failure_message failure)
+            | Ok result -> Ok result))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok result -> result
+
+let pluc_blob result =
+  let open Cabol_backend.Pluc_process in
+  Bytes.to_string result.stdout ^ Bytes.to_string result.stderr
+
+let assert_pluc_accept ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  let open Cabol_backend.Pluc_process in
+  assert_bool
+    (Printf.sprintf "%s: expected unit accept, output %s" label
+       (String.escaped output))
+    (result.status = Exited 0 && includes output "(con unit ())")
+
+let assert_pluc_reject ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  let open Cabol_backend.Pluc_process in
+  assert_bool
+    (Printf.sprintf "%s: expected the script error term, output %s" label
+       (String.escaped output))
+    (result.status <> Exited 0
+    && includes output "Encountered error term"
+    && not (includes output "Type mismatch:"))
+
+let unknown_signer = String.make 28 '\x00'
+
+let test_port_pluc_verdict_matrix _ =
+  pluc_require ();
+  let src = read_file (env "ADABASIC_FC03_PORT") in
+  let uplc = (assert_arts ~label:"FC03-pluc" src).uplc_text in
+  let matrix =
+    [
+      ("all three accept", true, [ a1; a2; a3 ]);
+      ("pair a1+a2 accept", true, [ a1; a2 ]);
+      ("pair a1+a3 accept", true, [ a1; a3 ]);
+      ("pair a2+a3 accept", true, [ a2; a3 ]);
+      ("single a1 reject", false, [ a1 ]);
+      ("single a2 reject", false, [ a2 ]);
+      ("single a3 reject", false, [ a3 ]);
+      ("none reject", false, []);
+      ("unknown signer reject", false, [ unknown_signer ]);
+    ]
+  in
+  List.iter
+    (fun (label, accept, signers) ->
+      let data = spending_ctx signers in
+      if accept then assert_pluc_accept ~label uplc data
+      else assert_pluc_reject ~label uplc data)
+    matrix
+
 let suite =
   "fc0304-exact-bindings"
   >::: [
@@ -184,6 +343,8 @@ let suite =
          "FC04 port exact public route" >:: test_fc04_port_exact_public_route;
          "malformed 56-hex located" >:: test_malformed_56_hex_located;
          "malformed 64-hex located" >:: test_malformed_64_hex_located;
+         "FC03 port const bind-once shape" >:: test_port_const_bind_once_shape;
+         "FC03 port pluc verdict matrix" >:: test_port_pluc_verdict_matrix;
        ]
 
 let () = run_test_tt_main suite

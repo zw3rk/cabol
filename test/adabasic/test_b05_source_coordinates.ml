@@ -138,20 +138,26 @@ let test_claim_parameter_truth _ =
   let filename = claim_path in
   let artifacts = compile_public_o1 ~filename (read_file filename) in
   let decoded = decode_of artifacts in
-  (* Beneficiary: binder at its declaration, then the paid-to predicate use
-     (the shared paid walk references the credential twice), then the signer
-     REQUIRE use — one parameter, two distinct source sites. *)
+  (* Beneficiary: binder at its declaration, then the paid-to predicate use,
+     then the signer REQUIRE use — one parameter, two distinct source
+     sites. Cost-exp run 4 (one-compare), 2026-10-25: the validity join is
+     gone, so the downstream continuation (and its use-site spans) is
+     emitted once; one (8, 29) mapping instead of two. *)
   assert_coordinates "claim" "adabasic_parameter_0"
-    [ (3, 1); (8, 29); (8, 29); (14, 31) ]
+    [ (3, 1); (8, 29); (14, 31) ]
     decoded;
-  (* Deadline: binder plus two generated uses of the validity REQUIRE. *)
+  (* Deadline: binder plus the single generated use of the validity
+     REQUIRE. Cost-exp run 4 (one-compare), 2026-10-25: one deadline
+     compare, so one (15, 49) mapping instead of two. *)
   assert_coordinates "claim" "adabasic_parameter_1"
-    [ (4, 1); (15, 49); (15, 49) ]
+    [ (4, 1); (15, 49) ]
     decoded;
-  (* MinimumPaid: binder plus four generated uses of the threshold REQUIRE
-     (nonnegative guard and threshold compare). *)
+  (* MinimumPaid: binder plus two generated uses of the threshold REQUIRE
+     (nonnegative guard and threshold compare). Cost-exp run 4
+     (one-compare), 2026-10-25: the halved downstream continuation keeps
+     two (16, 17) mappings instead of four. *)
   assert_coordinates "claim" "adabasic_parameter_2"
-    [ (5, 1); (16, 17); (16, 17); (16, 17); (16, 17) ]
+    [ (5, 1); (16, 17); (16, 17) ]
     decoded;
   (* Beneficiary is genuinely used at two distinct source sites. *)
   assert_equal ~msg:"claim Beneficiary distinct use sites" ~printer:list_printer
@@ -204,13 +210,24 @@ let test_claim_uplc_identity _ =
      e7ef5876c0a9a64c4526e6eb4e8c5fff. Compact a6dc0e1b74dadcf8481a930f5b0c151b
      -> d7c8b260c8254b38aafc5a7099716b6a. Verdicts, fees and maps proven unchanged per
      measure+guard equality.
+     Cost-exp run 4 (one-compare + const-bind), 2026-10-25: pretty
+     e7ef5876c0a9a64c4526e6eb4e8c5fff ->
+     cd674463c8e228aedaa574830b1ba8bd. Compact d7c8b260c8254b38aafc5a7099716b6a
+     -> 891f76010efe50bc016519bcc8868268. Validity compares 2 -> 1
+     (bound chosen by the closure flag); signer leaves unchanged; verdicts
+     unchanged per guard (8,963 rows, no flips) and independent review.
      O3 choosedata kind-test, 2026-10-25: pretty
      e7ef5876c0a9a64c4526e6eb4e8c5fff ->
      a69b400a96d782492ddca72f709fde91. Compact d7c8b260c8254b38aafc5a7099716b6a
      -> abf3d9ea9aff15f0baefef334cb273cd. Verdicts and maps proven unchanged per
-     measure+guard equality. *)
-  assert_uplc_identity "claim" artifacts "a69b400a96d782492ddca72f709fde91"
-    "abf3d9ea9aff15f0baefef334cb273cd"
+     measure+guard equality.
+     Merge, 2026-10-25: pretty e7ef5876c0a9a64c4526e6eb4e8c5fff ->
+     d6195309fe6db773858cc74e9e2528f3 (one-compare + choosedata combined).
+     Compact d7c8b260c8254b38aafc5a7099716b6a ->
+     927dc2ea3dced894f81206147df8e657. Coordinates unchanged (O1, this
+     lane's single-mapping shape holds); verdicts unchanged. *)
+  assert_uplc_identity "claim" artifacts "d6195309fe6db773858cc74e9e2528f3"
+    "927dc2ea3dced894f81206147df8e657"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -249,14 +266,16 @@ let test_control_moves_coordinates _ =
   let filename = "claim-control.abas" in
   let control_artifacts = compile_public_o1 ~filename control_source in
   let decoded = decode_of control_artifacts in
+  (* Cost-exp run 4 (one-compare), 2026-10-25: same single use-site
+     accounting as claim; one (10, 30) mapping instead of two. *)
   assert_coordinates "control" "adabasic_parameter_0"
-    [ (5, 1); (10, 30); (10, 30); (16, 31) ]
+    [ (5, 1); (10, 30); (16, 31) ]
     decoded;
   assert_coordinates "control" "adabasic_parameter_1"
-    [ (6, 1); (17, 49); (17, 49) ]
+    [ (6, 1); (17, 49) ]
     decoded;
   assert_coordinates "control" "adabasic_parameter_2"
-    [ (7, 1); (18, 17); (18, 17); (18, 17); (18, 17) ]
+    [ (7, 1); (18, 17); (18, 17) ]
     decoded;
   assert_exact_filename "adabasic_parameter_0" filename decoded;
   (* Moving coordinates must not move semantics: identical UPLC text. *)
@@ -307,14 +326,15 @@ let test_refund_parameter_truth _ =
   let filename = refund_path in
   let artifacts = compile_public ~filename (read_file filename) in
   let decoded = decode_of artifacts in
-  (* O3 code factoring, 2026-10-20: the shared call repeats the
-     declaration/use spans as argument locations, so the map carries
-     the same truthful coordinates twice. No novel coordinates. *)
+  (* Cost-exp run 4 (one-compare), 2026-10-25: the single deadline
+     compare emits the downstream continuation once, so the O3 factoring
+     no longer duplicates the shared call: one binder and one use-site
+     mapping per parameter. No novel coordinates. *)
   assert_coordinates "refund" "adabasic_parameter_0"
-    [ (3, 1); (6, 31); (6, 31); (3, 1); (6, 31) ]
+    [ (3, 1); (6, 31) ]
     decoded;
   assert_coordinates "refund" "adabasic_parameter_1"
-    [ (4, 1); (5, 49); (5, 49) ]
+    [ (4, 1); (5, 49) ]
     decoded;
   assert_coordinates "refund" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
   assert_exact_filename "adabasic_parameter_1" filename decoded;
@@ -343,12 +363,21 @@ let test_refund_parameter_truth _ =
      225af39de907d871b27e1f99aae8ebbb ->
      8f9e34bee886926e29a028fa55345ac8. Compact c430e26d67edf3148576b3072a607696
      -> 87c7848c4a46a5eab7e2c7a57f2898db. Verdicts proven unchanged per campaign equality.
+     Cost-exp run 4 (one-compare + const-bind), 2026-10-25: pretty
+     8f9e34bee886926e29a028fa55345ac8 ->
+     b0c9c3788b684a0af8c3e03355085546. Compact 87c7848c4a46a5eab7e2c7a57f2898db
+     -> 2e8b17eb10b1c0bda699646a8baa6bb1. Validity compares 2 -> 1;
+     verdicts unchanged per guard (8,963 rows, no flips) and review.
      O3 choosedata kind-test, 2026-10-25: pretty
      8f9e34bee886926e29a028fa55345ac8 ->
      92dbd423a5188c658c9756255c7d3632. Compact 87c7848c4a46a5eab7e2c7a57f2898db
-     -> baff4ffb7bf01d686eff1d05c306b69a. Verdicts proven unchanged per campaign equality. *)
-  assert_uplc_identity "refund" artifacts "92dbd423a5188c658c9756255c7d3632"
-    "baff4ffb7bf01d686eff1d05c306b69a"
+     -> baff4ffb7bf01d686eff1d05c306b69a. Verdicts proven unchanged per campaign equality.
+     Merge, 2026-10-25: pretty 8f9e34bee886926e29a028fa55345ac8 ->
+     44041a48e804573f1827d17a256af0fc (one-compare + choosedata combined).
+     Compact 87c7848c4a46a5eab7e2c7a57f2898db ->
+     a0d2f4fe540b2fcc30318e24d3f45387. Verdicts unchanged. *)
+  assert_uplc_identity "refund" artifacts "44041a48e804573f1827d17a256af0fc"
+    "a0d2f4fe540b2fcc30318e24d3f45387"
 
 let suite =
   "b05-source-coordinates"
