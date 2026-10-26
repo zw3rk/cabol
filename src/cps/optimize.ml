@@ -952,17 +952,56 @@ let args_conts_safe_in_body params args cont_body =
     params args
 
 (** Conservative "cannot be safely dropped" analysis: true when evaluating
-    [term] can abort the script ([TError], [THalt], a [TSelect] Data
-    destructuring), diverge (a variable-headed application — the calling
-    shape of every fix-combinator loop), never bind the let variable at
-    all ([TContApp]/[TPrimApp] jump to a continuation, so a [TLet] body
-    after one is unreachable and dropping or duplicating the jump is
-    unsound), or produce a value whose evaluation can do any of these.
+    [term] can abort the script, diverge, or jump somewhere the let body
+    never runs, or produce a value whose evaluation can do any of these.
     [cps_contains_error] only sees literal [TError] nodes, so rule 2D
     happily deleted mid-sequence statements whose [TIf] wrapped a [THalt]
     branch or a mutating loop (DEF-B-02). Like [uplc/optimize.ml]'s
     [is_total], a false positive only declines a rewrite — it never
-    changes program semantics. Rule 2B reuses it below (seed 860). *)
+    changes program semantics. Rule 2B reuses it below (seed 860). Arm
+    by arm ([Cps_ast.mli] term type, [cps_ast.mli:135-153]):
+    - [TLocated]: transparent wrapper; recurse (locations never change
+      evaluation, so the answer is exactly the inner term's).
+    - [TError]: abort is failure — true. [THalt]: evaluating it
+      evaluates its value, which can fail — true (a sound
+      over-approximation; it only ever declines a rewrite).
+    - [TContApp]/[TPrimApp]: a jump — the [TLet] body after one is
+      unreachable, so dropping or duplicating it is unsound — true.
+      (A primop also fails out-of-domain: division by zero, malformed
+      Data, non-unit [PChooseUnit] scrutinee, and more.)
+    - [TSelect]: lowers to UnConstrData / list projections under the
+      CABOL field strategy — out-of-domain failure on malformed
+      Data — true.
+    - [TApp]: UPLC [Apply] is strict — it evaluates the head and every
+      argument before the call — so every head except a syntactic
+      lambda value counts as may-fail (round-1 review finding 1): a
+      variable (potentially fix-bound recursion, the calling shape of
+      every fix-combinator loop — divergence), a [TIf]/[TLet]/[TApp]
+      (its evaluation can fail or diverge before the call), a
+      [TContApp]/[TPrimApp] (a jump, never a callable value), a
+      projection (out-of-domain decoding before the call), a non-lambda
+      builtin value, and a malformed lambda application all abort,
+      diverge, or jump on some input. Two total shapes:
+      lambda-value formation ([lambda_parts] matches: codegen
+      [codegen_textual.ml:304-323] emits a UPLC [Lambda] without
+      evaluating the body) is total — false; and a beta-redex whose
+      head is a syntactic lambda value through locations, applied to
+      exactly its parameter count (one), is total iff the body and
+      every argument are ([UPLC beta-reduction substitutes total
+      values into a total body, which stays total]).
+    - [TLet]/[TLetCont]: call-by-value evaluates [t1] then [t2]; either
+      side failing fails the whole — the disjunction is sound.
+    - [TIf]: the condition is evaluated, then exactly one branch; any
+      of the three failing fails the whole — the disjunction is sound.
+      Kept exception (not a defect): a condition that is total but not
+      a Bool at runtime still fails ([eval_reference.ml:535-539]
+      ["ifThenElse: non-bool condition"], pluc [Type mismatch]); the
+      compiler front-ends produce Bool conditions, so this stays under
+      the documented well-typed assumption — see
+      DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION, which now records the
+      CPS side with the seed-860 M3 output as the example.
+    - [TValue]/[TVar]: values and (well-scoped) variable references
+      never fail — false. *)
 let rec cps_may_fail term =
   match term with
   | TLocated (_, term) -> cps_may_fail term
@@ -971,10 +1010,19 @@ let rec cps_may_fail term =
   (* [TSelect] lowers to UnConstrData / list projections under the CABOL
      field strategy — out-of-domain failure on malformed Data. *)
   | TSelect _ -> true
-  | TApp (f, args) ->
-      (match view f with
-       | TVar _ -> true  (* named call: potentially fix-bound recursion *)
-       | _ -> cps_may_fail f || List.exists cps_may_fail args)
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some _ -> false  (* lambda-value formation: the body is not evaluated *)
+      | None -> (
+          match view f with
+          | TApp (g, gargs) -> (
+              match lambda_parts g gargs with
+              | Some (_, _, body) when List.length args = 1 ->
+                  (* Beta-redex of a syntactic lambda value: total iff the
+                     body and the argument are. *)
+                  cps_may_fail body || List.exists cps_may_fail args
+              | _ -> true)
+          | _ -> true))
   | TLet (_, t1, t2) | TLetCont (_, _, t1, t2) ->
       cps_may_fail t1 || cps_may_fail t2
   | TIf (c, t, e) ->
