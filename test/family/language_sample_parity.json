@@ -289,8 +289,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 27572,
-      "sha256": "af83fdb6cb3ecd6b7b9cd5f384a389a7a39a96b3d811e0deb112ebefd1c87369"
+      "length": 29660,
+      "sha256": "eb9bdfce0ac682d5ffcc75e994c353474b301d9ec8a5f35f512b88a43e97734f"
      },
      "version_command": {
       "argv": [
