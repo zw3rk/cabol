@@ -2065,14 +2065,19 @@ ships; neither undoes pv11/lazycase shapes. Judge vs baseline-r10
 (fixed evaluator): guard-compare exit 0, locked matrices equal,
 84/84 accepting rows fall, 0 rise; per-language accepting fee
 adabasic -8.64%, cabol -17.32%, cardalog -8.75%, karda -8.45%,
-pascard -8.09% (gain above the -10..-13% / -3..-4% prediction: the
-prediction counted only ~20 flat bits per redex, but each inlined
-redex also removes one CEK application, e.g. locked-fc01-cabol CPU
--14.6%). Stays open: (1) the O3 map-name floor for the locked
-CABOL fixture is not re-pinned — beta2 orphans the declaration
-spans 11:13 TX_INFO and 34:13 SPENDING_INFO (2 dead spans; the
-other four floors re-pinned clean at 48/41/42/56 with zero dead
-spans); (2) non-var-arg leftovers (e.g. const-arg redexes) still
+pascard -8.09% (gain above the -10..-13% / -3..-4% prediction:
+RETRACTED 2026-10-26 — the extra gain is not CEK applications.
+Controller measurement (fee_split/redex_kinds, baseline-r10 vs
+judge-a): 85% of the fee drop is bytes, 12-13% memory, 2.5% CPU
+in every language; the lambdas removed equal var-arg redexes plus
+single-use app-arg redexes (e.g. cabol 316+49), and 20 bits each
+predicts the real flat-byte drop within 3%. The prediction
+under-counted because it counted var-arg redexes only, missing the
+single-use app-arg redexes beta2 also inlines). Round 2
+(span keeper, 2026-10-26): the O3 map-name floors are re-pinned
+with zero dead spans — cabol 115 -> 52, adabasic 48 -> 94,
+karda/pascard/cardalog unchanged at 41/42/56 (0 keeper claims).
+Stays open: non-var-arg leftovers (e.g. const-arg redexes) still
 need a second O3 run wherever the single-shot passes build them
 — none remain on the current corpus, but the pipeline still makes
 no idempotence promise beyond the regression inputs
