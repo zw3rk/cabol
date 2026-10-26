@@ -3,10 +3,10 @@
 
     The O3-only pass [Cabol_uplc.Optimize.factor_repeated_subtrees]
     abstracts repeated alpha-equivalent subtrees (bound variables up to
-    renaming, free variables by complete name identity, [TLocated]
+    renaming, free variables up to consistent renaming, [TLocated]
     transparent) into one shared definition bound just inside the
-    forced-builtin prelude, applied at each occurrence site. These
-    tests pin the contract:
+    forced-builtin prelude, applied at each occurrence site with the
+    occurrence's own variables. These tests pin the contract:
 
     - positive: closed and open subtrees factor (one [factor_] binder),
       with equal reference values and equal pluc verdicts;
@@ -2163,6 +2163,221 @@ let test_r4_policy_constants _ =
   assert_bool
     (Printf.sprintf "lovelace per step = 6.9236, got %f" price)
     (abs_float (price -. 6.9236) < 1e-9)
+
+(** Round-2 free-variable parameterization: occurrences that differ
+    only in which free variables they use share one helper, with each
+    call passing its own variables positionally. The factored helper
+    must be semantically equal at every call site (same reference
+    value, same pluc verdict); near-misses — a different free-variable
+    structure, a lazy head — never group, and same-text/different-
+    unique occurrences keep their own variables. *)
+
+(** Argument terms of each topmost call of [f], in application order
+    (a call wrapped in its occurrence location counts once; its
+    arguments are variables by construction). *)
+let factor_call_args f term =
+  let rec spine_args = function
+    | U.Apply (g, x) ->
+        let head, args = spine_args g in
+        (head, x :: args)
+    | U.TLocated (_, t) -> spine_args t
+    | t -> (t, [])
+  in
+  let strip_loc = function U.TLocated (_, t) -> t | t -> t in
+  let rec go acc t =
+    let head, args = spine_args t in
+    match head with
+    | U.Var name when name = f -> List.rev args :: acc
+    | _ -> (
+        match t with
+        | U.TLocated (_, inner) -> go acc inner
+        | U.Apply (g, x) -> go (go acc g) x
+        | U.Lambda (_, body) -> go acc body
+        | U.Force t | U.Delay t -> go acc t
+        | U.Case (s, bs) -> List.fold_left go (go acc s) bs
+        | _ -> acc)
+  in
+  List.map (List.map strip_loc) (go [] term)
+
+let var_names args =
+  List.map
+    (function
+      | U.Var (U.Name (s, u)) -> (s, u)
+      | _ -> assert_failure "factor call argument is not a variable")
+    args
+
+(* Positive: the same open shape over two different free variables
+   becomes one one-parameter definition; each call passes its own
+   variable. With [x = 10] (166) and [y = 20] (746): 912. *)
+let test_r8_different_vars_factored _ =
+  let x = varn "x" 7 in
+  let y = varn "y" 8 in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let occ1 = U.TLocated (loc, big_open x) in
+  let occ2 = U.TLocated (loc, big_open y) in
+  let term =
+    app
+      (app
+         (lamn "x" 7 (lamn "y" 8 (add_int occ1 occ2)))
+         (int 10))
+      (int 20)
+  in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "different vars: term must change" (rw <> term);
+  assert_equal ~msg:"different vars: exactly one shared definition" 1
+    (count_factor 0 rw);
+  let f = factor_name rw in
+  let argss = factor_call_args f rw in
+  assert_equal ~msg:"different vars: two calls" 2 (List.length argss);
+  let got = List.sort compare (List.map var_names argss) in
+  assert_equal ~msg:"different vars: each call passes its own variable"
+    ([ [ ("x", 7) ]; [ ("y", 8) ] ])
+    got;
+  assert_succeeds_int ~label:"different vars" 912 term;
+  assert_succeeds_int ~label:"different vars factored" 912 rw;
+  assert_same_value ~label:"different vars" term rw;
+  assert_no_flop ~label:"different vars" term rw
+
+(* Positional soundness: [H x y] and [H y x] share one helper; the
+   calls pass the variables in slot order, so the swapped call still
+   computes [H y x]. The subtraction keeps the order observable:
+   [H 10 20 - H 20 10 = 406 - 306 = 100]. A key that conflates the
+   positions (or an extraction in a different order) swaps both calls
+   and yields -100 instead. *)
+let test_r8_swapped_vars_factored _ =
+  let h a b =
+    add_int
+      (mul_int (add_int a (int 1)) (sub_int b (int 2)))
+      (mul_int (add_int a (int 3)) (sub_int b (int 4)))
+  in
+  let x = varn "x" 7 in
+  let y = varn "y" 8 in
+  let occ1 = h x y in
+  let occ2 = h y x in
+  let term =
+    app
+      (app
+         (lamn "x" 7 (lamn "y" 8 (sub_int occ1 occ2)))
+         (int 10))
+      (int 20)
+  in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "swapped vars: term must change" (rw <> term);
+  assert_equal ~msg:"swapped vars: exactly one shared definition" 1
+    (count_factor 0 rw);
+  let f = factor_name rw in
+  let argss = factor_call_args f rw in
+  assert_equal ~msg:"swapped vars: two calls" 2 (List.length argss);
+  let got = List.sort compare (List.map var_names argss) in
+  assert_equal ~msg:"swapped vars: positional arguments"
+    ([ [ ("x", 7); ("y", 8) ]; [ ("y", 8); ("x", 7) ] ])
+    got;
+  assert_succeeds_int ~label:"swapped vars" 100 term;
+  assert_succeeds_int ~label:"swapped vars factored" 100 rw;
+  assert_same_value ~label:"swapped vars" term rw;
+  assert_no_flop ~label:"swapped vars" term rw
+
+(* Near-miss: a different free-variable structure never groups.
+   [S1] is open over [x] only, [S2] over [x] and [y]; the shared
+   sub-pieces are trivial leaves, so nothing may factor. Values:
+   [S1 10 = 166], [S2 10 20 = 406]: sum 572. *)
+let test_r8_var_structure_no_merge _ =
+  let x = varn "x" 7 in
+  let y = varn "y" 8 in
+  let s1 =
+    add_int
+      (mul_int (add_int x (int 1)) (sub_int x (int 2)))
+      (mul_int (add_int x (int 3)) (sub_int x (int 4)))
+  in
+  let s2 =
+    add_int
+      (mul_int (add_int x (int 1)) (sub_int y (int 2)))
+      (mul_int (add_int x (int 3)) (sub_int y (int 4)))
+  in
+  let term =
+    app
+      (app (lamn "x" 7 (lamn "y" 8 (add_int s1 s2))) (int 10))
+      (int 20)
+  in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "var structure: no factoring may fire" (rw = term);
+  assert_succeeds_int ~label:"var structure" 572 term;
+  assert_succeeds_int ~label:"var structure unchanged" 572 rw;
+  assert_same_value ~label:"var structure" term rw;
+  assert_no_flop ~label:"var structure" term rw
+
+(* Same text, different uniques: grouping [H xs_1] with [H xs_2]
+   stays sound because each call passes its own variable — the
+   failing occurrence still fails and the succeeding one still
+   succeeds (the text-only comparison of an earlier lane turned
+   failures into successes by substituting the wrong variable).
+   [xs_1 = []] fails, [xs_2 = [7]] gives [7 + 8 * 5 = 47]. *)
+let test_r8_same_text_no_capture _ =
+  let h v =
+    add_int (head_of v)
+      (mul_int (add_int (head_of v) (int 1)) (sub_int (head_of v) (int 2)))
+  in
+  let xs1 = varn "xs" 1 in
+  let xs2 = varn "xs" 2 in
+  let term =
+    app
+      (app
+         (lamn "xs" 1
+            (lamn "xs" 2 (add_int (h xs1) (h xs2))))
+         nil_int)
+      (cons_int (int 7) nil_int)
+  in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "same text: term must change" (rw <> term);
+  assert_equal ~msg:"same text: exactly one shared definition" 1
+    (count_factor 0 rw);
+  let f = factor_name rw in
+  let argss = factor_call_args f rw in
+  assert_equal ~msg:"same text: two calls" 2 (List.length argss);
+  let got = List.sort compare (List.map var_names argss) in
+  assert_equal ~msg:"same text: each call passes its own variable"
+    ([ [ ("xs", 1) ]; [ ("xs", 2) ] ])
+    got;
+  assert_fails ~label:"same text: original fails" term;
+  assert_fails ~label:"same text: factored still fails" rw;
+  assert_same_value ~label:"same text" term rw;
+  assert_no_flip ~label:"same text" term rw
+
+(* Near-miss: Delay-headed duplicates never merge at the top, but
+   their inner bodies — open over different variables — still factor
+   through one helper, with each call staying under its own delay.
+   [True] selects [big_open 10 = 166]. *)
+let test_r8_lazy_different_vars _ =
+  let x = varn "x" 7 in
+  let y = varn "y" 8 in
+  let term =
+    app
+      (app
+         (lamn "x" 7
+            (lamn "y" 8
+               (U.Force
+                  (ite3 (U.Constant (U.Bool true)) (big_open x)
+                     (big_open y)))))
+         (int 10))
+      (int 20)
+  in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "lazy different vars: term must change" (rw <> term);
+  assert_bool "lazy different vars: shared definition present"
+    (has_factor rw);
+  let f = factor_name rw in
+  let calls = factor_calls_delay_flag f rw in
+  assert_equal ~msg:"lazy different vars: two calls" 2 (List.length calls);
+  List.iter
+    (fun (under_delay, _) ->
+      assert_bool "lazy different vars: call stays under its delay"
+        under_delay)
+    calls;
+  assert_succeeds_int ~label:"lazy different vars" 166 term;
+  assert_succeeds_int ~label:"lazy different vars factored" 166 rw;
+  assert_same_value ~label:"lazy different vars" term rw;
+  assert_no_flop ~label:"lazy different vars" term rw
+
 let suite =
   "reg-factor-code-sharing"
   >::: [
@@ -2301,6 +2516,16 @@ let suite =
          "F2 small-list duplicate does not grow" >:: test_small_list_no_growth;
          "F3 prelude shadowing refused, value kept" >:: test_prelude_shadow_refused;
          "F4 factoring names avoid input factor_0" >:: test_factor_name_collision;
+         "R8 same shape over different free vars shares one helper"
+         >:: test_r8_different_vars_factored;
+         "R8 swapped free vars share one helper positionally"
+         >:: test_r8_swapped_vars_factored;
+         "R8 different free-variable structure never groups"
+         >:: test_r8_var_structure_no_merge;
+         "R8 same text different uniques keep their own variables"
+         >:: test_r8_same_text_no_capture;
+         "R8 delay-headed duplicates over different vars stay lazy"
+         >:: test_r8_lazy_different_vars;
        ]
 
 let () = run_test_tt_main suite
