@@ -63,6 +63,13 @@ let snd_of t = app (force2 U.SndPair) t
 let null_of t = app (force1 U.NullList) t
 let head_of t = app (force1 U.HeadList) t
 let tail_of t = app (force1 U.TailList) t
+let bool b = U.Constant (U.Bool b)
+let divide x y = app (app (U.Builtin U.DivideInteger) x) y
+let add x y = app (app (U.Builtin U.AddInteger) x) y
+let force t = U.Force t
+let case s bs = U.Case (s, bs)
+let nil_int = U.Constant (U.List (U.TyInteger, []))
+let cons_int h t = app (app (force1 U.MkCons) h) t
 
 let mk_program term = U.mk_program ~version:(1, 1, 0) term
 
@@ -363,6 +370,68 @@ let keeper_app_arg =
     (lam "SCRIPT_INFO" (delay (head_of (var "SCRIPT_INFO"))))
     (tail_of cons2)
 
+(** Reviewer blocking witnesses (r3, sound totality): the division witness
+    threads a partial function ([fun n = 1 / n]) through a pv11 list case
+    so that [fun h] with h = 0 fails; the force witness forces a list
+    head constant. With the old head-blind [is_total], beta2 moved the
+    failing call into an unselected [Case] branch (disabled Failure ->
+    enabled Success). With the sound head-aware rule the redex stays, so
+    disabled and enabled agree (both Failure, reference and pluc). *)
+let div_partial_raw =
+  app
+    (lam "fun"
+       (add
+          (app
+             (lam "w"
+                (force
+                   (case (null_of (var "w"))
+                      [
+                        delay
+                          (app
+                             (lam "z" (case (bool false) [ int 9; var "z" ]))
+                             (app (var "fun") (head_of (var "w"))));
+                        delay (int 0);
+                      ])))
+             (tail_of (cons_int (int 10) (cons_int (int 0) nil_int))))
+          (app (var "fun") (int 1))))
+    (lam "n" (divide (int 1) (var "n")))
+
+let force_late_raw =
+  app
+    (lam "w"
+       (force
+          (case (null_of (var "w"))
+             [
+               delay
+                 (app
+                    (lam "z" (case (bool false) [ int 9; var "z" ]))
+                    (force (head_of (var "w"))));
+               delay (int 0);
+             ])))
+    (tail_of (cons_int (int 10) (cons_int (int 20) nil_int)))
+
+(** A Var-headed partial application in argument position stays strict:
+    [f 0] with f = 1 / _ fails, used in a lazy branch, so beta2 must not
+    move it under the [Delay]/branch. Old [is_total] called it total. *)
+let var_partial_strict_raw =
+  app
+    (lam "f"
+       (app
+          (lam "z" (case (bool false) [ int 9; var "z" ]))
+          (app (var "f") (int 0))))
+    (app (U.Builtin U.DivideInteger) (int 1))
+
+(** Positive pins: a syntactic total lambda head still inlines, and a
+    forced delay of a total still inlines. These use no Var heads, so the
+    sound rule keeps them total. *)
+let total_lambda_head_raw =
+  app
+    (lam "z" (case (bool false) [ int 9; var "z" ]))
+    (app (lam "n" (add (var "n") (int 1))) (int 0))
+
+let force_delay_total_raw =
+  app (lam "z" (case (bool false) [ int 9; var "z" ])) (force (delay (int 1)))
+
 (** The top node is a beta redex (see through wrappers). *)
 let rec is_top_redex = function
   | U.Apply (f, _) -> (match view f with U.Lambda _ -> true | _ -> false)
@@ -494,6 +563,54 @@ let test_o3_idempotent _ =
     [ ("wbound list", wbound_list);
       ("wbound pair", wbound_pair);
       ("non-total multiuse", nontotal_multiuse) ]
+
+let assert_both_fail_agree ~label before after =
+  assert_same_value ~label before after;
+  (match
+     ( Eval_reference.run (mk_program before),
+       Eval_reference.run (mk_program after) )
+   with
+  | Eval_reference.Failure _, Eval_reference.Failure _ -> ()
+  | Eval_reference.Success _, Eval_reference.Success _ ->
+      assert_failure (label ^ ": expected both to fail, both succeeded")
+  | _ -> assert_failure (label ^ ": reference verdicts disagree"));
+  if pluc_on_path () then (
+    let rc_before = pluc_exit ~label:(label ^ " before") before in
+    let rc_after = pluc_exit ~label:(label ^ " after") after in
+    assert_equal ~msg:(label ^ ": pluc rc before") 6 rc_before;
+    assert_equal ~msg:(label ^ ": pluc rc after") 6 rc_after)
+
+let test_div_partial_preserved _ =
+  let enabled = o3 div_partial_raw in
+  let disabled = o3_disabled_beta2 div_partial_raw in
+  assert_both_fail_agree ~label:"division witness O3 on vs off" disabled enabled
+
+let test_force_late_preserved _ =
+  let enabled = o3 force_late_raw in
+  let disabled = o3_disabled_beta2 force_late_raw in
+  assert_both_fail_agree ~label:"force witness O3 on vs off" disabled enabled
+
+let test_var_partial_strict_kept _ =
+  let rw = Opt.beta2_reduce var_partial_strict_raw in
+  assert_bool "Var-headed partial arg stays (top redex kept)" (is_top_redex rw);
+  assert_both_fail_agree ~label:"var partial beta2" var_partial_strict_raw rw;
+  let enabled = o3 var_partial_strict_raw in
+  let disabled = o3_disabled_beta2 var_partial_strict_raw in
+  assert_both_fail_agree ~label:"var partial O3 on vs off" disabled enabled
+
+let test_total_lambda_head_still_inlines _ =
+  let rw = Opt.beta2_reduce total_lambda_head_raw in
+  let expected = case (bool false) [ int 9; add (int 0) (int 1) ] in
+  assert_equal ~msg:"total lambda head inlines" expected rw;
+  assert_same_value ~label:"total lambda head" total_lambda_head_raw rw;
+  assert_no_flop ~label:"total lambda head" total_lambda_head_raw rw
+
+let test_force_delay_total_still_inlines _ =
+  let rw = Opt.beta2_reduce force_delay_total_raw in
+  let expected = case (bool false) [ int 9; force (delay (int 1)) ] in
+  assert_equal ~msg:"forced delay of total inlines" expected rw;
+  assert_same_value ~label:"forced delay total" force_delay_total_raw rw;
+  assert_no_flop ~label:"forced delay total" force_delay_total_raw rw
 
 (* Span-keeper tests (round 2). *)
 
@@ -640,6 +757,11 @@ let suite =
     "O3 end to end removes var redexes" >:: test_o3_end_to_end;
     "disabled beta2 keeps redex and costs" >:: test_disabled_beta2_keeps_redex_and_costs;
     "O3 idempotent on regression inputs" >:: test_o3_idempotent;
+    "division witness preserved (beta2 on vs off)" >:: test_div_partial_preserved;
+    "force witness preserved (beta2 on vs off)" >:: test_force_late_preserved;
+    "var-headed partial arg kept strict" >:: test_var_partial_strict_kept;
+    "total lambda head still inlines" >:: test_total_lambda_head_still_inlines;
+    "forced delay of total still inlines" >:: test_force_delay_total_still_inlines;
     "keeper renames surviving source binder" >:: test_keeper_single_use_renamed;
     "keeper renames multi-use source binder" >:: test_keeper_multi_use_renamed;
     "keeper leaves generated binder alone" >:: test_keeper_generated_binder_unchanged;
