@@ -2146,9 +2146,22 @@ and transform_stmt_body ctx stmt =
                 (if dest_pic_is_alphanumeric then PUnBData else PUnIData)
                 id)
       in
+      (* CBL-62: a group source that contains table fields (but is not
+         itself one — a bare table-field source already refused in
+         [Transform_expr.transform_operand] above) moves table fields
+         without subscripts. *)
+      (match src.node with
+       | OpIdentifier src_id -> Transform_expr.refuse_group_operand ctx src_id
+       | _ -> ());
       (* Handle different destination types *)
       (match dest with
        | OpIdentifier id ->
+           (* CBL-62: a bare table field as MOVE destination writes one
+              element without a subscript; a group destination that is
+              or contains a table field moves table fields without
+              subscripts. Both are located compile errors. *)
+           Transform_expr.refuse_table_field_element ctx id;
+           Transform_expr.refuse_group_operand ctx id;
            bind_src id
        | OpArrayAccess (arr, indices) ->
            (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
@@ -2193,6 +2206,11 @@ and transform_stmt_body ctx stmt =
       transform_move_corresponding ctx src_record dest_record
   | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let add_body =
+        (* CBL-62: arithmetic into an unsubscripted table field reads and
+           writes one element without a subscript. *)
+        (match dest with
+         | OpIdentifier id -> Transform_expr.refuse_table_field_element ctx id
+         | _ -> ());
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: ADD into a REDEFINES field splices the sum into
@@ -2241,6 +2259,11 @@ and transform_stmt_body ctx stmt =
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
   | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let sub_body =
+        (* CBL-62: arithmetic into an unsubscripted table field reads and
+           writes one element without a subscript. *)
+        (match dest with
+         | OpIdentifier id -> Transform_expr.refuse_table_field_element ctx id
+         | _ -> ());
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: SUBTRACT from a REDEFINES field splices the
@@ -2292,6 +2315,12 @@ and transform_stmt_body ctx stmt =
          doesn't matter semantically (each extra reads the same
          primary value); shadowing keeps them all in scope for
          the rest of the procedure body. *)
+      (* CBL-62: COMPUTE into an unsubscripted table field writes one
+         element without a subscript. *)
+      Transform_expr.refuse_table_field_element ctx dest;
+      List.iter
+        (Transform_expr.refuse_table_field_element ctx)
+        extra_dests;
       let raw_term = Transform_expr.transform_arith_expr ctx expr in
       (* When the COMPUTE expression is a single-leaf AEOperand
          that resolves to a Data value (LINKAGE field), the
@@ -2364,7 +2393,10 @@ and transform_stmt_body ctx stmt =
   | ExitCircuitStmt ->
       THalt (mk_value VUnit)
   | DisplayStmt op ->
-      let value = Transform_expr.transform_operand ctx op in
+      (* CBL-62: DISPLAY traces one UPLC value; a bare table field
+         traces the whole list (working at base), so this is a
+         whole-value read, not an element read. *)
+      let value = Transform_expr.transform_operand ~as_whole:true ctx op in
       let k = fresh_cont "display" in
       let result = fresh_var "trace_result" in
       TLetCont
@@ -2405,6 +2437,12 @@ and transform_stmt_body ctx stmt =
 
 (** Transform STRING statement — concatenate sources into target *)
 and transform_string_stmt ctx s =
+  (* CBL-62: the target (and the pointer) hold one value each. Sources
+     resolve through [transform_operand] and refuse there. *)
+  Transform_expr.refuse_table_field_element ctx s.target;
+  (match s.string_pointer with
+   | Some pointer -> Transform_expr.refuse_table_field_element ctx pointer
+   | None -> ());
   let concat_sources sources =
     match sources with
     | [] -> mk_value (VByteString Bytes.empty)
@@ -2431,6 +2469,16 @@ and transform_string_stmt ctx s =
     target variables in order. Uses a recursive delimiter-search function
     (via fix combinator) that scans byte-by-byte with SliceByteString/EqualsByteString. *)
 and transform_unstring_stmt ctx u =
+  (* CBL-62: every UNSTRING target (and the pointer and tallying counter)
+     holds one value. Source and delimiters resolve through
+     [transform_operand] and refuse there. *)
+  List.iter (Transform_expr.refuse_table_field_element ctx) u.targets;
+  (match u.unstring_pointer with
+   | Some pointer -> Transform_expr.refuse_table_field_element ctx pointer
+   | None -> ());
+  (match u.tallying with
+   | Some tally -> Transform_expr.refuse_table_field_element ctx tally
+   | None -> ());
   match u.targets with
   | [] -> mk_value VUnit
   | _ ->
@@ -4396,6 +4444,12 @@ and value_of_nth_output_asset ctx call =
     both the static [CallLiteral] and dynamic [CallIdentifier] paths
     pick it up automatically. *)
 and transform_call_stmt ctx call =
+  (* CBL-62: CALL ... RETURNING into an unsubscripted table field writes
+     one element without a subscript. One gate here covers every CALL
+     builtin, which all bind [call.returning]. *)
+  (match call.returning with
+   | Some result -> Transform_expr.refuse_table_field_element ctx result
+   | None -> ());
   let dispatch_table = [
     (* Cryptographic hashes (1 arg). *)
     ("sha256",            unary_primop PSha256       "sha256");
@@ -4918,6 +4972,9 @@ and transform_evaluate ctx expr when_clauses when_other =
         [Utils.mark_data_bound] so subsequent references treat it
         as raw Data. *)
 and transform_evaluate_matching ctx scrutinee arms when_other =
+  (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
+     table field there faults at runtime today; refuse it located. *)
+  Transform_expr.refuse_table_field_element ctx scrutinee;
   let scrutinee_term = Transform_expr.transform_identifier ctx scrutinee in
   let pair_var   = fresh_var "em_pair"  in
   let tag_var    = fresh_var "em_tag"   in
@@ -5075,6 +5132,25 @@ and transform_move_corresponding ctx src_record dest_record =
       | None -> None
     ) src_fields
   in
+  (* CBL-62: a corresponding pair whose source leaf is a table field
+     under the source group — or whose destination leaf is one under
+     the destination group — moves a table field without a subscript:
+     a located compile error naming the leaf. *)
+  List.iter
+    (fun (src_name, dest_name) ->
+      match
+        Transform_expr.table_field_under_group ctx src_record src_name
+      with
+      | Some (occurs_name, count) ->
+          Transform_expr.raise_cbl62 src_name occurs_name count
+      | None -> (
+          match
+            Transform_expr.table_field_under_group ctx dest_record dest_name
+          with
+          | Some (occurs_name, count) ->
+              Transform_expr.raise_cbl62 dest_name occurs_name count
+          | None -> ()))
+    matching_fields;
   if matching_fields = [] then
     mk_value VUnit  (* No matching fields — MOVE CORRESPONDING is a no-op *)
   else

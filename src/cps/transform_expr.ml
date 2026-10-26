@@ -283,6 +283,267 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** CBL-62 — an unsubscripted reference to a table field is a located
+    compile error.
+
+    A "table field" is a data item described with OCCURS (a flat
+    OCCURS leaf or an OCCURS group) or any item subordinate to one,
+    at any depth, in WORKING-STORAGE or LINKAGE. (OCCURS DYNAMIC is a
+    variable-length Data list read whole by construction, not a table
+    field.) A reference to a table field WITHOUT a subscript at a
+    position where the lowering reads or writes ONE element value is
+    refused, located at the reference:
+    [prog.cabol:22:10: error: [CBL-62] X is a table field (G OCCURS 3);
+    write X(n)] (flat leaf: [(A OCCURS 3)]; nested tables name the
+    nearest OCCURS item).
+
+    Whole-table positions stay legal and never reach this check: the
+    SEARCH/SEARCH ALL table name ([Transform.transform_search_unrolled]
+    resolves it through [find_occurs_count], never through an
+    operand), LENGTH OF and the CONTAINS/IN list ([cond_contains_walker]
+    opens the list through [Transform_v3_helpers.with_iter_list], which
+    falls back to [lookup_var], never to an element read), MAP-OF names,
+    and subscripted element reads ([OpArrayAccess]/[OpQualifiedArray]
+    resolve the array/group name directly through [transform_identifier],
+    bypassing the operand seam below).
+
+    The check lives at the single seam where an identifier operand is
+    resolved to one element value — [transform_operand]'s [OpIdentifier]
+    arm and the [OpQualified]/[OpQualifiedMulti] WORKING-STORAGE
+    fallback arms — plus the statement-destination sites that bind a bare
+    name without going through an operand (MOVE/ADD/SUBTRACT/COMPUTE
+    destinations, STRING/UNSTRING/INSPECT targets, CALL RETURNING, MOVE
+    CORRESPONDING and group-MOVE operands, the 88-level variable, the
+    EVALUATE MATCHING scrutinee), each of which calls
+    [refuse_table_field_element]. *)
+
+(** [table_field_occurs ctx name]: [Some (occurs_name, count)] when the
+    bare name [name] resolves — by the same rules [transform_identifier]
+    uses, minus the binding itself — to a table field: the item itself
+    described with OCCURS, or subordinate to one at any depth. [None]
+    otherwise.
+
+    Resolution mirror: a name shadowed by a loop/index binding
+    ([local_overrides]: SEARCH index, PERFORM accumulator, CALL
+    temporaries) reads the loop binder, never the table binding, so it
+    is not a table read; otherwise LINKAGE resolves first (first
+    record, first entry in pre-order — resolution stops there even for
+    a scalar), then WORKING-STORAGE (the TLet shadowing over
+    [Transform_perf.build_var_init_list]'s reverse declaration order
+    binds the LAST declaration in pre-order innermost, so the walk
+    keeps the last match). *)
+let table_field_occurs ctx name =
+  let classify desc nearest =
+    match desc.occurs with
+    | Some (n, _) when n > 0 -> Some (desc.name, n)
+    | _ -> nearest
+  in
+  let nearest_below desc nearest =
+    match desc.occurs with
+    | Some (n, _) when n > 0 -> Some (desc.name, n)
+    | _ -> nearest
+  in
+  let rec scan_ws entries nearest acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let acc =
+              if same_ident desc.name name then classify desc nearest
+              else acc
+            in
+            scan_ws desc.subordinates (nearest_below desc nearest) acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  let rec scan_linkage entries nearest =
+    match entries with
+    | [] -> `Undeclared
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription desc when same_ident desc.name name ->
+            `Found (classify desc nearest)
+        | DataDescription desc -> (
+            match
+              scan_linkage desc.subordinates (nearest_below desc nearest)
+            with
+            | `Found _ as found -> found
+            | `Undeclared -> scan_linkage rest nearest)
+        | ConditionName _ -> scan_linkage rest nearest)
+  in
+  if List.mem_assoc name ctx.local_overrides then None
+  else
+    let linkage_hit =
+      List.find_map
+        (fun (_, _, entries) ->
+          match scan_linkage entries None with
+          | `Found info -> Some info
+          | `Undeclared -> None)
+        ctx.linkage_records
+    in
+    match linkage_hit with
+    | Some info -> info
+    | None -> scan_ws ctx.working_storage_entries None None
+
+(** Raise the located CBL-62 diagnostic for [field] (nearest OCCURS
+    item [occurs_name] with [count] repetitions) at the enclosing
+    statement. *)
+let raise_cbl62 field occurs_name count =
+  Error.raise_located !Utils.current_stmt_loc
+    (Printf.sprintf
+       "error: [CBL-62] %s is a table field (%s OCCURS %d); write %s(n)"
+       field occurs_name count field)
+
+(** Refuse an unsubscripted table-field reference at an element-value
+    position. No-op when [name] is not a table field; otherwise raises
+    the located CBL-62 diagnostic at the enclosing statement (the
+    [Transform_utils.with_stmt_loc] span, which for a single-reference
+    statement is the reference's own line and column). *)
+let refuse_table_field_element ctx name =
+  match table_field_occurs ctx name with
+  | None -> ()
+  | Some (occurs_name, count) -> raise_cbl62 name occurs_name count
+
+(** Find a group declaration by name: WORKING-STORAGE last match in
+    pre-order (the bare-name binding semantics above), else LINKAGE
+    first match in pre-order. *)
+let find_group_desc ctx group_name =
+  let rec scan_ws_last entries acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let acc =
+              if same_ident desc.name group_name then Some desc else acc
+            in
+            scan_ws_last desc.subordinates acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  let rec scan_linkage_first entries =
+    match entries with
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription desc when same_ident desc.name group_name ->
+            Some desc
+        | DataDescription desc -> (
+            let rec scan_subs subs =
+              match subs with
+              | [] -> scan_linkage_first rest
+              | sub :: subs_rest -> (
+                  match sub.node with
+                  | DataDescription _ -> (
+                      match scan_linkage_first [sub] with
+                      | Some _ as found -> found
+                      | None -> scan_subs subs_rest)
+                  | ConditionName _ -> scan_subs subs_rest)
+            in
+            scan_subs desc.subordinates)
+        | ConditionName _ -> scan_linkage_first rest)
+  in
+  match scan_ws_last ctx.working_storage_entries None with
+  | Some _ as found -> found
+  | None ->
+      List.find_map
+        (fun (_, _, entries) -> scan_linkage_first entries)
+        ctx.linkage_records
+
+(** [table_field_under_group ctx group_name leaf_name]:
+    [Some (occurs_name, count)] when [leaf_name] names a table field
+    under the [group_name] declaration (the leaf itself described with
+    OCCURS, or subordinate to an OCCURS item at or below the group).
+    Used for MOVE CORRESPONDING pairs, whose leaves are read and
+    written through qualified bindings rather than bare names, so the
+    bare-name mirror above does not apply. *)
+let table_field_under_group ctx group_name leaf_name =
+  match find_group_desc ctx group_name with
+  | None -> None
+  | Some group ->
+      let classify desc nearest =
+        match desc.occurs with
+        | Some (n, _) when n > 0 -> Some (desc.name, n)
+        | _ -> nearest
+      in
+      let nearest_below desc nearest =
+        match desc.occurs with
+        | Some (n, _) when n > 0 -> Some (desc.name, n)
+        | _ -> nearest
+      in
+      let rec scan entries nearest acc =
+        List.fold_left
+          (fun acc entry ->
+            match entry.node with
+            | DataDescription desc ->
+                let acc =
+                  if same_ident desc.name leaf_name then
+                    classify desc nearest
+                  else acc
+                in
+                scan desc.subordinates (nearest_below desc nearest) acc
+            | ConditionName _ -> acc)
+          acc entries
+      in
+      let seed =
+        match group.occurs with
+        | Some (n, _) when n > 0 -> Some (group.name, n)
+        | _ -> None
+      in
+      scan group.subordinates seed None
+
+(** [first_table_field_in_group ctx group_name]:
+    [Some (field_name, occurs_name, count)] for the first table-field
+    item in pre-order under the named group — the group itself when it
+    is a table field (flat OCCURS leaf or OCCURS group), else the first
+    contained table field. [None] when the group neither is nor contains
+    a table field. Used for group-MOVE operands, which move table fields
+    without subscripts: the diagnostic names the field and its nearest
+    OCCURS item. *)
+let first_table_field_in_group ctx group_name =
+  match find_group_desc ctx group_name with
+  | None -> None
+  | Some group ->
+      let classify desc nearest =
+        match desc.occurs with
+        | Some (n, _) when n > 0 -> Some (desc.name, desc.name, n)
+        | _ -> (
+            match nearest with
+            | Some (g, n) -> Some (desc.name, g, n)
+            | None -> None)
+      in
+      let nearest_below desc nearest =
+        match desc.occurs with
+        | Some (n, _) when n > 0 -> Some (desc.name, n)
+        | _ -> nearest
+      in
+      let rec first desc nearest =
+        match classify desc nearest with
+        | Some _ as found -> found
+        | None ->
+            let nearest' = nearest_below desc nearest in
+            List.find_map
+              (fun entry ->
+                match entry.node with
+                | DataDescription sub -> first sub nearest'
+                | ConditionName _ -> None)
+              desc.subordinates
+      in
+      first group None
+
+(** Refuse a group operand that is or contains a table field (group
+    MOVE): no-op for plain groups; otherwise the located CBL-62
+    diagnostic naming the first table-field item (the group itself when
+    it is a table field, else the first contained one). A name shadowed
+    by a loop/index binding writes the loop binder, never the table
+    binding, so it is not a table write. *)
+let refuse_group_operand ctx group_name =
+  if List.mem_assoc group_name ctx.local_overrides then ()
+  else
+    match first_table_field_in_group ctx group_name with
+    | None -> ()
+    | Some (field, occurs_name, count) ->
+        raise_cbl62 field occurs_name count
+
 (** Transform an identifier that might be a field access or REDEFINES.
 
     Resolution order:
@@ -514,9 +775,22 @@ let rec transform_identifier ctx id =
                mk_var (lookup_var ctx id)))
 
 
-(** Transform operand to CPS term *)
-and transform_operand ctx = function
-  | OpIdentifier id -> transform_identifier ctx id
+(** Transform operand to CPS term.
+
+    [~as_whole] marks a whole-value read: the operand is taken as one
+    UPLC value rather than one table element, so a bare table field
+    stays legal (CBL-62 covers element reads, not whole-table reads).
+    Only DISPLAY uses it today: tracing a table prints the whole list
+    and works at base, and DISPLAY is not a CBL-62 element position.
+    Every other caller takes the default element read. *)
+and transform_operand ?(as_whole = false) ctx = function
+  | OpIdentifier id ->
+      (* CBL-62: an unsubscripted table-field reference at an element-value
+         position is a located compile error. Subscripted reads
+         ([OpArrayAccess]/[OpQualifiedArray]) and whole-table positions
+         (SEARCH, LENGTH OF, CONTAINS/IN) never pass through this arm. *)
+      (if not as_whole then refuse_table_field_element ctx id);
+      transform_identifier ctx id
   | OpLiteral s ->
       (* CABOL alphanumeric literals ("hello", etc.) map to UPLC
          bytestrings. STRING / UNSTRING and other byte-oriented
@@ -1018,7 +1292,12 @@ and transform_operand ctx = function
           r1_reject_linkage_read ctx (field ^ " OF " ^ record);
           field_access_from_result ctx result
        | None ->
-           (* Not a LINKAGE field. Check whether [record] is a WS
+           (* Not a LINKAGE field. CBL-62: an unsubscripted table-field
+              reference is refused here too ([X OF G] with [X] under an
+              OCCURS group reads one element without a subscript),
+              unless this is a whole-value read. *)
+           (if not as_whole then refuse_table_field_element ctx field);
+           (* Check whether [record] is a WS
               level-01 group whose subordinates include [field]; if so,
               resolve via the qualified binding emitted by
               [Transform_perf.build_var_init_list], which distinguishes
@@ -1059,6 +1338,9 @@ and transform_operand ctx = function
             (field ^ " OF " ^ String.concat " OF " records);
           field_access_from_result ctx result
       | None ->
+          (* CBL-62: same unsubscripted table-field refusal as the
+             single-qualifier arm above, unless a whole-value read. *)
+          (if not as_whole then refuse_table_field_element ctx field);
           if List.exists
                (Field_resolver.linkage_name_exists
                   ctx.linkage_records ctx.linkage_param_names)
@@ -2804,6 +3086,17 @@ and transform_condition_body ctx cond =
     IS [NOT] OMITTED presence probe (CBL-33 boundary (a)) took over
     the [cond_name = "OMITTED"] spelling with a non-empty target. *)
 and transform_condition_identifier ctx cond_name var_name =
+      (* CBL-62: an 88-level condition name defined under a table field
+         reads one element of that field without a subscript. *)
+      (if var_name = "" then
+         (try
+            let var, _ = List.find (fun (_v, conds) ->
+              List.exists (fun (c, _) -> c = cond_name) conds
+            ) ctx.condition_values in
+            refuse_table_field_element ctx var
+          with Not_found -> ())
+       else
+         refuse_table_field_element ctx var_name);
       let resolved_var_term =
         if var_name = "" then
           (try

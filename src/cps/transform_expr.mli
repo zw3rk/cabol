@@ -60,6 +60,44 @@ val array_elem_wrap_primop :
 val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option
+
+(** CBL-62: [Some (occurs_name, count)] when the bare name resolves to
+    a table field (the item itself described with OCCURS, or subordinate
+    to one at any depth, in WORKING-STORAGE or LINKAGE); [None]
+    otherwise. See the implementation for the resolution mirror. *)
+val table_field_occurs :
+  Transform_context.context ->
+  string -> (Cabol_common.Ast.identifier * int) option
+
+(** CBL-62: refuse an unsubscripted table-field reference at an
+    element-value position with the located [CBL-62] diagnostic;
+    no-op when the name is not a table field. *)
+val refuse_table_field_element :
+  Transform_context.context -> string -> unit
+
+(** CBL-62: raise the located diagnostic for a known table field. *)
+val raise_cbl62 :
+  string -> Cabol_common.Ast.identifier -> int -> unit
+
+(** CBL-62: refuse a group operand that is or contains a table field
+    (group MOVE); no-op for plain groups. *)
+val refuse_group_operand :
+  Transform_context.context -> string -> unit
+
+(** CBL-62: [Some (occurs_name, count)] when [leaf_name] names a table
+    field under the [group_name] declaration. For MOVE CORRESPONDING
+    pairs, whose leaves resolve through qualified bindings. *)
+val table_field_under_group :
+  Transform_context.context ->
+  string -> string -> (Cabol_common.Ast.identifier * int) option
+
+(** CBL-62: [Some (field_name, occurs_name, count)] for the first
+    table-field item in pre-order under the named group (the group
+    itself when it is a table field, else the first contained table
+    field). For group-MOVE operands. *)
+val first_table_field_in_group :
+  Transform_context.context ->
+  string -> (Cabol_common.Ast.identifier * Cabol_common.Ast.identifier * int) option
 val find_datum_description :
   (Cabol_common.Ast.identifier * Cabol_common.Ast.loc
    * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
@@ -68,6 +106,7 @@ val transform_identifier :
   Transform_context.context ->
   Cabol_common.Ast.identifier -> Cps_ast.term
 val transform_operand :
+  ?as_whole:bool ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
 val transform_arith_op :

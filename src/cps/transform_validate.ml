@@ -1387,6 +1387,14 @@ let transform_assert ctx atype =
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
+  (* CBL-62: the target string, the tallying counter and the FOR item
+     each hold one value; an unsubscripted table field in any of them
+     is a located compile error. *)
+  Transform_expr.refuse_table_field_element ctx target;
+  Transform_expr.refuse_table_field_element ctx tallying;
+  (match for_what with
+   | InspectIdentifier id | InspectAll id | InspectAnyAsset id ->
+       Transform_expr.refuse_table_field_element ctx id);
   let tally_var = lookup_var ctx tallying in
   match for_what with
   | InspectIdentifier id ->
@@ -1797,6 +1805,9 @@ let count_body =
 
     REPLACING LEADING: same as FIRST but only matches at position 0. *)
 let transform_inspect_replacing ctx target replacing search_op replacement_op =
+  (* CBL-62: the target holds one value. Search and replacement resolve
+     through [Transform_expr.transform_operand] and refuse there. *)
+  Transform_expr.refuse_table_field_element ctx target;
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
   let target_var = lookup_var ctx target in

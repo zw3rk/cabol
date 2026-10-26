@@ -237,13 +237,26 @@ let analyze_document ~filename content =
                       check.errors
               with
               | Cabol_cps.Transform_error.Error err ->
+                  (* CBL-62: a located transform error (e.g. the
+                     unsubscripted-table-field refusal, which carries the
+                     referencing statement's span) ranges the diagnostic
+                     at that span; unlocated errors keep the
+                     whole-document fallback. *)
+                  let range =
+                    match err with
+                    | Cabol_cps.Transform_error.Located (Some loc, _) ->
+                        Lsp_protocol.ast_loc_to_range loc
+                    | _ -> document_range ()
+                  in
                   diags :=
                     !diags
-                    @ [ document_diagnostic
+                    @ [ Diagnostic.create ()
+                          ~range
                           ~severity:DiagnosticSeverity.Error
                           ~source:"cabol-cps"
-                          ("CPS transformation error: "
-                          ^ Cabol_cps.Transform_error.to_string err) ]
+                          ~message:
+                            ("CPS transformation error: "
+                            ^ Cabol_cps.Transform_error.to_string err) ]
               | e ->
                   diags := !diags @ [ internal "CPS" e ]);
           (Some prog, !diags)
