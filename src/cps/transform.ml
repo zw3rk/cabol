@@ -2414,46 +2414,544 @@ and transform_stmt_body ctx stmt =
          sequence combinator threads correctly. *)
       mk_value VUnit
 
-(** Transform STRING statement — concatenate sources into target *)
+(** Lane 31 (user decision 2026-10-26): COBOL STRING and UNSTRING.
+
+    Representation: a PIC X(n) VALUE literal is stored verbatim as
+    bytes (a non-empty literal whose byte length differs from the PIC
+    width is a strict compile error in [check_pic_value_mismatch]),
+    and MOVE to an X(n) scalar is a verbatim rebind with no padding or
+    truncation. STRING/UNSTRING results are verbatim bytestrings in
+    that same representation, so later comparisons and MOVEs behave as
+    they do for a MOVE. [n] is always the DECLARED PIC width
+    ([Redefines_utils.pic_length]); a PIC-less elementary item (the M1
+    alphanumeric default, which CBL-63 lets through) uses its current
+    runtime length as its extent instead.
+
+    Compile-time rules (Cardano target only — no-ops when CBL-57 is
+    inactive, so the Midnight target is unchanged):
+    - CBL-63: a STRING target / UNSTRING receiver must be an
+      elementary alphanumeric (PIC X) byte slot — a group, OCCURS
+      table, REDEFINES alias, MAP-OF, OPTIONAL, or USAGE DATA / encoded
+      item, or a non-alphanumeric PIC, is a located error, never a
+      silent wrong value.
+    - CBL-64: a WITH POINTER item must be an integer item large enough
+      to hold [size + 1] (STRING: declared target width + 1; UNSTRING:
+      declared source width — the literal byte length for literals —
+      + 1).
+    - CBL-65: a TALLYING IN item must be an integer item (no size
+      rule: it counts receivers acted upon).
+    CBL-57 (LINKAGE) and CBL-61 (clash) checks run first and are
+    unchanged.
+
+    Runtime rejections use the script's own error term, like the other
+    runtime rejections (an out-of-range subscript faults; REJECT
+    carries its message): [TError] at the statement location, whose
+    spans stay in uplc.map with the rest of the statement.
+
+    STRING: sources transfer left to right starting at position [p]
+    (WITH POINTER, else 1). A source DELIMITED BY SIZE transfers all
+    its bytes; DELIMITED BY [d] transfers the bytes before the first
+    occurrence of [d] (all of them when [d] does not occur). A source
+    without its own DELIMITED BY takes the delimiter of the next
+    source that has one; a trailing group with none is SIZE. Target
+    positions not written keep their old bytes; when the current value
+    is shorter than the start position the gap counts as spaces. A
+    start [p < 1] or [p > n], or a byte that must go to position
+    [n + 1], rejects. After a normal end the pointer holds
+    [start + transferred].
+
+    UNSTRING: scanning starts at position [p] (WITH POINTER, else 1);
+    [p < 1] or [p > source size] rejects, where the source size is the
+    declared PIC width for identifiers (the literal length for
+    literals, the runtime length when neither is known). Each receiver
+    takes the bytes from the scan position up to the earliest match of
+    any listed delimiter (the first listed wins ties), assigned
+    exactly as MOVE assigns (a verbatim rebind); the scan continues
+    past the matched delimiter, or ends with the rest of the source
+    when nothing matches. Receivers after the end of the data are NOT
+    changed; leftover data after the last receiver is fine. TALLYING
+    counts receivers acted upon (added to the old tally). After the
+    statement the pointer holds [start + examined] (fields plus
+    matched delimiters).
+
+    Shape note: per-receiver and per-check branches select VALUES
+    (value-position [TIf]s), never continuations, so the lowering is
+    linear in receivers and delimiters — the shared tail is built
+    once. The always-evaluated finder calls are guarded to in-bounds
+    scans, and every possibly-empty slice is guarded by its length, so
+    no evaluated term ever slices out of bounds. *)
+
+(** True iff [pic] denotes an alphanumeric slot (PIC X/A,
+    case-insensitive) — the same rule the semantic check's
+    [classify_pic] uses. *)
+and string_pic_is_alpha pic =
+  String.contains pic 'X' || String.contains pic 'x'
+  || String.contains pic 'A' || String.contains pic 'a'
+
+(** Decimal digits of a non-negative capacity: the PIC 9 width needed
+    to hold it. *)
+and string_digits_needed bound =
+  String.length (string_of_int bound)
+
+(** Integer-part display width of a picture: [pic_length] of the part
+    before any [V] (fractional positions hold no integer range; [S]
+    is skipped by [pic_length] like the sign). *)
+and string_int_capacity pic =
+  let upper = String.uppercase_ascii pic in
+  let intpart =
+    match String.index_opt upper 'V' with
+    | None -> upper
+    | Some i -> String.sub upper 0 i
+  in
+  Redefines_utils.pic_length intpart
+
+(** CBL-63: [name] (written at operand position [target]) must be an
+    elementary alphanumeric byte slot — the shapes MOVE can assign a
+    byte string to. [role] is ["STRING INTO target"] or
+    ["UNSTRING receiver"]. Undeclared names keep the existing
+    leniency for unknown names. *)
+and check_string_target ctx ~target name role =
+  if ctx.cbl57_active then
+    match Transform_expr.find_data_desc ctx name with
+    | None -> ()
+    | Some d ->
+        let reason =
+          if d.subordinates <> [] then Some "it is a group item"
+          else if d.occurs <> None then Some "it is an OCCURS table"
+          else if d.occurs_dynamic then Some "it is an OCCURS DYNAMIC list"
+          else if d.redefines <> None then Some "it is a REDEFINES alias"
+          else if d.map_of <> None then Some "it is a MAP-OF item"
+          else if d.optional_item then Some "it is an OPTIONAL item"
+          else (
+            match d.usage with
+            | Some Data ->
+                Some "it holds raw Data (USAGE DATA), not bytes"
+            | Some (Comp5 | Binary | Blockchain _ | OctetVector | ComputationalX) ->
+                Some "it is not a display-alphanumeric item"
+            | Some Display | None -> (
+                match d.picture with
+                | None -> None
+                | Some pic ->
+                    if string_pic_is_alpha pic then None
+                    else Some ("it is declared as PIC " ^ pic)))
+        in
+        (match reason with
+         | None -> ()
+         | Some why ->
+             Error.raise
+               (Error.StringRule
+                  ( Transform_expr.write_operand_loc ctx ~target,
+                    "CBL-63",
+                    Printf.sprintf
+                      "%s %s must be an elementary alphanumeric \
+                       (PIC X) item: %s." role name why)))
+
+(** Classify [name] as an integer slot for CBL-64/65: [Ok pic] ([pic]
+    is [None] for PIC-less COMP-5/BINARY, whose size cannot be checked
+    statically) or [Error why]. Undeclared names are [Ok None]
+    (existing leniency). *)
+and string_integer_slot ctx name =
+  match Transform_expr.find_data_desc ctx name with
+  | None -> Ok None
+  | Some d ->
+      if d.subordinates <> [] then Error "it is a group item"
+      else if d.occurs <> None then Error "it is an OCCURS table"
+      else if d.occurs_dynamic then Error "it is an OCCURS DYNAMIC list"
+      else if d.redefines <> None then Error "it is a REDEFINES alias"
+      else if d.map_of <> None then Error "it is a MAP-OF item"
+      else if d.optional_item then Error "it is an OPTIONAL item"
+      else (
+        match d.usage with
+        | Some Data -> Error "it holds raw Data (USAGE DATA)"
+        | _ -> (
+            match d.picture with
+            | Some pic when string_pic_is_alpha pic ->
+                Error ("it is declared as PIC " ^ pic)
+            | pic -> Ok pic))
+
+(** CBL-64: [name] (written at operand position [target]) must be an
+    integer item large enough to hold [need] ([size_name] size [n] +
+    1); [need] is [None] when no static size is known (a PIC-less
+    target/source extent), skipping only the size half. *)
+and check_string_pointer ctx ~target name ~need ~size_name ~n what =
+  if ctx.cbl57_active then
+    match string_integer_slot ctx name with
+    | Error why ->
+        let hold =
+          match need with
+          | None -> "large enough to hold the size + 1"
+          | Some bound ->
+              Printf.sprintf "large enough to hold %d (%s size %d + 1)" bound
+                size_name n
+        in
+        Error.raise
+          (Error.StringRule
+             ( Transform_expr.write_operand_loc ctx ~target,
+               "CBL-64",
+               Printf.sprintf "%s pointer %s must be an integer item %s: %s."
+                 what name hold why))
+    | Ok pic -> (
+        match pic, need with
+        | Some p, Some bound ->
+            let cap = string_int_capacity p in
+            let digits = string_digits_needed bound in
+            if cap < digits then
+              Error.raise
+                (Error.StringRule
+                   ( Transform_expr.write_operand_loc ctx ~target,
+                     "CBL-64",
+                     Printf.sprintf
+                       "%s pointer %s (PIC %s) holds at most %s but must \
+                        hold %d (%s size %d + 1): use PIC 9(%d) or \
+                        larger." what name p (String.make cap '9')
+                       bound size_name n digits))
+        | _ -> ())
+
+(** CBL-65: [name] (written at operand position [target]) must be an
+    integer item. No size rule: it counts receivers acted upon. *)
+and check_string_tally ctx ~target name =
+  if ctx.cbl57_active then
+    match string_integer_slot ctx name with
+    | Ok _ -> ()
+    | Error why ->
+        Error.raise
+          (Error.StringRule
+             ( Transform_expr.write_operand_loc ctx ~target,
+               "CBL-65",
+               Printf.sprintf
+                 "UNSTRING TALLYING IN counter %s must be an integer \
+                  item: %s." name why))
+
+(** Declared byte width of a STRING target: the PIC width, or [None]
+    for a PIC-less elementary item (CBL-63 lets those through; the
+    runtime length is the only extent known). *)
+and string_target_size ctx name =
+  match Transform_expr.find_data_desc ctx name with
+  | Some { picture = Some pic; _ } -> Some (Redefines_utils.pic_length pic)
+  | _ -> None
+
+(** Declared byte width of an UNSTRING source operand: the PIC width
+    for identifiers, the literal byte length for literals, [None]
+    when only the runtime length is known. *)
+and unstring_source_size ctx = function
+  | OpIdentifier id -> (
+      match Transform_expr.find_data_desc ctx id with
+      | Some { picture = Some pic; _ } ->
+          Some (Redefines_utils.pic_length pic)
+      | _ -> None)
+  | OpLiteral s -> Some (String.length s)
+  | _ -> None
+
+(** [bind_find_delim ~src_var ~delim_var ~src_len_var ~delim_len_var
+    find_var body]: bind [find_var] to the first-delimiter scanner —
+    [find pos] is the first position [p >= pos] where the
+    [delim_len]-byte [delim_var] matches [src_var], or -1. Callers
+    only apply it to in-bounds scans; the loop itself checks the end
+    position before every slice, so no evaluated slice leaves the
+    source. *)
+and bind_find_delim ~src_var ~delim_var ~src_len_var ~delim_len_var
+    find_var body =
+  (* DEF-B-09: the fix-combinator self binder is freshened. *)
+  let self_name = fresh_var "find_self" in
+  let pos_param = fresh_var "find_pos" in
+  let end_pos = fresh_var "find_end" in
+  let k_add = fresh_cont "find_add" in
+  let past_end = fresh_var "find_past" in
+  let k_gt = fresh_cont "find_gt" in
+  let substr = fresh_var "find_sub" in
+  let k_slice = fresh_cont "find_slice" in
+  let matches = fresh_var "find_match" in
+  let k_eq = fresh_cont "find_eq" in
+  let next_pos = fresh_var "find_next" in
+  let k_inc = fresh_cont "find_inc" in
+  let find_body =
+    TLetCont (k_add, [end_pos],
+      TLetCont (k_gt, [past_end],
+        TIf (TVar past_end,
+          mk_value (VInt (-1)),
+          TLetCont (k_slice, [substr],
+            TLetCont (k_eq, [matches],
+              TIf (TVar matches,
+                TVar pos_param,
+                TLetCont (k_inc, [next_pos],
+                  TApp (TVar self_name, [TVar next_pos]),
+                  TPrimApp (PAdd, [TVar pos_param; mk_value (VInt 1)], k_inc))),
+              TPrimApp (PEqualsByteString, [TVar substr; TVar delim_var], k_eq)),
+            TPrimApp (PSliceByteString,
+              [TVar pos_param; TVar delim_len_var; TVar src_var], k_slice))),
+        TPrimApp (PLt, [TVar src_len_var; TVar end_pos], k_gt)),
+      TPrimApp (PAdd, [TVar pos_param; TVar delim_len_var], k_add))
+  in
+  let find_defn =
+    TApp (mk_value (VBuiltin "fix"), [
+      TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
+        TApp (mk_value (VBuiltin "lambda"), [mk_var pos_param;
+          find_body])])])
+  in
+  TLet (find_var, find_defn, body)
+
+(** Transform STRING statement — COBOL concatenation with DELIMITED
+    BY, WITH POINTER and overflow rejection. *)
 and transform_string_stmt ctx s =
   (* CBL-57: refuse before lowering (write_spans order:
-     [target; pointer?]). The pointer is never bound by the lowering,
-     but a LINKAGE pointer is a write the user meant and lost. *)
+     [target; pointer?]). The pointer is always bound by the lane-31
+     lowering, and a LINKAGE pointer is still a write the user meant. *)
   Transform_expr.check_plain_write_target ctx ~target:0 s.target;
   (match s.string_pointer with
    | None -> ()
    | Some pointer ->
        Transform_expr.check_plain_write_target ctx ~target:1 pointer);
-  let concat_sources sources =
-    match sources with
-    | [] -> mk_value (VByteString Bytes.empty)
-    | [(op, _delim)] ->
-        Transform_expr.transform_operand ctx op
-    | (first_op, _) :: rest ->
-        List.fold_left (fun acc_term (op, _delim) ->
-          let k = fresh_cont "concat_k" in
-          let result = fresh_var "concat_result" in
-          TLetCont (
-            k,
-            [result],
-            TVar result,
-            TPrimApp (PConcat, [acc_term; Transform_expr.transform_operand ctx op], k)
-          )
-        ) (Transform_expr.transform_operand ctx first_op) rest
+  (* Lane 31 (CBL-63/64): static shape rules, after CBL-57 so a
+     LINKAGE item still reports CBL-57. No-ops on Midnight. *)
+  check_string_target ctx ~target:0 s.target "STRING INTO target";
+  let target_size = string_target_size ctx s.target in
+  let pointer_need =
+    match target_size with Some n -> Some (n + 1) | None -> None
   in
-  let result_term = concat_sources s.sources in
-  TLet (s.target, result_term, mk_value VUnit)
+  let target_n = Option.value ~default:0 target_size in
+  (match s.string_pointer with
+   | None -> ()
+   | Some pointer ->
+       check_string_pointer ctx ~target:1 pointer ~need:pointer_need
+         ~size_name:"target" ~n:target_n "STRING");
+  (* COBOL grouping: a source without its own DELIMITED BY takes the
+     delimiter of the next source that has one; a trailing group with
+     none at all is SIZE. *)
+  let resolved =
+    let _, acc =
+      List.fold_right
+        (fun (op, delim) (carry, acc) ->
+          match delim with
+          | Some _ as d -> (d, (op, d) :: acc)
+          | None -> (carry, (op, carry) :: acc))
+        s.sources (None, [])
+    in
+    List.map (fun (op, d) -> (op, Option.value ~default:DelimitedSize d)) acc
+  in
+  (* Bind every source and delimiter operand once. *)
+  let bound =
+    List.map
+      (fun (op, delim) ->
+        let src_var = fresh_var "str_src" in
+        let src_term = Transform_expr.transform_operand ctx op in
+        let delim_info =
+          match delim with
+          | DelimitedSize -> None
+          | DelimitedBy d ->
+              let delim_var = fresh_var "str_delim" in
+              Some (delim_var, Transform_expr.transform_operand ctx d)
+        in
+        (src_var, src_term, delim_info))
+      resolved
+  in
+  let bind_operands body =
+    List.fold_right
+      (fun (src_var, src_term, delim_info) rest ->
+        let inner =
+          match delim_info with
+          | None -> rest
+          | Some (delim_var, delim_term) -> TLet (delim_var, delim_term, rest)
+        in
+        TLet (src_var, src_term, inner))
+      bound body
+  in
+  bind_operands
+    (let rec build_transfers parts acc_lens acc_bytes =
+       match parts with
+       | [] -> assemble_string (List.rev acc_lens) (List.rev acc_bytes)
+       | (src_var, _, delim_info) :: rest ->
+           let src_len = fresh_var "str_srclen" in
+           bind_primop PLengthOfByteString [ mk_var src_var ] src_len
+             (match delim_info with
+              | None ->
+                  (* DELIMITED BY SIZE: the whole source. *)
+                  build_transfers rest (src_len :: acc_lens)
+                    (mk_var src_var :: acc_bytes)
+              | Some (delim_var, _) ->
+                  let delim_len = fresh_var "str_dellen" in
+                  let find_var = fresh_var "str_find" in
+                  bind_primop PLengthOfByteString [ mk_var delim_var ]
+                    delim_len
+                    (bind_find_delim ~src_var ~delim_var
+                       ~src_len_var:src_len ~delim_len_var:delim_len
+                       find_var
+                       (let m = fresh_var "str_m" in
+                        TLet (m, TApp (TVar find_var, [ mk_value (VInt 0) ]),
+                          (let m_neg = fresh_var "str_mneg" in
+                           let k_neg = fresh_cont "str_mneg" in
+                           let take_len = fresh_var "str_takelen" in
+                           let take_bytes = fresh_var "str_takebytes" in
+                           let k_takebytes = fresh_cont "str_takebytes" in
+                           TLetCont (k_neg, [m_neg],
+                             TLet (take_len,
+                               TIf (TVar m_neg, TVar src_len, TVar m),
+                               TLetCont (k_takebytes, [take_bytes],
+                                 build_transfers rest
+                                   (take_len :: acc_lens)
+                                   (TVar take_bytes :: acc_bytes),
+                                 TPrimApp (PSliceByteString,
+                                   [ mk_value (VInt 0); TVar take_len;
+                                     mk_var src_var ], k_takebytes))),
+                             TPrimApp
+                               (PLt, [ mk_var m; mk_value (VInt 0) ], k_neg)))))))
+     and assemble_string lens byte_terms =
+       (* total transferred bytes *)
+       let total = fresh_var "str_total" in
+       let bind_total body =
+         let rec go acc = function
+           | [] -> TLet (total, acc, body)
+           | l :: ls ->
+               let s = fresh_var "str_sum" in
+               let k = fresh_cont "str_sum" in
+               TLetCont (k, [s], go (TVar s) ls,
+                 TPrimApp (PAdd, [acc; TVar l], k))
+         in
+         go (mk_value (VInt 0)) lens
+       in
+       bind_total
+         (let old_term = Transform_expr.transform_identifier ctx s.target in
+          let old_len = fresh_var "str_oldlen" in
+          bind_primop PLengthOfByteString [ old_term ] old_len
+            (let p_term =
+               match s.string_pointer with
+               | None -> mk_value (VInt 1)
+               | Some ptr ->
+                   Transform_expr.transform_operand ctx (OpIdentifier ptr)
+             in
+             let p0 = fresh_var "str_p0" in
+             TLet (p0, p_term,
+               let n_term =
+                 match target_size with
+                 | Some n -> mk_value (VInt n)
+                 | None -> TVar old_len
+               in
+               let err = TError "Transaction rejected: STRING overflow" in
+               let c1 = fresh_var "str_c1" in
+               let k1 = fresh_cont "str_c1" in
+               let c2 = fresh_var "str_c2" in
+               let k2 = fresh_cont "str_c2" in
+               let end_pos = fresh_var "str_endpos" in
+               let kend = fresh_cont "str_endpos" in
+               let limit = fresh_var "str_limit" in
+               let klimit = fresh_cont "str_limit" in
+               let c3 = fresh_var "str_c3" in
+               let k3 = fresh_cont "str_c3" in
+               TLetCont (k1, [c1],
+                 TIf (TVar c1, err,
+                   TLetCont (k2, [c2],
+                     TIf (TVar c2, err,
+                       TLetCont (kend, [end_pos],
+                         TLetCont (klimit, [limit],
+                           TLetCont (k3, [c3],
+                             TIf (TVar c3, err,
+                               build_result old_term old_len p0 total
+                                 byte_terms),
+                             TPrimApp
+                               (PLt, [TVar limit; TVar end_pos], k3)),
+                           TPrimApp
+                             (PAdd, [n_term; mk_value (VInt 1)], klimit)),
+                         TPrimApp
+                           (PAdd, [TVar p0; TVar total], kend))),
+                     TPrimApp (PLt, [n_term; TVar p0], k2))),
+                 TPrimApp (PLt, [TVar p0; mk_value (VInt 1)], k1)))))
+     and build_result old_term old_len p0 total byte_terms =
+       (* prefix_len = p0 - 1; have = min(old_len, prefix_len);
+          prefix = slice(old, 0, have) + replicateByte(gap, 32). *)
+       let prefix_len = fresh_var "str_prefixlen" in
+       let k_prefix = fresh_cont "str_prefixlen" in
+       TLetCont (k_prefix, [prefix_len],
+         (let cmin = fresh_var "str_cmin" in
+          let kmin = fresh_cont "str_cmin" in
+          let have = fresh_var "str_have" in
+          let gap = fresh_var "str_gap" in
+          let kgap = fresh_cont "str_gap" in
+          let spaces = fresh_var "str_spaces" in
+          let kspaces = fresh_cont "str_spaces" in
+          let head_prefix = fresh_var "str_headprefix" in
+          let khead = fresh_cont "str_headprefix" in
+          let prefix = fresh_var "str_prefix" in
+          let kprefix = fresh_cont "str_prefix" in
+          TLetCont (kmin, [cmin],
+            TLet (have,
+              TIf (TVar cmin, TVar old_len, TVar prefix_len),
+              TLetCont (kgap, [gap],
+                TLetCont (kspaces, [spaces],
+                  TLetCont (khead, [head_prefix],
+                    TLetCont (kprefix, [prefix],
+                      build_tail old_term old_len p0 total prefix byte_terms,
+                      TPrimApp
+                        (PConcat, [TVar head_prefix; TVar spaces], kprefix)),
+                    TPrimApp (PSliceByteString,
+                      [mk_value (VInt 0); TVar have; old_term], khead)),
+                  TPrimApp (PReplicateByte,
+                    [TVar gap; mk_value (VInt 32)], kspaces)),
+                TPrimApp (PSub, [TVar prefix_len; TVar have], kgap))),
+            TPrimApp (PLt, [TVar old_len; TVar prefix_len], kmin))),
+         TPrimApp (PSub, [TVar p0; mk_value (VInt 1)], k_prefix))
+     and build_tail old_term old_len p0 total prefix byte_terms =
+       (* tail_start = p0 + total - 1; tail_len = max(0, old_len -
+          tail_start); tail = slice(old, tail_start, tail_len). *)
+       let t1 = fresh_var "str_t1" in
+       let kt1 = fresh_cont "str_t1" in
+       let tail_start = fresh_var "str_tailstart" in
+       let kts = fresh_cont "str_tailstart" in
+       let tail_raw = fresh_var "str_tailraw" in
+       let ktr = fresh_cont "str_tailraw" in
+       let ctail = fresh_var "str_ctail" in
+       let kct = fresh_cont "str_ctail" in
+       let tail_len = fresh_var "str_taillen" in
+       let tail = fresh_var "str_tail" in
+       let ktail = fresh_cont "str_tail" in
+       TLetCont (kt1, [t1],
+         TLetCont (kts, [tail_start],
+           TLetCont (ktr, [tail_raw],
+             TLetCont (kct, [ctail],
+               TLet (tail_len,
+                 TIf (TVar ctail, mk_value (VInt 0), TVar tail_raw),
+                 TLetCont (ktail, [tail],
+                   finish_string p0 total prefix byte_terms tail,
+                   TPrimApp (PSliceByteString,
+                     [TVar tail_start; TVar tail_len; old_term], ktail))),
+               TPrimApp (PLt, [TVar tail_raw; mk_value (VInt 0)], kct)),
+             TPrimApp (PSub, [TVar old_len; TVar tail_start], ktr)),
+           TPrimApp (PSub, [TVar t1; mk_value (VInt 1)], kts)),
+         TPrimApp (PAdd, [TVar p0; TVar total], kt1))
+     and finish_string p0 total prefix byte_terms tail =
+       let rec concat_terms terms body =
+         match terms with
+         | [] -> body (mk_value (VByteString Bytes.empty))
+         | [t] -> body t
+         | t :: ts ->
+             concat_terms ts (fun rest_term ->
+               let v = fresh_var "str_cat" in
+               let k = fresh_cont "str_cat" in
+               TLetCont (k, [v], body (TVar v),
+                 TPrimApp (PConcat, [t; rest_term], k)))
+       in
+       concat_terms (TVar prefix :: byte_terms @ [TVar tail])
+         (fun new_bytes ->
+           let p_end = fresh_var "str_pend" in
+           let kpend = fresh_cont "str_pend" in
+           TLet (s.target, new_bytes,
+             match s.string_pointer with
+             | None -> mk_value VUnit
+             | Some ptr ->
+                 TLetCont (kpend, [p_end],
+                   TLet (ptr, TVar p_end, mk_value VUnit),
+                   TPrimApp (PAdd, [TVar p0; TVar total], kpend))))
+     in
+     build_transfers bound [] [])
 
-(** Transform UNSTRING statement.
 
-    Splits a source ByteString by the first delimiter and assigns substrings to
-    target variables in order. Uses a recursive delimiter-search function
-    (via fix combinator) that scans byte-by-byte with SliceByteString/EqualsByteString. *)
+(** Transform UNSTRING statement — COBOL delimited split with WITH
+    POINTER, first-listed-wins multi-delimiter choice, TALLYING IN and
+    end-of-data rules (the D1-D3 semantics in the lane-31 block
+    above). *)
 and transform_unstring_stmt ctx u =
   (* CBL-57: refuse every target before lowering (write_spans order:
-     [targets...; pointer?; tallying?]). Pointer and tallying are
-     never bound by the lowering, but a LINKAGE one is a write the
-     user meant and lost. *)
+     [targets...; pointer?; tallying?]). The pointer and tallying are
+     always bound by the lane-31 lowering, and a LINKAGE one is still
+     a write the user meant. *)
   List.iteri
     (fun i target ->
       Transform_expr.check_plain_write_target ctx ~target:i target)
@@ -2470,127 +2968,340 @@ and transform_unstring_stmt ctx u =
    | None -> ()
    | Some tally ->
        Transform_expr.check_plain_write_target ctx ~target:after_pointer tally);
+  (* Lane 31 (CBL-63/64/65): static shape rules, after CBL-57 so a
+     LINKAGE item still reports CBL-57. No-ops on Midnight. *)
+  List.iteri
+    (fun i target ->
+      check_string_target ctx ~target:i target "UNSTRING receiver")
+    u.targets;
+  let src_size = unstring_source_size ctx u.source in
+  let pointer_need =
+    match src_size with Some n -> Some (n + 1) | None -> None
+  in
+  let src_n = Option.value ~default:0 src_size in
+  (match u.unstring_pointer with
+   | None -> ()
+   | Some pointer ->
+       check_string_pointer ctx ~target:after_targets pointer
+         ~need:pointer_need ~size_name:"source" ~n:src_n "UNSTRING");
+  (match u.tallying with
+   | None -> ()
+   | Some tally -> check_string_tally ctx ~target:after_pointer tally);
   match u.targets with
   | [] -> mk_value VUnit
   | _ ->
-      let source_term = Transform_expr.transform_operand ctx u.source in
-      let delim_term = match u.delimiters with
-        | d :: _ -> Transform_expr.transform_operand ctx d
-        | [] -> mk_value (VByteString (Bytes.of_string ","))
+      (* Bind the source and every delimiter operand once. *)
+      let src_var = fresh_var "unstr_src" in
+      let src_term = Transform_expr.transform_operand ctx u.source in
+      let delim_bound =
+        List.map
+          (fun d ->
+            let delim_var = fresh_var "unstr_delim" in
+            (delim_var, Transform_expr.transform_operand ctx d))
+          u.delimiters
       in
-
-      let src_var = fresh_var "unsrc" in
-      let delim_var = fresh_var "undelim" in
-  (* DEF-B-09: freshen the literal length binders. *)
-  let unsrc_len = fresh_var "unsrc_len" in
-  let undelim_len = fresh_var "undelim_len" in
-
-      TLet (src_var, source_term,
-        TLet (delim_var, delim_term,
-          bind_primop PLengthOfByteString [TVar src_var] unsrc_len (
-            bind_primop PLengthOfByteString [TVar delim_var] undelim_len (
-
-              (* Recursive find-delimiter function:
-                 fix(λself. λpos.
-                   let end_pos = pos + delim_len in
-                   if end_pos > src_len then -1
-                   else let substr = sliceByteString(pos, delim_len, src) in
-                        if equalsByteString(substr, delim) then pos
-                        else self(pos + 1)) *)
-              let find_fn = fresh_var "find_delim" in
-              let self_name = "self" in
-              let pos_param = fresh_var "pos" in
-
-              let find_body =
-                let end_pos = fresh_var "end_pos" in
-                let k_add = fresh_cont "fadd" in
-                let past_end = fresh_var "past_end" in
-                let k_gt = fresh_cont "fgt" in
-                let substr = fresh_var "substr" in
-                let k_slice = fresh_cont "fslice" in
-                let matches = fresh_var "matches" in
-                let k_eq = fresh_cont "feq" in
-                let next_pos = fresh_var "next_pos" in
-                let k_inc = fresh_cont "finc" in
-
-                TLetCont (k_add, [end_pos],
-                  TLetCont (k_gt, [past_end],
-                    TIf (TVar past_end,
-                      mk_value (VInt (-1)),
-                      TLetCont (k_slice, [substr],
-                        TLetCont (k_eq, [matches],
-                          TIf (TVar matches,
-                            TVar pos_param,
-                            TLetCont (k_inc, [next_pos],
-                              TApp (TVar self_name, [TVar next_pos]),
-                              TPrimApp (PAdd, [TVar pos_param; mk_value (VInt 1)], k_inc))),
-                          TPrimApp (PEqualsByteString, [TVar substr; TVar delim_var], k_eq)),
-                        TPrimApp (PSliceByteString,
-                          [TVar pos_param; TVar undelim_len; TVar src_var], k_slice))),
-                    TPrimApp (PLt, [TVar unsrc_len; TVar end_pos], k_gt)),
-                  TPrimApp (PAdd, [TVar pos_param; TVar undelim_len], k_add))
+      TLet (src_var, src_term,
+        (let src_len = fresh_var "unstr_srclen" in
+         bind_primop PLengthOfByteString [ mk_var src_var ] src_len
+           (let rec bind_delims bound acc body =
+              match bound with
+              | [] -> body (List.rev acc)
+              | (delim_var, delim_term) :: rest ->
+                  TLet (delim_var, delim_term,
+                    (let delim_len = fresh_var "unstr_dellen" in
+                     let find_var = fresh_var "unstr_find" in
+                     bind_primop PLengthOfByteString [ mk_var delim_var ]
+                       delim_len
+                       (bind_find_delim ~src_var ~delim_var
+                          ~src_len_var:src_len ~delim_len_var:delim_len
+                          find_var
+                          (bind_delims rest
+                             ((delim_var, delim_len, find_var) :: acc)
+                             body))))
+            and start_scan finders =
+              let p_term =
+                match u.unstring_pointer with
+                | None -> mk_value (VInt 1)
+                | Some ptr ->
+                    Transform_expr.transform_operand ctx (OpIdentifier ptr)
               in
-
-              let find_defn =
-                TApp (mk_value (VBuiltin "fix"), [
-                  TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
-                    TApp (mk_value (VBuiltin "lambda"), [mk_var pos_param;
-                      find_body])])])
+              let p0 = fresh_var "unstr_p0" in
+              TLet (p0, p_term,
+                let size_term =
+                  match src_size with
+                  | Some n -> mk_value (VInt n)
+                  | None -> TVar src_len
+                in
+                let err =
+                  TError "Transaction rejected: UNSTRING pointer out of range"
+                in
+                let c1 = fresh_var "unstr_c1" in
+                let k1 = fresh_cont "unstr_c1" in
+                let c2 = fresh_var "unstr_c2" in
+                let k2 = fresh_cont "unstr_c2" in
+                TLetCont (k1, [c1],
+                  TIf (TVar c1, err,
+                    TLetCont (k2, [c2],
+                      TIf (TVar c2, err, init_scan finders p0),
+                      TPrimApp (PLt, [size_term; TVar p0], k2))),
+                  TPrimApp (PLt, [TVar p0; mk_value (VInt 1)], k1)))
+            and init_scan finders p0 =
+              let scan = fresh_var "unstr_scan" in
+              let kscan = fresh_cont "unstr_scan" in
+              let examined = fresh_var "unstr_examined" in
+              let acted = fresh_var "unstr_acted" in
+              let cend = fresh_var "unstr_cend" in
+              let kcend = fresh_cont "unstr_cend" in
+              let ended = fresh_var "unstr_ended" in
+              TLetCont (kscan, [scan],
+                TLet (examined, mk_value (VInt 0),
+                  TLet (acted, mk_value (VInt 0),
+                    TLetCont (kcend, [cend],
+                      TLet (ended,
+                        TIf (TVar cend,
+                          mk_value (VBool false),
+                          mk_value (VBool true)),
+                        chain_receivers finders p0 u.targets scan examined
+                          acted ended),
+                      TPrimApp (PLt, [TVar scan; TVar src_len], kcend)))),
+                TPrimApp (PSub, [TVar p0; mk_value (VInt 1)], kscan))
+            and chain_receivers finders p0 targets scan_v examined_v acted_v
+                ended_v =
+              match targets with
+              | [] -> finish_unstring p0 examined_v acted_v
+              | target :: rest ->
+                  let sl = fresh_var "unstr_sl" in
+                  let ksl = fresh_cont "unstr_sl" in
+                  TLetCont (ksl, [sl],
+                    (let rec bind_ms bound acc =
+                       match bound with
+                       | [] -> pick_best (List.rev acc)
+                       | (_delim_var, delim_len, find_var) :: fs ->
+                           let m = fresh_var "unstr_m" in
+                           TLet (m,
+                             TIf (TVar sl,
+                               TApp (TVar find_var, [TVar scan_v]),
+                               mk_value (VInt (-1))),
+                             bind_ms fs ((m, delim_len) :: acc))
+                     and pick_best = function
+                       | [] ->
+                           (* Unreachable: the grammar needs at least
+                              one delimiter; behave as never-match. *)
+                           split_best (mk_value (VInt (-1)))
+                             (mk_value (VInt 0))
+                       | (m1, dl1) :: more ->
+                           let rec pick best_v bestlen_v = function
+                             | [] ->
+                                 split_best (TVar best_v) (TVar bestlen_v)
+                             | (m, dl) :: ms ->
+                                 let c1 = fresh_var "unstr_c1" in
+                                 let kc1 = fresh_cont "unstr_c1" in
+                                 let c2 = fresh_var "unstr_c2" in
+                                 let kc2 = fresh_cont "unstr_c2" in
+                                 let c3 = fresh_var "unstr_c3" in
+                                 let kc3 = fresh_cont "unstr_c3" in
+                                 let take = fresh_var "unstr_take" in
+                                 let best' = fresh_var "unstr_best" in
+                                 let bestlen' = fresh_var "unstr_bestlen" in
+                                 TLetCont (kc1, [c1],
+                                   TLetCont (kc2, [c2],
+                                     TLetCont (kc3, [c3],
+                                       TLet (take,
+                                         TIf (TVar c1,
+                                           mk_value (VBool false),
+                                           TIf (TVar c2,
+                                             mk_value (VBool true),
+                                             TVar c3)),
+                                         TLet (best',
+                                           TIf (TVar take, TVar m,
+                                             TVar best_v),
+                                           TLet (bestlen',
+                                             TIf (TVar take, TVar dl,
+                                               TVar bestlen_v),
+                                             pick best' bestlen' ms))),
+                                       TPrimApp
+                                         (PLt, [TVar m; TVar best_v], kc3)),
+                                     TPrimApp
+                                       (PLt,
+                                         [TVar best_v; mk_value (VInt 0)],
+                                         kc2)),
+                                   TPrimApp
+                                     (PLt, [TVar m; mk_value (VInt 0)], kc1))
+                           in
+                           pick m1 dl1 more
+                     and split_best best_term bestlen_term =
+                       let cneg = fresh_var "unstr_cneg" in
+                       let kcneg = fresh_cont "unstr_cneg" in
+                       let is_match = fresh_var "unstr_ismatch" in
+                       TLetCont (kcneg, [cneg],
+                         TLet (is_match,
+                           TIf (TVar cneg,
+                             mk_value (VBool false),
+                             mk_value (VBool true)),
+                           (let nm_len = fresh_var "unstr_nmlen" in
+                            let knm = fresh_cont "unstr_nmlen" in
+                            let fm_len = fresh_var "unstr_fmlen" in
+                            let kfm = fresh_cont "unstr_fmlen" in
+                            let match_scan = fresh_var "unstr_mscan" in
+                            let kms = fresh_cont "unstr_mscan" in
+                            let nm_ex = fresh_var "unstr_nmex" in
+                            let knmex = fresh_cont "unstr_nmex" in
+                            let fm_ex1 = fresh_var "unstr_fmex1" in
+                            let kfmex1 = fresh_cont "unstr_fmex1" in
+                            let fm_ex = fresh_var "unstr_fmex" in
+                            let kfmex = fresh_cont "unstr_fmex" in
+                            let act1 = fresh_var "unstr_act1" in
+                            let kact1 = fresh_cont "unstr_act1" in
+                            let cendm = fresh_var "unstr_cendm" in
+                            let kcendm = fresh_cont "unstr_cendm" in
+                            TLetCont (knm, [nm_len],
+                              TLetCont (kfm, [fm_len],
+                                TLetCont (kms, [match_scan],
+                                  TLetCont (knmex, [nm_ex],
+                                    TLetCont (kfmex1, [fm_ex1],
+                                      TLetCont (kfmex, [fm_ex],
+                                        TLetCont (kact1, [act1],
+                                          TLetCont (kcendm, [cendm],
+                                            split_select target rest
+                                              finders p0 scan_v examined_v
+                                              acted_v ended_v is_match
+                                              nm_len fm_len match_scan nm_ex
+                                              fm_ex act1 cendm,
+                                            TPrimApp
+                                              (PLt,
+                                                [TVar match_scan; TVar src_len],
+                                                kcendm)),
+                                          TPrimApp
+                                            (PAdd,
+                                              [TVar acted_v; mk_value (VInt 1)],
+                                              kact1)),
+                                        TPrimApp
+                                          (PAdd,
+                                            [TVar fm_ex1; bestlen_term],
+                                            kfmex)),
+                                      TPrimApp
+                                        (PAdd,
+                                          [TVar examined_v; TVar fm_len],
+                                          kfmex1)),
+                                    TPrimApp
+                                      (PAdd,
+                                        [TVar examined_v; TVar nm_len],
+                                        knmex)),
+                                  TPrimApp
+                                    (PAdd, [best_term; bestlen_term], kms)),
+                                TPrimApp
+                                  (PSub, [best_term; TVar scan_v], kfm)),
+                              TPrimApp
+                                (PSub, [TVar src_len; TVar scan_v], knm)))),
+                         TPrimApp
+                           (PLt, [best_term; mk_value (VInt 0)], kcneg))
+                     in
+                     bind_ms finders []),
+                    TPrimApp (PLt, [TVar scan_v; TVar src_len], ksl))
+            and split_select target rest finders p0 scan_v examined_v acted_v
+                ended_v is_match nm_len fm_len match_scan nm_ex fm_ex act1
+                cendm =
+              (* Clamp the evaluated slices: scan_eff = min(scan,
+                 src_len); lens are max(0, raw). Unconditional slices
+                 then stay in the total slice shapes (clamp at end,
+                 past-end start is empty). *)
+              let cse = fresh_var "unstr_cse" in
+              let kcse = fresh_cont "unstr_cse" in
+              let scan_eff = fresh_var "unstr_scaneff" in
+              let cnm = fresh_var "unstr_cnm" in
+              let knm2 = fresh_cont "unstr_cnm" in
+              let nm_len_ok = fresh_var "unstr_nmlenok" in
+              let cfm = fresh_var "unstr_cfm" in
+              let kfm2 = fresh_cont "unstr_cfm" in
+              let fm_len_ok = fresh_var "unstr_fmlenok" in
+              TLetCont (kcse, [cse],
+                TLet (scan_eff,
+                  TIf (TVar cse, TVar src_len, TVar scan_v),
+                  TLetCont (knm2, [cnm],
+                    TLet (nm_len_ok,
+                      TIf (TVar cnm, mk_value (VInt 0), TVar nm_len),
+                      TLetCont (kfm2, [cfm],
+                        TLet (fm_len_ok,
+                          TIf (TVar cfm, mk_value (VInt 0), TVar fm_len),
+                          (let fmatch = fresh_var "unstr_fmatch" in
+                           let kfm3 = fresh_cont "unstr_fmatch" in
+                           let fnomatch = fresh_var "unstr_fnomatch" in
+                           let knm3 = fresh_cont "unstr_fnomatch" in
+                           let new_val = fresh_var "unstr_newval" in
+                           let new_scan = fresh_var "unstr_newscan" in
+                           let new_examined = fresh_var "unstr_newexamined" in
+                           let new_acted = fresh_var "unstr_newacted" in
+                           let new_ended = fresh_var "unstr_newended" in
+                           TLetCont (kfm3, [fmatch],
+                             TLetCont (knm3, [fnomatch],
+                               TLet (new_val,
+                                 TIf (TVar ended_v, mk_var target,
+                                   TIf (TVar is_match, TVar fmatch,
+                                     TVar fnomatch)),
+                                 TLet (new_scan,
+                                   TIf (TVar ended_v, TVar scan_v,
+                                     TIf (TVar is_match, TVar match_scan,
+                                       TVar src_len)),
+                                   TLet (new_examined,
+                                     TIf (TVar ended_v, TVar examined_v,
+                                       TIf (TVar is_match, TVar fm_ex,
+                                         TVar nm_ex)),
+                                     TLet (new_acted,
+                                       TIf (TVar ended_v, TVar acted_v,
+                                         TVar act1),
+                                       TLet (new_ended,
+                                         TIf (TVar ended_v,
+                                           mk_value (VBool true),
+                                           TIf (TVar is_match,
+                                             TIf (TVar cendm,
+                                               mk_value (VBool false),
+                                               mk_value (VBool true)),
+                                             mk_value (VBool true))),
+                                         TLet (target, TVar new_val,
+                                           TLet (scan_v, TVar new_scan,
+                                             TLet (examined_v,
+                                               TVar new_examined,
+                                               TLet (acted_v, TVar new_acted,
+                                                 TLet (ended_v, TVar new_ended,
+                                                   chain_receivers finders p0
+                                                     rest scan_v examined_v
+                                                     acted_v
+                                                     ended_v)))))))))),
+                               TPrimApp (PSliceByteString,
+                                 [TVar scan_eff; TVar nm_len_ok;
+                                  TVar src_var], knm3)),
+                             TPrimApp (PSliceByteString,
+                               [TVar scan_eff; TVar fm_len_ok; TVar src_var],
+                               kfm3)))),
+                        TPrimApp
+                          (PLt, [TVar fm_len; mk_value (VInt 0)], kfm2))),
+                    TPrimApp (PLt, [TVar nm_len; mk_value (VInt 0)], knm2))),
+                TPrimApp (PLt, [TVar src_len; TVar scan_v], kcse))
+            and finish_unstring p0_v examined_v acted_v =
+              let p_end = fresh_var "unstr_pend" in
+              let kpend = fresh_cont "unstr_pend" in
+              let t_new = fresh_var "unstr_tnew" in
+              let knew = fresh_cont "unstr_tnew" in
+              let tally_term =
+                match u.tallying with
+                | None -> mk_value VUnit
+                | Some tally ->
+                    let tally_old =
+                      Transform_expr.transform_identifier ctx tally
+                    in
+                    TLetCont (knew, [t_new],
+                      TLet (tally, TVar t_new, mk_value VUnit),
+                      TPrimApp
+                        (PAdd, [tally_old; TVar acted_v], knew))
               in
-
-              (* Generate split logic for each target:
-                 find delimiter, extract substring, advance position. *)
-              let rec gen_splits pos_var targets =
-                match targets with
-                | [] -> mk_value VUnit
-                | [last_target] ->
-                    let rest_len = fresh_var "rest_len" in
-                    let k_sub = fresh_cont "rsub" in
-                    let rest_str = fresh_var "rest_str" in
-                    let k_rslice = fresh_cont "rslice" in
-                    TLetCont (k_sub, [rest_len],
-                      TLetCont (k_rslice, [rest_str],
-                        TLet (last_target, TVar rest_str, mk_value VUnit),
-                        TPrimApp (PSliceByteString,
-                          [TVar pos_var; TVar rest_len; TVar src_var], k_rslice)),
-                      TPrimApp (PSub, [TVar unsrc_len; TVar pos_var], k_sub))
-                | target :: rest ->
-                    (* Compute the delimiter position and dispatch on
-                       whether it ran off the end. Targeting k_neg
-                       directly from the PLt primop avoids a stray
-                       middleman continuation whose cont-body never
-                       chained back, which was leaving the bool
-                       hanging as the outer result. *)
-                    let dp = fresh_var "dp" in
-                    let dp_neg = fresh_var "dp_neg" in
-                    let k_neg = fresh_cont "fneg" in
-                    let part_len = fresh_var "plen" in
-                    let k_plen = fresh_cont "fplen" in
-                    let part_str = fresh_var "pstr" in
-                    let k_pslice = fresh_cont "fpslice" in
-                    let next_pos = fresh_var "npos" in
-                    let k_npos = fresh_cont "fnpos" in
-
-                    TLet (dp, TApp (TVar find_fn, [TVar pos_var]),
-                      TLetCont (k_neg, [dp_neg],
-                        TIf (TVar dp_neg,
-                          gen_splits pos_var [target],
-                          TLetCont (k_plen, [part_len],
-                            TLetCont (k_pslice, [part_str],
-                              TLet (target, TVar part_str,
-                                TLetCont (k_npos, [next_pos],
-                                  gen_splits next_pos rest,
-                                  TPrimApp (PAdd, [TVar dp; TVar undelim_len], k_npos))),
-                              TPrimApp (PSliceByteString,
-                                [TVar pos_var; TVar part_len; TVar src_var], k_pslice)),
-                            TPrimApp (PSub, [TVar dp; TVar pos_var], k_plen))),
-                        TPrimApp (PLt, [TVar dp; mk_value (VInt 0)], k_neg)))
-              in
-
-              let pos0 = fresh_var "pos0" in
-              TLet (find_fn, find_defn,
-                TLet (pos0, mk_value (VInt 0),
-                  gen_splits pos0 u.targets))))))
+              (match u.unstring_pointer with
+               | None -> tally_term
+               | Some ptr ->
+                   TLetCont (kpend, [p_end],
+                     TLet (ptr, TVar p_end, tally_term),
+                     TPrimApp (PAdd, [TVar p0_v; TVar examined_v], kpend)))
+            in
+            bind_delims delim_bound [] start_scan)))
 
 (** Transform SET statement *)
 and transform_set_stmt ctx = function
