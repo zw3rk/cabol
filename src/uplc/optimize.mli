@@ -32,6 +32,13 @@ val beta_reduce : Uplc_ast.term -> Uplc_ast.term
    capture, the Blaster rule against duplicating non-total multi-use
    decoders). *)
 val beta2_reduce : Uplc_ast.term -> Uplc_ast.term
+(* Beta2 span keeper (round 2, O3-only): install the explicit
+   source-declaration keys of the backend's O3 name->loc table (base
+   binder names; derived optimized-CPS bindings are excluded). Empty by
+   default: the keeper pre-pass is then inert and [beta2_reduce] is
+   bit-identical to the keeper-less run. *)
+val set_span_keeper_decls : string list -> unit
+val clear_span_keeper_decls : unit -> unit
 val contains_error : Uplc_ast.term -> bool
 val eliminate_dead_bindings : Uplc_ast.term -> Uplc_ast.term
 val eliminate_dead_bindings_fixpoint : Uplc_ast.term -> Uplc_ast.term
