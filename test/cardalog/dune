@@ -825,7 +825,7 @@
 (test
  (name test_fc06_datum_envelope)
  (modules test_fc06_datum_envelope)
- (libraries cabol.cardalog cabol.backend ounit2 unix)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2 unix)
  (deps ../../src/cardalog/cardalog_main.exe
        ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
  (package cabol)

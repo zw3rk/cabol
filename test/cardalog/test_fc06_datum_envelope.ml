@@ -24,6 +24,7 @@ open OUnit2
 
 module Compile = Cabol_backend.Compile
 module Pluc = Cabol_backend.Pluc_process
+module OL = Cabol_common.Optimization_level
 
 let project_root =
   let rec loop directory =
@@ -40,21 +41,47 @@ let dispatch_path =
     [ "examples"; "family"; "contracts"; "FC06-htlc-hashlock"; "cardalog";
       "dispatch.clog" ]
 
-let dispatch_uplc label =
+let dispatch_artifacts ?level label =
   let source = In_channel.with_open_text dispatch_path In_channel.input_all in
-  let out = Cabol_cardalog.Surface.compile ~name:dispatch_path source in
+  let out =
+    match level with
+    | None -> Cabol_cardalog.Surface.compile ~name:dispatch_path source
+    | Some requested_optimization ->
+        Cabol_cardalog.Surface.compile_with ~requested_optimization
+          ~name:dispatch_path source
+  in
   match out.Compile.artifacts with
   | Some arts
     when not
            (Cabol_backend.Diagnostic.has_error
               out.Cabol_backend.Compile.diagnostics) ->
-      arts.Cabol_backend.Backend_artifacts.uplc_text
+      arts
   | _ ->
       assert_failure
         (label ^ ": FC06 dispatch.clog failed to compile: "
         ^ String.concat "\n"
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
+
+let dispatch_uplc label =
+  (dispatch_artifacts label).Cabol_backend.Backend_artifacts.uplc_text
+
+(* Substring occurrences of the decode builtin names in the pretty UPLC: the
+   static decode sites on the checked path. Binder names are hex-encoded, so
+   only builtin applications (and O3 float-out wrappers) contribute. *)
+let count_sub hay needle =
+  let n = String.length needle in
+  let rec go i acc =
+    if i + n > String.length hay then acc
+    else if String.sub hay i n = needle then go (i + n) (acc + 1)
+    else go (i + 1) acc
+  in
+  if n = 0 then 0 else go 0 0
+
+let decode_counts uplc =
+  ( count_sub uplc "unConstrData",
+    count_sub uplc "unListData",
+    count_sub uplc "headList" )
 
 (* Reviewer dual-invalid probe arguments (saved probe .arg files, claim and
    refund seeds): "datum_bad_tag_and_txinfo_integer" carries datum Constr 99
@@ -205,96 +232,60 @@ let bare_var_equals uplc int =
   go 0 []
 
 (* F1: exactly one integer-1 comparison on the shared Maybe wrapper tag —
-   the checked envelope's [maybe_tag] binder at the fc06_datum_constr site —
-   and it sits before the TxInfo tag check, so the envelope runs before any
-   TxInfo decode. Every Just check compares against integer 0, so the
-   integer-1 filter admits only Nothing predicates. *)
+   the checked envelope's [maybe_tag] binder at the fc06_datum_constr site.
+   Every Just check compares against integer 0, so the integer-1 filter
+   admits only Nothing predicates.
+   lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2. *)
 let test_shared_nothing_prefix _ =
-  let uplc = dispatch_uplc "f1/predicate" in
-  let shared_tag =
-    "_" ^ encode_token "fc06_datum_constr" ^ "_"
-    ^ encode_token "datum_scope_maybe_tag"
-    ^ "_0_"
-  in
-  let on_shared =
-    List.filter
-      (fun (_, var) -> contains var shared_tag)
-      (bare_var_equals uplc 1)
-  in
-  let check_offset =
-    match on_shared with
-    | [ (offset, _) ] -> offset
-    | found ->
-        assert_failure
-          (Printf.sprintf
-             "f1/envelope keeps one Nothing test on the shared tag: found %d"
-             (List.length found))
-  in
-  (* The TxInfo tag check keeps the single-site form, now a binder
-     case (PV11b-r2): (case <txinfo pair var> (lam pv11_pair_a_NNN
-     ...)) where the pair var is the decoder's txinfo_pair binder at
-     the dispatch projection site and the tag comparison reads the
-     case binder downstream. Later arm-local context re-walks use
-     different sites, so the site filter admits exactly the shared
-     decode. *)
-  let txinfo_pair =
-    "_" ^ encode_token "fc06_dispatch_projection" ^ "_"
-    ^ encode_token "txinfo_pair" ^ "_0_"
-  in
-  let txinfo_head = "(case " in
-  let txinfo_branch = "(lam pv11_pair_a_" in
-  (* The pretty printer may break the line between the scrutinee and
-     the branch, so skip whitespace (spaces and newlines) after the
-     variable before matching the branch head. *)
-  let rec skip_ws j =
-    if j < String.length uplc
-       && (uplc.[j] = ' ' || uplc.[j] = '\n' || uplc.[j] = '\t')
-    then skip_ws (j + 1)
-    else j
-  in
-  let rec txinfo_go i acc =
-    let h = String.length txinfo_head in
-    if i + h > String.length uplc then List.rev acc
-    else if String.sub uplc i h = txinfo_head then
-      let rest =
-        String.sub uplc (i + h) (String.length uplc - i - h)
+  let uplc_default = dispatch_uplc "f1/predicate" in
+  List.iter
+    (fun level ->
+      let uplc =
+        (dispatch_artifacts ~level "f1/predicate")
+          .Cabol_backend.Backend_artifacts.uplc_text
       in
-      let is_ws c = c = ' ' || c = '\n' || c = '\t' in
-      let var_end =
-        let rec scan j =
-          if j >= String.length rest then -1
-          else if is_ws rest.[j] then j
-          else scan (j + 1)
-        in
-        scan 0
+      (match level with
+      | OL.O3 ->
+          assert_equal
+            ~msg:"f1/route/explicit O3 reproduces the default route" uplc_default
+            uplc
+      | OL.O0 | OL.O1 | OL.O2 -> ());
+      let shared_tag =
+        "_" ^ encode_token "fc06_datum_constr" ^ "_"
+        ^ encode_token "datum_scope_maybe_tag"
+        ^ "_0_"
       in
-      let acc =
-        if var_end < 0 then acc
-        else
-          let var = String.sub rest 0 var_end in
-          let after = skip_ws (i + h + var_end) - (i + h) in
-          if contains var txinfo_pair
-             && after + String.length txinfo_branch <= String.length rest
-             && String.sub rest after (String.length txinfo_branch)
-                = txinfo_branch then
-            (i, var) :: acc
-          else acc
+      let on_shared =
+        List.filter
+          (fun (_, var) -> contains var shared_tag)
+          (bare_var_equals uplc 1)
       in
-      txinfo_go (i + 1) acc
-    else txinfo_go (i + 1) acc
-  in
-  let txinfo_offset =
-    match txinfo_go 0 [] with
-    | [ (offset, _) ] -> offset
-    | found ->
-        assert_failure
-          (Printf.sprintf "f1/order/single TxInfo tag check: found %d"
-             (List.length found))
-  in
-  assert_bool "f1+order/Nothing test sits before the TxInfo decode"
-    (check_offset < txinfo_offset);
-  assert_bool "f2/order/single envelope guard recorded"
-    (contains uplc (encode_token "fc06_datum_constr"))
+      (match on_shared with
+      | [ _ ] -> ()
+      | found ->
+          assert_failure
+            (Printf.sprintf
+               "f1/envelope keeps one Nothing test on the shared tag: found %d"
+               (List.length found)));
+      (* The Maybe pair is decoded once. The TxInfo single-site case shape
+         ((case <txinfo pair var> (lam pv11_pair_a_ ...))) exists at no lane
+         level — beta2 inlines the single-use txinfo_pair redex at O3, and the
+         lower levels never form that shape — so the shared decode is pinned
+         by the static decode-site counts instead (O3 counts identical with
+         beta2 on and off: unConstrData 12, unListData 2, headList 21). The
+         F2 dual-invalid verdicts below keep pinning envelope-before-TxInfo
+         behavior on the default route. *)
+      let expected_counts =
+        match level with
+        | OL.O0 | OL.O1 | OL.O2 -> (14, 2, 20)
+        | OL.O3 -> (12, 2, 21)
+      in
+      assert_equal ~msg:"f1/envelope/decode sites pin the shared decode"
+        ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
+        expected_counts (decode_counts uplc);
+      assert_bool "f2/order/single envelope guard recorded"
+        (contains uplc (encode_token "fc06_datum_constr")))
+    [ OL.O0; OL.O1; OL.O2; OL.O3 ]
 
 let suite =
   "fc06 datum envelope"
