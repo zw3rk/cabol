@@ -1,0 +1,469 @@
+(** O3 UPLC-optimizer differential test (round 4, review R2 items 1-2, 4).
+
+    A seeded generator of small well-typed closed UPLC terms built from
+    the shapes [Totality.is_total] reasons about — lambdas and redexes
+    with variable / application / constant arguments, partial builtins
+    that can fail ([divideInteger], [headList]/[tailList],
+    [unConstrData] …), PV11 [Case] on lists, pairs, bools, integers and
+    Data with variable and lambda branches, 7-argument [chooseData]
+    with constant and non-constant branches, [Force]/[Delay], traces —
+    placed so that an optimizer move into an unselected branch would
+    change the result (redex arguments consumed in a dead [Case]
+    branch, unused bindings dropped by dead-binding elimination).
+
+    For each term the reference evaluator must agree on: the term
+    itself, O1, O3, and O3 with [CABOL_DEBUG_UPLC_DISABLE=beta2] (the
+    in-process gate, applied in a forked child like the shrink and
+    choosedata differentials). Success values must be equal and
+    success-vs-failure must agree (failure messages may differ).
+
+    Fixed seeds pin every blocking reviewer witness from rounds 1-2
+    (the r1 division and [Force] witnesses, the r2 [late_choose7],
+    [late_case_list] and [late_case_data] programs) plus a table of
+    [is_total] unit assertions for the new chooseData/Case rules, so a
+    regression of any of the three totality rules fails fast even when
+    the generator happens to miss the shape.
+
+    Seeded and reproducible. [O3_DIFF_SEEDS]/[O3_DIFF_START] resize the
+    run (suite default 200 seeds, 0..199; the lane ran 0..999 in
+    scratch). [O3_DIFF_LOG] names a file receiving counts and every
+    divergence. *)
+
+open OUnit2
+
+module U = Cabol_uplc.Uplc_ast
+module Opt = Cabol_uplc.Optimize
+module O = Cabol_common.Optimization_level
+module E = Cabol_backend.Eval_reference
+
+let seeds =
+  match Sys.getenv_opt "O3_DIFF_SEEDS" with
+  | Some s -> (try int_of_string s with Failure _ -> 200)
+  | None -> 200
+
+let seed_start =
+  match Sys.getenv_opt "O3_DIFF_START" with
+  | Some s -> (try int_of_string s with Failure _ -> 0)
+  | None -> 0
+
+let log_path = Sys.getenv_opt "O3_DIFF_LOG"
+
+(* Term builders (closed by construction; names carry unique stamps). *)
+
+let uniq = ref 1000
+let fresh prefix = incr uniq; U.Name (prefix, !uniq)
+let var name = U.Var name
+let app f x = U.Apply (f, x)
+let int n = U.Constant (U.Integer (Z.of_int n))
+let tru = U.Constant (U.Bool true)
+let fls = U.Constant (U.Bool false)
+let unit_const = U.Constant U.Unit
+let str s = U.Constant (U.String s)
+let force t = U.Force t
+let delay t = U.Delay t
+let force1 b = U.Force (U.Builtin b)
+let case s bs = U.Case (s, bs)
+let divide x y = app (app (U.Builtin U.DivideInteger) x) y
+let add x y = app (app (U.Builtin U.AddInteger) x) y
+let head_of t = app (force1 U.HeadList) t
+let tail_of t = app (force1 U.TailList) t
+let nil_int = U.Constant (U.List (U.TyInteger, []))
+let cons_int h t = app (app (force1 U.MkCons) h) t
+let pair_const =
+  U.Constant (U.Pair (U.TyInteger, U.TyInteger, U.Integer Z.one, U.Integer (Z.of_int 2)))
+let idata n = app (U.Builtin U.IData) (int n)
+let i_data_const = U.Constant (U.Data (U.I Z.zero))
+
+let choose_head = force1 U.ChooseData
+let apply_n head args = List.fold_left app head args
+
+(* A 7-argument chooseData site over [d] with five partial-builtin
+   branches and seventh argument [extra] (the r2 late_choose7 core). *)
+let choose7_partial d extra =
+  let branch = app (U.Builtin U.DivideInteger) (int 1) in
+  apply_n choose_head (d :: [ branch; branch; branch; branch; branch; extra ])
+
+(* The compiler's real emission shape: six constant-returning lambdas. *)
+let choose7_emission d extra =
+  apply_n choose_head
+    (d :: List.map (fun c -> U.Lambda (fresh "cd", int c)) [ 0; 1; 2; 3; 4 ] @ [ extra ])
+
+(* Failing atoms: well-typed-argument builtins that abort at runtime. *)
+let fail_div_zero = divide (int 1) (int 0)
+let fail_head_empty = head_of nil_int
+let fail_tail_empty = tail_of nil_int
+let fail_unconstr = app (force1 U.UnConstrData) (idata 5)
+let fail_force_const = force (int 0)
+let fail_case_data = case i_data_const [ int 7 ]
+let fail_case_string = case (str "s") [ int 7 ]
+let fail_case_index = case (int 5) [ int 1; int 2 ]
+let fail_choose7_partial = choose7_partial (idata 0) (int 0)
+let fail_choose7_const =
+  apply_n choose_head [ idata 0; int 0; int 1; int 2; int 3; int 4; int 0 ]
+
+let fail_atoms =
+  [|
+    fail_div_zero;
+    fail_head_empty;
+    fail_tail_empty;
+    fail_unconstr;
+    fail_force_const;
+    fail_case_data;
+    fail_case_string;
+    fail_case_index;
+    fail_choose7_partial;
+    fail_choose7_const;
+  |]
+
+(* Total atoms of varied values. *)
+let id_fn =
+  let x = fresh "x" in
+  U.Lambda (x, var x)
+
+let list_head_value =
+  let h = fresh "h" in
+  let t = fresh "t" in
+  case (cons_int (int 1) nil_int) [ U.Lambda (h, U.Lambda (t, var h)); int 0 ]
+
+let ok_atoms =
+  [|
+    int 9;
+    tru;
+    unit_const;
+    id_fn;
+    divide (int 4) (int 2);
+    add (int 1) (int 2);
+    head_of (cons_int (int 7) nil_int);
+    case tru [ int 1; int 2 ];
+    list_head_value;
+    apply_n choose_head [ idata 0; int 0; int 1; int 2; int 3; int 4 ];
+    force (delay (int 5));
+  |]
+
+(* Discriminating wrappers: redexes whose argument is evaluated eagerly
+   but consumed in a dead branch (or dropped when unused). *)
+
+(* [(lam z (case False 9 z)) f] *)
+let w_dead_false f =
+  let z = fresh "z" in
+  app (U.Lambda (z, case fls [ int 9; var z ])) f
+
+(* [(lam z (case True z 9)) f] *)
+let w_dead_true f =
+  let z = fresh "z" in
+  app (U.Lambda (z, case tru [ var z; int 9 ])) f
+
+(* [(lam u 9) f]: dropped by dead-binding elimination iff total. *)
+let w_unused f =
+  let u = fresh "u" in
+  app (U.Lambda (u, int 9)) f
+
+(* [(lam z (case False z z)) f]: two dead uses. *)
+let w_dead_two f =
+  let z = fresh "z" in
+  app (U.Lambda (z, case fls [ var z; var z ])) f
+
+(* [(lam z (add z 0)) f]: strict use — must agree either way. *)
+let w_strict f =
+  let z = fresh "z" in
+  app (U.Lambda (z, add (var z) (int 0))) f
+
+(* [(lam d (force d)) (delay f)]: evaluated either way. *)
+let w_force_delay f =
+  let d = fresh "d" in
+  app (U.Lambda (d, force (var d))) (delay f)
+
+(* [(lam z (case False 9 z)) (trace "t" f)] *)
+let w_trace f =
+  let z = fresh "z" in
+  app (U.Lambda (z, case fls [ int 9; var z ])) (app (app (U.Builtin U.Trace) (str "t")) f)
+
+(* A case on a pair constant with a variable branch, placed in a dead
+   branch: [(lam z (case False 9 z)) (case pair f)]. *)
+let w_pair_var_branch f_body =
+  let fn = fresh "f" in
+  let z = fresh "z" in
+  app
+    (U.Lambda (fn, app (U.Lambda (z, case fls [ int 9; var z ])) (case pair_const [ var fn ])))
+    f_body
+
+(* A var-headed application in a dead branch:
+   [(lam f [(lam z (case False 9 z)) [f 0]]) (lam n (divide 1 n))]. *)
+let w_var_head arg =
+  let fn = fresh "f" in
+  let z = fresh "z" in
+  let ap = fresh "ap" in
+  let n = fresh "n" in
+  app
+    (U.Lambda
+       ( fn,
+         app
+           (U.Lambda (ap, app (U.Lambda (z, case fls [ int 9; var z ])) (var ap)))
+           (app (var fn) arg) ))
+    (U.Lambda (n, divide (int 1) (var n)))
+
+let wrappers = [| w_dead_false; w_dead_true; w_unused; w_dead_two; w_force_delay; w_trace |]
+
+(* Integer-typed atoms only: [w_strict] places its argument under
+   [addInteger], so a bool/unit/lambda argument would be ill-typed
+   (constant folding is sound only on well-typed input). *)
+let int_atoms_ok =
+  [|
+    int 9;
+    divide (int 4) (int 2);
+    add (int 1) (int 2);
+    head_of (cons_int (int 7) nil_int);
+    case tru [ int 1; int 2 ];
+    list_head_value;
+    apply_n choose_head [ idata 0; int 0; int 1; int 2; int 3; int 4 ];
+    force (delay (int 5));
+  |]
+
+let int_atoms_fail = [| fail_div_zero; fail_head_empty |]
+
+let pick_int_atom rng =
+  if Random.State.bool rng then int_atoms_ok.(Random.State.int rng (Array.length int_atoms_ok))
+  else int_atoms_fail.(Random.State.int rng (Array.length int_atoms_fail))
+
+let gen_term rng =
+  match Random.State.int rng 4 with
+  | 0 ->
+      (match Random.State.int rng 7 with
+      | 6 -> w_strict (pick_int_atom rng)
+      | i ->
+          let f =
+            if Random.State.bool rng then fail_atoms.(Random.State.int rng (Array.length fail_atoms))
+            else ok_atoms.(Random.State.int rng (Array.length ok_atoms))
+          in
+          wrappers.(i) f)
+  | 1 -> w_pair_var_branch (U.Lambda (fresh "a", U.Lambda (fresh "b", fail_div_zero)))
+  | 2 -> w_var_head (int 0)
+  | _ ->
+      (* Case with a lambda branch over a constant scrutinee, in a dead
+         branch; plus bare (non-redex) failing atoms to pin verdicts. *)
+      let scrut =
+        match Random.State.int rng 5 with
+        | 0 -> tru
+        | 1 -> pair_const
+        | 2 -> cons_int (int 0) nil_int
+        | 3 -> int 1
+        | _ -> unit_const
+      in
+      let branches =
+        match scrut with
+        | U.Constant (U.Bool _) -> [ int 1; int 2 ]
+        | U.Constant (U.Pair _) -> [ U.Lambda (fresh "a", U.Lambda (fresh "b", fail_div_zero)) ]
+        | U.Constant (U.List _) -> [ U.Lambda (fresh "h", U.Lambda (fresh "t", fail_head_empty)); int 0 ]
+        | U.Constant (U.Integer _) -> [ int 7; fail_div_zero ]
+        | _ -> [ int 7 ]
+      in
+      let inner = case scrut branches in
+      if Random.State.bool rng then w_dead_false inner else inner
+
+(* Fixed seeds: every blocking reviewer witness, hand-encoded. *)
+
+(* r1 division witness core: [(lam fun [(lam z (case False 9 z))
+   [fun 0]]) (lam n (divide 1 n))] — the var-headed partial application
+   inlines into the dead branch only if unknown variables are wrongly
+   total heads. *)
+let fixed_r1_division =
+  let fun_ = fresh "fun" in
+  let z = fresh "z" in
+  let n = fresh "n" in
+  app
+    (U.Lambda
+       (fun_, app (U.Lambda (z, case fls [ int 9; var z ])) (app (var fun_) (int 0))))
+    (U.Lambda (n, divide (int 1) (var n)))
+
+(* r1 force witness core: [(lam z (case False 9 z)) (force v)] with [v]
+   free-standing: force of a non-delay. Closed over a constant. *)
+let fixed_r1_force = w_dead_false (force (int 3))
+
+(* r2 late_choose7 core: 7-arg chooseData with partial branches. *)
+let fixed_r2_choose7 = w_dead_false fail_choose7_partial
+
+(* r2 late_case_list core: list case with a variable branch dividing by
+   the head. *)
+let fixed_r2_case_list =
+  let f = fresh "f" in
+  let h = fresh "h" in
+  let t = fresh "t" in
+  let z = fresh "z" in
+  app
+    (U.Lambda
+       ( f,
+         app (U.Lambda (z, case fls [ int 9; var z ]))
+           (case (cons_int (int 0) nil_int) [ var f; int 0 ]) ))
+    (U.Lambda (h, U.Lambda (t, divide (int 1) (var h))))
+
+(* r2 late_case_data core: case on Data. *)
+let fixed_r2_case_data = w_dead_false fail_case_data
+
+(* r2 emission control: the real 7-arg emission stays total and keeps
+   its value on every side. *)
+let fixed_emission_ok = w_dead_false (choose7_emission (idata 3) (int 99))
+
+let fixed_seeds =
+  [
+    ("r1-division", fixed_r1_division);
+    ("r1-force", fixed_r1_force);
+    ("r2-choose7", fixed_r2_choose7);
+    ("r2-case-list", fixed_r2_case_list);
+    ("r2-case-list-var-head", w_var_head (int 0));
+    ("r2-case-data", fixed_r2_case_data);
+    ("r2-emission-ok", fixed_emission_ok);
+  ]
+
+(* [is_total] unit pins for the new rules. *)
+
+let assert_total label term = assert_bool (label ^ ": expected total") (Opt.is_total term)
+let assert_nontotal label term = assert_bool (label ^ ": expected non-total") (not (Opt.is_total term))
+
+let test_totality_rules _ =
+  assert_total "emission shape" (choose7_emission (idata 3) (int 99));
+  assert_nontotal "partial branches" fail_choose7_partial;
+  assert_nontotal "constant branches" fail_choose7_const;
+  assert_nontotal "case on Data" fail_case_data;
+  assert_nontotal "case on String" fail_case_string;
+  assert_nontotal "bool false with failing dead branch" (case fls [ int 9; fail_div_zero ]);
+  assert_total "bool false both total" (case fls [ int 9; int 10 ]);
+  assert_total "bool true" (case tru [ int 1; int 2 ]);
+  assert_nontotal "bool true 1-branch" (case tru [ int 1 ]);
+  assert_total "int index in range" (case (int 1) [ int 7; int 8 ]);
+  assert_nontotal "int index out of range" fail_case_index;
+  assert_nontotal "unit 2-branch" (case unit_const [ int 7; int 8 ]);
+  assert_total "unit 1-branch" (case unit_const [ int 7 ]);
+  assert_total "pair lambda branch"
+    (case pair_const
+       [
+         (let a = fresh "a" in
+          let b = fresh "b" in
+          U.Lambda (a, U.Lambda (b, add (var a) (var b))));
+       ]);
+  assert_nontotal "list empty 1-branch" (case nil_int [ list_head_value ]);
+  (* Only constants have a visible kind: a mkCons application is
+     KUnknown even though it builds a non-empty list. *)
+  assert_nontotal "list application scrutinee" (case (cons_int (int 1) nil_int) [ list_head_value; int 0 ]);
+  assert_total "list nonempty"
+    (case
+       (U.Constant (U.List (U.TyInteger, [ U.Integer Z.one ])))
+       [
+         (let h = fresh "h" in
+          let t = fresh "t" in
+          U.Lambda (h, U.Lambda (t, var h)));
+         int 0;
+       ]);
+  assert_bool "cse agrees with optimize" (Cabol_uplc.Cse.is_total fail_case_data = Opt.is_total fail_case_data)
+
+(* Outcome comparison. *)
+
+let mk_program term = U.mk_program ~version:(1, 1, 0) term
+
+type outcome_class = Success of string | Failure | Unsupported
+
+let show_value = function
+  | E.VConst c -> Format.asprintf "%a" Cabol_uplc.Uplc_pp.pp_constant c
+  | E.VClosure _ -> "<closure>"
+  | E.VBuiltin _ -> "<builtin>"
+  | E.VDelay _ -> "<delay>"
+
+let classify term =
+  match E.run (mk_program term) with
+  | E.Success v -> Success (show_value v)
+  | E.Failure _ -> Failure
+  | E.Unsupported _ -> Unsupported
+
+let show_class = function
+  | Success v -> "Success(" ^ v ^ ")"
+  | Failure -> "Failure"
+  | Unsupported -> "Unsupported"
+
+let o1 term = Opt.optimize_at_level O.O1 term
+let o3 term = Opt.optimize_at_level O.O3 term
+
+(* The beta2-disabled side runs in a forked child (like the shrink and
+   choosedata differentials): the child sets [CABOL_DEBUG_UPLC_DISABLE]
+   in its own environment and marshals its O3 output back, so this
+   process's environment — which OUnit requires to stay unchanged — is
+   never touched. *)
+let o3_no_beta2 term =
+  let rd, wr = Unix.pipe () in
+  match Unix.fork () with
+  | 0 ->
+      Unix.close rd;
+      Unix.putenv "CABOL_DEBUG_UPLC_DISABLE" "beta2";
+      let channel = Unix.out_channel_of_descr wr in
+      (try Marshal.to_channel channel (o3 term) [] with _ -> ());
+      close_out channel;
+      Unix._exit 0
+  | pid ->
+      Unix.close wr;
+      let channel = Unix.in_channel_of_descr rd in
+      let out : U.term = Marshal.from_channel channel in
+      close_in channel;
+      let _, _ = Unix.waitpid [] pid in
+      out
+  | exception _ -> assert_failure "no-beta2 control: fork failed"
+
+let check_term ~label term =
+  let sides =
+    [ ("unopt", term); ("o1", o1 term); ("o3", o3 term); ("o3-no-beta2", o3_no_beta2 term) ]
+  in
+  let outcomes = List.map (fun (name, t) -> (name, classify t)) sides in
+  let _, first = List.hd outcomes in
+  List.iter
+    (fun (name, outcome) ->
+      assert_equal ~msg:(Printf.sprintf "%s: %s vs unopt" label name) ~printer:(fun _ -> "<outcome>") first outcome)
+    (List.tl outcomes)
+
+let test_fixed_seeds _ = List.iter (fun (name, term) -> check_term ~label:("fixed " ^ name) term) fixed_seeds
+
+let test_generated _ =
+  let log_lines = ref [] in
+  let emit line = log_lines := line :: !log_lines in
+  let divergences = ref [] in
+  for i = 0 to seeds - 1 do
+    let seed = seed_start + i in
+    let rng = Random.State.make [| seed; 0x9E3779B9 |] in
+    let term = gen_term rng in
+    let sides =
+      [ ("unopt", term); ("o1", o1 term); ("o3", o3 term); ("o3-no-beta2", o3_no_beta2 term) ]
+    in
+    let outcomes = List.map (fun (name, t) -> (name, classify t)) sides in
+    let _, first = List.hd outcomes in
+    if List.exists (fun (_, outcome) -> outcome <> first) (List.tl outcomes) then (
+      divergences := seed :: !divergences;
+      emit
+        (Printf.sprintf "seed %d: %s" seed
+           (String.concat " " (List.map (fun (name, outcome) -> name ^ "=" ^ show_class outcome) outcomes)));
+      (try
+         emit
+           (Printf.sprintf "seed %d term: %s" seed
+              (Format.asprintf "%a" Cabol_uplc.Uplc_pp.pp_program (U.mk_program ~version:(1, 1, 0) term)))
+       with _ -> ()))
+  done;
+  let summary =
+    Printf.sprintf "seeds=%d start=%d divergences=%d" seeds seed_start (List.length !divergences)
+  in
+  emit summary;
+  (match log_path with
+  | Some path ->
+      let channel = open_out path in
+      List.iter (fun line -> output_string channel (line ^ "\n")) (List.rev !log_lines);
+      close_out channel
+  | None -> ());
+  print_string (summary ^ "\n");
+  flush stdout;
+  assert_bool
+    (Printf.sprintf "optimizer divergences at seeds: %s" (String.concat "," (List.map string_of_int (List.rev !divergences))))
+    (!divergences = [])
+
+let suite =
+  "o3 optimizer differential"
+  >::: [
+         "totality rules (chooseData 7-arg, Case table)" >:: test_totality_rules;
+         "fixed reviewer witnesses agree" >:: test_fixed_seeds;
+         "generated terms agree on unopt/O1/O3/O3-no-beta2" >:: test_generated;
+       ]
+
+let () = run_test_tt_main suite

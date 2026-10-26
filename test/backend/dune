@@ -300,3 +300,12 @@
  (modules test_validity_one_compare)
  (libraries cabol.backend cabol.adabasic cabol.kernel cabol.uplc cabol.common
             ounit2 unix zarith))
+
+; O3 round 4: seeded differential for the UPLC optimizer — generated
+; small well-typed closed terms (plus every blocking reviewer witness
+; from rounds 1-2 as fixed seeds) must agree across unoptimized, O1,
+; O3 and O3-with-beta2-disabled through the reference evaluator.
+(test
+ (name test_o3_optimizer_differential)
+ (modules test_o3_optimizer_differential)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
