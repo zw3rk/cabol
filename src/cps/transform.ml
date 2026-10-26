@@ -4808,20 +4808,35 @@ and transform_call_stmt ctx call =
       List.fold_right (fun (name, builder) fallback ->
         let k_eq = fresh_cont "call_eq" in
         let eq_result = fresh_var "call_match" in
+        let contains_cbl62 msg =
+          let needle = "[CBL-62]" in
+          let nn = String.length needle and hn = String.length msg in
+          let rec go i =
+            i + nn <= hn
+            && (String.sub msg i nn = needle || go (i + 1))
+          in
+          go 0
+        in
         let branch =
           try builder ctx call
           with
           | Error.Error
-              (Error.Located _ | Error.LinkageWrite _ | Error.DuplicateWsLinkage _
+              (Error.LinkageWrite _ | Error.DuplicateWsLinkage _
               | Error.Internal_invariant _) as exn ->
-              (* Never swallow a located refusal (CBL-57, CBL-61,
-                 CBL-62, any other located user error) or a compiler
-                 invariant: re-raise. The catch below stays only for
-                 the per-candidate arity/type mismatch it was written
-                 for (plus speculative resolution misses, which carry
-                 no location). The USING operands were already
-                 classified by the pre-pass above; a located refusal
-                 from a builder repeats the same diagnostic. *)
+              (* Never swallow a classification refusal (CBL-57,
+                 CBL-61) or a compiler invariant: re-raise. *)
+              raise exn
+          | Error.Error (Error.Located (_, msg)) as exn
+            when contains_cbl62 msg ->
+              (* Never swallow a CBL-62 refusal: re-raise. Only the
+                 coded refusal repeats the pre-pass diagnostic. A
+                 bare Located without the code is a per-candidate
+                 arity/type mismatch (builders raise those located at
+                 the statement span, e.g. "map-contains-key requires
+                 ..."): it must fall through to the next candidate,
+                 else scalar dynamic targets (which base compiles)
+                 stop compiling. The USING operands were already
+                 classified by the pre-pass above. *)
               raise exn
           | Error.Error _ ->
               TError (Printf.sprintf "CALL does not match %s" name)
@@ -5161,10 +5176,11 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
      arms);
   (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
      table field there faults at runtime today; refuse it located at
-     the scrutinee reference. *)
-  Transform_expr.refuse_table_field_element ctx
-    ?loc:(Transform_expr.resolve_id_loc ctx scrutinee)
-    scrutinee;
+     the scrutinee reference. The production flattens `scrutinee OF
+     quals` to the bare name before reading, so classify the
+     qualified reference first (same refusal as the operand spelling);
+     the read below is unchanged. *)
+  Transform_expr.refuse_flattened_qualified ctx ~field:scrutinee;
   let scrutinee_term = Transform_expr.transform_identifier ctx scrutinee in
   let pair_var   = fresh_var "em_pair"  in
   let tag_var    = fresh_var "em_tag"   in
@@ -7455,6 +7471,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       cbl57_spans = prog.write_spans;
       cbl57_span_stmts = prog.write_span_stmts;
       read_operand_spans = prog.read_operand_spans;
+      read_qual_chains = prog.read_qual_chains;
     }
   in
 
