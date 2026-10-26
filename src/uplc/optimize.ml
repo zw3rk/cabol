@@ -5376,12 +5376,36 @@ let keeper_claim y b arg =
       None
   | _ -> None
 
+(** Consume the rename requests targeting binder [x] in its scope
+    [scope]: a single unconflicted target confined to its requesting
+    redexes renames [x]'s scope to it, else the requests are dropped
+    (the follow-up [beta_reduce] then inlines normally). Returns the
+    (possibly renamed) binder, scope, and leftover requests. *)
+let keeper_consume_requests x scope reqs =
+  let for_x, rest = List.partition (fun (rx, _) -> rx = x) reqs in
+  let name_str = function
+    | Name (s, _) -> s
+    | DeBruijn i -> string_of_int i
+  in
+  match List.sort_uniq compare (List.map snd for_x) with
+  | [ y ] when keeper_target_confined y scope ->
+      keeper_log "apply: rename binder %s to %s" (name_str x) (name_str y);
+      (y, uplc_subst_name x (Var y) scope, rest)
+  | [ y ] ->
+      keeper_log "veto: %s occurs outside the requesting redex" (name_str y);
+      (x, scope, rest)
+  | _ :: _ :: _ ->
+      keeper_log "veto: conflicting rename targets for one binder";
+      (x, scope, rest)
+  | [] -> (x, scope, reqs)
+
 (** Pure rename pre-pass: recurse like [beta_reduce] but inline nothing.
     A claimed redex is left pending and its [(x, y)] request floats up;
-    at [Lambda (x, body)] a single unconflicted request renames [x]'s
-    scope to [y] when [y] is confined to the requesting redex, else the
-    request is dropped and the follow-up [beta_reduce] inlines normally.
-    Returns the rewritten term and the unconsumed requests. *)
+    at [x]'s binder — a plain [Lambda] or a redex function — a single
+    unconflicted request renames [x]'s scope to [y] when [y] is confined
+    to the requesting redex, else the request is dropped and the
+    follow-up [beta_reduce] inlines normally. Returns the rewritten term
+    and the unconsumed requests. *)
 let rec keeper_rename_pass term =
   match term with
   | TLocated (loc, t) ->
@@ -5390,36 +5414,24 @@ let rec keeper_rename_pass term =
   | Apply (Lambda (y, b), arg) -> (
       let b', reqs_b = keeper_rename_pass b in
       let arg', reqs_a = keeper_rename_pass arg in
-      let reqs = reqs_b @ reqs_a in
-      match keeper_claim y b' arg' with
-      | Some (x, y_name) -> (Apply (Lambda (y, b'), arg'), (x, y_name) :: reqs)
-      | None -> (Apply (Lambda (y, b'), arg'), reqs))
+      (* The redex binder itself may be a rename target for requests
+         from [b] (nested redexes); the binder does not scope over
+         [arg], so requests from [arg] targeting [y] cannot arise on
+         scope-valid input and float on. *)
+      let y', b'', reqs_b' = keeper_consume_requests y b' reqs_b in
+      let reqs = reqs_b' @ reqs_a in
+      match keeper_claim y' b'' arg' with
+      | Some (x, y_name) ->
+          (Apply (Lambda (y', b''), arg'), (x, y_name) :: reqs)
+      | None -> (Apply (Lambda (y', b''), arg'), reqs))
   | Apply (f, x) ->
       let f', reqs_f = keeper_rename_pass f in
       let x', reqs_x = keeper_rename_pass x in
       (Apply (f', x'), reqs_f @ reqs_x)
   | Lambda (x, body) ->
       let body', reqs = keeper_rename_pass body in
-      let for_x, rest =
-        List.partition (fun (rx, _) -> rx = x) reqs
-      in
-      let targets =
-        List.sort_uniq compare (List.map snd for_x)
-      in
-      (match targets with
-      | [ y ] when keeper_target_confined y body' ->
-          keeper_log "apply: rename binder to %s" (match y with
-          | Name (s, _) -> s
-          | DeBruijn i -> string_of_int i);
-          (Lambda (y, uplc_subst_name x (Var y) body'), rest)
-      | [ y ] ->
-          keeper_log "veto: %s occurs outside the requesting redex"
-            (match y with Name (s, _) -> s | DeBruijn i -> string_of_int i);
-          (Lambda (x, body'), rest)
-      | _ :: _ :: _ ->
-          keeper_log "veto: conflicting rename targets for one binder";
-          (Lambda (x, body'), rest)
-      | [] -> (Lambda (x, body'), reqs))
+      let x', body'', reqs' = keeper_consume_requests x body' reqs in
+      (Lambda (x', body''), reqs')
   | Delay t ->
       let t', reqs = keeper_rename_pass t in
       (Delay t', reqs)
