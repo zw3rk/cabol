@@ -1,73 +1,62 @@
 (program 1.1.0
-(lam ctx_0
-  (case
-    [(force (builtin chooseData))
-      ctx_0
-      (con bool True)
-      (con bool False)
-      (con bool False)
-      (con bool False)
-      (con bool False)]
-    (error)
-    (case
-      [(builtin unConstrData) ctx_0]
-      (lam pv11_pair_a_5064
-        (lam pv11_pair_b_5065
-          (case
-            [(builtin equalsInteger) pv11_pair_a_5064 (con integer 0)]
-            (error)
-            (case
-              pv11_pair_b_5065
-              (lam pv11_list_h_5114
-                (lam pv11_list_t_5115
-                  (case
-                    pv11_list_t_5115
-                    (lam pv11_list_h_5112
-                      (lam pv11_list_t_5113
-                        [(lam SPEND_REDEEMER_4960
-                           (case
-                             pv11_list_t_5113
-                             (lam pv11_list_h_5110
-                               (lam pv11_list_t_5111
-                                 (case
-                                   pv11_list_t_5111
-                                   (lam pv11_list_h_5108
-                                     (lam pv11_list_t_5109 (error)))
-                                   (case
-                                     [(force (builtin chooseData))
-                                       pv11_list_h_5114
-                                       (con bool True)
-                                       (con bool False)
-                                       (con bool False)
-                                       (con bool False)
-                                       (con bool False)]
-                                     (error)
-                                     (case
-                                       [(builtin unConstrData)
-                                         pv11_list_h_5114]
-                                       (lam pv11_pair_a_5062
-                                         (lam pv11_pair_b_5063
-                                           (case
-                                             [(builtin equalsInteger)
-                                               pv11_pair_a_5062
-                                               (con integer 0)]
-                                             (error)
-                                             (case
-                                               pv11_pair_b_5063
-                                               (lam pv11_list_h_5106
-                                                 (lam pv11_list_t_5107
-                                                   (case
-                                                     pv11_list_t_5107
-                                                     (lam pv11_list_h_5104
-                                                       (lam pv11_list_t_5105
-                                                         (case
-                                                           pv11_list_t_5105
-                                                           (lam pv11_list_h_5102
-                                                             (lam pv11_list_t_5103
-                                                               (case
-                                                                 pv11_list_t_5103
-                                                                 (lam pv11_list_h_5100
-                                                                   (lam pv11_list_t_5101
+[(lam factor_5116
+   (lam ctx_0
+     (case
+       [factor_5116 ctx_0]
+       (error)
+       (case
+         [(builtin unConstrData) ctx_0]
+         (lam pv11_pair_a_5064
+           (lam pv11_pair_b_5065
+             (case
+               [(builtin equalsInteger) pv11_pair_a_5064 (con integer 0)]
+               (error)
+               (case
+                 pv11_pair_b_5065
+                 (lam pv11_list_h_5114
+                   (lam pv11_list_t_5115
+                     (case
+                       pv11_list_t_5115
+                       (lam pv11_list_h_5112
+                         (lam pv11_list_t_5113
+                           [(lam SPEND_REDEEMER_4960
+                              (case
+                                pv11_list_t_5113
+                                (lam pv11_list_h_5110
+                                  (lam pv11_list_t_5111
+                                    (case
+                                      pv11_list_t_5111
+                                      (lam pv11_list_h_5108
+                                        (lam pv11_list_t_5109 (error)))
+                                      (case
+                                        [factor_5116 pv11_list_h_5114]
+                                        (error)
+                                        (case
+                                          [(builtin unConstrData)
+                                            pv11_list_h_5114]
+                                          (lam pv11_pair_a_5062
+                                            (lam pv11_pair_b_5063
+                                              (case
+                                                [(builtin equalsInteger)
+                                                  pv11_pair_a_5062
+                                                  (con integer 0)]
+                                                (error)
+                                                (case
+                                                  pv11_pair_b_5063
+                                                  (lam pv11_list_h_5106
+                                                    (lam pv11_list_t_5107
+                                                      (case
+                                                        pv11_list_t_5107
+                                                        (lam pv11_list_h_5104
+                                                          (lam pv11_list_t_5105
+                                                            (case
+                                                              pv11_list_t_5105
+                                                              (lam pv11_list_h_5102
+                                                                (lam pv11_list_t_5103
+                                                                  (case
+                                                                    pv11_list_t_5103
+                                                                    (lam pv11_list_h_5100
+                                                                    (lam pv11_list_t_5101
                                                                     (case
                                                                     pv11_list_t_5101
                                                                     (lam pv11_list_h_5098
@@ -122,14 +111,8 @@
                                                                     pv11_list_t_5077]
                                                                     (error)
                                                                     (case
-                                                                    [(force
-                                                                    (builtin chooseData))
-                                                                    pv11_list_h_5110
-                                                                    (con bool True)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)]
+                                                                    [factor_5116
+                                                                    pv11_list_h_5110]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
@@ -156,14 +139,8 @@
                                                                     (lam pv11_list_t_5071
                                                                     (error)))
                                                                     (case
-                                                                    [(force
-                                                                    (builtin chooseData))
-                                                                    pv11_list_h_5072
-                                                                    (con bool True)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)]
+                                                                    [factor_5116
+                                                                    pv11_list_h_5072]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
@@ -224,11 +201,19 @@
                                                                     (error))))
                                                                     (error))))
                                                                     (error))))
-                                                                 (error))))
-                                                           (error))))
-                                                     (error))))
-                                               (error))))))))))
-                             (error)))
-                          [(force (builtin headList)) pv11_list_t_5115]]))
-                    (error))))
-              (error)))))))))
+                                                                    (error))))
+                                                              (error))))
+                                                        (error))))
+                                                  (error))))))))))
+                                (error)))
+                             [(force (builtin headList)) pv11_list_t_5115]]))
+                       (error))))
+                 (error)))))))))
+  (lam ctx_5117
+    [(force (builtin chooseData))
+      ctx_5117
+      (con bool True)
+      (con bool False)
+      (con bool False)
+      (con bool False)
+      (con bool False)])])
