@@ -251,6 +251,10 @@ val transform_identifier :
 type whole_reason =
   | Display_occurs  (** DISPLAY trace of an OCCURS item itself *)
   | List_param of string  (** whole-list FUNCTION parameter of builtin [string] *)
+  | Data_any of string
+      (** any-Data FUNCTION parameter of builtin [string]: the parameter
+          accepts ANY Data value (SERIALISE-DATA, EQ-DATA, LIST-DATA
+          items), so a whole table is one legal value there *)
 
 val transform_operand :
   ?whole:whole_reason option ->
@@ -277,6 +281,7 @@ val maybe_unwrap_bs :
   Cps_ast.var ->
   (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
 val lift_operand_to_data :
+  ?whole:whole_reason option ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
 val transform_arith_expr :

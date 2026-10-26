@@ -3349,8 +3349,16 @@ and data_constr_field_data ctx call =
 and data_equals ctx call =
   match call.using_params, call.returning with
   | [left_op; right_op], Some result ->
-      let left_term = Transform_expr.lift_operand_to_data ctx left_op in
-      let right_term = Transform_expr.lift_operand_to_data ctx right_op in
+      (* CBL-62: data-equals takes ANY Data value at both positions —
+         a whole table is one legal value there (same classification
+         as FUNCTION EQ-DATA). *)
+      let whole = Some (Transform_expr.Data_any "data-equals") in
+      let left_term =
+        Transform_expr.lift_operand_to_data ~whole ctx left_op
+      in
+      let right_term =
+        Transform_expr.lift_operand_to_data ~whole ctx right_op
+      in
       let k = fresh_cont "deq" in
       let eq_var = fresh_var "deq_result" in
       TLet (result,
@@ -4571,15 +4579,35 @@ and transform_call_stmt ctx call =
        Transform_expr.refuse_table_field_element ctx
          ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
          result);
-  (* CBL-62 (checked by default): no CALL builtin consumes a whole
-     list — every USING operand is an element position (the same
-     classification the FUNCTION surface uses per builtin parameter).
-     Classify each operand once, before the dispatch chain: static
-     builders classify the same operands again during lowering
-     (unreached when this fires, same rule and span), and the dynamic
-     chain below must not swallow the refusal. Check-only, so later
-     UPLC numbering is unchanged. *)
-  List.iter (Transform_expr.refuse_operand_element ctx) call.using_params;
+  (* CBL-62 (checked by default): every USING operand is an element
+     position unless the static CALL target names a builtin whose
+     parameter accepts a whole table there — the same classification
+     the FUNCTION surface uses per builtin parameter (see
+     [Cabol_validation.Type_checker.function_list_positions]:
+     data-equals takes ANY Data value at both positions, so a whole
+     table is one legal value there). Classify each operand once,
+     before the dispatch chain: static builders classify the same
+     operands again during lowering (unreached when this fires, same
+     rule and span), and the dynamic chain below must not swallow the
+     refusal. Check-only, so later UPLC numbering is unchanged.
+     Dynamic targets keep the element check on every operand (the
+     target is unknown at compile time). *)
+  let call_whole =
+    match call.call_target with
+    | CallLiteral name -> (
+        match
+          Cabol_validation.Type_checker.function_list_positions name
+            (List.length call.using_params)
+        with
+        | None -> []
+        | Some ps -> ps)
+    | CallIdentifier _ -> []
+  in
+  List.iteri
+    (fun i op ->
+      if List.mem i call_whole then ()
+      else Transform_expr.refuse_operand_element ctx op)
+    call.using_params;
   let dispatch_table = [
     (* Cryptographic hashes (1 arg). *)
     ("sha256",            unary_primop PSha256       "sha256");

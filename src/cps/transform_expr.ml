@@ -773,6 +773,46 @@ let rec refuse_operand_element ctx ?loc op =
       List.iter (refuse_operand_element ctx) indices
   | OpLiteral _ | OpInteger _ | OpBool _ -> ()
 
+(** Whether the operand is an unsubscripted WORKING-STORAGE table
+    read at a whole-table position: the read resolves to a WS table
+    declaration ([resolve_bare_decl] / [ws_qualified_chain], same
+    resolution the read itself uses), whose term is a UPLC [list data]
+    ([build_var_init_list], G1). Such a read is not yet a Data value,
+    so Data lifts ([lift_data_arg], [lift_operand_to_data]) wrap it
+    with [listData] instead of the scalar lift. LINKAGE table reads
+    are already Data (script-context datum) and pass through via the
+    existing [already_data] arms; scalars, overrides, accumulators,
+    REDEFINES aliases, script parameters and unknown names keep the
+    base lift exactly. Nested FUNCTION calls keep the base wrapping
+    (their Data results wrap exactly as at base). *)
+let whole_read_is_ws_list ctx op =
+  let ws_table chain = classify_chain chain <> None in
+  let bare_ws_table name =
+    match resolve_bare_decl ctx name with
+    | R_ws chain -> ws_table chain
+    | _ -> false
+  in
+  match op with
+  | OpIdentifier id -> bare_ws_table id
+  | OpQualified (field, record) -> (
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field [ record ]
+      with
+      | Some _ -> false
+      | None -> (
+          match ws_qualified_chain ctx record field with
+          | Some chain -> ws_table chain
+          | None -> bare_ws_table field))
+  | OpQualifiedMulti (field, records) -> (
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some _ -> false
+      | None -> bare_ws_table field)
+  | _ -> false
+
 (** Classify a qualifier-dropping read site before its lowering
     flattens the qualifiers away (see the [.mli] contract). *)
 let refuse_flattened_qualified ctx ~field =
@@ -1016,6 +1056,10 @@ let refuse_display_operand ctx ?loc op =
 type whole_reason =
   | Display_occurs  (** DISPLAY trace of an OCCURS item itself *)
   | List_param of string  (** whole-list FUNCTION parameter of builtin [string] *)
+  | Data_any of string
+      (** any-Data FUNCTION parameter of builtin [string]: the parameter
+          accepts ANY Data value (SERIALISE-DATA, EQ-DATA, LIST-DATA
+          items), so a whole table is one legal value there *)
 
 (** Transform an identifier that might be a field access or REDEFINES.
 
@@ -1960,15 +2004,16 @@ and transform_operand ?(whole = None) ?loc ctx op =
          so the resulting CPS is closed under the cont-binding
          invariant.
 
-         CBL-62 (checked by default): only parameters that consume
-         a whole list (see
+         CBL-62 (checked by default): whole-table parameters (see
          [Cabol_validation.Type_checker.function_list_positions] —
-         NULL-LIST/HEAD-LIST/TAIL-LIST and CONSTR-DATA fields) opt out
-         with [List_param]: an unsubscripted table field there reads
-         the whole list, exactly as at base. Every other parameter
-         expects one value and keeps the element check — the same
-         classification the CALL USING surface uses for the same
-         builtin parameter. *)
+         NULL-LIST/HEAD-LIST/TAIL-LIST, CONSTR-DATA fields, and the
+         any-Data positions SERIALISE-DATA, EQ-DATA, LIST-DATA items)
+         opt out: an unsubscripted table field there reads the whole
+         table as one Data list, exactly as at base. List-consuming
+         positions opt out with [List_param]; any-Data positions with
+         [Data_any]. Every other parameter expects one value and keeps
+         the element check — the same classification the CALL USING
+         surface uses for the same builtin parameter. *)
       let whole =
         match
           Cabol_validation.Type_checker.function_list_positions fname
@@ -1977,12 +2022,19 @@ and transform_operand ?(whole = None) ?loc ctx op =
         | None -> []
         | Some ps -> ps
       in
+      let any_data =
+        Cabol_validation.Type_checker.function_any_data_positions fname
+          (List.length args)
+      in
       let arg_terms =
         List.mapi
           (fun i op ->
             transform_operand
               ~whole:
-                (if List.mem i whole then Some (List_param fname)
+                (if List.mem i whole then
+                   Some
+                     (if List.mem i any_data then Data_any fname
+                      else List_param fname)
                  else None)
               ctx op)
           args
@@ -2100,12 +2152,17 @@ and transform_operand ?(whole = None) ?loc ctx op =
       let ternary_fn op kname = primop_term op kname 3 in
       let lift_data_arg ?(whole = None) op =
         (* CBL-62: [lift_data_arg] call sites are KData FUNCTION
-           positions. Whole-list positions (HEAD-LIST/TAIL-LIST/
-           NULL-LIST via [with_unlisted_data], CONSTR-DATA fields) pass
-           [~whole] explicitly; every other call site (UN-I/UN-B/
-           SERIALISE-DATA, EQ-DATA, LIST-DATA items, COUNT-SIGNATURES
-           signers, value-lookup hashes/policies/names) takes the
-           default element read — one Data value, never a whole list. *)
+           positions. Whole-table positions (HEAD-LIST/TAIL-LIST/
+           NULL-LIST via [with_unlisted_data], CONSTR-DATA fields, and
+           the any-Data positions SERIALISE-DATA, EQ-DATA, LIST-DATA
+           items) pass [~whole] explicitly; every other call site
+           (UN-I/UN-B-DATA, COUNT-SIGNATURES signers, value-lookup
+           hashes/policies/names) takes the default element read — one
+           Data value, never a whole list. A whole-table WORKING-STORAGE
+           read yields a UPLC [list data] ([whole_read_is_ws_list]),
+           so it is wrapped with [listData]; LINKAGE whole reads are
+           already Data; scalar operands keep the lift exactly as at
+           base. *)
         let raw = transform_operand ~whole ctx op in
         let already_data =
           match op with
@@ -2133,6 +2190,12 @@ and transform_operand ?(whole = None) ?loc ctx op =
           | _ -> false
         in
         if already_data then raw
+        else if whole <> None && whole_read_is_ws_list ctx op then
+          (* A whole-table WORKING-STORAGE read: the term is a UPLC
+             [list data], so it takes [listData] (one Data list), not
+             the scalar lift. *)
+          let listed = fresh_var "whole_list" in
+          bind_primop PListData [raw] listed (TVar listed)
         else
           let is_bytestring =
             match op with
@@ -2173,7 +2236,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
           let lifted = fresh_var "lift" in
           bind_primop primop [raw] lifted (TVar lifted)
       in
-      let build_data_list args body_with_list =
+      let build_data_list ?(whole = None) args body_with_list =
         let unit_var = fresh_var "list_data_unit" in
         let nil_list = fresh_var "list_data_nil" in
         let rec cons_chain vars acc =
@@ -2194,7 +2257,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
           | [] -> build_from_vars (List.rev acc)
           | op :: rest ->
               let item = fresh_var "list_data_item" in
-              TLet (item, lift_data_arg op,
+              TLet (item, lift_data_arg ~whole op,
                 lift_all rest (item :: acc))
         in
         lift_all args []
@@ -2554,8 +2617,12 @@ and transform_operand ?(whole = None) ?loc ctx op =
                  let right = fresh_var "eq_data_right" in
                  let k = fresh_cont "eq_data" in
                  let r = fresh_var "eq_data_result" in
-                 TLet (left, lift_data_arg left_op,
-                   TLet (right, lift_data_arg right_op,
+                 TLet (left,
+                   lift_data_arg ~whole:(Some (Data_any "EQUALS-DATA"))
+                     left_op,
+                   TLet (right,
+                     lift_data_arg ~whole:(Some (Data_any "EQUALS-DATA"))
+                       right_op,
                      TLetCont (k, [r], TVar r,
                        TPrimApp (PEqualsData, [TVar left; TVar right], k))))
              | _ -> invariant_arg_shape "EQUALS-DATA")
@@ -2564,7 +2631,8 @@ and transform_operand ?(whole = None) ?loc ctx op =
        | "B-DATA" | "B_DATA"
                               -> unary_fn PBData "b_data"
        | "LIST-DATA" | "LIST_DATA" ->
-           build_data_list args (fun list_var ->
+           build_data_list ~whole:(Some (Data_any "LIST-DATA")) args
+             (fun list_var ->
              let k = fresh_cont "list_data" in
              let r = fresh_var "list_data_result" in
              TLetCont (k, [r], TVar r,
@@ -2658,7 +2726,12 @@ and transform_operand ?(whole = None) ?loc ctx op =
                  let k = fresh_cont "serialise_data" in
                  let r = fresh_var "serialise_data_result" in
                  TLetCont (k, [r], TVar r,
-                   TPrimApp (PSerialiseData, [lift_data_arg data_op], k))
+                   TPrimApp
+                     ( PSerialiseData,
+                       [ lift_data_arg
+                           ~whole:(Some (Data_any "SERIALISE-DATA"))
+                           data_op ],
+                       k ))
              | _ -> invariant_arg_shape "SERIALISE-DATA")
        (* BLS12-381 — full set; arity from uplc_ast comments. *)
        | "BLS12-381-G1-ADD" | "BLS12_381_G1_ADD"
@@ -3136,8 +3209,17 @@ let maybe_unwrap_bs needs_unwrap var_name body =
     - Bytestring sources: PIC X identifiers and string literals.
       Wrap with [PBData] to form [B bytes].
     - Integer sources: PIC 9 / S9 identifiers, integer literals.
-      Wrap with [PIData] to form [I n]. *)
-let lift_operand_to_data ctx op =
+      Wrap with [PIData] to form [I n].
+
+    [~whole] marks a whole-value read (see [whole_reason]); [None]
+    (the default) is an element read. CALL-subsurface builders whose
+    parameter accepts ANY Data value (data-equals) pass [Data_any];
+    every other caller keeps the element check. A whole-table
+    WORKING-STORAGE read yields a UPLC [list data]
+    ([whole_read_is_ws_list]), so it is wrapped with [listData];
+    LINKAGE whole reads are already Data; scalar operands keep the
+    lift exactly as at base. *)
+let lift_operand_to_data ?(whole = None) ctx op =
   let op_node =
     Cabol_common.Ast.{
       loc = { filename = ""; line_start = 0; col_start = 0;
@@ -3145,7 +3227,7 @@ let lift_operand_to_data ctx op =
       node = AEOperand op
     }
   in
-  let raw = transform_operand ctx op in
+  let raw = transform_operand ~whole ctx op in
   let already_data =
     match op with
     | Cabol_common.Ast.OpIdentifier id ->
@@ -3186,6 +3268,12 @@ let lift_operand_to_data ctx op =
     | _ -> false
   in
   if already_data then raw
+  else if whole <> None && whole_read_is_ws_list ctx op then
+    (* A whole-table WORKING-STORAGE read: the term is a UPLC
+       [list data], so it takes [listData] (one Data list), not the
+       scalar lift. *)
+    let listed = fresh_var "whole_list" in
+    bind_primop PListData [raw] listed (TVar listed)
   else
     let bs = is_bytestring_expr ctx op_node in
     let primop = if bs then PBData else PIData in

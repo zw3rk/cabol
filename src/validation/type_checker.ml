@@ -578,43 +578,76 @@ let function_result_kind norm : result_kind =
   | Some spec -> spec.result
   | None -> RUnknown
 
-(** 0-based positions of a FUNCTION's whole-list parameters: the
-    [KData] positions where the Cardano lowering consumes a builtin
-    LIST, so an unsubscripted table field there reads the whole list —
-    a whole-table position CBL-62 never refuses. Every other [KData]
-    position expects ONE Data value and stays an element position.
-    [None] when [name] is not a known FUNCTION (unknown functions keep
-    the element check on every argument); [Some []] for a known
-    FUNCTION with no whole-list position. Shared by the FUNCTION
-    surface and the CALL USING surface so both classify the same
-    builtin parameter the same way.
+(** 0-based positions of a FUNCTION's whole-table parameters: an
+    unsubscripted table field there reads the whole table as one Data
+    list — a whole-table position CBL-62 never refuses. Two rules, one
+    per builtin parameter (user decision 2026-10-26, "whole table
+    legal"):
+    - the lowering consumes a builtin LIST there (NULL-LIST/
+      HEAD-LIST/TAIL-LIST position 0: lifted to Data, unlisted
+      ([PUnListData]), consumed by nullList/headList/tailList;
+      CONSTR-DATA position 1 (fields): lifted, unlisted, consumed by
+      constrData as the fields list);
+    - the parameter accepts ANY Data value there (SERIALISE-DATA /
+      SERIALIZE-DATA position 0: serialiseData takes any Data;
+      EQ-DATA / EQUALS-DATA / DATA-EQUALS positions 0 and 1:
+      equalsData takes any two Data; LIST-DATA every item position:
+      each item is consed as one Data value, and a whole table is one
+      such value).
+    Every other [KData] position expects ONE Data value of one
+    specific shape and stays an element position: UN-I-DATA (unIData),
+    UN-B-DATA (unBData), COUNT-SIGNATURES-IN signers (each compared
+    per-key against txInfo.signatories — a whole table never matches,
+    faulting with present = 1 and silently counting 0 with
+    present = 0), and every value/sum/count lookup
+    hash/policy/name/address (one Data each; a whole table faults at
+    run time at base). [None] when [name] is not a known FUNCTION
+    (unknown functions keep the element check on every argument);
+    [Some []] for a known FUNCTION with no whole-table position.
+    Shared by the FUNCTION surface and the CALL USING surface so both
+    classify the same builtin parameter the same way.
 
     Derived from the lowering's primop consumption
-    (Cabol_cps.Transform_expr), stated per entry:
-    - NULL-LIST/HEAD-LIST/TAIL-LIST position 0: the operand is lifted
-      to Data, unlisted ([PUnListData]) and consumed by
-      nullList/headList/tailList — a builtin list.
-    - CONSTR-DATA position 1 (fields): the operand is lifted to Data,
-      unlisted and consumed by constrData as the fields list — a
-      builtin list ([Data]).
-    - Everything else [KData] is one Data value: UN-I-DATA (unIData),
-      UN-B-DATA (unBData), SERIALISE-DATA (serialiseData), EQ-DATA and
-      friends (equalsData), LIST-DATA items (each consed as one Data),
-      COUNT-SIGNATURES-IN signers (one key each), and every
-      value/sum/count lookup hash/policy/name/address (one Data each).
-      An unsubscripted table there reads a list where one Data is
-      expected: an element position. *)
-let function_list_positions name _nargs : int list option =
+    (Cabol_cps.Transform_expr); [function_any_data_positions] below
+    is the any-Data subset, used to name the [Data_any] whole reason. *)
+let function_list_positions name nargs : int list option =
   match normalise_function_name name with
   | "NULL-LIST" | "NULL_LIST" | "HEAD-LIST" | "HEAD_LIST" | "TAIL-LIST"
   | "TAIL_LIST" ->
       Some [ 0 ]
   | "CONSTR-DATA" | "CONSTR_DATA" -> Some [ 1 ]
+  | "SERIALISE-DATA" | "SERIALISE_DATA" | "SERIALIZE-DATA" | "SERIALIZE_DATA"
+    ->
+      Some [ 0 ]
+  | "EQ-DATA" | "EQ_DATA" | "EQUALS-DATA" | "EQUALS_DATA" | "DATA-EQUALS"
+  | "DATA_EQUALS" ->
+      Some [ 0; 1 ]
+  | "LIST-DATA" | "LIST_DATA" ->
+      Some (List.init nargs Fun.id)
   | _ -> (
       match List.assoc_opt (normalise_function_name name) builtin_function_table
       with
       | None -> None
       | Some _ -> Some [])
+
+(** The any-Data subset of [function_list_positions]: positions whose
+    parameter accepts ANY Data value, so a whole table is one legal
+    value there (SERIALISE-DATA / SERIALIZE-DATA, EQ-DATA /
+    EQUALS-DATA / DATA-EQUALS, LIST-DATA items). The FUNCTION surface
+    names these [Data_any] (distinct from the list-consuming
+    [List_param]). Always a subset of [function_list_positions] for
+    the same [(name, nargs)]: every entry here appears above. *)
+let function_any_data_positions name nargs : int list =
+  match normalise_function_name name with
+  | "SERIALISE-DATA" | "SERIALISE_DATA" | "SERIALIZE-DATA" | "SERIALIZE_DATA"
+    ->
+      [ 0 ]
+  | "EQ-DATA" | "EQ_DATA" | "EQUALS-DATA" | "EQUALS_DATA" | "DATA-EQUALS"
+  | "DATA_EQUALS" ->
+      [ 0; 1 ]
+  | "LIST-DATA" | "LIST_DATA" ->
+      List.init nargs Fun.id
+  | _ -> []
 
 (** A DATA ITEM's run-time kind is not fixed by its PICTURE in CABOL:
     base programs MOVE TRUE or a G1 element into a numeric item and use
