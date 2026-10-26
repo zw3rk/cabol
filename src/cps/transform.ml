@@ -2893,6 +2893,70 @@ and transform_string_stmt ctx s =
                            (PAdd, [TVar p0; TVar total], kend))),
                      TPrimApp (PLt, [n_term; TVar p0], k2))),
                  TPrimApp (PLt, [TVar p0; mk_value (VInt 1)], k1)))))
+     and bind_gap_spaces gap spaces kspaces body =
+       (* Lane 31 R2 finding 3: the gap fill must not exceed the
+          [replicateByte] count limit (8192). For a declared width [<=
+          8192] the gap provably fits ([1 <= p0 <= n] from the range
+          check, so [gap <= prefix_len <= n - 1]) and for a PIC-less
+          target the gap is provably 0 ([p0 <= old length] forces
+          [have = prefix_len]) — both keep the single call, so their
+          UPLC is unchanged. Above 8192 a fix-combinator loop (shaped
+          like the delimiter finder) emits chunks of at most 8192: [g
+          <= 8192] emits one call, else one 8192 chunk plus the loop
+          on [g - 8192]. Counts are small constants — never a large
+          literal — and every evaluated [replicateByte] has its count
+          in [0..8192] with byte 32 in [0..255]; depth is
+          [ceil (gap / 8192)]. *)
+       match target_size with
+       | Some n when n > 8192 ->
+           let self_name = fresh_var "str_gapself" in
+           let g = fresh_var "str_gapg" in
+           let c = fresh_var "str_gapc" in
+           let kc = fresh_cont "str_gapc" in
+           let big = fresh_var "str_gapbig" in
+           let kbig = fresh_cont "str_gapbig" in
+           let rest_g = fresh_var "str_gaprestg" in
+           let krestg = fresh_cont "str_gaprestg" in
+           let rest = fresh_var "str_gaprest" in
+           let cat = fresh_var "str_gapcat" in
+           let kcat = fresh_cont "str_gapcat" in
+           let single = fresh_var "str_gapsingle" in
+           let ksingle = fresh_cont "str_gapsingle" in
+           let rep = fresh_var "str_gaprep" in
+           let loop_body =
+             TLetCont (kc, [c],
+               TIf (TVar c,
+                 TLetCont (kbig, [big],
+                   TLetCont (krestg, [rest_g],
+                     TLet (rest,
+                       TApp (TVar self_name, [TVar rest_g]),
+                       TLetCont (kcat, [cat],
+                         TVar cat,
+                         TPrimApp
+                           (PConcat, [TVar big; TVar rest], kcat))),
+                     TPrimApp
+                       (PSub, [TVar g; mk_value (VInt 8192)], krestg)),
+                   TPrimApp
+                     (PReplicateByte,
+                      [mk_value (VInt 8192); mk_value (VInt 32)], kbig)),
+                 TLetCont (ksingle, [single],
+                   TVar single,
+                   TPrimApp
+                     (PReplicateByte, [TVar g; mk_value (VInt 32)], ksingle))),
+               TPrimApp (PLt, [mk_value (VInt 8192); TVar g], kc))
+           in
+           let loop_defn =
+             TApp (mk_value (VBuiltin "fix"), [
+               TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
+                 TApp (mk_value (VBuiltin "lambda"), [mk_var g;
+                   loop_body])])])
+           in
+           TLet (rep, loop_defn,
+             TLet (spaces, TApp (TVar rep, [TVar gap]), body))
+       | _ ->
+           TLetCont (kspaces, [spaces],
+             body,
+             TPrimApp (PReplicateByte, [TVar gap; mk_value (VInt 32)], kspaces))
      and build_result old_term old_len p0 total byte_terms =
        (* prefix_len = p0 - 1; have = min(old_len, prefix_len);
           prefix = slice(old, 0, have) + replicateByte(gap, 32). *)
@@ -2914,16 +2978,14 @@ and transform_string_stmt ctx s =
             TLet (have,
               TIf (TVar cmin, TVar old_len, TVar prefix_len),
               TLetCont (kgap, [gap],
-                TLetCont (kspaces, [spaces],
-                  TLetCont (khead, [head_prefix],
+                bind_gap_spaces gap spaces kspaces
+                  (TLetCont (khead, [head_prefix],
                     TLetCont (kprefix, [prefix],
                       build_tail old_term old_len p0 total prefix byte_terms,
                       TPrimApp
                         (PConcat, [TVar head_prefix; TVar spaces], kprefix)),
                     TPrimApp (PSliceByteString,
-                      [mk_value (VInt 0); TVar have; old_term], khead)),
-                  TPrimApp (PReplicateByte,
-                    [TVar gap; mk_value (VInt 32)], kspaces)),
+                      [mk_value (VInt 0); TVar have; old_term], khead))),
                 TPrimApp (PSub, [TVar prefix_len; TVar have], kgap))),
             TPrimApp (PLt, [TVar old_len; TVar prefix_len], kmin))),
          TPrimApp (PSub, [TVar p0; mk_value (VInt 1)], k_prefix))
