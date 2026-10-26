@@ -1155,9 +1155,17 @@ let rec shrink_term term =
           if uses = 0 && droppable then
             t2'  (* Dead binding, provably total — safe to drop *)
           else if uses = 1 && droppable
-                  && substitution_is_safe x t1' t2' then (
-            (* Single-use inline, but only when capture-free (substitute does
-               not alpha-rename — see substitution_is_safe). *)
+                  && substitution_is_safe x t1' t2'
+                  && not (arg_cont_captured_in_body x t1' t2') then (
+            (* Single-use inline, but only when capture-free in both
+               namespaces (substitute does not alpha-rename — see
+               substitution_is_safe). Totality does not imply
+               continuation-closed: a lambda formation is total but its
+               body can name a continuation, so moving [t1'] below a
+               [TLetCont] that rebinds one of its free continuation names
+               would retarget the jump (R2 capture probe). The
+               argumentward guard is [arg_cont_captured_in_body], shared
+               with rule 2B's [args_conts_safe_in_body]. *)
             stats.substitutions <- stats.substitutions + 1;
             shrink_term (substitute x t1' t2')
           ) else
