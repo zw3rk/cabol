@@ -13,138 +13,114 @@
                   (con bool False)
                   (con bool False)]
                 (error)
-                [(lam v3_ctx_pair_13332
-                   (case
-                     v3_ctx_pair_13332
-                     (lam pv11_pair_a_13551
-                       (lam pv11_pair_b_13552
-                         (case
-                           [(builtin equalsInteger)
-                             pv11_pair_a_13551
-                             (con integer 0)]
-                           (error)
-                           [(lam v3_ctx_fields_13335
+                (case
+                  [(builtin unConstrData) ctx_0]
+                  (lam pv11_pair_a_13551
+                    (lam pv11_pair_b_13552
+                      (case
+                        [(builtin equalsInteger)
+                          pv11_pair_a_13551
+                          (con integer 0)]
+                        (error)
+                        (case
+                          pv11_pair_b_13552
+                          (lam pv11_list_h_13601
+                            (lam pv11_list_t_13602
                               (case
-                                v3_ctx_fields_13335
-                                (lam pv11_list_h_13601
-                                  (lam pv11_list_t_13602
-                                    [(lam v3_shape_tail_244_13337
-                                       [(lam CONTEXT_13338
-                                          (case
-                                            v3_shape_tail_244_13337
-                                            (lam pv11_list_h_13599
-                                              (lam pv11_list_t_13600
-                                                [(lam v3_shape_tail_246_13340
-                                                   [(lam ACTION_13341
-                                                      (case
-                                                        v3_shape_tail_246_13340
-                                                        (lam pv11_list_h_13597
-                                                          (lam pv11_list_t_13598
-                                                            [(lam v3_shape_tail_248_13343
-                                                               [(lam SCRIPT_INFO_13344
-                                                                  (case
-                                                                    v3_shape_tail_248_13343
-                                                                    (lam pv11_list_h_13595
-                                                                    (lam pv11_list_t_13596
-                                                                    (error)))
+                                pv11_list_t_13602
+                                (lam pv11_list_h_13599
+                                  (lam pv11_list_t_13600
+                                    [(lam ACTION_13341
+                                       (case
+                                         pv11_list_t_13600
+                                         (lam pv11_list_h_13597
+                                           (lam pv11_list_t_13598
+                                             (case
+                                               pv11_list_t_13598
+                                               (lam pv11_list_h_13595
+                                                 (lam pv11_list_t_13596
+                                                   (error)))
+                                               (case
+                                                 [(force (builtin chooseData))
+                                                   pv11_list_h_13601
+                                                   (con bool True)
+                                                   (con bool False)
+                                                   (con bool False)
+                                                   (con bool False)
+                                                   (con bool False)]
+                                                 (error)
+                                                 (case
+                                                   [(builtin unConstrData)
+                                                     pv11_list_h_13601]
+                                                   (lam pv11_pair_a_13549
+                                                     (lam pv11_pair_b_13550
+                                                       (case
+                                                         [(builtin equalsInteger)
+                                                           pv11_pair_a_13549
+                                                           (con integer 0)]
+                                                         (error)
+                                                         (case
+                                                           pv11_pair_b_13550
+                                                           (lam pv11_list_h_13593
+                                                             (lam pv11_list_t_13594
+                                                               (case
+                                                                 pv11_list_t_13594
+                                                                 (lam pv11_list_h_13591
+                                                                   (lam pv11_list_t_13592
                                                                     (case
-                                                                    [(force
-                                                                    (builtin chooseData))
-                                                                    CONTEXT_13338
-                                                                    (con bool True)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)]
-                                                                    (error)
-                                                                    [(lam v3_txinfo_pair_13354
-                                                                    (case
-                                                                    v3_txinfo_pair_13354
-                                                                    (lam pv11_pair_a_13549
-                                                                    (lam pv11_pair_b_13550
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_13549
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    [(lam v3_txinfo_fields_13357
-                                                                    (case
-                                                                    v3_txinfo_fields_13357
-                                                                    (lam pv11_list_h_13593
-                                                                    (lam pv11_list_t_13594
-                                                                    [(lam v3_shape_tail_169_13359
-                                                                    (case
-                                                                    v3_shape_tail_169_13359
-                                                                    (lam pv11_list_h_13591
-                                                                    (lam pv11_list_t_13592
-                                                                    [(lam v3_shape_tail_171_13361
-                                                                    (case
-                                                                    v3_shape_tail_171_13361
+                                                                    pv11_list_t_13592
                                                                     (lam pv11_list_h_13589
                                                                     (lam pv11_list_t_13590
-                                                                    [(lam v3_shape_tail_173_13363
                                                                     (case
-                                                                    v3_shape_tail_173_13363
+                                                                    pv11_list_t_13590
                                                                     (lam pv11_list_h_13587
                                                                     (lam pv11_list_t_13588
-                                                                    [(lam v3_shape_tail_175_13365
                                                                     (case
-                                                                    v3_shape_tail_175_13365
+                                                                    pv11_list_t_13588
                                                                     (lam pv11_list_h_13585
                                                                     (lam pv11_list_t_13586
-                                                                    [(lam v3_shape_tail_177_13367
                                                                     (case
-                                                                    v3_shape_tail_177_13367
+                                                                    pv11_list_t_13586
                                                                     (lam pv11_list_h_13583
                                                                     (lam pv11_list_t_13584
-                                                                    [(lam v3_shape_tail_179_13369
                                                                     (case
-                                                                    v3_shape_tail_179_13369
+                                                                    pv11_list_t_13584
                                                                     (lam pv11_list_h_13581
                                                                     (lam pv11_list_t_13582
-                                                                    [(lam v3_shape_tail_181_13371
                                                                     (case
-                                                                    v3_shape_tail_181_13371
+                                                                    pv11_list_t_13582
                                                                     (lam pv11_list_h_13579
                                                                     (lam pv11_list_t_13580
-                                                                    [(lam v3_shape_tail_183_13373
                                                                     (case
-                                                                    v3_shape_tail_183_13373
+                                                                    pv11_list_t_13580
                                                                     (lam pv11_list_h_13577
                                                                     (lam pv11_list_t_13578
-                                                                    [(lam v3_shape_tail_185_13375
                                                                     (case
-                                                                    v3_shape_tail_185_13375
+                                                                    pv11_list_t_13578
                                                                     (lam pv11_list_h_13575
                                                                     (lam pv11_list_t_13576
-                                                                    [(lam v3_shape_tail_187_13377
                                                                     (case
-                                                                    v3_shape_tail_187_13377
+                                                                    pv11_list_t_13576
                                                                     (lam pv11_list_h_13573
                                                                     (lam pv11_list_t_13574
-                                                                    [(lam v3_shape_tail_189_13379
                                                                     (case
-                                                                    v3_shape_tail_189_13379
+                                                                    pv11_list_t_13574
                                                                     (lam pv11_list_h_13571
                                                                     (lam pv11_list_t_13572
-                                                                    [(lam v3_shape_tail_191_13381
                                                                     (case
-                                                                    v3_shape_tail_191_13381
+                                                                    pv11_list_t_13572
                                                                     (lam pv11_list_h_13569
                                                                     (lam pv11_list_t_13570
-                                                                    [(lam v3_shape_tail_193_13383
                                                                     (case
-                                                                    v3_shape_tail_193_13383
+                                                                    pv11_list_t_13570
                                                                     (lam pv11_list_h_13567
                                                                     (lam pv11_list_t_13568
-                                                                    [(lam v3_shape_tail_195_13385
                                                                     (case
-                                                                    v3_shape_tail_195_13385
+                                                                    pv11_list_t_13568
                                                                     (lam pv11_list_h_13565
                                                                     (lam pv11_list_t_13566
-                                                                    [(lam v3_shape_tail_197_13387
                                                                     (case
-                                                                    v3_shape_tail_197_13387
+                                                                    pv11_list_t_13566
                                                                     (lam pv11_list_h_13563
                                                                     (lam pv11_list_t_13564
                                                                     (case
@@ -155,16 +131,16 @@
                                                                     (case
                                                                     [(force
                                                                     (builtin chooseData))
-                                                                    SCRIPT_INFO_13344
+                                                                    pv11_list_h_13597
                                                                     (con bool True)
                                                                     (con bool False)
                                                                     (con bool False)
                                                                     (con bool False)
                                                                     (con bool False)]
                                                                     (error)
-                                                                    [(lam v3_si_pair_13399
                                                                     (case
-                                                                    v3_si_pair_13399
+                                                                    [(builtin unConstrData)
+                                                                    pv11_list_h_13597]
                                                                     (lam pv11_pair_a_13547
                                                                     (lam pv11_pair_b_13548
                                                                     (case
@@ -172,37 +148,33 @@
                                                                     pv11_pair_a_13547
                                                                     (con integer 1)]
                                                                     (error)
-                                                                    [(lam v3_si_fields_13402
                                                                     (case
-                                                                    v3_si_fields_13402
+                                                                    pv11_pair_b_13548
                                                                     (lam pv11_list_h_13561
                                                                     (lam pv11_list_t_13562
-                                                                    [(lam v3_shape_tail_148_13404
                                                                     [(lam CURRENT_SPENDING_UTXO_13405
                                                                     (case
-                                                                    v3_shape_tail_148_13404
+                                                                    pv11_list_t_13562
                                                                     (lam pv11_list_h_13559
                                                                     (lam pv11_list_t_13560
-                                                                    [(lam v3_shape_tail_150_13407
-                                                                    [(lam v3_maybeDatum_13408
                                                                     (case
-                                                                    v3_shape_tail_150_13407
+                                                                    pv11_list_t_13560
                                                                     (lam pv11_list_h_13557
                                                                     (lam pv11_list_t_13558
                                                                     (error)))
                                                                     (case
                                                                     [(force
                                                                     (builtin chooseData))
-                                                                    v3_maybeDatum_13408
+                                                                    pv11_list_h_13559
                                                                     (con bool True)
                                                                     (con bool False)
                                                                     (con bool False)
                                                                     (con bool False)
                                                                     (con bool False)]
                                                                     (error)
-                                                                    [(lam v3_md_pair_13418
                                                                     (case
-                                                                    v3_md_pair_13418
+                                                                    [(builtin unConstrData)
+                                                                    pv11_list_h_13559]
                                                                     (lam pv11_pair_a_13545
                                                                     (lam pv11_pair_b_13546
                                                                     (case
@@ -210,15 +182,12 @@
                                                                     pv11_pair_a_13545
                                                                     (con integer 0)]
                                                                     (error)
-                                                                    [(lam v3_md_fields_13421
                                                                     (case
-                                                                    v3_md_fields_13421
+                                                                    pv11_pair_b_13546
                                                                     (lam pv11_list_h_13555
                                                                     (lam pv11_list_t_13556
-                                                                    [(lam v3_shape_tail_132_13423
-                                                                    [(lam SIGNERS_13424
                                                                     (case
-                                                                    v3_shape_tail_132_13423
+                                                                    pv11_list_t_13556
                                                                     (lam pv11_list_h_13553
                                                                     (lam pv11_list_t_13554
                                                                     (error)))
@@ -232,24 +201,24 @@
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]
+                                                                    pv11_list_h_13555]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]
+                                                                    pv11_list_h_13601]]]]]
                                                                     [(builtin equalsByteString)
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]
+                                                                    pv11_list_h_13555]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]
+                                                                    pv11_list_h_13601]]]]]]
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool True))
@@ -259,14 +228,14 @@
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]
+                                                                    pv11_list_h_13555]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]])])
+                                                                    pv11_list_h_13601]]]]]]])])
                                                                     (delay
                                                                     (force
                                                                     [f_ifThenElse_13603
@@ -279,25 +248,25 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]
+                                                                    pv11_list_h_13601]]]]]
                                                                     [(builtin equalsByteString)
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]
+                                                                    pv11_list_h_13601]]]]]]
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool True))
@@ -308,14 +277,14 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]])])
+                                                                    pv11_list_h_13601]]]]]]])])
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
@@ -331,12 +300,12 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]
+                                                                    pv11_list_h_13601]]]]]
                                                                     [(builtin equalsByteString)
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
@@ -344,13 +313,13 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]
+                                                                    pv11_list_h_13601]]]]]]
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool True))
@@ -362,14 +331,14 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]])])
+                                                                    pv11_list_h_13601]]]]]]])])
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
@@ -384,25 +353,25 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]
+                                                                    pv11_list_h_13601]]]]]
                                                                     [(builtin equalsByteString)
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]
+                                                                    pv11_list_h_13601]]]]]]
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool True))
@@ -413,14 +382,14 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]])])
+                                                                    pv11_list_h_13601]]]]]]])])
                                                                     (delay
                                                                     (force
                                                                     [f_ifThenElse_13603
@@ -434,12 +403,12 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]
+                                                                    pv11_list_h_13601]]]]]
                                                                     [(builtin equalsByteString)
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
@@ -447,13 +416,13 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]
+                                                                    pv11_list_h_13601]]]]]]
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool True))
@@ -465,14 +434,14 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]])])
+                                                                    pv11_list_h_13601]]]]]]])])
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
@@ -491,25 +460,25 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]
+                                                                    pv11_list_h_13601]]]]]
                                                                     [(builtin equalsByteString)
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]
+                                                                    pv11_list_h_13601]]]]]]
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool True))
@@ -520,14 +489,14 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]
+                                                                    pv11_list_h_13555]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]])])
+                                                                    pv11_list_h_13601]]]]]]])])
                                                                     (delay
                                                                     (force
                                                                     [f_ifThenElse_13603
@@ -541,12 +510,12 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]
+                                                                    pv11_list_h_13601]]]]]
                                                                     [(builtin equalsByteString)
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
@@ -554,13 +523,13 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]
+                                                                    pv11_list_h_13601]]]]]]
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool True))
@@ -572,82 +541,45 @@
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    SIGNERS_13424]]]]]]
+                                                                    pv11_list_h_13555]]]]]]
                                                                     [(builtin unBData)
                                                                     [f_headList_13604
                                                                     [f_tailList_13605
                                                                     [f_tailList_13605
                                                                     [f_sndPair_13606
                                                                     [(builtin unConstrData)
-                                                                    CONTEXT_13338]]]]]]])])
+                                                                    pv11_list_h_13601]]]]]]])])
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
                                                                     (error))]))
                                                                     (delay
-                                                                    (error))]))])))
-                                                                    pv11_list_h_13555])
-                                                                    pv11_list_t_13556]))
-                                                                    (error)))
-                                                                    pv11_pair_b_13546])))))
-                                                                    [(builtin unConstrData)
-                                                                    v3_maybeDatum_13408]])))
-                                                                    pv11_list_h_13559])
-                                                                    pv11_list_t_13560]))
+                                                                    (error))]))]))))
+                                                                    (error))))))))))
                                                                     (error)))
                                                                     [f_headList_13604
-                                                                    v3_si_fields_13402]])
-                                                                    pv11_list_t_13562]))
-                                                                    (error)))
-                                                                    pv11_pair_b_13548])))))
-                                                                    [(builtin unConstrData)
-                                                                    SCRIPT_INFO_13344]]))))
-                                                                    (error)))
-                                                                    pv11_list_t_13566]))
-                                                                    (error)))
-                                                                    pv11_list_t_13568]))
-                                                                    (error)))
-                                                                    pv11_list_t_13570]))
-                                                                    (error)))
-                                                                    pv11_list_t_13572]))
-                                                                    (error)))
-                                                                    pv11_list_t_13574]))
-                                                                    (error)))
-                                                                    pv11_list_t_13576]))
-                                                                    (error)))
-                                                                    pv11_list_t_13578]))
-                                                                    (error)))
-                                                                    pv11_list_t_13580]))
-                                                                    (error)))
-                                                                    pv11_list_t_13582]))
-                                                                    (error)))
-                                                                    pv11_list_t_13584]))
-                                                                    (error)))
-                                                                    pv11_list_t_13586]))
-                                                                    (error)))
-                                                                    pv11_list_t_13588]))
-                                                                    (error)))
-                                                                    pv11_list_t_13590]))
-                                                                    (error)))
-                                                                    pv11_list_t_13592]))
-                                                                    (error)))
-                                                                    pv11_list_t_13594]))
-                                                                    (error)))
-                                                                    pv11_pair_b_13550])))))
-                                                                    [(builtin unConstrData)
-                                                                    CONTEXT_13338]])))
-                                                                 pv11_list_h_13597])
-                                                              pv11_list_t_13598]))
-                                                        (error)))
-                                                     [f_headList_13604
-                                                       v3_shape_tail_244_13337]])
-                                                  pv11_list_t_13600]))
-                                            (error)))
-                                         pv11_list_h_13601])
-                                      pv11_list_t_13602]))
-                                (error)))
-                             pv11_pair_b_13552])))))
-                  [(builtin unConstrData) ctx_0]])))
+                                                                    pv11_pair_b_13548]]))
+                                                                    (error))))))))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                 (error))))
+                                                           (error))))))))))
+                                         (error)))
+                                      [f_headList_13604 pv11_list_t_13602]]))
+                                (error))))
+                          (error)))))))))
            (force (force (builtin sndPair)))])
         (force (builtin tailList))])
      (force (builtin headList))])
