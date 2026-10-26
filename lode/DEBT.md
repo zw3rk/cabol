@@ -2016,7 +2016,7 @@ rewritten term — see the `choosedata` doc comment in
 `src/uplc/optimize.ml`), with regressions in
 `test/backend/reg_choosedata_kind_test.ml`.
 
-### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (open)
+### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (var-arg leftovers closed 2026-10-26; map-floor + non-var-arg residuals stay open)
 
 The single-shot passes after the fixpoint (`choosedata`,
 `pv11case`, `lazycase`, `pv11pair`, `pv11list` in
@@ -2049,3 +2049,31 @@ corpus effect from this entry. Fix direction: run one
 beta+deadbind fixpoint after `pv11list` (before CSE) and re-pin
 every O3 golden whose fee falls; confirm the full corpus judge
 still shows no rise and no verdict flip.
+Closed 2026-10-26 by lane family/o3-final-beta-round (cost loop run
+5, H1): the beta2 round (`beta2_reduce`, gate `beta2`) runs one
+`beta_reduce` plus `eliminate_dead_bindings_fixpoint` after
+`pv11list`, before CSE. Refined cause: `pv11pair`/`pv11list` do not
+wrap `E` in a new redex — they preserve the redex and substitute
+projections with their fresh case binders (`subst_pair_binders` /
+`subst_list_binders`), including in nested redex-argument
+position; every leftover var-arg redex is named `pv11_pair_a/b`
+or `pv11_list_h/t` (corpus: 739, all with variable arguments, all
+removed). A full-fixpoint rerun at the same slot was measured
+byte-identical on all 84 accepting rows (only 3 `.map` files
+differ, by the embedded output-dir path), so the smaller round
+ships; neither undoes pv11/lazycase shapes. Judge vs baseline-r10
+(fixed evaluator): guard-compare exit 0, locked matrices equal,
+84/84 accepting rows fall, 0 rise; per-language accepting fee
+adabasic -8.64%, cabol -17.32%, cardalog -8.75%, karda -8.45%,
+pascard -8.09% (gain above the -10..-13% / -3..-4% prediction: the
+prediction counted only ~20 flat bits per redex, but each inlined
+redex also removes one CEK application, e.g. locked-fc01-cabol CPU
+-14.6%). Stays open: (1) the O3 map-name floor for the locked
+CABOL fixture is not re-pinned — beta2 orphans the declaration
+spans 11:13 TX_INFO and 34:13 SPENDING_INFO (2 dead spans; the
+other four floors re-pinned clean at 48/41/42/56 with zero dead
+spans); (2) non-var-arg leftovers (e.g. const-arg redexes) still
+need a second O3 run wherever the single-shot passes build them
+— none remain on the current corpus, but the pipeline still makes
+no idempotence promise beyond the regression inputs
+(`test/backend/reg_beta2_post_single_shot.ml`).

@@ -86,7 +86,7 @@ All five compilers target Plutus V3 at protocol version 11: the emitted
 UPLC 1.1.0 program uses the `case` term and the `dropList` builtin, so it
 needs a PV11 evaluator (the fixed `pluc` accepts both). At O3 only (the
 default for every language), after the optimizer fixpoint and before CSE
-and builtin sharing, six rewrites run. A `chooseData` kind test in the
+and builtin sharing, seven rewrites run. A `chooseData` kind test in the
 in-tree 7-argument emission (six lambdas over constants) drops the lambdas
 for Plutus' real 6-argument form, and an `equalsInteger` comparison of such
 a test (integer-constant branches) against an integer constant folds to a
@@ -114,7 +114,14 @@ builtin results, and beta-redex bindings with shadowing respected; a
 bare lambda parameter is unknown), and pair-`case` branches are
 traversed with both components bound, so a `case` never runs on a value
 of the wrong type and later passes still see through an introduced
-case. O0/O1/O2 output is unchanged.
+case. Last, one `beta_reduce` round plus dead-binding cleanup runs
+(off with `CABOL_DEBUG_UPLC_DISABLE=beta2`): the pair/list rewrites
+substitute projections with their fresh case binders — including in
+nested redex-argument position — so they leave `[(lam p B) x]` redexes
+with a plain-variable argument behind after the fixpoint's beta
+already ran; a variable is total, so the inherited soundness gates
+(strictness, capture, the Blaster rule against duplicating non-total
+multi-use decoders) inline each one. O0/O1/O2 output is unchanged.
 
 At O3 only, last after CSE and builtin sharing, one size-driven code
 factoring pass runs over the shared UPLC optimizer seam, so all five
