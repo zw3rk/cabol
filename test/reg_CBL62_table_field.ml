@@ -670,12 +670,13 @@ let test_whole_tail_display _ =
   let uplc = compile_source ~label:"cbl62-taildisp" ~source Opt.O1 in
   check_accept ~label:"cbl62-taildisp" ~uplc ~arg:whole_list_datum_arg
 
-(* Round-3 restructure: only parameters that consume a builtin LIST
-   are whole-table positions (NULL-LIST/HEAD-LIST/TAIL-LIST,
-   CONSTR-DATA fields — pinned above). SERIALISE-DATA takes one Data
-   value (serialiseData) and each LIST-DATA item is consed as one Data
-   value: an unsubscripted table there reads a list where one Data is
-   expected, so both refuse with CBL-62 at the operand reference. *)
+(* User decision 2026-10-26 ("whole table legal"): a FUNCTION
+   parameter that accepts ANY Data value takes a whole table as one
+   Data list. SERIALISE-DATA serialises any Data (here the CBOR of
+   the list), each LIST-DATA item is consed as one Data value, and
+   EQ-DATA compares any two Data — so all three compile and accept as
+   at base (UPLC byte-identical to base, verified against the
+   cb47f3f91-output base exe). *)
 let test_whole_constr_fields _ =
   require_pluc ();
   let source, _ =
@@ -689,25 +690,77 @@ let test_whole_constr_fields _ =
   check_accept ~label:"cbl62-constrf" ~uplc ~arg:whole_list_datum_arg
 
 let test_whole_serialise _ =
-  let source, body_start =
+  require_pluc ();
+  let source, _ =
     build ~id:"CBL62-SERIAL" ~linkage:linkage_input_lk_table
       ~ws:[ "01 B PIC X." ]
       ~body:
         [ "MOVE FUNCTION SERIALISE-DATA(LK-I) TO B.";
           "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
   in
-  check_cbl62 ~label:"cbl62-serial" ~field:"LK-I" ~occurs:"LK-I" ~count:3
-    ~line:body_start ~col:36 source
+  let uplc = compile_source ~label:"cbl62-serial" ~source Opt.O1 in
+  check_accept ~label:"cbl62-serial" ~uplc ~arg:whole_list_datum_arg
 
 let test_whole_list_data _ =
-  let source, body_start =
+  require_pluc ();
+  let source, _ =
     build ~id:"CBL62-LISTDATA" ~linkage:linkage_input_lk_table
       ~ws:[ "01 D USAGE DATA." ]
       ~body:
         [ "MOVE FUNCTION LIST-DATA(LK-I) TO D."; "DISPLAY D."; "ACCEPT." ]
   in
-  check_cbl62 ~label:"cbl62-listdata" ~field:"LK-I" ~occurs:"LK-I"
-    ~count:3 ~line:body_start ~col:31 source
+  let uplc = compile_source ~label:"cbl62-listdata" ~source Opt.O1 in
+  check_accept ~label:"cbl62-listdata" ~uplc ~arg:whole_list_datum_arg
+
+(* EQ-DATA takes any two Data: a whole table on both sides is one
+   legal value each — compiles and accepts as at base (byte-identical;
+   both sides compare the same list, so ACCEPT). *)
+let test_whole_eq_data _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-EQDATA" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "IF FUNCTION EQ-DATA(LK-I, LK-I) ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-eqdata" ~source Opt.O1 in
+  check_accept ~label:"cbl62-eqdata" ~uplc ~arg:whole_list_datum_arg
+
+(* CALL USING classifies the same builtin parameter the same way:
+   CALL "data-equals" takes any two Data, so whole tables on both
+   sides compile and accept as at base (byte-identical; N = 1). *)
+let test_whole_data_equals_call _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-DEQCALL" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:
+        [ "CALL \"data-equals\" USING LK-I LK-I RETURNING N.";
+          "IF N = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-deqcall" ~source Opt.O1 in
+  check_accept ~label:"cbl62-deqcall" ~uplc ~arg:whole_list_datum_arg
+
+(* WS-table variant (G1 subordinate list): SERIALISE-DATA of a whole
+   WORKING-STORAGE table compiles and accepts. The lowering changed
+   under G1 (the subordinate binds a UPLC list of Data, serialised
+   here as one Data list via listData), so — like the matrix's
+   group-subordinate whole slots — this pins new ACCEPT with base
+   compiling, and no byte assert: base reads the pre-G1 scalar. *)
+let test_whole_serialise_ws _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-SERIALWS"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9(4) VALUE 7.";
+          "01 B PIC X." ]
+      ~linkage:linkage_unused
+      ~body:
+        [ "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-serialws" ~source Opt.O1 in
+  check_accept ~label:"cbl62-serialws" ~uplc ~arg:unused_datum_arg
 
 (* Round-3 finding 4: a KData parameter that expects ONE Data value is
    an element position. LINKAGE D USAGE DATA OCCURS 3 holds
@@ -767,6 +820,30 @@ let test_data_call_mint _ =
   in
   check_cbl62 ~label:"cbl62-mintcall" ~field:"D" ~occurs:"D" ~count:3
     ~line:body_start ~col:40 source
+
+(* COUNT-SIGNATURES-IN signers need one key each: the signer is
+   compared per-key against txInfo.signatories, so a whole table is
+   an element position. Base compiles and faults (present = 1 with a
+   never-matching whole-table signer rejects); HEAD refuses. *)
+let test_data_element_signatures _ =
+  let source, body_start =
+    build ~id:"CBL62-SIGND" ~linkage:linkage_input_d_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "COMPUTE N = FUNCTION COUNT-SIGNATURES-IN(1, D)." ]
+  in
+  check_cbl62 ~label:"cbl62-signd" ~field:"D" ~occurs:"D" ~count:3
+    ~line:body_start ~col:51 source
+
+(* CALL ... USING 1 D classifies the same signer parameter the same
+   way: CBL-62. *)
+let test_data_call_signatures _ =
+  let source, body_start =
+    build ~id:"CBL62-SIGNCALL" ~linkage:linkage_input_d_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "CALL \"count-signatures-in\" USING 1 D RETURNING N." ]
+  in
+  check_cbl62 ~label:"cbl62-signcall" ~field:"D" ~occurs:"D" ~count:3
+    ~line:body_start ~col:42 source
 
 (* Round-3 finding 5: VALIDATE reads one value — a table timestamp is
    CBL-62. Base compiles and faults; HEAD refuses. *)
@@ -1192,14 +1269,23 @@ let suite =
          "DISPLAY HEAD-LIST takes whole list" >:: test_whole_head_display;
          "DISPLAY TAIL-LIST takes whole list" >:: test_whole_tail_display;
          "CONSTR-DATA fields take whole list" >:: test_whole_constr_fields;
-         "SERIALISE-DATA takes one Data value" >:: test_whole_serialise;
-         "LIST-DATA items take one Data value" >:: test_whole_list_data;
+         "SERIALISE-DATA takes whole table" >:: test_whole_serialise;
+         "LIST-DATA items take whole table" >:: test_whole_list_data;
+         "EQ-DATA takes whole tables" >:: test_whole_eq_data;
+         "CALL data-equals takes whole tables"
+         >:: test_whole_data_equals_call;
+         "WS SERIALISE-DATA takes whole table"
+         >:: test_whole_serialise_ws;
          "UN-I-DATA(D) is CBL-62" >:: test_data_element_un_i;
          "UN-I-DATA(D(1)) still works" >:: test_data_indexed_un_i;
          "FUNCTION VALUE-OF-MINT-ASSET(D) is CBL-62"
          >:: test_data_element_mint;
          "CALL USING D classifies the same parameter"
          >:: test_data_call_mint;
+         "FUNCTION COUNT-SIGNATURES-IN(1, D) is CBL-62"
+         >:: test_data_element_signatures;
+         "CALL USING 1 D classifies the same signer"
+         >:: test_data_call_signatures;
          "VALIDATE timestamp table is CBL-62"
          >:: test_validate_time_after_table;
          "ASSERT table operand is CBL-62" >:: test_assert_value_table;
