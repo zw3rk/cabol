@@ -2302,3 +2302,43 @@ single-use inlining when the use sits under a `fix` lambda, or
 weight uses by loop depth; then re-pin every O2/O3 golden whose fee
 falls and confirm the corpus judge shows no rise and no verdict
 flip. Hypothesis only: no optimizer change made or verified here.
+
+### DEBT-UPLC-TOTALITY-PRECISION-STRING: sound totality rules leave the UNSTRING finder unreduced (open)
+
+Merging lane 31 (COBOL STRING/UNSTRING) with lane 33 (O3
+beta2 + span keeper + sound totality) grows the `string_unstring_test`
+golden: flat bytes (fixed pluc `pluc --echo --output-format flat`, rc=0
+both) **468 -> 688** (+47%); text 28388 -> 38267. The program verdict
+is unchanged (test 16 in its exact context still ACCEPTs
+`(con unit ())`), but its evaluation cost regresses ~2.1x: CPU
+**19820618** / mem **88297** vs lane 31's 9293143 / 44675. The cost
+corpus has no STRING/UNSTRING program (judge cases are
+fc00-fc07/locked-fc01/rewarding only), so the controller judge never
+saw this — corpus fees stay equal (see the r6 judge comparison).
+User decision 2026-10-26 (Q/A tool): "Land now, recover next" — the
+merged output ships as-is; a follow-up lane recovers the precision
+soundly (measure first). No optimizer change in this lane.
+Cause as far as known: the delta staging->merged is exactly this
+lane's O3 changes, and with `CABOL_DEBUG_UPLC_DISABLE=beta2` the
+output still differs from lane 31's, so the remainder is the sound
+totality rules of rounds 3-4 (reviewer-mandated, round-5 ACCEPTED;
+see DEBT-UPLC-TOTALITY-HEAD-AWARE) declining fixpoint-beta/CSE
+rewrites the old unsound analysis allowed. Concretely the UNSTRING
+finder keeps its self-applied recursive lambda
+(`unstr_find_68_13057` bound at line 203 of
+`test/golden/string_unstring_test.uplc`, applied at lines 269/342)
+and unreduced `(force (ifThenElse c (delay t) (delay e)))` chains
+where lane 31's output has the scanner fully specialized: merged has
+5 `ifThenElse` sites and 18 `force` lines vs lane 31's 0 and 8. One
+small example from the finder (lines 246-252):
+`(force [(force (builtin ifThenElse)) unstr_ended_80_13061 (delay (con
+integer 0)) (delay (con integer 1))])` — a forced saturated
+`ifThenElse` whose branches are Delays of total terms, which the old
+analysis reduced and the sound rules will not call total.
+Fix direction for the follow-up lane: instrument which totality rule
+declines which rewrite (counts by shape) on `string_unstring_test`
+and `loop_test`, then add precise sound rules — e.g. a forced
+saturated `ifThenElse` whose two branches are Delays of total terms
+is total; a self-recursive call whose arguments are total and whose
+body is total under that assumption is total — and re-measure flat
+bytes plus test-16 CPU/mem against 468 and 9293143/44675.
