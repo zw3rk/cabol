@@ -880,13 +880,60 @@ let f7_write_source =
     "PERFORM CHANGE.\nPERFORM CHANGE.\nIF INPUT-N = 9\nACCEPT\nELSE\nREJECT\nEND-IF."
     [ ("CHANGE", "MOVE 9 TO INPUT-N.") ]
 
-(** LINKAGE writes are invisible to later reads in both forms (reads
-    re-read the script-context field chain), so the paragraph is
-    shared (not punted) with identical verdicts. *)
+(* CBL-57 (user decision 2026-10-24): a write to a LINKAGE item is a
+   located compile error. The programs below used to pin the
+   silently-lost write — invisible to later reads in both the pasted
+   and the function forms (the write test accepted only input 9; the
+   observe programs gave 666 for input 6 and 866 for 9 on a verified
+   function path). The user decision converts them to refusal pins:
+   each is refused naming the written item. *)
+let linkage_refusal_msg name =
+  Printf.sprintf
+    "%s is a LINKAGE item (read-only transaction input); MOVE it into \
+     a WORKING-STORAGE item and write that."
+    name
+
+(* Round 3: the CBL-57 refusal lives in the CPS transform, which
+   fails fast — one lowering, one (first) refusal. Every program
+   below is otherwise valid, so validation is clean and the
+   transform raises the single [LinkageWrite] naming the written
+   item. *)
+let assert_linkage_refused ~label source name =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
+  | Ok program -> (
+      match Cabol_validation.Validator.validate_program program with
+      | Cabol_validation.Validator.Invalid errors ->
+          assert_failure
+            (Printf.sprintf "%s: expected clean validation, got: %s" label
+               (String.concat "; "
+                  (List.map
+                     Cabol_validation.Validator.format_validation_error
+                     errors)))
+      | Cabol_validation.Validator.Valid -> (
+          match
+            (try
+               let _ = Transform.transform_program program in
+               None
+             with Transform_error.Error (Transform_error.LinkageWrite (_, message)) ->
+               Some message
+                | Transform_error.Error err ->
+                  assert_failure
+                    (Printf.sprintf "%s: expected CBL-57 refusal, got: %s"
+                       label
+                       (Transform_error.to_string err)))
+          with
+          | None ->
+              assert_failure (label ^ ": expected CBL-57 refusal, lowered")
+          | Some message ->
+              assert_equal (linkage_refusal_msg name) message
+                ~msg:(label ^ ": CBL-57 refusal")))
+
 let test_f7_linkage_write _ =
-  run_modes ~label:"f7-linkage-write" ~source:f7_write_source
-    ~default_checks:[ (6, false); (7, false); (9, true) ]
-    ~forced_checks:[ (6, false); (7, false); (9, true) ]
+  assert_linkage_refused ~label:"f7-linkage-write" f7_write_source
+    "INPUT-N"
 
 (* F7-observe (round 2; contract clarified 2026-10-19): the function
    form is a size optimization of the pasted form, so its behaviour
@@ -895,47 +942,20 @@ let test_f7_linkage_write _ =
    item is not seen by later reads — they read the script-context
    field chain again. These programs snapshot a LINKAGE read, MOVE 7
    to INPUT-N, test whether the next read sees 7, MOVE 8, and MAIN
-   tests for 8: invisible writes give 666 for input 6 (866 for input
-   9) in every mode. Each test pins forced == default on those values
-   on a verified function path (the forced artifact contains
-   __cabol_perf_fn_ bindings), so the parity is not vacuous. LINKAGE
-   write visibility itself is a pre-existing language question outside
-   this change. *)
+   tests for 8: invisible writes gave 666 for input 6 (866 for input
+   9) in every mode on a verified function path. The user decision
+   (CBL-57, 2026-10-24) refuses the first write instead — the
+   transform fails fast with one (first) refusal. *)
 let f7_observe_change =
   "IF INPUT-N = 6\nMOVE 6 TO WS-X\nELSE\nMOVE 8 TO WS-X\nEND-IF.\nMOVE 7 TO INPUT-N.\nIF INPUT-N = 7\nMOVE 7 TO WS-Y\nELSE\nMOVE 6 TO WS-Y\nEND-IF.\nMOVE 8 TO INPUT-N."
 
 let f7_observe_tail =
   "IF INPUT-N = 8\nMOVE 8 TO WS-Z\nELSE\nMOVE 6 TO WS-Z\nEND-IF.\nCOMPUTE WS-FLAG = WS-X * 100 + WS-Y * 10 + WS-Z.\nGOBACK RETURNING WS-FLAG."
 
-let f7_observe_666 = "(program 1.1.0 (con integer 666))"
-
-let f7_observe_866 = "(program 1.1.0 (con integer 866))"
-
 let test_f7_observe ~label ~main paras =
-  require_pluc ();
-  let source = probe_source main paras in
-  let pasted =
-    compile_isolated ~label:(label ^ "-default") ~source ~budget:None Opt.O1
-  in
-  let forced =
-    compile_isolated ~label:(label ^ "-forced") ~source ~budget:(Some 0) Opt.O1
-  in
-  assert_bool
-    (label ^ ": forced budget takes the function path")
-    (contains_inf "__cabol_perf_fn_" forced);
-  let check uplc (limit, expect) =
-    let status, out = eval_uplc uplc (spending_arg limit) in
-    assert_bool
-      (Printf.sprintf "%s: input %d succeeds (status %d %s)" label limit
-         status out)
-      (status = 0);
-    assert_equal
-      ~msg:(Printf.sprintf "%s: input %d returns %s" label limit expect)
-      expect (first_line out)
-  in
-  let checks = [ (6, f7_observe_666); (9, f7_observe_866) ] in
-  List.iter (check pasted) checks;
-  List.iter (check forced) checks
+  assert_linkage_refused ~label
+    (probe_source main paras)
+    "INPUT-N"
 
 let test_f7_observe_direct _ =
   test_f7_observe ~label:"f7-observe-direct"
@@ -1380,12 +1400,12 @@ let suite =
          >:: test_f5_goback_transitive_shipping;
          "f6 generated names cannot collide" >:: test_f6_names;
          "f7 linkage read as value parameter" >:: test_f7_linkage_read;
-         "f7 linkage write as value parameter" >:: test_f7_linkage_write;
-         "f7 observe direct parity on function path"
+         "f7 linkage write refused (CBL-57)" >:: test_f7_linkage_write;
+         "f7 observe direct refused (CBL-57)"
          >:: test_f7_observe_direct;
-         "f7 observe transitive parity on function path"
+         "f7 observe transitive refused (CBL-57)"
          >:: test_f7_observe_transitive;
-         "f7 observe loop parity on function path" >:: test_f7_observe_loop;
+         "f7 observe loop refused (CBL-57)" >:: test_f7_observe_loop;
          "f8 over-budget punt stays silent" >:: test_f8_silent_punt;
          "f9 call-site source mappings" >:: test_f9_call_sites;
          "f10 budget artifact parses and evaluates" >:: test_f10_parseable;

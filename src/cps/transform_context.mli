@@ -97,6 +97,21 @@ type context = {
       (** Run-time check classes. Default [all_on]. The preamble drops a
           class only when it is off, so the default term stays the one
           compiled with every check. *)
+  cbl57_active : bool;
+      (** Cardano-target gate for the located refusal rules CBL-57,
+          CBL-61 and CBL-62. Set by
+          [Transform.transform_program_unlocked] from the program's
+          compiler target; default [false]. *)
+  cbl57_spans : Cabol_common.Ast.write_spans;
+      (** Written-operand locations by statement location
+          ([program.write_spans], filled by the parser). *)
+  cbl57_span_stmts : Cabol_common.Ast.write_span_stmts;
+      (** Written-operand locations by statement node
+          ([program.write_span_stmts], filled by the parser). *)
+  iteration_binders : string list;
+      (** Genuine flow-local iteration binders (SEARCH VARYING index,
+          PERFORM VARYING MAP key+value); loop accumulators are NOT
+          listed. See the [.ml] comment. *)
 }
 val empty_context : context
 val lookup_var :

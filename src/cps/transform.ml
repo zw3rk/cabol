@@ -1992,7 +1992,7 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     fix combinators we synthesise for loops, INSPECT, SEARCH, etc.)
     the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
-  Utils.with_stmt_loc stmt.loc (fun () ->
+  Utils.with_stmt_node stmt (fun () ->
       TLocated (stmt.loc, transform_stmt_body ctx stmt))
 
 and transform_stmt_body ctx stmt =
@@ -2024,6 +2024,16 @@ and transform_stmt_body ctx stmt =
       Error.raise (UnsupportedPattern
         "MOVE ... WITH DISCLOSURE is only supported by MIDNIGHT-ZKIR-V1")
   | MoveStmt (src, dest) ->
+      (* CBL-57: refuse before lowering (the validator used to run
+         first, so the refusal keeps precedence over lowering errors).
+         write_spans order: [dest]. Qualified destinations keep the
+         transform's own UnsupportedPattern below. *)
+      (match dest with
+       | OpIdentifier id ->
+           Transform_expr.check_plain_write_target ctx ~target:0 id
+       | OpArrayAccess (arr, _) ->
+           Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | _ -> ());
       let src_term = Transform_expr.transform_operand ctx src.node in
       (* If the source is a Plutus Data integer / bytestring (array
          element / LINKAGE field) and the destination is an ordinary
@@ -2205,6 +2215,15 @@ and transform_stmt_body ctx stmt =
   | MoveCorresponding (src_record, dest_record, false) ->
       transform_move_corresponding ctx src_record dest_record
   | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
+      (* CBL-57: refuse before lowering. write_spans order: [dest].
+         REDEFINES destinations follow the chain in the check, exactly
+         as the splice path below does. *)
+      (match dest with
+       | OpIdentifier id ->
+           Transform_expr.check_plain_write_target ctx ~target:0 id
+       | OpArrayAccess (arr, _) ->
+           Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | _ -> ());
       let add_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
            writes one element without a subscript. *)
@@ -2258,6 +2277,13 @@ and transform_stmt_body ctx stmt =
          We compile the normal path and the NOT ON SIZE ERROR handler. *)
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
   | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
+      (* CBL-57: refuse before lowering (write_spans order: [dest]). *)
+      (match dest with
+       | OpIdentifier id ->
+           Transform_expr.check_plain_write_target ctx ~target:0 id
+       | OpArrayAccess (arr, _) ->
+           Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | _ -> ());
       let sub_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
            writes one element without a subscript. *)
@@ -2309,6 +2335,13 @@ and transform_stmt_body ctx stmt =
       in
       wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+      (* CBL-57: refuse every target before lowering (write_spans
+         order: [dest; extra_dests...]). *)
+      Transform_expr.check_plain_write_target ctx ~target:0 dest;
+      List.iteri
+        (fun i extra ->
+          Transform_expr.check_plain_write_target ctx ~target:(i + 1) extra)
+        extra_dests;
       (* Multi-target (#152): bind the expression once at [dest],
          then chain a TLet shadow for each extra target that
          reads the freshly-bound [dest] value. The chain ordering
@@ -2437,12 +2470,20 @@ and transform_stmt_body ctx stmt =
 
 (** Transform STRING statement — concatenate sources into target *)
 and transform_string_stmt ctx s =
-  (* CBL-62: the target (and the pointer) hold one value each. Sources
-     resolve through [transform_operand] and refuse there. *)
+  (* CBL-57 first per operand (rule order: a LINKAGE write is CBL-57
+     even when the operand is also an unsubscripted table field;
+     write_spans order: [target; pointer?]). The pointer is never bound
+     by the lowering, but a LINKAGE pointer is a write the user meant
+     and lost. CBL-62 second: the target (and the pointer) hold one
+     value each. Sources resolve through [transform_operand] and refuse
+     there. *)
+  Transform_expr.check_plain_write_target ctx ~target:0 s.target;
   Transform_expr.refuse_table_field_element ctx s.target;
   (match s.string_pointer with
-   | Some pointer -> Transform_expr.refuse_table_field_element ctx pointer
-   | None -> ());
+   | None -> ()
+   | Some pointer ->
+       Transform_expr.check_plain_write_target ctx ~target:1 pointer;
+       Transform_expr.refuse_table_field_element ctx pointer);
   let concat_sources sources =
     match sources with
     | [] -> mk_value (VByteString Bytes.empty)
@@ -2469,16 +2510,31 @@ and transform_string_stmt ctx s =
     target variables in order. Uses a recursive delimiter-search function
     (via fix combinator) that scans byte-by-byte with SliceByteString/EqualsByteString. *)
 and transform_unstring_stmt ctx u =
-  (* CBL-62: every UNSTRING target (and the pointer and tallying counter)
-     holds one value. Source and delimiters resolve through
-     [transform_operand] and refuse there. *)
-  List.iter (Transform_expr.refuse_table_field_element ctx) u.targets;
-  (match u.unstring_pointer with
-   | Some pointer -> Transform_expr.refuse_table_field_element ctx pointer
-   | None -> ());
+  (* CBL-57 first per operand (rule order; write_spans order:
+     [targets...; pointer?; tallying?]). Pointer and tallying are never
+     bound by the lowering, but a LINKAGE one is a write the user meant
+     and lost. CBL-62 second: every UNSTRING target (and the pointer
+     and tallying counter) holds one value. Source and delimiters
+     resolve through [transform_operand] and refuse there. *)
+  List.iteri
+    (fun i target ->
+      Transform_expr.check_plain_write_target ctx ~target:i target;
+      Transform_expr.refuse_table_field_element ctx target)
+    u.targets;
+  let after_targets = List.length u.targets in
+  let after_pointer =
+    match u.unstring_pointer with
+    | None -> after_targets
+    | Some pointer ->
+        Transform_expr.check_plain_write_target ctx ~target:after_targets pointer;
+        Transform_expr.refuse_table_field_element ctx pointer;
+        after_targets + 1
+  in
   (match u.tallying with
-   | Some tally -> Transform_expr.refuse_table_field_element ctx tally
-   | None -> ());
+   | None -> ()
+   | Some tally ->
+       Transform_expr.check_plain_write_target ctx ~target:after_pointer tally;
+       Transform_expr.refuse_table_field_element ctx tally);
   match u.targets with
   | [] -> mk_value VUnit
   | _ ->
@@ -2604,6 +2660,8 @@ and transform_unstring_stmt ctx u =
 (** Transform SET statement *)
 and transform_set_stmt ctx = function
   | SetIndex (id, value) ->
+      (* CBL-57: refuse before lowering (write_spans order: [id]). *)
+      Transform_expr.check_plain_write_target ctx ~target:0 id;
       let value_term = Transform_expr.transform_operand ctx value in
       TLet (id, value_term, mk_value VUnit)
   | SetCondition (id, bool_val) ->
@@ -2616,6 +2674,11 @@ and transform_set_stmt ctx = function
       in
       match find_condition ctx.condition_values with
       | Some (var_name, true_val) ->
+          (* CBL-57: an 88 writes its parent flag — resolve the parent
+             through the same WS-first condition_values merge the
+             lowering uses (the [find_condition] above), and refuse
+             with the SET form when it is LINKAGE storage. *)
+          Transform_expr.check_set_parent_write ctx ~target:0 id var_name;
           let value_term =
             if bool_val then
               try mk_value (VInt (int_of_string true_val))
@@ -2660,7 +2723,8 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
   let occurs_count = find_occurs_count ctx table_name in
   let inner_ctx =
     { ctx with
-      local_overrides = (index_var, index_var) :: ctx.local_overrides }
+      local_overrides = (index_var, index_var) :: ctx.local_overrides;
+      iteration_binders = index_var :: ctx.iteration_binders }
   in
   let not_found_branch = transform_stmts inner_ctx at_end in
   let test_at index continue =
@@ -4444,12 +4508,17 @@ and value_of_nth_output_asset ctx call =
     both the static [CallLiteral] and dynamic [CallIdentifier] paths
     pick it up automatically. *)
 and transform_call_stmt ctx call =
-  (* CBL-62: CALL ... RETURNING into an unsubscripted table field writes
-     one element without a subscript. One gate here covers every CALL
-     builtin, which all bind [call.returning]. *)
+  (* CBL-57 first (rule order): refuse the RETURNING name before
+     dispatch (write_spans order: [returning?]). The validator used to
+     run first, so the refusal keeps precedence over the dispatch's own
+     errors. CBL-62 second: RETURNING into an unsubscripted table field
+     writes one element without a subscript. One gate here covers every
+     CALL builtin, which all bind [call.returning]. *)
   (match call.returning with
-   | Some result -> Transform_expr.refuse_table_field_element ctx result
-   | None -> ());
+   | None -> ()
+   | Some result ->
+       Transform_expr.check_plain_write_target ctx ~target:0 result;
+       Transform_expr.refuse_table_field_element ctx result);
   let dispatch_table = [
     (* Cryptographic hashes (1 arg). *)
     ("sha256",            unary_primop PSha256       "sha256");
@@ -4709,24 +4778,29 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
            default, so mid-function exits keep sequencing. *)
         match cps_tail, s.node with
         | Some kapp, PerformStmt (PerformVarying { varying; from; by; until; body }) ->
-            (* CBL-62: the tail-loop fast path bypasses [transform_stmt],
-               so set the statement span here — PERFORM-level lowerings
-               (until/from/by, and element checks such as CBL-62) raise
-               located diagnostics at the PERFORM itself. *)
-            Utils.with_stmt_loc s.loc (fun () ->
-                Transform_perform.transform_perform_varying transform_stmts
-                  ctx ~rest_stmts:[] ~cps_rest:kapp varying from by until body)
+            (* Merged CBL-57/CBL-62: the tail-loop fast path bypasses
+               [transform_stmt] and its location scope — scope the
+               statement here with the single [with_stmt_node]
+               mechanism (sets both the span and the node, as
+               [transform_stmt] would have), so the VARYING counter
+               refusal and PERFORM-level lowerings (until/from/by, and
+               element checks such as CBL-62) raise diagnostics located
+               at the PERFORM itself. *)
+            Utils.with_stmt_node s (fun () ->
+                Transform_perform.transform_perform_varying
+                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                  varying from by until body)
         | Some kapp, PerformStmt (PerformUntil { until; body }) ->
-            (* CBL-62: same statement-span cover as above. *)
-            Utils.with_stmt_loc s.loc (fun () ->
+            (* Merged: same single-mechanism statement-span cover as above. *)
+            Utils.with_stmt_node s (fun () ->
                 Transform_perform.transform_perform_until transform_stmts
                   ctx ~rest_stmts:[] ~cps_rest:kapp until body)
         | Some kapp, PerformStmt (PerformVaryingMap { key_var; value_var; map_name; body }) ->
-            (* CBL-62: same statement-span cover as above. *)
-            Utils.with_stmt_loc s.loc (fun () ->
-                Transform_perform.transform_perform_varying_map transform_stmts
-                  ctx ~rest_stmts:[] ~cps_rest:kapp ~key_var ~value_var
-                  ~map_name body)
+            (* Merged: same single-mechanism statement-span cover as above. *)
+            Utils.with_stmt_node s (fun () ->
+                Transform_perform.transform_perform_varying_map
+                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                  ~key_var ~value_var ~map_name body)
         | _ -> transform_stmt ctx s)
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
@@ -4870,11 +4944,14 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   let tail_stmts ctx' ss =
                     transform_stmts_with_tail ?cps_tail ctx' ss
                   in
-                  (* CBL-62: the fusion path bypasses [transform_stmt], so
-                     set the statement span here — see the tail-loop arms
-                     above. Body and rest statements set (and restore)
-                     their own spans as they lower. *)
-                  Utils.with_stmt_loc s.loc (fun () ->
+                  (* Merged CBL-57/CBL-62: the fusion path bypasses
+                     [transform_stmt], so scope the statement here with
+                     the single [with_stmt_node] mechanism — see the
+                     tail-loop arms above. Body and rest statements set
+                     (and restore) their own spans as they lower, so
+                     every refusal carries its operand's location on
+                     every route. *)
+                  Utils.with_stmt_node s (fun () ->
                       Transform_perform.transform_perform_stmt_with_rest
                         transform_stmts ~tail_stmts ?cps_rest:cps_tail
                         ~site:s.loc ctx ~rest_stmts:rest p)
@@ -4986,6 +5063,22 @@ and transform_evaluate ctx expr when_clauses when_other =
         [Utils.mark_data_bound] so subsequent references treat it
         as raw Data. *)
 and transform_evaluate_matching ctx scrutinee arms when_other =
+  (* CBL-57 first (rule order: binds are writes): a CONSTR/pattern bind
+     writes its name — refuse LINKAGE denotations before lowering
+     (write_spans order: flattened non-"_" arm binds, arm order). The
+     arm bodies bind the bare name (no flow-local override is
+     installed), so a LINKAGE bind is silently lost to the
+     script-context field chain. *)
+  (let bind_index = ref 0 in
+   List.iter
+     (fun arm ->
+       List.iter
+         (fun b ->
+           if b <> "_" then (
+             Transform_expr.check_plain_write_target ctx ~target:!bind_index b;
+             incr bind_index))
+         arm.arm_binds)
+     arms);
   (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
      table field there faults at runtime today; refuse it located. *)
   Transform_expr.refuse_table_field_element ctx scrutinee;
@@ -5146,6 +5239,24 @@ and transform_move_corresponding ctx src_record dest_record =
       | None -> None
     ) src_fields
   in
+  (* CBL-57 first (rule order: a LINKAGE destination-group write is
+     CBL-57 whether or not its leaves are subscripted): a LINKAGE
+     destination group with matching leaves is a write to LINKAGE
+     storage — refuse at the dest-record operand (write_spans order:
+     [dest record]). A WS destination group writes qualified WS
+     bindings (never refused); an unknown group keeps the transform's
+     own UnsupportedPattern above. *)
+  (match find_group_entries dest_record ctx.working_storage_entries with
+   | Some _ -> ()
+   | None ->
+       if
+         List.exists
+           (fun (_, _, entries) ->
+             find_group_entries dest_record entries <> None)
+           ctx.linkage_records
+       then
+         Transform_expr.refuse_linkage_write_at ctx ~target:0
+           ~written:dest_record ~linkage:dest_record);
   (* CBL-62: a corresponding pair whose source leaf is a table field
      under the source group — or whose destination leaf is one under
      the destination group — moves a table field without a subscript:
@@ -5156,18 +5267,18 @@ and transform_move_corresponding ctx src_record dest_record =
         Transform_expr.table_field_under_group ctx src_record src_name
       with
       | Some (occurs_name, count) ->
-          Transform_expr.raise_cbl62 src_name occurs_name count
+          Transform_expr.raise_cbl62 ctx src_name occurs_name count
       | None -> (
           match
             Transform_expr.table_field_under_group ctx dest_record dest_name
           with
           | Some (occurs_name, count) ->
-              Transform_expr.raise_cbl62 dest_name occurs_name count
+              Transform_expr.raise_cbl62 ctx dest_name occurs_name count
           | None -> ()))
     matching_fields;
   if matching_fields = [] then
     mk_value VUnit  (* No matching fields — MOVE CORRESPONDING is a no-op *)
-  else
+  else (
     let moves = List.map (fun (src_name, dest_name) ->
       (* Read source via its qualified WS binding so we don't
          accidentally pick up the destination's same-named field
@@ -5178,7 +5289,7 @@ and transform_move_corresponding ctx src_record dest_record =
       let qdst = Transform_perf.qualified_field_name dest_record dest_name in
       TLet (qdst, mk_var qsrc, mk_value VUnit)
     ) matching_fields in
-    Utils.CpsPatterns.sequence moves
+    Utils.CpsPatterns.sequence moves)
 
 (* {1 Data and program-level transforms} *)
 
@@ -5390,6 +5501,7 @@ let transform_data_division ?(script_params = []) data_div =
       redefines;
       working_storage_entries = data_div.node.working_storage;
       map_fields;
+      iteration_binders = [];
     }
   in
 
@@ -7233,6 +7345,33 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
   let ctx, ws_vars =
     transform_data_division ~script_params:prog.script_parameters prog.data
   in
+
+  (* CBL-57 (user decision 2026-10-24): a procedure write to a LINKAGE
+     item is a located compile error — on the Cardano target only,
+     where LINKAGE items are read-only transaction inputs. Under
+     MIDNIGHT-ZKIR-V1 LINKAGE holds ENTRY-POINT USING arguments and
+     GOBACK RETURNING outputs and writing them is legitimate, so the
+     transform-side checks below stay silent there (and the CPS
+     transform is not the Midnight lowering anyway). *)
+  let ctx =
+    {
+      ctx with
+      cbl57_active =
+        prog.environment.node.compiler_target
+        = Cabol_common.Ast.CardanoUplcV3;
+      cbl57_spans = prog.write_spans;
+      cbl57_span_stmts = prog.write_span_stmts;
+    }
+  in
+
+  (* CBL-61 (user decision 2026-10-25): a data name declared in both
+     WORKING-STORAGE and LINKAGE is ambiguous (reads resolve
+     LINKAGE-first, the WS-only lookup resolves WS-first) — refuse at
+     the later declaration, naming both, before lowering (hence before
+     any CBL-57 refusal of that name). Declaration-only: no write need
+     be present. *)
+  Transform_expr.check_ws_linkage_clashes ctx;
+
 
   (* A parameter is a compile-time constant (SUB-PARAM-1): refuse every
      procedure write to a SCRIPT-PARAMETERS name before lowering. *)

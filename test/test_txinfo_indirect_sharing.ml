@@ -19,7 +19,17 @@
     legacy under discriminating redeemers) x 4 configurations = 16
     cells, plus 4 round-3 name-capture scenarios (case-distinct and
     exact-spelling collisions, promotion on and off) x 4
-    configurations = 16 cells. *)
+    configurations = 16 cells.
+
+    CBL-57 (user decision 2026-10-24) made 20 of these cells illegal
+    programs: redefines-window-root writes CORRUPT-DIGIT, which
+    REDEFINES the LINKAGE item TX-INFO, and the four branch/evaluate
+    taken-arm scenarios MOVE REDEEMER TO TX-INFO, a direct write to a
+    LINKAGE item. Those 20 cells now pin the located CBL-57 compile
+    refusal (rule code, written item, exact line:col) instead of an
+    evaluator fault or a check rejection. The remaining
+    rejection/fault cells are legal programs with no LINKAGE write
+    and still reach the sharing check. *)
 
 open OUnit2
 
@@ -465,6 +475,26 @@ let expect_evaluator_fault config ~scenario ~builtin source context =
   | Compile_failed msg | Unsupported msg ->
       assert_failure (Printf.sprintf "%s: expected evaluator fault, got %s" label msg)
 
+(* CBL-57 (user decision 2026-10-24): a procedure write to a LINKAGE
+   item is a located compile error, so these scenarios never reach
+   evaluation. Pin the rule code, the written item phrase, and the
+   exact line:col of the refusal. *)
+let expect_cbl57_refusal config ~scenario ~item ~loc source context =
+  let label = scenario ^ " " ^ config.label in
+  match eval_source config source context with
+  | Compile_failed msg
+    when contains msg "[CBL-57]" && contains msg item && contains msg loc -> ()
+  | Compile_failed msg ->
+      assert_failure
+        (Printf.sprintf "%s: expected [CBL-57] %s at %s, got %s" label item
+           loc msg)
+  | Reject msg | Unsupported msg ->
+      assert_failure
+        (Printf.sprintf "%s: expected [CBL-57] refusal, got %s" label msg)
+  | Accept ->
+      assert_failure
+        (Printf.sprintf "%s: expected [CBL-57] refusal, got accept" label)
+
 (* Entry range [1000,2000), redeemer Integer 0: the rebound root is a
    native integer, so the read faults instead of accepting on the
    entry range. *)
@@ -493,7 +523,9 @@ let suite =
                expect_evaluator_fault c ~builtin:"unConstrData");
            test_scenario ~scenario:"redefines-window-root"
              redefines_window_source fault_context (fun c ->
-               expect_evaluator_fault c ~builtin:"unConstrData");
+               expect_cbl57_refusal c
+                 ~item:"CORRUPT-DIGIT redefines LINKAGE item TX-INFO"
+                 ~loc:"indirect_txinfo.cabol:21:21");
            (* The preamble datum shadows the root: the entry range is
               never read. The inline datum is too short for field 7. *)
            test_scenario ~scenario:"payload-root" payload_source
@@ -515,16 +547,24 @@ let suite =
               per-path binder walk is exact. *)
            test_scenario ~scenario:"branch-taken-int" branch_then_source
              (script_context_redeemer 2000 (i 0))
-             (fun c -> expect_evaluator_fault c ~builtin:"unConstrData");
+             (fun c ->
+               expect_cbl57_refusal c ~item:"TX-INFO is a LINKAGE item"
+                 ~loc:"indirect_txinfo.cabol:20:32");
            test_scenario ~scenario:"branch-taken-late" branch_then_source
              (script_context_redeemer 2000 (txinfo 4000))
-             (fun c -> expect_check_reject c);
+             (fun c ->
+               expect_cbl57_refusal c ~item:"TX-INFO is a LINKAGE item"
+                 ~loc:"indirect_txinfo.cabol:20:32");
            test_scenario ~scenario:"evaluate-taken-int" ordinary_evaluate_source
              (script_context_redeemer 2000 (i 0))
-             (fun c -> expect_evaluator_fault c ~builtin:"unConstrData");
+             (fun c ->
+               expect_cbl57_refusal c ~item:"TX-INFO is a LINKAGE item"
+                 ~loc:"indirect_txinfo.cabol:19:52");
            test_scenario ~scenario:"evaluate-taken-late" ordinary_evaluate_source
              (script_context_redeemer 2000 (txinfo 4000))
-             (fun c -> expect_check_reject c);
+             (fun c ->
+               expect_cbl57_refusal c ~item:"TX-INFO is a LINKAGE item"
+                 ~loc:"indirect_txinfo.cabol:19:52");
            (* Round 3 name capture: a WS expiry whose spelling collides
               with the generated decode temporaries keeps denoting the
               integer, with sharing on and with sharing disabled. *)

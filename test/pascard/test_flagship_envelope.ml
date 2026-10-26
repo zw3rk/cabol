@@ -261,12 +261,19 @@ let test_native_artifact_and_sizes _ =
          with all-delay branches elided: pretty 62,259 -> 35,023,
          compact 45,999 -> 27,843, flat 1,026 -> 676,
          cbor 1,032 -> 682.
+         Cost-exp run 4 (one-compare), 2026-10-25: pretty 35,023 ->
+         36,833 (O3 factoring reshuffle around the single compare),
+         compact 27,843 -> 27,239, flat 676 -> 653, cbor 682 -> 659.
          O3 choosedata kind-test, 2026-10-25: kind tests become
          real 6-argument chooseData: pretty 35,023 -> 34,219,
          compact 27,843 -> 27,615, flat 676 -> 661,
-         cbor 682 -> 667. *)
+         cbor 682 -> 667.
+         Merge, 2026-10-25: pretty 35,023 -> 36,077, compact 27,843 ->
+         27,011, flat 676 -> 638, cbor 682 -> 644 (one-compare +
+         choosedata combined; the single-compare reshuffle dominates the
+         pretty size). *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 34219; ceiling = 30000 } -> ()
+       | E.Ceiling_exceeded { observed = 36077; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -277,7 +284,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 27615; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 27011; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -288,7 +295,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 661; ceiling = 600 } -> ()
+       | E.Ceiling_exceeded { observed = 638; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -299,7 +306,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 667; ceiling = 620 } -> ()
+       | E.Ceiling_exceeded { observed = 644; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf

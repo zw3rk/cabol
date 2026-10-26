@@ -592,6 +592,26 @@ regressions fail on `bb6f2f8d7` at the documented point (forced
 against pre-fix binaries); the F7-observe parity pins pass before
 and after by design. USAGE unchanged (no flags or commands changed).
 
+Amendment (2026-10-24) — LINKAGE write visibility DECIDED by the user:
+a write to a LINKAGE item is a located compile error (CBL-57, Cardano
+target only). LINKAGE items are read-only transaction inputs; a program
+that needs a changed value copies it into WORKING-STORAGE first. The
+F7-observe and rebound-sharing pins above are converted from
+forced == default == reference parity pins to refusal pins (the old
+666/866 and rebound verdicts are recorded in the converting commits);
+the seven incidentally-writing `test/contracts` fixtures are rewritten
+to the WORKING-STORAGE copy pattern with regenerated goldens, and the
+pre-rewrite `loop_test.cabol` text stays pinned as refused. Under
+MIDNIGHT-ZKIR-V1 LINKAGE holds ENTRY-POINT USING arguments and GOBACK
+RETURNING outputs and writing them stays legitimate (CBL-57 is gated
+on `compiler_target = CardanoUplcV3`; the Midnight toolchain is not
+needed to show this — the gate is in `validate_program`). Commits
+`ffd3f3749` (refusal + per-write-form regressions), `5e58cbd77`
+(F7/rebound refusal pins), `6ed0a8368` (Cardano-only gate + Midnight
+Valid pins), `3fc4c9f9f` (Midnight/computed/original-text pins),
+`e93dbf881` (fixture rewrite + goldens). Register: CBL-57 (one code;
+lane 12 owns CBL-58+).
+
 ---
 
 ## Resolved Design Issues
@@ -1992,6 +2012,42 @@ runtime, none blocks the four shapes above):
   lowering untouched), so execution never reaches the table. The
   table lowerings themselves are proven in isolation; constructing a
   reaching input needs the redeemer-bind contract settled first.
+
+## Cost-exp run 4 review finding (2026-10-25, branch family/cost-exp/r4-review)
+
+### DEBT-R4-VALIDITY-SURPLUS-FIELDS — a finite validity endpoint with surplus fields is accepted (open)
+
+Pre-existing at baseline r8 (`93fe731d1`); unchanged by the run-4
+validity change; recorded per the run-4 review (NONBLOCKING finding, no
+fix in this lane).
+
+`src/adabasic/basic_validity_end_residual.ml` (~348) and
+`src/backend/residual_sc_fragment.ml` (~6193) read the first field of
+the finite endpoint without an arity check. Example:
+`REQUIRE Ctx.ValidityEnd <= Close` with `Close = 9000` and the range
+upper bound `Constr 0 [Constr 1 [I 9000, I 2], Constr 0 []]` (a Finite
+extended with a surplus `I 2` field) accepts at base and head — the
+surplus field is silently ignored and the bound reads as open 9000
+(effective 8999 <= 9000). A strict decoder would reject the malformed
+endpoint. Fix direction: arity-check the Extended/Finite decode on both
+validity paths so surplus fields fail closed. The run-4 regression
+`test/backend/test_validity_one_compare.ml` pins the well-formed
+neighbors (open 9000 accepts, closed 9001 rejects); it does not cover
+the surplus shape.
+
+### DEBT-CBL57-POINTER-TALLYING-IGNORED: the lowering ignores STRING/UNSTRING POINTER and UNSTRING TALLYING IN (open)
+
+`STRING ... WITH POINTER p`, `UNSTRING ... WITH POINTER p` and
+`UNSTRING ... TALLYING IN t` lower to the same UPLC with the clause
+as without it (removing the clause is byte-identical — the r3
+`option_controls.py` probe): the pointer/count is never updated.
+CBL-57 still refuses a `LINKAGE` item in those positions (user
+decision 2026-10-25: the target counts as a write — a `LINKAGE`
+pointer/count the user meant and lost), and the CBL-57 register text
+says so. Fix direction (a later lane): either implement the clause
+(thread the pointer/count through the lowering) or refuse the clause
+itself with a located diagnostic; re-pin the `option_controls`
+programs either way.
 
 ## O3 choosedata kind-test lane (2026-10-25)
 

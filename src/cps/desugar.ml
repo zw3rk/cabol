@@ -71,17 +71,42 @@ let desugar_value_or_condition (vc : value_or_condition node) =
     Non-nesting / non-condition statements pass through unchanged; this
     walker is best-effort normalization, so an unhandled nested form
     simply leaves its conditions for the CPS transform's [NOT] handling
-    (still correct, just un-simplified). *)
-let rec desugar_stmt (s : statement node) : statement node =
-  let at node = { s with node } in
+    (still correct, just un-simplified).
+
+    Physical-identity preservation (CBL-57 finding 5): the parser
+    records written-operand locations keyed by the statement node it
+    built, and the CPS transform looks them up by physical identity
+    ([==]) so two COPY-expansions sharing one source location cannot
+    collide. Rebuilding every nesting statement would break that key,
+    so a statement whose desugared form is structurally equal to the
+    original keeps the original node (hence its identity); only a
+    statement desugaring actually changes is rebuilt. Either way the
+    lowered meaning is identical. *)
+let rec desugar_stmt_full ~spans ~transfer (s : statement node) : statement node =
+  let at node =
+    let rebuilt = { s with node } in
+    if rebuilt = s then s
+    else (
+      (* CBL-57 finding R4-2: the parser keyed this statement's
+         written-operand locations by the node it built, and the CPS
+         transform looks that key up by physical identity — so a
+         rebuilt node must carry its old node's entry over, or the
+         lookup falls back to the structural location key two
+         COPY-expansions can share. *)
+      (match List.find_opt (fun (n, _) -> n == s) spans with
+      | Some (_, locs) -> transfer := (rebuilt, locs) :: !transfer
+      | None -> ());
+      rebuilt)
+  in
   match s.node with
   | IfStmt { condition; then_stmts; else_stmts } ->
       at
         (IfStmt
            {
              condition = desugar_condition condition;
-             then_stmts = List.map desugar_stmt then_stmts;
-             else_stmts = Option.map (List.map desugar_stmt) else_stmts;
+             then_stmts = List.map (desugar_stmt_full ~spans ~transfer) then_stmts;
+             else_stmts =
+               Option.map (List.map (desugar_stmt_full ~spans ~transfer)) else_stmts;
            })
   | EvaluateStmt { expr; when_clauses; when_other } ->
       at
@@ -91,9 +116,11 @@ let rec desugar_stmt (s : statement node) : statement node =
              when_clauses =
                List.map
                  (fun (vc, stmts) ->
-                   (desugar_value_or_condition vc, List.map desugar_stmt stmts))
+                   ( desugar_value_or_condition vc,
+                     List.map (desugar_stmt_full ~spans ~transfer) stmts ))
                  when_clauses;
-             when_other = Option.map (List.map desugar_stmt) when_other;
+             when_other =
+               Option.map (List.map (desugar_stmt_full ~spans ~transfer)) when_other;
            })
   | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
       at
@@ -103,27 +130,55 @@ let rec desugar_stmt (s : statement node) : statement node =
              arms =
                List.map
                  (fun arm ->
-                   { arm with arm_stmts = List.map desugar_stmt arm.arm_stmts })
+                   {
+                     arm with
+                     arm_stmts =
+                       List.map (desugar_stmt_full ~spans ~transfer) arm.arm_stmts;
+                   })
                  arms;
-             when_other = Option.map (List.map desugar_stmt) when_other;
+             when_other =
+               Option.map (List.map (desugar_stmt_full ~spans ~transfer)) when_other;
            })
-  | PerformStmt p -> at (PerformStmt (desugar_perform p))
+  | PerformStmt p -> at (PerformStmt (desugar_perform_full ~spans ~transfer p))
   | _ -> s
 
-and desugar_perform = function
+and desugar_perform_full ~spans ~transfer = function
   | PerformVarying r ->
       PerformVarying
-        { r with until = desugar_condition r.until; body = List.map desugar_stmt r.body }
+        {
+          r with
+          until = desugar_condition r.until;
+          body = List.map (desugar_stmt_full ~spans ~transfer) r.body;
+        }
   | PerformUntil { until; body } ->
-      PerformUntil { until = desugar_condition until; body = List.map desugar_stmt body }
+      PerformUntil
+        {
+          until = desugar_condition until;
+          body = List.map (desugar_stmt_full ~spans ~transfer) body;
+        }
   | PerformVaryingMap r ->
-      PerformVaryingMap { r with body = List.map desugar_stmt r.body }
+      PerformVaryingMap
+        { r with body = List.map (desugar_stmt_full ~spans ~transfer) r.body }
   | (PerformParagraph _ | PerformThru _) as p -> p
 
+let desugar_stmt (s : statement node) : statement node =
+  desugar_stmt_full ~spans:[] ~transfer:(ref []) s
+
+let desugar_perform = desugar_perform_full ~spans:[] ~transfer:(ref [])
+
 (** Desugar a whole program: normalize the conditions in every paragraph's
-    statements. Divisions other than PROCEDURE are untouched. *)
+    statements. Divisions other than PROCEDURE are untouched.
+
+    Span transfer (CBL-57 finding R4-2): every rebuilt statement keeps
+    its parser-recorded write-span entry — the entry is re-keyed from
+    the old node to the rebuilt one, so the CPS transform's
+    physical-identity lookup resolves each expansion (including each
+    COPY-expansion) to its own operand locations. *)
 let desugar_program (prog : program) : program =
   let pd = prog.procedure.node in
+  let spans = prog.write_span_stmts in
+  let transfer : (statement node * loc list) list ref = ref [] in
+  let ds = desugar_stmt_full ~spans ~transfer in
   let paragraphs =
     List.map
       (fun (p : paragraph node) ->
@@ -132,7 +187,7 @@ let desugar_program (prog : program) : program =
           node =
             {
               p.node with
-              sentences = List.map (List.map desugar_stmt) p.node.sentences;
+              sentences = List.map (List.map ds) p.node.sentences;
             };
         })
       pd.paragraphs
@@ -146,9 +201,18 @@ let desugar_program (prog : program) : program =
             {
               e.node with
               entry_sentences =
-                List.map (List.map desugar_stmt) e.node.entry_sentences;
+                List.map (List.map ds) e.node.entry_sentences;
             };
         })
       pd.entry_points
   in
-  { prog with procedure = { prog.procedure with node = { paragraphs; entry_points; procedure_using = pd.procedure_using } } }
+  let prog =
+    {
+      prog with
+      procedure =
+        { prog.procedure with node = { paragraphs; entry_points; procedure_using = pd.procedure_using } };
+    }
+  in
+  match !transfer with
+  | [] -> prog
+  | moved -> { prog with write_span_stmts = moved @ prog.write_span_stmts }

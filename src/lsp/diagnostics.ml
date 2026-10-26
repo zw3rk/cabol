@@ -236,27 +236,69 @@ let analyze_document ~filename content =
                           (Cabol_cps.Cps_validator.string_of_issue err))
                       check.errors
               with
-              | Cabol_cps.Transform_error.Error err ->
-                  (* CBL-62: a located transform error (e.g. the
-                     unsubscripted-table-field refusal, which carries the
-                     referencing statement's span) ranges the diagnostic
-                     at that span; unlocated errors keep the
-                     whole-document fallback. *)
-                  let range =
-                    match err with
-                    | Cabol_cps.Transform_error.Located (Some loc, _) ->
-                        Lsp_protocol.ast_loc_to_range loc
-                    | _ -> document_range ()
-                  in
-                  diags :=
-                    !diags
-                    @ [ Diagnostic.create ()
-                          ~range
-                          ~severity:DiagnosticSeverity.Error
-                          ~source:"cabol-cps"
-                          ~message:
-                            ("CPS transformation error: "
-                            ^ Cabol_cps.Transform_error.to_string err) ]
+              (* Merged CBL-57/CBL-61/CBL-62: one mechanism ranges every
+                 located transform error at its own location (no double
+                 wrap — each constructor carries exactly one span).
+                 CBL-57 and CBL-61 keep their registered code and bare
+                 message; CBL-62 (and any other located error) keeps the
+                 CLI text shape with the statement span as its range;
+                 unlocated errors keep the whole-document fallback. *)
+              | Cabol_cps.Transform_error.Error err -> (
+                  match err with
+                  | Cabol_cps.Transform_error.LinkageWrite (loc, message) ->
+                      (* CBL-57: the transform carries the written
+                         operand's location — surface it as a ranged
+                         diagnostic with the registered code, the same
+                         shape the validator used to produce. *)
+                      diags :=
+                        !diags
+                        @ [
+                              Diagnostic.create ()
+                                ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                ~severity:DiagnosticSeverity.Error
+                                ~source:"cabol"
+                                ~code:(`String "CBL-57")
+                                ~message;
+                            ]
+                  | Cabol_cps.Transform_error.DuplicateWsLinkage pairs ->
+                      (* CBL-61: the transform carries one (later
+                         declaration location, message) pair per
+                         clashing name — surface one ranged diagnostic
+                         per name with the registered code. *)
+                      diags :=
+                        !diags
+                        @ List.map
+                              (fun (loc, message) ->
+                                Diagnostic.create ()
+                                  ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                  ~severity:DiagnosticSeverity.Error
+                                  ~source:"cabol"
+                                  ~code:(`String "CBL-61")
+                                  ~message)
+                              pairs
+                  | Cabol_cps.Transform_error.Located (Some loc, _) ->
+                      (* CBL-62: the unsubscripted-table-field refusal
+                         carries the referencing statement's span —
+                         range the diagnostic there. *)
+                      diags :=
+                        !diags
+                        @ [ Diagnostic.create ()
+                              ~range:(Lsp_protocol.ast_loc_to_range loc)
+                              ~severity:DiagnosticSeverity.Error
+                              ~source:"cabol-cps"
+                              ~message:
+                                ("CPS transformation error: "
+                                ^ Cabol_cps.Transform_error.to_string err)
+                          ]
+                  | _ ->
+                      diags :=
+                        !diags
+                        @ [ document_diagnostic
+                              ~severity:DiagnosticSeverity.Error
+                              ~source:"cabol-cps"
+                              ("CPS transformation error: "
+                              ^ Cabol_cps.Transform_error.to_string err) ]
+                  )
               | e ->
                   diags := !diags @ [ internal "CPS" e ]);
           (Some prog, !diags)

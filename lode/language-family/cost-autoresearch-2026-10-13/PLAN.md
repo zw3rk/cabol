@@ -627,6 +627,41 @@ narrowing-fc07-project-once (re-judged from its commit after a bytecode
 refusal: fc07 gift 14.05M to 12.99M CPU, but the program fee fell only
 1.43 %, below the 2 % rule).
 
+## Run 4 results
+
+Run 4 (baseline r8 `93fe731d1`; eleven steps) measured three hypotheses
+from the baseline r8 size attribution (235,994 accepting bytes) and kept
+two. Independent review gpt-6.1-sol: ACCEPT both, no blocking finding.
+
+| Experiment | Effect (accepting fee) | Review | Landed |
+| --- | --- | --- | --- |
+| adabasic-const-bind-once | AdaBasic -3.34 % (0.162116 to 0.156705); fc03 port multisig_two program fee down >= 2 % | ACCEPT, no blocking finding | this branch (`c983b55aa`) |
+| a4g-validity-one-compare | AdaBasic -1.27 %, CardaLog -1.15 %, Karda -1.86 %, PasCard -1.34 %; fc05 vault claim 50999.12 to 49547.58, cancel 47546.13 to 46143.05 | ACCEPT, no blocking finding | this branch (`42869721d`) |
+
+adabasic-const-bind-once started from the port's 902 bytes with SignerB's
+28-byte constant inlined five times and SignerA's three times (predicted
+-0.2 %): a keyhash used more than once in an AdaBasic Boolean signer
+REQUIRE is bound once as the partial application
+`contains <pkh> signatories`. Trade-off on multisig_two: CPU 10156724 to
+10396724 (+2.4 %), memory 39768 to 41268 (+1500).
+
+a4g-validity-one-compare started from 4,432 duplicated validity bytes
+(predicted about -1.0 %): the range check shared by AdaBasic, CardaLog,
+Karda and PasCard emits one deadline compare whose bound the closure
+flag chooses (`deadline <= closed ? lower : lower + 1`, strict likewise
+with `<`), instead of one compare per closure branch. Guard: 8,963 rows,
+zero accepting-fee increases, zero verdict flips. Sample measured
+accepting rows (CPU and memory both down): fc05-adabasic-port
+vault_family_claim -304000/-1900, fc05-cardalog-dispatch
+vault_family_claim -304000/-1900, fc06-karda-refund refund_seller_2000
+-320000/-2000.
+
+Not kept: adabasic-or-tree-shared-fallback (a shared `contains` helper
+in the prelude keyed off `orTree` tags, predicted -1.0 % from 2,316
+duplicated bytes): the worker timed out, so it was not judged.
+
+Next: re-measure on the new baseline after lane 28.
+
 ## PV11 results
 
 Per decision 3 below, `family/pv11-case-droplist` (author muse; reviews

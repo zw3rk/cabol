@@ -9,6 +9,29 @@ type t =
   | FieldNotFound of string
   | UndefinedCondition of string * string
   | InvalidCallUsage of string
+  | LinkageWrite of Cabol_common.Ast.loc * string
+    (** CBL-57 (user decision 2026-10-24): a procedure write to a
+        LINKAGE item on the Cardano target. Carries the written
+        operand's location and the bare diagnostic body (the ["error:
+        [CBL-57]"] wrapper is added by [to_string]). Raised by the CPS
+        transform at the point where a write target resolves to LINKAGE
+        storage — the same resolution the lowering uses — so the check
+        and the lowering cannot disagree. The CLI prints it without the
+        generic "CPS transformation error:" prefix (it carries its own
+        registered code); the LSP maps it to a ranged CBL-57
+        diagnostic. *)
+  | DuplicateWsLinkage of (Cabol_common.Ast.loc * string) list
+    (** CBL-61 (user decision 2026-10-25): a data name declared in both
+        WORKING-STORAGE and LINKAGE on the Cardano target. Carries one
+        (first LINKAGE declaration's location, bare diagnostic body
+        naming every declaration of that name in both sections) pair
+        per clashing name, ordered by each name's first
+        WORKING-STORAGE declaration (the ["error: [CBL-61]"] wrapper is
+        added by [to_string], one line per pair). Raised once per
+        program, before lowering, before any CBL-57 refusal of those
+        names. Same CLI/LSP treatment as [LinkageWrite] (bare print;
+        one ranged CBL-61 diagnostic per pair). The transform can only
+        raise one error, so the full list rides in the one error. *)
   | Located of Cabol_common.Ast.loc option * string
     (** Free-form message tagged with the source location of the
         statement being transformed (when known), so errors raised deep

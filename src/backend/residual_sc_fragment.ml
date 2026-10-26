@@ -6079,8 +6079,6 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
   let closed = priv.validity_closed in
   let open_add_k = priv.validity_open_add_k in
   let open_lower = priv.validity_open_lower in
-  let eff_k = priv.validity_eff_k in
-  let eff = priv.validity_eff in
   let closure_kind_k = priv.validity_closure_kind_k in
   let closure_kind = priv.validity_closure_kind in
   let closure_kind_eq_k = priv.validity_closure_kind_eq_k in
@@ -6120,28 +6118,30 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
   in
   (* Effective lower bound join.  Vesting-style policies accept when
      [deadline <= eff].  Refund policies that say "after" use the strict
-     [deadline < eff] form. *)
+     [deadline < eff] form.  Single deadline compare: the bound is chosen
+     by the closure flag, so the UPLC emits one [PLte]/[PLt] whose second
+     argument is [if closed then lower else lower + 1]. The [PAdd] sits
+     inside the open branch, so the closed path runs no add and the same
+     single compare runs on every path. *)
   let compare_body =
     Cps_builder.letcont sp compare_k [ compare ]
       (Cps_builder.if_ sp (v sp compare) success.body
          (Cps_builder.error sp reject))
       (Cps_builder.prim sp (if strict then C.PLt else C.PLte)
-         [ deadline_term; v sp eff ] compare_k)
-  in
-  let eff_body =
-    Cps_builder.letcont sp eff_k [ eff ] compare_body
-      (Cps_builder.if_ sp (v sp closed)
-         (Cps_builder.cont_app sp eff_k [ v sp lower ])
-         (Cps_builder.letcont sp open_add_k [ open_lower ]
-            (Cps_builder.cont_app sp eff_k [ v sp open_lower ])
-            (Cps_builder.prim sp C.PAdd [ v sp lower; i sp 1 ] open_add_k)))
+         [ deadline_term;
+           Cps_builder.if_ sp (v sp closed) (v sp lower)
+             (Cps_builder.letcont sp open_add_k [ open_lower ]
+                (v sp open_lower)
+                (Cps_builder.prim sp C.PAdd [ v sp lower; i sp 1 ]
+                   open_add_k)) ]
+         compare_k)
   in
   let closed_body =
     (* Plutus encodes Closure = Bool as False = Constr 0, True = Constr 1
        (PlutusTx.IsData.Instances) — tag 1 is the CLOSED bound. The
        surrounding range check has already admitted only tag 0 or 1, so
        the false branch is open (effective [t + 1]). *)
-    Cps_builder.letcont sp closed_k [ closed ] eff_body
+    Cps_builder.letcont sp closed_k [ closed ] compare_body
       (Cps_builder.prim sp C.PEq [ v sp closure_tag; i sp 1 ] closed_k)
   in
   (* One comparison on the tag already taken from the pair. *)

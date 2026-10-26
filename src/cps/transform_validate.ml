@@ -1387,6 +1387,15 @@ let transform_assert ctx atype =
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
+  (* CBL-57 first (rule order: a LINKAGE write is CBL-57 even when the
+     operand is also an unsubscripted table field): the TALLYING
+     counter is rebound by the lowering (TLet tally_var) through the
+     WS-only [lookup_var]: a WS item of that name is a WS write
+     (allowed even when a LINKAGE item shares the spelling); otherwise
+     a LINKAGE-denoting counter is refused at the counter operand
+     (write_spans order: [target; tallying]). The inspected target is
+     read, not written. *)
+  Transform_expr.check_write_target ctx ~target:1 tallying;
   (* CBL-62: the tallying counter and the FOR item each hold one value;
      an unsubscripted table field in either is a located compile error.
      The target is NOT checked: [InspectAll]/[InspectIdentifier] count
@@ -1807,6 +1816,11 @@ let count_body =
 
     REPLACING LEADING: same as FIRST but only matches at position 0. *)
 let transform_inspect_replacing ctx target replacing search_op replacement_op =
+  (* CBL-57 first (rule order): the REPLACING target is rebound through
+     the WS-only [lookup_var] below: a WS item of that name is a WS
+     write (allowed); otherwise a LINKAGE-denoting target is refused at
+     the target operand (write_spans order: [target]). *)
+  Transform_expr.check_write_target ctx ~target:0 target;
   (* CBL-62: the target holds one value. Search and replacement resolve
      through [Transform_expr.transform_operand] and refuse there. *)
   Transform_expr.refuse_table_field_element ctx target;
