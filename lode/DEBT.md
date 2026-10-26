@@ -2015,6 +2015,28 @@ adds its own totality rule (it never changes `is_total` of a
 rewritten term — see the `choosedata` doc comment in
 `src/uplc/optimize.ml`), with regressions in
 `test/backend/reg_choosedata_kind_test.ml`.
+Third probe (shrinkdiff-r2 lane, fixed pluc 0.2.0): `chooseUnit`
+with a non-unit first argument, result unused —
+`letcont k1(r) = halt(0) in chooseUnit(3, ()) -> k1`
+(CPS shrink keeps it on both sides: rule 2D declines the
+may-fail primop and rule 2B never applies to a primop use, so
+shrink on/off UPLC is byte-identical). Unoptimized: the reference
+evaluator reports `Failure("chooseUnit: non-unit arg")` and pluc
+reports `Type mismatch: Expected unit constant`; full-O3 output on
+both sides is `(con integer 0)` (rc=0). Same invariant, same
+consequence; no fix here.
+CPS side (shrinkdiff-r3 lane, fixed pluc 0.2.0): `cps_may_fail`
+(`src/cps/optimize.ml`) likewise models only out-of-domain failures —
+a `TIf` whose condition is total but not a Bool at runtime still fails
+(`src/backend/eval_reference.ml:535-539`
+`Failure("ifThenElse: non-bool condition")`; pluc `Type mismatch`),
+and the analysis answers `false` for it. Example from this lane's M3
+power run (rule-2B totality guard off): the computed-head witness
+applied to `Unit` reports
+`Failure("ifThenElse: non-bool condition")` on both sides (the
+condition is the `Unit` program parameter, total but not a Bool).
+The compiler front-ends emit Bool conditions, so this stays under the
+same well-typed assumption; no fix here.
 
 ### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (open)
 
@@ -2049,3 +2071,59 @@ corpus effect from this entry. Fix direction: run one
 beta+deadbind fixpoint after `pv11list` (before CSE) and re-pin
 every O3 golden whose fee falls; confirm the full corpus judge
 still shows no rise and no verdict flip.
+
+### DEBT-UPLC-FRESH-AFTER-RESET: UPLC fresh names cannot collide on the compile path (no fix)
+
+Round-3 review of the shrink-diff lane asked whether the UPLC-side
+fresh names (`src/uplc/optimize.ml`, via `Uplc_ast.fresh_name`) can
+collide with names already in the term after a reset, the way the CPS
+array lowering did (R3-array). Answer: not on any pipeline path.
+`reset_per_call_state` (`src/backend/compile.ml`) resets
+`Uplc_ast.name_counter` BEFORE codegen, and codegen mints EVERY UPLC
+binder through `fresh_name` (`codegen_textual.ml`, including the
+per-application `alpha_freshen` copies). UPLC optimization runs after
+codegen on that same term, so every later `fresh_name` draw has a
+unique strictly greater than every existing binder: collision is
+impossible by counter monotonicity (the CPS case differs because
+`compile_from_cps` accepts externally built terms whose string names
+were never drawn from the counter). Tried probe (lane scratch
+`muse/shrinkdiff-r5/uplc_probe.ml`, read-only reviewer-style): after
+`reset_names`, full O3 `Optimize.optimize_at_level` on hand-built
+small-unique terms, evaluated with the reference evaluator before and
+after — `shadow` (inner binder shadows outer, body reads outer)
+`Success(5)` -> `Success(5)`, `id` `Success(42)` -> `Success(42)`, no
+verdict flip. Off the compile path a collision is NOT benign: the
+round-4 review (gpt-6.1-sol, `REVIEW-R4.md`, probe
+`codex/eq/shrinkdiff-probes/r4/uplc_foreign.ml`) hand-builds
+`λpv11_pair_a_0 ctx_100. let pair_101 = unConstrData ctx_100 in
+if fstPair pair_101 + fstPair pair_101 + pv11_pair_a_0 = 18 then 2
+else error`, applies it to `7, Constr(6,[])`, and after
+`reset_names (); optimize_at_level O3` a pv11 draw re-mints
+`pv11_pair_a_0` and captures the outer binder: reference
+`Failure("error term")` -> `Success(2)`, fixed pluc rc=6 -> rc=0. The
+same shape through `compile_from_cps` keeps the outer name and mints
+`pv11_pair_a_29` (rejects in both evaluators). So the guarantee holds
+only for terms whose binders were all minted after the reset, which is
+every compiler path today; the optimizer is unsafe on foreign UPLC
+whose binder uniques the counter can reach. No fix (no pipeline path
+feeds such a term to the optimizer); a caller that does must seed the
+counter above the term's largest unique or rename the term first.
+
+### DEBT-CPS-PLISTNTH-ARG-ORDER: vestigial PListNth has two arg orders, no production emitter (open)
+
+`optimize_array_accesses` (`src/cps/optimize.ml`) matches
+`PListNth [arr; index]`, but codegen (`src/uplc/codegen_textual.ml`)
+reads `[index; list]`. Nothing in production emits `PListNth` any
+more (DEF-B-05 lowers array reads to head/tail chains at transform
+time), so the mismatch only affects hand-built CPS fed to
+`compile_from_cps`: at O1 the primop reaches codegen un-rewritten and
+evaluates with swapped operands (e.g. a direct valid read rejects
+with `Failure("nullList: non-list arg")`), while O2/O3 consume it in
+the optimizer first. Seen in the lane's term-variable probe
+(`muse/shrinkdiff-r5/termvar_probe.ml`: O1 rejects, O3 accepts, at
+base and HEAD alike — the O1 leg is this wart, not a capture).
+Recorded, not fixed here: changing either convention alters behavior
+beyond the lane order, and the array pass consumes the primop before
+codegen at O2/O3. Fix direction: document one order on the `PListNth`
+constructor in `cps_ast.ml` and align the stale side; re-pin any
+hand-built-term goldens that change.
