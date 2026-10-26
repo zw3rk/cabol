@@ -25,7 +25,16 @@
 
     Programs fed to pluc use only integer/unit constants and builtin
     applications (no nested constants), rendered by the production
-    pretty-printer. Skipped when pluc is not on PATH. *)
+    pretty-printer. Skipped when pluc is not on PATH.
+
+    Round 2 (span keeper): when [span_keeper_decls] holds the backend's
+    explicit declaration keys, a var-arg redex with a source-declared
+    binder renames the argument's binder instead of substituting the
+    binder away. The keeper tests pin: the surviving binder carries the
+    declared name (single- and multi-use), the declaration span keeps
+    its map entry, generated and uppercase-generated binders are
+    untouched, flat bytes are equal with and without the keeper, and a
+    strictness-declined app-arg redex keeps its source binder. *)
 
 open OUnit2
 open Cabol_backend
@@ -259,6 +268,101 @@ let nontotal_multiuse =
        (cons (head_of (var "y")) (cons (head_of (var "y")) nil_data)))
     (tail_of cons2)
 
+(* Span-keeper fixtures (round 2): a source-declared binder in a var-arg
+   redex beta2 inlines. The backend passes hyphenated declaration keys
+   (as [find_loc] sees them); the UPLC binder carries underscores. *)
+
+let keeper_loc : Cabol_common.Ast.loc =
+  { filename = "keeper.cabol"; line_start = 11; line_end = 11; col_start = 13;
+    col_end = 20 }
+
+(** Single-use source binder: the inner redex inlines; the outer binder
+    has two uses over an argument too large to be profitable to
+    duplicate, so it survives and must carry the declared name. The
+    bound value is a non-empty list so [head]/[tail] evaluate. *)
+let keeper_single_use =
+  app
+    (lam "pv11_h"
+       (cons
+          (app (lam "TX_INFO" (head_of (var "TX_INFO"))) (var "pv11_h"))
+          (tail_of (var "pv11_h"))))
+    cons2
+
+let keeper_single_use_renamed =
+  app
+    (lam "TX_INFO"
+       (cons (head_of (var "TX_INFO")) (tail_of (var "TX_INFO"))))
+    cons2
+
+let keeper_single_use_plain =
+  app
+    (lam "pv11_h" (cons (head_of (var "pv11_h")) (tail_of (var "pv11_h"))))
+    cons2
+
+(** Multi-use source binder (the locked-fixture shape): the two uses are
+    spliced through the fresh-copy path, which is the identity on
+    variables. *)
+let keeper_multi_use =
+  app
+    (lam "pv11_h"
+       (cons
+          (head_of (tail_of (var "pv11_h")))
+          (tail_of
+             (app
+                (lam "TX_INFO"
+                   (cons (head_of (var "TX_INFO"))
+                         (cons (head_of (var "TX_INFO")) nil_data)))
+                (var "pv11_h")))))
+    cons2
+
+let keeper_multi_use_renamed =
+  app
+    (lam "TX_INFO"
+       (cons
+          (head_of (tail_of (var "TX_INFO")))
+          (tail_of
+             (cons (head_of (var "TX_INFO"))
+                   (cons (head_of (var "TX_INFO")) nil_data)))))
+    cons2
+
+let keeper_multi_use_plain =
+  app
+    (lam "pv11_h"
+       (cons
+          (head_of (tail_of (var "pv11_h")))
+          (tail_of
+             (cons (head_of (var "pv11_h"))
+                   (cons (head_of (var "pv11_h")) nil_data)))))
+    cons2
+
+(** Same shape with a generated binder: the keeper must not fire. *)
+let keeper_generated =
+  app
+    (lam "pv11_h"
+       (cons
+          (app (lam "v3_x" (head_of (var "v3_x"))) (var "pv11_h"))
+          (tail_of (var "pv11_h"))))
+    cons2
+
+(** Uppercase generated binder (the Z combinator share): "Z" is not an
+    explicit declaration, so the keeper must not fire on it either. *)
+let keeper_zed =
+  app
+    (lam "pv11_h"
+       (cons
+          (app (lam "Z" (head_of (var "Z"))) (var "pv11_h"))
+          (tail_of (var "pv11_h"))))
+    cons2
+
+(** Single-use app-arg redex with a source binder and a non-strict use:
+    the strictness gate declines it, so the binder — the last carrier
+    of its declaration span — survives. The body is a bare [Delay]
+    (pluc 0.1.0 segfaults on [mkCons]-of-thunk, so no [cons] wrapper). *)
+let keeper_app_arg =
+  app
+    (lam "SCRIPT_INFO" (delay (head_of (var "SCRIPT_INFO"))))
+    (tail_of cons2)
+
 (** The top node is a beta redex (see through wrappers). *)
 let rec is_top_redex = function
   | U.Apply (f, _) -> (match view f with U.Lambda _ -> true | _ -> false)
@@ -391,6 +495,141 @@ let test_o3_idempotent _ =
       ("wbound pair", wbound_pair);
       ("non-total multiuse", nontotal_multiuse) ]
 
+(* Span-keeper tests (round 2). *)
+
+module Span = Cabol_uplc.Span_final_complete
+module PTracker = Cabol_uplc.Position_tracker
+
+let with_keeper_decls names f =
+  Opt.set_span_keeper_decls names;
+  Fun.protect ~finally:Opt.clear_span_keeper_decls f
+
+(** Flat UPLC bytes of a closed term (pluc text rendering is
+    name-sensitive; flat encoding is de Bruijn, so equal flats mean the
+    terms differ only in names). Skipped when pluc is not on PATH. *)
+let flat_of_term ~label term =
+  (if not (pluc_on_path ()) then skip_if true "pluc not on PATH");
+  match
+    Pluc.with_temp_files ~prefix:"beta2_flat_" (fun input _output ->
+        match Pluc.try_write_text input (pp_closed_program term) with
+        | Error message -> Error message
+        | Ok () ->
+            let argv =
+              Array.of_list [ "pluc"; "--echo"; "--output-format"; "flat"; input ]
+            in
+            (match
+               Pluc.run_contained ~program:"pluc" ~argv
+                 ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                 ~stdin:Pluc.Dev_null_stdin ~wall_seconds:60.0
+                 ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                 ~output_bytes:Pluc.max_output_bytes
+             with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Signaled signal ->
+                    Error (Printf.sprintf "pluc signaled %d" signal)
+                | Pluc.Exited code ->
+                    if code <> 0 then
+                      Error (Printf.sprintf "%s: pluc flat rc=%d" label code)
+                    else Ok (Bytes.to_string result.Pluc.stdout))))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok flat -> flat
+
+let assert_flat_equal ~label before after =
+  let flat_before = flat_of_term ~label:(label ^ " before") before in
+  let flat_after = flat_of_term ~label:(label ^ " after") after in
+  assert_equal ~msg:(label ^ ": flat bytes differ with/without the keeper")
+    flat_before flat_after
+
+let mappings_of_term ~loc_map term =
+  let _, enhanced =
+    Span.generate_complete ~pretty:false ~use_locs:[] ~loc_map
+      ~synthetic_names:(Hashtbl.create 1) term
+  in
+  Span.enhanced_to_source_map enhanced
+
+let has_decl_entry ~loc name mappings =
+  List.exists
+    (fun (m : PTracker.mapping) ->
+      m.source_loc = loc && m.name = Some name)
+    mappings
+
+let test_keeper_single_use_renamed _ =
+  let rw =
+    with_keeper_decls [ "TX-INFO" ] (fun () -> Opt.beta2_reduce keeper_single_use)
+  in
+  assert_equal ~msg:"keeper renames the surviving binder to TX_INFO"
+    keeper_single_use_renamed rw;
+  let plain =
+    with_keeper_decls [] (fun () -> Opt.beta2_reduce keeper_single_use)
+  in
+  assert_equal ~msg:"without decls beta2 substitutes the binder away"
+    keeper_single_use_plain plain;
+  assert_same_value ~label:"keeper single use" plain rw;
+  assert_no_flop ~label:"keeper single use" plain rw;
+  assert_flat_equal ~label:"keeper single use" plain rw;
+  assert_bool "keeper map keeps the TX_INFO declaration span"
+    (has_decl_entry ~loc:keeper_loc "TX_INFO"
+       (mappings_of_term ~loc_map:[ ("TX-INFO", keeper_loc) ] rw));
+  assert_bool "plain map has no TX_INFO declaration span"
+    (not
+       (List.exists
+          (fun (m : PTracker.mapping) -> m.source_loc = keeper_loc)
+          (mappings_of_term ~loc_map:[ ("TX-INFO", keeper_loc) ] plain)))
+
+let test_keeper_multi_use_renamed _ =
+  let rw =
+    with_keeper_decls [ "TX-INFO" ] (fun () -> Opt.beta2_reduce keeper_multi_use)
+  in
+  assert_equal ~msg:"keeper renames the surviving binder (multi-use)"
+    keeper_multi_use_renamed rw;
+  let plain =
+    with_keeper_decls [] (fun () -> Opt.beta2_reduce keeper_multi_use)
+  in
+  assert_equal ~msg:"without decls beta2 substitutes the binder away"
+    keeper_multi_use_plain plain;
+  assert_same_value ~label:"keeper multi use" plain rw;
+  assert_no_flop ~label:"keeper multi use" plain rw;
+  assert_flat_equal ~label:"keeper multi use" plain rw;
+  assert_bool "keeper map keeps the TX_INFO declaration span"
+    (has_decl_entry ~loc:keeper_loc "TX_INFO"
+       (mappings_of_term ~loc_map:[ ("TX-INFO", keeper_loc) ] rw))
+
+let test_keeper_generated_binder_unchanged _ =
+  let rw =
+    with_keeper_decls [ "TX-INFO" ] (fun () -> Opt.beta2_reduce keeper_generated)
+  in
+  let plain =
+    with_keeper_decls [] (fun () -> Opt.beta2_reduce keeper_generated)
+  in
+  assert_equal ~msg:"generated binder: keeper output equals plain output" plain
+    rw;
+  assert_bool "beta still inlined the inner var-arg redex"
+    (not (has_var_arg_redex rw));
+  assert_flat_equal ~label:"keeper generated" plain rw
+
+let test_keeper_zed_not_renamed _ =
+  let rw =
+    with_keeper_decls [ "TX-INFO" ] (fun () -> Opt.beta2_reduce keeper_zed)
+  in
+  let plain =
+    with_keeper_decls [] (fun () -> Opt.beta2_reduce keeper_zed)
+  in
+  assert_equal ~msg:"uppercase generated binder: keeper output equals plain output"
+    plain rw
+
+let test_keeper_app_arg_source_binder_kept _ =
+  let rw =
+    with_keeper_decls [ "SCRIPT-INFO" ] (fun () ->
+        Opt.beta2_reduce keeper_app_arg)
+  in
+  assert_bool "strictness-declined app-arg redex stays" (is_top_redex rw);
+  assert_equal ~msg:"binder keeps its source name" keeper_app_arg rw;
+  assert_same_value ~label:"keeper app arg" keeper_app_arg rw;
+  assert_no_flop ~label:"keeper app arg" keeper_app_arg rw
+
 let suite =
   "o3 beta2 post-single-shot round" >::: [
     "pv11list leftover reduced" >:: test_list_leftover_reduced;
@@ -401,6 +640,11 @@ let suite =
     "O3 end to end removes var redexes" >:: test_o3_end_to_end;
     "disabled beta2 keeps redex and costs" >:: test_disabled_beta2_keeps_redex_and_costs;
     "O3 idempotent on regression inputs" >:: test_o3_idempotent;
+    "keeper renames surviving source binder" >:: test_keeper_single_use_renamed;
+    "keeper renames multi-use source binder" >:: test_keeper_multi_use_renamed;
+    "keeper leaves generated binder alone" >:: test_keeper_generated_binder_unchanged;
+    "keeper leaves uppercase generated binder alone" >:: test_keeper_zed_not_renamed;
+    "keeper keeps strictness-declined app-arg binder" >:: test_keeper_app_arg_source_binder_kept;
   ]
 
 let () = run_test_tt_main suite
