@@ -2232,6 +2232,380 @@ let whole_tests =
       body = [ "DISPLAY LK-I."; "ACCEPT." ];
       identical = true;
     };
+    (* Round 6 ("whole table legal"): SERIALISE-DATA takes any Data.
+       LINKAGE and exploded-root slots are byte-identical to base;
+       WORKING-STORAGE slots changed lowering under G1 (subordinates
+       bind a UPLC list of Data, serialised as one list via listData;
+       flat leaves faulted at base and accept now), so those pin new
+       ACCEPT with base compiling and no byte assert. *)
+    {
+      wid = "serialise-linkage";
+      wstmt = "SERIALISE-DATA";
+      ws = [ "01 N PIC 9."; "01 B PIC X." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION SERIALISE-DATA(LK-I) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = true;
+    };
+    {
+      wid = "serialise-lkroot";
+      wstmt = "SERIALISE-DATA";
+      ws = [ "01 N PIC 9."; "01 B PIC X." ];
+      linkage = linkage_exploded_root;
+      arg = whole_list_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = true;
+    };
+    {
+      wid = "serialise-flat";
+      wstmt = "SERIALISE-DATA";
+      ws =
+        [
+          "01 AA PIC 9(4) OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 B PIC X.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION SERIALISE-DATA(AA) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
+    {
+      wid = "serialise-group";
+      wstmt = "SERIALISE-DATA";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9(4) VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 B PIC X.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
+    {
+      wid = "serialise-qual";
+      wstmt = "SERIALISE-DATA";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 N PIC 9 VALUE 0.";
+          "01 B PIC X.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION SERIALISE-DATA(X OF G) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
+    {
+      wid = "serialise-ambiguous";
+      wstmt = "SERIALISE-DATA";
+      ws =
+        [
+          "01 G.";
+          "05 X PIC 9 VALUE 8.";
+          "05 T OCCURS 3 TIMES.";
+          "10 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 B PIC X.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
+    {
+      wid = "serialise-redefines";
+      wstmt = "SERIALISE-DATA";
+      ws =
+        [
+          "01 BASE-N PIC 9 VALUE 8.";
+          "01 X REDEFINES BASE-N PIC 9.";
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 B PIC X.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
+    (* Round 6: EQ-DATA takes any two Data. Same shape split as
+       SERIALISE-DATA: LINKAGE slots byte-identical, WS slots new
+       ACCEPT with base compiling. *)
+    {
+      wid = "eq-linkage";
+      wstmt = "EQ-DATA";
+      ws = [ "01 N PIC 9." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body =
+        [ "IF FUNCTION EQ-DATA(LK-I, LK-I) ACCEPT ELSE REJECT END-IF." ];
+      identical = true;
+    };
+    {
+      wid = "eq-lkroot";
+      wstmt = "EQ-DATA";
+      ws = [ "01 N PIC 9." ];
+      linkage = linkage_exploded_root;
+      arg = whole_list_datum_arg;
+      body = [ "IF FUNCTION EQ-DATA(X, X) ACCEPT ELSE REJECT END-IF." ];
+      identical = true;
+    };
+    {
+      wid = "eq-flat";
+      wstmt = "EQ-DATA";
+      ws =
+        [
+          "01 AA PIC 9(4) OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body = [ "IF FUNCTION EQ-DATA(AA, AA) ACCEPT ELSE REJECT END-IF." ];
+      identical = false;
+    };
+    {
+      wid = "eq-group";
+      wstmt = "EQ-DATA";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9(4) VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body = [ "IF FUNCTION EQ-DATA(X, X) ACCEPT ELSE REJECT END-IF." ];
+      identical = false;
+    };
+    {
+      wid = "eq-qual";
+      wstmt = "EQ-DATA";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [ "IF FUNCTION EQ-DATA(X OF G, X OF G) ACCEPT ELSE REJECT END-IF." ];
+      identical = false;
+    };
+    {
+      wid = "eq-ambiguous";
+      wstmt = "EQ-DATA";
+      ws =
+        [
+          "01 G.";
+          "05 X PIC 9 VALUE 8.";
+          "05 T OCCURS 3 TIMES.";
+          "10 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body = [ "IF FUNCTION EQ-DATA(X, X) ACCEPT ELSE REJECT END-IF." ];
+      identical = false;
+    };
+    {
+      wid = "eq-redefines";
+      wstmt = "EQ-DATA";
+      ws =
+        [
+          "01 BASE-N PIC 9 VALUE 8.";
+          "01 X REDEFINES BASE-N PIC 9.";
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body = [ "IF FUNCTION EQ-DATA(X, X) ACCEPT ELSE REJECT END-IF." ];
+      identical = false;
+    };
+    (* Round 6: every LIST-DATA item is one Data value, so a whole
+       table is one item. Same shape split: LINKAGE byte-identical,
+       WS new ACCEPT with base compiling. *)
+    {
+      wid = "list-linkage";
+      wstmt = "LIST-DATA";
+      ws = [ "01 N PIC 9."; "01 D USAGE DATA." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body =
+        [ "MOVE FUNCTION LIST-DATA(LK-I) TO D."; "DISPLAY D."; "ACCEPT." ];
+      identical = true;
+    };
+    {
+      wid = "list-lkroot";
+      wstmt = "LIST-DATA";
+      ws = [ "01 N PIC 9."; "01 D USAGE DATA." ];
+      linkage = linkage_exploded_root;
+      arg = whole_list_datum_arg;
+      body =
+        [ "MOVE FUNCTION LIST-DATA(X) TO D."; "DISPLAY D."; "ACCEPT." ];
+      identical = true;
+    };
+    {
+      wid = "list-flat";
+      wstmt = "LIST-DATA";
+      ws =
+        [
+          "01 AA PIC 9(4) OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 D USAGE DATA.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [ "MOVE FUNCTION LIST-DATA(AA) TO D."; "DISPLAY D."; "ACCEPT." ];
+      identical = false;
+    };
+    {
+      wid = "list-group";
+      wstmt = "LIST-DATA";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9(4) VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 D USAGE DATA.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [ "MOVE FUNCTION LIST-DATA(X) TO D."; "DISPLAY D."; "ACCEPT." ];
+      identical = false;
+    };
+    {
+      wid = "list-qual";
+      wstmt = "LIST-DATA";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 N PIC 9 VALUE 0.";
+          "01 D USAGE DATA.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION LIST-DATA(X OF G) TO D."; "DISPLAY D."; "ACCEPT.";
+        ];
+      identical = false;
+    };
+    {
+      wid = "list-ambiguous";
+      wstmt = "LIST-DATA";
+      ws =
+        [
+          "01 G.";
+          "05 X PIC 9 VALUE 8.";
+          "05 T OCCURS 3 TIMES.";
+          "10 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 D USAGE DATA.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [ "MOVE FUNCTION LIST-DATA(X) TO D."; "DISPLAY D."; "ACCEPT." ];
+      identical = false;
+    };
+    {
+      wid = "list-redefines";
+      wstmt = "LIST-DATA";
+      ws =
+        [
+          "01 BASE-N PIC 9 VALUE 8.";
+          "01 X REDEFINES BASE-N PIC 9.";
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+          "01 D USAGE DATA.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [ "MOVE FUNCTION LIST-DATA(X) TO D."; "DISPLAY D."; "ACCEPT." ];
+      identical = false;
+    };
+    (* Round 6: CALL USING classifies the same parameter the same way
+       — data-equals takes any two Data. LINKAGE byte-identical; the
+       WS group slot is new ACCEPT with base compiling (G1). *)
+    {
+      wid = "dataequals-call-linkage";
+      wstmt = "CALL-DATA-EQUALS";
+      ws = [ "01 N PIC 9." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body =
+        [
+          "CALL \"data-equals\" USING LK-I LK-I RETURNING N.";
+          "IF N = 1 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = true;
+    };
+    {
+      wid = "dataequals-call-group";
+      wstmt = "CALL-DATA-EQUALS";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9(4) VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "CALL \"data-equals\" USING X X RETURNING N.";
+          "IF N = 1 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
   ]
 
 let test_whole w _ =
