@@ -887,13 +887,14 @@ let array_cont_pool = [| "tail_1_k_k_1"; "tail_2_k_k_1"; "tail_1_k_k_2"; "h" |]
 
 let array_arg =
   let num n = Cabol_uplc.Uplc_ast.Integer (Z.of_int n) in
+  (* [List (ty, items)] takes the ELEMENT type: rows hold integers, the
+     outer list holds integer lists (round-4 review: one level deeper
+     serialized as (list (list (list integer))), which pluc rejects). *)
   let row a b =
-    Cabol_uplc.Uplc_ast.List
-      (Cabol_uplc.Uplc_ast.TyList Cabol_uplc.Uplc_ast.TyInteger, [ num a; num b ])
+    Cabol_uplc.Uplc_ast.List (Cabol_uplc.Uplc_ast.TyInteger, [ num a; num b ])
   in
   Cabol_uplc.Uplc_ast.List
-    ( Cabol_uplc.Uplc_ast.TyList
-        (Cabol_uplc.Uplc_ast.TyList Cabol_uplc.Uplc_ast.TyInteger),
+    ( Cabol_uplc.Uplc_ast.TyList Cabol_uplc.Uplc_ast.TyInteger,
       [ row 1 2; row 3 4; row 5 6 ] )
 
 let gen_array_body seed =

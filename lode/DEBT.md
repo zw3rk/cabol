@@ -2036,11 +2036,22 @@ were never drawn from the counter). Tried probe (lane scratch
 small-unique terms, evaluated with the reference evaluator before and
 after — `shadow` (inner binder shadows outer, body reads outer)
 `Success(5)` -> `Success(5)`, `id` `Success(42)` -> `Success(42)`, no
-verdict flip. The worst off-path case (a draw reproducing an existing
-`Name (text, unique)`) is benign because `uplc_subst_name` compares
-exact names and respects shadowing, so the substitution is the
-identity there. No fix; no pipeline path feeds hand-built UPLC to the
-optimizer after a reset.
+verdict flip. Off the compile path a collision is NOT benign: the
+round-4 review (gpt-6.1-sol, `REVIEW-R4.md`, probe
+`codex/eq/shrinkdiff-probes/r4/uplc_foreign.ml`) hand-builds
+`λpv11_pair_a_0 ctx_100. let pair_101 = unConstrData ctx_100 in
+if fstPair pair_101 + fstPair pair_101 + pv11_pair_a_0 = 18 then 2
+else error`, applies it to `7, Constr(6,[])`, and after
+`reset_names (); optimize_at_level O3` a pv11 draw re-mints
+`pv11_pair_a_0` and captures the outer binder: reference
+`Failure("error term")` -> `Success(2)`, fixed pluc rc=6 -> rc=0. The
+same shape through `compile_from_cps` keeps the outer name and mints
+`pv11_pair_a_29` (rejects in both evaluators). So the guarantee holds
+only for terms whose binders were all minted after the reset, which is
+every compiler path today; the optimizer is unsafe on foreign UPLC
+whose binder uniques the counter can reach. No fix (no pipeline path
+feeds such a term to the optimizer); a caller that does must seed the
+counter above the term's largest unique or rename the term first.
 
 ### DEBT-CPS-PLISTNTH-ARG-ORDER: vestigial PListNth has two arg orders, no production emitter (open)
 
