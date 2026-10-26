@@ -92,9 +92,18 @@ let client_source =
    library; src/pascard is unchanged and the interface text is the
    same, only the digest moves. Re-pinned again (Pascard only) when the
    cost-attribution lane added Eval_cost to the wrapped backend library
-   (2026-10-17); src/pascard unchanged. *)
+   (2026-10-17); src/pascard unchanged.
+
+   O3 beta2 lane 33 re-pin (Pascard only, 2026-10-26): lane 33 adds
+   the private unit Totality to the wrapped cabol_uplc library (the
+   shared sound totality rules) plus additive beta2/keeper values in
+   Optimize; no existing Optimize value changes type. Public
+   signatures (Lower/Pascard/Surface_bridge .mli) and the installed
+   pascard unit inventory are unchanged; consumers rebuild against
+   the new imported Cabol_uplc CRC. Lower and Surface_bridge do not
+   move. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "90e1c35415d6b845dc78a8c13828cc31"
+let pascard_cmi_digest = "967b12c9bfd6c2b2029497a0421466ad"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

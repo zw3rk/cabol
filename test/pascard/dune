@@ -405,7 +405,8 @@
 (test
  (name test_scalar_pkh_const)
  (modules test_scalar_pkh_const)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (libraries cabol.pascard cabol.backend cabol.common cabol.kernel cabol.uplc
+   ounit2)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -495,7 +496,7 @@
  (name test_purpose_leg_truth)
  (modules test_purpose_leg_truth)
  (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel
-   cabol.uplc str ounit2 unix yojson zarith)
+   cabol.common cabol.uplc str ounit2 unix yojson zarith)
  (deps ../../src/pascard/pascard_main.exe)
  (package cabol)
  (action

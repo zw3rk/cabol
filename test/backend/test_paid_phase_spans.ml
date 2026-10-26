@@ -134,11 +134,27 @@ let check_maps_identity kind _ =
     let mappings = (decode actual).named_mappings in
     List.iter (fun (r,p) ->
       let hits = List.filter (fun (m : Source_map_v3_reader.named_mapping) -> role r m.name) mappings in
-      assert_bool ("live map witness " ^ r) (hits <> []);
-      List.iter (fun (m : Source_map_v3_reader.named_mapping) ->
-        assert_equal ~msg:(r ^ " mapped source") file m.source;
-        assert_equal ~msg:(r ^ " mapped line") (phase_line p - 1) m.original_line;
-        assert_equal ~msg:(r ^ " mapped column") (phase_line p) m.original_column) hits)
+      (* lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2. *)
+      match r, level with
+      | "projection_txout_pair", Cabol_common.Optimization_level.O3 ->
+          let at_site =
+            List.filter
+              (fun (m : Source_map_v3_reader.named_mapping) ->
+                m.source = file && m.original_line = phase_line p - 1
+                && m.original_column = phase_line p)
+              mappings
+          in
+          let expected_entries =
+            match kind with "constant" | "bound" -> 24 | _ -> 26
+          in
+          assert_equal ~msg:(r ^ " projection site still maps at O3")
+            expected_entries (List.length at_site)
+      | _ ->
+          assert_bool ("live map witness " ^ r) (hits <> []);
+          List.iter (fun (m : Source_map_v3_reader.named_mapping) ->
+            assert_equal ~msg:(r ^ " mapped source") file m.source;
+            assert_equal ~msg:(r ^ " mapped line") (phase_line p - 1) m.original_line;
+            assert_equal ~msg:(r ^ " mapped column") (phase_line p) m.original_column) hits)
       ["dup_xs", "filter"; "value_tn_acc", "sum"; "loop_self", "loop";
        "projection_txout_pair", "projection"];
     (* O2/O3 inline temporary condition results. The retained accumulator and

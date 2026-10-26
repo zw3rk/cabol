@@ -9,6 +9,7 @@ module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Fx = Cabol_kernel.Sc_fixture
 module Diag = Cabol_backend.Diagnostic
+module OL = Cabol_common.Optimization_level
 
 let pkh_alice = "alice"
 let pkh_bob = "bob"
@@ -1313,13 +1314,13 @@ let test_teaching_source_map_filename_and_uplc _ =
                 && m.Smr.original_column = col0)
               decoded.Smr.named_mappings
           in
-          let has_purpose ~line0 ~col0 =
+          let has_purpose_in mappings ~line0 ~col0 =
             List.exists
               (fun (m : Smr.named_mapping) ->
                 (name_matches m.Smr.name "purpose" || is_purpose_gate_name m.Smr.name)
                 && m.Smr.original_line = line0
                 && m.Smr.original_column = col0)
-              decoded.Smr.named_mappings
+              mappings
           in
           (* L3 purpose → Ast col 1; L9/L10 requires → Ast col 3.
              Writer stores Ast.col_start as original_column (not col-1).
@@ -1333,8 +1334,68 @@ let test_teaching_source_map_filename_and_uplc _ =
             (has_named ~stable:"datum-deadline" ~line0:9 ~col0:3);
           assert_bool "validity-bound at validity REQUIRE (L10C3)"
             (has_named ~stable:"validity-bound" ~line0:9 ~col0:3);
-          assert_bool "purpose guard at PURPOSE keyword (L3C1)"
-            (has_purpose ~line0:2 ~col0:1))
+          (* lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2. *)
+          List.iter
+            (fun level ->
+              let lvl_uplc =
+                Filename.concat dir
+                  ("DatumShortcut-" ^ OL.to_string level ^ ".uplc")
+              in
+              let lvl_out =
+                Cabol_pascard.Pascard.compile_file_with
+                  ~requested_optimization:level ~output_file:lvl_uplc datum_path
+              in
+              let lvl_arts =
+                match lvl_out.Cabol_backend.Compile.artifacts with
+                | Some a -> a
+                | None ->
+                    assert_failure
+                      ("purpose guard " ^ OL.to_string level ^ ": no artifacts; "
+                      ^ String.concat "; "
+                          (List.map Diag.to_string
+                             lvl_out.Cabol_backend.Compile.diagnostics))
+              in
+              let lvl_map = Option.get lvl_arts.Arts.source_map_v3 in
+              (match
+                 Smr.validate_generated_text
+                   ~empty_policy:Smr.Require_nonempty
+                   ~generated_text:lvl_arts.Arts.uplc_text lvl_map
+               with
+              | Error err ->
+                  assert_failure
+                    ("purpose guard " ^ OL.to_string level ^ " map validate: "
+                    ^ Smr.error_to_string err)
+              | Ok _ -> ());
+              let lvl_decoded =
+                match
+                  Smr.decode ~empty_policy:Smr.Require_nonempty lvl_map
+                with
+                | Error err ->
+                    assert_failure
+                      ("purpose guard " ^ OL.to_string level ^ " decode: "
+                      ^ Smr.error_to_string err)
+                | Ok d -> d
+              in
+              match level with
+              | OL.O0 | OL.O1 | OL.O2 ->
+                  assert_bool
+                    ("purpose guard at PURPOSE keyword (L3C1) "
+                    ^ OL.to_string level)
+                    (has_purpose_in lvl_decoded.Smr.named_mappings ~line0:2
+                       ~col0:1)
+              | OL.O3 ->
+                  assert_equal
+                    ~msg:"purpose route explicit O3 reproduces default"
+                    arts.Arts.uplc_text lvl_arts.Arts.uplc_text;
+                  let at_purpose =
+                    List.filter
+                      (fun (m : Smr.named_mapping) ->
+                        m.Smr.original_line = 2 && m.Smr.original_column = 1)
+                      lvl_decoded.Smr.named_mappings
+                  in
+                  assert_equal ~msg:"purpose site still maps at O3" 23
+                    (List.length at_purpose))
+            [ OL.O0; OL.O1; OL.O2; OL.O3 ])
 
 let test_source_purpose_authoritative_over_api _ =
   (* Declared minting must win over API Spending. *)
