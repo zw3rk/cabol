@@ -1232,6 +1232,166 @@ let test_cli_routes _ =
              in
              go 0)))
 
+(* ---------- R4 binding-kind pins ---------- *)
+
+let check_cbl62_dyn ~label ~field ~occurs ~line ~col source =
+  let expected =
+    Printf.sprintf
+      "error: [CBL-62] %s is a variable-length table (%s OCCURS DYNAMIC); \
+       use %s(n)"
+      field occurs field
+  in
+  match refuse_source ~label ~source with
+  | Transform_error.Located (Some loc, msg) ->
+      assert_equal ~msg:(label ^ " message") expected msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") col loc.col_start
+  | Transform_error.Located (None, msg) ->
+      assert_failure (label ^ ": CBL-62 without location: " ^ msg)
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
+let linkage_input_d_dynamic =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 D USAGE DATA OCCURS DYNAMIC." ]
+
+(* R4 finding 5: UN-I-DATA over a LINKAGE DYNAMIC list refuses with
+   the DYNAMIC message (no static count). *)
+let test_dynamic_linkage_element _ =
+  let source, body_start =
+    build ~id:"CBL62-DYNLK" ~linkage:linkage_input_d_dynamic
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "COMPUTE N = FUNCTION UN-I-DATA(D)." ]
+  in
+  check_cbl62_dyn ~label:"cbl62-dynlk" ~field:"D" ~occurs:"D"
+    ~line:body_start ~col:38 source
+
+(* R4 finding 5: a WS DYNAMIC item refuses at an element position with
+   the DYNAMIC message. *)
+let test_dynamic_ws_element _ =
+  let source, body_start =
+    build ~id:"CBL62-DYNWS" ~linkage:linkage_unused
+      ~ws:[ "01 X PIC 9 OCCURS DYNAMIC."; "01 N PIC 9 VALUE 0." ]
+      ~body:[ "IF X IS EQUAL TO 0 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62_dyn ~label:"cbl62-dynws" ~field:"X" ~occurs:"X"
+    ~line:body_start ~col:10 source
+
+(* R4 finding 5, precedence: a WS DYNAMIC STRING target is CBL-62,
+   ahead of the CBL-63 shape rule. *)
+let test_dynamic_string_target _ =
+  let source, body_start =
+    build ~id:"CBL62-DYNSTR" ~linkage:linkage_unused
+      ~ws:[ "01 X PIC X OCCURS DYNAMIC." ]
+      ~body:[ "STRING \"A\" INTO X END-STRING." ]
+  in
+  check_cbl62_dyn ~label:"cbl62-dynstr" ~field:"X" ~occurs:"X"
+    ~line:body_start ~col:23 source
+
+(* R4 finding 1: the group-REDEFINES subordinate shadows the table —
+   reads the scalar extraction, compiles and ACCEPTs. *)
+let test_group_redefines_scalar _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-GROUPREDEF"
+      ~ws:
+        [ "01 BASE-N PIC 9 VALUE 8.";
+          "01 REC REDEFINES BASE-N.";
+          "05 X PIC 9.";
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7." ]
+      ~linkage:linkage_unused
+      ~body:[ "IF X IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-groupredef" ~source Opt.O1 in
+  check_accept ~label:"cbl62-groupredef" ~uplc ~arg:unused_datum_arg
+
+let linkage_input_d_plain =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 D USAGE DATA." ]
+
+(* R4 finding 3: the pattern-bound name shadows the WS table field —
+   the bound scalar is read, compiles and ACCEPTs. *)
+let test_pattern_bound_reads _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-PATBIND"
+      ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ]
+      ~linkage:linkage_input_d_plain
+      ~body:
+        [ "EVALUATE MATCHING D WHEN CONSTR 0 (X) IF X IS EQUAL TO 8 \
+           ACCEPT ELSE REJECT END-IF WHEN OTHER REJECT END-EVALUATE." ]
+  in
+  let uplc = compile_source ~label:"cbl62-patbind" ~source Opt.O1 in
+  check_accept ~label:"cbl62-patbind" ~uplc
+    ~arg:(spending_arg "Constr 0 [Constr 0 [I 8]]")
+
+(* R4 finding 2, qualifier-dropping VALIDATE: the bare scalar reads —
+   compiles (the deadline misses the harness range, rc 6, same as the
+   reviewer probe on both compilers). *)
+let test_qualifier_dropping_validate _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-QDROPVAL"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8." ]
+      ~linkage:linkage_unused
+      ~body:[ "VALIDATE TIME-RANGE IS AFTER X OF G."; "ACCEPT." ]
+  in
+  let uplc = compile_source ~label:"cbl62-qdropval" ~source Opt.O1 in
+  let rc, _ = eval_uplc uplc unused_datum_arg in
+  assert_equal ~msg:"cbl62-qdropval pluc rc" 6 rc
+
+let linkage_input_data_occurs_root =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA OCCURS 3 TIMES.";
+    "15 X PIC 9 VALUE 7." ]
+
+(* R4 finding 4: the exploded OCCURS root at an element position
+   refuses, naming the root itself. *)
+let test_exploded_root_element _ =
+  let source, body_start =
+    build ~id:"CBL62-EXPROOT" ~linkage:linkage_input_data_occurs_root
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "COMPUTE N = FUNCTION ADD-INTEGER(INPUT-DATA, 1).";
+              "ACCEPT." ]
+  in
+  check_cbl62 ~label:"cbl62-exproot" ~field:"INPUT-DATA"
+    ~occurs:"INPUT-DATA" ~count:3 ~line:body_start ~col:40 source
+
+(* R4 finding 4, whole position: NULL-LIST over the exploded root
+   compiles and ACCEPTs. *)
+let test_exploded_root_whole _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-EXPROOTW" ~linkage:linkage_input_data_occurs_root
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "IF FUNCTION NULL-LIST(INPUT-DATA) REJECT ELSE ACCEPT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-exprootw" ~source Opt.O1 in
+  check_accept ~label:"cbl62-exprootw" ~uplc
+    ~arg:
+      (spending_arg "List [Constr 0 [I 7], Constr 0 [I 7], Constr 0 [I 7]]")
+
 let suite =
   "reg_CBL62_table_field"
   >::: [ "unindexed X is CBL-62" >:: test_unindexed_x;
@@ -1309,6 +1469,14 @@ let suite =
          "PERFORM VARYING indexed still works"
          >:: test_perform_varying_indexed;
          "CLI routes share text and location" >:: test_cli_routes;
+         "DYNAMIC linkage element is CBL-62" >:: test_dynamic_linkage_element;
+         "DYNAMIC WS element is CBL-62" >:: test_dynamic_ws_element;
+         "DYNAMIC STRING target is CBL-62" >:: test_dynamic_string_target;
+         "group-REDEFINES scalar compiles" >:: test_group_redefines_scalar;
+         "pattern-bound name reads the shadow" >:: test_pattern_bound_reads;
+         "qualifier-dropping VALIDATE reads bare" >:: test_qualifier_dropping_validate;
+         "exploded root element is CBL-62" >:: test_exploded_root_element;
+         "exploded root whole compiles" >:: test_exploded_root_whole;
        ]
 
 let () = run_test_tt_main suite
