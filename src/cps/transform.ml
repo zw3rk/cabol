@@ -2437,9 +2437,12 @@ and transform_stmt_body ctx stmt =
     - CBL-64: a WITH POINTER item must be an integer item large enough
       to hold [size + 1] (STRING: declared target width + 1; UNSTRING:
       declared source width — the literal byte length for literals —
-      + 1).
+      + 1). A PIC-less item is only an integer item when the compiler
+      binds it to an integer ([VALUE] integer literal with a
+      non-[BINARY] usage); anything else binds bytes and is refused.
     - CBL-65: a TALLYING IN item must be an integer item (no size
-      rule: it counts receivers acted upon).
+      rule: it counts receivers acted upon), with the same PIC-less
+      known-integer rule.
     CBL-57 (LINKAGE) and CBL-61 (clash) checks run first and are
     unchanged.
 
@@ -2547,10 +2550,38 @@ and check_string_target ctx ~target name role =
                       "%s %s must be an elementary alphanumeric \
                        (PIC X) item: %s." role name why)))
 
+(** [None] when the item is known to hold an integer, [Some why]
+    when the compiler binds it to bytes instead: the same decision
+    [Transform_perf.scalar_default] makes when it initializes the
+    binding — [USAGE BINARY] always binds a bytestring (even with an
+    integer VALUE), otherwise the VALUE literal kind decides
+    (integer/boolean literals bind integers; alphanumeric and
+    LOW-VALUES bind bytes; no VALUE binds an integer only for a
+    numeric PIC). Lane 31 R2 finding 2: a pointer/tally item that is
+    not known integer gets the located CBL-64/65 refusal instead of
+    compiling to a [PAdd] type fault. *)
+and string_integer_binding_error d =
+  match d.value with
+  | Some (OpInteger _) | Some (OpBool _) -> None
+  | Some (OpLiteral s) ->
+      Some
+        (Printf.sprintf
+           "its VALUE %S binds bytes, not an integer" s)
+  | Some (OpIdentifier id) ->
+      Some (Printf.sprintf "its VALUE %s binds bytes, not an integer" id)
+  | Some _ -> Some "its VALUE binds bytes, not an integer"
+  | None -> (
+      match d.picture with
+      | Some pic when String.contains pic '9' -> None
+      | _ ->
+          Some
+            "it has no VALUE clause and no numeric PIC, so it holds an \
+             empty bytestring, not an integer")
+
 (** Classify [name] as an integer slot for CBL-64/65: [Ok pic] ([pic]
-    is [None] for PIC-less COMP-5/BINARY, whose size cannot be checked
-    statically) or [Error why]. Undeclared names are [Ok None]
-    (existing leniency). *)
+    is [None] for a PIC-less item with an integer VALUE, whose size
+    cannot be checked statically) or [Error why]. Undeclared names
+    are [Ok None] (existing leniency). *)
 and string_integer_slot ctx name =
   match Transform_expr.find_data_desc ctx name with
   | None -> Ok None
@@ -2564,11 +2595,18 @@ and string_integer_slot ctx name =
       else (
         match d.usage with
         | Some Data -> Error "it holds raw Data (USAGE DATA)"
+        | Some Binary ->
+            Error
+              "it is declared USAGE BINARY, which the compiler \
+               initializes to an empty bytestring, not an integer"
         | _ -> (
             match d.picture with
             | Some pic when string_pic_is_alpha pic ->
                 Error ("it is declared as PIC " ^ pic)
-            | pic -> Ok pic))
+            | pic -> (
+                match string_integer_binding_error d with
+                | None -> Ok pic
+                | Some why -> Error why)))
 
 (** CBL-64: [name] (written at operand position [target]) must be an
     integer item large enough to hold [need] ([size_name] size [n] +
