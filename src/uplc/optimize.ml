@@ -375,7 +375,13 @@ let rec beta_reduce = function
            evaluation unconditional.
          - Capture: exact-name substitution does not alpha-rename, so refuse to
            substitute when it would capture a free variable of arg'. *)
-      let arg_is_total = is_total arg' in
+      let arg_is_total =
+        if Totality.trace_active () then
+          Totality.asked
+            (if occurs_strict_name name body' then "beta_profit" else "beta_strict")
+            arg'
+        else is_total arg'
+      in
       let strictness_ok = arg_is_total || occurs_strict_name name body' in
       if uses >= 1 && strictness_ok && subst_name_is_safe name arg' body' then
         let w = term_weight arg' in
@@ -431,7 +437,7 @@ let rec eliminate_dead_bindings = function
         Apply (Lambda (name, body'), arg')
       else if contains_error arg' then
         Apply (Lambda (name, body'), arg')  (* Keep: arg has intentional error paths *)
-      else if not (is_total arg') then
+      else if not (Totality.asked "deadbind" arg') then
         (* DEF-A-03 / decision D-2: an arg with no literal [Error] node can
            still fail at runtime (unConstrData on attacker-controlled Data,
            headList [], divideInteger x 0 — anything hitting
@@ -764,7 +770,7 @@ let rec float_lets_inward = function
               unconditional evaluation (and possible abort) into a
               conditional one, changing semantics — so only float total
               arguments. *)
-           if not (is_total arg') then
+           if not (Totality.asked "float" arg') then
              Apply (Lambda (name, body'), arg')
            else if cond_uses = 0 && then_uses > 0 && else_uses = 0 then
              (* Used only in then-branch: float binding into Delay *)
@@ -5309,7 +5315,7 @@ let rec keeper_target_confined target = function
     [`Keep_unprofitable] for a large multi-use total argument). *)
 let beta_inline_verdict y b arg =
   let uses = count_name_uses y b in
-  let arg_is_total = is_total arg in
+  let arg_is_total = Totality.asked "keeper_verdict" arg in
   let strictness_ok = arg_is_total || occurs_strict_name y b in
   if uses >= 1 && strictness_ok && subst_name_is_safe y arg b then
     let w = term_weight arg in

@@ -236,3 +236,135 @@ and is_total_case scrutinee branches =
             && branch_total_at_arity empty_branch 0
         | _ -> false)
     | KReject | KUnknown -> false
+
+(** Instrumentation for lane 34 (DEBT-UPLC-TOTALITY-PRECISION-STRING):
+    default-off counting of [is_total] queries that return false, by
+    asking pass and by shape class, plus — for each such query —
+    whether the pre-lane-33 analysis would still have called the term
+    total (i.e. the old analysis would have let the totality-gated
+    rewrite through). Enable with [CABOL_TOTALITY_TRACE=1]; the table
+    goes to stderr at process exit. When the variable is unset,
+    [asked] is exactly [is_total] (one [getenv] probe, no counting).
+
+    Shape classes mirror the work-order taxonomy:
+    - [VarHead]: application whose spine head is a variable
+      (redex parameter, case binder, free name).
+    - [ForceNonDelay]: [Force] of anything but a [Delay]
+      (variables, builtin instantiations, applications…).
+    - [CaseNonConst]: [Case] on a non-constant scrutinee
+      (kind unknown, so no branch can be selected soundly).
+    - [CaseBranchArity]: [Case] on a constant scrutinee whose
+      branches fail the kind's shape (wrong count, a variable
+      branch applied to fields, a non-total body; includes the
+      always-failing String/Data/… scrutinees).
+    - [ChooseData7]: the in-tree 7-argument [chooseData] emission
+      (builtin head, 6+ value arguments) declined by [choose7_total].
+    - [Other]: anything else (a [Lambda] with a non-total body, a
+      [Delay] of a non-total term, a failing builtin application,
+      [Error], …).
+
+    The pre-lane-33 reference below is the analysis as of
+    [7158dfc47~1]: structural recursion treating [Apply]/[Force]/[Case]
+    as total when all children are total. It is NEVER used for a
+    rewrite decision — trace comparison only. *)
+
+type false_class =
+  | VarHead
+  | ForceNonDelay
+  | CaseNonConst
+  | CaseBranchArity
+  | ChooseData7
+  | Other
+
+let string_of_false_class = function
+  | VarHead -> "var_head"
+  | ForceNonDelay -> "force_non_delay"
+  | CaseNonConst -> "case_nonconst_scrut"
+  | CaseBranchArity -> "case_branch_arity"
+  | ChooseData7 -> "choosedata_7"
+  | Other -> "other"
+
+let classify_false term =
+  match snd (strip_loc term) with
+  | Apply _ as app -> (
+      let head, args = apply_spine app in
+      match forced_builtin_head head with
+      | Some (b, _) when b = ChooseData && List.length args >= 6 -> ChooseData7
+      | _ -> (match snd (strip_loc head) with Var _ -> VarHead | _ -> Other))
+  | Force t -> (match snd (strip_loc t) with Delay _ -> Other | _ -> ForceNonDelay)
+  | Case (scrutinee, _) -> (
+      match snd (strip_loc scrutinee) with
+      | Constant _ -> CaseBranchArity
+      | _ -> CaseNonConst)
+  | _ -> Other
+
+(** Pre-lane-33 reference analysis (trace comparison only, never a
+    rewrite decision): [7158dfc47~1], with [builtin_may_fail] as
+    [Builtin_domain.may_fail]. *)
+let rec is_total_pre33 = function
+  | TLocated (_, term) -> is_total_pre33 term
+  | Error -> false
+  | Builtin b -> not (Builtin_domain.may_fail b)
+  | Apply (f, x) -> is_total_pre33 f && is_total_pre33 x
+  | Lambda (_, body) -> is_total_pre33 body
+  | Delay t -> is_total_pre33 t
+  | Force t -> is_total_pre33 t
+  | Case (scrutinee, branches) ->
+      is_total_pre33 scrutinee && List.for_all is_total_pre33 branches
+  | Var _ | Constant _ -> true
+
+type trace_counters = {
+  mutable false_n : int;
+  mutable old_would_perform_n : int;
+}
+
+let trace_table : (string * false_class, trace_counters) Hashtbl.t = Hashtbl.create 64
+
+let trace_active () = Sys.getenv_opt "CABOL_TOTALITY_TRACE" <> None
+
+let record_false asker term =
+  let class_ = classify_false term in
+  let key = (asker, class_) in
+  let counters =
+    match Hashtbl.find_opt trace_table key with
+    | Some counters -> counters
+    | None ->
+        let counters = { false_n = 0; old_would_perform_n = 0 } in
+        Hashtbl.add trace_table key counters;
+        counters
+  in
+  counters.false_n <- counters.false_n + 1;
+  if is_total_pre33 term then counters.old_would_perform_n <- counters.old_would_perform_n + 1
+
+let dump_trace_stats () =
+  let rows = Hashtbl.fold (fun key counters acc -> (key, counters) :: acc) trace_table [] in
+  let rows =
+    List.sort
+      (fun ((asker_a, class_a), _) ((asker_b, class_b), _) ->
+        let c = String.compare asker_a asker_b in
+        if c <> 0 then c
+        else
+          String.compare (string_of_false_class class_a) (string_of_false_class class_b))
+      rows
+  in
+  Printf.eprintf "[CABOL_TOTALITY_TRACE] false is_total queries by (asker, class):\n";
+  Printf.eprintf "%-20s %-20s %10s %10s\n" "asker" "class" "false" "old_would";
+  List.iter
+    (fun ((asker, class_), counters) ->
+      Printf.eprintf "%-20s %-20s %10d %10d\n" asker (string_of_false_class class_)
+        counters.false_n counters.old_would_perform_n)
+    rows;
+  flush stderr
+
+let () = at_exit (fun () -> if trace_active () then dump_trace_stats ())
+
+(** Traced [is_total] entry point for the optimizer gates. [asker]
+    names the asking pass: ["beta_strict"] (beta_reduce strictness),
+    ["beta_profit"] (beta_reduce multi-use profitability),
+    ["deadbind"] (eliminate_dead_bindings keep),
+    ["float"] (float_lets_inward), ["cse"] (cse hoist),
+    ["keeper_verdict"] (beta_inline_verdict mirror). *)
+let asked asker term =
+  let result = is_total term in
+  if (not result) && trace_active () then record_false asker term;
+  result

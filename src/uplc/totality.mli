@@ -16,3 +16,17 @@ val is_total : term -> bool
     fails with "non-Data scrutinee" (round-3 review probe
     choose7_wrong_scrut). See DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION
     in lode/DEBT.md. *)
+
+val trace_active : unit -> bool
+(** [trace_active ()] holds when [CABOL_TOTALITY_TRACE] is set in the
+    environment (lane-34 instrumentation switch). *)
+
+val asked : string -> term -> bool
+(** [asked asker term] is [is_total term], and — only when
+    [trace_active ()] holds and the answer is [false] — records the
+    query in the lane-34 trace table under ([asker], shape class)
+    together with whether the pre-lane-33 analysis would still have
+    called the term total. [asker] names the asking pass:
+    ["beta_strict"], ["beta_profit"], ["deadbind"], ["float"],
+    ["cse"], ["keeper_verdict"]. The table is dumped to stderr at
+    process exit when tracing is active. *)
