@@ -1963,7 +1963,7 @@ validity paths so surplus fields fail closed. The run-4 regression
 neighbors (open 9000 accepts, closed 9001 rejects); it does not cover
 the surplus shape.
 
-### DEBT-CBL57-POINTER-TALLYING-IGNORED: the lowering ignores STRING/UNSTRING POINTER and UNSTRING TALLYING IN (open)
+### DEBT-CBL57-POINTER-TALLYING-IGNORED: the lowering ignores STRING/UNSTRING POINTER and UNSTRING TALLYING IN (closed 2026-10-26 by lane family/string-unstring-cobol-20261026)
 
 `STRING ... WITH POINTER p`, `UNSTRING ... WITH POINTER p` and
 `UNSTRING ... TALLYING IN t` lower to the same UPLC with the clause
@@ -1976,6 +1976,49 @@ says so. Fix direction (a later lane): either implement the clause
 (thread the pointer/count through the lowering) or refuse the clause
 itself with a located diagnostic; re-pin the `option_controls`
 programs either way.
+
+Closed 2026-10-26 by lane family/string-unstring-cobol-20261026
+(commits daebc9ba9 lowering, 805c5bb44 regressions, 7aeaa8646
+re-pins): lane 31 implements the clause (the first fix direction) —
+COBOL grouping, WITH POINTER, TALLYING IN, pointer/overrun rejection
+— with CBL-63/64/65 compile-time rules, closes the CBL-57 register
+stale sentence, and re-pins the string_unstring goldens (verdict
+ACCEPT unchanged). The Midnight target keeps its own lowering
+(untouched by design; see DEBT-LANE31-MIDNIGHT-STRING-DIVERGENCE).
+
+## STRING/UNSTRING COBOL-semantics lane (2026-10-26, branch family/string-unstring-cobol-20261026)
+
+### DEBT-LANE31-MIDNIGHT-STRING-DIVERGENCE: the Midnight target still ignores STRING/UNSTRING POINTER and TALLYING IN (open)
+
+`src/midnight/midnight_ir.ml:2720-2745,8035-8070` lowers STRING and
+UNSTRING separately from the Cardano path and was deliberately left
+untouched by lane 31 (lane scope: Cardano target only). It keeps the
+old shape semantics (plain concatenation; first-delimiter-only split
+from position 0; no POINTER/TALLYING clauses). If the Midnight target
+must match COBOL D1–D3, port the lane-31 lowering
+(`src/cps/transform.ml` `transform_string_stmt`/`transform_unstring_stmt`
+plus the CBL-63/64/65 static checks) to the Midnight IR in its own
+lane with Midnight-side pins; do not change Midnight files in a
+Cardano lane.
+
+### DEBT-LANE31-SOURCEMAP-CANDIDATE-DRIFT: update_all_sourcemaps.sh --goldens-only cannot reproduce the checked-in in-place candidates (open, pre-existing)
+
+`scripts/update_all_sourcemaps.sh --goldens-only` recompiles every
+`test/golden/sourcemaps/*/*.cabol` with the CLI default flags, but
+for fixtures other than string_unstring the fresh output does not
+match the checked-in in-place `.uplc`/`.map` candidates (e.g.
+`evaluate_range_test`: fresh output uses O3-style `case` while the
+pinned candidate uses `ifThenElse`/`delay`; observed 2026-10-26 while
+re-pinning lane 31 — all non-string churn was reverted, range-fixture
+hashes verified unchanged). The `UPDATE=1 scripts/test_golden_sourcemaps.sh`
+gate still passes because it compares fresh output against the
+`.golden` files (which do match); only the in-place candidates have
+drifted, apparently pinned by an older flow or flags. The same script
+also fails to compile `test_copy_suppressing.cabol` (no `-I copybooks`
+flag, unlike the gate script). Fix in its own lane: align the two
+scripts' flags and re-pin or document the candidate flow; do not
+regenerate the O1 range fixture (`test/golden/sourcemaps/evaluate_range_test/evaluate_range_test.uplc`
+and its `.map`) as a side effect.
 
 ## O3 choosedata kind-test lane (2026-10-25)
 
