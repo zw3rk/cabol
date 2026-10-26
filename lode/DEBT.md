@@ -1996,11 +1996,18 @@ probes in `scratchpad/takeover/choosedata/ctl/tot/probe.ml`
 - `six_const`: `[(lam unused (con integer 9)) [equalsInteger
   <7-arg chooseData over (con integer 0), six constant bodies>
   (con integer 0)]]` — in: `Type mismatch: Expected data
-  constant` (rc=6); full-O3 out: `(con integer 9)` (rc=0);
+  constant` (rc=6); full-O3 out: `(con integer 9)` (rc=0).
+  NARROWED 2026-10-26 by lane family/o3-final-beta-round (r4): the
+  shared totality rule now requires syntactic-lambda branches for the
+  7-argument `chooseData` form, so `six_const` is non-total and full
+  O3 keeps the failure (`Failure("chooseData: non-Data scrutinee")`
+  both sides, reference evaluator; lane session 4 probe
+  `six_const.ml`). The entry stays open for the remaining shape:
 - `eqbs`: `[(lam unused (con integer 9)) [equalsInteger
   (con bytestring #) (con integer 0)]]` — in: `Type mismatch:
   Expected integer constant` (rc=6); full-O3 out:
-  `(con integer 9)` (rc=0).
+  `(con integer 9)` (rc=0) — still flips at r4 head
+  (`Failure("equalsInteger: non-integer args")` vs `Success(9)`).
 The invariant this relies on: the compilers emit well-typed
 builtin arguments, so no reachable program trips the gap.
 Consequence if that invariant breaks: any unused ill-typed
@@ -2113,6 +2120,19 @@ non-total). A variable in argument/value position stays total.
 Exception: the in-tree 7-argument `chooseData` emission stays total
 when its arguments are (the `choosedata` pass requires `is_total`
 preservation across its R1/R2 rewrites).
+Round 4 (2026-10-26, review R2): the definition moves to the single
+shared module `src/uplc/totality.ml` (`is_total`, Case table and
+`choose7_total`; `Optimize`/`Cse` re-export it) and both blocking
+holes close — the 7-argument form is total only for five syntactic
+lambda branches with total bodies plus total scrutinee/7th argument
+(the real constant-lambda emission still qualifies; partial-builtin
+or constant branches do not), and a `Case` is total only for a known
+constant scrutinee kind with enough branches, each branch total at
+the kind's field arity. This also closes the `six_const` instance of
+DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION (constant branches are
+non-total, so the failing binding is kept). Corpus effect of the
+narrowing: none — controller judge vs baseline-r10 byte-identical to
+the r3 judge-a totals (84/84 fees equal, 0 rises).
 Applied globally in both `is_total`s, closing the same hole in the
 fixpoint beta, dead-binding elimination, let-floating, and CSE
 hoisting (the base pipeline already flipped `var_partial`,
