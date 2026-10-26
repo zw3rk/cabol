@@ -212,11 +212,30 @@
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 3)
                                                                     I_v_7839]
+                                                                    [(lam body_result_32_7854
                                                                     [self_15_7838
                                                                     [(builtin addInteger)
                                                                     I_v_7839
                                                                     (con integer 1)]
-                                                                    WS_TOTAL_7840]
+                                                                    WS_TOTAL_7840])
+                                                                    [Z_7874
+                                                                    (lam self_21_7841
+                                                                    (lam J_7842
+                                                                    (lam WS_TOTAL_7843
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    (con integer 3)
+                                                                    J_7842]
+                                                                    [self_21_7841
+                                                                    [(builtin addInteger)
+                                                                    J_7842
+                                                                    (con integer 1)]
+                                                                    [(builtin addInteger)
+                                                                    WS_TOTAL_7843
+                                                                    J_7842]]
+                                                                    (con unit ())))))
+                                                                    (con integer 1)
+                                                                    WS_TOTAL_7840]]
                                                                     (con unit ())))))
                                                                     (con integer 1)
                                                                     WS_TOTAL_7834]))))

@@ -1,73 +1,74 @@
 (program 1.1.0
-[(lam f_headList_10874
-   [(lam f_tailList_10875
-      [(lam f_sndPair_10876
-         (lam ctx_0
-           (case
-             [(force (builtin chooseData))
-               ctx_0
-               (con bool True)
-               (con bool False)
-               (con bool False)
-               (con bool False)
-               (con bool False)]
-             (error)
-             (case
-               [(builtin unConstrData) ctx_0]
-               (lam pv11_pair_a_10822
-                 (lam pv11_pair_b_10823
-                   (case
-                     [(builtin equalsInteger)
-                       pv11_pair_a_10822
-                       (con integer 0)]
-                     (error)
-                     (case
-                       pv11_pair_b_10823
-                       (lam pv11_list_h_10872
-                         (lam pv11_list_t_10873
-                           (case
-                             pv11_list_t_10873
-                             (lam pv11_list_h_10870
-                               (lam pv11_list_t_10871
-                                 (case
-                                   pv11_list_t_10871
-                                   (lam pv11_list_h_10868
-                                     (lam pv11_list_t_10869
-                                       (case
-                                         pv11_list_t_10869
-                                         (lam pv11_list_h_10866
-                                           (lam pv11_list_t_10867 (error)))
-                                         (case
-                                           [(force (builtin chooseData))
-                                             pv11_list_h_10872
-                                             (con bool True)
-                                             (con bool False)
-                                             (con bool False)
-                                             (con bool False)
-                                             (con bool False)]
-                                           (error)
-                                           (case
-                                             [(builtin unConstrData)
-                                               pv11_list_h_10872]
-                                             (lam pv11_pair_a_10820
-                                               (lam pv11_pair_b_10821
-                                                 (case
-                                                   [(builtin equalsInteger)
-                                                     pv11_pair_a_10820
-                                                     (con integer 0)]
-                                                   (error)
-                                                   (case
-                                                     pv11_pair_b_10821
-                                                     (lam pv11_list_h_10864
-                                                       (lam pv11_list_t_10865
-                                                         (case
-                                                           pv11_list_t_10865
-                                                           (lam pv11_list_h_10862
-                                                             (lam pv11_list_t_10863
-                                                               (case
-                                                                 pv11_list_t_10863
-                                                                 (lam pv11_list_h_10860
-                                                                   (lam pv11_list_t_10861
+[(lam f_headList_10875
+   [(lam f_tailList_10876
+      [(lam f_sndPair_10877
+         [(lam cse_0_10874
+            (lam ctx_0
+              (case
+                [(force (builtin chooseData))
+                  ctx_0
+                  (con bool True)
+                  (con bool False)
+                  (con bool False)
+                  (con bool False)
+                  (con bool False)]
+                (error)
+                (case
+                  [(builtin unConstrData) ctx_0]
+                  (lam pv11_pair_a_10822
+                    (lam pv11_pair_b_10823
+                      (case
+                        [(builtin equalsInteger)
+                          pv11_pair_a_10822
+                          (con integer 0)]
+                        (error)
+                        (case
+                          pv11_pair_b_10823
+                          (lam pv11_list_h_10872
+                            (lam pv11_list_t_10873
+                              (case
+                                pv11_list_t_10873
+                                (lam pv11_list_h_10870
+                                  (lam pv11_list_t_10871
+                                    (case
+                                      pv11_list_t_10871
+                                      (lam pv11_list_h_10868
+                                        (lam pv11_list_t_10869
+                                          (case
+                                            pv11_list_t_10869
+                                            (lam pv11_list_h_10866
+                                              (lam pv11_list_t_10867 (error)))
+                                            (case
+                                              [(force (builtin chooseData))
+                                                pv11_list_h_10872
+                                                (con bool True)
+                                                (con bool False)
+                                                (con bool False)
+                                                (con bool False)
+                                                (con bool False)]
+                                              (error)
+                                              (case
+                                                [(builtin unConstrData)
+                                                  pv11_list_h_10872]
+                                                (lam pv11_pair_a_10820
+                                                  (lam pv11_pair_b_10821
+                                                    (case
+                                                      [(builtin equalsInteger)
+                                                        pv11_pair_a_10820
+                                                        (con integer 0)]
+                                                      (error)
+                                                      (case
+                                                        pv11_pair_b_10821
+                                                        (lam pv11_list_h_10864
+                                                          (lam pv11_list_t_10865
+                                                            (case
+                                                              pv11_list_t_10865
+                                                              (lam pv11_list_h_10862
+                                                                (lam pv11_list_t_10863
+                                                                  (case
+                                                                    pv11_list_t_10863
+                                                                    (lam pv11_list_h_10860
+                                                                    (lam pv11_list_t_10861
                                                                     (case
                                                                     pv11_list_t_10861
                                                                     (lam pv11_list_h_10858
@@ -193,11 +194,11 @@
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [f_headList_10874
+                                                                    [f_headList_10875
                                                                     link_fields_cached_update_redeemer_6_10743]]
                                                                     [(builtin addInteger)
                                                                     [(builtin unIData)
-                                                                    [f_headList_10874
+                                                                    [f_headList_10875
                                                                     link_fields_cached_feed_datum_1_10740]]
                                                                     (con integer 1)]]
                                                                     (error)
@@ -213,21 +214,15 @@
                                                                     [(builtin sha2_256)
                                                                     [(builtin appendByteString)
                                                                     [(builtin appendByteString)
-                                                                    [(builtin integerToByteString)
-                                                                    (con bool True)
-                                                                    (con integer 8)
+                                                                    [cse_0_10874
                                                                     WS_NEW_RID_uw_29_10745]
-                                                                    [(builtin integerToByteString)
-                                                                    (con bool True)
-                                                                    (con integer 8)
+                                                                    [cse_0_10874
                                                                     WS_NEW_PRICE_uw_35_10748]]
-                                                                    [(builtin integerToByteString)
-                                                                    (con bool True)
-                                                                    (con integer 8)
+                                                                    [cse_0_10874
                                                                     WS_NEW_PUB_uw_43_10752]]]
                                                                     [(builtin unBData)
-                                                                    [f_headList_10874
-                                                                    [f_tailList_10875
+                                                                    [f_headList_10875
+                                                                    [f_tailList_10876
                                                                     [(force
                                                                     (builtin dropList))
                                                                     (con integer 2)
@@ -240,10 +235,10 @@
                                                                     [(lam voa_cached_toflds_76_10777
                                                                     (case
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_10874
-                                                                    [f_sndPair_10876
+                                                                    [f_headList_10875
+                                                                    [f_sndPair_10877
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_10874
+                                                                    [f_headList_10875
                                                                     voa_cached_toflds_76_10777]]]]]
                                                                     (lam pv11_pair_a_10814
                                                                     (lam pv11_pair_b_10815
@@ -254,19 +249,19 @@
                                                                     (error)
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_headList_10874
+                                                                    [f_headList_10875
                                                                     pv11_pair_b_10815]
                                                                     [(builtin bData)
                                                                     (con bytestring #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd)]]
                                                                     (error)
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_headList_10874
-                                                                    [f_sndPair_10876
+                                                                    [f_headList_10875
+                                                                    [f_sndPair_10877
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_10874
-                                                                    [f_tailList_10875
-                                                                    [f_tailList_10875
+                                                                    [f_headList_10875
+                                                                    [f_tailList_10876
+                                                                    [f_tailList_10876
                                                                     voa_cached_toflds_76_10777]]]]]]
                                                                     [(builtin constrData)
                                                                     (con integer 0)
@@ -286,34 +281,34 @@
                                                                     (con unit ())]]]]]]
                                                                     (error)
                                                                     (con unit ()))))))))
-                                                                    [f_sndPair_10876
+                                                                    [f_sndPair_10877
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_10874
+                                                                    [f_headList_10875
                                                                     [(builtin unListData)
-                                                                    [f_headList_10874
-                                                                    [f_tailList_10875
+                                                                    [f_headList_10875
+                                                                    [f_tailList_10876
                                                                     pv11_list_t_10865]]]]]]])]))
                                                                     [(builtin unIData)
-                                                                    [f_headList_10874
-                                                                    [f_tailList_10875
-                                                                    [f_tailList_10875
+                                                                    [f_headList_10875
+                                                                    [f_tailList_10876
+                                                                    [f_tailList_10876
                                                                     link_fields_cached_update_redeemer_6_10743]]]]])
                                                                     [(builtin unIData)
-                                                                    [f_headList_10874
-                                                                    [f_tailList_10875
+                                                                    [f_headList_10875
+                                                                    [f_tailList_10876
                                                                     link_fields_cached_update_redeemer_6_10743]]]])
                                                                     [(builtin unIData)
-                                                                    [f_headList_10874
+                                                                    [f_headList_10875
                                                                     link_fields_cached_update_redeemer_6_10743]]]))
-                                                                    [f_sndPair_10876
+                                                                    [f_sndPair_10877
                                                                     [(builtin unConstrData)
                                                                     pv11_list_h_10870]]])
-                                                                    [f_sndPair_10876
+                                                                    [f_sndPair_10877
                                                                     [(builtin unConstrData)
                                                                     pv11_list_h_10826]]])))
                                                                     (error))))))))))
                                                                     (error)))
-                                                                    [f_headList_10874
+                                                                    [f_headList_10875
                                                                     pv11_pair_b_10819]]))
                                                                     (error))))))))))
                                                                     (error))))
@@ -329,12 +324,13 @@
                                                                     (error))))
                                                                     (error))))
                                                                     (error))))
-                                                                 (error))))
-                                                           (error))))
-                                                     (error))))))))))
-                                   (error))))
-                             (error))))
-                       (error)))))))))
+                                                                    (error))))
+                                                              (error))))
+                                                        (error))))))))))
+                                      (error))))
+                                (error))))
+                          (error)))))))))
+           [(builtin integerToByteString) (con bool True) (con integer 8)]])
         (force (force (builtin sndPair)))])
      (force (builtin tailList))])
   (force (builtin headList))])
