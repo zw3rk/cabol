@@ -10,6 +10,8 @@ Protected source: 488ce2c7daa20e1ac249b168dbc9d178b95a01b0:test/adabasic/dune
 Captured addition: 678d6bbb2ff4495ca927bf784960ac5e96821786 (RA; VA already protected)
 Re-pinned 2026-10-15 (CR-0002): the adabasic_a2_properties_paths.ml rule and the
 test_a2_properties stanza, after the parser input moved to test/adabasic/fixtures/.
+Re-pinned 2026-10-26 (cost-exp run 4): the test_fc0304_exact_bindings stanza gains
+the unix library; its new verdict-matrix test evaluates with pluc (Unix.environment).
 """
 
 from collections import Counter
@@ -94,7 +96,7 @@ EXPECTED = {
     'ec3750cbdde8f120c5d24a480b068eab1056d4ee919d684a525348ee13d168e2': 'test name test_purpose_overflow_p0',
     'f0bf52063f19cfd22418dbafc903a7274789420adedb30c94324f7c63531f16d': 'test name test_generic_atomic_publish_p0',
     '8453912bc43cf9e212db484a23253030a93ed73258827022e56ee54c627e9668': 'test name test_critical_source_truth_fix',
-    '2462b1642b6a4f7a019e112775782327756021d2eb2b14ae4c2d198cf7dbbc18': 'test name test_fc0304_exact_bindings',
+    '6ace7350558d5c535965996ac493878da54be13468504bc6a0af16d436801520': 'test name test_fc0304_exact_bindings',
     '0f6ed2bf6ff7941b78cbd2f272cb694f774f969d44022dcd77480a87a339b90e': 'test name test_installed_source_truth_client',
     '871acc0f8abf03a66958a540fe60656c71cb4ba10e2a16d4ed98092ff38abaa0': 'test name test_l4_public_compile',
     'b9716ae723431bb78bec20807f2b74d77178729d82f04c2f5c48cf93cfaaa6b5': 'test name test_d123_public_routes',
