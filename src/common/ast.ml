@@ -835,6 +835,7 @@ type program = {
   write_span_stmts : write_span_stmts;
   function_call_spans : (operand * loc) list;
   read_operand_spans : (operand * loc) list;
+  read_qual_chains : (identifier * identifier list) list;
 }
 (** Complete CABOL program
 
@@ -884,7 +885,19 @@ type program = {
     duplicate spellings never collide, while desugared or synthesized
     operands miss and fall back to the enclosing span — the same
     philosophy as [write_span_stmts]. [[]] for programs without
-    identifier reads. *)
+    identifier reads.
+
+    [read_qual_chains] carries the qualifier lists of the four
+    qualifier-dropping read productions (VALIDATE SIGNATURE base,
+    VALIDATE TIME-RANGE IS AFTER/BEFORE field, EVALUATE MATCHING
+    scrutinee): one (field-token, qualifiers) pair per reduction of
+    those productions ([[]] for the unqualified spellings). The lowerings drop the
+    qualifiers before reading (pre-existing desugar, kept
+    byte-identical), but classify the qualified reference first, so a
+    qualified table read refuses exactly like the equivalent operand.
+    Lookup is by physical identity of the field token object, which
+    the AST preserves into the lowering; a miss behaves as [[]]
+    (the bare check the lowering already ran). *)
 
 (** Helper functions for AST construction *)
 let make_node node loc = { node; loc }

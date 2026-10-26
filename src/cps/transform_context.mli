@@ -111,6 +111,10 @@ type context = {
   read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
       (** Read-operand locations ([program.read_operand_spans], filled
           by the parser). See the [.ml] comment. *)
+  read_qual_chains : (string * string list) list;
+      (** Qualifier lists of the qualifier-dropping read productions
+          ([program.read_qual_chains], filled by the parser). See the
+          [.ml] comment. *)
   iteration_binders : string list;
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT

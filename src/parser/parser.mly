@@ -295,6 +295,21 @@ let cbl62_note_id_span id startpos endpos =
   cbl62_read_spans :=
     (OpIdentifier id, mk_loc startpos endpos) :: !cbl62_read_spans
 
+(* Qualifier lists of the qualifier-dropping read productions
+   (VALIDATE SIGNATURE base, VALIDATE TIME-RANGE IS AFTER/BEFORE
+   field, EVALUATE MATCHING scrutinee), keyed by physical identity of
+   the field token object, which the AST preserves into the lowering.
+   Same lifecycle as [cbl62_read_spans]. *)
+let cbl62_qual_chains : (string * string list) list ref = ref []
+
+let cbl62_note_qual_chain field quals =
+  cbl62_qual_chains := (field, quals) :: !cbl62_qual_chains
+
+let cbl62_take_qual_chains () =
+  let chains = List.rev !cbl62_qual_chains in
+  cbl62_qual_chains := [];
+  chains
+
 let cbl62_take_read_spans () =
   let spans = List.rev !cbl62_read_spans in
   cbl62_read_spans := [];
@@ -788,7 +803,8 @@ program:
         write_spans = List.rev !cbl57_write_spans;
         write_span_stmts = List.rev !cbl57_stmt_spans;
         function_call_spans = cbl58_take_call_spans ();
-        read_operand_spans = cbl62_take_read_spans () } }
+        read_operand_spans = cbl62_take_read_spans ();
+        read_qual_chains = cbl62_take_qual_chains () } }
 
 /* IDENTIFICATION DIVISION */
 identification_division:
@@ -813,6 +829,7 @@ identification_division:
       cbl57_reset_write_spans ();
       cbl58_reset_call_spans ();
       cbl62_reset_read_spans ();
+      cbl62_qual_chains := [];
       mk_node { contract_id; author; version; date_written;
                 contract_hash; minting_policy;
                 script_purpose = purpose;
@@ -2566,13 +2583,15 @@ evaluate_statement:
       cbl57_record_write_span stmt (List.map snd bloc);
       (* CBL-62: the scrutinee is one Data value. *)
       cbl62_note_id_span scrutinee $startpos(scrutinee) $endpos(scrutinee);
+      cbl62_note_qual_chain scrutinee [];
       stmt }
   (* QR route landing: the corpus spells a qualified scrutinee
      (`EVALUATE MATCHING HIGHEST-BIDDER OF AUCTION-DATUM`, 6 rows);
-     flattens to the base name — the same hierarchical-by-name
+     flattens to the base name for the read, but the check classifies
+     the qualified reference — the same hierarchical-by-name
      resolution as the qualified VALIDATE forms. *)
   | EVALUATE MATCHING scrutinee = IDENTIFIER
-      nonempty_list(of_identifier)
+      quals = nonempty_list(of_identifier)
     arms_pair = when_constr_arm_list
     END_EVALUATE
     (* CBL-57 write_spans order: flattened non-"_" arm binds, arm order. *)
@@ -2583,6 +2602,7 @@ evaluate_statement:
       cbl57_record_write_span stmt (List.map snd bloc);
       (* CBL-62: the scrutinee is one Data value. *)
       cbl62_note_id_span scrutinee $startpos(scrutinee) $endpos(scrutinee);
+      cbl62_note_qual_chain scrutinee quals;
       stmt }
 
 evaluate_expr:
@@ -2941,13 +2961,15 @@ validate_statement:
      inclusivity: the strict desugar target [ValidateTimeAfter] is
      reserved for the `IS AFTER` spellings. *)
   | VALIDATE SIGNATURE OF base = IDENTIFIER
-      nonempty_list(signature_qualifier)
+      quals = nonempty_list(signature_qualifier)
       option(signature_using_context_clause)
     { cbl62_note_id_span base $startpos(base) $endpos(base);
+      cbl62_note_qual_chain base quals;
       mk_node (ValidateStmt (ValidateSignature base)) $startpos $endpos }
   | VALIDATE SIGNATURE OF base = IDENTIFIER
       signature_using_context_clause
     { cbl62_note_id_span base $startpos(base) $endpos(base);
+      cbl62_note_qual_chain base [];
       mk_node (ValidateStmt (ValidateSignature base)) $startpos $endpos }
   | VALIDATE TIME_RANGE subject = time_range_subject_clause
       IS AFTER bound = operand
@@ -2955,8 +2977,9 @@ validate_statement:
       mk_node (qr_validate_time_after_desugar bound $startpos $endpos)
         $startpos $endpos }
   | VALIDATE TIME_RANGE IS AFTER field = IDENTIFIER
-      nonempty_list(of_identifier)
+      quals = nonempty_list(of_identifier)
     { cbl62_note_id_span field $startpos(field) $endpos(field);
+      cbl62_note_qual_chain field quals;
       mk_node (ValidateStmt (ValidateTimeAfter field)) $startpos $endpos }
   (* the strict upper fence mirrors the strict lower one (CBL-52:
      `IS BEFORE` reads the effective inclusive upper endpoint < bound,
@@ -2968,8 +2991,9 @@ validate_statement:
       mk_node (qr_validate_time_before_desugar bound $startpos $endpos)
         $startpos $endpos }
   | VALIDATE TIME_RANGE IS BEFORE field = IDENTIFIER
-      nonempty_list(of_identifier)
+      quals = nonempty_list(of_identifier)
     { cbl62_note_id_span field $startpos(field) $endpos(field);
+      cbl62_note_qual_chain field quals;
       mk_node (ValidateStmt (ValidateTimeBefore field)) $startpos $endpos }
   | VALIDATE TIME_RANGE subject = time_range_subject_clause
       IS AT OR AFTER bound = operand

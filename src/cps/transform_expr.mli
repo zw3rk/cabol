@@ -187,6 +187,20 @@ val resolve_operand_loc :
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cabol_common.Ast.loc option
 
+(** CBL-62: classify a qualifier-dropping read site (VALIDATE
+    SIGNATURE base, VALIDATE TIME-RANGE IS AFTER/BEFORE field,
+    EVALUATE MATCHING scrutinee). The lowering flattens `field OF
+    quals` to the bare name before reading (pre-existing desugar, kept
+    byte-identical); this classifies the qualified reference first —
+    the same [refuse_operand_element] checks the equivalent operand
+    runs — at the field's recorded span, so a qualified table read
+    refuses exactly like its operand spelling. Looks the qualifier
+    list up in [context.read_qual_chains] by physical identity of the
+    field token; a miss behaves as [[]] (the bare check the lowering
+    already runs). No-op off the Cardano target, like every refusal. *)
+val refuse_flattened_qualified :
+  Transform_context.context -> field:string -> unit
+
 val resolve_id_loc :
   Transform_context.context -> string -> Cabol_common.Ast.loc option
 

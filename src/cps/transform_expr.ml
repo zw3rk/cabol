@@ -773,6 +773,26 @@ let rec refuse_operand_element ctx ?loc op =
       List.iter (refuse_operand_element ctx) indices
   | OpLiteral _ | OpInteger _ | OpBool _ -> ()
 
+(** Classify a qualifier-dropping read site before its lowering
+    flattens the qualifiers away (see the [.mli] contract). *)
+let refuse_flattened_qualified ctx ~field =
+  let quals =
+    match
+      List.find_opt
+        (fun (stored, _) -> stored == field)
+        ctx.read_qual_chains
+    with
+    | Some (_, qs) -> qs
+    | None -> []
+  in
+  let op =
+    match quals with
+    | [] -> OpIdentifier field
+    | [ record ] -> OpQualified (field, record)
+    | records -> OpQualifiedMulti (field, records)
+  in
+  refuse_operand_element ctx ?loc:(resolve_id_loc ctx field) op
+
 (** Find a group declaration by name: WORKING-STORAGE last match in
     pre-order (the bare-name binding semantics above), else LINKAGE
     first match in pre-order. *)

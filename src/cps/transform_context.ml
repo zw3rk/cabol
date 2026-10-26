@@ -224,6 +224,12 @@ type context = {
       [operand]-rule reduction plus one ([OpIdentifier id], span) pair
       per bare-identifier read position. Lookup is by physical identity
       ([==]); a miss falls back to the enclosing span. *)
+  read_qual_chains : (string * string list) list;
+  (** Qualifier lists of the qualifier-dropping read productions
+      ([program.read_qual_chains], filled by the parser): one
+      (field-token, qualifiers) pair per reduction, [[]] for the
+      unqualified spellings. Lookup is by physical identity of the
+      field token object; a miss behaves as [[]]. *)
   iteration_binders : string list;
   (** Names bound as iteration variables by the enclosing SEARCH
       VARYING index / PERFORM VARYING MAP key+value constructs — the
@@ -276,6 +282,7 @@ let empty_context =
     cbl57_spans = [];
     cbl57_span_stmts = [];
     read_operand_spans = [];
+    read_qual_chains = [];
     iteration_binders = [];
   }
 
