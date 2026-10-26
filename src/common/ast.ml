@@ -780,6 +780,49 @@ type verification_division = {
     These annotations are metadata for off-chain verification and
     must not affect generated UPLC. *)
 
+(** Written-operand locations per statement (CBL-57, additive carrier).
+
+    The parser records, for every statement with a write target, the
+    statement's own location paired with the source locations of its
+    written operands in a fixed per-form order (documented at each
+    statement production in parser.mly). The AST keeps bare
+    [identifier]/[operand] destinations — no existing constructor or
+    record field changes type — so the CPS transform (the Cardano
+    lowering, which decides CBL-57) looks the written-operand location
+    up by the innermost statement location instead of reading it off a
+    node.
+
+    Keyed by statement location: every pass between the parser and
+    the lowering (blockchain type expansion, desugaring) preserves
+    locations, so the table survives them. Two inclusions of one
+    copybook produce identical keys; same-shape inclusions also
+    produce identical operand locations, so the collision is harmless —
+    but different REPLACING can record different target counts or
+    positions under one key (finding 5: the second inclusion then
+    reports the first inclusion's operand). The location key is
+    therefore only the fallback (see [write_span_stmts]); among
+    location matches the lookup prefers an entry that records the
+    requested target. A miss (a form the parser does not record)
+    falls back to the statement location: the refusal stays located,
+    just at the statement start. *)
+type write_spans = (loc * loc list) list
+
+(** Written-operand locations per statement node (CBL-57 finding 5,
+    additive carrier).
+
+    The parser records, for every statement with a write target, the
+    statement node it built paired with the source locations of its
+    written operands (same per-form order as [write_spans]). The CPS
+    transform looks the entry up by physical identity ([==]) of the
+    innermost statement node it lowers: two COPY-expansions of one
+    copybook line are distinct nodes, so identical locations from
+    different expansions cannot collide. Desugaring reuses the
+    parser's node for every statement it leaves structurally unchanged
+    (see [Desugar.desugar_stmt]), so identity holds for all of them; a
+    rebuilt statement — or one the parser did not record — misses and
+    falls back to the [write_spans] location lookup. *)
+type write_span_stmts = (statement node * loc list) list
+
 type program = {
   identification : identification_division node;
   environment : environment_division node;
@@ -788,6 +831,8 @@ type program = {
   procedure : procedure_division node;
   end_contract_name : identifier;
   script_parameters : (identifier * loc) list;
+  write_spans : write_spans;
+  write_span_stmts : write_span_stmts;
   function_call_spans : (operand * loc) list;
 }
 (** Complete CABOL program
@@ -804,6 +849,15 @@ type program = {
     R4-P0 backend seam ([Backend_config.script_params]) can apply sidecar
     values. A parameter name is a compile-time constant: procedures may
     read it as raw Plutus Data (USAGE DATA semantics) but never write it.
+
+    [write_spans] carries the written-operand locations recorded by the
+    parser for CBL-57 (see [write_spans]); [[]] only if the producer
+    did not record any (never for parser output).
+
+    [write_span_stmts] carries the same entries keyed by the statement
+    node the parser built (see [write_span_stmts]): the primary lookup
+    key, by physical identity, with [write_spans] as the location
+    fallback.
 
     [function_call_spans] carries the source span of every FUNCTION-call
     operand the parser reduced (CBL-58, round-2 finding 5): one

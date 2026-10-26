@@ -236,14 +236,48 @@ let analyze_document ~filename content =
                           (Cabol_cps.Cps_validator.string_of_issue err))
                       check.errors
               with
-              | Cabol_cps.Transform_error.Error err ->
-                  diags :=
-                    !diags
-                    @ [ document_diagnostic
-                          ~severity:DiagnosticSeverity.Error
-                          ~source:"cabol-cps"
-                          ("CPS transformation error: "
-                          ^ Cabol_cps.Transform_error.to_string err) ]
+              | Cabol_cps.Transform_error.Error err -> (
+                  match err with
+                  | Cabol_cps.Transform_error.LinkageWrite (loc, message) ->
+                      (* CBL-57: the transform carries the written
+                         operand's location — surface it as a ranged
+                         diagnostic with the registered code, the same
+                         shape the validator used to produce. *)
+                      diags :=
+                        !diags
+                        @ [
+                              Diagnostic.create ()
+                                ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                ~severity:DiagnosticSeverity.Error
+                                ~source:"cabol"
+                                ~code:(`String "CBL-57")
+                                ~message;
+                            ]
+                  | Cabol_cps.Transform_error.DuplicateWsLinkage pairs ->
+                      (* CBL-61: the transform carries one (later
+                         declaration location, message) pair per
+                         clashing name — surface one ranged diagnostic
+                         per name with the registered code. *)
+                      diags :=
+                        !diags
+                        @ List.map
+                              (fun (loc, message) ->
+                                Diagnostic.create ()
+                                  ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                  ~severity:DiagnosticSeverity.Error
+                                  ~source:"cabol"
+                                  ~code:(`String "CBL-61")
+                                  ~message)
+                              pairs
+                  | _ ->
+                      diags :=
+                        !diags
+                        @ [ document_diagnostic
+                              ~severity:DiagnosticSeverity.Error
+                              ~source:"cabol-cps"
+                              ("CPS transformation error: "
+                              ^ Cabol_cps.Transform_error.to_string err) ]
+                  )
               | e ->
                   diags := !diags @ [ internal "CPS" e ]);
           (Some prog, !diags)

@@ -9,6 +9,9 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-X PIC 9(10).
+       01 WS-Y PIC 9(10).
        LINKAGE SECTION.
        01 SCRIPT-CONTEXT.
        05 FILLER PIC X(1).
@@ -21,13 +24,17 @@
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-      *    THIS SHOULD CREATE MULTIPLE VARIABLES NAMED 'X'.
-           COMPUTE X = X + 1.
+      *    THIS SHOULD CREATE MULTIPLE VARIABLES NAMED 'X'. LINKAGE
+      *    items are read-only (CBL-57), so copy them into
+      *    WORKING-STORAGE first and compute on the copies.
+           MOVE X TO WS-X.
+           MOVE Y TO WS-Y.
+           COMPUTE WS-X = WS-X + 1.
       *
-           IF X > 10
-               COMPUTE X = X + Y
-               IF X > 20
-                   COMPUTE X = X * 2
+           IF WS-X > 10
+               COMPUTE WS-X = WS-X + WS-Y
+               IF WS-X > 20
+                   COMPUTE WS-X = WS-X * 2
                    REJECT
                END-IF
            END-IF.

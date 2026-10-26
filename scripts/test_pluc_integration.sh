@@ -2096,13 +2096,14 @@ run_test "invalid: 0 of 3 — empty signatory list"                        "$GOL
 run_test "invalid: 0 of 3 — unrelated signer"                            "$GOLDEN_DIR/multisig.uplc" \
   "$(build_ms_ctx "List [B #${MS_PKH_X}]")" false
 
-# --- Test 65: simple_loop (#157 + #160 — ADD on LINKAGE accumulator) ---
-# Sums 1..LIMIT into LINKAGE field SUM, then checks SUM = N*(N+1)/2.
-# Requires #160 (PERFORM accumulator init unwraps LINKAGE Data to
-# Integer so ADD I TO SUM produces an Integer) + #157 (post-loop
-# IF check sees the final SUM via lambda-parameter shadowing).
+# --- Test 65: simple_loop (#157 + #160 — ADD loop accumulator) ---
+# Sums 1..LIMIT into WS-SUM (copied from LINKAGE field SUM at entry,
+# since CBL-57 forbids LINKAGE writes), then checks WS-SUM = N*(N+1)/2.
+# Requires #160 (PERFORM accumulator init unwraps Data to
+# Integer so ADD I TO WS-SUM produces an Integer) + #157 (post-loop
+# IF check sees the final WS-SUM via lambda-parameter shadowing).
 echo ""
-echo "65. simple_loop (LINKAGE accumulator ADD/COMPUTE after #160)"
+echo "65. simple_loop (WS-copy accumulator ADD/COMPUTE after CBL-57)"
 build_sl_ctx () {
   local datum="$1"
   local txi=$(build_txinfo)

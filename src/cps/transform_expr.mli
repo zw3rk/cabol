@@ -39,6 +39,70 @@ val is_redefines_field : Transform_context.context -> string -> bool
 val redefines_splice_write :
   Transform_context.context ->
   string -> Cps_ast.term -> Cps_ast.term option
+
+(** CBL-57 (user decision 2026-10-24): ONE RESOLUTION for write
+    targets, shared by every write-lowering site.
+
+    [classify_write_target] decides what storage a write lands on with
+    exactly the resolution the lowering uses: [Local] for flow-local
+    override bindings (genuine iteration binders, loop accumulators,
+    the linkage-leaf read cache), REDEFINES chains followed first
+    exactly like [transform_identifier], [WorkingStorage] for the
+    preamble-bound WORKING-STORAGE entries ([ctx.vars] stays empty
+    through the lowering), [Linkage base] when the write would fall
+    back to the LINKAGE item (the silently-lost binding),
+    [Undeclared] otherwise. Two rules share it (see [check_write_target]
+    vs [check_plain_write_target] below). Because every write site
+    calls these with the live lowering context, the refusal and the
+    lowering cannot disagree. *)
+type write_storage =
+  | Local
+  | WorkingStorage
+  | Linkage of string
+  | Undeclared
+
+val classify_write_target :
+  Transform_context.context -> string -> write_storage
+
+(** WS-first, for writes the lowering binds through the WS-only
+    [lookup_var]: refuse when the name classifies as LINKAGE storage,
+    at the [target]-th written-operand location of the innermost
+    statement. A LINKAGE-denoting name in [local_overrides] that is
+    not a WS item and not a genuine iteration binder (a loop
+    accumulator, the read cache) is refused too. No-op when CBL-57 is
+    inactive (non-Cardano target). *)
+val check_write_target :
+  Transform_context.context -> target:int -> string -> unit
+
+(** For every other value-write position: refuse when the
+    REDEFINES-followed name denotes a LINKAGE item, unless it is a
+    genuine iteration binder (SEARCH index / MAP key+value). WS
+    membership does not save a plain write (plain reads resolve a
+    WS/LINKAGE collision LINKAGE-first). No-op when CBL-57 is
+    inactive. *)
+val check_plain_write_target :
+  Transform_context.context -> target:int -> string -> unit
+
+(** The SET lowering writes the 88 condition's parent flag; refuse with
+    the SET message form when that parent classifies as LINKAGE
+    storage. No-op when CBL-57 is inactive. *)
+val check_set_parent_write :
+  Transform_context.context ->
+  target:int -> string -> string -> unit
+
+(** Raise the located CBL-57 error for a write the site already
+    resolved to LINKAGE storage (MOVE CORRESPONDING into a matching
+    LINKAGE group). No-op when CBL-57 is inactive. *)
+val refuse_linkage_write_at :
+  Transform_context.context ->
+  target:int -> written:string -> linkage:string -> unit
+
+(** CBL-61 (user decision 2026-10-25): refuse a data name declared in
+    both WORKING-STORAGE and LINKAGE, reported at the later
+    declaration and naming both. Runs on declarations, before
+    lowering, so it fires before any CBL-57 refusal of that name.
+    No-op when CBL-57 is inactive (non-Cardano target). *)
+val check_ws_linkage_clashes : Transform_context.context -> unit
 val find_pic :
   Transform_context.context ->
   string -> Cabol_common.Ast.picture_string option

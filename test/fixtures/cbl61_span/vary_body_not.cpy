@@ -1,0 +1,5 @@
+    PERFORM VARYING TARGET FROM 1 BY 1 UNTIL WS-I > 1
+        IF NOT (WS-I > 2)
+            CONTINUE
+        END-IF
+    END-PERFORM.
