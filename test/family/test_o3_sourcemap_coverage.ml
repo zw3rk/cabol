@@ -130,8 +130,16 @@ let suite =
          binders). 2 new pairs (pv11_pair_a/b at 50:15). Method: O3
          maps with the pass on vs CABOL_DEBUG_UPLC_DISABLE=beta2
          (off = 115 = the old floor), decoded to (source span, name)
-         pairs with the repository's own V3 decoder. *)
-      ~map_args:source_map ~min_names:115;
+         pairs with the repository's own V3 decoder.
+         O3 beta2 span keeper, 2026-10-26: keeper renames the two
+         pv11_list_h binders to TX_INFO/SPENDING_INFO, restoring the
+         exact (11:13, TX_INFO) and (34:13, SPENDING_INFO) pairs plus
+         the (46:7, TX_INFO)/(46:7, SPENDING_INFO) use pairs under
+         their own names; floor re-pinned 115 -> 52 with zero dead
+         spans (149 vanished pairs, every vanished span still maps
+         under another name, mostly pv11 uses). Method: same on/off
+         decode; disabled mode reproduces the old floor exactly. *)
+      ~map_args:source_map ~min_names:52;
     "adabasic" >:: test_fixture ~lang:"adabasic"
       ~exe:"_build/default/src/adabasic/adabasic_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.abas"
@@ -154,8 +162,14 @@ let suite =
          single-use bindings). Method: O3 maps with the pass on vs
          CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 104 = the old floor),
          decoded to (source span, name) pairs; every vanished span
-         still maps under another name (zero dead spans). *)
-      ~map_args:source_map ~min_names:48;
+         still maps under another name (zero dead spans).
+         O3 beta2 span keeper, 2026-10-26: 46 claims on elaborator
+         temporaries with explicit declaration entries restore their
+         (span, name) pairs; floor re-pinned 48 -> 94 with zero dead
+         spans (20 vanished pairs, every vanished span still maps
+         under another name). Method: same on/off decode; disabled
+         mode reproduces the old floor exactly. *)
+      ~map_args:source_map ~min_names:94;
     "karda" >:: test_fixture ~lang:"karda"
       ~exe:"_build/default/src/karda/karda_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.karda"
@@ -177,7 +191,10 @@ let suite =
          bindings). Method: O3 maps with the pass on vs
          CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 96 = the old floor),
          decoded to (source span, name) pairs; every vanished span
-         still maps under another name (zero dead spans). *)
+         still maps under another name (zero dead spans).
+         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture
+         (no explicit-declared var-arg redex inlined); count unchanged
+         at 41 with zero dead spans; disabled mode still 96. *)
       ~map_args:karda_map ~min_names:41;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"
@@ -195,7 +212,10 @@ let suite =
          inlined single-use bindings). Method: O3 maps with the pass
          on vs CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 101 = the old
          floor), decoded to (source span, name) pairs; every vanished
-         span still maps under another name (zero dead spans). *)
+         span still maps under another name (zero dead spans).
+         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture;
+         count unchanged at 42 with zero dead spans; disabled mode
+         still 101. *)
       ~map_args:source_map ~min_names:42;
     "cardalog" >:: test_fixture ~lang:"cardalog"
       ~exe:"_build/default/src/cardalog/cardalog_main.exe"
@@ -215,7 +235,10 @@ let suite =
          bindings). Method: O3 maps with the pass on vs
          CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 113 = the old floor),
          decoded to (source span, name) pairs; every vanished span
-         still maps under another name (zero dead spans). *)
+         still maps under another name (zero dead spans).
+         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture;
+         count unchanged at 56 with zero dead spans; disabled mode
+         still 113. *)
       ~map_args:source_map ~min_names:56;
   ]
 
