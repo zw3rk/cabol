@@ -276,7 +276,11 @@ let test_native_artifact_and_sizes _ =
          with variable arguments inline, so artifacts shrink again:
          pretty 36,077 -> 27,571 (back within the 30,000 ceiling),
          compact 27,011 -> 22,297, flat 638 -> 597 (within the 600
-         ceiling), cbor 644 -> 603 (within the 620 ceiling). *)
+         ceiling), cbor 644 -> 603 (within the 620 ceiling).
+         O3 beta2 span keeper, 2026-10-26: surviving binders carry
+         declared (a4g_ elaborator) names instead of pv11_pair_*,
+         so the compact text grows 22,297 -> 24,385 while flat
+         stays 597 (names cost 0 bytes in flat UPLC). *)
       (match report.ceiling_checks.pretty_text with
        | E.Within_ceiling -> ()
        | other ->
@@ -289,7 +293,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 22297; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 24385; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
