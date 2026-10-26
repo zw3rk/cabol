@@ -93,8 +93,9 @@ val check_set_parent_write :
 (** The [target]-th written-operand location of the innermost
     statement (recorded by the parser, looked up by statement-node
     identity with the statement-location fallback): the exact span
-    CBL-57 reports, reused by CBL-62 destination refusals so both
-    rules point at the written operand. *)
+    CBL-57 reports, reused by the CBL-62 destination refusals and the
+    CBL-63/64/65 static checks so every rule points at the written
+    operand with no new span machinery. *)
 val write_operand_loc :
   Transform_context.context ->
   target:int -> Cabol_common.Ast.loc
@@ -112,6 +113,7 @@ val refuse_linkage_write_at :
     lowering, so it fires before any CBL-57 refusal of that name.
     No-op when CBL-57 is inactive (non-Cardano target). *)
 val check_ws_linkage_clashes : Transform_context.context -> unit
+
 val find_pic :
   Transform_context.context ->
   string -> Cabol_common.Ast.picture_string option

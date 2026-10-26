@@ -254,54 +254,115 @@ let rec optimize_field_accesses term =
   | THalt t -> THalt (optimize_field_accesses t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
-(** Array access optimization - optimize constant array indices *)
-let rec optimize_array_accesses term =
+(** Every name occurring anywhere in [term] — term variables (bound and
+    free), continuation names (bound uses: [TLetCont] binders and
+    parameters; free uses: [TContApp]/[TPrimApp] targets), and
+    lambda-builtin parameters (which appear as [TVar] nodes, so the
+    generic [TVar] case collects them). Over-approximation is safe: a
+    needlessly skipped spelling only costs a higher counter suffix. *)
+let rec all_names_cps term =
   match term with
-  | TLocated (loc, term) -> TLocated (loc, optimize_array_accesses term)
-  | TPrimApp (PListNth, [ arr; index ], k) -> (
-      match view index with
-      | (* DEF-B-05: idx 0 sent [generate_access (idx-1)] into unbounded
-           recursion; expand only non-negative *1-based* results. *)
-      TValue (VInt idx) when idx >= 1 ->
-          (* Constant array index - generate direct tail/head sequence *)
-          stats.array_accesses_optimized <- stats.array_accesses_optimized + 1;
-          let rec generate_access n lst =
-            if n = 0 then TPrimApp (PHeadList, [ lst ], k)
-            else
-              (* L8: the generated names were non-fresh, so two array
-                 accesses lowered in the same term collided on
-                 tail_<n>_k. Freshen per expansion. *)
-              let k_tail = Transform_utils.fresh_cont (Printf.sprintf "tail_%d_k" n) in
-              let tail_var = Transform_utils.fresh_var (Printf.sprintf "tail_%d" n) in
-              TLetCont
-                ( k_tail,
-                  [ tail_var ],
-                  generate_access (n - 1) (TVar tail_var),
-                  TPrimApp (PTailList, [ lst ], k_tail) )
-          in
-          (* Adjust for 1-based COBOL indexing. *)
-          generate_access (idx - 1) arr
-      | _ ->
-          TPrimApp
-            ( PListNth,
-              List.map optimize_array_accesses [ arr; index ],
-              k ))
-  | TLet (x, t1, t2) ->
-      TLet (x, optimize_array_accesses t1, optimize_array_accesses t2)
+  | TLocated (_, term) -> all_names_cps term
+  | TValue _ | TError _ -> SSet.empty
+  | TVar x -> SSet.singleton x
+  | TLet (y, t1, t2) ->
+      SSet.add y (SSet.union (all_names_cps t1) (all_names_cps t2))
   | TLetCont (k, params, cont_body, body) ->
-      TLetCont (k, params, optimize_array_accesses cont_body, optimize_array_accesses body)
-  | TApp (f, args) -> 
-      TApp (optimize_array_accesses f, List.map optimize_array_accesses args)
-  | TContApp (k, args) -> 
-      TContApp (k, List.map optimize_array_accesses args)
-  | TPrimApp (op, args, k) -> 
-      TPrimApp (op, List.map optimize_array_accesses args, k)
-  | TIf (cond, t, e) ->
-      TIf (optimize_array_accesses cond, optimize_array_accesses t, optimize_array_accesses e)
-  | TSelect (record, field) ->
-      TSelect (optimize_array_accesses record, field)
-  | THalt t -> THalt (optimize_array_accesses t)
-  | (TValue _ | TVar _ | TError _) as t -> t
+      List.fold_right SSet.add (k :: params)
+        (SSet.union (all_names_cps cont_body) (all_names_cps body))
+  | TApp (f, args) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (all_names_cps a))
+        (all_names_cps f) args
+  | TContApp (k, args) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (all_names_cps a))
+        (SSet.singleton k) args
+  | TPrimApp (_, args, k) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (all_names_cps a))
+        (SSet.singleton k) args
+  | TIf (c, t, e) ->
+      SSet.union (all_names_cps c)
+        (SSet.union (all_names_cps t) (all_names_cps e))
+  | TSelect (record, _) -> all_names_cps record
+  | THalt t -> all_names_cps t
+
+(** A [fresh_var]/[fresh_cont] supply that can never rebind a name
+    already in the rewritten term (R3-array): [make_avoid_namer term]
+    snapshots every name in [term], and each draw skips candidates
+    already taken, recording the minted name for later draws. Without
+    a collision the first draw keeps the historical spelling, so real
+    compiler outputs stay byte-identical. *)
+let make_avoid_namer term =
+  let taken = ref (all_names_cps term) in
+  let draw mint prefix =
+    let rec go () =
+      let name = mint prefix in
+      if SSet.mem name !taken then go ()
+      else (taken := SSet.add name !taken; name)
+    in
+    go ()
+  in
+  (draw Transform_utils.fresh_var, draw Transform_utils.fresh_cont)
+
+(** Array access optimization - optimize constant array indices *)
+let optimize_array_accesses term =
+  (* R3-array: draw every generated binder from one avoid-set over the
+     input term, so a new [TLetCont] can neither capture a continuation
+     the moved array expression jumps to nor shadow a term variable it
+     reads. Historical spellings are kept when nothing collides. *)
+  let fresh_var, fresh_cont = make_avoid_namer term in
+  let rec loop term =
+    match term with
+    | TLocated (loc, inner) -> TLocated (loc, loop inner)
+    | TPrimApp (PListNth, [ arr; index ], k) -> (
+        match view index with
+        | (* DEF-B-05: idx 0 sent [generate_access (idx-1)] into unbounded
+             recursion; expand only non-negative *1-based* results. *)
+        TValue (VInt idx) when idx >= 1 ->
+            (* Constant array index - generate direct tail/head sequence *)
+            stats.array_accesses_optimized <- stats.array_accesses_optimized + 1;
+            let rec generate_access n lst =
+              if n = 0 then TPrimApp (PHeadList, [ lst ], k)
+              else
+                (* L8: the generated names were non-fresh, so two array
+                   accesses lowered in the same term collided on
+                   tail_<n>_k. Freshen per expansion — through the
+                   avoid-set, so they also avoid the term's own names. *)
+                let k_tail = fresh_cont (Printf.sprintf "tail_%d_k" n) in
+                let tail_var = fresh_var (Printf.sprintf "tail_%d" n) in
+                TLetCont
+                  ( k_tail,
+                    [ tail_var ],
+                    generate_access (n - 1) (TVar tail_var),
+                    TPrimApp (PTailList, [ lst ], k_tail) )
+            in
+            (* Adjust for 1-based COBOL indexing. *)
+            generate_access (idx - 1) arr
+        | _ ->
+            TPrimApp
+              ( PListNth,
+                List.map loop [ arr; index ],
+                k ))
+    | TLet (x, t1, t2) ->
+        TLet (x, loop t1, loop t2)
+    | TLetCont (k, params, cont_body, body) ->
+        TLetCont (k, params, loop cont_body, loop body)
+    | TApp (f, args) ->
+        TApp (loop f, List.map loop args)
+    | TContApp (k, args) ->
+        TContApp (k, List.map loop args)
+    | TPrimApp (op, args, k) ->
+        TPrimApp (op, List.map loop args, k)
+    | TIf (cond, t, e) ->
+        TIf (loop cond, loop t, loop e)
+    | TSelect (record, field) ->
+        TSelect (loop record, field)
+    | THalt t -> THalt (loop t)
+    | (TValue _ | TVar _ | TError _) as t -> t
+  in
+  loop term
 
 (* Constant folding — evaluate operations on constants. *)
 
@@ -951,34 +1012,63 @@ let args_conts_safe_in_body params args cont_body =
     (fun param arg -> not (arg_cont_captured_in_body param arg cont_body))
     params args
 
-(** Capture-safe iff inlining the continuation [k]'s body (binding
-    [params]) at its call site cannot capture a free variable of any
-    call-site argument under a binder in [cont_body]. *)
-let cont_inline_is_safe k params cont_body body =
-  match find_contapp_args k body with
-  | Some args when List.length args = List.length params ->
-      args_avoid_params params args
-      && List.for_all2
-           (fun param arg -> substitution_is_safe param arg cont_body)
-           params args
-      && args_conts_safe_in_body params args cont_body
-      && body_vars_safe_at_use_site k params cont_body body
-      && cont_names_safe_at_use_site k cont_body body
-  | Some _ -> false  (* arity mismatch — leave the binding intact *)
-  | None -> true
-
 (** Conservative "cannot be safely dropped" analysis: true when evaluating
-    [term] can abort the script ([TError], [THalt], a [TSelect] Data
-    destructuring), diverge (a variable-headed application — the calling
-    shape of every fix-combinator loop), never bind the let variable at
-    all ([TContApp]/[TPrimApp] jump to a continuation, so a [TLet] body
-    after one is unreachable and dropping or duplicating the jump is
-    unsound), or produce a value whose evaluation can do any of these.
+    [term] can abort the script, diverge, or jump somewhere the let body
+    never runs, or produce a value whose evaluation can do any of these.
     [cps_contains_error] only sees literal [TError] nodes, so rule 2D
     happily deleted mid-sequence statements whose [TIf] wrapped a [THalt]
     branch or a mutating loop (DEF-B-02). Like [uplc/optimize.ml]'s
     [is_total], a false positive only declines a rewrite — it never
-    changes program semantics. *)
+    changes program semantics. Rule 2B reuses it below (seed 860). Arm
+    by arm ([Cps_ast.mli] term type, [cps_ast.mli:135-153]):
+    - [TLocated]: transparent wrapper; recurse (locations never change
+      evaluation, so the answer is exactly the inner term's).
+    - [TError]: abort is failure — true. [THalt]: evaluating it
+      evaluates its value, which can fail — true (a sound
+      over-approximation; it only ever declines a rewrite).
+    - [TContApp]/[TPrimApp]: a jump — the [TLet] body after one is
+      unreachable, so dropping or duplicating it is unsound — true.
+      (A primop also fails out-of-domain: division by zero, malformed
+      Data, non-unit [PChooseUnit] scrutinee, and more.)
+    - [TSelect]: lowers to UnConstrData / list projections under the
+      CABOL field strategy — out-of-domain failure on malformed
+      Data — true.
+    - [TApp]: UPLC [Apply] is strict — it evaluates the head and every
+      argument before the call — so every head except a syntactic
+      lambda value counts as may-fail (round-1 review finding 1): a
+      variable (potentially fix-bound recursion, the calling shape of
+      every fix-combinator loop — divergence), a [TIf]/[TLet]/[TApp]
+      (its evaluation can fail or diverge before the call), a
+      [TContApp]/[TPrimApp] (a jump, never a callable value), a
+      projection (out-of-domain decoding before the call), a non-lambda
+      builtin value, and a malformed lambda application all abort,
+      diverge, or jump on some input. Two total shapes:
+      lambda-value formation ([lambda_parts] matches: codegen
+      [codegen_textual.ml:304-323] emits a UPLC [Lambda] without
+      evaluating the body) is total — false; and a beta-redex whose
+      head is a syntactic lambda value through locations, applied to
+      exactly its parameter count (one), is total iff the body and
+      every argument are ([UPLC beta-reduction substitutes total
+      values into a total body, which stays total]).
+    - [TLet]/[TLetCont]: call-by-value evaluates [t1] then [t2]; either
+      side failing fails the whole — the disjunction is sound. For
+      [TLetCont] the disjunction is conservative, not evidence that
+      both bodies execute eagerly (round-2 review qualification): the
+      definition forms a lambda — a value whose body runs only when
+      the continuation is jumped to — so a failing definition need not
+      fail the whole term. Over-approximating it as may-fail only ever
+      declines a rewrite, never changes semantics.
+    - [TIf]: the condition is evaluated, then exactly one branch; any
+      of the three failing fails the whole — the disjunction is sound.
+      Kept exception (not a defect): a condition that is total but not
+      a Bool at runtime still fails ([eval_reference.ml:535-539]
+      ["ifThenElse: non-bool condition"], pluc [Type mismatch]); the
+      compiler front-ends produce Bool conditions, so this stays under
+      the documented well-typed assumption — see
+      DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION, which now records the
+      CPS side with the seed-860 M3 output as the example.
+    - [TValue]/[TVar]: values and (well-scoped) variable references
+      never fail — false. *)
 let rec cps_may_fail term =
   match term with
   | TLocated (_, term) -> cps_may_fail term
@@ -987,15 +1077,77 @@ let rec cps_may_fail term =
   (* [TSelect] lowers to UnConstrData / list projections under the CABOL
      field strategy — out-of-domain failure on malformed Data. *)
   | TSelect _ -> true
-  | TApp (f, args) ->
-      (match view f with
-       | TVar _ -> true  (* named call: potentially fix-bound recursion *)
-       | _ -> cps_may_fail f || List.exists cps_may_fail args)
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some _ -> false  (* lambda-value formation: the body is not evaluated *)
+      | None -> (
+          match view f with
+          | TApp (g, gargs) -> (
+              match lambda_parts g gargs with
+              | Some (_, _, body) when List.length args = 1 ->
+                  (* Beta-redex of a syntactic lambda value: total iff the
+                     body and the argument are. *)
+                  cps_may_fail body || List.exists cps_may_fail args
+              | _ -> true)
+          | _ -> true))
   | TLet (_, t1, t2) | TLetCont (_, _, t1, t2) ->
       cps_may_fail t1 || cps_may_fail t2
   | TIf (c, t, e) ->
       cps_may_fail c || cps_may_fail t || cps_may_fail e
   | TValue _ | TVar _ -> false
+
+(** Totality guard for rule 2B call-site arguments: every argument that
+    can fail or jump ([cps_may_fail]) must still be evaluated first
+    on-shrink. The CPS the compiler implements is call-by-value:
+    codegen emits [Apply (cont, arg)] for [TContApp], and both the
+    reference evaluator and pluc evaluate every argument before the
+    jump. Substituting [params := args] into [cont_body] must therefore
+    not drop a failing argument (an unused parameter, seed 860: a
+    rejecting script became accepting) nor move one into a branch the
+    inputs skip (the conditional-move variant). A false positive only
+    declines a rewrite — it never changes program semantics. The narrow
+    exception keeps one obviously sound shape: a failing argument whose
+    parameter occurs exactly once, as the halted value itself
+    ([cont_body] is [THalt (TVar param)] through locations). Sound
+    under the established non-tail halt semantics (round-1 review
+    finding 2): [THalt v] means [v] everywhere — codegen lowers it to
+    just [v] ([codegen_textual.ml:492-494]) and the halted value is
+    evaluated strictly first — so replacing [jump k(arg)] with
+    [THalt (arg)] evaluates [arg] exactly once, first, on both sides:
+    nothing else in [cont_body] can fail or jump before or after it
+    (the body is exactly the halt of the parameter), and a jump inside
+    [arg] itself transfers identically on both sides. The failure is
+    therefore preserved on both sides, including when the use site sits
+    in a [TLet] RHS whose rest still runs afterwards on both sides. *)
+let args_total_or_strict_halt_use params args cont_body =
+  List.for_all2
+    (fun param arg ->
+      (not (cps_may_fail arg))
+      || (count_occurrences param cont_body = 1
+         && (match view cont_body with
+            | THalt halted -> (
+                match view halted with TVar q -> q = param | _ -> false)
+            | _ -> false)))
+    params args
+
+(** Capture-safe and totality-safe iff inlining the continuation [k]'s
+    body (binding [params]) at its call site preserves semantics: no
+    call-site argument's free variable or continuation name is captured
+    under a binder in [cont_body], and no failing argument is dropped
+    or moved across a branch (see [args_total_or_strict_halt_use]). *)
+let cont_inline_is_safe k params cont_body body =
+  match find_contapp_args k body with
+  | Some args when List.length args = List.length params ->
+      args_avoid_params params args
+      && List.for_all2
+           (fun param arg -> substitution_is_safe param arg cont_body)
+           params args
+      && args_conts_safe_in_body params args cont_body
+      && args_total_or_strict_halt_use params args cont_body
+      && body_vars_safe_at_use_site k params cont_body body
+      && cont_names_safe_at_use_site k cont_body body
+  | Some _ -> false  (* arity mismatch — leave the binding intact *)
+  | None -> true
 
 (** O3 CPS shrinking reductions.
     These target administrative overhead from the CPS transform itself.
@@ -1018,21 +1170,40 @@ let rec shrink_term term =
       inherit_locations cont_body body'
   (* 2B: Immediate continuation inlining.
      TLetCont(k, params, cont_body, body) where k is used exactly once in
-     a TContApp position and NEVER in TPrimApp position. *)
+     a TContApp position and NEVER in TPrimApp position.
+     Soundness (seed 860): the compiler's CPS is call-by-value — every
+     TContApp argument is evaluated before the jump — so the inline must
+     not drop a failing argument (unused parameter) or move one into a
+     branch the inputs skip. [cont_inline_is_safe] therefore declines
+     the inline when any call-site argument can fail or jump
+     ([cps_may_fail], shared with rule 2D), except the single sound
+     shape of a failing argument used exactly once as the halted value
+     itself (see [args_total_or_strict_halt_use]). *)
   | TLetCont (k, params, cont_body, body) ->
       let contapp_uses = count_contapp_uses k body in
       let primapp_uses = count_primapp_uses k body in
       if contapp_uses = 1 && primapp_uses = 0
          && cont_inline_is_safe k params cont_body body then
         (* Inline: replace TContApp(k, args) with cont_body[params:=args].
-           Guarded by cont_inline_is_safe so inlining cannot capture a
-           call-site argument's free variable under a cont_body binder. *)
+           Guarded by cont_inline_is_safe so inlining can neither capture
+           a call-site argument's free variable under a cont_body binder
+           nor drop or relocate a failing argument. *)
         let inlined = inline_cont k params cont_body body in
         shrink_term inlined
       else
         TLetCont (k, params, shrink_term cont_body, shrink_term body)
-  (* 2C: Dead code after error/halt.
-     TLet(x, TError msg, rest) — rest is unreachable, truncate. *)
+  (* 2C: Dead code after error.
+     TLet(x, TError msg, rest) — rest is unreachable, truncate. Sound:
+     codegen [codegen_textual.ml:278-285] lowers the [TLet] to
+     [Apply (Lambda (x, rest), Error)], and strict UPLC [Apply]
+     evaluates the argument first, so the script fails before [rest]
+     ever runs. A non-tail [THalt] RHS is NOT truncated (round-1
+     review finding 2): codegen lowers [THalt v] to just [v]
+     [codegen_textual.ml:492-494], so [TLet (x, THalt v, rest)] means
+     [let x = v in rest] — [rest] still runs — and deleting it turns a
+     rejection into an acceptance. Such bindings fall through to the
+     general arm below, which keeps them: [cps_may_fail (THalt _)] is
+     true, so a halt RHS is never dropped or inlined as dead. *)
   (* 2D: Single-use let inlining.
      TLet(x, rhs, body) where x occurs exactly once and rhs cannot
      abort, diverge, or move a failure across a branch. DEF-B-02: the
@@ -1043,8 +1214,6 @@ let rec shrink_term term =
   | TLet (x, t1, t2) ->
       (match view t1 with
       | TError msg -> inherit_locations t1 (TError msg)
-      | THalt value ->
-          inherit_locations t1 (THalt (shrink_term value))
       | _ ->
           let t1' = shrink_term t1 in
           let t2' = shrink_term t2 in
@@ -1053,9 +1222,17 @@ let rec shrink_term term =
           if uses = 0 && droppable then
             t2'  (* Dead binding, provably total — safe to drop *)
           else if uses = 1 && droppable
-                  && substitution_is_safe x t1' t2' then (
-            (* Single-use inline, but only when capture-free (substitute does
-               not alpha-rename — see substitution_is_safe). *)
+                  && substitution_is_safe x t1' t2'
+                  && not (arg_cont_captured_in_body x t1' t2') then (
+            (* Single-use inline, but only when capture-free in both
+               namespaces (substitute does not alpha-rename — see
+               substitution_is_safe). Totality does not imply
+               continuation-closed: a lambda formation is total but its
+               body can name a continuation, so moving [t1'] below a
+               [TLetCont] that rebinds one of its free continuation names
+               would retarget the jump (R2 capture probe). The
+               argumentward guard is [arg_cont_captured_in_body], shared
+               with rule 2B's [args_conts_safe_in_body]. *)
             stats.substitutions <- stats.substitutions + 1;
             shrink_term (substitute x t1' t2')
           ) else

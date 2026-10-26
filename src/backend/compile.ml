@@ -31,7 +31,8 @@ type compile_outcome = {
 let reset_per_call_state () =
   Transform_utils.reset_var_counter ();
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
-  Cabol_uplc.Uplc_ast.reset_names ()
+  Cabol_uplc.Uplc_ast.reset_names ();
+  Cabol_uplc.Optimize.clear_span_keeper_decls ()
 
 (* ------------------------------------------------------------------ *)
 (* BE-E010 — TSelect rejection under [No_fields] (ADR-039)             *)
@@ -206,6 +207,25 @@ let qualified_map_term input term =
   in
   walk term
 
+(** The O3 name->loc table: explicit declaration facts win per name;
+    qualified optimized CPS bindings fill missing names. The map printer
+    below consumes the whole table; the beta2 span keeper takes only the
+    explicit keys (see step 8). *)
+let loc_map_for ~(input : Backend_input.t)
+    ~(optimized_cps : Cps_ast.program) : (string * Cabol_common.Ast.loc) list
+    =
+  let loc_map =
+    match input.source_map_locs with
+    | Some locs -> locs.loc_map
+    | None -> []
+  in
+  let derived =
+    Add_locations_enhanced.cps_binding_locations optimized_cps.body
+    |> List.filter (fun (name, (loc : Cabol_common.Ast.loc)) ->
+        not (List.mem_assoc name loc_map) && origin_matches_source input loc)
+  in
+  loc_map @ derived
+
 (** Print UPLC text and optional source-map v3 JSON. Explicit declaration
     facts win per name; qualified optimized CPS bindings fill missing names.
     Occurrence queues remain explicit: node provenance carries derived uses. *)
@@ -217,22 +237,16 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
     Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
   in
   if config.emit_source_map then
-    let loc_map, use_locs, synthetic_names, output_file =
+    let use_locs, synthetic_names, output_file =
       match input.source_map_locs with
       | Some locs ->
           let tbl = Hashtbl.create (List.length locs.use_site_names) in
           List.iter (fun k -> Hashtbl.replace tbl k ()) locs.use_site_names;
-          (locs.loc_map, locs.use_locs, tbl, locs.output_file)
+          (locs.use_locs, tbl, locs.output_file)
       | None ->
-          ( [], [], Hashtbl.create 1, primary_source_path input ^ ".uplc")
+          ([], Hashtbl.create 1, primary_source_path input ^ ".uplc")
     in
-    let derived =
-      Add_locations_enhanced.cps_binding_locations optimized_cps.body
-      |> List.filter (fun (name, (loc : Cabol_common.Ast.loc)) ->
-          not (List.mem_assoc name loc_map) &&
-          origin_matches_source input loc)
-    in
-    let loc_map = loc_map @ derived in
+    let loc_map = loc_map_for ~input ~optimized_cps in
     let uplc_text, enhanced =
       Cabol_uplc.Span_final_complete.generate_complete ~pretty:config.pretty
         ~use_locs ~loc_map ~synthetic_names (qualified_map_term input uplc_prog.term)
@@ -485,12 +499,30 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
           add pre_diags;
           if pre.errors <> [] then outcome_error !diags_acc
           else
-            (* 8. UPLC optimize. *)
+            (* 8. UPLC optimize. The beta2 span keeper gets the explicit
+               source-declaration keys of the O3 name->loc table (a
+               subset of [loc_map_for]: derived optimized-CPS bindings
+               are excluded). Only explicit declaration spans can die in
+               a beta2 inline — derived spans ride on lowered-node
+               provenance, so their binders need no keeper and the other
+               four languages (whose beta2 redexes bind only derived
+               temps) are untouched. Without map facts the set is empty
+               and the keeper pre-pass is inert, so mapless outputs are
+               trivially identical to the keeper-less run. *)
+            let span_keeper_decls =
+              match input.source_map_locs with
+              | Some locs -> List.map fst locs.loc_map
+              | None -> []
+            in
             let optimized_term =
               Phase_timings.with_phase Phase_timings.Uplc_optimize
                 (fun () ->
-                   Cabol_uplc.Optimize.optimize_at_level optimization
-                     uplc_prog.term)
+                  Cabol_uplc.Optimize.set_span_keeper_decls span_keeper_decls;
+                  Fun.protect
+                    ~finally:Cabol_uplc.Optimize.clear_span_keeper_decls
+                    (fun () ->
+                      Cabol_uplc.Optimize.optimize_at_level optimization
+                        uplc_prog.term))
             in
             let uplc_prog =
               { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }

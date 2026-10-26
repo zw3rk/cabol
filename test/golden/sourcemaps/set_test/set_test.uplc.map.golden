@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "file": "/tmp/set_test.uplc",
+  "file": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-sourcemap-golden.HfDoQh/set_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/set_test/set_test.cabol"],
   "names": ["PROGRAM", "ctx", "?"],

@@ -118,7 +118,28 @@ let suite =
          floor), decoded to (source span, name) pairs; every vanished
          pair's span still maps under other names (zero dead spans in
          all five maps). *)
-      ~map_args:source_map ~min_names:115;
+      (* O3 beta2 post-single-shot round, 2026-10-26: measured 50, floor
+         NOT re-pinned (pending controller decision): 70 vanished
+         pairs (65 v3_* lowering temporaries, the linkage binder
+         SPENDING_REF, TX_INFO x2 and SPENDING_INFO x2); every
+         vanished span still maps under another name (mostly
+         pv11_pair_a/b and pv11_list_h/t uses) except the declaration
+         spans 11:13 TX_INFO and 34:13 SPENDING_INFO (2 dead spans:
+         their single-use redexes [(lam TX_INFO ...) pv11_list_h] and
+         [(lam SPENDING_INFO ...) pv11_list_h] inline, removing the
+         binders). 2 new pairs (pv11_pair_a/b at 50:15). Method: O3
+         maps with the pass on vs CABOL_DEBUG_UPLC_DISABLE=beta2
+         (off = 115 = the old floor), decoded to (source span, name)
+         pairs with the repository's own V3 decoder.
+         O3 beta2 span keeper, 2026-10-26: keeper renames the two
+         pv11_list_h binders to TX_INFO/SPENDING_INFO, restoring the
+         exact (11:13, TX_INFO) and (34:13, SPENDING_INFO) pairs plus
+         the (46:7, TX_INFO)/(46:7, SPENDING_INFO) use pairs under
+         their own names; floor re-pinned 115 -> 52 with zero dead
+         spans (149 vanished pairs, every vanished span still maps
+         under another name, mostly pv11 uses). Method: same on/off
+         decode; disabled mode reproduces the old floor exactly. *)
+      ~map_args:source_map ~min_names:52;
     "adabasic" >:: test_fixture ~lang:"adabasic"
       ~exe:"_build/default/src/adabasic/adabasic_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.abas"
@@ -136,7 +157,19 @@ let suite =
       (* O3 chooseData kind test, 2026-10-25: 106 -> 104 measured, at
          the floor. Vanished: choose_data_case and the f_ifThenElse
          prelude binding (no remaining call site); zero dead spans. *)
-      ~map_args:source_map ~min_names:104;
+      (* O3 beta2 post-single-shot round, 2026-10-26: 104 -> 48.
+         Vanished: 56 ep_pure_* elaborator temporaries (inlined
+         single-use bindings). Method: O3 maps with the pass on vs
+         CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 104 = the old floor),
+         decoded to (source span, name) pairs; every vanished span
+         still maps under another name (zero dead spans).
+         O3 beta2 span keeper, 2026-10-26: 46 claims on elaborator
+         temporaries with explicit declaration entries restore their
+         (span, name) pairs; floor re-pinned 48 -> 94 with zero dead
+         spans (20 vanished pairs, every vanished span still maps
+         under another name). Method: same on/off decode; disabled
+         mode reproduces the old floor exactly. *)
+      ~map_args:source_map ~min_names:94;
     "karda" >:: test_fixture ~lang:"karda"
       ~exe:"_build/default/src/karda/karda_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.karda"
@@ -153,7 +186,16 @@ let suite =
       (* O3 chooseData kind test, 2026-10-25: 101 -> 96. Vanished:
          choose_data_case and the kind constants 2, 3, 4, 5 (R1 folds
          them into Bool constants); all spans survive. *)
-      ~map_args:karda_map ~min_names:96;
+      (* O3 beta2 post-single-shot round, 2026-10-26: 96 -> 41.
+         Vanished: 60 lk_* lowering temporaries (inlined single-use
+         bindings). Method: O3 maps with the pass on vs
+         CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 96 = the old floor),
+         decoded to (source span, name) pairs; every vanished span
+         still maps under another name (zero dead spans).
+         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture
+         (no explicit-declared var-arg redex inlined); count unchanged
+         at 41 with zero dead spans; disabled mode still 96. *)
+      ~map_args:karda_map ~min_names:41;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.pascard"
@@ -165,7 +207,16 @@ let suite =
       (* O3 chooseData kind test, 2026-10-25: 105 -> 101. Vanished:
          choose_data_case and the kind constants 3, 4, 5; the single
          span survives. *)
-      ~map_args:source_map ~min_names:101;
+      (* O3 beta2 post-single-shot round, 2026-10-26: 101 -> 42.
+         Vanished: 59 lowering temporaries (fh_/xtv_/cfl_/cp_/ct_*,
+         inlined single-use bindings). Method: O3 maps with the pass
+         on vs CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 101 = the old
+         floor), decoded to (source span, name) pairs; every vanished
+         span still maps under another name (zero dead spans).
+         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture;
+         count unchanged at 42 with zero dead spans; disabled mode
+         still 101. *)
+      ~map_args:source_map ~min_names:42;
     "cardalog" >:: test_fixture ~lang:"cardalog"
       ~exe:"_build/default/src/cardalog/cardalog_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.clog"
@@ -179,7 +230,16 @@ let suite =
       (* O3 chooseData kind test, 2026-10-25: 118 -> 113. Vanished:
          choose_data_case and the kind constants 2, 3, 4, 5 at seven
          kind-test sites; all spans survive. *)
-      ~map_args:source_map ~min_names:113;
+      (* O3 beta2 post-single-shot round, 2026-10-26: 113 -> 56.
+         Vanished: 58 ll_r_* lowering temporaries (inlined single-use
+         bindings). Method: O3 maps with the pass on vs
+         CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 113 = the old floor),
+         decoded to (source span, name) pairs; every vanished span
+         still maps under another name (zero dead spans).
+         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture;
+         count unchanged at 56 with zero dead spans; disabled mode
+         still 113. *)
+      ~map_args:source_map ~min_names:56;
   ]
 
 let () = run_test_tt_main suite

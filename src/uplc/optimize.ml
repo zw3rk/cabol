@@ -5,7 +5,7 @@ open Uplc_ast
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
     fbprelude, factor, pv11case, pv11drop, pv11pair, pv11list, lazycase,
-    choosedata.
+    choosedata, beta2.
     Unset (or empty)
     disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one
@@ -247,25 +247,10 @@ let subst_name_is_safe target replacement body =
    re-exports the same table so the two analyses cannot drift. *)
 let builtin_may_fail = Builtin_domain.may_fail
 
-(** Conservatively total: no [Error] and no possibly-failing builtin
-    anywhere in the term. A total term yields the same result whether
-    evaluated eagerly or lazily, so it is safe for an optimization to
-    move it across a Delay boundary. Over-approximates (an unapplied
-    failing builtin is itself a harmless value) — safe, since a false
-    "non-total" only declines a rewrite. *)
-let rec is_total = function
-  | TLocated (_, term) -> is_total term
-  | Error -> false
-  | Builtin b -> not (builtin_may_fail b)
-  | Apply (f, x) -> is_total f && is_total x
-  | Lambda (_, body) -> is_total body
-  | Delay t -> is_total t
-  | Force t -> is_total t
-  (* PV11: a case evaluates its scrutinee and exactly one branch; all of
-     them must be total for the case itself to be total. *)
-  | Case (scrutinee, branches) ->
-      is_total scrutinee && List.for_all is_total branches
-  | Var _ | Constant _ -> true
+(** Sound totality (r4): single definition in [Totality], re-exported
+    here so the two users cannot drift. See [Totality] for the rule,
+    the Case table and the 7-argument chooseData exception. *)
+let is_total = Totality.is_total
 
 (** Does [name] occur in a position that is always evaluated when the
     enclosing term is evaluated? UPLC application is call-by-value, so
@@ -5237,6 +5222,243 @@ let factor_repeated_subtrees term =
   let core' = factor_core prelude_names used core in
   if core' == core then term else wrap_factor_prelude prelude core'
 
+(** Beta2 span keeper (round 2, O3-only): zero-byte declaration-span
+    preservation for beta2 inlines.
+
+    The O3 map ties a declaration span to a binder by NAME
+    ([Span_final_complete]: [Var] and [Lambda] look the binder's base
+    name up in the backend's name->loc table). When beta2 inlines a
+    var-arg redex [[(lam y B) (Var x)]] and [y] is a source-declared
+    binder, no node named [y] remains, so [y]'s declaration span maps
+    nowhere (a dead span). Names cost 0 bytes in flat UPLC (de Bruijn),
+    so instead of substituting [y] away the keeper alpha-renames [x]'s
+    binder and all its occurrences in [x]'s scope to [y]: the surviving
+    binder carries [y]'s name and declaration span, and the redex
+    becomes [[(lam y B) (Var y)]], which the normal [beta_reduce] then
+    inlines. The renamed output is the substituted output up to the
+    [x]<->[y] swap inside [x]'s scope, so flat bytes are unchanged;
+    only display names (text and map entries) change.
+
+    The keeper fires only when all of these hold:
+    - [y] is source-declared (in [span_keeper_decls], the explicit
+      source-declaration keys of the backend's O3 name->loc table;
+      derived optimized-CPS bindings are excluded because their spans
+      ride on lowered-node provenance) and [x] is not (renaming must
+      not orphan [x]'s own declaration entry);
+    - [beta_reduce] would inline this redex (same gates, checked with
+      the same functions: at least one use, strictness, capture safety,
+      single use or small total multi-use — for a variable argument the
+      strictness and profitability gates always pass and capture only
+      fails on duplicate binders);
+    - [y] occurs nowhere in [x]'s scope outside this redex (no capture
+      of free occurrences, no shadowing, no conflicting second rename
+      target for [x]).
+    Anything else (generated binders, app/const args, declined redexes)
+    keeps the exact current behavior. App-arg redexes with a source
+    binder are never inlined in the corpus (zero uses, or the strictness
+    gate declines them), so their binders — the last carriers of their
+    declaration spans — always survive; the keeper log records every
+    such redex it sees. *)
+let span_keeper_decls : SSet.t ref = ref SSet.empty
+
+let set_span_keeper_decls names =
+  span_keeper_decls
+    := List.fold_left (fun acc n -> SSet.add n acc) SSet.empty names
+
+let clear_span_keeper_decls () = span_keeper_decls := SSet.empty
+
+(** Mirror of [Span_final_complete.find_loc]: the O3 map looks a binder
+    base name up verbatim, then with underscores retargeted to hyphens
+    (LINKAGE / WS identifiers). A name is declaration-carrying exactly
+    when either form is in the backend's table. *)
+let keeper_unsanitise name =
+  String.map (function '_' -> '-' | c -> c) name
+
+let keeper_is_declared base =
+  SSet.mem base !span_keeper_decls
+  || (String.contains base '_'
+     && SSet.mem (keeper_unsanitise base) !span_keeper_decls)
+
+let keeper_logging () = Sys.getenv_opt "CABOL_BETA2_KEEPER_LOG" <> None
+
+let keeper_log fmt =
+  Printf.ksprintf
+    (fun s ->
+      if keeper_logging () then Printf.eprintf "[beta2-keeper] %s\n%!" s)
+    fmt
+
+(** Every exact-[target] occurrence (binder or variable) in [term] sits
+    inside a [Lambda (target, _)] subtree — i.e. [target] is neither
+    free nor bound elsewhere in [term]. TLocated wrappers are
+    transparent. *)
+let rec keeper_target_confined target = function
+  | TLocated (_, t) -> keeper_target_confined target t
+  | Var n -> n <> target
+  | Lambda (n, b) -> n = target || keeper_target_confined target b
+  | Apply (f, x) ->
+      keeper_target_confined target f && keeper_target_confined target x
+  | Delay t | Force t -> keeper_target_confined target t
+  | Case (scrutinee, branches) ->
+      keeper_target_confined target scrutinee
+      && List.for_all (keeper_target_confined target) branches
+  | Constant _ | Error | Builtin _ -> true
+
+(** Mirror of [beta_reduce]'s redex case: whether the inherited gates
+    inline [[(lam y b) arg]] ([`Inline]) or leave the binding
+    ([`Keep_gated] for zero uses / strictness / capture,
+    [`Keep_unprofitable] for a large multi-use total argument). *)
+let beta_inline_verdict y b arg =
+  let uses = count_name_uses y b in
+  let arg_is_total = is_total arg in
+  let strictness_ok = arg_is_total || occurs_strict_name y b in
+  if uses >= 1 && strictness_ok && subst_name_is_safe y arg b then
+    let w = term_weight arg in
+    if uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses) then
+      `Inline
+    else `Keep_unprofitable
+  else `Keep_gated
+
+(** A var-arg redex the keeper may claim: [Apply (Lambda (y, b), arg)]
+    with [arg] a (possibly located) variable [x], [y]/[x] plain named
+    binders, [y] source-declared, [x] not, and the inherited
+    [beta_reduce] gates passing on the unreduced children (the verdict
+    is stable under the inner inlines the follow-up [beta_reduce]
+    applies first: substitution preserves other-binder use counts, and
+    a variable argument is total, so strictness and profitability hold
+    before and after while capture of [(Var y)] for [y] cannot fail on
+    duplicate-free input). Non-var-arg redexes with a source binder are
+    only logged (their binders survive unless beta inlines them — the
+    corpus evidence says it never does). *)
+let keeper_claim y b arg =
+  match (y, view arg) with
+  | (Name (ys, _) as y_name), Var ((Name (xs, _) as x)) ->
+      if x = y_name then None
+      else if not (keeper_is_declared ys) then None
+      else if keeper_is_declared xs then (
+        keeper_log "skip: arg binder %s is itself source-declared" xs;
+        None)
+      else (
+        match beta_inline_verdict y_name b arg with
+        | `Inline ->
+            keeper_log "claim: rename %s to %s" xs ys;
+            Some (x, y_name)
+        | `Keep_gated ->
+            keeper_log "skip: redex for %s gated (beta leaves it)" ys;
+            None
+        | `Keep_unprofitable ->
+            keeper_log "skip: redex for %s unprofitable (beta leaves it)" ys;
+            None)
+  | (Name (ys, _) as y_name), _ ->
+      if keeper_is_declared ys then (
+        let verdict =
+          match beta_inline_verdict y_name b arg with
+          | `Inline -> "INLINE"
+          | `Keep_gated -> "keep-gated"
+          | `Keep_unprofitable -> "keep-unprofitable"
+        in
+        keeper_log "note: non-var-arg redex for source binder %s: beta=%s" ys
+          verdict);
+      None
+  | _ -> None
+
+(** Consume the rename requests targeting binder [x] in its scope
+    [scope]: a single unconflicted target confined to its requesting
+    redexes renames [x]'s scope to it, else the requests are dropped
+    (the follow-up [beta_reduce] then inlines normally). Returns the
+    (possibly renamed) binder, scope, and leftover requests. *)
+let keeper_consume_requests x scope reqs =
+  let for_x, rest = List.partition (fun (rx, _) -> rx = x) reqs in
+  let name_str = function
+    | Name (s, _) -> s
+    | DeBruijn i -> string_of_int i
+  in
+  match List.sort_uniq compare (List.map snd for_x) with
+  | [ y ] when keeper_target_confined y scope ->
+      keeper_log "apply: rename binder %s to %s" (name_str x) (name_str y);
+      (y, uplc_subst_name x (Var y) scope, rest)
+  | [ y ] ->
+      keeper_log "veto: %s occurs outside the requesting redex" (name_str y);
+      (x, scope, rest)
+  | _ :: _ :: _ ->
+      keeper_log "veto: conflicting rename targets for one binder";
+      (x, scope, rest)
+  | [] -> (x, scope, reqs)
+
+(** Pure rename pre-pass: recurse like [beta_reduce] but inline nothing.
+    A claimed redex is left pending and its [(x, y)] request floats up;
+    at [x]'s binder — a plain [Lambda] or a redex function — a single
+    unconflicted request renames [x]'s scope to [y] when [y] is confined
+    to the requesting redex, else the request is dropped and the
+    follow-up [beta_reduce] inlines normally. Returns the rewritten term
+    and the unconsumed requests. *)
+let rec keeper_rename_pass term =
+  match term with
+  | TLocated (loc, t) ->
+      let t', reqs = keeper_rename_pass t in
+      (TLocated (loc, t'), reqs)
+  | Apply (Lambda (y, b), arg) -> (
+      let b', reqs_b = keeper_rename_pass b in
+      let arg', reqs_a = keeper_rename_pass arg in
+      (* The redex binder itself may be a rename target for requests
+         from [b] (nested redexes); the binder does not scope over
+         [arg], so requests from [arg] targeting [y] cannot arise on
+         scope-valid input and float on. *)
+      let y', b'', reqs_b' = keeper_consume_requests y b' reqs_b in
+      let reqs = reqs_b' @ reqs_a in
+      match keeper_claim y' b'' arg' with
+      | Some (x, y_name) ->
+          (Apply (Lambda (y', b''), arg'), (x, y_name) :: reqs)
+      | None -> (Apply (Lambda (y', b''), arg'), reqs))
+  | Apply (f, x) ->
+      let f', reqs_f = keeper_rename_pass f in
+      let x', reqs_x = keeper_rename_pass x in
+      (Apply (f', x'), reqs_f @ reqs_x)
+  | Lambda (x, body) ->
+      let body', reqs = keeper_rename_pass body in
+      let x', body'', reqs' = keeper_consume_requests x body' reqs in
+      (Lambda (x', body''), reqs')
+  | Delay t ->
+      let t', reqs = keeper_rename_pass t in
+      (Delay t', reqs)
+  | Force t ->
+      let t', reqs = keeper_rename_pass t in
+      (Force t', reqs)
+  | Case (scrutinee, branches) ->
+      let scrutinee', reqs_s = keeper_rename_pass scrutinee in
+      let branches', reqs_bs =
+        List.fold_right
+          (fun branch (acc, reqs) ->
+            let branch', reqs_b = keeper_rename_pass branch in
+            (branch' :: acc, reqs_b @ reqs))
+          branches ([], [])
+      in
+      (Case (scrutinee', branches'), reqs_s @ reqs_bs)
+  | Var _ | Constant _ | Error | Builtin _ -> (term, [])
+
+(** Beta2, O3-only ([CABOL_DEBUG_UPLC_DISABLE] name ["beta2"]): one
+    [beta_reduce] round plus [eliminate_dead_bindings_fixpoint] after the
+    single-shot passes ([pv11list]) and before [cse], preceded by the
+    span-keeper rename pre-pass (inert unless the backend supplies the
+    declaration-name set: without it no redex is claimed and the output
+    is bit-identical to the keeper-less run). The single-shot
+    passes build beta redexes [[(lam p (case p ...)) E]] after the
+    fixpoint's beta already ran; a variable [E] is total, so the inherited
+    [beta_reduce] soundness gates (strictness, capture, the Blaster rule
+    against duplicating non-total multi-use decoders) already cover this
+    round — no new gate is added. Disabled, the pipeline is bit-identical
+    to the run without it. Measured against variant (b) (a full fixpoint
+    rerun at this slot): byte-identical UPLC and fees on the whole cost
+    corpus, so the smaller round ships. *)
+let beta2_reduce term =
+  let renamed, leftover =
+    if SSet.is_empty !span_keeper_decls then (term, [])
+    else keeper_rename_pass term
+  in
+  (match leftover with
+  | [] -> ()
+  | _ :: _ -> keeper_log "leftover requests: %d (binder never met)" (List.length leftover));
+  renamed |> beta_reduce |> eliminate_dead_bindings_fixpoint
+
 (** Term size for the default-off pass timer (counts every node). *)
 let rec node_count = function
   | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
@@ -5299,17 +5521,18 @@ let optimize_o3_term ~factor term =
        constants) is a known pair/list. A reorder cannot make whole
        O3 idempotent for such newly typed consumers: pv11pair/pv11list
        build a beta redex [[(lam p (case p ...)) E]] after the
-       fixpoint beta loop already ran, so only a second O3 run
-       inlines it (values equal, CPU/memory lower). Closing that
-       needs another beta/deadbind round after the single-shot
-       passes — a pipeline-wide change, recorded in
-       DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT, not done here. *)
+       fixpoint beta loop already ran, so without more work a second
+       O3 run would be needed to inline it (values equal, CPU/memory
+       lower). The beta2 round below closes it: one beta_reduce plus
+       dead-binding cleanup right after pv11list (see
+       DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT). *)
     |> timed ~round:0 "choosedata" (gate "choosedata" choosedata_kind_test)
     |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
     |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
     |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
     |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
+    |> timed ~round:0 "beta2" (gate "beta2" beta2_reduce)
     |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
     |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
     |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)

@@ -236,13 +236,14 @@ let analyze_document ~filename content =
                           (Cabol_cps.Cps_validator.string_of_issue err))
                       check.errors
               with
-              (* Merged CBL-57/CBL-61/CBL-62: one mechanism ranges every
-                 located transform error at its own location (no double
-                 wrap — each constructor carries exactly one span).
-                 CBL-57 and CBL-61 keep their registered code and bare
-                 message; CBL-62 (and any other located error) keeps the
-                 CLI text shape with the statement span as its range;
-                 unlocated errors keep the whole-document fallback. *)
+              (* Merged CBL-57/CBL-61/CBL-62/CBL-63/64/65: one mechanism
+                 ranges every located transform error at its own
+                 location (no double wrap — each constructor carries
+                 exactly one span). CBL-57, CBL-61 and CBL-63/64/65
+                 keep their registered code and bare message; CBL-62
+                 (and any other located error) keeps the CLI text shape
+                 with the operand span as its range; unlocated errors
+                 keep the whole-document fallback. *)
               | Cabol_cps.Transform_error.Error err -> (
                   match err with
                   | Cabol_cps.Transform_error.LinkageWrite (loc, message) ->
@@ -291,6 +292,22 @@ let analyze_document ~filename content =
                                 ("CPS transformation error: "
                                 ^ Cabol_cps.Transform_error.to_string err)
                           ]
+                  | Cabol_cps.Transform_error.StringRule (loc, code, message) ->
+                      (* Lane 31 (CBL-63/64/65): the transform carries
+                         the written operand's location and the rule
+                         code — surface it as a ranged diagnostic with
+                         the registered code, the same shape as
+                         CBL-57/CBL-61. *)
+                      diags :=
+                        !diags
+                        @ [
+                              Diagnostic.create ()
+                                ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                ~severity:DiagnosticSeverity.Error
+                                ~source:"cabol"
+                                ~code:(`String code)
+                                ~message;
+                            ]
                   | _ ->
                       diags :=
                         !diags

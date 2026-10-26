@@ -86,7 +86,7 @@ All five compilers target Plutus V3 at protocol version 11: the emitted
 UPLC 1.1.0 program uses the `case` term and the `dropList` builtin, so it
 needs a PV11 evaluator (the fixed `pluc` accepts both). At O3 only (the
 default for every language), after the optimizer fixpoint and before CSE
-and builtin sharing, six rewrites run. A `chooseData` kind test in the
+and builtin sharing, seven rewrites run. A `chooseData` kind test in the
 in-tree 7-argument emission (six lambdas over constants) drops the lambdas
 for Plutus' real 6-argument form, and an `equalsInteger` comparison of such
 a test (integer-constant branches) against an integer constant folds to a
@@ -114,7 +114,14 @@ builtin results, and beta-redex bindings with shadowing respected; a
 bare lambda parameter is unknown), and pair-`case` branches are
 traversed with both components bound, so a `case` never runs on a value
 of the wrong type and later passes still see through an introduced
-case. O0/O1/O2 output is unchanged.
+case. Last, one `beta_reduce` round plus dead-binding cleanup runs
+(off with `CABOL_DEBUG_UPLC_DISABLE=beta2`): the pair/list rewrites
+substitute projections with their fresh case binders — including in
+nested redex-argument position — so they leave `[(lam p B) x]` redexes
+with a plain-variable argument behind after the fixpoint's beta
+already ran; a variable is total, so the inherited soundness gates
+(strictness, capture, the Blaster rule against duplicating non-total
+multi-use decoders) inline each one. O0/O1/O2 output is unchanged.
 
 At O3 only, last after CSE and builtin sharing, one size-driven code
 factoring pass runs over the shared UPLC optimizer seam, so all five
@@ -267,10 +274,59 @@ instead. Whole-table positions stay legal (the `SEARCH` table name,
 table: `NULL-LIST`/`HEAD-LIST`/`TAIL-LIST`, `CONSTR-DATA` fields, the
 `SERIALISE-DATA` argument, both `EQ-DATA` arguments, and `LIST-DATA`
 items — `COUNT-SIGNATURES-IN` signers and the one-Data lookups stay
-element positions), and subscripted reads/writes are unchanged. At write
-positions the CBL-57 refusal fires first (a LINKAGE write is CBL-57
-whether or not it is subscripted). Under `COMPILER-TARGET.
+element positions), and subscripted reads/writes are unchanged. Rule
+order on one operand: CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 — at
+write positions the CBL-57 refusal fires first (a LINKAGE write is
+CBL-57 whether or not it is subscripted), then CBL-62, so an
+unsubscripted table field in a `STRING`/`UNSTRING` write slot reports
+CBL-62, not a shape rule. Under `COMPILER-TARGET.
 MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-62 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## STRING and UNSTRING follow COBOL semantics (CBL-63/64/65)
+
+On the Cardano target, `STRING` concatenates and `UNSTRING` splits
+with `WITH POINTER` and `TALLYING IN` honored. `STRING` transfers each
+source in order at the pointer position (`1` when no `WITH POINTER`):
+a `DELIMITED BY d` source contributes the bytes before the first `d`
+(all of them when `d` is absent), `DELIMITED BY SIZE` the whole source;
+a source without its own delimiter takes the next source's, and a
+trailing group with none is `SIZE`. Target bytes never written keep
+their old values, and a gap before the start position counts as
+spaces. `UNSTRING` scans from the pointer position (`1` when absent):
+each receiver takes the bytes up to the earliest match of any listed
+delimiter (first-listed wins a tie; adjacent delimiters give an empty
+field), then scanning continues past the matched delimiter — or, with
+no match, the receiver takes the rest of the source and scanning ends.
+Receivers past the end of the data are unchanged, and leftover data
+after the last receiver continues normally. `TALLYING IN t` adds the
+number of receivers acted upon to `t`. After the statement the pointer
+holds start + bytes transferred (STRING) or examined (UNSTRING).
+Results are `PIC X(n)` values in the `MOVE` representation, so later
+comparisons and `MOVE`s behave as they do for a `MOVE`.
+
+Overflow rejects the transaction instead of truncating: a starting
+pointer below `1` or past the target/source end, or a `STRING` byte
+that would land past the target end, fails with the script error term
+(`Transaction rejected: STRING overflow`,
+`Transaction rejected: UNSTRING pointer out of range`).
+
+Shapes are checked at compile time with located diagnostics: the
+`STRING` target / `UNSTRING` receiver must be an elementary
+alphanumeric (`PIC X`) item (CBL-63), `WITH POINTER` must be an
+integer item large enough to hold the extent + 1 (CBL-64, the ISO
+rule), and `TALLYING IN` must be an integer item (CBL-65):
+
+```
+prog.cabol:16:46: error: [CBL-63] STRING INTO target NUM must be an elementary alphanumeric (PIC X) item: it is declared as PIC 9(4).
+prog.cabol:16:63: error: [CBL-64] STRING pointer P must be an integer item large enough to hold 7 (target size 6 + 1): it is declared as PIC X(4).
+```
+
+A `LINKAGE` item in any of those positions still reports CBL-57, an
+unsubscripted table field still reports CBL-62, and the checks above
+run after both (rule order CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 —
+exactly one diagnostic per operand). Register entries: CBL-63, CBL-64,
+CBL-65 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Subcommands
