@@ -307,15 +307,24 @@ let find_data_desc ctx name =
     resolve the array/group name directly through [transform_identifier],
     bypassing the operand seam below).
 
-    The check lives at the single seam where an identifier operand is
-    resolved to one element value — [transform_operand]'s [OpIdentifier]
-    arm and the [OpQualified]/[OpQualifiedMulti] WORKING-STORAGE
-    fallback arms — plus the statement-destination sites that bind a bare
-    name without going through an operand (MOVE/ADD/SUBTRACT/COMPUTE
-    destinations, STRING/UNSTRING/INSPECT targets, CALL RETURNING, MOVE
-    CORRESPONDING and group-MOVE operands, the 88-level variable, the
-    EVALUATE MATCHING scrutinee), each of which calls
-    [refuse_table_field_element]. *)
+    The check classifies the declaration the read actually resolves
+    to, at the place it is resolved (round-3 ONE SEAM): bare names
+    through [resolve_bare_decl] (the same function [transform_identifier]
+    binds through — overrides, REDEFINES, SCRIPT-PARAMETERS, LINKAGE,
+    WORKING-STORAGE, in that order), WORKING-STORAGE qualified
+    references through [ws_qualified_chain] (the declaration the shared
+    [ws_qualifier_gate]'s [record_q_field] binding holds: last in
+    pre-order, both directions), LINKAGE references through
+    [linkage_result_chain] (the read's own resolution matched against
+    [Field_resolver.linkage_declarations], ancestors included, so an
+    enclosing OCCURS classifies). There are no parallel resolvers: the
+    read and the check share each resolution, so findings 1-3 hold by
+    construction. Element-position call sites ([transform_operand]'s
+    [OpIdentifier]/[OpQualified]/[OpQualifiedMulti] arms, plus the
+    statement-destination sites that bind a bare name without going
+    through an operand) call [refuse_table_field_element] and friends;
+    whole-table positions opt out explicitly (see [transform_operand]'s
+    [~as_whole]). *)
 
 (** True when [name] is bound as a genuine iteration variable by an
     enclosing SEARCH VARYING index / PERFORM VARYING MAP key+value
@@ -341,16 +350,29 @@ let is_iteration_binder ctx name =
   | Some _ -> List.mem name ctx.iteration_binders
   | None -> false
 
-(** Resolve a bare name to its declaration chain (outermost group
-    first, the named item itself last), mirroring
-    [transform_identifier]'s read resolution minus the binding itself:
-    LINKAGE first (first record, first entry in pre-order — resolution
-    stops there even for a scalar), else WORKING-STORAGE (the TLet
-    shadowing over [Transform_perf.build_var_init_list]'s reverse
-    declaration order binds the LAST declaration in pre-order
-    innermost, so the walk keeps the last match). [None] when the name
-    is declared in neither section. *)
-let resolve_bare_chain ctx name =
+(** ONE SEAM for CBL-62 reads (round-3 restructure): the declaration
+    a read actually resolves to. [resolve_bare_decl] follows
+    [transform_identifier]'s branches in order — flow-local overrides
+    (case-sensitive assoc), REDEFINES (case-sensitive assoc),
+    SCRIPT-PARAMETERS binders, LINKAGE hierarchical resolution, else
+    the WORKING-STORAGE declaration the preamble binding holds — so
+    the check classifies exactly what the read binds. The read itself
+    ([transform_identifier] below) routes through it, with
+    byte-identical terms. *)
+type resolved_decl =
+  | R_override of string  (** flow-local binder ([ctx.local_overrides] value) *)
+  | R_redefines of Redefines_types.redefines_info
+  | R_script_param of string  (** bound binder spelling *)
+  | R_linkage of Field_resolver.resolution_result
+  | R_ws of data_description list  (** chain, outermost group first *)
+  | R_unknown
+
+(** The WORKING-STORAGE declaration chain for [name] (outermost group
+    first, the named item itself last): the TLet shadowing over
+    [Transform_perf.build_var_init_list]'s reverse declaration order
+    binds the LAST declaration in pre-order innermost, so the walk
+    keeps the last match. [None] when no WS item carries the name. *)
+let ws_last_match_chain ctx name =
   let rec scan_ws entries path acc =
     List.fold_left
       (fun acc entry ->
@@ -364,26 +386,33 @@ let resolve_bare_chain ctx name =
         | ConditionName _ -> acc)
       acc entries
   in
-  let rec scan_linkage entries path =
-    match entries with
-    | [] -> None
-    | entry :: rest -> (
-        match entry.node with
-        | DataDescription desc when same_ident desc.name name ->
-            Some (path @ [ desc ])
-        | DataDescription desc -> (
-            match scan_linkage desc.subordinates (path @ [ desc ]) with
-            | Some _ as found -> found
-            | None -> scan_linkage rest path)
-        | ConditionName _ -> scan_linkage rest path)
-  in
-  match
-    List.find_map
-      (fun (_, _, entries) -> scan_linkage entries [])
-      ctx.linkage_records
-  with
-  | Some _ as found -> found
-  | None -> scan_ws ctx.working_storage_entries [] None
+  scan_ws ctx.working_storage_entries [] None
+
+(** Resolve a bare name to the declaration the read binds, following
+    [transform_identifier] branch for branch. *)
+let resolve_bare_decl ctx id =
+  match List.assoc_opt id ctx.local_overrides with
+  | Some local -> R_override local
+  | None -> (
+      match List.assoc_opt id ctx.redefines with
+      | Some (_base_field, redef_info) -> R_redefines redef_info
+      | None -> (
+          match
+            List.find_opt
+              (fun (name, _) -> same_ident name id)
+              ctx.script_params
+          with
+          | Some (name, _loc) -> R_script_param name
+          | None -> (
+              match
+                Field_resolver.find_field_hierarchical ctx.linkage_records
+                  ctx.linkage_param_names id
+              with
+              | Some result -> R_linkage result
+              | None -> (
+                  match ws_last_match_chain ctx id with
+                  | Some chain -> R_ws chain
+                  | None -> R_unknown))))
 
 (** Classify a resolved declaration chain (outermost group first, the
     referenced item itself last): [Some (occurs_name, count)] for the
@@ -397,100 +426,218 @@ let classify_chain chain =
       | _ -> nearest)
     None chain
 
+(** The WORKING-STORAGE qualified-read gate, shared by the read
+    ([transform_operand]'s [OpQualified] arm below) and the check: a
+    top-level group [record] with a direct subordinate [field]. Only
+    then does the read bind [record_q_field]; otherwise it falls back
+    to the bare identifier (and so does classification). *)
+let ws_qualifier_gate ctx record field =
+  List.exists
+    (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same_ident d.name record ->
+          List.exists
+            (fun (sub : data_entry node) ->
+              match sub.node with
+              | DataDescription s -> same_ident s.name field
+              | ConditionName _ -> false)
+            d.subordinates
+      | _ -> false)
+    ctx.working_storage_entries
+
 (** Resolve a WORKING-STORAGE qualified reference [field OF record] to
-    its declaration chain: the direct subordinate [field] of the
-    [record] group — the same declaration the read binds through
-    [Transform_perf.qualified_field_name]. [None] when [record] is not
-    a group with such a direct subordinate (the read then falls back
-    to the bare identifier, and so does classification). *)
-let resolve_ws_qualified_chain ctx record field =
-  let rec find_group = function
-    | [] -> None
-    | entry :: rest -> (
-        match entry.node with
-        | DataDescription desc when same_ident desc.name record -> (
-            match
-              List.find_opt
-                (fun sub ->
-                  match sub.node with
-                  | DataDescription s -> same_ident s.name field
-                  | ConditionName _ -> false)
-                desc.subordinates
-            with
-            | Some sub -> (
-                match sub.node with
-                | DataDescription s -> Some [ desc; s ]
-                | ConditionName _ -> None)
-            | None -> find_group rest)
-        | _ -> find_group rest)
-  in
-  find_group ctx.working_storage_entries
+    its declaration chain: the declaration the read's
+    [record_q_field] binding holds. [Transform_perf.build_var_init_list]
+    emits one such binding per item at depth >= 2 under a top-level
+    group (qualifier = the top-level ancestor), prepending in
+    pre-order — so the binding holds the LAST item named [field] in
+    pre-order under [record], which a later nested declaration can
+    shadow. [None] when the gate above fails (read and check both fall
+    back to the bare identifier). *)
+let ws_qualified_chain ctx record field =
+  if not (ws_qualifier_gate ctx record field) then None
+  else
+    let rec scan_top acc = function
+      | [] -> acc
+      | entry :: rest -> (
+          match entry.node with
+          | DataDescription desc when same_ident desc.name record ->
+              scan_top (scan_sub acc desc.subordinates [ desc ]) rest
+          | _ -> scan_top acc rest)
+    and scan_sub acc entries ancestors =
+      List.fold_left
+        (fun acc entry ->
+          match entry.node with
+          | DataDescription desc ->
+              let acc =
+                if same_ident desc.name field then
+                  Some (List.rev (desc :: ancestors))
+                else acc
+              in
+              scan_sub acc desc.subordinates (desc :: ancestors)
+          | ConditionName _ -> acc)
+        acc entries
+    in
+    scan_top None ctx.working_storage_entries
 
-(** Entries of the LINKAGE record bound as [param_name] (the same
-    parallel walk [Field_resolver] uses for access chains). *)
-let linkage_entries_of_param ctx param_name =
-  let rec go records params =
-    match records, params with
-    | (_, _, entries) :: rest_records, param :: rest_params ->
-        if same_ident param param_name then Some entries
-        else go rest_records rest_params
-    | _ -> None
-  in
-  go ctx.linkage_records ctx.linkage_param_names
+(** Entries of the LINKAGE record named [record_name]. *)
+let linkage_entries_of_record ctx record_name =
+  List.find_map
+    (fun (record_name', _, entries) ->
+      if same_ident record_name' record_name then Some entries else None)
+    ctx.linkage_records
 
-(** Walk LINKAGE [entries] along [path] (names from the record's
-    children down to the resolved field — the same path the read
-    uses), returning the declaration chain when every step resolves to
-    a declared item. *)
-let rec walk_linkage_path entries path acc =
-  match path with
+(** Walk LINKAGE [entries] along [names], returning the declaration
+    chain (outermost first) when every step resolves to a declared
+    item. *)
+let rec walk_linkage_names entries names acc =
+  match names with
   | [] -> Some (List.rev acc)
   | name :: rest ->
       List.find_map
         (fun entry ->
           match entry.node with
           | DataDescription desc when same_ident desc.name name ->
-              walk_linkage_path desc.subordinates rest (desc :: acc)
+              walk_linkage_names desc.subordinates rest (desc :: acc)
           | _ -> None)
         entries
 
-(** Resolve a LINKAGE qualified reference to its declaration chain:
-    the declaration the read itself resolves to (the same resolution
-    the read/write uses), on every branch including LINKAGE. [None]
-    when the path no longer walks — then the read raises its own
+(** The declaration chain for a LINKAGE resolution: the declaration
+    the read accesses, with its enclosing declarations. [result] is
+    the read's own [resolution_result] ([find_field_hierarchical] for
+    a bare name, [resolve_qualified_field] for a qualified one), so
+    the check classifies exactly what the read binds. The matching
+    declaration is found in [Field_resolver.linkage_declarations] —
+    THE enumeration the qualified fallback resolves through — by
+    (parameter, path); its ancestor names run outermost-first from the
+    01 record down to the field's parent, so walking
+    [ancestors-without-the-01 @ [field]] from the 01 record's entries
+    yields the full chain, and an enclosing OCCURS (an exploded root's,
+    e.g.) classifies. A bare record/parameter name ([field_path = []])
+    reads the whole value, never one element: [None]. [None] whenever
+    the declaration no longer walks — then the read raises its own
     resolution diagnostic, never CBL-62. *)
-let linkage_chain ctx (result : Field_resolver.resolution_result) =
-  match linkage_entries_of_param ctx result.param_name with
-  | None -> None
-  | Some entries -> walk_linkage_path entries result.field_path []
+let linkage_result_chain ctx field
+    (result : Field_resolver.resolution_result) =
+  if result.field_path = [] then None
+  else
+    let same_path a b =
+      List.length a = List.length b && List.for_all2 same_ident a b
+    in
+    let decls =
+      Field_resolver.linkage_declarations ctx.linkage_records
+        ctx.linkage_param_names field
+    in
+    List.find_map
+      (fun (param_name, ancestors, path) ->
+        if
+          (not (same_ident param_name result.param_name))
+          || not (same_path path result.field_path)
+        then None
+        else
+          match ancestors with
+          | [] -> None
+          | outer :: rest_anc -> (
+              match linkage_entries_of_record ctx outer with
+              | None -> None
+              | Some entries -> (
+                  match List.rev path with
+                  | [] -> None
+                  | leaf :: _ ->
+                      walk_linkage_names entries (rest_anc @ [ leaf ]) [])))
+      decls
 
-(** [table_field_occurs ctx name]: [Some (occurs_name, count)] when the
-    bare name [name] resolves — by the same rules [transform_identifier]
-    uses, minus the binding itself — to a table field: the item itself
-    described with OCCURS, or subordinate to one at any depth. [None]
-    otherwise (including genuine iteration binders, which read the loop
-    binder rather than table storage). *)
+(** Classify a LINKAGE resolution: the nearest OCCURS item at or above
+    the resolved declaration. *)
+let classify_linkage_result ctx field result =
+  match linkage_result_chain ctx field result with
+  | None -> None
+  | Some chain -> classify_chain chain
+
+(** The REDEFINES item's own declaration chain: the item carrying the
+    REDEFINES clause (exact-spelling match, WORKING-STORAGE then
+    LINKAGE, pre-order first). A REDEFINES name reads its own declared
+    shape — a scalar alias over a same-named table is not itself a
+    table field — so the check classifies the alias, never the shadowed
+    table. [None] when the clause item is not found (a group-REDEFINES
+    subordinate, registered without its own clause): the caller falls
+    back to the name's declaration chain, as before. *)
+let redefining_item_chain ctx name =
+  let rec scan entries ancestors =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc
+          when desc.name = name && desc.redefines <> None ->
+            Some (List.rev (desc :: ancestors))
+        | DataDescription desc ->
+            scan desc.subordinates (desc :: ancestors)
+        | ConditionName _ -> None)
+      entries
+  in
+  match scan ctx.working_storage_entries [] with
+  | Some _ as found -> found
+  | None ->
+      List.find_map
+        (fun (_, _, entries) -> scan entries [])
+        ctx.linkage_records
+
+(** A bare name's declaration chain ignoring flow-local overrides (for
+    loop accumulators, which denote the same name's storage): LINKAGE
+    first, else WORKING-STORAGE last match. *)
+let no_override_chain ctx name =
+  match
+    Field_resolver.find_field_hierarchical ctx.linkage_records
+      ctx.linkage_param_names name
+  with
+  | Some result -> linkage_result_chain ctx name result
+  | None -> ws_last_match_chain ctx name
+
+(** A bare name's declaration chain for the declaration the read
+    resolves to ([resolve_bare_decl]): iteration binders read the loop
+    binder ([None]); accumulators denote the same name's storage;
+    REDEFINES names read their own declared shape; SCRIPT-PARAMETERS
+    binders are never table fields. *)
+let bare_decl_chain ctx id =
+  match resolve_bare_decl ctx id with
+  | R_override _ ->
+      if is_iteration_binder ctx id then None
+      else no_override_chain ctx id
+  | R_redefines _ -> (
+      match redefining_item_chain ctx id with
+      | Some _ as found -> found
+      | None -> no_override_chain ctx id)
+  | R_script_param _ -> None
+  | R_linkage result -> linkage_result_chain ctx id result
+  | R_ws chain -> Some chain
+  | R_unknown -> None
+
+(** [table_field_occurs ctx name]: [Some (occurs_name, count)] when
+    the bare name [name] reads a table field — the declaration the
+    read resolves to ([bare_decl_chain]): the item itself described
+    with OCCURS, or subordinate to one at any depth. [None] otherwise
+    (including genuine iteration binders, which read the loop binder
+    rather than table storage). *)
 let table_field_occurs ctx name =
   if is_iteration_binder ctx name then None
   else
-    match resolve_bare_chain ctx name with
+    match bare_decl_chain ctx name with
     | None -> None
     | Some chain -> classify_chain chain
 
-(** Classify a WORKING-STORAGE qualified reference [field OF record]
-    (the resolved declaration, mirroring the read; bare-name fallback
-    included). *)
+(** Classify a WORKING-STORAGE qualified reference [field OF record]:
+    the declaration the read's qualified binding holds
+    ([ws_qualified_chain]); the bare-name chain when the gate fails
+    (the read falls back to the bare identifier there too). *)
 let ws_qualified_table_field ctx record field =
-  match resolve_ws_qualified_chain ctx record field with
+  match ws_qualified_chain ctx record field with
   | Some chain -> classify_chain chain
   | None -> table_field_occurs ctx field
 
-(** Classify a LINKAGE qualified reference from its resolution (the
-    same resolution the read uses). *)
-let linkage_qualified_table_field ctx result =
-  match linkage_chain ctx result with
-  | None -> None
-  | Some chain -> classify_chain chain
+(** Classify a LINKAGE qualified reference from the read's own
+    resolution [result] (the same resolution the read uses). *)
+let linkage_qualified_table_field ctx field result =
+  classify_linkage_result ctx field result
 
 (** Raise the located CBL-62 diagnostic for [field] (nearest OCCURS
     item [occurs_name] with [count] repetitions). [~loc] carries the
@@ -536,7 +683,7 @@ let refuse_ws_qualified_element ctx ?loc field record =
     LINKAGE (an unsubscripted LINKAGE table read is CBL-62; CBL-57
     covers writes only). *)
 let refuse_linkage_qualified_element ctx ?loc result field =
-  match linkage_qualified_table_field ctx result with
+  match linkage_qualified_table_field ctx field result with
   | None -> ()
   | Some (occurs_name, count) ->
       raise_cbl62 ctx ?loc field occurs_name count
@@ -712,46 +859,38 @@ let refuse_display_chain ctx ?loc name chain =
     LINKAGE) reads one element and is refused. Subscripted reads,
     calls and literals trace values and stay legal. *)
 let refuse_display_operand ctx ?loc op =
+  let refuse_bare name =
+    if is_iteration_binder ctx name then ()
+    else
+      match bare_decl_chain ctx name with
+      | Some chain -> refuse_display_chain ctx ?loc name chain
+      | None -> ()
+  in
   match op with
-  | Cabol_common.Ast.OpIdentifier id -> (
-      if is_iteration_binder ctx id then ()
-      else
-        match resolve_bare_chain ctx id with
-        | Some chain -> refuse_display_chain ctx ?loc id chain
-        | None -> ())
+  | Cabol_common.Ast.OpIdentifier id -> refuse_bare id
   | Cabol_common.Ast.OpQualified (field, record) -> (
       match
         Field_resolver.resolve_qualified_field ctx.linkage_records
           ctx.linkage_param_names field [ record ]
       with
       | Some result -> (
-          match linkage_chain ctx result with
+          match linkage_result_chain ctx field result with
           | Some chain -> refuse_display_chain ctx ?loc field chain
           | None -> ())
       | None -> (
-          match resolve_ws_qualified_chain ctx record field with
+          match ws_qualified_chain ctx record field with
           | Some chain -> refuse_display_chain ctx ?loc field chain
-          | None -> (
-              if is_iteration_binder ctx field then ()
-              else
-                match resolve_bare_chain ctx field with
-                | Some chain -> refuse_display_chain ctx ?loc field chain
-                | None -> ())))
+          | None -> refuse_bare field))
   | Cabol_common.Ast.OpQualifiedMulti (field, records) -> (
       match
         Field_resolver.resolve_qualified_field ctx.linkage_records
           ctx.linkage_param_names field records
       with
       | Some result -> (
-          match linkage_chain ctx result with
+          match linkage_result_chain ctx field result with
           | Some chain -> refuse_display_chain ctx ?loc field chain
           | None -> ())
-      | None -> (
-          if is_iteration_binder ctx field then ()
-          else
-            match resolve_bare_chain ctx field with
-            | Some chain -> refuse_display_chain ctx ?loc field chain
-            | None -> ()))
+      | None -> refuse_bare field)
   | _ -> ()
 
 (** Transform an identifier that might be a field access or REDEFINES.
@@ -940,18 +1079,19 @@ let field_not_found_located what =
   in
   Error.raise (FieldNotFound (what ^ where))
 
+(** Bare-identifier read: binds the declaration [resolve_bare_decl]
+    resolves to (the ONE SEAM the CBL-62 check classifies). Term
+    construction is unchanged. *)
 let rec transform_identifier ctx id =
   require_scriptinfo_name_purpose ctx id;
-  match List.assoc_opt id ctx.local_overrides with
-  | Some local -> mk_var local
-  | None ->
-  match List.assoc_opt id ctx.redefines with
-  | Some (_base_field, redef_info) ->
+  match resolve_bare_decl ctx id with
+  | R_override local -> mk_var local
+  | R_redefines redef_info ->
       let base_term = transform_identifier ctx redef_info.base_field in
       generate_numeric_extraction base_term
         (redefines_base_total_len redef_info)
         redef_info.offset redef_info.length
-  | None ->
+  | R_script_param name ->
       (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
          leading lambda binder — its raw Plutus Data value was applied
          at compile time from the deployment sidecar (SUB-PARAM-1), so
@@ -959,30 +1099,21 @@ let rec transform_identifier ctx id =
          to the declared binder name; the parse refuses any collision
          with LINKAGE/WS names, so this branch cannot shadow field
          resolution of an existing form. *)
-      (match
-         List.find_opt (fun (name, _) -> same_ident name id)
-           ctx.script_params
-       with
-       | Some (name, _loc) -> mk_var name
-       | None -> (
-           match
-             Field_resolver.find_field_hierarchical ctx.linkage_records
-               ctx.linkage_param_names id
-           with
-           | Some result ->
-               r1_reject_linkage_read ctx id;
-               field_access_from_result ctx result
-           | None ->
-               if is_r1 ctx && r1_ledger_shaped_name id
-                  && not (Hashtbl.mem (r1_known_names ctx) (String.uppercase_ascii id))
-               then
-                 Error.raise_located !Utils.current_stmt_loc
-                   (Printf.sprintf
-                      "%s is not declared, and this program declares no \
-                       SCRIPT-PURPOSE and no LINKAGE context (R1), so it cannot \
-                       read the ledger (transaction, redeemer or script info)."
-                      id);
-               mk_var (lookup_var ctx id)))
+      mk_var name
+  | R_linkage result ->
+      r1_reject_linkage_read ctx id;
+      field_access_from_result ctx result
+  | R_ws _ | R_unknown ->
+      if is_r1 ctx && r1_ledger_shaped_name id
+         && not (Hashtbl.mem (r1_known_names ctx) (String.uppercase_ascii id))
+      then
+        Error.raise_located !Utils.current_stmt_loc
+          (Printf.sprintf
+             "%s is not declared, and this program declares no \
+              SCRIPT-PURPOSE and no LINKAGE context (R1), so it cannot \
+              read the ledger (transaction, redeemer or script info)."
+             id);
+      mk_var (lookup_var ctx id)
 
 
 (** Transform operand to CPS term.
@@ -1521,25 +1652,14 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
               so [X OF G] (table) refuses while [X OF H] (scalar)
               compiles — unless this is a whole-value read. *)
            (if not as_whole then refuse_ws_qualified_element ctx ?loc field record);
-           (* Check whether [record] is a WS
-              level-01 group whose subordinates include [field]; if so,
-              resolve via the qualified binding emitted by
+           (* [ws_qualifier_gate]: [record] is a WS level-01 group
+              whose subordinates include [field]; resolve via the
+              qualified binding emitted by
               [Transform_perf.build_var_init_list], which distinguishes
               same-named subordinates across distinct groups. Otherwise
-              fall back to the bare identifier. *)
-           let record_has_field =
-             List.exists (fun (entry : data_entry node) ->
-               match entry.node with
-               | DataDescription d when same_ident d.name record ->
-                   List.exists (fun (sub : data_entry node) ->
-                     match sub.node with
-                     | DataDescription s -> same_ident s.name field
-                     | ConditionName _ -> false
-                   ) d.subordinates
-               | _ -> false
-             ) ctx.working_storage_entries
-           in
-           if record_has_field then
+              fall back to the bare identifier. The CBL-62 check shares
+              this gate ([ws_qualified_chain]). *)
+           if ws_qualifier_gate ctx record field then
              mk_var (Transform_perf.qualified_field_name record field)
            else if Field_resolver.base_record_exists
                         ctx.linkage_records ctx.linkage_param_names record then

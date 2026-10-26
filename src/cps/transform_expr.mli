@@ -134,12 +134,13 @@ val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option
 
-(** CBL-62: [Some (occurs_name, count)] when the bare name resolves to
-    a table field (the item itself described with OCCURS, or subordinate
+(** CBL-62: [Some (occurs_name, count)] when the bare name reads a
+    table field (the item itself described with OCCURS, or subordinate
     to one at any depth, in WORKING-STORAGE or LINKAGE); [None]
     otherwise (including genuine iteration binders, which read the loop
-    binder rather than table storage). See the implementation for the
-    resolution mirror. *)
+    binder rather than table storage). Classifies the declaration the
+    read resolves to — one seam with the read itself; see the
+    implementation. *)
 val table_field_occurs :
   Transform_context.context ->
   string -> (Cabol_common.Ast.identifier * int) option
