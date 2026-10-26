@@ -26,6 +26,7 @@ open Cabol_karda
 open Cabol_backend
 
 module M = Karda.Surface
+module OL = Cabol_common.Optimization_level
 
 let read_file path = In_channel.with_open_text path In_channel.input_all
 
@@ -44,20 +45,44 @@ let port_source () =
   read_file
     (port_path "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda")
 
-let port_uplc label =
+let port_artifacts ?level label =
   let outcome =
-    M.compile_located ~path:"karda-fc05-datum-envelope-test.karda"
-      (port_source ())
+    match level with
+    | None ->
+        M.compile_located ~path:"karda-fc05-datum-envelope-test.karda"
+          (port_source ())
+    | Some requested_optimization ->
+        M.compile_located_with ~requested_optimization
+          ~path:"karda-fc05-datum-envelope-test.karda" (port_source ())
   in
   match outcome.Compile.artifacts with
   | Some arts
     when not (Diagnostic.has_error outcome.Compile.diagnostics) ->
-      arts.Backend_artifacts.uplc_text
+      arts
   | _ ->
       assert_failure
         (label ^ ": FC05 port failed to compile: "
         ^ String.concat "\n"
             (List.map Diagnostic.to_string outcome.Compile.diagnostics))
+
+let port_uplc label = (port_artifacts label).Backend_artifacts.uplc_text
+
+(* Substring occurrences of the decode builtin names in the pretty UPLC: the
+   static decode sites on the checked path. Binder names are hex-encoded, so
+   only builtin applications (and O3 float-out wrappers) contribute. *)
+let count_sub hay needle =
+  let n = String.length needle in
+  let rec go i acc =
+    if i + n > String.length hay then acc
+    else if String.sub hay i n = needle then go (i + n) (acc + 1)
+    else go (i + 1) acc
+  in
+  if n = 0 then 0 else go 0 0
+
+let decode_counts uplc =
+  ( count_sub uplc "unConstrData",
+    count_sub uplc "unListData",
+    count_sub uplc "headList" )
 
 (* Reviewer probe "dual_datum_tag_txinfo_integer": datum Constr 99 with the
    vault fields, TxInfo replaced by (I 0). Rendered by
@@ -213,51 +238,88 @@ let bare_var_equals uplc int =
    integer-1 filter admits only Nothing predicates; the dispatch's own tag
    tests compare redeemer tag binders, never the shared Maybe tag. *)
 let test_shared_nothing_prefix _ =
-  let uplc = port_uplc "f1/predicate" in
-  let shared_tag =
-    "_" ^ encode_token "datum-constr" ^ "_"
-    ^ encode_token "datum_scope_maybe_tag"
-    ^ "_0_"
-  in
-  let on_shared expected label =
-    let found =
-      List.filter
-        (fun (_, var) -> contains var shared_tag)
-        (bare_var_equals uplc expected)
-    in
-    match found with
-    | [ (offset, var) ] -> (offset, var)
-    | _ ->
-        assert_failure
-          (Printf.sprintf
-             "f1/envelope keeps one %s test on the shared tag: found %d"
-             label (List.length found))
-  in
-  let nothing_offset, nothing_var = on_shared 1 "Nothing" in
-  let _, just_var = on_shared 0 "Just" in
-  assert_equal ~msg:"f1/envelope/Nothing shares the Just wrapper variable"
-    ~printer:(fun x -> x)
-    just_var nothing_var;
-  let dispatch_tag = encode_token "redeemer_constr_tag" in
-  let dispatch_zero =
-    List.filter
-      (fun (_, var) -> contains var dispatch_tag)
-      (bare_var_equals uplc 0)
-  in
-  let dispatch_offset =
-    match dispatch_zero with
-    | [ (offset, _) ] -> offset
-    | found ->
-        assert_failure
-          (Printf.sprintf "f1/order/single claim dispatch: found %d"
-             (List.length found))
-  in
-  assert_bool "f1/envelope/nothing test sits before the redeemer dispatch"
-    (nothing_offset < dispatch_offset);
-  assert_bool "f1/envelope/checked envelope binds the Maybe pair once"
-    (contains uplc (encode_token "datum_scope_maybe_pair"));
-  assert_bool "f1/envelope/no legacy outer-guard envelope"
-    (not (contains uplc (encode_token "datum_shape_maybe_pair")))
+  (* lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2. *)
+  let uplc_default = port_uplc "f1/predicate" in
+  List.iter
+    (fun level ->
+      let uplc =
+        (port_artifacts ~level "f1/predicate").Backend_artifacts.uplc_text
+      in
+      (match level with
+      | OL.O3 ->
+          assert_equal
+            ~msg:"f1/route/explicit O3 reproduces the default route" uplc_default
+            uplc
+      | OL.O0 | OL.O1 | OL.O2 -> ());
+      let shared_tag =
+        "_" ^ encode_token "datum-constr" ^ "_"
+        ^ encode_token "datum_scope_maybe_tag"
+        ^ "_0_"
+      in
+      let on_shared expected label =
+        let found =
+          List.filter
+            (fun (_, var) -> contains var shared_tag)
+            (bare_var_equals uplc expected)
+        in
+        match found with
+        | [ (offset, var) ] -> (offset, var)
+        | _ ->
+            assert_failure
+              (Printf.sprintf
+                 "f1/envelope keeps one %s test on the shared tag: found %d"
+                 label (List.length found))
+      in
+      let nothing_offset, nothing_var = on_shared 1 "Nothing" in
+      let _, just_var = on_shared 0 "Just" in
+      assert_equal ~msg:"f1/envelope/Nothing shares the Just wrapper variable"
+        ~printer:(fun x -> x)
+        just_var nothing_var;
+      let dispatch_tag = encode_token "redeemer_constr_tag" in
+      let dispatch_zero =
+        List.filter
+          (fun (_, var) -> contains var dispatch_tag)
+          (bare_var_equals uplc 0)
+      in
+      let dispatch_offset =
+        match dispatch_zero with
+        | [ (offset, _) ] -> offset
+        | found ->
+            assert_failure
+              (Printf.sprintf "f1/order/single claim dispatch: found %d"
+                 (List.length found))
+      in
+      (* The shared-prefix textual order forms at O2: at O0/O1 the unoptimized
+         layout nests the dispatch outside the envelope textually (measured
+         offsets), so the before-dispatch order is pinned where the prefix
+         exists. The F2 verdicts below keep pinning envelope-first behavior
+         on the default route. *)
+      (match level with
+      | OL.O2 | OL.O3 ->
+          assert_bool
+            "f1/envelope/nothing test sits before the redeemer dispatch"
+            (nothing_offset < dispatch_offset)
+      | OL.O0 | OL.O1 -> ());
+      (* The Maybe pair is decoded once: the checked envelope binds the pair
+         binder where it survives, and the static decode-site counts pin the
+         shared envelope exactly at every level (O3 counts identical with
+         beta2 on and off: unConstrData 14, unListData 3, headList 28). *)
+      (match level with
+      | OL.O0 | OL.O1 | OL.O2 ->
+          assert_bool "f1/envelope/checked envelope binds the Maybe pair once"
+            (contains uplc (encode_token "datum_scope_maybe_pair"));
+          assert_equal
+            ~msg:"f1/envelope/decode sites pin the shared envelope"
+            ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
+            (16, 3, 27) (decode_counts uplc)
+      | OL.O3 ->
+          assert_equal
+            ~msg:"f1/envelope/decode sites pin the shared envelope"
+            ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
+            (14, 3, 28) (decode_counts uplc));
+      assert_bool "f1/envelope/no legacy outer-guard envelope"
+        (not (contains uplc (encode_token "datum_shape_maybe_pair"))))
+    [ OL.O0; OL.O1; OL.O2; OL.O3 ]
 
 let suite =
   "fc05 datum envelope"
