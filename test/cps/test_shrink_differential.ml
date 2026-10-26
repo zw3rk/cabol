@@ -39,6 +39,15 @@ module O = Cabol_common.Optimization_level
    off), M4 (finding-1 fix reverted: computed heads total again), M5
    (finding-2 fix reverted: rule-2C truncation back).
 
+   Shrinkdiff-r4 adds one generator class: (f) a let-bound lambda whose
+   body calls an in-scope continuation, with its single use under an
+   inner [TLetCont] that rebinds that continuation name (round-2 review
+   finding R2). Fixed witness [witness_shadowed_cont] runs with every
+   configuration so the bounded default run detects M6 (finding-R2 fix
+   reverted: rule-2D continuation-capture check removed). It agrees
+   on/off at HEAD (both sides accept); M6 moves the lambda below the
+   rebinding and rejects.
+
    Seeded and reproducible. [SHRINK_DIFF_SEEDS]/[SHRINK_DIFF_START] resize
    the run (suite default 200; the lane ran 5,000 in scratch).
    [SHRINK_DIFF_LOG] names a file receiving counts and every divergence
@@ -131,7 +140,7 @@ let gen_lambda_forced rng env =
 let rec gen_term rng depth env =
   if depth <= 0 then gen_leaf rng env
   else
-    match Random.State.int rng 10 with
+    match Random.State.int rng 11 with
     | 0 ->
         let x = pick_array rng var_pool in
         TLet
@@ -230,6 +239,32 @@ let rec gen_term rng depth env =
                     TContApp (c, List.init n (fun _ -> v ())),
                     gen_term rng (depth - 1) { env with vars = x :: env.vars } )
             ))
+    | 10 -> (
+        (* Shadowed continuation capture (shrinkdiff-r4 finding R2): a
+           let-bound lambda whose body calls an in-scope continuation,
+           with its single use under an inner [TLetCont] that rebinds
+           that continuation name. Rule 2D must decline the move; the
+           use is a single [TApp] so the site always fires
+           structurally. Bodies stay flat so the term terminates. *)
+        match arity1_conts env with
+        | [] -> gen_leaf rng env
+        | names ->
+            let h = pick_list rng names in
+            let x = pick_array rng var_pool in
+            let p = pick_array rng var_pool in
+            let q = pick_array rng var_pool in
+            let v () = gen_value rng env in
+            let lam =
+              TApp
+                ( TValue (VBuiltin "lambda"),
+                  [ TVar p; TPrimApp (PChooseUnit, [ v (); v () ], h) ] )
+            in
+            TLet
+              ( x, lam,
+                TLetCont
+                  ( h, [ q ],
+                    gen_term rng (depth - 1) env,
+                    TApp (TVar x, [ TValue VUnit ]) ) ))
     | _ -> gen_leaf rng env
 
 and gen_leaf rng env =
@@ -351,6 +386,26 @@ let witness_non_tail_halt =
                 ( "ignored",
                   TContApp ("wk", [ TValue (VInt 1) ]),
                   TError "w-halt" ) ) ) )
+
+(* Fixed witness (shrinkdiff-r4): a rule-2D site whose let-bound lambda
+   calls the outer [h] while its single use sits under an inner
+   [TLetCont] rebinding [h] to an error. Same shape as the
+   [r2_capture_input] regression in test_located_cps.ml (the reviewer's
+   capture probe), wrapped in the live outer continuations. The fixed
+   guard declines the move, so both sides call the outer identity [h]
+   and accept; M6 (rule-2D capture check removed) moves the lambda
+   below the rebinding and every input rejects. *)
+let witness_shadowed_cont =
+  let unit = TValue VUnit in
+  let lam p body = TApp (TValue (VBuiltin "lambda"), [ TVar p; body ]) in
+  TLetCont
+    ( "k", [ "x" ], TVar "x",
+      TLetCont
+        ( "h", [ "y" ], TVar "y",
+          TLet
+            ( "f", lam "u" (TPrimApp (PChooseUnit, [ unit; unit ], "h")),
+              TLetCont ("h", [ "q" ], TError "w-shadowed-inner",
+                TApp (TVar "f", [ unit ])) ) ) )
 
 module CSet = Set.Make (String)
 
@@ -692,7 +747,7 @@ let test_shrink_differential _ =
       valid_bodies := (seed, body) :: !valid_bodies)
   done;
   (* Fixed witnesses run with every configuration, so the bounded
-     default run detects the M3/M4/M5 power mutations (see above). *)
+     default run detects the M3/M4/M5/M6 power mutations (see above). *)
   List.iter
     (fun (seed, body) ->
       let prog =
@@ -704,7 +759,8 @@ let test_shrink_differential _ =
       else (
         incr valid;
         valid_bodies := (seed, body) :: !valid_bodies))
-    [ (-1, witness_computed_head); (-2, witness_non_tail_halt) ];
+    [ (-1, witness_computed_head); (-2, witness_non_tail_halt);
+      (-3, witness_shadowed_cont) ];
   let valid_bodies = List.rev !valid_bodies in
   List.iter
     (fun (_, body) ->
