@@ -205,10 +205,24 @@
                                                                     [(builtin lessThanInteger)
                                                                     unstr_srclen_66_13041
                                                                     (con integer 1)]
+                                                                    [(lam unstr_ended_80_13061
                                                                     [(lam unstr_m_83_13063
+                                                                    [(lam unstr_ismatch_86_13065
                                                                     [(lam unstr_newscan_117_13079
+                                                                    [(lam unstr_newexamined_118_13080
                                                                     [(lam unstr_m_123_13082
+                                                                    [(lam unstr_act1_139_13090
                                                                     (con unit ()))
+                                                                    [(builtin addInteger)
+                                                                    (force
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    unstr_ended_80_13061
+                                                                    (delay
+                                                                    (con integer 0))
+                                                                    (delay
+                                                                    (con integer 1))])
+                                                                    (con integer 1)]])
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     unstr_newscan_117_13079
@@ -221,24 +235,31 @@
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    (con integer 0)
-                                                                    unstr_srclen_66_13041]
-                                                                    (con bool True)
-                                                                    (con bool False))
+                                                                    unstr_ended_80_13061
                                                                     (delay
                                                                     (con integer 0))
                                                                     (delay
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
+                                                                    unstr_ismatch_86_13065
+                                                                    (delay
+                                                                    [(builtin addInteger)
                                                                     unstr_m_83_13063
-                                                                    (con integer 0)]
-                                                                    (con bool True)
-                                                                    (con bool False))
+                                                                    unstr_dellen_67_13042])
+                                                                    (delay
+                                                                    unstr_srclen_66_13041)]))])])
+                                                                    (force
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    unstr_ended_80_13061
+                                                                    (delay
+                                                                    (con integer 0))
+                                                                    (delay
+                                                                    (force
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    unstr_ismatch_86_13065
                                                                     (delay
                                                                     [(builtin addInteger)
                                                                     unstr_m_83_13063
@@ -247,13 +268,25 @@
                                                                     unstr_srclen_66_13041)]))])])
                                                                     (case
                                                                     [(builtin lessThanInteger)
+                                                                    unstr_m_83_13063
+                                                                    (con integer 0)]
+                                                                    (con bool True)
+                                                                    (con bool False))])
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
                                                                     (con integer 0)
                                                                     unstr_srclen_66_13041]
                                                                     (con integer -1)
                                                                     [unstr_find_68_13057
                                                                     (con integer 0)
                                                                     unstr_srclen_66_13041
-                                                                    unstr_dellen_67_13042])]
+                                                                    unstr_dellen_67_13042])])
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    (con integer 0)
+                                                                    unstr_srclen_66_13041]
+                                                                    (con bool True)
+                                                                    (con bool False))]
                                                                     (error)))
                                                                     [(lam f_13052
                                                                     [(lam x_13055
