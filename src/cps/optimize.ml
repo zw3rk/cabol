@@ -254,54 +254,115 @@ let rec optimize_field_accesses term =
   | THalt t -> THalt (optimize_field_accesses t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
-(** Array access optimization - optimize constant array indices *)
-let rec optimize_array_accesses term =
+(** Every name occurring anywhere in [term] — term variables (bound and
+    free), continuation names (bound uses: [TLetCont] binders and
+    parameters; free uses: [TContApp]/[TPrimApp] targets), and
+    lambda-builtin parameters (which appear as [TVar] nodes, so the
+    generic [TVar] case collects them). Over-approximation is safe: a
+    needlessly skipped spelling only costs a higher counter suffix. *)
+let rec all_names_cps term =
   match term with
-  | TLocated (loc, term) -> TLocated (loc, optimize_array_accesses term)
-  | TPrimApp (PListNth, [ arr; index ], k) -> (
-      match view index with
-      | (* DEF-B-05: idx 0 sent [generate_access (idx-1)] into unbounded
-           recursion; expand only non-negative *1-based* results. *)
-      TValue (VInt idx) when idx >= 1 ->
-          (* Constant array index - generate direct tail/head sequence *)
-          stats.array_accesses_optimized <- stats.array_accesses_optimized + 1;
-          let rec generate_access n lst =
-            if n = 0 then TPrimApp (PHeadList, [ lst ], k)
-            else
-              (* L8: the generated names were non-fresh, so two array
-                 accesses lowered in the same term collided on
-                 tail_<n>_k. Freshen per expansion. *)
-              let k_tail = Transform_utils.fresh_cont (Printf.sprintf "tail_%d_k" n) in
-              let tail_var = Transform_utils.fresh_var (Printf.sprintf "tail_%d" n) in
-              TLetCont
-                ( k_tail,
-                  [ tail_var ],
-                  generate_access (n - 1) (TVar tail_var),
-                  TPrimApp (PTailList, [ lst ], k_tail) )
-          in
-          (* Adjust for 1-based COBOL indexing. *)
-          generate_access (idx - 1) arr
-      | _ ->
-          TPrimApp
-            ( PListNth,
-              List.map optimize_array_accesses [ arr; index ],
-              k ))
-  | TLet (x, t1, t2) ->
-      TLet (x, optimize_array_accesses t1, optimize_array_accesses t2)
+  | TLocated (_, term) -> all_names_cps term
+  | TValue _ | TError _ -> SSet.empty
+  | TVar x -> SSet.singleton x
+  | TLet (y, t1, t2) ->
+      SSet.add y (SSet.union (all_names_cps t1) (all_names_cps t2))
   | TLetCont (k, params, cont_body, body) ->
-      TLetCont (k, params, optimize_array_accesses cont_body, optimize_array_accesses body)
-  | TApp (f, args) -> 
-      TApp (optimize_array_accesses f, List.map optimize_array_accesses args)
-  | TContApp (k, args) -> 
-      TContApp (k, List.map optimize_array_accesses args)
-  | TPrimApp (op, args, k) -> 
-      TPrimApp (op, List.map optimize_array_accesses args, k)
-  | TIf (cond, t, e) ->
-      TIf (optimize_array_accesses cond, optimize_array_accesses t, optimize_array_accesses e)
-  | TSelect (record, field) ->
-      TSelect (optimize_array_accesses record, field)
-  | THalt t -> THalt (optimize_array_accesses t)
-  | (TValue _ | TVar _ | TError _) as t -> t
+      List.fold_right SSet.add (k :: params)
+        (SSet.union (all_names_cps cont_body) (all_names_cps body))
+  | TApp (f, args) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (all_names_cps a))
+        (all_names_cps f) args
+  | TContApp (k, args) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (all_names_cps a))
+        (SSet.singleton k) args
+  | TPrimApp (_, args, k) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (all_names_cps a))
+        (SSet.singleton k) args
+  | TIf (c, t, e) ->
+      SSet.union (all_names_cps c)
+        (SSet.union (all_names_cps t) (all_names_cps e))
+  | TSelect (record, _) -> all_names_cps record
+  | THalt t -> all_names_cps t
+
+(** A [fresh_var]/[fresh_cont] supply that can never rebind a name
+    already in the rewritten term (R3-array): [make_avoid_namer term]
+    snapshots every name in [term], and each draw skips candidates
+    already taken, recording the minted name for later draws. Without
+    a collision the first draw keeps the historical spelling, so real
+    compiler outputs stay byte-identical. *)
+let make_avoid_namer term =
+  let taken = ref (all_names_cps term) in
+  let draw mint prefix =
+    let rec go () =
+      let name = mint prefix in
+      if SSet.mem name !taken then go ()
+      else (taken := SSet.add name !taken; name)
+    in
+    go ()
+  in
+  (draw Transform_utils.fresh_var, draw Transform_utils.fresh_cont)
+
+(** Array access optimization - optimize constant array indices *)
+let optimize_array_accesses term =
+  (* R3-array: draw every generated binder from one avoid-set over the
+     input term, so a new [TLetCont] can neither capture a continuation
+     the moved array expression jumps to nor shadow a term variable it
+     reads. Historical spellings are kept when nothing collides. *)
+  let fresh_var, fresh_cont = make_avoid_namer term in
+  let rec loop term =
+    match term with
+    | TLocated (loc, inner) -> TLocated (loc, loop inner)
+    | TPrimApp (PListNth, [ arr; index ], k) -> (
+        match view index with
+        | (* DEF-B-05: idx 0 sent [generate_access (idx-1)] into unbounded
+             recursion; expand only non-negative *1-based* results. *)
+        TValue (VInt idx) when idx >= 1 ->
+            (* Constant array index - generate direct tail/head sequence *)
+            stats.array_accesses_optimized <- stats.array_accesses_optimized + 1;
+            let rec generate_access n lst =
+              if n = 0 then TPrimApp (PHeadList, [ lst ], k)
+              else
+                (* L8: the generated names were non-fresh, so two array
+                   accesses lowered in the same term collided on
+                   tail_<n>_k. Freshen per expansion — through the
+                   avoid-set, so they also avoid the term's own names. *)
+                let k_tail = fresh_cont (Printf.sprintf "tail_%d_k" n) in
+                let tail_var = fresh_var (Printf.sprintf "tail_%d" n) in
+                TLetCont
+                  ( k_tail,
+                    [ tail_var ],
+                    generate_access (n - 1) (TVar tail_var),
+                    TPrimApp (PTailList, [ lst ], k_tail) )
+            in
+            (* Adjust for 1-based COBOL indexing. *)
+            generate_access (idx - 1) arr
+        | _ ->
+            TPrimApp
+              ( PListNth,
+                List.map loop [ arr; index ],
+                k ))
+    | TLet (x, t1, t2) ->
+        TLet (x, loop t1, loop t2)
+    | TLetCont (k, params, cont_body, body) ->
+        TLetCont (k, params, loop cont_body, loop body)
+    | TApp (f, args) ->
+        TApp (loop f, List.map loop args)
+    | TContApp (k, args) ->
+        TContApp (k, List.map loop args)
+    | TPrimApp (op, args, k) ->
+        TPrimApp (op, List.map loop args, k)
+    | TIf (cond, t, e) ->
+        TIf (loop cond, loop t, loop e)
+    | TSelect (record, field) ->
+        TSelect (loop record, field)
+    | THalt t -> THalt (loop t)
+    | (TValue _ | TVar _ | TError _) as t -> t
+  in
+  loop term
 
 (* Constant folding — evaluate operations on constants. *)
 
