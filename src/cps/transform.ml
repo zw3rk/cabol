@@ -2454,7 +2454,11 @@ and transform_stmt_body ctx stmt =
          subordinate table-field reference reads one element and is
          refused. *)
       Transform_expr.refuse_display_operand ctx op;
-      let value = Transform_expr.transform_operand ~as_whole:true ctx op in
+      let value =
+        Transform_expr.transform_operand
+          ~whole:(Some Transform_expr.Display_occurs)
+          ctx op
+      in
       let k = fresh_cont "display" in
       let result = fresh_var "trace_result" in
       TLetCont
@@ -4784,7 +4788,11 @@ and transform_call_stmt ctx call =
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
          against each known builtin name and dispatch to the corresponding
-         implementation, falling through to TError for unknown names. *)
+         implementation, falling through to TError for unknown names.
+         CBL-62 (checked by default): the target is one bytestring
+         value — an unsubscripted table field reads a list where one
+         value is expected. *)
+      Transform_expr.refuse_table_field_element ctx id;
       let id_term = Transform_expr.transform_identifier ctx id in
       List.fold_right (fun (name, builder) fallback ->
         let k_eq = fresh_cont "call_eq" in

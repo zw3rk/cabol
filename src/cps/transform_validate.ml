@@ -183,7 +183,12 @@ let transform_validate ctx = function
          Data-wrapped bytestring). When [id] is a LINKAGE field the lookup
          chain already yields Data, but a WORKING-STORAGE bytestring
          constant lands as a raw bytestring — wrap it with PBData so both
-         sides of the equality are Data-typed. *)
+         sides of the equality are Data-typed.
+
+         CBL-62 (checked by default): the key is one Data value — an
+         unsubscripted table field reads a list where one key is
+         expected. *)
+      Transform_expr.refuse_table_field_element ctx id;
       let pkh_term = Transform_expr.transform_identifier ctx id in
       let is_linkage =
         Field_resolver.find_field_hierarchical
@@ -313,6 +318,10 @@ let transform_validate ctx = function
             node = AEOperand (OpIdentifier flag);
           }
         in
+        (* CBL-62 (checked by default): the present flag is one
+           integer value — an unsubscripted table field reads a list
+           where one value is expected. *)
+        Transform_expr.refuse_table_field_element ctx flag;
         let raw = Transform_expr.transform_identifier ctx flag in
         let raw_var = fresh_var "sig_present_raw" in
         TLet (raw_var, raw,
@@ -371,7 +380,12 @@ let transform_validate ctx = function
          Interval → LowerBound → Extended → Finite time value, then honors
          the LowerBound closure boolean: deadline < effective start, where a
          STRICT lower bound makes effective start = value + 1 and a closed
-         one leaves it at the raw value (Plutus bound comparison). *)
+         one leaves it at the raw value (Plutus bound comparison).
+
+         CBL-62 (checked by default): the deadline is one integer
+         value — an unsubscripted table field reads a list where one
+         value is expected. *)
+      Transform_expr.refuse_table_field_element ctx id;
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -423,7 +437,12 @@ let transform_validate ctx = function
          a STRICT upper bound (e.g. [strictTo t]) makes effective end =
          value − 1 and a closed one leaves it at the raw value. The
          raw-value comparison treated every upper bound as closed — off by
-         one millisecond against strict-upper ranges. *)
+         one millisecond against strict-upper ranges.
+
+         CBL-62 (checked by default): the expiry is one integer
+         value — an unsubscripted table field reads a list where one
+         value is expected. *)
+      Transform_expr.refuse_table_field_element ctx id;
       let expiry_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -466,7 +485,12 @@ let transform_validate ctx = function
          UpperBound closure boolean: deadline < effective end, where a STRICT
          upper bound makes effective end = value − 1 and a closed one leaves
          it at the raw value, so a deadline equal to a strict upper bound is
-         no longer "after" it. *)
+         no longer "after" it.
+
+         CBL-62 (checked by default): the deadline is one integer
+         value — an unsubscripted table field reads a list where one
+         value is expected. *)
+      Transform_expr.refuse_table_field_element ctx id;
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -773,7 +797,15 @@ let validate_time_at_or_after_fence ctx bound_op =
       preamble). Without this clause an `ASSERT ... MATCHES D-REDEEMER`
       pattern would lift the already-[Data] value through [PIData]
       and fail at runtime with "Type mismatch: Expected integer". *)
+
+(** CBL-62 (checked by default): the lifted identifier is one Data
+    value compared with [PEqualsData] — an unsubscripted table field
+    reads a list where one value is expected. A LINKAGE level-01
+    record name reads the whole record (never an element) and stays
+    legal: a bare record resolves with an empty path, which never
+    classifies. *)
 let lift_identifier_to_data ctx id result_var body =
+  Transform_expr.refuse_table_field_element ctx id;
   let is_linkage_record =
     List.exists (fun (rec_name, _, _) ->
       String.uppercase_ascii rec_name = String.uppercase_ascii id

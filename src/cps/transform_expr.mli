@@ -212,8 +212,16 @@ val find_datum_description :
 val transform_identifier :
   Transform_context.context ->
   Cabol_common.Ast.identifier -> Cps_ast.term
+
+(** A whole-table position opting out of the CBL-62 element check
+    (checked by default); each constructor names the reason at the
+    call site. *)
+type whole_reason =
+  | Display_occurs  (** DISPLAY trace of an OCCURS item itself *)
+  | List_param of string  (** whole-list FUNCTION parameter of builtin [string] *)
+
 val transform_operand :
-  ?as_whole:bool ->
+  ?whole:whole_reason option ->
   ?loc:Cabol_common.Ast.loc ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term

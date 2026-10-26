@@ -492,6 +492,12 @@ let transform_perform_thru ctx ?site from_para to_para =
     body code expects. PIC type drives the unwrap choice; non-
     LINKAGE accumulators (WS variables) pass through unchanged. *)
 let make_accumulator_init ctx acc =
+  (* CBL-62: no check here — an accumulator always denotes a name the
+     loop body writes, and every body-write site already classifies
+     that name (checked by default), with the diagnostic located at
+     the write. Checking the plumbing read as well would only preempt
+     that located refusal with a statement-span one (the
+     cbl62-perfbody pin keeps the destination operand location). *)
   let raw = Transform_expr.transform_identifier ctx acc in
   let is_local = List.mem_assoc acc ctx.local_overrides in
   let is_linkage =

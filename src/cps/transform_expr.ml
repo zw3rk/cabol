@@ -324,7 +324,7 @@ let find_data_desc ctx name =
     statement-destination sites that bind a bare name without going
     through an operand) call [refuse_table_field_element] and friends;
     whole-table positions opt out explicitly (see [transform_operand]'s
-    [~as_whole]). *)
+    [~whole]). *)
 
 (** True when [name] is bound as a genuine iteration variable by an
     enclosing SEARCH VARYING index / PERFORM VARYING MAP key+value
@@ -893,6 +893,20 @@ let refuse_display_operand ctx ?loc op =
       | None -> refuse_bare field)
   | _ -> ()
 
+(** A whole-table position opting out of the CBL-62 element check
+    (checked by default): the operand is taken as one UPLC value
+    rather than one table element, so an unsubscripted table field
+    stays legal. Each constructor names the reason at the call site.
+    Positions that never pass through [transform_operand] need no
+    opt-out: the SEARCH/SEARCH ALL table name (resolved through
+    [find_occurs_count]), LENGTH OF and the CONTAINS/IN list (opened
+    through [Transform_v3_helpers.with_iter_list]), MAP-OF names, the
+    INSPECT tallying target (counted as a whole list), and subscripted
+    element reads ([OpArrayAccess]/[OpQualifiedArray]). *)
+type whole_reason =
+  | Display_occurs  (** DISPLAY trace of an OCCURS item itself *)
+  | List_param of string  (** whole-list FUNCTION parameter of builtin [string] *)
+
 (** Transform an identifier that might be a field access or REDEFINES.
 
     Resolution order:
@@ -1118,25 +1132,20 @@ let rec transform_identifier ctx id =
 
 (** Transform operand to CPS term.
 
-    [~as_whole] marks a whole-value read: the operand is taken as one
-    UPLC value rather than one table element, so a bare table field
-    stays legal (CBL-62 covers element reads, not whole-table reads).
-    Whole-Data FUNCTION arguments (HEAD-LIST/TAIL-LIST/NULL-LIST and
-    the other KData positions from the builtin table) use it, as does
-    the DISPLAY trace of an OCCURS item itself; DISPLAY of a
-    subordinate goes through [refuse_display_operand] instead.
-    [~loc] carries the reference's own span when the caller has one
-    (an expression span or a recorded operand span); element-position
-    refusals report it, falling back to the enclosing statement span.
-    Every other caller takes the default element read at the statement
-    span. *)
-and transform_operand ?(as_whole = false) ?loc ctx = function
+    [~whole] marks a whole-value read (see [whole_reason]); [None]
+    (the default) is an element read, and an unsubscripted table-field
+    reference there is a located compile error. [~loc] carries the
+    reference's own span when the caller has one (an expression span
+    or a recorded operand span); element-position refusals report it,
+    falling back to the enclosing statement span. Every other caller
+    takes the default element read at the statement span. *)
+and transform_operand ?(whole = None) ?loc ctx = function
   | OpIdentifier id ->
       (* CBL-62: an unsubscripted table-field reference at an element-value
          position is a located compile error. Subscripted reads
-         ([OpArrayAccess]/[OpQualifiedArray]) and whole-table positions
-         (SEARCH, LENGTH OF, CONTAINS/IN) never pass through this arm. *)
-      (if not as_whole then refuse_table_field_element ctx ?loc id);
+         ([OpArrayAccess]/[OpQualifiedArray]) and the bespoke
+         whole-table positions above never pass through this arm. *)
+      (if whole = None then refuse_table_field_element ctx ?loc id);
       transform_identifier ctx id
   | OpLiteral s ->
       (* CABOL alphanumeric literals ("hello", etc.) map to UPLC
@@ -1641,7 +1650,7 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
              refused here too, classifying the RESOLVED declaration
              (the same resolution the read uses) on every branch
              including LINKAGE. *)
-          (if not as_whole then refuse_linkage_qualified_element ctx ?loc result field);
+          (if whole = None then refuse_linkage_qualified_element ctx ?loc result field);
           field_access_from_result ctx result
        | None ->
            (* Not a LINKAGE field. CBL-62: an unsubscripted table-field
@@ -1651,7 +1660,7 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
               read below binds) rather than the bare field name —
               so [X OF G] (table) refuses while [X OF H] (scalar)
               compiles — unless this is a whole-value read. *)
-           (if not as_whole then refuse_ws_qualified_element ctx ?loc field record);
+           (if whole = None then refuse_ws_qualified_element ctx ?loc field record);
            (* [ws_qualifier_gate]: [record] is a WS level-01 group
               whose subordinates include [field]; resolve via the
               qualified binding emitted by
@@ -1683,13 +1692,13 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
           (* CBL-62: classify the RESOLVED LINKAGE declaration (the
              same resolution the read uses), on every branch including
              LINKAGE. *)
-          (if not as_whole then refuse_linkage_qualified_element ctx ?loc result field);
+          (if whole = None then refuse_linkage_qualified_element ctx ?loc result field);
           field_access_from_result ctx result
       | None ->
           (* CBL-62: the read below falls back to the bare identifier
              for a non-LINKAGE multi-qualification, so the bare name
              is the resolved declaration here. *)
-          (if not as_whole then refuse_table_field_element ctx ?loc field);
+          (if whole = None then refuse_table_field_element ctx ?loc field);
           if List.exists
                (Field_resolver.linkage_name_exists
                   ctx.linkage_records ctx.linkage_param_names)
@@ -1831,22 +1840,31 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
          so the resulting CPS is closed under the cont-binding
          invariant.
 
-         CBL-62: parameters that take a whole list (the KData
-         positions from the builtin table — HEAD-LIST/TAIL-LIST/
-         NULL-LIST and friends) are whole-table positions: an
-         unsubscripted table field there reads the whole list, exactly
-         as at base. Element-typed parameters keep the check. *)
+         CBL-62 (checked by default): only parameters that consume
+         a whole list (see
+         [Cabol_validation.Type_checker.function_list_positions] —
+         NULL-LIST/HEAD-LIST/TAIL-LIST and CONSTR-DATA fields) opt out
+         with [List_param]: an unsubscripted table field there reads
+         the whole list, exactly as at base. Every other parameter
+         expects one value and keeps the element check — the same
+         classification the CALL USING surface uses for the same
+         builtin parameter. *)
       let whole =
         match
-          Cabol_validation.Type_checker.function_whole_data_positions
-            fname (List.length args)
+          Cabol_validation.Type_checker.function_list_positions fname
+            (List.length args)
         with
         | None -> []
         | Some ps -> ps
       in
       let arg_terms =
         List.mapi
-          (fun i op -> transform_operand ~as_whole:(List.mem i whole) ctx op)
+          (fun i op ->
+            transform_operand
+              ~whole:
+                (if List.mem i whole then Some (List_param fname)
+                 else None)
+              ctx op)
           args
       in
       (* Auto-unwrap Data-carrying operands before native primops.
@@ -1960,15 +1978,15 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
       let unary_fn op kname  = primop_term op kname 1 in
       let binary_fn op kname = primop_term op kname 2 in
       let ternary_fn op kname = primop_term op kname 3 in
-      let lift_data_arg op =
-        (* CBL-62: every [lift_data_arg] call site is a KData
-           (whole-Data) FUNCTION position — HEAD-LIST/TAIL-LIST/
-           NULL-LIST, UN-I/UN-B/SERIALISE-DATA, EQ-DATA, LIST-DATA
-           items, CONSTR-DATA fields, COUNT-SIGNATURES signers and the
-           value-lookup hashes/policies/names — so the operand reads
-           the whole Data value (a whole list for a table), never one
-           element. *)
-        let raw = transform_operand ~as_whole:true ctx op in
+      let lift_data_arg ?(whole = None) op =
+        (* CBL-62: [lift_data_arg] call sites are KData FUNCTION
+           positions. Whole-list positions (HEAD-LIST/TAIL-LIST/
+           NULL-LIST via [with_unlisted_data], CONSTR-DATA fields) pass
+           [~whole] explicitly; every other call site (UN-I/UN-B/
+           SERIALISE-DATA, EQ-DATA, LIST-DATA items, COUNT-SIGNATURES
+           signers, value-lookup hashes/policies/names) takes the
+           default element read — one Data value, never a whole list. *)
+        let raw = transform_operand ~whole ctx op in
         let already_data =
           match op with
           | Cabol_common.Ast.OpIdentifier id ->
@@ -2065,7 +2083,7 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
         let data = fresh_var (label ^ "_data") in
         let list = fresh_var (label ^ "_list") in
         let k_unlist = fresh_cont (label ^ "_unlist") in
-        TLet (data, lift_data_arg data_op,
+        TLet (data, lift_data_arg ~whole:(Some (List_param label)) data_op,
           TLetCont (k_unlist, [list],
             body_with_list list,
             TPrimApp (PUnListData, [TVar data], k_unlist)))
@@ -2440,7 +2458,9 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
                  let k_unlist = fresh_cont "constr_data_unlist" in
                  let k_constr = fresh_cont "constr_data" in
                  let r = fresh_var "constr_data_result" in
-                 TLet (fields_data, lift_data_arg fields_op,
+                 TLet (fields_data,
+                   lift_data_arg ~whole:(Some (List_param "CONSTR-DATA"))
+                     fields_op,
                    TLetCont (k_constr, [r], TVar r,
                      TLetCont (k_unlist, [fields],
                        (* The tag shares the integer-position
@@ -2747,9 +2767,10 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
               CURRENT-POLICY-ID, OCCURS element) pass through
               unchanged, otherwise PBData-wrap. *)
            let lift op =
-             (* CBL-62: policy/name are KData (whole-Data) FUNCTION
-                positions — a whole read, never one element. *)
-             let raw = transform_operand ~as_whole:true ctx op in
+             (* CBL-62: policy/name are one-Data-value positions (the
+                lookup consumes one Data each) — the default element
+                read, shared with the CALL USING surface. *)
+             let raw = transform_operand ctx op in
              let already_data =
                match op with
                | Cabol_common.Ast.OpIdentifier id ->
@@ -2790,9 +2811,10 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
               element) pass through unchanged, otherwise
               PBData-wrap. *)
            let lift op =
-             (* CBL-62: policy/name are KData (whole-Data) FUNCTION
-                positions — a whole read, never one element. *)
-             let raw = transform_operand ~as_whole:true ctx op in
+             (* CBL-62: policy/name are one-Data-value positions (the
+                lookup consumes one Data each) — the default element
+                read, shared with the CALL USING surface. *)
+             let raw = transform_operand ctx op in
              let already_data =
                match op with
                | Cabol_common.Ast.OpIdentifier id ->
@@ -2832,9 +2854,10 @@ and transform_operand ?(as_whole = false) ?loc ctx = function
               CURRENT-POLICY-ID, OCCURS element) pass through
               unchanged, otherwise PBData-wrap. *)
            let lift op =
-             (* CBL-62: policy/name are KData (whole-Data) FUNCTION
-                positions — a whole read, never one element. *)
-             let raw = transform_operand ~as_whole:true ctx op in
+             (* CBL-62: policy/name are one-Data-value positions (the
+                lookup consumes one Data each) — the default element
+                read, shared with the CALL USING surface. *)
+             let raw = transform_operand ctx op in
              let already_data =
                match op with
                | Cabol_common.Ast.OpIdentifier id ->

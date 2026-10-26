@@ -578,44 +578,43 @@ let function_result_kind norm : result_kind =
   | Some spec -> spec.result
   | None -> RUnknown
 
-(** 0-based positions of a FUNCTION's whole-Data ([KData]) parameters:
-    positions the Cardano lowering reads as one Data value (a whole
-    list when the operand names a table), so an unsubscripted table
-    field there is a whole-table read — CBL-62 covers element reads
-    only. [None] when [name] is not a known FUNCTION (unknown
-    functions keep the element check on every argument).
+(** 0-based positions of a FUNCTION's whole-list parameters: the
+    [KData] positions where the Cardano lowering consumes a builtin
+    LIST, so an unsubscripted table field there reads the whole list —
+    a whole-table position CBL-62 never refuses. Every other [KData]
+    position expects ONE Data value and stays an element position.
+    [None] when [name] is not a known FUNCTION (unknown functions keep
+    the element check on every argument); [Some []] for a known
+    FUNCTION with no whole-list position. Shared by the FUNCTION
+    surface and the CALL USING surface so both classify the same
+    builtin parameter the same way.
 
-    Derived from [builtin_function_table], not hand-listed: [Fixed n]
-    takes the positions whose kind is [KData]; [Variadic_data]
-    (LIST-DATA: every item is Data) takes every position [0..nargs-1];
-    [Flag_signer_pairs] (COUNT-SIGNATURES-IN: present-flag/[KInt] and
-    signer/[KData] pairs) takes the odd positions. *)
-let function_whole_data_positions name nargs : int list option =
-  match
-    List.assoc_opt (normalise_function_name name) builtin_function_table
-  with
-  | None -> None
-  | Some spec -> (
-      match spec.arity with
-      | Fixed _ ->
-          let rec go i kinds acc =
-            match kinds with
-            | [] -> Some (List.rev acc)
-            | KData :: rest -> go (i + 1) rest (i :: acc)
-            | _ :: rest -> go (i + 1) rest acc
-          in
-          go 0 spec.kinds []
-      | Variadic_data ->
-          let rec range i acc =
-            if i < 0 then acc else range (i - 1) (i :: acc)
-          in
-          Some (range (nargs - 1) [])
-      | Flag_signer_pairs ->
-          let rec odds i acc =
-            if i >= nargs then Some (List.rev acc)
-            else odds (i + 2) (i :: acc)
-          in
-          odds 1 [])
+    Derived from the lowering's primop consumption
+    (Cabol_cps.Transform_expr), stated per entry:
+    - NULL-LIST/HEAD-LIST/TAIL-LIST position 0: the operand is lifted
+      to Data, unlisted ([PUnListData]) and consumed by
+      nullList/headList/tailList — a builtin list.
+    - CONSTR-DATA position 1 (fields): the operand is lifted to Data,
+      unlisted and consumed by constrData as the fields list — a
+      builtin list ([Data]).
+    - Everything else [KData] is one Data value: UN-I-DATA (unIData),
+      UN-B-DATA (unBData), SERIALISE-DATA (serialiseData), EQ-DATA and
+      friends (equalsData), LIST-DATA items (each consed as one Data),
+      COUNT-SIGNATURES-IN signers (one key each), and every
+      value/sum/count lookup hash/policy/name/address (one Data each).
+      An unsubscripted table there reads a list where one Data is
+      expected: an element position. *)
+let function_list_positions name _nargs : int list option =
+  match normalise_function_name name with
+  | "NULL-LIST" | "NULL_LIST" | "HEAD-LIST" | "HEAD_LIST" | "TAIL-LIST"
+  | "TAIL_LIST" ->
+      Some [ 0 ]
+  | "CONSTR-DATA" | "CONSTR_DATA" -> Some [ 1 ]
+  | _ -> (
+      match List.assoc_opt (normalise_function_name name) builtin_function_table
+      with
+      | None -> None
+      | Some _ -> Some [])
 
 (** A DATA ITEM's run-time kind is not fixed by its PICTURE in CABOL:
     base programs MOVE TRUE or a G1 element into a numeric item and use

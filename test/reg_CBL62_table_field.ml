@@ -669,9 +669,14 @@ let test_whole_tail_display _ =
   let uplc = compile_source ~label:"cbl62-taildisp" ~source Opt.O1 in
   check_accept ~label:"cbl62-taildisp" ~uplc ~arg:whole_list_datum_arg
 
-(* Finding 3 breadth: the other KData positions (CONSTR-DATA fields,
-   SERIALISE-DATA, LIST-DATA items) are whole-table positions too —
-   compile and accept as at base. *)
+(* Round-3 restructure: only parameters that consume a builtin LIST
+   are whole-table positions (NULL-LIST/HEAD-LIST/TAIL-LIST,
+   CONSTR-DATA fields — pinned above). SERIALISE-DATA takes one Data
+   value (serialiseData) and each LIST-DATA item is consed as one Data
+   value: an unsubscripted table there reads a list where one Data is
+   expected, so both refuse with CBL-62 (at the statement span until
+   the operand-span table lands; the matrix test re-pins the operand
+   column). *)
 let test_whole_constr_fields _ =
   require_pluc ();
   let source, _ =
@@ -685,27 +690,123 @@ let test_whole_constr_fields _ =
   check_accept ~label:"cbl62-constrf" ~uplc ~arg:whole_list_datum_arg
 
 let test_whole_serialise _ =
-  require_pluc ();
-  let source, _ =
+  let source, body_start =
     build ~id:"CBL62-SERIAL" ~linkage:linkage_input_lk_table
       ~ws:[ "01 B PIC X." ]
       ~body:
         [ "MOVE FUNCTION SERIALISE-DATA(LK-I) TO B.";
           "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
   in
-  let uplc = compile_source ~label:"cbl62-serial" ~source Opt.O1 in
-  check_accept ~label:"cbl62-serial" ~uplc ~arg:whole_list_datum_arg
+  check_cbl62 ~label:"cbl62-serial" ~field:"LK-I" ~occurs:"LK-I" ~count:3
+    ~line:body_start ~col:7 source
 
 let test_whole_list_data _ =
-  require_pluc ();
-  let source, _ =
+  let source, body_start =
     build ~id:"CBL62-LISTDATA" ~linkage:linkage_input_lk_table
       ~ws:[ "01 D USAGE DATA." ]
       ~body:
         [ "MOVE FUNCTION LIST-DATA(LK-I) TO D."; "DISPLAY D."; "ACCEPT." ]
   in
-  let uplc = compile_source ~label:"cbl62-listdata" ~source Opt.O1 in
-  check_accept ~label:"cbl62-listdata" ~uplc ~arg:whole_list_datum_arg
+  check_cbl62 ~label:"cbl62-listdata" ~field:"LK-I" ~occurs:"LK-I"
+    ~count:3 ~line:body_start ~col:7 source
+
+(* Round-3 finding 4: a KData parameter that expects ONE Data value is
+   an element position. LINKAGE D USAGE DATA OCCURS 3 holds
+   [I 7, I 7, I 7] under the shared whole-list datum. *)
+let linkage_input_d_table =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 D USAGE DATA OCCURS 3 TIMES." ]
+
+(* UN-I-DATA(D) reads a list where one integer is expected: CBL-62.
+   Base compiles and faults (unIData of a List); HEAD refuses. *)
+let test_data_element_un_i _ =
+  let source, body_start =
+    build ~id:"CBL62-UNDATA" ~linkage:linkage_input_d_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "COMPUTE N = FUNCTION UN-I-DATA(D)." ]
+  in
+  check_cbl62 ~label:"cbl62-undata" ~field:"D" ~occurs:"D" ~count:3
+    ~line:body_start ~col:7 source
+
+(* UN-I-DATA(D(1)) is a subscripted element read: compiles and
+   evaluates as at base (N = 7, ACCEPT). *)
+let test_data_indexed_un_i _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-UNDATAI" ~linkage:linkage_input_d_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:
+        [ "COMPUTE N = FUNCTION UN-I-DATA(D(1)).";
+          "IF N = 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-undatai" ~source Opt.O1 in
+  check_accept ~label:"cbl62-undatai" ~uplc ~arg:whole_list_datum_arg
+
+(* FUNCTION VALUE-OF-MINT-ASSET(D, "") reads a list where one policy
+   is expected: CBL-62 — the same classification as CALL USING below. *)
+let test_data_element_mint _ =
+  let source, body_start =
+    build ~id:"CBL62-MINTD" ~linkage:linkage_input_d_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "COMPUTE N = FUNCTION VALUE-OF-MINT-ASSET(D, \"\")." ]
+  in
+  check_cbl62 ~label:"cbl62-mintd" ~field:"D" ~occurs:"D" ~count:3
+    ~line:body_start ~col:7 source
+
+(* CALL ... USING D "" classifies the same parameter the same way:
+   CBL-62 (already refused before the restructure; pinned). *)
+let test_data_call_mint _ =
+  let source, body_start =
+    build ~id:"CBL62-MINTCALL" ~linkage:linkage_input_d_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "CALL \"value-of-mint-asset\" USING D \"\" RETURNING N." ]
+  in
+  check_cbl62 ~label:"cbl62-mintcall" ~field:"D" ~occurs:"D" ~count:3
+    ~line:body_start ~col:7 source
+
+(* Round-3 finding 5: VALIDATE reads one value — a table timestamp is
+   CBL-62. Base compiles and faults; HEAD refuses. *)
+let test_validate_time_after_table _ =
+  let source, body_start =
+    build ~id:"CBL62-VALTIME"
+      ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ]
+      ~linkage:linkage_unused
+      ~body:[ "VALIDATE TIME-RANGE IS AFTER X."; "ACCEPT." ]
+  in
+  check_cbl62 ~label:"cbl62-valtime" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:7 source
+
+(* Round-3 finding 5: ASSERT lifts one Data value — a table operand is
+   CBL-62. *)
+let test_assert_value_table _ =
+  let source, body_start =
+    build ~id:"CBL62-ASSERTV"
+      ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ]
+      ~linkage:linkage_unused
+      ~body:[ "ASSERT OUTPUT 0 HAS-VALUE X."; "ACCEPT." ]
+  in
+  check_cbl62 ~label:"cbl62-assertv" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:7 source
+
+(* Round-3 finding 6: a dynamic CALL target under OCCURS is one
+   bytestring value — CBL-62. Base compiles and faults; HEAD refuses. *)
+let test_dynamic_call_target_table _ =
+  let source, body_start =
+    build ~id:"CBL62-CALLTGT"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES.";
+          "05 F PIC X(6) VALUE \"sha256\".";
+          "01 B PIC X(32)." ]
+      ~linkage:linkage_unused
+      ~body:[ "CALL F USING \"AB\" RETURNING B."; "ACCEPT." ]
+  in
+  check_cbl62 ~label:"cbl62-calltgt" ~field:"F" ~occurs:"G" ~count:3
+    ~line:body_start ~col:7 source
 
 (* Finding 3, other side: element-typed FUNCTION parameters keep the
    check (ADD-INTEGER takes integers, not lists). *)
@@ -1092,8 +1193,19 @@ let suite =
          "DISPLAY HEAD-LIST takes whole list" >:: test_whole_head_display;
          "DISPLAY TAIL-LIST takes whole list" >:: test_whole_tail_display;
          "CONSTR-DATA fields take whole list" >:: test_whole_constr_fields;
-         "SERIALISE-DATA takes whole list" >:: test_whole_serialise;
-         "LIST-DATA items take whole list" >:: test_whole_list_data;
+         "SERIALISE-DATA takes one Data value" >:: test_whole_serialise;
+         "LIST-DATA items take one Data value" >:: test_whole_list_data;
+         "UN-I-DATA(D) is CBL-62" >:: test_data_element_un_i;
+         "UN-I-DATA(D(1)) still works" >:: test_data_indexed_un_i;
+         "FUNCTION VALUE-OF-MINT-ASSET(D) is CBL-62"
+         >:: test_data_element_mint;
+         "CALL USING D classifies the same parameter"
+         >:: test_data_call_mint;
+         "VALIDATE timestamp table is CBL-62"
+         >:: test_validate_time_after_table;
+         "ASSERT table operand is CBL-62" >:: test_assert_value_table;
+         "dynamic CALL target table is CBL-62"
+         >:: test_dynamic_call_target_table;
          "element-typed FUNCTION params keep check"
          >:: test_function_scalar_param;
          "SET index is CBL-62" >:: test_set_index_table;
