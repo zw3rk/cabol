@@ -636,6 +636,94 @@ let test_shrink_2b_inlines_total_unused_arg _ =
     (THalt (TValue (VInt 0)))
     (Optimize.shrink_fixpoint total_arg_unused_param_input)
 
+(* Review probe R1-guard (shrinkdiff-r3 round-1 review, finding 1):
+   [TApp (f, args)] counted as failing only when [f] is a bare [TVar],
+   so [(if ctx then f else f)(())] with [f = fun u -> error "boom"] is
+   "total", and rule 2B moves that failing call into branches the
+   inputs skip. Applied to [false] the argument calls [f] before the
+   jump, so the off-shrink script rejects while the shrunk one accepts.
+   Must reject at every level. *)
+let r1_computed_head_failing_app_input =
+  let unit = TValue VUnit in
+  let lam p body = TApp (TValue (VBuiltin "lambda"), [ TVar p; body ]) in
+  let computed = TApp (TIf (TVar "ctx", TVar "f", TVar "f"), [ unit ]) in
+  let guarded =
+    TLetCont
+      ( "after", [ "z" ],
+        TIf (TVar "ctx", THalt (TVar "p"), THalt (TValue (VInt 0))),
+        TPrimApp (PUnIData, [ TIf (TVar "ctx", TVar "p", TVar "d") ], "after") )
+  in
+  TLetCont
+    ( "data", [ "d" ],
+      TLet
+        ( "f", lam "u" (TError "boom"),
+          TLetCont ("k", [ "p" ], guarded, TContApp ("k", [ computed ])) ),
+      TPrimApp (PIData, [ TValue (VInt 0) ], "data") )
+
+let test_shrink_2b_declines_computed_failing_app _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level (Cabol_uplc.Uplc_ast.Bool false)
+          r1_computed_head_failing_app_input
+      in
+      assert_bool
+        (Printf.sprintf "%s computed-head probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Review probe R1-halt (shrinkdiff-r3 round-1 review, finding 2): the
+   halt exception permits the 2B inline of the halting continuation
+   [k] at its [TLet]-RHS use site, then rule 2C truncates the rest.
+   Codegen lowers [TLet (x, t1, t2)] to [Apply (Lambda (x, t2), t1)]
+   and [THalt v] to just [v], so a non-tail [THalt] RHS still runs
+   [rest]: applied to [1] the off-shrink script rejects in [rest]
+   while the shrunk one halts with 1. Must reject at every level. *)
+let r1_non_tail_halt_input =
+  TLetCont
+    ( "h", [ "r" ], TVar "r",
+      TLetCont
+        ( "k", [ "p" ], THalt (TVar "p"),
+          TLet
+            ( "ignored",
+              TContApp
+                ( "k",
+                  [
+                    TPrimApp
+                      (PDiv, [ TValue (VInt 1); TVar "ctx" ], "h");
+                  ] ),
+              TError "rest" ) ) )
+
+let test_shrink_2c_keeps_non_tail_halt_rest _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level (Cabol_uplc.Uplc_ast.Integer Z.one)
+          r1_non_tail_halt_input
+      in
+      assert_bool
+        (Printf.sprintf "%s non-tail-halt probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Rule 2C positive control: a [TError] RHS aborts — codegen lowers the
+   [TLet] to [Apply (Lambda (x, rest), Error)], which fails before
+   [rest] runs — so truncation stays sound and must still fire. *)
+let test_shrink_2c_truncates_error_rhs _ =
+  let input = TLet ("x", TError "dead", TError "rest") in
+  assert_equal ~msg:"error RHS must still truncate the rest"
+    ~printer:Cps_pp.term_to_string (TError "dead")
+    (Optimize.shrink_fixpoint input)
+
+(* Rule 2C decline pin: a non-tail [THalt] RHS means its value —
+   [rest] still runs — so the binding and [rest] must be kept. *)
+let test_shrink_2c_declines_non_tail_halt _ =
+  let input = TLet ("ignored", THalt (TValue (VInt 1)), TError "rest") in
+  assert_equal ~msg:"non-tail halt RHS must keep the binding and rest"
+    ~printer:Cps_pp.term_to_string input (Optimize.shrink_fixpoint input)
+
 (* Review probe F3-R2 (default-O3 lane round 2): a primitive use of
    the outer [k] sits in a [TApp] function child. The continuation-use
    counters must visit that child, like the find/path/rewrite helpers,
@@ -746,6 +834,14 @@ let suite =
          >:: test_shrink_2b_inlines_strict_single_use;
          "shrink 2B inlines total unused argument"
          >:: test_shrink_2b_inlines_total_unused_arg;
+         "shrink 2B declines computed-head failing application"
+         >:: test_shrink_2b_declines_computed_failing_app;
+         "shrink 2C keeps non-tail halt rest"
+         >:: test_shrink_2c_keeps_non_tail_halt_rest;
+         "shrink 2C truncates error RHS"
+         >:: test_shrink_2c_truncates_error_rhs;
+         "shrink 2C declines non-tail halt RHS"
+         >:: test_shrink_2c_declines_non_tail_halt;
          "shrink counts continuation use in TApp function"
          >:: test_shrink_counts_continuation_use_in_app_function;
          "shrink counts continuation use in shadowed TApp function"
