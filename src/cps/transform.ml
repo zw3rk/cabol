@@ -2461,9 +2461,10 @@ and transform_stmt_body ctx stmt =
     [start + transferred].
 
     UNSTRING: scanning starts at position [p] (WITH POINTER, else 1);
-    [p < 1] or [p > source size] rejects, where the source size is the
-    declared PIC width for identifiers (the literal length for
-    literals, the runtime length when neither is known). Each receiver
+    [p < 1] or [p > source length] rejects, where the source length is
+    the source value's runtime byte length (MOVE stores values
+    verbatim, so the declared PIC width can differ in either
+    direction). Each receiver
     takes the bytes from the scan position up to the earliest match of
     any listed delimiter (the first listed wins ties), assigned
     exactly as MOVE assigns (a verbatim rebind); the scan continues
@@ -3027,11 +3028,12 @@ and transform_unstring_stmt ctx u =
               in
               let p0 = fresh_var "unstr_p0" in
               TLet (p0, p_term,
-                let size_term =
-                  match src_size with
-                  | Some n -> mk_value (VInt n)
-                  | None -> TVar src_len
-                in
+                (* Lane 31 R2 finding 1: the range check uses the
+                   source value's runtime byte length ([src_len]),
+                   never the declared width — MOVE stores PIC X
+                   values verbatim, so the declared width can differ
+                   from the runtime length in either direction. *)
+                let size_term = TVar src_len in
                 let err =
                   TError "Transaction rejected: UNSTRING pointer out of range"
                 in
