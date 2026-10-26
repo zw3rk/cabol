@@ -29,10 +29,12 @@ let compile_cardano_file (opts : compile_options) file output_file program =
     | Cabol_cps.Transform_error.Error
         (Cabol_cps.Transform_error.LinkageWrite _ as err)
       | Cabol_cps.Transform_error.Error
-        (Cabol_cps.Transform_error.DuplicateWsLinkage _ as err) ->
-        (* CBL-57/CBL-61 carry their own registered file:line:col: form
-           (Transform_error.to_string); print it bare, exactly as the
-           compile/run/blueprint paths do. *)
+        (Cabol_cps.Transform_error.DuplicateWsLinkage _ as err)
+      | Cabol_cps.Transform_error.Error
+        (Cabol_cps.Transform_error.StringRule _ as err) ->
+        (* CBL-57/CBL-61/CBL-63-65 carry their own registered
+         file:line:col: form (Transform_error.to_string); print it
+         bare, exactly as the compile/run/blueprint paths do. *)
         Printf.eprintf "%s\n" (Cabol_cps.Transform_error.to_string err);
         raise (Failure "CPS transformation failed")
     | Cabol_cps.Transform_error.Error err ->

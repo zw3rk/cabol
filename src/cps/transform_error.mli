@@ -32,6 +32,18 @@ type t =
         names. Same CLI/LSP treatment as [LinkageWrite] (bare print;
         one ranged CBL-61 diagnostic per pair). The transform can only
         raise one error, so the full list rides in the one error. *)
+  | StringRule of Cabol_common.Ast.loc * string * string
+    (** Lane 31 (user decision 2026-10-26): a STRING/UNSTRING static
+        shape rule on the Cardano target — CBL-63 (target/receiver
+        must be an elementary alphanumeric item), CBL-64 (WITH POINTER
+        must be an integer item large enough to hold size + 1), CBL-65
+        (TALLYING IN must be an integer item). Carries (the written
+        operand's location, the rule code, the bare diagnostic body);
+        [to_string] renders [file:line:col: error: [CODE] body]. Same
+        CLI/LSP bare-print treatment as [LinkageWrite]/[DuplicateWsLinkage]:
+        the CLI prints it without the generic "CPS transformation
+        error:" prefix, the LSP maps it to a ranged diagnostic carrying
+        the rule code. *)
   | Located of Cabol_common.Ast.loc option * string
     (** Free-form message tagged with the source location of the
         statement being transformed (when known), so errors raised deep

@@ -1963,7 +1963,7 @@ validity paths so surplus fields fail closed. The run-4 regression
 neighbors (open 9000 accepts, closed 9001 rejects); it does not cover
 the surplus shape.
 
-### DEBT-CBL57-POINTER-TALLYING-IGNORED: the lowering ignores STRING/UNSTRING POINTER and UNSTRING TALLYING IN (open)
+### DEBT-CBL57-POINTER-TALLYING-IGNORED: the lowering ignores STRING/UNSTRING POINTER and UNSTRING TALLYING IN (closed 2026-10-26 by lane family/string-unstring-cobol-20261026)
 
 `STRING ... WITH POINTER p`, `UNSTRING ... WITH POINTER p` and
 `UNSTRING ... TALLYING IN t` lower to the same UPLC with the clause
@@ -1976,6 +1976,49 @@ says so. Fix direction (a later lane): either implement the clause
 (thread the pointer/count through the lowering) or refuse the clause
 itself with a located diagnostic; re-pin the `option_controls`
 programs either way.
+
+Closed 2026-10-26 by lane family/string-unstring-cobol-20261026
+(commits daebc9ba9 lowering, 805c5bb44 regressions, 7aeaa8646
+re-pins): lane 31 implements the clause (the first fix direction) —
+COBOL grouping, WITH POINTER, TALLYING IN, pointer/overrun rejection
+— with CBL-63/64/65 compile-time rules, closes the CBL-57 register
+stale sentence, and re-pins the string_unstring goldens (verdict
+ACCEPT unchanged). The Midnight target keeps its own lowering
+(untouched by design; see DEBT-LANE31-MIDNIGHT-STRING-DIVERGENCE).
+
+## STRING/UNSTRING COBOL-semantics lane (2026-10-26, branch family/string-unstring-cobol-20261026)
+
+### DEBT-LANE31-MIDNIGHT-STRING-DIVERGENCE: the Midnight target still ignores STRING/UNSTRING POINTER and TALLYING IN (open)
+
+`src/midnight/midnight_ir.ml:2720-2745,8035-8070` lowers STRING and
+UNSTRING separately from the Cardano path and was deliberately left
+untouched by lane 31 (lane scope: Cardano target only). It keeps the
+old shape semantics (plain concatenation; first-delimiter-only split
+from position 0; no POINTER/TALLYING clauses). If the Midnight target
+must match COBOL D1–D3, port the lane-31 lowering
+(`src/cps/transform.ml` `transform_string_stmt`/`transform_unstring_stmt`
+plus the CBL-63/64/65 static checks) to the Midnight IR in its own
+lane with Midnight-side pins; do not change Midnight files in a
+Cardano lane.
+
+### DEBT-LANE31-SOURCEMAP-CANDIDATE-DRIFT: update_all_sourcemaps.sh --goldens-only cannot reproduce the checked-in in-place candidates (open, pre-existing)
+
+`scripts/update_all_sourcemaps.sh --goldens-only` recompiles every
+`test/golden/sourcemaps/*/*.cabol` with the CLI default flags, but
+for fixtures other than string_unstring the fresh output does not
+match the checked-in in-place `.uplc`/`.map` candidates (e.g.
+`evaluate_range_test`: fresh output uses O3-style `case` while the
+pinned candidate uses `ifThenElse`/`delay`; observed 2026-10-26 while
+re-pinning lane 31 — all non-string churn was reverted, range-fixture
+hashes verified unchanged). The `UPDATE=1 scripts/test_golden_sourcemaps.sh`
+gate still passes because it compares fresh output against the
+`.golden` files (which do match); only the in-place candidates have
+drifted, apparently pinned by an older flow or flags. The same script
+also fails to compile `test_copy_suppressing.cabol` (no `-I copybooks`
+flag, unlike the gate script). Fix in its own lane: align the two
+scripts' flags and re-pin or document the candidate flow; do not
+regenerate the O1 range fixture (`test/golden/sourcemaps/evaluate_range_test/evaluate_range_test.uplc`
+and its `.map`) as a side effect.
 
 ## O3 choosedata kind-test lane (2026-10-25)
 
@@ -2022,6 +2065,28 @@ adds its own totality rule (it never changes `is_total` of a
 rewritten term — see the `choosedata` doc comment in
 `src/uplc/optimize.ml`), with regressions in
 `test/backend/reg_choosedata_kind_test.ml`.
+Third probe (shrinkdiff-r2 lane, fixed pluc 0.2.0): `chooseUnit`
+with a non-unit first argument, result unused —
+`letcont k1(r) = halt(0) in chooseUnit(3, ()) -> k1`
+(CPS shrink keeps it on both sides: rule 2D declines the
+may-fail primop and rule 2B never applies to a primop use, so
+shrink on/off UPLC is byte-identical). Unoptimized: the reference
+evaluator reports `Failure("chooseUnit: non-unit arg")` and pluc
+reports `Type mismatch: Expected unit constant`; full-O3 output on
+both sides is `(con integer 0)` (rc=0). Same invariant, same
+consequence; no fix here.
+CPS side (shrinkdiff-r3 lane, fixed pluc 0.2.0): `cps_may_fail`
+(`src/cps/optimize.ml`) likewise models only out-of-domain failures —
+a `TIf` whose condition is total but not a Bool at runtime still fails
+(`src/backend/eval_reference.ml:535-539`
+`Failure("ifThenElse: non-bool condition")`; pluc `Type mismatch`),
+and the analysis answers `false` for it. Example from this lane's M3
+power run (rule-2B totality guard off): the computed-head witness
+applied to `Unit` reports
+`Failure("ifThenElse: non-bool condition")` on both sides (the
+condition is the `Unit` program parameter, total but not a Bool).
+The compiler front-ends emit Bool conditions, so this stays under the
+same well-typed assumption; no fix here.
 
 ### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (var-arg leftovers closed 2026-10-26; map-floor + non-var-arg residuals stay open)
 
@@ -2150,3 +2215,90 @@ moves total traces under `Delay` and drops unused ones (probed
 `[(lam z (delay z)) [trace ARG 1]]` and `[(lam unused 9) [trace ARG
 1]]`: `DISABLE=beta2` and enabled agree), so beta2 stays consistent
 with base; no trace-specific gate was added.
+
+### DEBT-UPLC-FRESH-AFTER-RESET: UPLC fresh names cannot collide on the compile path (no fix)
+
+Round-3 review of the shrink-diff lane asked whether the UPLC-side
+fresh names (`src/uplc/optimize.ml`, via `Uplc_ast.fresh_name`) can
+collide with names already in the term after a reset, the way the CPS
+array lowering did (R3-array). Answer: not on any pipeline path.
+`reset_per_call_state` (`src/backend/compile.ml`) resets
+`Uplc_ast.name_counter` BEFORE codegen, and codegen mints EVERY UPLC
+binder through `fresh_name` (`codegen_textual.ml`, including the
+per-application `alpha_freshen` copies). UPLC optimization runs after
+codegen on that same term, so every later `fresh_name` draw has a
+unique strictly greater than every existing binder: collision is
+impossible by counter monotonicity (the CPS case differs because
+`compile_from_cps` accepts externally built terms whose string names
+were never drawn from the counter). Tried probe (lane scratch
+`muse/shrinkdiff-r5/uplc_probe.ml`, read-only reviewer-style): after
+`reset_names`, full O3 `Optimize.optimize_at_level` on hand-built
+small-unique terms, evaluated with the reference evaluator before and
+after — `shadow` (inner binder shadows outer, body reads outer)
+`Success(5)` -> `Success(5)`, `id` `Success(42)` -> `Success(42)`, no
+verdict flip. Off the compile path a collision is NOT benign: the
+round-4 review (gpt-6.1-sol, `REVIEW-R4.md`, probe
+`codex/eq/shrinkdiff-probes/r4/uplc_foreign.ml`) hand-builds
+`λpv11_pair_a_0 ctx_100. let pair_101 = unConstrData ctx_100 in
+if fstPair pair_101 + fstPair pair_101 + pv11_pair_a_0 = 18 then 2
+else error`, applies it to `7, Constr(6,[])`, and after
+`reset_names (); optimize_at_level O3` a pv11 draw re-mints
+`pv11_pair_a_0` and captures the outer binder: reference
+`Failure("error term")` -> `Success(2)`, fixed pluc rc=6 -> rc=0. The
+same shape through `compile_from_cps` keeps the outer name and mints
+`pv11_pair_a_29` (rejects in both evaluators). So the guarantee holds
+only for terms whose binders were all minted after the reset, which is
+every compiler path today; the optimizer is unsafe on foreign UPLC
+whose binder uniques the counter can reach. No fix (no pipeline path
+feeds such a term to the optimizer); a caller that does must seed the
+counter above the term's largest unique or rename the term first.
+
+### DEBT-CPS-PLISTNTH-ARG-ORDER: vestigial PListNth has two arg orders, no production emitter (open)
+
+`optimize_array_accesses` (`src/cps/optimize.ml`) matches
+`PListNth [arr; index]`, but codegen (`src/uplc/codegen_textual.ml`)
+reads `[index; list]`. Nothing in production emits `PListNth` any
+more (DEF-B-05 lowers array reads to head/tail chains at transform
+time), so the mismatch only affects hand-built CPS fed to
+`compile_from_cps`: at O1 the primop reaches codegen un-rewritten and
+evaluates with swapped operands (e.g. a direct valid read rejects
+with `Failure("nullList: non-list arg")`), while O2/O3 consume it in
+the optimizer first. Seen in the lane's term-variable probe
+(`muse/shrinkdiff-r5/termvar_probe.ml`: O1 rejects, O3 accepts, at
+base and HEAD alike — the O1 leg is this wart, not a capture).
+Recorded, not fixed here: changing either convention alters behavior
+beyond the lane order, and the array pass consumes the primop before
+codegen at O2/O3. Fix direction: document one order on the `PListNth`
+constructor in `cps_ast.ml` and align the stale side; re-pin any
+hand-built-term goldens that change.
+
+### DEBT-UPLC-BETA-LOOP-INVARIANT-DUPLICATION: beta_reduce re-evaluates loop-invariant lets per iteration (open)
+
+O2/O3 `beta_reduce` (`src/uplc/optimize.ml`) inlines single-use
+bindings unconditionally, and small total multi-use bindings when
+`is_inline_profitable`, with no notion of execution multiplicity: a
+let whose single static use sits inside a `fix` loop body is spliced
+into the loop and re-evaluated on every iteration. Observed in lane
+family/string-unstring-cobol-20261026 round 2 on the 64-byte
+`cost_string_64` STRING probe (delimiter `"|"` absent, 64 scans):
+per-pass bisection with `CABOL_DEBUG_UPLC_DISABLE` (each of
+zshare, forcedelay, eta, float, cse, fbprelude, factor, choosedata,
+lazycase, pv11case, pv11drop, pv11pair, pv11list, and all of them at
+once) and `CABOL_DEBUG_CPS_DISABLE=shrink,notelim` all keep
+`length_calls=196` at O3 versus 3 at O1 (reference-observer dynamic
+counts; static `lengthOfByteString` sites stay 3); O2 (which adds
+`beta_reduce` over O1's identity+deadbind) already shows 196. The
+general rule is therefore the mover, not any single gated pass.
+Fixed-pluc O3 for that probe at the round-1 HEAD: CPU 81,015,248 /
+mem 350,538 (base O3: 6,209,167 / 32,988). Not changed in this lane
+(the optimizer is shared by all languages): the STRING/UNSTRING
+finder lowering instead passes the source/delimiter lengths as loop
+parameters, so each evaluates once per call — O3 `length_calls` 3
+(total O3 CPU 73,504,658 / mem 328,607), O1 unchanged at 3. Fix
+direction for the cost loop: teach `beta_reduce` (or a preceding
+loop-invariance analysis) not to splice total computations into
+`fix`-bound bodies that execute more than once — e.g. skip
+single-use inlining when the use sits under a `fix` lambda, or
+weight uses by loop depth; then re-pin every O2/O3 golden whose fee
+falls and confirm the corpus judge shows no rise and no verdict
+flip. Hypothesis only: no optimizer change made or verified here.
