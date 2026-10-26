@@ -70,18 +70,14 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
     let ae loc op = { node = AEOperand op; loc } in
     let subject = OpIdentifier expr in
     (* The subject is a bare identifier with no span of its own, so its
-       synthetic test node borrows the enclosing statement span: a
-       CBL-62 refusal for the subject then points at the EVALUATE
-       statement rather than at a WHEN value. WHEN values and range
-       bounds keep their own authored spans. *)
-    let stmt_loc =
-      match !Utils.current_stmt_loc with
-      | Some l -> l
-      | None -> dummy_loc
-    in
+       synthetic test node borrows the WHEN value/range span (the [ae]
+       below). A CBL-62 refusal for the subject is therefore located at
+       the first WHEN value, not at the subject — the refusal names the
+       field. Keeping the borrowed span (rather than the statement
+       span) preserves the emitted term locations byte-for-byte, which
+       the sourcemap goldens pin. *)
     let compare loc cmp value_op =
-      { node = CondCompare (ae stmt_loc subject, cmp, ae loc value_op);
-        loc }
+      { node = CondCompare (ae loc subject, cmp, ae loc value_op); loc }
     in
     (* Turn a WHEN selection object into the condition under which the
        clause body runs. A literal/identifier value compares for
