@@ -232,4 +232,13 @@ _FAMILY_CASES: tuple[Case, ...] = (
         accepting=("reward_signed",),
         rejecting=("reward_signed_spending", "reward_unsigned"),
     ),
+    # COBOL STRING/UNSTRING (user decision 2026-10-27): the one corpus
+    # program on that lowering. It accepts a spending context with a datum
+    # and rejects one without a datum (its LINKAGE reads D-DATUM).
+    _case(
+        "test/contracts/string_unstring_test.cabol",
+        case_id="string-unstring-cabol",
+        accepting=("fc00_byte",),
+        rejecting=("spending_empty", "purpose_minting"),
+    ),
 )
