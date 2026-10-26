@@ -518,17 +518,18 @@ let test_inspect_tallying _ =
   check_cbl62 ~label:"cbl62-tally" ~field:"X" ~occurs:"G" ~count:3
     ~line:body_start ~col:29 source
 
-(* EVALUATE subject is UnConstrData'd: one value. The subject has no
-   span of its own — its synthetic test node borrows the WHEN value
-   span — so the refusal points at the WHEN value (col 23) while
-   naming the field. *)
+(* EVALUATE subject is UnConstrData'd: one value. The subject's
+   synthetic test node used to borrow the WHEN value span (col 23);
+   since the Step-4 operand-span table the subject pre-check refuses
+   at the subject operand itself (col 16) — a correction of a wrong
+   pin to the offending reference, not a weakening. *)
 let test_evaluate_subject _ =
   let source, body_start =
     build ~id:"CBL62-EVALSUBJ" ~ws:ws_group_x ~linkage:linkage_unused
       ~body:[ "EVALUATE X WHEN 7 ACCEPT WHEN OTHER REJECT END-EVALUATE." ]
   in
   check_cbl62 ~label:"cbl62-evalsubj" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:23 source
+    ~line:body_start ~col:16 source
 
 (* PERFORM UNTIL conditions point at the offending reference (the
    condition operand's own span), not the PERFORM statement. *)
