@@ -4571,6 +4571,15 @@ and transform_call_stmt ctx call =
        Transform_expr.refuse_table_field_element ctx
          ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
          result);
+  (* CBL-62 (checked by default): no CALL builtin consumes a whole
+     list — every USING operand is an element position (the same
+     classification the FUNCTION surface uses per builtin parameter).
+     Classify each operand once, before the dispatch chain: static
+     builders classify the same operands again during lowering
+     (unreached when this fires, same rule and span), and the dynamic
+     chain below must not swallow the refusal. Check-only, so later
+     UPLC numbering is unchanged. *)
+  List.iter (Transform_expr.refuse_operand_element ctx) call.using_params;
   let dispatch_table = [
     (* Cryptographic hashes (1 arg). *)
     ("sha256",            unary_primop PSha256       "sha256");
@@ -4799,8 +4808,21 @@ and transform_call_stmt ctx call =
         let eq_result = fresh_var "call_match" in
         let branch =
           try builder ctx call
-          with Error.Error _ ->
-            TError (Printf.sprintf "CALL does not match %s" name)
+          with
+          | Error.Error
+              (Error.Located _ | Error.LinkageWrite _ | Error.DuplicateWsLinkage _
+              | Error.Internal_invariant _) as exn ->
+              (* Never swallow a located refusal (CBL-57, CBL-61,
+                 CBL-62, any other located user error) or a compiler
+                 invariant: re-raise. The catch below stays only for
+                 the per-candidate arity/type mismatch it was written
+                 for (plus speculative resolution misses, which carry
+                 no location). The USING operands were already
+                 classified by the pre-pass above; a located refusal
+                 from a builder repeats the same diagnostic. *)
+              raise exn
+          | Error.Error _ ->
+              TError (Printf.sprintf "CALL does not match %s" name)
         in
         TLetCont (k_eq, [eq_result],
           TIf (TVar eq_result, branch, fallback),

@@ -172,6 +172,14 @@ val refuse_linkage_qualified_element :
   ?loc:Cabol_common.Ast.loc ->
   Field_resolver.resolution_result -> string -> unit
 
+(** CBL-62: check-only classification of one operand — the same checks
+    [transform_operand]'s element arms run, without building any term.
+    For pre-passes (notably CALL USING) that classify operands once,
+    before the lowering classifies them again. *)
+val refuse_operand_element :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
+
 (** CBL-62: refuse a DISPLAY operand when it is an unsubscripted
     subordinate table-field reference; an OCCURS item itself traces
     the whole list and stays legal. *)

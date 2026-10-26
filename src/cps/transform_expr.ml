@@ -688,6 +688,51 @@ let refuse_linkage_qualified_element ctx ?loc result field =
   | Some (occurs_name, count) ->
       raise_cbl62 ctx ?loc field occurs_name count
 
+(** Check-only CBL-62 classification of one operand: the same checks
+    [transform_operand]'s element arms run, without building any term
+    (no fresh variables, so a pre-pass never renumbers later UPLC).
+    Used where operands are classified once, before the lowering that
+    also classifies them — the CALL USING pre-pass
+    ([Transform.transform_call_stmt]), whose dynamic dispatch chain
+    must not swallow the refusal. Nested FUNCTION arguments take the
+    same whole-list classification as the FUNCTION surface
+    ([function_list_positions]); subscripted reads check their indices
+    only (the array/group name reads whole). *)
+let rec refuse_operand_element ctx ?loc op =
+  match op with
+  | OpIdentifier id -> refuse_table_field_element ctx ?loc id
+  | OpQualified (field, record) -> (
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field [ record ]
+      with
+      | Some result -> refuse_linkage_qualified_element ctx ?loc result field
+      | None -> refuse_ws_qualified_element ctx ?loc field record)
+  | OpQualifiedMulti (field, records) -> (
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some result -> refuse_linkage_qualified_element ctx ?loc result field
+      | None -> refuse_table_field_element ctx ?loc field)
+  | OpFunctionCall (fname, args) -> (
+      let whole =
+        match
+          Cabol_validation.Type_checker.function_list_positions fname
+            (List.length args)
+        with
+        | None -> []
+        | Some ps -> ps
+      in
+      List.iteri
+        (fun i arg ->
+          if List.mem i whole then ()
+          else refuse_operand_element ctx arg)
+        args)
+  | OpArrayAccess (_, indices) | OpQualifiedArray (_, _, indices) ->
+      List.iter (refuse_operand_element ctx) indices
+  | OpLiteral _ | OpInteger _ | OpBool _ -> ()
+
 (** Find a group declaration by name: WORKING-STORAGE last match in
     pre-order (the bare-name binding semantics above), else LINKAGE
     first match in pre-order. *)
