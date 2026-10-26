@@ -990,7 +990,13 @@ let args_conts_safe_in_body params args cont_body =
       every argument are ([UPLC beta-reduction substitutes total
       values into a total body, which stays total]).
     - [TLet]/[TLetCont]: call-by-value evaluates [t1] then [t2]; either
-      side failing fails the whole — the disjunction is sound.
+      side failing fails the whole — the disjunction is sound. For
+      [TLetCont] the disjunction is conservative, not evidence that
+      both bodies execute eagerly (round-2 review qualification): the
+      definition forms a lambda — a value whose body runs only when
+      the continuation is jumped to — so a failing definition need not
+      fail the whole term. Over-approximating it as may-fail only ever
+      declines a rewrite, never changes semantics.
     - [TIf]: the condition is evaluated, then exactly one branch; any
       of the three failing fails the whole — the disjunction is sound.
       Kept exception (not a defect): a condition that is total but not
