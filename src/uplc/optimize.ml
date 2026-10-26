@@ -5,7 +5,7 @@ open Uplc_ast
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
     fbprelude, factor, pv11case, pv11drop, pv11pair, pv11list, lazycase,
-    choosedata.
+    choosedata, beta2.
     Unset (or empty)
     disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one
@@ -5237,6 +5237,17 @@ let factor_repeated_subtrees term =
   let core' = factor_core prelude_names used core in
   if core' == core then term else wrap_factor_prelude prelude core'
 
+(** Beta2, O3-only ([CABOL_DEBUG_UPLC_DISABLE] name ["beta2"]): one
+    [beta_reduce] round plus [eliminate_dead_bindings_fixpoint] after the
+    single-shot passes ([pv11list]) and before [cse]. The single-shot
+    passes build beta redexes [[(lam p (case p ...)) E]] after the
+    fixpoint's beta already ran; a variable [E] is total, so the inherited
+    [beta_reduce] soundness gates (strictness, capture, the Blaster rule
+    against duplicating non-total multi-use decoders) already cover this
+    round — no new gate is added. Disabled, the pipeline is bit-identical
+    to the run without it. *)
+let beta2_reduce term = term |> beta_reduce |> eliminate_dead_bindings_fixpoint
+
 (** Term size for the default-off pass timer (counts every node). *)
 let rec node_count = function
   | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
@@ -5299,17 +5310,18 @@ let optimize_o3_term ~factor term =
        constants) is a known pair/list. A reorder cannot make whole
        O3 idempotent for such newly typed consumers: pv11pair/pv11list
        build a beta redex [[(lam p (case p ...)) E]] after the
-       fixpoint beta loop already ran, so only a second O3 run
-       inlines it (values equal, CPU/memory lower). Closing that
-       needs another beta/deadbind round after the single-shot
-       passes — a pipeline-wide change, recorded in
-       DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT, not done here. *)
+       fixpoint beta loop already ran, so without more work a second
+       O3 run would be needed to inline it (values equal, CPU/memory
+       lower). The beta2 round below closes it: one beta_reduce plus
+       dead-binding cleanup right after pv11list (see
+       DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT). *)
     |> timed ~round:0 "choosedata" (gate "choosedata" choosedata_kind_test)
     |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
     |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
     |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
     |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
+    |> timed ~round:0 "beta2" (gate "beta2" beta2_reduce)
     |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
     |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
     |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
