@@ -531,6 +531,23 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; CBL-62 step 5: generated operand matrix. Every statement form in
+; src/parser/parser.mly that takes an identifier operand, crossed with
+; every table shape; unsubscripted refuses at the slot, subscripted
+; compiles/evaluates or holds base parity, whole positions are
+; byte-identical to base (CABOL_MATRIX_BASE, read-only base exe).
+(test
+ (name reg_CBL62_operand_matrix)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL62_operand_matrix)
+ (deps ../src/cabol.exe)
+ (package cabol)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 
 ; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
 ;   area measured at lex_start_p). C-10 revised 2026-10-02: '*' after any

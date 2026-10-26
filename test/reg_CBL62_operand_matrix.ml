@@ -1,0 +1,2881 @@
+(** reg_CBL62_operand_matrix — generated CBL-62 audit matrix.
+
+    Round-3 review (REVISE, seven blocking findings,
+    [lode/critical-review/cbl-data-array-remainder/REVIEW-R3.md]) traces
+    every miss to one cause: the CBL-62 classifier used to re-derive
+    name resolution beside the read path, and the check was opt-in per
+    call site. Steps 1-4 restructured that (one seam, checked by
+    default, never swallow, operand spans). This test is step 5: the
+    hand-written audit table replaced by a GENERATED matrix, so no
+    identifier-operand position can be missed again.
+
+    Derivation from the grammar (src/parser/parser.mly): the
+    [statement] rule (line 2498) lists every statement form. A form is
+    in the matrix when one of its productions takes a data-identifier
+    operand; each such operand is a slot. The inventory, with the
+    production that carries the slot:
+
+    - if_statement (2523) via condition (3249): comparison operands
+      (condition_term, 3256), CONTAINS item (CondContainsOp), IN operand
+      (CondIn), bare 88 (CondIdentifier), FUNCTION-call args
+      (condition FUNCTION form).
+    - evaluate_statement (2550): subject (evaluate_expr, 2588),
+      WHEN value / THRU bounds (value_or_condition, 2640), MATCHING
+      scrutinee (bare IDENTIFIER production).
+    - perform_statement (2646): VARYING counter (write), FROM / BY
+      operands, UNTIL condition.
+    - move_statement (2705): MOVE source / dest (operand), MOVE
+      CORRESPONDING group names (bare IDENTIFIER; pinned by the
+      existing movecorr tests + loc-corresponding below).
+    - add/subtract_statement (2749, 2771): source / dest (operand),
+      bare and scoped (END-ADD / END-SUBTRACT) forms.
+    - compute_statement (2799): expression (arithmetic_expression),
+      dest + extra_dests (bare IDENTIFIER writes).
+    - inspect_statement (2843): FOR needle (inspect_for, 2864, bare),
+      REPLACING search / replacement (operand), tallying + target
+      (bare IDENTIFIER writes; the target is a whole-table position).
+    - validate_statement (2881): SIGNATURE id, SIGNATURES csv signers +
+      WHERE flags + AT LEAST threshold, TIME AFTER / BEFORE id,
+      VALIDITY-RANGE END id (all bare IDENTIFIER reads except the
+      threshold, which is an operand).
+    - assert_statement (3021) via assert_clause (3033): every bare
+      IDENTIFIER read (HAS-VALUE / HAS-DATUM / MATCHES /
+      AT-SCRIPT-HASH / TX-INPUT / MINTED-VALUE / CONTINUING OUTPUT
+      hash), ContinuingCount (blaster_int_expr, checked through
+      transform_operand) and ContinuingValue amount (operand).
+    - goback_statement (3090): RETURNING operand.
+    - display_statement (3104): operand.
+    - string_statement (3108): sources + delimiter (string_source,
+      3128, operands), target + pointer (bare IDENTIFIER writes).
+    - unstring_statement (3136): source + delimiters (operands),
+      targets + pointer + tallying (bare IDENTIFIER writes).
+    - set_statement (3170): index / 88 target (bare IDENTIFIER write),
+      TO value (operand).
+    - search_statement (3187): table name (whole), VARYING index
+      (binder, see below), WHEN conditions (operands).
+    - call_statement (3220): dynamic target (call_target, 3232, bare
+      read), USING params (operands), RETURNING (bare write).
+    - arithmetic_expression (3365): LENGTH OF (whole) + binary
+      operands; operand (3390): FUNCTION args, qualified and
+      array-access spellings.
+
+    Deliberately NOT slots (each with its reason):
+    - REJECT / ACCEPT / EXIT CIRCUIT / EXIT PERFORM / CONTINUE: no
+      identifier operand in any production.
+    - PERFORM paragraph / THRU names: paragraph labels, not data
+      items (no WS/LINKAGE resolution applies).
+    - PERFORM VARYING key/val IN map, VARYING-MAP: the map slot is
+      MAP-typed; a table there is the pre-existing MAP-OF
+      "Unsupported pattern" on base and new alike (pinned below).
+    - SEARCH VARYING name, EVALUATE MATCHING arm binds: binder
+      positions — the lowering rebinds the name as a fresh loop index
+      / pattern variable (transform.ml transform_search_unrolled
+      local_overrides; arm binds ride write_spans as new bindings) and
+      never reads the declared item; base evaluates identically
+      (pinned below).
+    - VALIDATE ... IS OMITTED: locked QR surface; fails closed with
+      UndefinedCondition before any classification, scalar and table
+      alike, on base and new (pinned below).
+    - ASSERT ... HAS-DATUM FROM source / datum-replacement field:
+      record-typed slots; a scalar fails the same "no leaf fields"
+      Unsupported pattern on base and new (pinned below).
+    - MOVE ... WITH DISCLOSURE / DISCLOSE: Midnight-gated (TARGET004
+      on both compilers under a Cardano target; never touched here).
+    - INITIALIZE: no such statement in the grammar (syntax error on
+      both compilers; pinned below).
+    - 88 condition names take no subscript in COBOL, so the cond88
+      shape has no (b) variant: the refusal is total (pinned twice).
+    - ContinuingValue's HAS-VALUE amount takes no identifier spelling
+      on either compiler (syntax error at the operand in both), so it
+      has no template; ContinuingCount (blaster_int_expr through
+      transform_operand) is covered.
+    - STRING DELIMITED BY operands are parsed but never lowered (the
+      concat drops every delimiter on both compilers), so there is no
+      delimiter read position; UNSTRING delimiters are lowered and
+      covered.
+    - The flat leaf is named AA so the slot finder never matches
+      inside a keyword (single-letter A prefixes ADD and sits inside
+      ACCEPT/THAN).
+    - Bare-IDENTIFIER read/write positions (VALIDATE ids, ASSERT ids,
+      SET/COMPUTE/STRING/UNSTRING/INSPECT/CALL/SEARCH/MATCHING/
+      EVALUATE-subject/needle targets) admit no subscript spelling in
+      the grammar (the `(` is a CABOL-SYNTAX-ERROR on base too): their
+      (b) pins base parity (both fail to parse) instead of compiling.
+
+    For each slot and each table shape the matrix generates:
+    (a) unsubscripted -> exactly one refusal (CBL-62; CBL-57 for a
+        LINKAGE write; CBL-61 for a clash) at the slot's line:col;
+    (b) subscripted -> compiles and evaluates ACCEPT for element
+        positions (bare-identifier positions admit no subscript: both
+        compilers refuse; the qual shape has no uniform subscript
+        spelling: base/new parity instead);
+    (c) whole-table slots -> new compiles and ACCEPTs; byte-identical
+        to base where G1-G4 left the lowering untouched (flat leaves,
+        LINKAGE lists, scalar groups), base-compiles-only where G1
+        changed group-subordinate lowering by design.
+    One row per statement form additionally records base behavior
+    ("evaluates as base or fixes a base fault"). Every reviewer input
+    from rounds 1-3 is a fixed case below, either as a matrix cell
+    with identical declarations (noted) or as an explicit pin.
+    Matrix size and per-statement counts print in the
+    "matrix-stats" test. *)
+
+open OUnit2
+open Cabol_parser
+open Cabol_cps
+
+module Backend = Cabol_backend
+module Opt = Cabol_common.Optimization_level
+
+(* ---------- harness (mirrors reg_CBL62_table_field.ml) ---------- *)
+
+let require_pluc () =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+    assert_failure
+      "reg_CBL62_operand_matrix requires pluc on PATH; refusing to \
+       silently skip"
+
+let require_cli () =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      assert_failure
+        "reg_CBL62_operand_matrix CLI tests require CABOL_REVIEW_CLI; \
+         refusing to silently skip"
+
+let require_base () =
+  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      assert_failure
+        "reg_CBL62_operand_matrix base-compare tests require \
+         CABOL_MATRIX_BASE (read-only base cabol.exe); refusing to \
+         silently skip"
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let eval_uplc uplc_text arg =
+  let uplc_path = Filename.temp_file "reg_cbl62mx_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let output = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output uplc_text);
+      let stdout_path = Filename.temp_file "reg_cbl62mx_" ".out" in
+      let stderr_path = Filename.temp_file "reg_cbl62mx_" ".err" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove stdout_path with Sys_error _ -> ());
+          (try Sys.remove stderr_path with Sys_error _ -> ()))
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+                 (Filename.quote uplc_path) (Filename.quote arg)
+                 (Filename.quote stdout_path)
+                 (Filename.quote stderr_path))
+          in
+          let err =
+            try read_file stderr_path with Sys_error _ -> ""
+          in
+          (status, read_file stdout_path ^ "\n[stderr]\n" ^ err)))
+
+let txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+let spending_arg datum_data =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    txinfo datum_data
+
+let unused_datum_arg = spending_arg "Constr 0 [Constr 0 [I 0]]"
+
+let whole_list_datum_arg =
+  spending_arg "Constr 0 [List [I 7, I 7, I 7]]"
+
+let check_accept ~label ~uplc ~arg =
+  let status, out = eval_uplc uplc arg in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT (status 0), got %d out %s"
+       label status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0)
+
+(* ---------- fixtures ---------- *)
+
+(* Body lines are indented 7 spaces; body index [i] lives on
+   [body_start + i]. *)
+let build ~id ~ws ~linkage ~body =
+  let header =
+    [ "IDENTIFICATION DIVISION.";
+      "CONTRACT-ID. " ^ id ^ ".";
+      "SCRIPT-PURPOSE. SPENDING.";
+      "ENVIRONMENT DIVISION.";
+      "CONFIGURATION SECTION.";
+      "COMPILER-TARGET. CARDANO-UPLC-V3.";
+      "DATA DIVISION.";
+      "WORKING-STORAGE SECTION." ]
+  in
+  let middle = [ "PROCEDURE DIVISION."; "MAIN-LOGIC." ] in
+  let trailer = [ "END CONTRACT " ^ id ^ "." ] in
+  let lines =
+    header @ ws @ linkage @ middle
+    @ List.map (fun s -> "       " ^ s) body
+    @ trailer
+  in
+  let body_start =
+    List.length header + List.length ws + List.length linkage
+    + List.length middle + 1
+  in
+  (String.concat "\n" lines ^ "\n", body_start)
+
+let linkage_unused =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 WS-LIMIT PIC 9(5)." ]
+
+let linkage_lk_table =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 LK-DATUM.";
+    "15 LK-I PIC 9(4) OCCURS 3 TIMES." ]
+
+let linkage_input_lk_table =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 LK-I PIC 9 OCCURS 3 TIMES." ]
+
+(* Finding 3 shape: the LINKAGE root itself carries OCCURS, so X is a
+   table field through the exploded root (reviewer linkage_root.py). *)
+let linkage_exploded_root =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA OCCURS 3 TIMES.";
+    "15 X PIC 9 VALUE 7." ]
+
+(* ---------- refusal assertions ---------- *)
+
+let refuse_source ~label ~source =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      match
+        (try
+           let _ = Transform.transform_program_with_locations program in
+           None
+         with Transform_error.Error err -> Some err)
+      with
+      | None ->
+          assert_failure
+            (label ^ ": expected refusal, but compiled clean")
+      | Some err -> err)
+
+let check_cbl62 ~label ~field ~occurs ~count ~line ~col source =
+  let expected =
+    Printf.sprintf
+      "error: [CBL-62] %s is a table field (%s OCCURS %d); use %s(n)"
+      field occurs count field
+  in
+  match refuse_source ~label ~source with
+  | Transform_error.Located (Some loc, msg) ->
+      assert_equal ~msg:(label ^ " message") expected msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") col loc.col_start
+  | Transform_error.Located (None, msg) ->
+      assert_failure (label ^ ": CBL-62 without location: " ^ msg)
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
+(* CBL-57 rides the LinkageWrite constructor with the bare body
+   (the "error: [CBL-57]" wrapper is added by to_string). *)
+let cbl57_message field =
+  Printf.sprintf
+    "%s is a LINKAGE item (read-only transaction input); MOVE it into \
+     a WORKING-STORAGE item and write that."
+    field
+
+let check_cbl57 ~label ~field ~line ~col source =
+  let expected = cbl57_message field in
+  match refuse_source ~label ~source with
+  | Transform_error.LinkageWrite (loc, msg) ->
+      assert_equal ~msg:(label ^ " message") expected msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") col loc.col_start
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
+(* ---------- CLI helpers (new exe + read-only base exe) ---------- *)
+
+let write_temp_cabol ~label source =
+  let path = Filename.temp_file label ".cabol" in
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc source);
+  path
+
+let run_cli exe args =
+  let out_path = Filename.temp_file "reg_cbl62mx_cli_" ".out" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
+    (fun () ->
+      let cmd =
+        String.concat " "
+          (Filename.quote exe :: List.map Filename.quote args
+         @ [ ">"; Filename.quote out_path; "2>&1" ])
+      in
+      let status = Sys.command cmd in
+      (status, read_file out_path))
+
+let cli_compile_o1 exe source =
+  let path = write_temp_cabol ~label:"cbl62mx" source in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl62mx_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let status, out =
+            run_cli exe [ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
+          in
+          if status = 0 then (status, read_file uplc_path)
+          else (status, out)))
+
+(* ---------- shapes ---------- *)
+
+type expectation = R62 of string * string * int | R57 | Compiles
+
+type shape = {
+  sname : string;
+  ws : string list;
+  linkage : string list;
+  read : string;
+  sub : string;
+  write : string;
+  exp_read : expectation;
+  exp_write : expectation;
+  slot_value : int;
+  eval_ok : bool;
+}
+
+(* Companion declarations shared by templates that need them. Names
+   avoid every shape's table, index and check names (A/G/X/N/READY/
+   LK-I/H/H2/B-companions are disjoint per template). *)
+let comp_b = [ "01 B PIC X(32)." ]
+let comp_wss = [ "01 WS-S PIC X(6) VALUE \"ABCDEF\"." ]
+let comp_wsc = [ "01 WS-C PIC 9 VALUE 0." ]
+let comp_wst = [ "01 WS-T PIC X(6)." ]
+let comp_wsn = [ "01 WS-N PIC 9 VALUE 7." ]
+let comp_s1s2 = [ "01 S1 PIC X(32)."; "01 S2 PIC X(32)." ]
+let comp_c2 = [ "01 C2 PIC 9 VALUE 1." ]
+let comp_h2 = [ "01 H2 PIC X(2) VALUE \"AB\"." ]
+let comp_i = [ "01 I PIC 9 VALUE 0." ]
+let comp_d = [ "01 D USAGE DATA." ]
+
+(* The flat leaf is named AA rather than A so the slot search can
+   never match inside a keyword: single-letter A also prefixes ADD
+   and appears in ACCEPT/THAN, which the slot finder must skip. *)
+let shape_flat =
+  {
+    sname = "flat";
+    ws =
+      [ "01 AA PIC 9(4) OCCURS 3 TIMES VALUE 7."; "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "AA";
+    sub = "AA(2)";
+    write = "AA";
+    exp_read = R62 ("AA", "AA", 3);
+    exp_write = R62 ("AA", "AA", 3);
+    slot_value = 7;
+    eval_ok = true;
+  }
+
+let shape_group =
+  {
+    sname = "group";
+    ws =
+      [ "01 G OCCURS 3 TIMES.";
+        "05 X PIC 9(4) VALUE 7.";
+        "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "X";
+    sub = "X(2)";
+    write = "X";
+    exp_read = R62 ("X", "G", 3);
+    exp_write = R62 ("X", "G", 3);
+    slot_value = 7;
+    eval_ok = true;
+  }
+
+(* Reviewer qualified-table-missed declarations (+ N for the checking
+   tails): the qualified read resolves to the table subordinate. *)
+let shape_qual =
+  {
+    sname = "qual";
+    ws =
+      [ "01 G OCCURS 3 TIMES.";
+        "05 X PIC 9 VALUE 7.";
+        "01 H.";
+        "05 X PIC 9 VALUE 8.";
+        "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "X OF G";
+    sub = "X OF G(2)";
+    write = "X OF G";
+    exp_read = R62 ("X", "G", 3);
+    exp_write = R62 ("X", "G", 3);
+    slot_value = 7;
+    eval_ok = true;
+  }
+
+let shape_linkage =
+  {
+    sname = "linkage";
+    ws = [ "01 N PIC 9." ];
+    linkage = linkage_lk_table;
+    read = "LK-I";
+    sub = "LK-I(2)";
+    write = "LK-I";
+    exp_read = R62 ("LK-I", "LK-I", 3);
+    exp_write = R57;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+let shape_lkroot =
+  {
+    sname = "lkroot";
+    ws = [ "01 N PIC 9." ];
+    linkage = linkage_exploded_root;
+    read = "X";
+    sub = "X(2)";
+    write = "X";
+    exp_read = R62 ("X", "INPUT-DATA", 3);
+    exp_write = R57;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+(* Reviewer qualified-ambiguous-missed declarations (+ N): bare and
+   qualified reads resolve last-in-preorder, the table subordinate. *)
+let shape_ambiguous =
+  {
+    sname = "ambiguous";
+    ws =
+      [ "01 G.";
+        "05 X PIC 9 VALUE 8.";
+        "05 T OCCURS 3 TIMES.";
+        "10 X PIC 9 VALUE 7.";
+        "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "X";
+    sub = "X(2)";
+    write = "X";
+    exp_read = R62 ("X", "T", 3);
+    exp_write = R62 ("X", "T", 3);
+    slot_value = 7;
+    eval_ok = true;
+  }
+
+(* Reviewer redefines-read-scalar declarations (+ N): REDEFINES
+   precedence resolves the scalar, so reads compile and see 8. *)
+let shape_redefines =
+  {
+    sname = "redefines";
+    ws =
+      [ "01 BASE-N PIC 9 VALUE 8.";
+        "01 X REDEFINES BASE-N PIC 9.";
+        "01 G OCCURS 3 TIMES.";
+        "05 X PIC 9 VALUE 7.";
+        "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "X";
+    sub = "X(2)";
+    write = "X";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 8;
+    eval_ok = true;
+  }
+
+(* An 88 under a table: the only legal reference is the bare
+   condition name, which refuses; 88s take no subscript, so this
+   shape has no (b) variant. Applies to the two 88-native slots. *)
+let shape_cond88 =
+  {
+    sname = "cond88";
+    ws =
+      [ "01 G OCCURS 3 TIMES.";
+        "05 X PIC 9 VALUE 7.";
+        "88 READY VALUE 7.";
+        "01 N PIC 9 VALUE 0." ];
+    linkage = linkage_unused;
+    read = "READY";
+    sub = "X(2)";
+    write = "READY";
+    exp_read = R62 ("X", "G", 3);
+    exp_write = R62 ("X", "G", 3);
+    slot_value = 7;
+    eval_ok = true;
+  }
+
+(* ---------- templates ---------- *)
+
+type kind = R | W
+
+(* SubOperand: the slot is an [operand], so a subscript spelling
+   parses. SubNone: the slot is a bare IDENTIFIER production — no
+   subscript spelling parses (base fails identically). SubNA: 88
+   condition names take no subscript at all. *)
+type sub_kind = SubOperand | SubNone | SubNA
+
+type template = {
+  tid : string;
+  stmt : string;
+  prod : string;
+  kind : kind;
+  comps : string list;
+  shapes : shape list;
+  mk : slot:string -> valu:int -> string list;
+  mk_sub : (slot:string -> valu:int -> string list) option;
+  accept : bool;
+  sub_kind : sub_kind;
+}
+
+let default_r_shapes =
+  [
+    shape_flat;
+    shape_group;
+    shape_qual;
+    shape_linkage;
+    shape_lkroot;
+    shape_ambiguous;
+    shape_redefines;
+  ]
+
+(* Bare-IDENTIFIER productions admit no qualified spelling
+   (csv items, ASSERT/VALIDATE bare ids, SET/COMPUTE/STRING/UNSTRING/
+   INSPECT/CALL/SEARCH/MATCHING-subject slots): the qualifier is a
+   syntax error on both compilers. Those templates use every shape
+   except qual; operand-position templates additionally cover qual.
+   VALIDATE SIGNATURE/TIME-RANGE and EVALUATE MATCHING drop their
+   qualifiers before reading, but classify the qualified reference
+   first (refuse_flattened_qualified over read_qual_chains), so
+   val-sig, val-time-after, val-time-before and matching keep the
+   qual shape. *)
+let r_shapes_noqual =
+  [
+    shape_flat;
+    shape_group;
+    shape_linkage;
+    shape_lkroot;
+    shape_ambiguous;
+    shape_redefines;
+  ]
+
+(* Qualified writes are a pre-existing "Qualified field assignment
+   ... not yet implemented" Unsupported on base and new alike (pinned
+   below), so W templates skip the qual shape. *)
+let default_w_shapes =
+  [
+    shape_flat;
+    shape_group;
+    shape_linkage;
+    shape_lkroot;
+    shape_ambiguous;
+    shape_redefines;
+  ]
+
+(* ---------- read-slot templates ---------- *)
+
+let r_templates =
+  [
+    {
+      tid = "if-cond";
+      stmt = "IF";
+      prod = "condition_term CondCompare";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "IF %s IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              slot valu;
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "contains-item";
+      stmt = "IF";
+      prod = "condition_term CondContainsOp";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "IF LST CONTAINS %s ACCEPT ELSE REJECT END-IF." slot ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "in-op";
+      stmt = "IF";
+      prod = "condition_term CondIn";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "IF %s IN LST ACCEPT ELSE REJECT END-IF." slot ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "bare-88";
+      stmt = "IF";
+      prod = "condition_term CondIdentifier";
+      kind = R;
+      comps = [];
+      shapes = [ shape_cond88 ];
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "IF %s ACCEPT ELSE REJECT END-IF." slot ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNA;
+    };
+    {
+      tid = "eval-when-88";
+      stmt = "EVALUATE";
+      prod = "value_or_condition Condition";
+      kind = R;
+      comps = [];
+      shapes = [ shape_cond88 ];
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "EVALUATE EV WHEN %s ACCEPT WHEN OTHER REJECT \
+                            END-EVALUATE."
+              slot;
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNA;
+    };
+    {
+      tid = "fn-cond";
+      stmt = "IF";
+      prod = "condition FUNCTION form";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf
+              "IF FUNCTION ADD-INTEGER(%s, 1) IS EQUAL TO %d ACCEPT ELSE \
+               REJECT END-IF."
+              slot (valu + 1);
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "eval-subject";
+      stmt = "EVALUATE";
+      prod = "evaluate_expr";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "EVALUATE %s WHEN %d ACCEPT WHEN OTHER REJECT \
+                            END-EVALUATE."
+              slot valu;
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "eval-when";
+      stmt = "EVALUATE";
+      prod = "value_or_condition ValueCond";
+      kind = R;
+      comps = [];
+      shapes = [ shape_qual ];
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "EVALUATE EV WHEN %s ACCEPT WHEN OTHER REJECT \
+                            END-EVALUATE."
+              slot;
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "eval-thru-low";
+      stmt = "EVALUATE";
+      prod = "value_or_condition RangeCond low";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "EVALUATE EV WHEN %s THRU 9 ACCEPT WHEN OTHER \
+                            REJECT END-EVALUATE."
+              slot;
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "eval-thru-high";
+      stmt = "EVALUATE";
+      prod = "value_or_condition RangeCond high";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "EVALUATE EV WHEN 1 THRU %s ACCEPT WHEN OTHER \
+                            REJECT END-EVALUATE."
+              slot;
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "matching";
+      stmt = "EVALUATE-MATCHING";
+      prod = "EvaluateMatchingStmt scrutinee";
+      kind = R;
+      comps = comp_d;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf
+              "EVALUATE MATCHING %s WHEN CONSTR 0 () ACCEPT WHEN OTHER \
+               REJECT END-EVALUATE."
+              slot;
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "move-src";
+      stmt = "MOVE";
+      prod = "move_statement source";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "MOVE %s TO N." slot;
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              valu;
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "add-src";
+      stmt = "ADD";
+      prod = "add_statement source";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "ADD %s TO N." slot;
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              valu;
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "sub-src";
+      stmt = "SUBTRACT";
+      prod = "subtract_statement source";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            "MOVE 14 TO N.";
+            Printf.sprintf "SUBTRACT %s FROM N." slot;
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              (14 - valu);
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "compute-expr";
+      stmt = "COMPUTE";
+      prod = "compute_statement expr";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "COMPUTE N = %s + 1." slot;
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              (valu + 1);
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "fn-arg";
+      stmt = "FUNCTION";
+      prod = "operand OpFunctionCall args";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "COMPUTE N = FUNCTION ADD-INTEGER(%s, 1)." slot;
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              (valu + 1);
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "inspect-needle";
+      stmt = "INSPECT";
+      prod = "inspect_for";
+      kind = R;
+      comps = comp_wss @ comp_wsc;
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "INSPECT WS-S TALLYING WS-C FOR ALL %s." slot ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "inspect-search";
+      stmt = "INSPECT-REPLACING";
+      prod = "InspectReplacingStmt search";
+      kind = R;
+      comps = comp_wst;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "INSPECT WS-T REPLACING ALL %s BY \"A\"." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "inspect-by";
+      stmt = "INSPECT-REPLACING";
+      prod = "InspectReplacingStmt replacement";
+      kind = R;
+      comps = comp_wst;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "INSPECT WS-T REPLACING ALL \"A\" BY %s." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+  ]
+
+let r_templates2 =
+  [
+    {
+      tid = "val-sig";
+      stmt = "VALIDATE";
+      prod = "ValidateStmt ValidateSignature";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "VALIDATE SIGNATURE OF %s." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "val-time-after";
+      stmt = "VALIDATE";
+      prod = "ValidateStmt ValidateTimeAfter";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "VALIDATE TIME-RANGE IS AFTER %s." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "val-time-before";
+      stmt = "VALIDATE";
+      prod = "ValidateStmt ValidateTimeBefore";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "VALIDATE TIME-RANGE IS BEFORE %s." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "val-range-end";
+      stmt = "VALIDATE";
+      prod = "ValidateStmt ValidateRangeEndAfter";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "VALIDATE VALIDITY-RANGE END IS AFTER %s." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "val-signers";
+      stmt = "VALIDATE";
+      prod = "ValidateSignatureThreshold signers";
+      kind = R;
+      comps = comp_s1s2;
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "VALIDATE SIGNATURES OF %s, S2 AT LEAST 1." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "val-threshold";
+      stmt = "VALIDATE";
+      prod = "ValidateSignatureThreshold threshold";
+      kind = R;
+      comps = comp_s1s2;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "VALIDATE SIGNATURES OF S1, S2 AT LEAST %s." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "val-flags";
+      stmt = "VALIDATE";
+      prod = "ValidateSignatureThreshold flags";
+      kind = R;
+      comps = comp_s1s2 @ comp_c2;
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf
+              "VALIDATE SIGNATURES OF S1, S2 WHERE %s, C2 AT LEAST 1." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "assert-minted";
+      stmt = "ASSERT";
+      prod = "assert_clause AssertMintedValue";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "ASSERT MINTED-VALUE IS %s." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "assert-hasvalue";
+      stmt = "ASSERT";
+      prod = "assert_clause AssertOutputHasValue";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "ASSERT OUTPUT 0 HAS-VALUE %s." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "assert-hasdatum";
+      stmt = "ASSERT";
+      prod = "assert_clause AssertOutputHasDatum";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "ASSERT OUTPUT 0 HAS-DATUM %s." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "assert-matches";
+      stmt = "ASSERT";
+      prod = "assert_clause AssertOutputMatches";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "ASSERT OUTPUT 0 MATCHES %s." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "assert-atscripthash";
+      stmt = "ASSERT";
+      prod = "assert_clause AssertOutputAtScriptHash";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "ASSERT OUTPUT 0 AT SCRIPT-HASH %s." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "assert-txinput";
+      stmt = "ASSERT";
+      prod = "assert_clause AssertTxInputAtScriptHash";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "ASSERT TX-INPUT AT SCRIPT-HASH %s." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "assert-cont-hash";
+      stmt = "ASSERT";
+      prod = "assert_clause AssertContinuingOutput hash";
+      kind = R;
+      comps = [];
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf
+              "ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH %s COUNT 1." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "assert-cont-count";
+      stmt = "ASSERT";
+      prod = "continuing_assert_clause ContinuingCount";
+      kind = R;
+      comps = comp_h2;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf
+              "ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH H2 COUNT %s." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+
+    {
+      tid = "goback";
+      stmt = "GOBACK";
+      prod = "goback_statement value";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "GOBACK RETURNING %s." slot ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "display";
+      stmt = "DISPLAY";
+      prod = "display_statement";
+      kind = R;
+      comps = [];
+      (* DISPLAY of the OCCURS item itself (flat leaf, LINKAGE table)
+         traces the whole list (covered by the whole cases); DISPLAY
+         of a subordinate reads one element. cond88 is out: DISPLAY
+         READY is a pre-existing BE-CPS-WF failure on both compilers
+         (nodiv pin). *)
+      shapes =
+        [
+          shape_group;
+          shape_qual;
+          shape_lkroot;
+          shape_ambiguous;
+          shape_redefines;
+        ];
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "DISPLAY %s." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "string-src";
+      stmt = "STRING";
+      prod = "string_source op";
+      kind = R;
+      comps = comp_wst;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "STRING %s DELIMITED BY SIZE INTO WS-T END-STRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+
+    {
+      tid = "unstring-src";
+      stmt = "UNSTRING";
+      prod = "unstring_statement source";
+      kind = R;
+      comps = comp_wst;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "UNSTRING %s DELIMITED BY \",\" INTO WS-T \
+                            END-UNSTRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "unstring-delim";
+      stmt = "UNSTRING";
+      prod = "unstring_statement delimiters";
+      kind = R;
+      comps = comp_wss @ comp_wst;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "UNSTRING WS-S DELIMITED BY %s INTO WS-T \
+                            END-UNSTRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "call-using";
+      stmt = "CALL-USING";
+      prod = "call_using_clause";
+      kind = R;
+      comps = comp_b;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "CALL \"sha256\" USING %s RETURNING B." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "call-target";
+      stmt = "CALL";
+      prod = "call_target";
+      kind = R;
+      comps = comp_b;
+      shapes = r_shapes_noqual;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "CALL %s USING \"AB\" RETURNING B." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "perform-from";
+      stmt = "PERFORM-VARYING";
+      prod = "PerformVarying from";
+      kind = R;
+      comps = comp_i;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf
+              "PERFORM VARYING I FROM %s BY 1 UNTIL I IS GREATER THAN %d"
+              slot (valu + 1);
+            "MOVE 7 TO N";
+            "END-PERFORM.";
+            "IF N IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "perform-by";
+      stmt = "PERFORM-VARYING";
+      prod = "PerformVarying by";
+      kind = R;
+      comps = comp_i;
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf
+              "PERFORM VARYING I FROM 1 BY %s UNTIL I IS GREATER THAN 20"
+              slot;
+            "MOVE 7 TO N";
+            "END-PERFORM.";
+            "IF N IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "perform-until";
+      stmt = "PERFORM-UNTIL";
+      prod = "PerformUntil until";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            "MOVE 0 TO N.";
+            Printf.sprintf "PERFORM UNTIL N IS GREATER THAN %s" slot;
+            "ADD 1 TO N";
+            "END-PERFORM.";
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              (valu + 1);
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "search-when";
+      stmt = "SEARCH";
+      prod = "search_when condition";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "SEARCH ST WHEN %s IS EQUAL TO %d MOVE 1 TO N \
+                            END-SEARCH."
+              slot valu;
+            "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF.";
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "scoped-add";
+      stmt = "ADD-SCOPED";
+      prod = "add_statement handlers";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "ADD %s TO N ON SIZE ERROR REJECT END-ADD." slot;
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              valu;
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "scoped-sub";
+      stmt = "SUBTRACT-SCOPED";
+      prod = "subtract_statement handlers";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            "MOVE 14 TO N.";
+            Printf.sprintf "SUBTRACT %s FROM N ON SIZE ERROR REJECT \
+                            END-SUBTRACT."
+              slot;
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              (14 - valu);
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "scoped-compute";
+      stmt = "COMPUTE-SCOPED";
+      prod = "compute_statement handlers";
+      kind = R;
+      comps = [];
+      shapes = default_r_shapes;
+      mk =
+        (fun ~slot ~valu ->
+          [
+            Printf.sprintf "COMPUTE N = %s ON SIZE ERROR REJECT END-COMPUTE."
+              slot;
+            Printf.sprintf "IF N IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+              valu;
+          ]);
+      mk_sub = None;
+      accept = true;
+      sub_kind = SubOperand;
+    };
+  ]
+
+let all_r_templates = r_templates @ r_templates2
+
+(* ---------- write-slot templates ---------- *)
+
+let w_templates =
+  [
+    {
+      tid = "move-dest";
+      stmt = "MOVE";
+      prod = "move_statement dest";
+      kind = W;
+      comps = [];
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ -> [ Printf.sprintf "MOVE 7 TO %s." slot; "ACCEPT." ]);
+      mk_sub =
+        Some
+          (fun ~slot ~valu:_ ->
+            [
+              Printf.sprintf "MOVE 7 TO %s." slot;
+              Printf.sprintf "IF %s IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF."
+                slot;
+            ]);
+      accept = true;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "add-dest";
+      stmt = "ADD";
+      prod = "add_statement dest";
+      kind = W;
+      comps = [];
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ -> [ Printf.sprintf "ADD 1 TO %s." slot; "ACCEPT." ]);
+      mk_sub =
+        Some
+          (fun ~slot ~valu:_ ->
+            [
+              Printf.sprintf "ADD 1 TO %s." slot;
+              Printf.sprintf "IF %s IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF."
+                slot;
+            ]);
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "sub-dest";
+      stmt = "SUBTRACT";
+      prod = "subtract_statement dest";
+      kind = W;
+      comps = [];
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "SUBTRACT 1 FROM %s." slot; "ACCEPT." ]);
+      mk_sub =
+        Some
+          (fun ~slot ~valu ->
+            [
+              Printf.sprintf "MOVE %d TO N." (valu + 1);
+              Printf.sprintf "MOVE N TO %s." slot;
+              Printf.sprintf "SUBTRACT 1 FROM %s." slot;
+              Printf.sprintf "IF %s IS EQUAL TO %d ACCEPT ELSE REJECT END-IF."
+                slot valu;
+            ]);
+      accept = false;
+      sub_kind = SubOperand;
+    };
+    {
+      tid = "compute-dest";
+      stmt = "COMPUTE";
+      prod = "compute_statement dest";
+      kind = W;
+      comps = [];
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ "MOVE 0 TO N."; Printf.sprintf "COMPUTE %s = 7." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "compute-extra";
+      stmt = "COMPUTE";
+      prod = "compute_statement extra_dests";
+      kind = W;
+      comps = [];
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "COMPUTE N %s = 1." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "string-target";
+      stmt = "STRING";
+      prod = "string_statement target";
+      kind = W;
+      comps = [];
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "STRING \"A\" DELIMITED BY SIZE INTO %s END-STRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "string-pointer";
+      stmt = "STRING";
+      prod = "string_pointer_clause";
+      kind = W;
+      comps = comp_b;
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf
+              "STRING \"A\" DELIMITED BY SIZE INTO B WITH POINTER %s \
+               END-STRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "unstring-target";
+      stmt = "UNSTRING";
+      prod = "unstring_statement targets";
+      kind = W;
+      comps = comp_wss;
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "UNSTRING WS-S DELIMITED BY \",\" INTO %s \
+                            END-UNSTRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "unstring-tally";
+      stmt = "UNSTRING";
+      prod = "unstring_option tallying";
+      kind = W;
+      comps = comp_wss @ comp_wst;
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "UNSTRING WS-S DELIMITED BY \",\" INTO WS-T \
+                            TALLYING %s END-UNSTRING."
+              slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "call-returning";
+      stmt = "CALL";
+      prod = "call_returning_clause";
+      kind = W;
+      comps = [];
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "CALL \"sha256\" USING \"AB\" RETURNING %s." slot;
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "inspect-tally";
+      stmt = "INSPECT";
+      prod = "InspectStmt tallying";
+      kind = W;
+      comps = comp_wss @ comp_wsn;
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [ Printf.sprintf "INSPECT WS-S TALLYING %s FOR ALL WS-N." slot ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "set-index";
+      stmt = "SET";
+      prod = "set_statement SetIndex";
+      kind = W;
+      comps = [];
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf "SET %s TO 9." slot;
+            Printf.sprintf "IF %s IS EQUAL TO 9 ACCEPT ELSE REJECT END-IF."
+              slot;
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "perform-counter";
+      stmt = "PERFORM-VARYING";
+      prod = "PerformVarying varying";
+      kind = W;
+      comps = comp_i;
+      shapes = default_w_shapes;
+      mk =
+        (fun ~slot ~valu:_ ->
+          [
+            Printf.sprintf
+              "PERFORM VARYING %s FROM 1 BY 1 UNTIL I IS GREATER THAN 3" slot;
+            "MOVE 1 TO I";
+            "END-PERFORM.";
+            "ACCEPT.";
+          ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNone;
+    };
+    {
+      tid = "set-88";
+      stmt = "SET";
+      prod = "set_statement SetCondition";
+      kind = W;
+      comps = [];
+      shapes = [ shape_cond88 ];
+      mk =
+        (fun ~slot ~valu:_ -> [ Printf.sprintf "SET %s TO TRUE." slot; "ACCEPT." ]);
+      mk_sub = None;
+      accept = false;
+      sub_kind = SubNA;
+    };
+  ]
+
+
+(* List-membership templates compare against a fixed 7-list; on the
+   value-8 redefines shape the list must hold 8s instead. *)
+let valu_comps tid valu =
+  match tid with
+  | "contains-item" | "in-op" ->
+      [ Printf.sprintf "01 LST PIC 9 OCCURS 3 TIMES VALUE %d." valu ]
+  | "search-when" ->
+      [
+        "01 ST OCCURS 3 TIMES.";
+        Printf.sprintf "05 SX PIC 9 VALUE %d." valu;
+      ]
+  | "eval-when" | "eval-thru-low" | "eval-thru-high" | "eval-when-88" ->
+      [ Printf.sprintf "01 EV PIC 9 VALUE %d." valu ]
+  | _ -> []
+
+(* ---------- cell generators ---------- *)
+
+let ws_of t sh = sh.ws @ t.comps @ valu_comps t.tid sh.slot_value
+
+let slot_of t sh =
+  match t.kind with R -> sh.read | W -> sh.write
+
+let exp_of t sh =
+  match t.kind with R -> sh.exp_read | W -> sh.exp_write
+
+(* Manual substring search (no Str dependency). *)
+let find_sub hay needle =
+  let hn = String.length hay and nn = String.length needle in
+  let rec go i =
+    if i + nn > hn then None
+    else if String.sub hay i nn = needle then Some i
+    else go (i + 1)
+  in
+  go 0
+
+let is_ident_char c =
+  ('A' <= c && c <= 'Z')
+  || ('a' <= c && c <= 'z')
+  || ('0' <= c && c <= '9')
+  || c = '-'
+
+(* First body-line occurrence of the slot with a non-identifier char
+   on the right and a space, paren or comma on the left (FUNCTION
+   arguments follow `(`, csv items follow `,`); returns (line_offset,
+   col_0based). *)
+let find_slot body_lines slot_text =
+  let nn = String.length slot_text in
+  let left_ok line idx =
+    idx = 0
+    ||
+    match line.[idx - 1] with
+    | ' ' | '(' | ',' -> true
+    | _ -> false
+  in
+  let rec scan line idx =
+    match find_sub (String.sub line idx (String.length line - idx)) slot_text with
+    | None -> None
+    | Some rel -> (
+        let abs = idx + rel in
+        if left_ok line abs
+           && (abs + nn >= String.length line
+              || not (is_ident_char line.[abs + nn]))
+        then Some (7 + abs)
+        else scan line (abs + 1))
+  in
+  let rec go i = function
+    | [] ->
+        assert_failure
+          (Printf.sprintf "matrix: slot %S not found in body" slot_text)
+    | line :: rest -> (
+        match scan line 0 with
+        | Some col -> (i, col)
+        | None -> go (i + 1) rest)
+  in
+  go 0 body_lines
+
+(* Full in-process compile that never raises: Ok uplc | Error msg. *)
+let try_compile_uplc ~label ~source =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err -> Error ("parse: " ^ Parse.format_error err)
+  | Ok program -> (
+      match
+        (try
+           Ok (Transform.transform_program_with_locations program)
+         with Transform_error.Error err ->
+           Error ("transform: " ^ Transform_error.to_string err))
+      with
+      | Error _ as e -> e
+      | Ok (cps, _) -> (
+          let field_info = Field_analysis.analyze_program program cps in
+          let input : Backend.Backend_input.t =
+            {
+              program = cps;
+              source_files =
+                [ { path = label ^ ".cabol"; content = Some source } ];
+              field_strategy =
+                Backend.Backend_input.Cabol_fields field_info;
+              language_id = "cabol";
+              language_version = "0.0.0";
+              purpose = None;
+              source_map_locs = None;
+            }
+          in
+          let config =
+            { (Backend.Backend_config.default ()) with optimization = Opt.O1 }
+          in
+          let outcome = Backend.Compile.compile_from_cps config input in
+          match outcome.artifacts with
+          | Some arts -> Ok arts.Backend.Backend_artifacts.uplc_text
+          | None ->
+              Error
+                ("backend: "
+                ^ String.concat "; "
+                    (List.map Backend.Diagnostic.to_string
+                       outcome.diagnostics))))
+
+let id_of tid sname = Printf.sprintf "MX-%s-%s" tid sname
+
+(* (a) cell: unsubscripted refuses (or compiles for the redefines
+   positive control). *)
+let test_a t sh _ =
+  let slot = slot_of t sh in
+  let body = t.mk ~slot ~valu:sh.slot_value in
+  let source, body_start =
+    build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~linkage:sh.linkage
+      ~body
+  in
+  let label = Printf.sprintf "mx-a-%s-%s" t.tid sh.sname in
+  match exp_of t sh with
+  | R62 (field, occurs, count) ->
+      let off, col = find_slot body slot in
+      check_cbl62 ~label ~field ~occurs ~count ~line:(body_start + off)
+        ~col source
+  | R57 ->
+      let off, col = find_slot body slot in
+      check_cbl57 ~label ~field:slot ~line:(body_start + off) ~col source
+  | Compiles -> (
+      match try_compile_uplc ~label ~source with
+      | Error msg -> assert_failure (label ^ ": expected compile, got " ^ msg)
+      | Ok uplc ->
+          if t.accept then check_accept ~label ~uplc ~arg:unused_datum_arg
+          else ())
+
+(* (b) cell: subscripted compiles (+ ACCEPT for element positions).
+   LINKAGE writes refuse CBL-57 whether or not they are subscripted
+   (rule order), so W cells on linkage shapes pin CBL-57 at the
+   subscripted slot. The qual shape has no uniformly-working
+   subscript spelling (`X(2) OF G` is a syntax error; `X OF G(2)`
+   reaches the backend on some paths and fails BE-CODEGEN on
+   others): those cells pin base/new parity (same compile rc, same
+   pluc rc when both compile) instead of compiling. *)
+let test_b t sh _ =
+  let label = Printf.sprintf "mx-b-%s-%s" t.tid sh.sname in
+  let is_linkage_write =
+    t.kind = W && (sh.sname = "linkage" || sh.sname = "lkroot")
+  in
+  match t.sub_kind with
+  | SubNA ->
+      assert_failure (label ^ ": 88 slot must not generate a (b) cell")
+  | SubNone -> (
+      let body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let source, _ =
+        build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+          ~linkage:sh.linkage ~body
+      in
+      match try_compile_uplc ~label ~source with
+      | Ok _ ->
+          assert_failure
+            (label ^ ": subscripted bare-identifier position compiled")
+      | Error _ -> ())
+  | SubOperand when is_linkage_write -> (
+      let body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let source, body_start =
+        build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+          ~linkage:sh.linkage ~body
+      in
+      let off, col = find_slot body sh.sub in
+      let field =
+        match t.kind with R -> sh.read | W -> sh.write
+      in
+      check_cbl57 ~label ~field ~line:(body_start + off) ~col source)
+  | SubOperand when sh.sname = "qual" -> (
+      require_pluc ();
+      let new_exe = require_cli () in
+      let base_exe = require_base () in
+      let body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let source, _ =
+        build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+          ~linkage:sh.linkage ~body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+      if base_rc = 0 then (
+        let base_eval, _ = eval_uplc base_out unused_datum_arg in
+        let new_eval, _ = eval_uplc new_out unused_datum_arg in
+        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
+      else ())
+  | SubOperand -> (
+      let mk_sub =
+        match t.mk_sub with None -> t.mk | Some f -> f
+      in
+      let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
+      let source, _ =
+        build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+          ~linkage:sh.linkage ~body
+      in
+      match try_compile_uplc ~label ~source with
+      | Error msg -> assert_failure (label ^ ": expected compile, got " ^ msg)
+      | Ok uplc ->
+          (* The redefines subscript reads through the scalar alias
+             (pre-existing quirk, base-identical, pinned separately):
+             compile-only here. LINKAGE shapes have no loadable datum:
+             compile-only. *)
+          if t.accept && sh.eval_ok && sh.sname <> "redefines" then
+            check_accept ~label ~uplc ~arg:unused_datum_arg
+          else ())
+
+let ounit_name prefix t sh =
+  Printf.sprintf "matrix %s %s/%s" prefix t.stmt t.tid ^ "/" ^ sh.sname
+
+(* One row per statement form on its first shape: base compiles the
+   unsubscripted body (rc=0 — the G1 gap CBL-62 newly refuses), both
+   compilers compile the subscripted body, and the new one evaluates
+   ACCEPT for element positions. Base's own (b) rc is recorded in the
+   log but not asserted: G1-G4 intentionally changed table lowering
+   (list reads faulted at base, accept now), so "evaluates as base"
+   holds exactly where base accepted, and "fixes a base fault"
+   everywhere else. Bare-identifier positions admit no subscript:
+   both fail there. *)
+let test_form_compare t _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let sh = List.hd t.shapes in
+  let label = Printf.sprintf "mx-cmp-%s-%s" t.tid sh.sname in
+  let a_body = t.mk ~slot:(slot_of t sh) ~valu:sh.slot_value in
+  let a_source, _ =
+    build ~id:("MXA-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
+      ~body:a_body
+  in
+  (* Base refuses numeric tables at these write positions with its
+     own type codes (CBL-63/CBL-64 family: not alphanumeric, not a
+     plain integer item); new CBL-62 fires first. Both refuse. *)
+  let base_refuses_a =
+    [
+      "string-target";
+      "string-pointer";
+      "unstring-target";
+      "unstring-tally";
+    ]
+  in
+  let base_a_rc, _ = cli_compile_o1 base_exe a_source in
+  if List.mem t.tid base_refuses_a then
+    assert_bool (label ^ " base refuses unsubscripted") (base_a_rc <> 0)
+  else assert_equal ~msg:(label ^ " base accepts unsubscripted") 0 base_a_rc;
+  (match t.sub_kind with
+  | SubNA -> ()
+  | SubNone -> (
+      (* No subscript spelling parses: both compilers refuse. *)
+      let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let b_source, _ =
+        build ~id:("MXB-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
+          ~body:b_body
+      in
+      let base_rc, _ = cli_compile_o1 base_exe b_source in
+      let new_rc, _ = cli_compile_o1 new_exe b_source in
+      assert_bool (label ^ " base refuses subscripted") (base_rc <> 0);
+      assert_bool (label ^ " new refuses subscripted") (new_rc <> 0))
+  | SubOperand -> (
+      let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let b_source, _ =
+        build ~id:("MXB-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
+          ~body:b_body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe b_source in
+      let new_rc, new_out = cli_compile_o1 new_exe b_source in
+      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+      if base_rc = 0 then (
+        let base_eval, _ = eval_uplc base_out unused_datum_arg in
+        Printf.printf "%s base (b) pluc rc=%d\n" label base_eval;
+        if t.accept then (
+          let new_eval, _ = eval_uplc new_out unused_datum_arg in
+          assert_equal ~msg:(label ^ " ACCEPT") 0 new_eval)
+        else ())
+      else ()))
+
+(* ---------- whole-table positions ---------- *)
+
+(* identical: G1-G4 left this whole position byte-untouched (flat
+   leaves, LINKAGE lists, scalar groups), so base/new UPLC must match
+   byte-for-byte. Group-subordinate tables changed lowering under G1
+   (list reads faulted at base, accept now): those pin new ACCEPT +
+   base compiles, no byte assert. *)
+type whole = {
+  wid : string;
+  wstmt : string;
+  ws : string list;
+  linkage : string list;
+  arg : string;
+  body : string list;
+  identical : bool;
+}
+
+let whole_tests =
+  [
+    {
+      wid = "search-group";
+      wstmt = "SEARCH";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "SEARCH G WHEN X(G_IDX) = 7 MOVE 1 TO N END-SEARCH.";
+          "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
+    {
+      wid = "search-flat";
+      wstmt = "SEARCH";
+      ws =
+        [ "01 A PIC 9 OCCURS 3 TIMES VALUE 7."; "01 N PIC 9 VALUE 0." ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "SEARCH A WHEN A(A_IDX) = 7 MOVE 1 TO N END-SEARCH.";
+          "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = true;
+    };
+    {
+      wid = "search-all";
+      wstmt = "SEARCH-ALL";
+      ws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9(4) VALUE 7.";
+          "01 N PIC 9(4) VALUE 0.";
+          "01 K PIC 9.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "SEARCH ALL G WHEN X(G_IDX) = 7 MOVE 1 TO N END-SEARCH.";
+          "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
+    {
+      wid = "length-flat";
+      wstmt = "LENGTH-OF";
+      ws =
+        [ "01 A PIC 9 OCCURS 3 TIMES VALUE 7."; "01 N PIC 9 VALUE 0." ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "COMPUTE N = LENGTH OF A.";
+          "IF N IS EQUAL TO 3 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = true;
+    };
+    {
+      wid = "length-group";
+      wstmt = "LENGTH-OF";
+      ws =
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9 VALUE 0." ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "COMPUTE N = LENGTH OF G.";
+          "IF N IS EQUAL TO 3 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = false;
+    };
+    {
+      wid = "contains-list";
+      wstmt = "CONTAINS";
+      ws = [ "01 A PIC 9 OCCURS 3 TIMES VALUE 7." ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body = [ "IF A CONTAINS 7 ACCEPT ELSE REJECT END-IF." ];
+      identical = true;
+    };
+    {
+      wid = "in-list";
+      wstmt = "IN";
+      ws = [ "01 A PIC 9 OCCURS 3 TIMES VALUE 7." ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body = [ "IF 7 IN A ACCEPT ELSE REJECT END-IF." ];
+      identical = true;
+    };
+    {
+      wid = "display-flat";
+      wstmt = "DISPLAY";
+      ws = [ "01 A PIC 9 OCCURS 3 TIMES VALUE 7." ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body = [ "DISPLAY A."; "ACCEPT." ];
+      identical = true;
+    };
+    {
+      wid = "display-group";
+      wstmt = "DISPLAY";
+      ws = [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body = [ "DISPLAY G."; "ACCEPT." ];
+      identical = false;
+    };
+    {
+      wid = "inspect-target";
+      wstmt = "INSPECT";
+      ws =
+        [
+          "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9.";
+          "01 NEEDLE PIC 9 VALUE 7.";
+        ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "INSPECT A TALLYING N FOR ALL NEEDLE.";
+          "IF N IS EQUAL TO 3 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = true;
+    };
+    {
+      wid = "null-list";
+      wstmt = "NULL-LIST";
+      ws = [ "01 N PIC 9." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body = [ "IF FUNCTION NULL-LIST(LK-I) REJECT ELSE ACCEPT END-IF." ];
+      identical = true;
+    };
+    {
+      wid = "head-list";
+      wstmt = "HEAD-LIST";
+      ws = [ "01 N PIC 9." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body = [ "DISPLAY FUNCTION HEAD-LIST(LK-I)."; "ACCEPT." ];
+      identical = true;
+    };
+    {
+      wid = "tail-list";
+      wstmt = "TAIL-LIST";
+      ws = [ "01 N PIC 9." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body = [ "DISPLAY FUNCTION TAIL-LIST(LK-I)."; "ACCEPT." ];
+      identical = true;
+    };
+    {
+      wid = "constr-fields";
+      wstmt = "CONSTR-DATA";
+      ws = [ "01 D USAGE DATA." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body =
+        [
+          "MOVE FUNCTION CONSTR-DATA(0, LK-I) TO D.";
+          "DISPLAY D.";
+          "ACCEPT.";
+        ];
+      identical = true;
+    };
+    {
+      wid = "movecorr-ok";
+      wstmt = "MOVE-CORRESPONDING";
+      ws =
+        [ "01 S1."; "05 Y PIC 9 VALUE 7."; "01 S2."; "05 Y PIC 9 VALUE 0." ];
+      linkage = linkage_unused;
+      arg = unused_datum_arg;
+      body =
+        [
+          "MOVE CORRESPONDING S1 TO S2.";
+          "IF Y OF S2 IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF.";
+        ];
+      identical = true;
+    };
+    {
+      wid = "display-linkage";
+      wstmt = "DISPLAY";
+      ws = [ "01 N PIC 9." ];
+      linkage = linkage_input_lk_table;
+      arg = whole_list_datum_arg;
+      body = [ "DISPLAY LK-I."; "ACCEPT." ];
+      identical = true;
+    };
+  ]
+
+let test_whole w _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let label = Printf.sprintf "mx-whole-%s" w.wid in
+  let source, _ =
+    build ~id:("MXW-" ^ w.wid) ~ws:w.ws ~linkage:w.linkage ~body:w.body
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
+  (if w.identical then
+     assert_equal ~msg:(label ^ " byte-identical to base") base_out new_out
+   else
+     let base_eval, _ = eval_uplc base_out w.arg in
+     Printf.printf "%s base pluc rc=%d (G1-affected, informational)\n" label
+       base_eval);
+  check_accept ~label ~uplc:new_out ~arg:w.arg
+
+(* ---------- reviewer fixed cases (rounds 1-3) ---------- *)
+
+(* Reviewer edges.py WORKING-STORAGE block, byte-for-byte (the
+   continuation-line refusal probes). *)
+let loc_ws =
+  [
+    "01 G OCCURS 3 TIMES.";
+    "05 X PIC 9(4) VALUE 7.";
+    "01 N PIC 9(4).";
+    "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+    "01 B PIC X(32).";
+  ]
+
+let test_loc ~label ~body ~line ~col _ =
+  let source, body_start =
+    build ~id:("MX-LOC-" ^ label) ~ws:loc_ws ~linkage:linkage_unused ~body
+  in
+  check_cbl62 ~label:("mx-loc-" ^ label) ~field:"X" ~occurs:"G" ~count:3
+    ~line:(body_start + line) ~col source
+
+(* body_start for loc_ws is 8 + 5 + 7 + 2 + 1 = 23; every slot below
+   sits on the second body line with a 4-space continuation, so
+   line = body_start + 1, col = 7 + 4. *)
+let loc_cases =
+  [
+    ( "function",
+      [ "COMPUTE N = FUNCTION ADD-INTEGER("; "    X, 1)."; "ACCEPT." ] );
+    ("call", [ "CALL \"sha256\" USING"; "    X RETURNING B."; "ACCEPT." ]);
+    ("display", [ "DISPLAY"; "    X."; "ACCEPT." ]);
+    ("goback", [ "GOBACK RETURNING"; "    X." ]);
+    ( "inspect",
+      [ "INSPECT A TALLYING N FOR ALL"; "    X."; "ACCEPT." ] );
+    ( "contains",
+      [ "IF A CONTAINS"; "    X ACCEPT ELSE REJECT END-IF." ] );
+    ( "matching",
+      [
+        "EVALUATE MATCHING";
+        "    X";
+        "WHEN CONSTR 0 () ACCEPT";
+        "WHEN OTHER REJECT END-EVALUATE.";
+      ] );
+    ( "evaluate",
+      [ "EVALUATE"; "    X"; "WHEN 7 ACCEPT"; "WHEN OTHER REJECT END-EVALUATE." ]
+    );
+    ("index", [ "MOVE A("; "    X) TO N."; "ACCEPT." ]);
+  ]
+
+let test_loc_corresponding _ =
+  let ws = loc_ws @ [ "01 H."; "05 X PIC 9." ] in
+  let source, body_start =
+    build ~id:"MX-LOC-CORR" ~ws ~linkage:linkage_unused
+      ~body:[ "MOVE CORRESPONDING"; "    G TO H."; "ACCEPT." ]
+  in
+  check_cbl62 ~label:"mx-loc-corresponding" ~field:"X" ~occurs:"G" ~count:3
+    ~line:(body_start + 1) ~col:11 source
+
+(* Finding 3 triple: bare, qualified and fully-qualified reads through
+   the exploded LINKAGE root all refuse (reviewer linkage_root.py). *)
+let test_lkroot ~label ~stmt _ =
+  let source, body_start =
+    build ~id:("MX-LKROOT-" ^ label) ~ws:[ "01 N PIC 9." ]
+      ~linkage:linkage_exploded_root ~body:[ stmt; "ACCEPT." ]
+  in
+  check_cbl62 ~label:("mx-lkroot-" ^ label) ~field:"X" ~occurs:"INPUT-DATA"
+    ~count:3 ~line:body_start ~col:12 source
+
+(* Reviewer qualified-ambiguous-false-positive: the scalar direction
+   still compiles and reads 8, byte-identically to base. *)
+let test_amb_fp _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-AMB-FP"
+      ~ws:
+        [
+          "01 G.";
+          "05 X PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "05 T.";
+          "10 X PIC 9 VALUE 8.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "IF X OF G IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"amb-fp new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"amb-fp base compiles" 0 base_rc;
+  assert_equal ~msg:"amb-fp byte-identical" base_out new_out;
+  check_accept ~label:"mx-amb-fp" ~uplc:new_out ~arg:unused_datum_arg
+
+(* Reviewer redefines-read-table: the scalar alias reads the shared
+   storage; both compilers fault the comparison the same way (R3
+   evidence: base/head eval rc=6 "Type mismatch"), so this pins rc
+   parity, not ACCEPT. *)
+let test_redefines_table _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-REDEF-TABLE"
+      ~ws:
+        [
+          "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 X REDEFINES A PIC 9.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "IF X IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"redefines-table new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"redefines-table base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"redefines-table pluc rc" base_eval new_eval
+
+(* Reviewer qualified-ambiguous-missed: `X OF G` on the
+   scalar-first declarations resolves last-in-preorder, the table
+   subordinate, and refuses. *)
+let test_amb_qual_missed _ =
+  let source, body_start =
+    build ~id:"MX-AMBQUAL"
+      ~ws:
+        [
+          "01 G.";
+          "05 X PIC 9 VALUE 8.";
+          "05 T OCCURS 3 TIMES.";
+          "10 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "IF X OF G IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"mx-ambqual-missed" ~field:"X" ~occurs:"T" ~count:3
+    ~line:body_start ~col:10 source
+
+(* The four qualifier-dropping productions all compile at base with a
+   qualified table reference (the G1 gap, flattened to the bare
+   name); the matrix (a)-cells pin the new refusal. One base run per
+   form documents the premise. *)
+let test_qual_flatten_base _ =
+  let base_exe = require_base () in
+  let ws =
+    [
+      "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 H.";
+      "05 X PIC 9 VALUE 8.";
+      "01 N PIC 9 VALUE 0.";
+      "01 D USAGE DATA.";
+    ]
+  in
+  let bodies =
+    [
+      "sig";
+      "time-after";
+      "time-before";
+      "matching";
+    ]
+  in
+  let body_of = function
+    | "sig" -> [ "VALIDATE SIGNATURE OF X OF G."; "ACCEPT." ]
+    | "time-after" -> [ "VALIDATE TIME-RANGE IS AFTER X OF G."; "ACCEPT." ]
+    | "time-before" -> [ "VALIDATE TIME-RANGE IS BEFORE X OF G."; "ACCEPT." ]
+    | _ ->
+        [
+          "EVALUATE MATCHING X OF G WHEN CONSTR 0 () ACCEPT WHEN OTHER \
+           REJECT END-EVALUATE.";
+        ]
+  in
+  List.iter
+    (fun b ->
+      let source, _ =
+        build ~id:("MX-QFB-" ^ b) ~ws ~linkage:linkage_unused
+          ~body:(body_of b)
+      in
+      let rc, _ = cli_compile_o1 base_exe source in
+      assert_equal ~msg:("qual-flatten-base " ^ b) 0 rc)
+    bodies
+
+(* Scalar dynamic CALL targets compile on both compilers (the Step-3
+   catch narrowing keeps candidate arity mismatches falling through):
+   sha256 of "AB" then ACCEPT. *)
+let test_call_scalar_target _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-CALLSCALAR"
+      ~ws:[ "01 F PIC X(6) VALUE \"sha256\"."; "01 B PIC X(32)." ]
+      ~linkage:linkage_unused
+      ~body:[ "CALL F USING \"AB\" RETURNING B."; "ACCEPT." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"call-scalar new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"call-scalar base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"call-scalar pluc rc" base_eval new_eval;
+  assert_equal ~msg:"call-scalar ACCEPT" 0 new_eval
+
+(* Reviewer qualified-multilevel-fallback: the fully-qualified read
+   falls back to the scalar and accepts; the UPLC differs from base
+   only in fresh-variable numbering (structurally identical), so this
+   pins rc parity, not bytes. *)
+let test_multilevel _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-MULTILEVEL"
+      ~ws:
+        [
+          "01 G.";
+          "05 T OCCURS 3 TIMES.";
+          "10 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "IF X OF T OF G IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"multilevel new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"multilevel base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"multilevel pluc rc" base_eval new_eval;
+  assert_equal ~msg:"multilevel ACCEPT" 0 new_eval
+
+(* Binder positions are not element positions: SEARCH VARYING and
+   MATCHING arm binds rebind the name and never read the declared
+   item. Base evaluates identically (both nonzero here). *)
+let test_search_varying_binder _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-SEARCH-VARYING"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9 VALUE 0." ]
+      ~linkage:linkage_unused
+      ~body:
+        [
+          "SEARCH G VARYING X WHEN X(1) IS EQUAL TO 7 MOVE 1 TO N END-SEARCH.";
+          "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF.";
+        ]
+  in
+  let uplc =
+    match try_compile_uplc ~label:"mx-search-varying" ~source with
+    | Ok u -> u
+    | Error msg -> assert_failure ("mx-search-varying: " ^ msg)
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"search-varying base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc uplc unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"search-varying pluc rc" base_eval new_eval
+
+let test_arm_bind_binder _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-ARMBIND"
+      ~ws:
+        [
+          "01 D USAGE DATA.";
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:
+        [
+          "EVALUATE MATCHING D WHEN CONSTR 0 (X) ACCEPT WHEN OTHER REJECT \
+           END-EVALUATE.";
+        ]
+  in
+  let uplc =
+    match try_compile_uplc ~label:"mx-armbind" ~source with
+    | Ok u -> u
+    | Error msg -> assert_failure ("mx-armbind: " ^ msg)
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"armbind base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc uplc unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"armbind pluc rc" base_eval new_eval
+
+(* SET-numeric-TO-TRUE and MOVE-to-88 compile on both compilers with
+   identical evaluation: not CBL-62 positions (pinned parity, the 88
+   write check lives in SET ... TO TRUE on actual 88s, covered by the
+   set-88 matrix cells). *)
+let test_set88_num_parity _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-SET88NUM"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9(4) VALUE 7."; "01 N PIC 9 VALUE 0." ]
+      ~linkage:linkage_unused
+      ~body:
+        [ "SET X TO TRUE."; "IF X(1) IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"set88-num new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"set88-num base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"set88-num pluc rc" base_eval new_eval
+
+let test_move_to_88_parity _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-WREADY"
+      ~ws:
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "88 READY VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused ~body:[ "MOVE 7 TO READY."; "ACCEPT." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"w-ready new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"w-ready base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"w-ready ACCEPT" 0 new_eval;
+  assert_equal ~msg:"w-ready pluc rc" base_eval new_eval
+
+(* Qualified writes are unimplemented on both compilers (pre-existing
+   backend gap, out of lane): same Unsupported refusal. *)
+let test_qualified_write_parity _ =
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-WQUAL"
+      ~ws:
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused ~body:[ "MOVE 7 TO X OF G."; "ACCEPT." ]
+  in
+  let contains s sub =
+    match find_sub s sub with Some _ -> true | None -> false
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_bool "w-qual new refuses" (new_rc <> 0);
+  assert_bool "w-qual base refuses" (base_rc <> 0);
+  assert_bool "w-qual new unimplemented"
+    (contains new_out "Qualified field assignment");
+  assert_bool "w-qual base unimplemented"
+    (contains base_out "Qualified field assignment")
+
+(* Qualified subscripted element access has no working spelling on
+   either compiler (`X(2) OF G` is a syntax error; `X OF G(2)` is the
+   same pre-existing BE-CODEGEN refusal): parity. *)
+let test_qualified_sub_parity _ =
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-QSUB"
+      ~ws:
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:
+        [ "MOVE X OF G(2) TO N."; "IF N IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let new_rc, _ = cli_compile_o1 new_exe source in
+  let base_rc, _ = cli_compile_o1 base_exe source in
+  assert_bool "qsub new refuses" (new_rc <> 0);
+  assert_bool "qsub base refuses" (base_rc <> 0)
+
+(* The redefines subscript quirk: `X(2)` reads through the scalar
+   alias on both compilers (structurally identical UPLC, same pluc
+   rc). *)
+let test_redefines_sub_parity _ =
+  require_pluc ();
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-REDEFSUB" ~ws:shape_redefines.ws
+      ~linkage:linkage_unused
+      ~body:
+        [ "MOVE X(2) TO N."; "IF N IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"redefines-sub new compiles" 0 new_rc;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"redefines-sub base compiles" 0 base_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"redefines-sub pluc rc" base_eval new_eval
+
+(* Non-CBL-62 reviewer inputs with identical behavior on both
+   compilers (each pins no divergence, not CBL-62 semantics). *)
+let test_nodiv ~label ~ws ~body ~linkage _ =
+  let base_exe = require_base () in
+  let new_exe = require_cli () in
+  let source, _ =
+    build ~id:("MX-NODIV-" ^ label) ~ws ~linkage ~body
+  in
+  let new_rc, _ = cli_compile_o1 new_exe source in
+  let base_rc, _ = cli_compile_o1 base_exe source in
+  assert_bool (label ^ " new refuses") (new_rc <> 0);
+  assert_bool (label ^ " base refuses") (base_rc <> 0)
+
+let nodiv_ws =
+  [ "01 G OCCURS 3 TIMES."; "05 X PIC 9(4) VALUE 7."; "01 N PIC 9 VALUE 0." ]
+
+(* Rule order with OCCURS on both sides: the WS/LINKAGE clash is
+   program-level CBL-61, exactly one diagnostic, whatever the OCCURS. *)
+let test_order61 tid stmt _ =
+  let linkage =
+    [
+      "LINKAGE SECTION.";
+      "01 SCRIPT-CONTEXT.";
+      "05 FILLER PIC X(1).";
+      "05 FILLER PIC X(1).";
+      "05 SCRIPT-INFO.";
+      "10 LK-DATUM.";
+      "15 LK-I PIC 9 OCCURS 3 TIMES.";
+    ]
+  in
+  let source, _ =
+    build ~id:("MX-ORDER61-" ^ tid)
+      ~ws:
+        [
+          "01 LK-I PIC 9 OCCURS 2 TIMES.";
+          "01 A PIC 9 OCCURS 3 TIMES.";
+          "01 NEEDLE PIC 9.";
+        ]
+      ~linkage ~body:[ stmt; "ACCEPT." ]
+  in
+  match refuse_source ~label:("mx-order61-" ^ tid) ~source with
+  | Transform_error.DuplicateWsLinkage [ _ ] -> ()
+  | err ->
+      assert_failure
+        (Printf.sprintf "mx-order61-%s: expected exactly one CBL-61, got %s"
+           tid
+           (Transform_error.to_string err))
+
+(* Reviewer corresponding-no-match: the source group slot refuses even
+   when the destination record cannot match. *)
+let test_movecorr_nomatch _ =
+  let source, body_start =
+    build ~id:"MX-MOVECORR-NOMATCH"
+      ~ws:
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+        ]
+      ~linkage:linkage_unused ~body:[ "MOVE CORRESPONDING G TO H." ]
+  in
+  check_cbl62 ~label:"mx-movecorr-nomatch" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:26 source
+
+(* ---------- suite ---------- *)
+
+let all_templates = all_r_templates @ w_templates
+
+let a_cells =
+  List.concat_map
+    (fun t ->
+      List.map (fun sh -> ounit_name "unsub" t sh >:: test_a t sh) t.shapes)
+    all_templates
+
+let b_cells =
+  List.concat_map
+    (fun t ->
+      match t.sub_kind with
+      | SubNA -> []
+      | SubNone | SubOperand ->
+          List.map
+            (fun sh -> ounit_name "sub" t sh >:: test_b t sh)
+            t.shapes)
+    all_templates
+
+let compare_tests =
+  List.map
+    (fun t -> ("matrix compare " ^ t.stmt ^ "/" ^ t.tid) >:: test_form_compare t)
+    all_templates
+
+let whole_suite =
+  List.map
+    (fun w -> ("matrix whole " ^ w.wstmt ^ "/" ^ w.wid) >:: test_whole w)
+    whole_tests
+
+let fixed_suite =
+  (List.map
+     (fun (label, body) ->
+       ("matrix loc " ^ label) >:: test_loc ~label ~body ~line:1 ~col:11)
+     loc_cases)
+  @ [ "matrix loc corresponding" >:: test_loc_corresponding ]
+  @ [
+      "matrix lkroot bare"
+      >:: test_lkroot ~label:"bare" ~stmt:"MOVE X TO N.";
+      "matrix lkroot qualified"
+      >:: test_lkroot ~label:"qualified" ~stmt:"MOVE X OF INPUT-DATA TO N.";
+      "matrix lkroot multi"
+      >:: test_lkroot ~label:"multi"
+           ~stmt:"MOVE X OF INPUT-DATA OF SCRIPT-INFO OF SCRIPT-CONTEXT TO N.";
+      "matrix ambiguous scalar compiles" >:: test_amb_fp;
+      "matrix ambiguous qualified refuses" >:: test_amb_qual_missed;
+      "matrix qualifier-dropping base premise" >:: test_qual_flatten_base;
+      "matrix redefines table parity" >:: test_redefines_table;
+      "matrix scalar dynamic call target" >:: test_call_scalar_target;
+      "matrix multilevel fallback" >:: test_multilevel;
+      "matrix search varying binder" >:: test_search_varying_binder;
+      "matrix arm bind binder" >:: test_arm_bind_binder;
+      "matrix set-numeric-to-true parity" >:: test_set88_num_parity;
+      "matrix move-to-88 parity" >:: test_move_to_88_parity;
+      "matrix qualified write parity" >:: test_qualified_write_parity;
+      "matrix qualified subscript parity" >:: test_qualified_sub_parity;
+      "matrix redefines subscript parity" >:: test_redefines_sub_parity;
+      "matrix nodiv initialize"
+      >:: test_nodiv ~label:"initialize" ~ws:nodiv_ws
+           ~body:[ "INITIALIZE G."; "ACCEPT." ]
+           ~linkage:linkage_unused;
+      "matrix nodiv omitted"
+      >:: test_nodiv ~label:"omitted" ~ws:nodiv_ws
+           ~body:[ "IF X IS OMITTED ACCEPT ELSE REJECT END-IF." ]
+           ~linkage:linkage_unused;
+      "matrix nodiv datum-from"
+      >:: test_nodiv ~label:"datum-from" ~ws:nodiv_ws
+           ~body:[ "ASSERT OUTPUT 0 HAS-DATUM FROM X."; "ACCEPT." ]
+           ~linkage:linkage_unused;
+      "matrix nodiv varying-map"
+      >:: test_nodiv ~label:"varying-map" ~ws:nodiv_ws
+           ~body:
+             [
+               "PERFORM VARYING K, V IN X MOVE 1 TO N END-PERFORM.";
+               "ACCEPT.";
+             ]
+           ~linkage:linkage_unused;
+      "matrix nodiv disclose"
+      >:: test_nodiv ~label:"disclose"
+           ~ws:(nodiv_ws @ [ "01 B PIC 9." ])
+           ~body:[ "MOVE X TO B WITH DISCLOSURE."; "ACCEPT." ]
+           ~linkage:linkage_unused;
+      "matrix nodiv display-88"
+      >:: test_nodiv ~label:"display-88"
+           ~ws:
+             [
+               "01 G OCCURS 3 TIMES.";
+               "05 X PIC 9 VALUE 7.";
+               "88 READY VALUE 7.";
+               "01 N PIC 9 VALUE 0.";
+             ]
+           ~body:[ "DISPLAY READY."; "ACCEPT." ]
+           ~linkage:linkage_unused;
+      "matrix order61 add" >:: test_order61 "add" "ADD 1 TO LK-I.";
+      "matrix order61 move" >:: test_order61 "move" "MOVE 7 TO LK-I.";
+      "matrix order61 inspect"
+      >:: test_order61 "inspect" "INSPECT A TALLYING LK-I FOR ALL NEEDLE.";
+      "matrix movecorr no-match" >:: test_movecorr_nomatch;
+    ]
+
+let test_stats _ =
+  let n_a = List.length a_cells in
+  let n_b = List.length b_cells in
+  let per_stmt =
+    List.fold_left
+      (fun acc t ->
+        let n = List.length t.shapes in
+        let b =
+          match t.sub_kind with SubNA -> 0 | _ -> n
+        in
+        let cur =
+          match List.assoc_opt t.stmt acc with None -> 0 | Some c -> c
+        in
+        (t.stmt, cur + n + b) :: List.remove_assoc t.stmt acc)
+      [] all_templates
+  in
+  let per_whole =
+    List.fold_left
+      (fun acc (w : whole) ->
+        let cur =
+          match List.assoc_opt w.wstmt acc with None -> 0 | Some c -> c
+        in
+        (w.wstmt, cur + 1) :: List.remove_assoc w.wstmt acc)
+      [] whole_tests
+  in
+  Printf.printf "matrix: %d templates, %d whole, %d unsub cells, %d sub cells\n"
+    (List.length all_templates)
+    (List.length whole_tests)
+    n_a n_b;
+  List.iter
+    (fun (s, n) -> Printf.printf "matrix stmt %s: %d cells\n" s n)
+    (List.sort compare (per_stmt @ per_whole));
+  Printf.printf "matrix fixed cases: %d\n" (List.length fixed_suite)
+
+let suite =
+  "reg_CBL62_operand_matrix"
+  >::: a_cells @ b_cells @ compare_tests @ whole_suite @ fixed_suite
+       @ [ "matrix-stats" >:: test_stats ]
+
+
+let () = run_test_tt_main suite
+
