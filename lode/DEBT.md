@@ -2039,11 +2039,18 @@ probes in `scratchpad/takeover/choosedata/ctl/tot/probe.ml`
 - `six_const`: `[(lam unused (con integer 9)) [equalsInteger
   <7-arg chooseData over (con integer 0), six constant bodies>
   (con integer 0)]]` — in: `Type mismatch: Expected data
-  constant` (rc=6); full-O3 out: `(con integer 9)` (rc=0);
+  constant` (rc=6); full-O3 out: `(con integer 9)` (rc=0).
+  NARROWED 2026-10-26 by lane family/o3-final-beta-round (r4): the
+  shared totality rule now requires syntactic-lambda branches for the
+  7-argument `chooseData` form, so `six_const` is non-total and full
+  O3 keeps the failure (`Failure("chooseData: non-Data scrutinee")`
+  both sides, reference evaluator; lane session 4 probe
+  `six_const.ml`). The entry stays open for the remaining shape:
 - `eqbs`: `[(lam unused (con integer 9)) [equalsInteger
   (con bytestring #) (con integer 0)]]` — in: `Type mismatch:
   Expected integer constant` (rc=6); full-O3 out:
-  `(con integer 9)` (rc=0).
+  `(con integer 9)` (rc=0) — still flips at r4 head
+  (`Failure("equalsInteger: non-integer args")` vs `Success(9)`).
 The invariant this relies on: the compilers emit well-typed
 builtin arguments, so no reachable program trips the gap.
 Consequence if that invariant breaks: any unused ill-typed
@@ -2081,7 +2088,7 @@ condition is the `Unit` program parameter, total but not a Bool).
 The compiler front-ends emit Bool conditions, so this stays under the
 same well-typed assumption; no fix here.
 
-### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (open)
+### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (var-arg leftovers closed 2026-10-26; map-floor + non-var-arg residuals stay open)
 
 The single-shot passes after the fixpoint (`choosedata`,
 `pv11case`, `lazycase`, `pv11pair`, `pv11list` in
@@ -2114,6 +2121,100 @@ corpus effect from this entry. Fix direction: run one
 beta+deadbind fixpoint after `pv11list` (before CSE) and re-pin
 every O3 golden whose fee falls; confirm the full corpus judge
 still shows no rise and no verdict flip.
+Closed 2026-10-26 by lane family/o3-final-beta-round (cost loop run
+5, H1): the beta2 round (`beta2_reduce`, gate `beta2`) runs one
+`beta_reduce` plus `eliminate_dead_bindings_fixpoint` after
+`pv11list`, before CSE. Refined cause: `pv11pair`/`pv11list` do not
+wrap `E` in a new redex — they preserve the redex and substitute
+projections with their fresh case binders (`subst_pair_binders` /
+`subst_list_binders`), including in nested redex-argument
+position; every leftover var-arg redex is named `pv11_pair_a/b`
+or `pv11_list_h/t` (corpus: 739, all with variable arguments, all
+removed). A full-fixpoint rerun at the same slot was measured
+byte-identical on all 84 accepting rows (only 3 `.map` files
+differ, by the embedded output-dir path), so the smaller round
+ships; neither undoes pv11/lazycase shapes. Judge vs baseline-r10
+(fixed evaluator): guard-compare exit 0, locked matrices equal,
+84/84 accepting rows fall, 0 rise; per-language accepting fee
+adabasic -8.64%, cabol -17.32%, cardalog -8.75%, karda -8.45%,
+pascard -8.09% (gain above the -10..-13% / -3..-4% prediction:
+RETRACTED 2026-10-26 — the extra gain is not CEK applications.
+Controller measurement (fee_split/redex_kinds, baseline-r10 vs
+judge-a): 85% of the fee drop is bytes, 12-13% memory, 2.5% CPU
+in every language; the lambdas removed equal var-arg redexes plus
+single-use app-arg redexes (e.g. cabol 316+49), and 20 bits each
+predicts the real flat-byte drop within 3%. The prediction
+under-counted because it counted var-arg redexes only, missing the
+single-use app-arg redexes beta2 also inlines). Round 2
+(span keeper, 2026-10-26): the O3 map-name floors are re-pinned
+with zero dead spans — cabol 115 -> 52, adabasic 48 -> 94,
+karda/pascard/cardalog unchanged at 41/42/56 (0 keeper claims).
+Stays open: non-var-arg leftovers (e.g. const-arg redexes) still
+need a second O3 run wherever the single-shot passes build them
+— none remain on the current corpus, but the pipeline still makes
+no idempotence promise beyond the regression inputs
+(`test/backend/reg_beta2_post_single_shot.ml`).
+Round 3 (2026-10-26, reviewer): `fc01-cabol-ref` still changes on a
+second O3 run via the public backend AST — `PUBLIC_O3
+ast_equal=false text_equal=false bytes=5799->5658`, fixed-pluc flat
+`416 -> 407` bytes. Beta2 closed the 739 var-arg leftovers; what
+stays is non-var-arg residuals. Cost-loop hypothesis: a second O3
+pass saves ~2% bytes on this program.
+
+### DEBT-UPLC-TOTALITY-HEAD-AWARE: is_total was head-blind for Apply/Force (closed 2026-10-26)
+
+`Optimize.is_total` (`src/uplc/optimize.ml:326`) and `Cse.is_total`
+(`src/uplc/cse.ml:196`) treated `Var` as total everywhere, so
+`[f h]` counted as total even when `f` is bound to a partial function
+(`f n = 1 / n`), and `Force v` counted as total when `v` is bound to a
+constant. The strictness gate then let beta2 move such calls into
+unselected `Case` branches: reviewer `review_partial_late_unit`
+disabled `Failure("divideInteger: divide by zero")` / pluc exit 6
+vs enabled `Success(unit)` / exit 0; the `Force` witness flipped
+`Cannot force constant value` to `Success(9)`. Well-typed programs;
+not the ill-typed-builtin gap of
+DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION.
+Closed 2026-10-26 by lane family/o3-final-beta-round (r3): an
+application is total only for a known-total head (a syntactic total
+`Lambda`; a builtin chain whose builtin cannot fail and is not
+over-saturated, with legal force count; `Var` heads are never total
+heads), and a force only of a `Delay` of a total term or of a legal
+builtin instantiation (`Force(Builtin)` with `1 <= n <= type_vars`,
+`Force(Delay t)` with `t` total; `Force(Var)` and all other forces are
+non-total). A variable in argument/value position stays total.
+Exception: the in-tree 7-argument `chooseData` emission stays total
+when its arguments are (the `choosedata` pass requires `is_total`
+preservation across its R1/R2 rewrites).
+Round 4 (2026-10-26, review R2): the definition moves to the single
+shared module `src/uplc/totality.ml` (`is_total`, Case table and
+`choose7_total`; `Optimize`/`Cse` re-export it) and both blocking
+holes close — the 7-argument form is total only for five syntactic
+lambda branches with total bodies plus total scrutinee/7th argument
+(the real constant-lambda emission still qualifies; partial-builtin
+or constant branches do not), and a `Case` is total only for a known
+constant scrutinee kind with enough branches, each branch total at
+the kind's field arity. This also closes the `six_const` instance of
+DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION (constant branches are
+non-total, so the failing binding is kept). Corpus effect of the
+narrowing: none — controller judge vs baseline-r10 byte-identical to
+the r3 judge-a totals (84/84 fees equal, 0 rises).
+Applied globally in both `is_total`s, closing the same hole in the
+fixpoint beta, dead-binding elimination, let-floating, and CSE
+hoisting (the base pipeline already flipped `var_partial`,
+`unused_app_head`, and `review_dead_late` at `DISABLE=beta2`).
+Corpus effect: none — controller judge vs baseline-r10 keeps
+adabasic -8.64%, cabol -17.32%, cardalog -8.75%, karda -8.45%,
+pascard -8.09% with 0 meaningful per-program diffs vs round-2
+judge-c (guard-compare 0, locked-equal 0). Regressions in
+`test/backend/reg_beta2_post_single_shot.ml` (division + force
+witnesses on vs off agree, both `Failure`/rc 6; Var-headed partial in
+arg kept; total-lambda head and forced-delay-of-total still inline).
+Traces: the reviewer `TRACE: ARG` witness defers a *total* trace
+(`[trace ARG pv11_h]` with `Var` arg). The base pipeline already
+moves total traces under `Delay` and drops unused ones (probed
+`[(lam z (delay z)) [trace ARG 1]]` and `[(lam unused 9) [trace ARG
+1]]`: `DISABLE=beta2` and enabled agree), so beta2 stays consistent
+with base; no trace-specific gate was added.
 
 ### DEBT-UPLC-FRESH-AFTER-RESET: UPLC fresh names cannot collide on the compile path (no fix)
 
@@ -2201,3 +2302,43 @@ single-use inlining when the use sits under a `fix` lambda, or
 weight uses by loop depth; then re-pin every O2/O3 golden whose fee
 falls and confirm the corpus judge shows no rise and no verdict
 flip. Hypothesis only: no optimizer change made or verified here.
+
+### DEBT-UPLC-TOTALITY-PRECISION-STRING: sound totality rules leave the UNSTRING finder unreduced (open)
+
+Merging lane 31 (COBOL STRING/UNSTRING) with lane 33 (O3
+beta2 + span keeper + sound totality) grows the `string_unstring_test`
+golden: flat bytes (fixed pluc `pluc --echo --output-format flat`, rc=0
+both) **468 -> 688** (+47%); text 28388 -> 38267. The program verdict
+is unchanged (test 16 in its exact context still ACCEPTs
+`(con unit ())`), but its evaluation cost regresses ~2.1x: CPU
+**19820618** / mem **88297** vs lane 31's 9293143 / 44675. The cost
+corpus has no STRING/UNSTRING program (judge cases are
+fc00-fc07/locked-fc01/rewarding only), so the controller judge never
+saw this — corpus fees stay equal (see the r6 judge comparison).
+User decision 2026-10-26 (Q/A tool): "Land now, recover next" — the
+merged output ships as-is; a follow-up lane recovers the precision
+soundly (measure first). No optimizer change in this lane.
+Cause as far as known: the delta staging->merged is exactly this
+lane's O3 changes, and with `CABOL_DEBUG_UPLC_DISABLE=beta2` the
+output still differs from lane 31's, so the remainder is the sound
+totality rules of rounds 3-4 (reviewer-mandated, round-5 ACCEPTED;
+see DEBT-UPLC-TOTALITY-HEAD-AWARE) declining fixpoint-beta/CSE
+rewrites the old unsound analysis allowed. Concretely the UNSTRING
+finder keeps its self-applied recursive lambda
+(`unstr_find_68_13057` bound at line 203 of
+`test/golden/string_unstring_test.uplc`, applied at lines 269/342)
+and unreduced `(force (ifThenElse c (delay t) (delay e)))` chains
+where lane 31's output has the scanner fully specialized: merged has
+5 `ifThenElse` sites and 18 `force` lines vs lane 31's 0 and 8. One
+small example from the finder (lines 246-252):
+`(force [(force (builtin ifThenElse)) unstr_ended_80_13061 (delay (con
+integer 0)) (delay (con integer 1))])` — a forced saturated
+`ifThenElse` whose branches are Delays of total terms, which the old
+analysis reduced and the sound rules will not call total.
+Fix direction for the follow-up lane: instrument which totality rule
+declines which rewrite (counts by shape) on `string_unstring_test`
+and `loop_test`, then add precise sound rules — e.g. a forced
+saturated `ifThenElse` whose two branches are Delays of total terms
+is total; a self-recursive call whose arguments are total and whose
+body is total under that assumption is total — and re-measure flat
+bytes plus test-16 CPU/mem against 468 and 9293143/44675.

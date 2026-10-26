@@ -126,21 +126,10 @@ let rec is_pure = function
    cycle — Optimize already calls Cse). *)
 let builtin_may_fail = Builtin_domain.may_fail
 
-(** Conservatively total: no possibly-failing builtin anywhere. A total
-    term aborts on no input, so hoisting it to an always-evaluated scope
-    never adds an abort. Non-total terms are only hoisted when they
-    already occur on the program spine (see [apply_cse]). *)
-let rec is_total = function
-  | TLocated (_, term) -> is_total term
-  | Error -> false
-  | Builtin b -> not (builtin_may_fail b)
-  | Apply (f, x) -> is_total f && is_total x
-  | Lambda (_, body) -> is_total body
-  | Delay t -> is_total t
-  | Force t -> is_total t
-  | Case (scrutinee, branches) ->
-      is_total scrutinee && List.for_all is_total branches
-  | Var _ | Constant _ -> true
+(** Sound totality (r4): single definition in [Totality], re-exported
+    here so the two users cannot drift. See [Totality] for the rule,
+    the Case table and the 7-argument chooseData exception. *)
+let is_total = Totality.is_total
 
 module TermSet = Set.Make (struct
   type t = term
