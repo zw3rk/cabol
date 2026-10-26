@@ -8,23 +8,25 @@
     CONTAINS x] died at every -O level with [[BE-CPS-WF] Free variable
     in CPS (compiler bug): SIGNATORY] (CU-017/032/041/061/106/144).
 
-    Each test below compiles the minimal program end to end through
+    Each minimal-program test below compiles end to end through
     [Compile.compile_from_cps] at one level and evaluates the emitted
     UPLC with the real [pluc] on PATH (fail closed when absent): the
     wanted key among the signatories accepts, a foreign key and an
     empty signatory list reject with the script error term.
 
-    Guard selection rule ([with_iter_list]): the positional-list branch
-    is taken only when the exact declaration the hierarchical
-    resolution selects (parameter and full path) itself carries
-    OCCURS. A later same-name OCCURS item must not activate
-    navigation of an earlier non-OCCURS item — that name keeps the
-    legacy [lookup_var] fallback, i.e. the pre-fix behaviour. The
-    collision program below declares an earlier non-OCCURS LINKAGE
-    SIGNATORY and a later OCCURS DYNAMIC one: before the fix,
-    [LENGTH OF SIGNATORY = 1] rejected on a one-signatory context;
-    after the fix the base behaviour returns (accepts). The control
-    program renames only the later item and is unchanged (accepts). *)
+    The collision and control programs below became illegal with
+    CBL-61 (user decision 2026-10-25): each declares SIGNATORY in
+    WORKING-STORAGE ([01 SIGNATORY ... OCCURS 1 TIMES]) and again in
+    LINKAGE, so the name is ambiguous. The eight collision/control
+    tests now pin the located CBL-61 refusal at each level instead of
+    the old accept verdict: the [CBL-61] rule code, the name
+    SIGNATORY, the exact line:col of the reported (first LINKAGE)
+    declaration, and both declaration locations named in the message.
+    The guard-selection coverage the old tests carried is not
+    reachable by a legal program now: without the WORKING-STORAGE
+    SIGNATORY the same earlier-non-OCCURS/later-OCCURS-DYNAMIC shape
+    fails to lower at base with [[BE-CPS-WF] Free variable in CPS
+    (compiler bug): SIGNATORY], so no new guard test is pinned. *)
 
 open OUnit2
 open Cabol_parser
@@ -215,10 +217,10 @@ let test_level level _ =
   let empty = eval_uplc ~label:(tag ^ " empty") uplc ctx_empty in
   assert_bool (tag ^ ": empty signatories reject") (empty.status <> 0)
 
-(** Collision: an earlier non-OCCURS LINKAGE SIGNATORY shadows a later
-    OCCURS DYNAMIC one for the bare name. [LENGTH OF SIGNATORY] must
-    keep the legacy fallback (the WS one-element array, length 1), so
-    the one-signatory context accepts — the pre-fix base behaviour. *)
+(** Collision: an earlier non-OCCURS LINKAGE SIGNATORY plus a later
+    OCCURS DYNAMIC one — and a WORKING-STORAGE SIGNATORY, which is
+    what makes the program illegal under CBL-61. The tests pin the
+    refusal; the source is kept so the shape stays visible. *)
 let collision_source = {|       IDENTIFICATION DIVISION.
        CONTRACT-ID. MIN-CONTAINS.
        SCRIPT-PURPOSE. SPENDING.
@@ -269,9 +271,10 @@ let collision_source = {|       IDENTIFICATION DIVISION.
        END CONTRACT MIN-CONTAINS.
 |}
 
-(** Control: only the later OCCURS item is renamed, so no same-name
-    OCCURS declaration exists for SIGNATORY. Behaviour is unchanged by
-    the guard fix: the one-signatory context accepts. *)
+(** Control: only the later OCCURS item is renamed. The
+    WORKING-STORAGE SIGNATORY still clashes with the earlier LINKAGE
+    SIGNATORY, so this program is likewise illegal under CBL-61; the
+    tests pin its (single-location LINKAGE list) refusal. *)
 let control_source = {|       IDENTIFICATION DIVISION.
        CONTRACT-ID. MIN-CONTAINS.
        SCRIPT-PURPOSE. SPENDING.
@@ -322,22 +325,52 @@ let control_source = {|       IDENTIFICATION DIVISION.
        END CONTRACT MIN-CONTAINS.
 |}
 
-let test_guard ~label ~source level _ =
-  require_pluc ();
+(** CBL-61 refusal pin: the program must be refused before lowering,
+    with exactly one diagnostic located at the first LINKAGE
+    declaration of SIGNATORY, naming every declaration of the name in
+    both sections. No evaluation happens, so pluc is not required. *)
+let test_guard_refusal ~label ~source ~body level _ =
   let tag = Opt.to_string level in
-  let uplc =
-    compile_source_at_level ~label:(label ^ "-" ^ tag) ~source level
-  in
-  let verdict =
-    eval_uplc ~label:(label ^ " " ^ tag ^ " one-signatory") uplc ctx_accept
-  in
-  assert_equal ~msg:(label ^ " " ^ tag ^ ": base behaviour returns (accept)")
-    0 verdict.status;
-  assert_bool
-    (label ^ " " ^ tag ^ ": accept yields unit")
-    (is_unit_accept verdict.stdout)
+  let label_tag = label ^ "-" ^ tag in
+  let filename = label_tag ^ ".cabol" in
+  let expected = filename ^ ":16:16: error: [CBL-61] " ^ body in
+  (match Parse.parse_string ~filename source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label_tag
+           (Parse.format_error err))
+  | Ok program -> (
+      let outcome =
+        try
+          let _ = Transform.transform_program_with_locations program in
+          `Compiled
+        with Cabol_cps.Transform_error.Error e -> `Refused e
+      in
+      match outcome with
+      | `Compiled ->
+          assert_failure
+            (Printf.sprintf "%s: expected [CBL-61] refusal, compiled ok"
+               label_tag)
+      | `Refused
+            (Cabol_cps.Transform_error.DuplicateWsLinkage [ _ ] as err) ->
+          let actual = Cabol_cps.Transform_error.to_string err in
+          assert_equal ~msg:(label_tag ^ ": CBL-61 refusal text") expected
+            actual
+      | `Refused other ->
+          assert_failure
+            (Printf.sprintf "%s: expected one [CBL-61] diagnostic, got %s"
+               label_tag
+               (Cabol_cps.Transform_error.to_string other))))
 
 let levels = [ Opt.O0; Opt.O1; Opt.O2; Opt.O3 ]
+
+let collision_body =
+  "SIGNATORY is declared in both WORKING-STORAGE (10:10) and LINKAGE \
+   (16:16, 24:16); rename one (an unqualified SIGNATORY is ambiguous)."
+
+let control_body =
+  "SIGNATORY is declared in both WORKING-STORAGE (10:10) and LINKAGE \
+   (16:16); rename one (an unqualified SIGNATORY is ambiguous)."
 
 let suite =
   "contains-linkage-occurs"
@@ -348,12 +381,14 @@ let suite =
        @ List.map
            (fun level ->
              "collision-" ^ Opt.to_string level
-             >:: test_guard ~label:"collision" ~source:collision_source level)
+             >:: test_guard_refusal ~label:"collision"
+                  ~source:collision_source ~body:collision_body level)
            levels
        @ List.map
            (fun level ->
              "control-" ^ Opt.to_string level
-             >:: test_guard ~label:"control" ~source:control_source level)
+             >:: test_guard_refusal ~label:"control" ~source:control_source
+                  ~body:control_body level)
            levels
 
 let () = run_test_tt_main suite
