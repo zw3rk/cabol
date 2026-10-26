@@ -4,8 +4,11 @@ open Uplc_ast
 
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
-    fbprelude, factor, pv11case, pv11drop, pv11pair, pv11list, lazycase,
-    choosedata, beta2.
+    fbprelude, factor, factorfree, pv11case, pv11drop, pv11pair, pv11list,
+    lazycase, choosedata, beta2.
+    [factorfree] is not a pass: it only falls the final factoring back
+    to exact free-name identity grouping (the pre-round-2 behavior), so
+    a disabled run reproduces the old pins exactly.
     Unset (or empty)
     disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one
@@ -2107,13 +2110,17 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     [share_forced_builtins]).
 
     Repeated alpha-equivalent subtrees (bound variables up to renaming,
-    free variables by complete name identity, [TLocated] transparent) are
-    abstracted into one shared definition applied at each occurrence
+    free variables up to consistent renaming, [TLocated] transparent)
+    are abstracted into one shared definition applied at each occurrence
     site: [f = (lam p1 ... (lam pn t'))] bound once just inside the
     forced-builtin prelude, every occurrence replaced by [[f v1 ... vn]]
-    with the occurrence's own variables (a closed body takes one dummy
-    unit parameter, so the shared definition is always a value and the
-    let never evaluates it eagerly).
+    with the occurrence's own variables in first-appearance slot order
+    (a closed body takes one dummy unit parameter, so the shared
+    definition is always a value and the let never evaluates it
+    eagerly). Occurrences that differ only in which free variables they
+    use share one helper; a different free-variable structure (different
+    slot count or different slot sharing, e.g. [g x x] vs [g x y]) is a
+    different key and never groups.
 
     Soundness: unlike CSE (which hoists evaluation to the outermost
     scope and must decline non-total candidates), factoring evaluates
@@ -2534,6 +2541,121 @@ let is_factor_trivial term =
     walked, so inner bodies stay candidates on their own. *)
 let is_factor_lazy_head term =
   match view term with Delay _ | Lambda _ -> true | _ -> false
+
+(** Free-variable slot marker text for factoring keys. The key maps each
+    distinct free non-prelude name to [Name (factor_free_prefix, slot)]
+    in order of first appearance, so alpha-equivalent subtrees that
+    differ only in which free variables they use share one key (one
+    helper, the variables passed as arguments positionally). The text
+    is arbitrary: grouping stays sound under any collision because the
+    replacement passes each occurrence's own variables positionally —
+    a conflated key only groups shapes the positional call still
+    implements exactly. *)
+let factor_free_prefix = "factor_free"
+
+(** Shape key plus free-variable slots of a candidate root: bound
+    variables canonicalize per root exactly like [Cse.normalize_term]
+    (one counter per call, so sibling scopes never collide), free
+    [DeBruijn] indices stay literal (position-dependent: refused as
+    parameters downstream), prelude names stay literal (visible at the
+    shared definition site), and every other free name becomes its
+    first-appearance slot. Two roots share a key exactly when they
+    have the same shape over the same free-variable structure
+    ([g x x] vs [g x y] differ; [g x y] vs [g y x] share, soundly, by
+    positional call arguments). [TLocated] wrappers are transparent to
+    comparison ([Cse.compare_term] strips them). *)
+let factor_shape prelude_names term =
+  let counter = ref 0 in
+  let slots = ref [] in
+  let slot_of name =
+    let rec index i = function
+      | [] -> None
+      | slot :: _ when slot = name -> Some i
+      | _ :: rest -> index (i + 1) rest
+    in
+    match index 0 !slots with
+    | Some i -> i
+    | None ->
+        slots := !slots @ [ name ];
+        List.length !slots - 1
+  in
+  let rec go bound_env = function
+    | TLocated (loc, t) -> TLocated (loc, go bound_env t)
+    | Var (Name _ as name) -> (
+        match List.assoc_opt name bound_env with
+        | Some canonical -> Var (DeBruijn canonical)
+        | None ->
+            if ExactNameSet.mem name prelude_names then Var name
+            else Var (Name (factor_free_prefix, slot_of name)))
+    | Var (DeBruijn _ as db) -> Var db
+    | Lambda ((Name _ as name), body) ->
+        let canonical = !counter in
+        incr counter;
+        Lambda (DeBruijn canonical, go ((name, canonical) :: bound_env) body)
+    | Lambda (db, body) -> Lambda (db, go bound_env body)
+    (* Sequenced explicitly (never tuple components): slot assignment
+       order must match [factor_occurrence_slots] exactly (function
+       before argument, scrutinee before branches), or calls would pass
+       arguments positionally swapped. *)
+    | Apply (f, x) ->
+        let f' = go bound_env f in
+        let x' = go bound_env x in
+        Apply (f', x')
+    | Delay t -> Delay (go bound_env t)
+    | Force t -> Force (go bound_env t)
+    | Case (scrutinee, branches) ->
+        let scrutinee' = go bound_env scrutinee in
+        let branches' = List.map (go bound_env) branches in
+        Case (scrutinee', branches')
+    | t -> t
+  in
+  (* Sequenced explicitly: tuple components evaluate in unspecified
+     order, so reading [!slots] in the same tuple as [go] runs can
+     observe the pre-traversal empty list. *)
+  let key = go [] term in
+  (key, !slots)
+
+(** First-appearance free-variable slots of one matched occurrence, in
+    the same traversal order as [factor_shape] (each with its first
+    occurrence-site span when located): the call passes these, in
+    order, for the shared parameters. Bare variables carry no span. *)
+let factor_occurrence_slots prelude_names term =
+  let seen = ref [] in
+  let add name loc =
+    if not (List.exists (fun (seen_name, _) -> seen_name = name) !seen) then
+      seen := !seen @ [ (name, loc) ]
+  in
+  let rec go bound = function
+    | TLocated (loc, Var (Name _ as name)) ->
+        if List.mem name bound then ()
+        else if ExactNameSet.mem name prelude_names then ()
+        else add name (Some loc)
+    | TLocated (_, inner) -> go bound inner
+    | Var (Name _ as name) ->
+        if List.mem name bound then ()
+        else if ExactNameSet.mem name prelude_names then ()
+        else add name None
+    | Var _ -> ()
+    | Lambda (name, body) -> go (name :: bound) body
+    | Apply (f, x) ->
+        go bound f;
+        go bound x
+    | Delay t -> go bound t
+    | Force t -> go bound t
+    | Case (scrutinee, branches) ->
+        go bound scrutinee;
+        List.iter (go bound) branches
+    | Constant _ | Builtin _ | Error -> ()
+  in
+  go [] term;
+  !seen
+
+(** Whether the factoring pass groups by free-variable-parameterized shape
+    ([factor_shape]) or falls back to exact free-name identity (the
+    pre-round-2 key). The feature is on unless [factorfree] is listed in
+    [CABOL_DEBUG_UPLC_DISABLE] (read on every query, like the pass gates
+    above). *)
+let factor_param_free () = pass_enabled "factorfree"
 
 (** Binders occurring anywhere in a term (complete names). *)
 let factor_binders term =
@@ -3050,11 +3172,36 @@ and factor_union_flows = function
 and factor_apply_flow facts fuel flow args =
   match (flow, args) with
   | _, [] -> flow
-  | FlowFun (_, _, p, b, s), actual :: rest ->
+  | FlowFun (src_outer, owner_outer, p, b, s), actual :: rest ->
       let s' = (p, actual) :: List.remove_assoc p s in
-      factor_apply_flow facts (fuel - 1)
-        (factor_resolve_flow facts (fuel - 1) s' [] b)
-        rest
+      let resolved = factor_resolve_flow facts (fuel - 1) s' [] b in
+      let resolved =
+        match resolved with
+        | FlowFun (src_inner, owner_inner, p', b', s'') -> (
+            (* Curried partial application: the resulting closure still
+               runs the applied lambda's body (specialized by the
+               substitution), so the owner — and captured sources —
+               survive. Without this a partial application loses its
+               derived-closure edge and downstream applications of the
+               closure stop crediting the owner's body (a round-2
+               factoring misfire: the creation count scaled a body that
+               really executes per application). When the outer owner is
+               unknown the body's own owner (e.g. a named closure it
+               reduces to) is kept, as before. *)
+            let owner =
+              match owner_outer with
+              | Some _ -> owner_outer
+              | None -> owner_inner
+            in
+            FlowFun
+              ( ExactNameSet.union src_outer src_inner,
+                owner,
+                p',
+                b',
+                s'' ))
+        | other -> other
+      in
+      factor_apply_flow facts (fuel - 1) resolved rest
   | FlowSrc _, _ :: _ -> FlowSrc (ExactNameSet.empty, false)
   | FlowUnknown, _ -> FlowUnknown
 
@@ -4576,8 +4723,20 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
             | _ -> None)
           (Some 0) stacks
   in
+  (* How many times a carrier/derived source's value executes, for
+     [flows_into]. A [None] entry means the count is unknown or the
+     source is untrackable: the row-sum (which only sees directly
+     rowed use sites — uses hidden behind a shared helper's parameters
+     leave no rows) must not stand in for it (F1c: [None] flows
+     through). Round-2 factoring exposed this: a closure applied only
+     through helper parameters kept a clean row-sum of its creations
+     while its entry was [None], and the creation count scaled a body
+     that really executes per application. *)
   let fwd_value cur a =
-    match get_rows a with [] -> Some 0 | _ -> use_sum cur a
+    match entry_of_cur cur a with
+    | None -> None
+    | Some _ -> (
+        match get_rows a with [] -> Some 0 | _ -> use_sum cur a)
   in
   let flows_into cur n =
     let acc = ref (Some 0) in
@@ -4698,6 +4857,13 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
   let entry_map, cinv_abs, callees, zinfo =
     factor_analyze_multiplicity facts rec_set core bound_of
   in
+  (* Round-2 grouping (H2): candidates group by alpha-equivalence with
+     free-variable parameterization ([factor_shape]): occurrences that
+     differ only in which free variables they use share one helper, the
+     variables passed as arguments positionally. [CABOL_DEBUG_UPLC_DISABLE
+     = factorfree] falls back to exact free-name identity grouping (the
+     pre-round-2 key), so a disabled run reproduces the old pins. *)
+  let param_free = factor_param_free () in
   let entry_of name =
     match List.assoc_opt name entry_map with
     | Some v -> v
@@ -4781,7 +4947,10 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
       && (not (is_factor_lazy_head term))
       && factor_flat_bits term >= min_factor_bits
     then begin
-      let key = Cse.normalize_term term in
+      let key =
+        if param_free then fst (factor_shape prelude_names term)
+        else Cse.normalize_term term
+      in
       let entry =
         match Cse.TermMap.find_opt key !counts with
         | Some (n, first, rec_, total) ->
@@ -4947,8 +5116,10 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
         in
         if not has_db then begin
         let params =
-          ExactNameSet.elements
-            (ExactNameSet.diff free prelude_names)
+          if param_free then snd (factor_shape prelude_names first)
+          else
+            ExactNameSet.elements
+              (ExactNameSet.diff free prelude_names)
         in
         let k = List.length params in
         let binders = factor_binders first in
@@ -5057,22 +5228,44 @@ let occurrence_var_locs params term =
     occurrences cannot nest (a proper subterm is strictly smaller, so
     it has a different key), hence every match is outermost and no
     occurrence is skipped or double-counted. *)
-let replace_factor_occurrences key f loc_params call_args term =
+let replace_factor_occurrences ~param_free prelude_names key f loc_params
+    call_args term =
+  let key_of sub =
+    if param_free then fst (factor_shape prelude_names sub)
+    else Cse.normalize_term sub
+  in
   (* Each call keeps the occurrence's outermost location on its head
      and each argument's occurrence-site span on the argument, so no
      source occurrence loses its map entries to the shared body
      (which keeps only the first occurrence's spans); a closed
-     candidate's dummy unit argument carries no span. *)
+     candidate's dummy unit argument carries no span. In free-variable
+     parameterization mode [loc_params] is only a length (the shared
+     parameter names): each occurrence contributes its own slot
+     variables, in slot order, so regrouped occurrences pass the right
+     values even when their free variables differ. A slot-count
+     mismatch against a matching key is impossible; the occurrence is
+     left unchanged defensively if it ever arises. *)
   let call occurrence =
     let outer_loc, _ = strip_outer_loc occurrence in
-    let var_locs = occurrence_var_locs loc_params occurrence in
     let located =
-      List.map
-        (fun p ->
-          match List.assoc_opt p var_locs with
-          | Some loc -> TLocated (loc, Var p)
-          | None -> Var p)
-        loc_params
+      if param_free then
+        match factor_occurrence_slots prelude_names occurrence with
+        | slots when List.length slots = List.length loc_params ->
+            List.map
+              (fun (_, (name, loc_opt)) ->
+                match loc_opt with
+                | Some loc -> TLocated (loc, Var name)
+                | None -> Var name)
+              (List.combine loc_params slots)
+        | _ -> raise Not_found
+      else
+        let var_locs = occurrence_var_locs loc_params occurrence in
+        List.map
+          (fun p ->
+            match List.assoc_opt p var_locs with
+            | Some loc -> TLocated (loc, Var p)
+            | None -> Var p)
+          loc_params
     in
     let args = located @ call_args in
     let applied =
@@ -5081,7 +5274,10 @@ let replace_factor_occurrences key f loc_params call_args term =
     with_outer_loc outer_loc applied
   in
   let rec go term =
-    if Cse.compare_term (Cse.normalize_term term) key = 0 then call term
+    if Cse.compare_term (key_of term) key = 0 then (
+      match call term with
+      | rewritten -> rewritten
+      | exception Not_found -> term)
     else
       match term with
       | TLocated (loc, inner) ->
@@ -5150,8 +5346,9 @@ let factor_fresh_name used prefix =
     The body keeps the first occurrence's locations; each call keeps
     its own occurrence's outermost location on the head and each
     argument's occurrence-site span on the argument. *)
-let apply_factor_candidate _prelude_names used (key, first, _count, params, _saving)
+let apply_factor_candidate prelude_names used (key, first, _count, params, _saving)
     core =
+  let param_free = factor_param_free () in
   (* Definition and parameter names avoid every name in the input
      (F4): a caller [factor_0] or colliding parameter stem must not
      capture the shared definition. *)
@@ -5188,7 +5385,18 @@ let apply_factor_candidate _prelude_names used (key, first, _count, params, _sav
       (if params = [] then [] else param_names)
   in
   let defn = List.fold_right (fun p acc -> Lambda (p, acc)) param_names body in
-  let core' = replace_factor_occurrences key f params extra_args core in
+  (* In free-variable parameterization mode the call arguments come
+     from each occurrence's own slot variables ([param_names] only sets
+     the arity, and a closed candidate passes no slot arguments — only
+     the dummy unit in [extra_args]); otherwise the occurrence is
+     looked up by the first occurrence's free names. *)
+  let loc_params =
+    if param_free then (if params = [] then [] else param_names) else params
+  in
+  let core' =
+    replace_factor_occurrences ~param_free prelude_names key f loc_params
+      extra_args core
+  in
   Apply (Lambda (f, core'), defn)
 
 (** Size-driven code factoring over the core inside the forced-builtin
