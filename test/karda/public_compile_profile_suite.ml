@@ -945,9 +945,14 @@ let test_source_mutation_changes_public_artifact _ =
          measure+guard equality).
          Merge, 2026-10-25: baseline f99c2c114e2d10c100445c8c7e142cb5 ->
          e77fdd1b7e562f83ffe9821306cc068d (one-compare + choosedata
-         combined). *)
+         combined).
+         O3 beta2 single-shot cleanup, 2026-10-26: baseline
+         e77fdd1b7e562f83ffe9821306cc068d ->
+         dec442b056a52689676b02e4a8b1564a (beta2 inlines post-pv11
+         redexes; fee drops; CABOL_DEBUG_UPLC_DISABLE=beta2
+         reproduces the old fingerprint). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "e77fdd1b7e562f83ffe9821306cc068d"
+        ~printer:(fun s -> s) "dec442b056a52689676b02e4a8b1564a"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -975,9 +980,12 @@ let test_source_mutation_changes_public_artifact _ =
          the mutant keeps the validity range check).
          Merge, 2026-10-25: mutant de7dc3cdbe2d34d3e911f701fe461fb8 ->
          36f2d019cdebaa6ce5c793f231ca74b9 (one-compare + choosedata
-         combined; the mutant keeps the validity range check). *)
+         combined; the mutant keeps the validity range check).
+         O3 beta2 single-shot cleanup, 2026-10-26: mutant
+         36f2d019cdebaa6ce5c793f231ca74b9 ->
+         219b7ec9e0362b0e4553909884b6c50e (same beta2 cause). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "36f2d019cdebaa6ce5c793f231ca74b9"
+        ~printer:(fun s -> s) "219b7ec9e0362b0e4553909884b6c50e"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1305,11 +1313,13 @@ let unwrap_double_cbor_compiled_code hex =
     per campaign equality).
     O3 bool-case delay elision, 2026-10-25: the identity shrank to
     148 bytes (force over Bool case with all-delay branches elided;
-    verdict unchanged per campaign equality). *)
-let fc00_aiken_flat_byte_length = 148
+    verdict unchanged per campaign equality).
+    O3 beta2 single-shot cleanup, 2026-10-26: the identity shrank
+    to 138 bytes (post-pv11 redexes inlined; verdict unchanged). *)
+let fc00_aiken_flat_byte_length = 138
 
 let fc00_aiken_flat_sha256 =
-  "4036f04c44ab2a460022ab374b0616a916243430694c589bf9d61214e7cb8da5"
+  "2358be6252a757813eb9cc93d73c39300fca5a9931b17c72d8cff861df746f44"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
