@@ -367,11 +367,30 @@ let show_value = function
   | E.VBuiltin _ -> "<builtin>"
   | E.VDelay _ -> "<delay>"
 
-let classify term =
+(* A higher-order result is observed, not named: a closure or builtin
+   result is applied to a fixed probe argument and a delay is forced,
+   and the resulting term is evaluated again (up to [observe_depth]
+   steps), so two sides that return different functions or different
+   delayed computations compare unequal (round-3 review: mapping every
+   closure to "<closure>" let a corrupted O3 closure body pass). The
+   same probe is applied to every side's term, so the comparison stays
+   one-input-per-term. *)
+let observe_depth = 3
+let probe_arg = U.Constant (U.Integer (Z.of_int 5))
+
+let rec classify_at depth term =
   match E.run (mk_program term) with
-  | E.Success v -> Success (show_value v)
+  | E.Success (E.VConst _ as v) -> Success (show_value v)
+  | E.Success ((E.VClosure _ | E.VBuiltin _) as v) ->
+      if depth = 0 then Success (show_value v)
+      else classify_at (depth - 1) (U.Apply (term, probe_arg))
+  | E.Success (E.VDelay _ as v) ->
+      if depth = 0 then Success (show_value v)
+      else classify_at (depth - 1) (U.Force term)
   | E.Failure _ -> Failure
   | E.Unsupported _ -> Unsupported
+
+let classify term = classify_at observe_depth term
 
 let show_class = function
   | Success v -> "Success(" ^ v ^ ")"
@@ -413,8 +432,22 @@ let check_term ~label term =
   let _, first = List.hd outcomes in
   List.iter
     (fun (name, outcome) ->
-      assert_equal ~msg:(Printf.sprintf "%s: %s vs unopt" label name) ~printer:(fun _ -> "<outcome>") first outcome)
+      assert_equal ~msg:(Printf.sprintf "%s: %s vs unopt" label name) ~printer:show_class first outcome)
     (List.tl outcomes)
+
+(* Self-test of the comparator: results that differ only inside a
+   closure body or a delayed computation must classify differently. *)
+let test_comparator_observes_functions _ =
+  let x = fresh "x" in
+  let y = fresh "y" in
+  let id = U.Lambda (x, var x) in
+  let const777 = U.Lambda (y, int 777) in
+  assert_bool "closure bodies differ (5 vs 777)" (classify id <> classify const777);
+  assert_bool "delay 1 vs delay error"
+    (classify (U.Delay (int 1)) <> classify (U.Delay U.Error));
+  let d = fresh "d" in
+  let seed63 = app (U.Lambda (d, U.Force (var d))) (U.Delay (let z = fresh "z" in U.Lambda (z, var z))) in
+  assert_equal ~printer:show_class (Success "(con integer 5)") (classify seed63)
 
 let test_fixed_seeds _ = List.iter (fun (name, term) -> check_term ~label:("fixed " ^ name) term) fixed_seeds
 
@@ -462,6 +495,7 @@ let suite =
   "o3 optimizer differential"
   >::: [
          "totality rules (chooseData 7-arg, Case table)" >:: test_totality_rules;
+         "comparator observes closures and delays" >:: test_comparator_observes_functions;
          "fixed reviewer witnesses agree" >:: test_fixed_seeds;
          "generated terms agree on unopt/O1/O3/O3-no-beta2" >:: test_generated;
        ]
