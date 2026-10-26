@@ -775,6 +775,75 @@ let test_shrink_counts_continuation_use_in_shadowed_app_function _ =
         (Cabol_backend.Eval_reference.is_unit_success outcome))
     [ Optimization_level.O1; O2; O3 ]
 
+(* Review probe R2-capture (shrinkdiff-r4 round-2 review, BLOCKING):
+   rule 2D moved a total lambda formation below a [TLetCont] that
+   rebinds one of its free continuation names. The moved closure then
+   jumps to the inner [h] (halt) instead of the outer [h] (error):
+   applied to [1] the off-shrink script rejects while the shrunk one
+   accepts. Since [a2d34a868] a lambda formation counts as total, the
+   totality guard cannot stop this move — 2D must decline when a free
+   continuation name of the RHS is bound between the binding and the
+   use. Must reject at every level (only O3 shrinks, so O1/O2 pin the
+   non-move). *)
+let r2_capture_input =
+  let unit = TValue VUnit in
+  let lam p body = TApp (TValue (VBuiltin "lambda"), [ TVar p; body ]) in
+  TLetCont
+    ( "h", [ "r" ], TError "outer",
+      TLet
+        ( "f", lam "u" (TPrimApp (PDiv, [ TValue (VInt 1); TVar "ctx" ], "h")),
+          TLetCont
+            ("h", [ "r" ], THalt (TValue (VInt 1)), TApp (TVar "f", [ unit ])) ) )
+
+let test_shrink_2d_declines_continuation_capture _ =
+  List.iter
+    (fun level ->
+      let outcome =
+        eval_applied level (Cabol_uplc.Uplc_ast.Integer Z.one)
+          r2_capture_input
+      in
+      assert_bool
+        (Printf.sprintf "%s capture probe must reject"
+           (Optimization_level.to_string level))
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ Optimization_level.O1; O2; O3 ]
+
+(* Rule 2D shape pin for the R2 capture probe: the [f] binding must
+   survive shrinking — the lambda keeps naming the outer [h] because
+   the move below the shadowing inner [h] is declined. *)
+let test_shrink_2d_declines_capture_move _ =
+  assert_equal ~msg:"2D must not move the lambda below the shadowing h"
+    ~printer:Cps_pp.term_to_string r2_capture_input
+    (Optimize.shrink_fixpoint r2_capture_input)
+
+(* Rule 2D positive control: a lambda whose free continuation names are
+   NOT rebound between the binding and the single use must still
+   inline, so the capture guard is not too broad. *)
+let capture_free_lambda_input =
+  let unit = TValue VUnit in
+  let lam =
+    TApp
+      ( TValue (VBuiltin "lambda"),
+        [ TVar "u"; TPrimApp (PDiv, [ TValue (VInt 1); TVar "ctx" ], "h") ] )
+  in
+  TLetCont
+    ( "h", [ "r" ], THalt (TVar "r"),
+      TLet ("f", lam, TApp (TVar "f", [ unit ])) )
+
+let test_shrink_2d_inlines_lambda_without_rebound_conts _ =
+  let unit = TValue VUnit in
+  let lam =
+    TApp
+      ( TValue (VBuiltin "lambda"),
+        [ TVar "u"; TPrimApp (PDiv, [ TValue (VInt 1); TVar "ctx" ], "h") ] )
+  in
+  let expected =
+    TLetCont ("h", [ "r" ], THalt (TVar "r"), TApp (lam, [ unit ]))
+  in
+  assert_equal ~msg:"2D must still inline a capture-free lambda"
+    ~printer:Cps_pp.term_to_string expected
+    (Optimize.shrink_fixpoint capture_free_lambda_input)
+
 let suite =
   "located CPS"
   >::: [
@@ -846,6 +915,12 @@ let suite =
          >:: test_shrink_counts_continuation_use_in_app_function;
          "shrink counts continuation use in shadowed TApp function"
          >:: test_shrink_counts_continuation_use_in_shadowed_app_function;
+         "shrink 2D declines continuation capture"
+         >:: test_shrink_2d_declines_continuation_capture;
+         "shrink 2D declines capture move shape"
+         >:: test_shrink_2d_declines_capture_move;
+         "shrink 2D inlines capture-free lambda"
+         >:: test_shrink_2d_inlines_lambda_without_rebound_conts;
        ]
 
 let () = run_test_tt_main suite
