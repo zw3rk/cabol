@@ -367,30 +367,43 @@ let show_value = function
   | E.VBuiltin _ -> "<builtin>"
   | E.VDelay _ -> "<delay>"
 
-(* A higher-order result is observed, not named: a closure or builtin
-   result is applied to a fixed probe argument and a delay is forced,
-   and the resulting term is evaluated again (up to [observe_depth]
-   steps), so two sides that return different functions or different
-   delayed computations compare unequal (round-3 review: mapping every
-   closure to "<closure>" let a corrupted O3 closure body pass). The
-   same probe is applied to every side's term, so the comparison stays
-   one-input-per-term. *)
+(* A higher-order result is observed, not named. The initial outcome
+   (Failure / Unsupported / Success) is kept as is; a successful closure
+   or builtin result is then applied to each probe argument and a delay
+   is forced, and those outcomes are appended to the Success payload,
+   recursively up to [observe_depth] steps. So an immediate failure
+   never equals a function that fails only when applied, and two sides
+   returning different functions compare unequal (round-3 review: a
+   fixed "<closure>" name let a corrupted closure body pass; round-4
+   review: replacing the initial outcome by the observation equated
+   "fails now" with "returns (lam _ error)"). Every side gets the same
+   probes, so the comparison stays one-input-per-term. *)
 let observe_depth = 3
-let probe_arg = U.Constant (U.Integer (Z.of_int 5))
+let probe_ints = [ 5; 9 ]
 
-let rec classify_at depth term =
+let rec observe depth term =
   match E.run (mk_program term) with
-  | E.Success (E.VConst _ as v) -> Success (show_value v)
+  | E.Success (E.VConst _ as v) -> show_value v
   | E.Success ((E.VClosure _ | E.VBuiltin _) as v) ->
-      if depth = 0 then Success (show_value v)
-      else classify_at (depth - 1) (U.Apply (term, probe_arg))
+      if depth = 0 then show_value v
+      else
+        show_value v ^ "{"
+        ^ String.concat ";"
+            (List.map
+               (fun n -> string_of_int n ^ "->" ^ observe (depth - 1) (U.Apply (term, int n)))
+               probe_ints)
+        ^ "}"
   | E.Success (E.VDelay _ as v) ->
-      if depth = 0 then Success (show_value v)
-      else classify_at (depth - 1) (U.Force term)
+      if depth = 0 then show_value v
+      else show_value v ^ "{force->" ^ observe (depth - 1) (U.Force term) ^ "}"
+  | E.Failure _ -> "Failure"
+  | E.Unsupported _ -> "Unsupported"
+
+let classify term =
+  match E.run (mk_program term) with
+  | E.Success _ -> Success (observe observe_depth term)
   | E.Failure _ -> Failure
   | E.Unsupported _ -> Unsupported
-
-let classify term = classify_at observe_depth term
 
 let show_class = function
   | Success v -> "Success(" ^ v ^ ")"
@@ -436,18 +449,24 @@ let check_term ~label term =
     (List.tl outcomes)
 
 (* Self-test of the comparator: results that differ only inside a
-   closure body or a delayed computation must classify differently. *)
+   closure body or a delayed computation, or only in WHEN they fail,
+   must classify differently. *)
 let test_comparator_observes_functions _ =
   let x = fresh "x" in
   let y = fresh "y" in
+  let w = fresh "w" in
   let id = U.Lambda (x, var x) in
-  let const777 = U.Lambda (y, int 777) in
-  assert_bool "closure bodies differ (5 vs 777)" (classify id <> classify const777);
+  assert_bool "closure bodies differ (identity vs 777)" (classify id <> classify (U.Lambda (y, int 777)));
+  assert_bool "identity vs constant 5 (second probe 9)" (classify id <> classify (U.Lambda (w, int 5)));
   assert_bool "delay 1 vs delay error"
     (classify (U.Delay (int 1)) <> classify (U.Delay U.Error));
+  let b = fresh "broken" in
+  assert_bool "immediate failure vs closure that fails when applied"
+    (classify fail_div_zero <> classify (U.Lambda (b, U.Error)));
   let d = fresh "d" in
   let seed63 = app (U.Lambda (d, U.Force (var d))) (U.Delay (let z = fresh "z" in U.Lambda (z, var z))) in
-  assert_equal ~printer:show_class (Success "(con integer 5)") (classify seed63)
+  assert_equal ~printer:show_class
+    (Success "<closure>{5->(con integer 5);9->(con integer 9)}") (classify seed63)
 
 let test_fixed_seeds _ = List.iter (fun (name, term) -> check_term ~label:("fixed " ^ name) term) fixed_seeds
 
