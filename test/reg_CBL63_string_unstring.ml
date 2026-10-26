@@ -16,16 +16,31 @@
     earliest-match with first-listed tie-break; receivers after the end
     of the data unchanged; leftover source continues; TALLYING adds;
     overflow (bad start pointer, target overrun) rejects; UNSTRING
-    pointer past the source rejects. Compile-time: CBL-63 (byte-slot
-    target/receiver), CBL-64 (integer pointer large enough for size +
-    1), CBL-65 (integer tally); CBL-57 LINKAGE and CBL-61 unchanged.
+    pointer past the source's runtime length rejects; large gaps fill
+    in chunks; the scanner evaluates each length once. Compile-time:
+    CBL-63 (byte-slot target/receiver), CBL-64 (integer pointer large
+    enough for size + 1, PIC-less items known-integer only), CBL-65
+    (integer tally, same PIC-less rule); CBL-57 LINKAGE and CBL-61
+    unchanged.
 
     Before/after evidence: at the base commit cb47f3f91 the WITH
     POINTER / TALLYING / DELIMITED BY clauses are ignored (the old
     lowering replaces the target with the plain concatenation and
     splits on the first delimiter only), so every POINTER/TALLYING/
     non-SIZE test below fails there and passes at this HEAD (see the
-    lane report for the captured base outputs). *)
+    lane report for the captured base outputs).
+
+    Lane 31 R2 adds 12 tests (47 total): the UNSTRING runtime-length
+    range check (short source rejects, long source scans from the
+    pointer), the PIC-less known-integer rule (integer VALUE
+    pointer/tally work; alphanumeric VALUE, missing VALUE, and USAGE
+    BINARY refuse with the exact located CBL-64/65 message), the
+    large-gap completion (pointer and full bytes), and the O3
+    scanner-cost pin (static length sites and CPU/mem ceilings).
+    Every value/reject/refusal test fails at cb47f3f91 (old lowering
+    accepts, miscomputes, or compiles-then-faults) and passes at this
+    HEAD; the cost pin is new capability (base has no scanner — its
+    O3 numbers are in the comment). *)
 
 open OUnit2
 
@@ -849,6 +864,245 @@ let test_cbl57_linkage_tally _ =
        into a WORKING-STORAGE item and write that."
     source
 
+(* Lane 31 R2 finding 1: the UNSTRING range check uses the source
+   value's runtime byte length, never the declared width (MOVE stores
+   PIC X values verbatim). A short current value rejects a pointer
+   past it; a long current value scans from the pointer. *)
+let test_unstring_short_source_rejects _ =
+  check_reject_both ~label:"unstring-short-src"
+    ~ws:
+      ("       01 SRC PIC X(6) VALUE \"ABCDEF\".\n"
+     ^ "       01 X PIC X(2) VALUE \"xx\".\n"
+     ^ "       01 P PIC 9(3) VALUE 4.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           MOVE "AB" TO SRC.
+           UNSTRING SRC DELIMITED BY "," INTO X WITH POINTER P
+           END-UNSTRING.
+           ACCEPT.
+|}
+    ~arg:unused_datum_arg
+
+let test_unstring_long_source_value _ =
+  check_value_both ~label:"unstring-long-src"
+    ~ws:
+      ("       01 SRC PIC X(2) VALUE \"AB\".\n"
+     ^ "       01 X PIC X(2) VALUE \"xx\".\n"
+     ^ "       01 P PIC 9(3) VALUE 4.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           MOVE "ABCDEF" TO SRC.
+           UNSTRING SRC DELIMITED BY "," INTO X WITH POINTER P
+           END-UNSTRING.
+           GOBACK RETURNING X.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #444546)"
+
+(* Lane 31 R2 finding 2: a PIC-less item with an integer VALUE is a
+   known-integer pointer/tally (the compiler binds it to an integer,
+   exactly as scalar_default does). *)
+let test_string_picless_int_pointer _ =
+  check_value_both ~label:"string-picless-int-ptr"
+    ~ws:("       01 P VALUE 3.\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING "A" DELIMITED BY SIZE INTO OUT WITH POINTER P
+           END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #2d2d412d2d2d)"
+
+let test_unstring_picless_int_tally _ =
+  check_value_both ~label:"unstring-picless-int-tally"
+    ~ws:
+      ("       01 X PIC X(2) VALUE \"xx\".\n" ^ "       01 T VALUE 5.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           UNSTRING "A,B" DELIMITED BY "," INTO X TALLYING IN T
+           END-UNSTRING.
+           GOBACK RETURNING T.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 6)"
+
+(* ... while an alphanumeric VALUE, a missing VALUE, or USAGE BINARY
+   binds bytes and is refused with the located CBL-64/65 diagnostic
+   instead of compiling to a PAdd type fault. *)
+let test_cbl64_pointer_picless_str _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:("       01 P VALUE \"3\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+              {|       MAIN-LOGIC.
+           STRING "A" DELIMITED BY SIZE INTO OUT WITH POINTER P
+           END-STRING.
+           ACCEPT.
+|}
+  in
+  assert_string_refused ~needle:"POINTER" ~name:"P" ~code:"CBL-64"
+    ~message:
+      "STRING pointer P must be an integer item large enough to hold 7 \
+       (target size 6 + 1): its VALUE \"3\" binds bytes, not an integer."
+    source
+
+let test_cbl64_pointer_picless_noval _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:("       01 P.\n" ^ ws_out6)
+      ~linkage:no_linkage
+              {|       MAIN-LOGIC.
+           STRING "A" DELIMITED BY SIZE INTO OUT WITH POINTER P
+           END-STRING.
+           ACCEPT.
+|}
+  in
+  assert_string_refused ~needle:"POINTER" ~name:"P" ~code:"CBL-64"
+    ~message:
+      "STRING pointer P must be an integer item large enough to hold 7 \
+       (target size 6 + 1): it has no VALUE clause and no numeric PIC, \
+       so it holds an empty bytestring, not an integer."
+    source
+
+let test_cbl64_pointer_binary _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:("       01 P PIC 9(3) BINARY VALUE 3.\n" ^ ws_out6)
+      ~linkage:no_linkage
+              {|       MAIN-LOGIC.
+           STRING "A" DELIMITED BY SIZE INTO OUT WITH POINTER P
+           END-STRING.
+           ACCEPT.
+|}
+  in
+  assert_string_refused ~needle:"POINTER" ~name:"P" ~code:"CBL-64"
+    ~message:
+      "STRING pointer P must be an integer item large enough to hold 7 \
+       (target size 6 + 1): it is declared USAGE BINARY, which the \
+       compiler initializes to an empty bytestring, not an integer."
+    source
+
+let test_cbl65_tally_picless_str _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:(ws_unstring_xy ^ "       01 T VALUE \"5\".\n")
+      ~linkage:no_linkage
+              {|       MAIN-LOGIC.
+           UNSTRING "A,B" DELIMITED BY "," INTO X Y TALLYING IN T
+           END-UNSTRING.
+           ACCEPT.
+|}
+  in
+  assert_string_refused ~needle:"TALLYING" ~name:"T" ~code:"CBL-65"
+    ~message:
+      "UNSTRING TALLYING IN counter T must be an integer item: its \
+       VALUE \"5\" binds bytes, not an integer."
+    source
+
+let test_cbl65_tally_picless_noval _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:(ws_unstring_xy ^ "       01 T.\n")
+      ~linkage:no_linkage
+              {|       MAIN-LOGIC.
+           UNSTRING "A,B" DELIMITED BY "," INTO X Y TALLYING IN T
+           END-UNSTRING.
+           ACCEPT.
+|}
+  in
+  assert_string_refused ~needle:"TALLYING" ~name:"T" ~code:"CBL-65"
+    ~message:
+      "UNSTRING TALLYING IN counter T must be an integer item: it has \
+       no VALUE clause and no numeric PIC, so it holds an empty \
+       bytestring, not an integer."
+    source
+
+(* Lane 31 R2 finding 3: a gap larger than the 8192-byte
+   replicateByte limit completes — "A" + 8,498 spaces + "B" with
+   P = 8501 — with no large constant in the script. *)
+let ws_out9000 = "       01 OUT PIC X(9000).\n"
+let ws_p8500 = "       01 P PIC 9(5) VALUE 8500.\n"
+
+let test_string_large_gap_pointer _ =
+  check_value_both ~label:"string-large-gap-p"
+    ~ws:(ws_out9000 ^ ws_p8500)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           MOVE "A" TO OUT.
+           STRING "B" DELIMITED BY SIZE INTO OUT WITH POINTER P
+           END-STRING.
+           GOBACK RETURNING P.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 8501)"
+
+let test_string_large_gap_bytes _ =
+  check_value_both ~label:"string-large-gap-out"
+    ~ws:(ws_out9000 ^ ws_p8500)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           MOVE "A" TO OUT.
+           STRING "B" DELIMITED BY SIZE INTO OUT WITH POINTER P
+           END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:
+      ("(con bytestring #41"
+      ^ String.concat "" (List.init 8498 (fun _ -> "20"))
+      ^ "42)")
+
+(* Lane 31 R2 finding 4 pin: the O3 scanner evaluates each length
+   once per statement (source, delimiter, old target value). The
+   static count guards the loop-body duplication shape; the CPU/mem
+   ceilings guard it dynamically. Base O3 (cb47f3f91, plain
+   concatenation, no scanner): cpu 6,209,167 / mem 32,988 with zero
+   length calls. Round-1 HEAD O3: 196 dynamic lengthOfByteString
+   calls, cpu 81,015,248 / mem 350,538. Fixed HEAD O3: 3 dynamic
+   calls, cpu 73,504,658 / mem 328,607; O1 is 3 in all three. *)
+let test_string_scanner_cost _ =
+  require_pluc ();
+  let source =
+    prog ~id:"LANE31"
+      ~ws:
+        ("       01 SRC PIC X(64) VALUE \
+          \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\".\n"
+       ^ "       01 OUT PIC X(64) VALUE \
+          \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\".\n"
+        )
+      ~linkage:no_linkage
+      {|       MAIN-LOGIC.
+           STRING SRC DELIMITED BY "|" INTO OUT
+           END-STRING.
+           GOBACK RETURNING OUT.
+|}
+  in
+  let uplc =
+    compile_source ~label:"string-scanner-cost" ~source
+      Cabol_common.Optimization_level.O3
+  in
+  let static = count_sub "lengthOfByteString" uplc in
+  assert_bool
+    (Printf.sprintf
+       "string-scanner-cost: at most 3 static length sites at O3, got %d"
+       static)
+    (static <= 3);
+  let status, out = eval_uplc uplc unused_datum_arg in
+  assert_bool "string-scanner-cost: pluc succeeds" (status = 0);
+  let needle = "{cpu: " in
+  let n = String.length needle in
+  let rec find i =
+    if i + n > String.length out then
+      assert_failure "string-scanner-cost: no cpu line in pluc output"
+    else if String.sub out i n = needle then i + n
+    else find (i + 1)
+  in
+  let rest = String.sub out (find 0) (String.length out - find 0) in
+  let cpu, mem = Scanf.sscanf rest "%d | mem: %d}" (fun cpu mem -> (cpu, mem)) in
+  assert_bool
+    (Printf.sprintf "string-scanner-cost: O3 cpu %d <= 78000000" cpu)
+    (cpu <= 78000000);
+  assert_bool
+    (Printf.sprintf "string-scanner-cost: O3 mem %d <= 340000" mem)
+    (mem <= 340000)
+
 let suite =
   "lane31_string_unstring"
   >::: [
@@ -892,6 +1146,19 @@ let suite =
          "cbl65-tally-alphanumeric" >:: test_cbl65_tally_alphanumeric;
          "cbl57-linkage-pointer" >:: test_cbl57_linkage_pointer;
          "cbl57-linkage-tally" >:: test_cbl57_linkage_tally;
+         "unstring-short-source-rejects"
+         >:: test_unstring_short_source_rejects;
+         "unstring-long-source-value" >:: test_unstring_long_source_value;
+         "string-picless-int-pointer" >:: test_string_picless_int_pointer;
+         "unstring-picless-int-tally" >:: test_unstring_picless_int_tally;
+         "cbl64-pointer-picless-str" >:: test_cbl64_pointer_picless_str;
+         "cbl64-pointer-picless-noval" >:: test_cbl64_pointer_picless_noval;
+         "cbl64-pointer-binary" >:: test_cbl64_pointer_binary;
+         "cbl65-tally-picless-str" >:: test_cbl65_tally_picless_str;
+         "cbl65-tally-picless-noval" >:: test_cbl65_tally_picless_noval;
+         "string-large-gap-pointer" >:: test_string_large_gap_pointer;
+         "string-large-gap-bytes" >:: test_string_large_gap_bytes;
+         "string-scanner-cost" >:: test_string_scanner_cost;
        ]
 
 let () = run_test_tt_main suite
