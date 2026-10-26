@@ -1028,18 +1028,9 @@ let is_safe_case_branch term =
       | Some (b, n) -> n >= 1 && n <= builtin_type_vars b
       | None -> false)
 
-(** Builtins statically known to return Bool. Every other builtin
-    either returns a non-Bool value or is polymorphic (its result type
-    is the branch type, not Bool). *)
-let bool_returning_builtin = function
-  | EqualsInteger | LessThanInteger | LessThanEqualsInteger
-  | EqualsByteString | LessThanByteString | LessThanEqualsByteString
-  | EqualsString | EqualsData | NullList | TestBitByteString
-  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
-  | VerifySchnorrSecp256k1Signature
-  | Bls12_381_G1_equal | Bls12_381_G2_equal | Bls12_381_finalVerify ->
-      true
-  | _ -> false
+(** Single definition lives in [Totality] (lane 34: shared with the
+    totality rule); re-exported here for the PV11b static types. *)
+let bool_returning_builtin = Totality.bool_returning_builtin
 
 (** PV11b: conservative scoped static types for UPLC terms.
 

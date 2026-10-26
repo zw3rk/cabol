@@ -83,6 +83,22 @@ let forced_builtin_head term =
   in
   go 0 term
 
+(** Builtins statically known to return Bool. Every other builtin
+    either returns a non-Bool value or is polymorphic (its result type
+    is the branch type, not Bool). Single definition (moved here from
+    [Optimize] in lane 34 so the totality rule and the PV11b static
+    types cannot drift); [Optimize.bool_returning_builtin] re-exports
+    it. *)
+let bool_returning_builtin = function
+  | EqualsInteger | LessThanInteger | LessThanEqualsInteger
+  | EqualsByteString | LessThanByteString | LessThanEqualsByteString
+  | EqualsString | EqualsData | NullList | TestBitByteString
+  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
+  | VerifySchnorrSecp256k1Signature
+  | Bls12_381_G1_equal | Bls12_381_G2_equal | Bls12_381_finalVerify ->
+      true
+  | _ -> false
+
 (** Runtime kinds of a Case scrutinee that the syntactic analysis can
     see. Only constants: every other shape — variables (redex-bound or
     free), applications (including constructor applications such as
@@ -126,10 +142,40 @@ let rec is_total = function
 and is_total_force t =
   match strip_loc t with
   | (_, Delay u) -> is_total u
-  | _ -> (
-      match forced_builtin_head (Force t) with
-      | Some (b, m) -> m >= 1 && m <= total_builtin_type_vars b
+  | _ ->
+      if is_total_forced_ifthenelse t then true
+      else (
+        match forced_builtin_head (Force t) with
+        | Some (b, m) -> m >= 1 && m <= total_builtin_type_vars b
+        | None -> false)
+
+(** Rule (a) (lane 34, DEBT-UPLC-TOTALITY-PRECISION-STRING): Force of a
+    saturated, fully forced [ifThenElse] whose condition is total and
+    whose two value arguments are [Delay]s of total terms is total.
+
+    SOUNDNESS (against [Eval_reference], well-typed-builtin
+    precondition still applies): the head is exactly one [Force] over
+    the [ifThenElse] builtin (its single ∀-binder) applied to exactly
+    three value arguments. Evaluating the application evaluates the
+    condition — total by hypothesis, hence a Bool constant under the
+    precondition ("ifThenElse: non-bool condition" needs an ill-typed
+    condition) — and returns the selected branch UNEVALUATED (a
+    [VDelay]; the reference evaluator returns [th]/[el] as-is). The
+    outer [Force] then evaluates that delay body — total by hypothesis.
+    Anything else (non-total condition, a non-[Delay] branch, a
+    [Delay] of a non-total term, wrong force/argument counts, any other
+    head) still declines. *)
+and is_total_forced_ifthenelse t =
+  let head, args = apply_spine t in
+  match args with
+  | [ cond; then_br; else_br ] -> (
+      (match forced_builtin_head head with
+      | Some (b, n) -> b = IfThenElse && n = total_builtin_type_vars b
       | None -> false)
+      && is_total cond
+      && (match snd (strip_loc then_br) with Delay u -> is_total u | _ -> false)
+      && (match snd (strip_loc else_br) with Delay u -> is_total u | _ -> false))
+  | _ -> false
 
 and is_total_head head args =
   match strip_loc head with
@@ -235,7 +281,39 @@ and is_total_case scrutinee branches =
             branch_total_at_arity cons_branch 2
             && branch_total_at_arity empty_branch 0
         | _ -> false)
-    | KReject | KUnknown -> false
+    | KReject -> false
+    | KUnknown ->
+        n = 2 && scrutinee_known_bool scrutinee
+        && List.for_all (fun b -> branch_total_at_arity b 0) branches
+
+(** Rule (b') (lane 34, DEBT-UPLC-TOTALITY-PRECISION-STRING): a [Case]
+    on a TOTAL scrutinee of statically known Bool type is total when it
+    has exactly two branches, both total at arity 0 — whichever Bool
+    value the scrutinee yields, the branch count is legal and the
+    selected branch is evaluated directly.
+
+    SOUNDNESS (against [Eval_reference], which evaluates only the
+    chosen branch; well-typed-builtin precondition still applies): the
+    scrutinee is total (gated in [is_total_case]), so it evaluates
+    without failure. Kind knowledge comes only from a saturated
+    application of a [bool_returning_builtin] — exactly its ∀-binders
+    forced, exactly its static arity applied (anything else fails in
+    pluc or returns a non-Bool) — which under the precondition
+    evaluates to a Bool constant. Bool accepts exactly the 2-branch
+    shape on both values (False: 1 or 2, True: exactly 2), and arity-0
+    branches take no fields, so no application can fail. Constants keep
+    their value-known rows; a 1-branch case on an unknown Bool still
+    declines (True would fail). *)
+and scrutinee_known_bool scrutinee =
+  let head, args = apply_spine scrutinee in
+  match forced_builtin_head head with
+  | Some (b, n) ->
+      bool_returning_builtin b
+      && n = total_builtin_type_vars b
+      && (match total_static_arity b with
+         | Some ar -> List.length args = ar
+         | None -> false)
+  | None -> false
 
 (** Instrumentation for lane 34 (DEBT-UPLC-TOTALITY-PRECISION-STRING):
     default-off counting of [is_total] queries that return false, by

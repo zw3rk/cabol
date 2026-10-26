@@ -17,6 +17,11 @@ val is_total : term -> bool
     choose7_wrong_scrut). See DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION
     in lode/DEBT.md. *)
 
+val bool_returning_builtin : Uplc_ast.default_fun -> bool
+(** Builtins statically known to return Bool. Single definition shared
+    with the PV11b static types ([Optimize.bool_returning_builtin]
+    re-exports it) and the known-Bool case rule. *)
+
 val trace_active : unit -> bool
 (** [trace_active ()] holds when [CABOL_TOTALITY_TRACE] is set in the
     environment (lane-34 instrumentation switch). *)

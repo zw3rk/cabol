@@ -22,7 +22,10 @@
     [late_case_list] and [late_case_data] programs) plus a table of
     [is_total] unit assertions for the new chooseData/Case rules, so a
     regression of any of the three totality rules fails fast even when
-    the generator happens to miss the shape.
+    the generator happens to miss the shape. Lane 34 adds the forced-
+    ifThenElse and known-Bool-case rules the same way: unit pins for
+    each rule and its near-misses, fixed seeds in discriminating
+    wrappers, and generator atoms for both shapes.
 
     Seeded and reproducible. [O3_DIFF_SEEDS]/[O3_DIFF_START] resize the
     run (suite default 200 seeds, 0..199; the lane ran 0..999 in
@@ -88,6 +91,15 @@ let choose7_emission d extra =
   apply_n choose_head
     (d :: List.map (fun c -> U.Lambda (fresh "cd", int c)) [ 0; 1; 2; 3; 4 ] @ [ extra ])
 
+(* Rule (a): force of a saturated forced-ifThenElse with a total
+   condition and Delays of total terms. *)
+let ite_force cond t e = force (apply_n (force1 U.IfThenElse) [ cond; delay t; delay e ])
+
+let less x y = app (app (U.Builtin U.LessThanInteger) x) y
+
+(* Rule (b'): case on a saturated Bool-returning builtin. *)
+let case_bool_builtin x y b0 b1 = case (less x y) [ b0; b1 ]
+
 (* Failing atoms: well-typed-argument builtins that abort at runtime. *)
 let fail_div_zero = divide (int 1) (int 0)
 let fail_head_empty = head_of nil_int
@@ -101,6 +113,18 @@ let fail_choose7_partial = choose7_partial (idata 0) (int 0)
 let fail_choose7_const =
   apply_n choose_head [ idata 0; int 0; int 1; int 2; int 3; int 4; int 0 ]
 
+(* Rule (a) near-misses: each must stay non-total. *)
+let fail_ite_bad_branch = ite_force (less (int 1) (int 2)) (int 2) fail_div_zero
+let fail_ite_bad_cond = ite_force fail_div_zero (int 2) (int 3)
+let fail_ite_nondelay_branch = force (apply_n (force1 U.IfThenElse) [ tru; int 1; int 2 ])
+
+(* Rule (b') near-misses: each must stay non-total. *)
+let fail_case_bool_1branch = case (less (int 1) (int 2)) [ int 1 ]
+let fail_case_bool_3branch = case (less (int 1) (int 2)) [ int 1; int 2; int 3 ]
+let fail_case_bool_badtail = case (less (int 1) (int 2)) [ int 1; fail_div_zero ]
+let fail_case_nonbool_scrut = case (add (int 1) (int 2)) [ int 1; int 2 ]
+let fail_case_bool_partial = case (app (U.Builtin U.LessThanInteger) (int 1)) [ int 1; int 2 ]
+
 let fail_atoms =
   [|
     fail_div_zero;
@@ -113,6 +137,14 @@ let fail_atoms =
     fail_case_index;
     fail_choose7_partial;
     fail_choose7_const;
+    fail_ite_bad_branch;
+    fail_ite_bad_cond;
+    fail_ite_nondelay_branch;
+    fail_case_bool_1branch;
+    fail_case_bool_3branch;
+    fail_case_bool_badtail;
+    fail_case_nonbool_scrut;
+    fail_case_bool_partial;
   |]
 
 (* Total atoms of varied values. *)
@@ -138,6 +170,8 @@ let ok_atoms =
     list_head_value;
     apply_n choose_head [ idata 0; int 0; int 1; int 2; int 3; int 4 ];
     force (delay (int 5));
+    ite_force (less (int 1) (int 2)) (int 2) (int 3);
+    case_bool_builtin (int 1) (int 2) (int 4) (int 5);
   |]
 
 (* Discriminating wrappers: redexes whose argument is evaluated eagerly
@@ -303,6 +337,13 @@ let fixed_r2_case_data = w_dead_false fail_case_data
    its value on every side. *)
 let fixed_emission_ok = w_dead_false (choose7_emission (idata 3) (int 99))
 
+(* Lane-34 controls: the newly-total shapes keep their value on every
+   side, and the near-miss shapes keep their failures. *)
+let fixed_r4_ite_force = w_unused (ite_force (less (int 1) (int 2)) (int 2) (int 3))
+let fixed_r4_ite_bad_branch = w_unused fail_ite_bad_branch
+let fixed_r4_case_bool = w_unused (case_bool_builtin (int 1) (int 2) (int 4) (int 5))
+let fixed_r4_case_bool_1branch = w_unused fail_case_bool_1branch
+
 let fixed_seeds =
   [
     ("r1-division", fixed_r1_division);
@@ -312,6 +353,10 @@ let fixed_seeds =
     ("r2-case-list-var-head", w_var_head (int 0));
     ("r2-case-data", fixed_r2_case_data);
     ("r2-emission-ok", fixed_emission_ok);
+    ("r4-ite-force", fixed_r4_ite_force);
+    ("r4-ite-bad-branch", fixed_r4_ite_bad_branch);
+    ("r4-case-bool", fixed_r4_case_bool);
+    ("r4-case-bool-1branch", fixed_r4_case_bool_1branch);
   ]
 
 (* [is_total] unit pins for the new rules. *)
@@ -353,6 +398,27 @@ let test_totality_rules _ =
           U.Lambda (h, U.Lambda (t, var h)));
          int 0;
        ]);
+  (* Rule (a): force of a saturated forced-ifThenElse with a total
+     condition and Delays of total terms is total. *)
+  assert_total "forced ifThenElse, comparison cond"
+    (ite_force (less (int 1) (int 2)) (int 2) (int 3));
+  assert_total "forced ifThenElse, var cond"
+    (ite_force (var (fresh "c")) (int 2) (int 3));
+  assert_nontotal "forced ifThenElse, failing delayed branch" fail_ite_bad_branch;
+  assert_nontotal "forced ifThenElse, failing condition" fail_ite_bad_cond;
+  assert_nontotal "forced ifThenElse, non-Delay branch" fail_ite_nondelay_branch;
+  assert_nontotal "force of variable" (force (var (fresh "v")));
+  (* Rule (b'): case on a saturated Bool-returning builtin with two
+     total branches is total. *)
+  assert_total "case on lessThanInteger, two total branches"
+    (case_bool_builtin (int 1) (int 2) (int 4) (int 5));
+  assert_total "case on nullList, two total branches"
+    (case (app (force1 U.NullList) nil_int) [ int 4; int 5 ]);
+  assert_nontotal "case on Bool builtin, one branch" fail_case_bool_1branch;
+  assert_nontotal "case on Bool builtin, three branches" fail_case_bool_3branch;
+  assert_nontotal "case on Bool builtin, failing branch" fail_case_bool_badtail;
+  assert_nontotal "case on non-Bool builtin" fail_case_nonbool_scrut;
+  assert_nontotal "case on partial Bool builtin" fail_case_bool_partial;
   assert_bool "cse agrees with optimize" (Cabol_uplc.Cse.is_total fail_case_data = Opt.is_total fail_case_data)
 
 (* Outcome comparison. *)
