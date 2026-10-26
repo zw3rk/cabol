@@ -136,16 +136,27 @@ val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option
 
+(** A table reference mark: the nearest OCCURS item and its
+    repetition count — [None] for OCCURS DYNAMIC, a variable-length
+    Data list with no static count. *)
+type table_mark = string * int option
+
 (** CBL-62: [Some (occurs_name, count)] when the bare name reads a
-    table field (the item itself described with OCCURS, or subordinate
-    to one at any depth, in WORKING-STORAGE or LINKAGE); [None]
-    otherwise (including genuine iteration binders, which read the loop
-    binder rather than table storage). Classifies the declaration the
-    read resolves to — one seam with the read itself; see the
-    implementation. *)
+    table field (the item itself described with OCCURS or OCCURS
+    DYNAMIC, or subordinate to one at any depth, in WORKING-STORAGE
+    or LINKAGE); [None] otherwise (including genuine iteration
+    binders, which read the loop binder rather than table storage,
+    REDEFINES aliases, which read a scalar extraction, and
+    pattern-bound names, which read the arm TLet's scalar shadow).
+    Classifies the binding the read actually uses — one seam with the
+    read itself; see the implementation. *)
 val table_field_occurs :
-  Transform_context.context ->
-  string -> (Cabol_common.Ast.identifier * int) option
+  Transform_context.context -> string -> table_mark option
+
+(** True when [name] is an EVALUATE MATCHING arm bind in scope:
+    reads and writes of that spelling in the arm body use the TLet's
+    Constr-field scalar. *)
+val is_pattern_bound : Transform_context.context -> string -> bool
 
 (** CBL-62: true when [name] is bound as a genuine iteration variable
     (SEARCH VARYING index / PERFORM VARYING MAP key+value) — reads and
@@ -190,16 +201,12 @@ val resolve_operand_loc :
   Cabol_common.Ast.operand -> Cabol_common.Ast.loc option
 
 (** CBL-62: classify a qualifier-dropping read site (VALIDATE
-    SIGNATURE base, VALIDATE TIME-RANGE IS AFTER/BEFORE field,
-    EVALUATE MATCHING scrutinee). The lowering flattens `field OF
-    quals` to the bare name before reading (pre-existing desugar, kept
-    byte-identical); this classifies the qualified reference first —
-    the same [refuse_operand_element] checks the equivalent operand
-    runs — at the field's recorded span, so a qualified table read
-    refuses exactly like its operand spelling. Looks the qualifier
-    list up in [context.read_qual_chains] by physical identity of the
-    field token; a miss behaves as [[]] (the bare check the lowering
-    already runs). No-op off the Cardano target, like every refusal. *)
+    SIGNATURE key, VALIDATE TIME-RANGE IS AFTER/BEFORE field,
+    EVALUATE MATCHING scrutinee). The qualifier-dropping productions
+    flatten [field OF quals] to the bare name before reading, so this
+    classifies exactly what the read binds — the bare name — at the
+    field's recorded span, in both declaration orders. No-op off the
+    Cardano target, like every refusal. *)
 val refuse_flattened_qualified :
   Transform_context.context -> field:string -> unit
 
@@ -213,12 +220,13 @@ val refuse_display_operand :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
 
-(** CBL-62: raise the located diagnostic for a known table field.
-    Cardano target only (same gate as CBL-57); no-op otherwise. *)
+(** CBL-62: raise the located diagnostic for a known table field
+    ([count] is [None] for OCCURS DYNAMIC). Cardano target only
+    (same gate as CBL-57); no-op otherwise. *)
 val raise_cbl62 :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc ->
-  string -> Cabol_common.Ast.identifier -> int -> unit
+  string -> Cabol_common.Ast.identifier -> int option -> unit
 
 (** CBL-62: refuse a group operand that is or contains a table field
     (group MOVE); no-op for plain groups. *)
@@ -226,11 +234,11 @@ val refuse_group_operand :
   Transform_context.context -> ?loc:Cabol_common.Ast.loc -> string -> unit
 
 (** CBL-62: [Some (occurs_name, count)] when [leaf_name] names a table
-    field under the [group_name] declaration. For MOVE CORRESPONDING
-    pairs, whose leaves resolve through qualified bindings. *)
+    field under the [group_name] declaration ([count] is [None] for
+    OCCURS DYNAMIC). For MOVE CORRESPONDING pairs, whose leaves
+    resolve through qualified bindings. *)
 val table_field_under_group :
-  Transform_context.context ->
-  string -> string -> (Cabol_common.Ast.identifier * int) option
+  Transform_context.context -> string -> string -> table_mark option
 
 (** CBL-62: [Some (field_name, occurs_name, count)] for the first
     table-field item in pre-order under the named group (the group
@@ -238,7 +246,9 @@ val table_field_under_group :
     field). For group-MOVE operands. *)
 val first_table_field_in_group :
   Transform_context.context ->
-  string -> (Cabol_common.Ast.identifier * Cabol_common.Ast.identifier * int) option
+  string
+  -> (Cabol_common.Ast.identifier * Cabol_common.Ast.identifier * int option)
+     option
 val find_datum_description :
   (Cabol_common.Ast.identifier * Cabol_common.Ast.loc
    * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->

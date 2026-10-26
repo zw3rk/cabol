@@ -119,6 +119,15 @@ type context = {
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT
           listed. See the [.ml] comment. *)
+  pattern_binders : string list;
+      (** EVALUATE MATCHING arm binds (CONSTR field names) in scope for
+          the arm body being lowered: each names the scalar the arm's
+          TLet binds (unwrapped by PIC, or raw Data), shadowing any
+          same-named declaration for reads and writes through the
+          shadow. Installed per arm (never leaked to sibling arms or
+          WHEN OTHER); a LINKAGE resolution underneath still reads the
+          field chain, so the check classifies that case as declared.
+          See the [.ml] comment and [Transform_expr.is_pattern_bound]. *)
 }
 val empty_context : context
 val lookup_var :

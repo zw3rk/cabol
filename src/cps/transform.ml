@@ -6067,15 +6067,25 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
           None
   in
 
+  (* CBL-62: each arm's binds name the scalars the arm TLet's (see
+     [Transform_expr.is_pattern_bound]): install them on the arm-body
+     context — per arm, never leaking to siblings or WHEN OTHER — so
+     reads and writes of a bound name classify as the scalar shadow,
+     not the same-named table declaration. Term-neutral (a check-only
+     list; the TLet already binds the spelling). *)
+  let arm_ctx_of arm =
+    let binds = List.filter (fun b -> b <> "_") arm.arm_binds in
+    { arm_ctx with pattern_binders = binds @ arm_ctx.pattern_binders }
+  in
   (* Build the arm body: walk N TailLists into [fields_var], extract
      each leaf via PHeadList, unwrap to the right type, and bind to
      the user-named identifier, then evaluate the arm's statements. *)
-  let build_arm_body binds stmts =
+  let build_arm_body body_ctx binds stmts =
     let rec walk current_var binds =
       match binds with
-      | [] -> transform_stmts arm_ctx stmts
+      | [] -> transform_stmts body_ctx stmts
       | "_" :: rest ->
-        if rest = [] then transform_stmts arm_ctx stmts
+        if rest = [] then transform_stmts body_ctx stmts
         else
           let tail_var = fresh_var "em_tail" in
           bind_primop PTailList [TVar current_var] tail_var
@@ -6087,13 +6097,13 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
           (match unwrap_for_bind name with
            | None ->
                TLet (name, TVar head_var,
-                 (if rest = [] then transform_stmts arm_ctx stmts
+                 (if rest = [] then transform_stmts body_ctx stmts
                   else
                     bind_primop PTailList [TVar current_var] tail_var
                       (walk tail_var rest)))
            | Some op ->
                bind_primop op [TVar head_var] name
-                 (if rest = [] then transform_stmts arm_ctx stmts
+                 (if rest = [] then transform_stmts body_ctx stmts
                   else
                     bind_primop PTailList [TVar current_var] tail_var
                       (walk tail_var rest))))
@@ -6114,7 +6124,7 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
       bind_primop PEq
         [TVar tag_var; mk_value (VInt arm.arm_tag)] cmp_result
         (TIf (TVar cmp_result,
-              build_arm_body arm.arm_binds arm.arm_stmts,
+              build_arm_body (arm_ctx_of arm) arm.arm_binds arm.arm_stmts,
               rest))
     ) arms other_body
   in

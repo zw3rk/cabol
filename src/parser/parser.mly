@@ -2587,9 +2587,8 @@ evaluate_statement:
       stmt }
   (* QR route landing: the corpus spells a qualified scrutinee
      (`EVALUATE MATCHING HIGHEST-BIDDER OF AUCTION-DATUM`, 6 rows);
-     flattens to the base name for the read, but the check classifies
-     the qualified reference — the same hierarchical-by-name
-     resolution as the qualified VALIDATE forms. *)
+     flattens to the base name for the read, and the check classifies
+     that bare name — the same binding the read uses. *)
   | EVALUATE MATCHING scrutinee = IDENTIFIER
       quals = nonempty_list(of_identifier)
     arms_pair = when_constr_arm_list

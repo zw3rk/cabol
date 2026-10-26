@@ -286,16 +286,16 @@ let find_data_desc ctx name =
 (** CBL-62 — an unsubscripted reference to a table field is a located
     compile error.
 
-    A "table field" is a data item described with OCCURS (a flat
-    OCCURS leaf or an OCCURS group) or any item subordinate to one,
-    at any depth, in WORKING-STORAGE or LINKAGE. (OCCURS DYNAMIC is a
-    variable-length Data list read whole by construction, not a table
-    field.) A reference to a table field WITHOUT a subscript at a
-    position where the lowering reads or writes ONE element value is
-    refused, located at the reference:
+    A "table field" is a data item described with OCCURS or OCCURS
+    DYNAMIC (a flat OCCURS leaf or an OCCURS group) or any item
+    subordinate to one, at any depth, in WORKING-STORAGE or LINKAGE.
+    A reference to a table field WITHOUT a subscript at a position
+    where the lowering reads or writes ONE element value is refused,
+    located at the reference:
     [prog.cabol:22:10: error: [CBL-62] X is a table field (G OCCURS 3);
     use X(n)] (flat leaf: [(A OCCURS 3)]; nested tables name the
-    nearest OCCURS item).
+    nearest OCCURS item; OCCURS DYNAMIC names the DYNAMIC item with a
+    variable-length message and no static count).
 
     Whole-table positions stay legal and never reach this check: the
     SEARCH/SEARCH ALL table name ([Transform.transform_search_unrolled]
@@ -307,24 +307,35 @@ let find_data_desc ctx name =
     resolve the array/group name directly through [transform_identifier],
     bypassing the operand seam below).
 
-    The check classifies the declaration the read actually resolves
-    to, at the place it is resolved (round-3 ONE SEAM): bare names
-    through [resolve_bare_decl] (the same function [transform_identifier]
-    binds through — overrides, REDEFINES, SCRIPT-PARAMETERS, LINKAGE,
-    WORKING-STORAGE, in that order), WORKING-STORAGE qualified
-    references through [ws_qualified_chain] (the declaration the shared
-    [ws_qualifier_gate]'s [record_q_field] binding holds: last in
-    pre-order, both directions), LINKAGE references through
-    [linkage_result_chain] (the read's own resolution matched against
-    [Field_resolver.linkage_declarations], ancestors included, so an
-    enclosing OCCURS classifies). There are no parallel resolvers: the
-    read and the check share each resolution, so findings 1-3 hold by
-    construction. Element-position call sites ([transform_operand]'s
-    [OpIdentifier]/[OpQualified]/[OpQualifiedMulti] arms, plus the
-    statement-destination sites that bind a bare name without going
-    through an operand) call [refuse_table_field_element] and friends;
-    whole-table positions opt out explicitly (see [transform_operand]'s
-    [~whole]). *)
+    The check classifies the KIND of the binding the read or write
+    actually uses — table (a list-valued binding: OCCURS, OCCURS
+    DYNAMIC, G1 subordinate lists, LINKAGE tables and exploded OCCURS
+    roots) vs element/scalar — never a second name lookup (round-4
+    CLASSIFY BY BINDING KIND): bare names through [resolve_bare_decl]
+    (the same resolution [transform_identifier] binds through —
+    overrides, REDEFINES, SCRIPT-PARAMETERS, LINKAGE,
+    WORKING-STORAGE, in that order), where each branch yields its
+    kind: flow-local pattern binders ([pattern_binders]) and iteration
+    binders read the loop/arm scalar ([None]); REDEFINES aliases
+    (own-clause and group-REDEFINES subordinates alike) read a scalar
+    extraction over the base ([None]); SCRIPT-PARAMETERS binders are
+    never table fields ([None]); LINKAGE resolutions classify the
+    resolved chain including an enclosing OCCURS ([linkage_result_chain]
+    matched against [Field_resolver.linkage_declarations], plus the
+    record's own chain for an exploded OCCURS root); WORKING-STORAGE
+    chains classify with OCCURS and OCCURS DYNAMIC alike. Shadowing
+    follows the real binding by construction. WORKING-STORAGE qualified
+    references go through [ws_qualified_chain] (the declaration the
+    shared [ws_qualifier_gate]'s [record_q_field] binding holds: last
+    in pre-order, both directions). Qualifier-dropping reads (VALIDATE
+    SIGNATURE/TIME, EVALUATE MATCHING scrutinee) are checked on the
+    bare name the production reads, in both declaration orders. There
+    are no parallel resolvers. Element-position call sites
+    ([transform_operand]'s [OpIdentifier]/[OpQualified]/
+    [OpQualifiedMulti] arms, plus the statement-destination sites that
+    bind a bare name without going through an operand) call
+    [refuse_table_field_element] and friends; whole-table positions opt
+    out explicitly (see [transform_operand]'s [~whole]). *)
 
 (** True when [name] is bound as a genuine iteration variable by an
     enclosing SEARCH VARYING index / PERFORM VARYING MAP key+value
@@ -414,16 +425,27 @@ let resolve_bare_decl ctx id =
                   | Some chain -> R_ws chain
                   | None -> R_unknown))))
 
+(** A table reference mark: the nearest OCCURS item and its repetition
+    count — [None] for OCCURS DYNAMIC, a variable-length Data list
+    with no static count. *)
+type table_mark = string * int option
+
 (** Classify a resolved declaration chain (outermost group first, the
     referenced item itself last): [Some (occurs_name, count)] for the
-    nearest OCCURS item at or above the referenced item, [None] when
-    no enclosing declaration carries OCCURS. *)
+    nearest OCCURS or OCCURS DYNAMIC item at or above the referenced
+    item, [None] when no enclosing declaration carries either. *)
 let classify_chain chain =
+  let mark desc =
+    match desc.occurs with
+    | Some (n, _) when n > 0 -> Some (desc.name, Some n)
+    | _ when desc.occurs_dynamic -> Some (desc.name, None)
+    | _ -> None
+  in
   List.fold_left
     (fun nearest desc ->
-      match desc.occurs with
-      | Some (n, _) when n > 0 -> Some (desc.name, n)
-      | _ -> nearest)
+      match mark desc with
+      | Some _ as found -> found
+      | None -> nearest)
     None chain
 
 (** The WORKING-STORAGE qualified-read gate, shared by the read
@@ -487,6 +509,32 @@ let linkage_entries_of_record ctx record_name =
       if same_ident record_name' record_name then Some entries else None)
     ctx.linkage_records
 
+(** The declared chain of the LINKAGE record named [record_name]
+    itself (outermost group first, the record's own description last):
+    the first description of that name in any record's entries, depth
+    first — the same first-match order [find_field_hierarchical]
+    resolves bare names in, over the same declared tree
+    [Linkage_role.find_group] lifts exploded roots from (the exploded
+    triple drops the root's own description, so the chain is recovered
+    here from the 01 record that still nests it). [None] when no entry
+    carries the name (a bare 01/context name, whose whole-context read
+    is not a table reference). *)
+let linkage_record_own_chain ctx record_name =
+  let rec search ancestors entries =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc when same_ident desc.name record_name ->
+            Some (List.rev (desc :: ancestors))
+        | DataDescription desc ->
+            search (desc :: ancestors) desc.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  List.find_map
+    (fun (_, _, entries) -> search [] entries)
+    ctx.linkage_records
+
 (** Walk LINKAGE [entries] along [names], returning the declaration
     chain (outermost first) when every step resolves to a declared
     item. *)
@@ -514,12 +562,15 @@ let rec walk_linkage_names entries names acc =
     [ancestors-without-the-01 @ [field]] from the 01 record's entries
     yields the full chain, and an enclosing OCCURS (an exploded root's,
     e.g.) classifies. A bare record/parameter name ([field_path = []])
-    reads the whole value, never one element: [None]. [None] whenever
-    the declaration no longer walks — then the read raises its own
+    reads the record's own whole value: the record's own declared
+    chain ([linkage_record_own_chain]), so an exploded OCCURS root in
+    an element position classifies as the table it is, while a
+    non-OCCURS root classifies as a scalar. [None] whenever the
+    declaration no longer walks — then the read raises its own
     resolution diagnostic, never CBL-62. *)
 let linkage_result_chain ctx field
     (result : Field_resolver.resolution_result) =
-  if result.field_path = [] then None
+  if result.field_path = [] then linkage_record_own_chain ctx result.param_name
   else
     let same_path a b =
       List.length a = List.length b && List.for_all2 same_ident a b
@@ -554,34 +605,6 @@ let classify_linkage_result ctx field result =
   | None -> None
   | Some chain -> classify_chain chain
 
-(** The REDEFINES item's own declaration chain: the item carrying the
-    REDEFINES clause (exact-spelling match, WORKING-STORAGE then
-    LINKAGE, pre-order first). A REDEFINES name reads its own declared
-    shape — a scalar alias over a same-named table is not itself a
-    table field — so the check classifies the alias, never the shadowed
-    table. [None] when the clause item is not found (a group-REDEFINES
-    subordinate, registered without its own clause): the caller falls
-    back to the name's declaration chain, as before. *)
-let redefining_item_chain ctx name =
-  let rec scan entries ancestors =
-    List.find_map
-      (fun entry ->
-        match entry.node with
-        | DataDescription desc
-          when desc.name = name && desc.redefines <> None ->
-            Some (List.rev (desc :: ancestors))
-        | DataDescription desc ->
-            scan desc.subordinates (desc :: ancestors)
-        | ConditionName _ -> None)
-      entries
-  in
-  match scan ctx.working_storage_entries [] with
-  | Some _ as found -> found
-  | None ->
-      List.find_map
-        (fun (_, _, entries) -> scan entries [])
-        ctx.linkage_records
-
 (** A bare name's declaration chain ignoring flow-local overrides (for
     loop accumulators, which denote the same name's storage): LINKAGE
     first, else WORKING-STORAGE last match. *)
@@ -593,31 +616,59 @@ let no_override_chain ctx name =
   | Some result -> linkage_result_chain ctx name result
   | None -> ws_last_match_chain ctx name
 
+(** True when [name] is an EVALUATE MATCHING arm bind in scope
+    (exact spelling, like the arm TLet's binder): reads and writes of
+    that spelling in the arm body use the TLet's Constr-field scalar,
+    never the declared item. *)
+let is_pattern_bound ctx name = List.mem name ctx.pattern_binders
+
+(** True when [name] is pattern-bound AND the read uses the TLet's
+    scalar shadow rather than declared storage. The read
+    ([transform_identifier]) uses the shadow for WORKING-STORAGE
+    (the fallback variable IS the shadow), REDEFINES (a scalar
+    extraction over the base), SCRIPT-PARAMETERS and unknown names.
+    A LINKAGE resolution still reads the field chain — the TLet does
+    not shadow it — so that case classifies as declared. An outer
+    flow-local override still interposes its own binding, so that
+    case keeps the override's classification too. *)
+let pattern_reads_scalar_shadow ctx name =
+  is_pattern_bound ctx name
+  &&
+  (match resolve_bare_decl ctx name with
+  | R_ws _ | R_redefines _ | R_script_param _ | R_unknown -> true
+  | R_linkage _ | R_override _ -> false)
+
 (** A bare name's declaration chain for the declaration the read
     resolves to ([resolve_bare_decl]): iteration binders read the loop
     binder ([None]); accumulators denote the same name's storage;
-    REDEFINES names read their own declared shape; SCRIPT-PARAMETERS
-    binders are never table fields. *)
+    REDEFINES names read a scalar extraction over the base — never a
+    list, for own-clause and group-REDEFINES aliases alike
+    ([redefines_splice_write]/[generate_numeric_extraction] on the
+    read path); pattern-bound names read the arm TLet's scalar shadow
+    ([pattern_reads_scalar_shadow]); SCRIPT-PARAMETERS binders are
+    never table fields. *)
 let bare_decl_chain ctx id =
   match resolve_bare_decl ctx id with
   | R_override _ ->
       if is_iteration_binder ctx id then None
       else no_override_chain ctx id
-  | R_redefines _ -> (
-      match redefining_item_chain ctx id with
-      | Some _ as found -> found
-      | None -> no_override_chain ctx id)
+  | R_redefines _ -> None
   | R_script_param _ -> None
   | R_linkage result -> linkage_result_chain ctx id result
-  | R_ws chain -> Some chain
+  | R_ws chain ->
+      if pattern_reads_scalar_shadow ctx id then None else Some chain
   | R_unknown -> None
 
 (** [table_field_occurs ctx name]: [Some (occurs_name, count)] when
-    the bare name [name] reads a table field — the declaration the
-    read resolves to ([bare_decl_chain]): the item itself described
-    with OCCURS, or subordinate to one at any depth. [None] otherwise
-    (including genuine iteration binders, which read the loop binder
-    rather than table storage). *)
+    the bare name [name] reads a table field — the kind of the binding
+    the read uses ([bare_decl_chain]): the item itself described with
+    OCCURS or OCCURS DYNAMIC ([count] is [None] for DYNAMIC), or
+    subordinate to one at any depth. [None] otherwise (genuine
+    iteration binders, which read the loop binder; REDEFINES aliases,
+    which read a scalar extraction; pattern-bound names, which read
+    the arm TLet's scalar shadow — all scalars, never table storage).
+    A LINKAGE resolution underneath a pattern bind still reads the
+    field chain, so that case classifies as declared. *)
 let table_field_occurs ctx name =
   if is_iteration_binder ctx name then None
   else
@@ -640,14 +691,15 @@ let linkage_qualified_table_field ctx field result =
   classify_linkage_result ctx field result
 
 (** Raise the located CBL-62 diagnostic for [field] (nearest OCCURS
-    item [occurs_name] with [count] repetitions). [~loc] carries the
-    offending reference's own span when the caller has one (an
-    expression or recorded operand span); otherwise the enclosing
-    statement span ([Transform_utils.with_stmt_node]) is used.
-    Cardano target only (same gate as CBL-57; Midnight unaffected —
-    user decision recorded in the round-2 order): on any other target
-    this is a no-op so a Midnight program with an unsubscripted table
-    read keeps its previous behaviour. *)
+    item [occurs_name] with [count] repetitions, [None] for OCCURS
+    DYNAMIC). [~loc] carries the offending reference's own span when
+    the caller has one (an expression or recorded operand span);
+    otherwise the enclosing statement span
+    ([Transform_utils.with_stmt_node]) is used. Cardano target only
+    (same gate as CBL-57; Midnight unaffected — user decision recorded
+    in the round-2 order): on any other target this is a no-op so a
+    Midnight program with an unsubscripted table read keeps its
+    previous behaviour. *)
 let raise_cbl62 ctx ?loc field occurs_name count =
   if ctx.cbl57_active then
     let at =
@@ -655,10 +707,18 @@ let raise_cbl62 ctx ?loc field occurs_name count =
       | Some _ as l -> l
       | None -> !Utils.current_stmt_loc
     in
-    Error.raise_located at
-      (Printf.sprintf
-         "error: [CBL-62] %s is a table field (%s OCCURS %d); use %s(n)"
-         field occurs_name count field)
+    (match count with
+    | Some n ->
+        Error.raise_located at
+          (Printf.sprintf
+             "error: [CBL-62] %s is a table field (%s OCCURS %d); use %s(n)"
+             field occurs_name n field)
+    | None ->
+        Error.raise_located at
+          (Printf.sprintf
+             "error: [CBL-62] %s is a variable-length table (%s OCCURS \
+              DYNAMIC); use %s(n)"
+             field occurs_name field))
 
 (** Resolve an operand's own source span from the parser's
     read-operand table ([program.read_operand_spans]): first by
@@ -813,25 +873,17 @@ let whole_read_is_ws_list ctx op =
       | None -> bare_ws_table field)
   | _ -> false
 
-(** Classify a qualifier-dropping read site before its lowering
-    flattens the qualifiers away (see the [.mli] contract). *)
+(** Classify a qualifier-dropping read site (VALIDATE SIGNATURE
+    key, VALIDATE TIME-RANGE AFTER/BEFORE field, EVALUATE MATCHING
+    scrutinee): the qualifier-dropping productions flatten [field OF
+    quals] to the bare name before reading, so the check classifies
+    exactly what the read binds — the bare name — in both declaration
+    orders (a qualified table spelling whose bare read resolves to a
+    scalar compiles; a qualified scalar spelling whose bare read
+    resolves to a table refuses). Checked at the field's own recorded
+    span. No-op off the Cardano target, like every refusal. *)
 let refuse_flattened_qualified ctx ~field =
-  let quals =
-    match
-      List.find_opt
-        (fun (stored, _) -> stored == field)
-        ctx.read_qual_chains
-    with
-    | Some (_, qs) -> qs
-    | None -> []
-  in
-  let op =
-    match quals with
-    | [] -> OpIdentifier field
-    | [ record ] -> OpQualified (field, record)
-    | records -> OpQualifiedMulti (field, records)
-  in
-  refuse_operand_element ctx ?loc:(resolve_id_loc ctx field) op
+  refuse_table_field_element ctx ?loc:(resolve_id_loc ctx field) field
 
 (** Find a group declaration by name: WORKING-STORAGE last match in
     pre-order (the bare-name binding semantics above), else LINKAGE
@@ -889,15 +941,21 @@ let table_field_under_group ctx group_name leaf_name =
   match find_group_desc ctx group_name with
   | None -> None
   | Some group ->
-      let classify desc nearest =
+      let mark desc =
         match desc.occurs with
-        | Some (n, _) when n > 0 -> Some (desc.name, n)
-        | _ -> nearest
+        | Some (n, _) when n > 0 -> Some (desc.name, Some n)
+        | _ when desc.occurs_dynamic -> Some (desc.name, None)
+        | _ -> None
+      in
+      let classify desc nearest =
+        match mark desc with
+        | Some _ as found -> found
+        | None -> nearest
       in
       let nearest_below desc nearest =
-        match desc.occurs with
-        | Some (n, _) when n > 0 -> Some (desc.name, n)
-        | _ -> nearest
+        match mark desc with
+        | Some _ as found -> found
+        | None -> nearest
       in
       let rec scan entries nearest acc =
         List.fold_left
@@ -913,11 +971,7 @@ let table_field_under_group ctx group_name leaf_name =
             | ConditionName _ -> acc)
           acc entries
       in
-      let seed =
-        match group.occurs with
-        | Some (n, _) when n > 0 -> Some (group.name, n)
-        | _ -> None
-      in
+      let seed = mark group in
       scan group.subordinates seed None
 
 (** [first_table_field_in_group ctx group_name]:
@@ -932,18 +986,24 @@ let first_table_field_in_group ctx group_name =
   match find_group_desc ctx group_name with
   | None -> None
   | Some group ->
-      let classify desc nearest =
+      let mark desc =
         match desc.occurs with
-        | Some (n, _) when n > 0 -> Some (desc.name, desc.name, n)
-        | _ -> (
+        | Some (n, _) when n > 0 -> Some (desc.name, Some n)
+        | _ when desc.occurs_dynamic -> Some (desc.name, None)
+        | _ -> None
+      in
+      let classify desc nearest =
+        match mark desc with
+        | Some (item, count) -> Some (desc.name, item, count)
+        | None -> (
             match nearest with
             | Some (g, n) -> Some (desc.name, g, n)
             | None -> None)
       in
       let nearest_below desc nearest =
-        match desc.occurs with
-        | Some (n, _) when n > 0 -> Some (desc.name, n)
-        | _ -> nearest
+        match mark desc with
+        | Some _ as found -> found
+        | None -> nearest
       in
       let rec first desc nearest =
         match classify desc nearest with
@@ -964,10 +1024,13 @@ let first_table_field_in_group ctx group_name =
     diagnostic naming the first table-field item (the group itself when
     it is a table field, else the first contained one). A name bound as
     a genuine iteration variable reads and writes the loop binder,
-    never table storage, so it is not a table reference; a loop
-    accumulator threaded for a table still denotes that table. *)
+    never table storage, so it is not a table reference; a
+    pattern-bound name whose read uses the arm TLet's scalar shadow is
+    not one either. A loop accumulator threaded for a table still
+    denotes that table. *)
 let refuse_group_operand ctx ?loc group_name =
   if is_iteration_binder ctx group_name then ()
+  else if pattern_reads_scalar_shadow ctx group_name then ()
   else
     match first_table_field_in_group ctx group_name with
     | None -> ()
@@ -976,8 +1039,8 @@ let refuse_group_operand ctx ?loc group_name =
 
 (** [(field, occurs_name, count)] when [chain] resolves to a
     subordinate table field — an element read. [None] for an OCCURS
-    item itself (DISPLAY of such a name traces the whole list) and for
-    non-tables. *)
+    (or OCCURS DYNAMIC) item itself (DISPLAY of such a name traces the
+    whole list) and for non-tables. *)
 let subordinate_table_field name chain =
   match classify_chain chain with
   | None -> None
@@ -986,6 +1049,7 @@ let subordinate_table_field name chain =
       | item :: _ -> (
           match item.occurs with
           | Some (n, _) when n > 0 -> None
+          | _ when item.occurs_dynamic -> None
           | _ -> Some (name, occurs_name, count))
       | [] -> None)
 

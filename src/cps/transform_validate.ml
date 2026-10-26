@@ -174,11 +174,6 @@ let bounded_list_contains elem_term list_var limit =
 (** Transform VALIDATE statement into CPS code *)
 let transform_validate ctx = function
   | ValidateSignature id ->
-      (* CBL-62: the production flattens `id OF quals` to the bare
-         name before reading; classify the qualified reference first
-         (same refusal as the operand spelling); the read below is
-         unchanged. *)
-      Transform_expr.refuse_flattened_qualified ctx ~field:id;
       (* VALIDATE SIGNATURE: check if the given PKH is in transaction signatories.
          Extracts signatories from txInfo field 8 and delegates membership to
          the shared PListContains primitive, which codegen lowers to the same
@@ -192,10 +187,11 @@ let transform_validate ctx = function
 
          CBL-62 (checked by default): the key is one Data value — an
          unsubscripted table field reads a list where one key is
-         expected. *)
-      Transform_expr.refuse_table_field_element ctx
-        ?loc:(Transform_expr.resolve_id_loc ctx id)
-        id;
+         expected. The production flattens `id OF quals` to the bare
+         name before reading, so the check classifies the bare name
+         the read binds ([refuse_flattened_qualified]); the read below
+         is unchanged. *)
+      Transform_expr.refuse_flattened_qualified ctx ~field:id;
       let pkh_term = Transform_expr.transform_identifier ctx id in
       let is_linkage =
         Field_resolver.find_field_hierarchical
@@ -384,10 +380,6 @@ let transform_validate ctx = function
             count_signers initial_count signer_pairs))
 
   | ValidateTimeAfter id ->
-      (* CBL-62: the production flattens `id OF quals` to the bare
-         name before reading; classify the qualified reference first;
-         the read below is unchanged. *)
-      Transform_expr.refuse_flattened_qualified ctx ~field:id;
       (* VALIDATE TIME-RANGE IS AFTER: check if tx valid range starts after timestamp.
          Extracts validRange (txInfo field 7) and navigates:
          Interval → LowerBound → Extended → Finite time value, then honors
@@ -397,10 +389,11 @@ let transform_validate ctx = function
 
          CBL-62 (checked by default): the deadline is one integer
          value — an unsubscripted table field reads a list where one
-         value is expected. *)
-      Transform_expr.refuse_table_field_element ctx
-        ?loc:(Transform_expr.resolve_id_loc ctx id)
-        id;
+         value is expected. The production flattens `id OF quals` to
+         the bare name before reading, so the check classifies the
+         bare name the read binds ([refuse_flattened_qualified]); the
+         read below is unchanged. *)
+      Transform_expr.refuse_flattened_qualified ctx ~field:id;
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -446,10 +439,6 @@ let transform_validate ctx = function
                                   start_k)))))))))))
 
   | ValidateTimeBefore id ->
-      (* CBL-62: the production flattens `id OF quals` to the bare
-         name before reading; classify the qualified reference first;
-         the read below is unchanged. *)
-      Transform_expr.refuse_flattened_qualified ctx ~field:id;
       (* VALIDATE TIME-RANGE IS BEFORE: check if tx valid range ends before timestamp.
          Extracts validRange and navigates to UpperBound → Extended → Finite time,
          then honors the UpperBound closure boolean: effective end < expiry, where
@@ -460,10 +449,11 @@ let transform_validate ctx = function
 
          CBL-62 (checked by default): the expiry is one integer
          value — an unsubscripted table field reads a list where one
-         value is expected. *)
-      Transform_expr.refuse_table_field_element ctx
-        ?loc:(Transform_expr.resolve_id_loc ctx id)
-        id;
+         value is expected. The production flattens `id OF quals` to
+         the bare name before reading, so the check classifies the
+         bare name the read binds ([refuse_flattened_qualified]); the
+         read below is unchanged. *)
+      Transform_expr.refuse_flattened_qualified ctx ~field:id;
       let expiry_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in

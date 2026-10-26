@@ -240,6 +240,18 @@ type context = {
       accumulator is a lost-write vehicle and is refused. Scoped by
       construction: installed with [{ ctx with ... }] on the body
       context only. *)
+  pattern_binders : string list;
+  (** EVALUATE MATCHING arm binds (CONSTR field names, ["_"] excluded)
+      in scope for the arm body being lowered. Each arm binds its
+      names through TLet to one Constr-field scalar (unwrapped by PIC,
+      or raw Data via mark_data_bound), so reads and writes of that
+      spelling in the arm body use the shadow, never the declared
+      item — CBL-62 classifies them as scalars (see
+      [Transform_expr.is_pattern_bound]), unless the name resolves to
+      LINKAGE storage, whose field-chain read the TLet does not
+      shadow. Installed per arm on the arm-body context only (sibling
+      arms and WHEN OTHER keep the caller's binders). Term-neutral:
+      check-only metadata, like [iteration_binders]. *)
 }
 
 (** Empty context for initialization *)
@@ -284,6 +296,7 @@ let empty_context =
     read_operand_spans = [];
     read_qual_chains = [];
     iteration_binders = [];
+    pattern_binders = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}
