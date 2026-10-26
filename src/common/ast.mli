@@ -802,6 +802,7 @@ type program = {
   write_spans : write_spans;
   write_span_stmts : write_span_stmts;
   function_call_spans : (operand * loc) list;
+  read_operand_spans : (operand * loc) list;
 }
 (** Complete CABOL program.
 
@@ -830,7 +831,11 @@ type program = {
 
     [function_call_spans] carries the source span of every FUNCTION-call
     operand the parser reduced (CBL-58, round-2 finding 5), in outermost
-    source order; the lowering ignores it. *)
+    source order; the lowering ignores it.
+
+    [read_operand_spans] carries the source span of every
+    identifier-carrying operand plus every bare-identifier read token
+    (CBL-62, round-3 finding 7); lookup is by physical identity. *)
 
 (** {1 Helper Functions} *)
 

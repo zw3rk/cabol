@@ -4801,7 +4801,9 @@ and transform_call_stmt ctx call =
          CBL-62 (checked by default): the target is one bytestring
          value — an unsubscripted table field reads a list where one
          value is expected. *)
-      Transform_expr.refuse_table_field_element ctx id;
+      Transform_expr.refuse_table_field_element ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id;
       let id_term = Transform_expr.transform_identifier ctx id in
       List.fold_right (fun (name, builder) fallback ->
         let k_eq = fresh_cont "call_eq" in
@@ -5158,8 +5160,11 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
          arm.arm_binds)
      arms);
   (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
-     table field there faults at runtime today; refuse it located. *)
-  Transform_expr.refuse_table_field_element ctx scrutinee;
+     table field there faults at runtime today; refuse it located at
+     the scrutinee reference. *)
+  Transform_expr.refuse_table_field_element ctx
+    ?loc:(Transform_expr.resolve_id_loc ctx scrutinee)
+    scrutinee;
   let scrutinee_term = Transform_expr.transform_identifier ctx scrutinee in
   let pair_var   = fresh_var "em_pair"  in
   let tag_var    = fresh_var "em_tag"   in
@@ -5346,15 +5351,17 @@ and transform_move_corresponding ctx src_record dest_record =
        the destination group — moves a table field without a subscript:
        a located compile error naming the leaf. The destination record
        operand is recorded (write_spans order: [dest record]); the
-       source record has no recorded span, so it falls back to the
-       statement span. *)
+       source record reference is recorded in the read-operand table,
+       so the source-leaf refusal points at it. *)
     List.iter
       (fun (src_name, dest_name) ->
         match
           Transform_expr.table_field_under_group ctx src_record src_name
         with
         | Some (occurs_name, count) ->
-            Transform_expr.raise_cbl62 ctx src_name occurs_name count
+            Transform_expr.raise_cbl62 ctx
+              ?loc:(Transform_expr.resolve_id_loc ctx src_record)
+              src_name occurs_name count
         | None -> (
             match
               Transform_expr.table_field_under_group ctx dest_record dest_name
@@ -7447,6 +7454,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
         = Cabol_common.Ast.CardanoUplcV3;
       cbl57_spans = prog.write_spans;
       cbl57_span_stmts = prog.write_span_stmts;
+      read_operand_spans = prog.read_operand_spans;
     }
   in
 

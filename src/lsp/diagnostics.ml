@@ -278,7 +278,8 @@ let analyze_document ~filename content =
                               pairs
                   | Cabol_cps.Transform_error.Located (Some loc, _) ->
                       (* CBL-62: the unsubscripted-table-field refusal
-                         carries the referencing statement's span —
+                         carries the offending operand's span (falling
+                         back to the referencing statement's span) —
                          range the diagnostic there. *)
                       diags :=
                         !diags

@@ -108,6 +108,9 @@ type context = {
   cbl57_span_stmts : Cabol_common.Ast.write_span_stmts;
       (** Written-operand locations by statement node
           ([program.write_span_stmts], filled by the parser). *)
+  read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
+      (** Read-operand locations ([program.read_operand_spans], filled
+          by the parser). See the [.ml] comment. *)
   iteration_binders : string list;
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT

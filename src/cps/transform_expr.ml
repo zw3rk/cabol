@@ -660,6 +660,41 @@ let raise_cbl62 ctx ?loc field occurs_name count =
          "error: [CBL-62] %s is a table field (%s OCCURS %d); use %s(n)"
          field occurs_name count field)
 
+(** Resolve an operand's own source span from the parser's
+    read-operand table ([program.read_operand_spans]): first by
+    physical identity of the operand value, then — for a bare
+    identifier, covering parser productions that bind a bare
+    identifier and lowerings that rebuild the operand around the same
+    token object (the EVALUATE subject's synthetic test node) — by
+    physical identity of the name. [None] when absent (desugared or
+    synthesized operands, hand-built contexts): the caller falls back
+    to the enclosing span. *)
+let resolve_operand_loc ctx op =
+  match
+    List.find_opt
+      (fun (stored, _) -> stored == op)
+      ctx.read_operand_spans
+  with
+  | Some (_, loc) -> Some loc
+  | None -> (
+      match op with
+      | OpIdentifier s -> (
+          match
+            List.find_opt
+              (fun (stored, _) ->
+                match stored with
+                | OpIdentifier t -> t == s
+                | _ -> false)
+              ctx.read_operand_spans
+          with
+          | Some (_, loc) -> Some loc
+          | None -> None)
+      | _ -> None)
+
+(** Resolve a bare-identifier read's own source span: the token span
+    the parser recorded for that exact identifier object. *)
+let resolve_id_loc ctx id = resolve_operand_loc ctx (OpIdentifier id)
+
 (** Refuse an unsubscripted table-field reference at an element-value
     position. No-op when [name] is not a table field; otherwise raises
     the located CBL-62 diagnostic at the reference ([~loc]) or,
@@ -699,6 +734,11 @@ let refuse_linkage_qualified_element ctx ?loc result field =
     ([function_list_positions]); subscripted reads check their indices
     only (the array/group name reads whole). *)
 let rec refuse_operand_element ctx ?loc op =
+  let loc =
+    match loc with
+    | Some _ -> loc
+    | None -> resolve_operand_loc ctx op
+  in
   match op with
   | OpIdentifier id -> refuse_table_field_element ctx ?loc id
   | OpQualified (field, record) -> (
@@ -904,6 +944,11 @@ let refuse_display_chain ctx ?loc name chain =
     LINKAGE) reads one element and is refused. Subscripted reads,
     calls and literals trace values and stay legal. *)
 let refuse_display_operand ctx ?loc op =
+  let loc =
+    match loc with
+    | Some _ -> loc
+    | None -> resolve_operand_loc ctx op
+  in
   let refuse_bare name =
     if is_iteration_binder ctx name then ()
     else
@@ -1184,7 +1229,17 @@ let rec transform_identifier ctx id =
     or a recorded operand span); element-position refusals report it,
     falling back to the enclosing statement span. Every other caller
     takes the default element read at the statement span. *)
-and transform_operand ?(whole = None) ?loc ctx = function
+and transform_operand ?(whole = None) ?loc ctx op =
+  (* CBL-62 locations (round-3 finding 7): an explicit caller span
+     wins; otherwise the operand's own recorded span (which also
+     covers operands on continuation lines); otherwise the enclosing
+     statement span. Term construction never reads [loc]. *)
+  let loc =
+    match loc with
+    | Some _ -> loc
+    | None -> resolve_operand_loc ctx op
+  in
+  match op with
   | OpIdentifier id ->
       (* CBL-62: an unsubscripted table-field reference at an element-value
          position is a located compile error. Subscripted reads

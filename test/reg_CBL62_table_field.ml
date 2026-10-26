@@ -272,7 +272,7 @@ let test_move_corresponding _ =
       ~body:[ "MOVE CORRESPONDING G TO H." ]
   in
   check_cbl62 ~label:"cbl62-movecorr" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:26 source
 
 (* Controller control: flat OCCURS leaf. *)
 let test_flat_leaf _ =
@@ -296,7 +296,7 @@ let test_picx_subordinate _ =
         [ "IF FUNCTION EQUALS-BYTES(X, \"AB\") ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-picx" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:32 source
 
 (* Nested tables name the nearest OCCURS item. *)
 let test_nested_nearest _ =
@@ -502,7 +502,7 @@ let test_inspect_needle _ =
       ~body:[ "INSPECT WS-S TALLYING WS-C FOR ALL X." ]
   in
   check_cbl62 ~label:"cbl62-inspect" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:42 source
 
 let test_inspect_tallying _ =
   let ws =
@@ -674,9 +674,7 @@ let test_whole_tail_display _ =
    CONSTR-DATA fields — pinned above). SERIALISE-DATA takes one Data
    value (serialiseData) and each LIST-DATA item is consed as one Data
    value: an unsubscripted table there reads a list where one Data is
-   expected, so both refuse with CBL-62 (at the statement span until
-   the operand-span table lands; the matrix test re-pins the operand
-   column). *)
+   expected, so both refuse with CBL-62 at the operand reference. *)
 let test_whole_constr_fields _ =
   require_pluc ();
   let source, _ =
@@ -698,7 +696,7 @@ let test_whole_serialise _ =
           "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-serial" ~field:"LK-I" ~occurs:"LK-I" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:36 source
 
 let test_whole_list_data _ =
   let source, body_start =
@@ -708,7 +706,7 @@ let test_whole_list_data _ =
         [ "MOVE FUNCTION LIST-DATA(LK-I) TO D."; "DISPLAY D."; "ACCEPT." ]
   in
   check_cbl62 ~label:"cbl62-listdata" ~field:"LK-I" ~occurs:"LK-I"
-    ~count:3 ~line:body_start ~col:7 source
+    ~count:3 ~line:body_start ~col:31 source
 
 (* Round-3 finding 4: a KData parameter that expects ONE Data value is
    an element position. LINKAGE D USAGE DATA OCCURS 3 holds
@@ -731,7 +729,7 @@ let test_data_element_un_i _ =
       ~body:[ "COMPUTE N = FUNCTION UN-I-DATA(D)." ]
   in
   check_cbl62 ~label:"cbl62-undata" ~field:"D" ~occurs:"D" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:38 source
 
 (* UN-I-DATA(D(1)) is a subscripted element read: compiles and
    evaluates as at base (N = 7, ACCEPT). *)
@@ -756,7 +754,7 @@ let test_data_element_mint _ =
       ~body:[ "COMPUTE N = FUNCTION VALUE-OF-MINT-ASSET(D, \"\")." ]
   in
   check_cbl62 ~label:"cbl62-mintd" ~field:"D" ~occurs:"D" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:48 source
 
 (* CALL ... USING D "" classifies the same parameter the same way:
    CBL-62 (already refused before the restructure; pinned). *)
@@ -767,7 +765,7 @@ let test_data_call_mint _ =
       ~body:[ "CALL \"value-of-mint-asset\" USING D \"\" RETURNING N." ]
   in
   check_cbl62 ~label:"cbl62-mintcall" ~field:"D" ~occurs:"D" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:40 source
 
 (* Round-3 finding 5: VALIDATE reads one value — a table timestamp is
    CBL-62. Base compiles and faults; HEAD refuses. *)
@@ -779,7 +777,7 @@ let test_validate_time_after_table _ =
       ~body:[ "VALIDATE TIME-RANGE IS AFTER X."; "ACCEPT." ]
   in
   check_cbl62 ~label:"cbl62-valtime" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:36 source
 
 (* Round-3 finding 5: ASSERT lifts one Data value — a table operand is
    CBL-62. *)
@@ -791,7 +789,7 @@ let test_assert_value_table _ =
       ~body:[ "ASSERT OUTPUT 0 HAS-VALUE X."; "ACCEPT." ]
   in
   check_cbl62 ~label:"cbl62-assertv" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:33 source
 
 (* Round-3 finding 6: a dynamic CALL target under OCCURS is one
    bytestring value — CBL-62. Base compiles and faults; HEAD refuses. *)
@@ -806,7 +804,7 @@ let test_dynamic_call_target_table _ =
       ~body:[ "CALL F USING \"AB\" RETURNING B."; "ACCEPT." ]
   in
   check_cbl62 ~label:"cbl62-calltgt" ~field:"F" ~occurs:"G" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:12 source
 
 (* Finding 3, other side: element-typed FUNCTION parameters keep the
    check (ADD-INTEGER takes integers, not lists). *)
@@ -821,7 +819,7 @@ let test_function_scalar_param _ =
       ~body:[ "COMPUTE N = FUNCTION ADD-INTEGER(X, 1)."; "ACCEPT." ]
   in
   check_cbl62 ~label:"cbl62-fnscalar" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:40 source
 
 (* Finding 4: SET into an unsubscripted table field refuses at the
    written operand. *)
@@ -910,7 +908,7 @@ let test_display_element_table _ =
       ~body:[ "DISPLAY X." ]
   in
   check_cbl62 ~label:"cbl62-dispelem" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:7 source
+    ~line:body_start ~col:15 source
 
 (* Finding 5: the multiline IF — X at line 2 col 11, not the IF
    statement start. *)

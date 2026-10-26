@@ -180,6 +180,16 @@ val refuse_operand_element :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
 
+(** CBL-62 locations: resolve an operand's own recorded span (or a
+    bare identifier's token span) from the parser's read-operand
+    table. [None] when absent. *)
+val resolve_operand_loc :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cabol_common.Ast.loc option
+
+val resolve_id_loc :
+  Transform_context.context -> string -> Cabol_common.Ast.loc option
+
 (** CBL-62: refuse a DISPLAY operand when it is an unsubscripted
     subordinate table-field reference; an OCCURS item itself traces
     the whole list and stays legal. *)

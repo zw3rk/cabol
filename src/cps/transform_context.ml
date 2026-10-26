@@ -218,6 +218,12 @@ type context = {
       refusal looks the written operand's location up here first, by
       physical identity of the innermost statement node, so identical
       locations from different COPY-expansions cannot collide. *)
+  read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
+  (** Read-operand locations ([program.read_operand_spans], filled by
+      the parser): one (operand, span) pair per identifier-carrying
+      [operand]-rule reduction plus one ([OpIdentifier id], span) pair
+      per bare-identifier read position. Lookup is by physical identity
+      ([==]); a miss falls back to the enclosing span. *)
   iteration_binders : string list;
   (** Names bound as iteration variables by the enclosing SEARCH
       VARYING index / PERFORM VARYING MAP key+value constructs — the
@@ -269,6 +275,7 @@ let empty_context =
     cbl57_active = false;
     cbl57_spans = [];
     cbl57_span_stmts = [];
+    read_operand_spans = [];
     iteration_binders = [];
   }
 

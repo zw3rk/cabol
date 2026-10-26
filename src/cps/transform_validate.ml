@@ -188,7 +188,9 @@ let transform_validate ctx = function
          CBL-62 (checked by default): the key is one Data value — an
          unsubscripted table field reads a list where one key is
          expected. *)
-      Transform_expr.refuse_table_field_element ctx id;
+      Transform_expr.refuse_table_field_element ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id;
       let pkh_term = Transform_expr.transform_identifier ctx id in
       let is_linkage =
         Field_resolver.find_field_hierarchical
@@ -321,7 +323,9 @@ let transform_validate ctx = function
         (* CBL-62 (checked by default): the present flag is one
            integer value — an unsubscripted table field reads a list
            where one value is expected. *)
-        Transform_expr.refuse_table_field_element ctx flag;
+        Transform_expr.refuse_table_field_element ctx
+          ?loc:(Transform_expr.resolve_id_loc ctx flag)
+          flag;
         let raw = Transform_expr.transform_identifier ctx flag in
         let raw_var = fresh_var "sig_present_raw" in
         TLet (raw_var, raw,
@@ -385,7 +389,9 @@ let transform_validate ctx = function
          CBL-62 (checked by default): the deadline is one integer
          value — an unsubscripted table field reads a list where one
          value is expected. *)
-      Transform_expr.refuse_table_field_element ctx id;
+      Transform_expr.refuse_table_field_element ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id;
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -442,7 +448,9 @@ let transform_validate ctx = function
          CBL-62 (checked by default): the expiry is one integer
          value — an unsubscripted table field reads a list where one
          value is expected. *)
-      Transform_expr.refuse_table_field_element ctx id;
+      Transform_expr.refuse_table_field_element ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id;
       let expiry_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -490,7 +498,9 @@ let transform_validate ctx = function
          CBL-62 (checked by default): the deadline is one integer
          value — an unsubscripted table field reads a list where one
          value is expected. *)
-      Transform_expr.refuse_table_field_element ctx id;
+      Transform_expr.refuse_table_field_element ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id;
       let deadline_timestamp = Transform_expr.transform_identifier ctx id in
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
@@ -805,7 +815,9 @@ let validate_time_at_or_after_fence ctx bound_op =
     legal: a bare record resolves with an empty path, which never
     classifies. *)
 let lift_identifier_to_data ctx id result_var body =
-  Transform_expr.refuse_table_field_element ctx id;
+  Transform_expr.refuse_table_field_element ctx
+    ?loc:(Transform_expr.resolve_id_loc ctx id)
+    id;
   let is_linkage_record =
     List.exists (fun (rec_name, _, _) ->
       String.uppercase_ascii rec_name = String.uppercase_ascii id
@@ -1430,8 +1442,8 @@ let transform_inspect ctx target tallying for_what =
   Transform_expr.check_write_target ctx ~target:1 tallying;
   (* CBL-62: the tallying counter and the FOR item each hold one value;
      an unsubscripted table field in either is a located compile error
-     (the tallying counter at its recorded operand; the FOR item is not
-     a recorded operand, so it falls back to the statement span).
+     (the tallying counter at its recorded operand; the FOR item at its
+     recorded token in the read-operand table).
      The target is NOT checked: [InspectAll]/[InspectIdentifier] count
      over the target as a whole list by construction (WS-OCCURS arrays
      are emitted as [List Data]), so a bare table target stays legal —
@@ -1441,7 +1453,9 @@ let transform_inspect ctx target tallying for_what =
     tallying;
   (match for_what with
    | InspectIdentifier id | InspectAll id | InspectAnyAsset id ->
-       Transform_expr.refuse_table_field_element ctx id);
+       Transform_expr.refuse_table_field_element ctx
+         ?loc:(Transform_expr.resolve_id_loc ctx id)
+         id);
   let tally_var = lookup_var ctx tallying in
   match for_what with
   | InspectIdentifier id ->
