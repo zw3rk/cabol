@@ -1041,9 +1041,17 @@ let rec cps_may_fail term =
     declines a rewrite — it never changes program semantics. The narrow
     exception keeps one obviously sound shape: a failing argument whose
     parameter occurs exactly once, as the halted value itself
-    ([cont_body] is [THalt (TVar param)] through locations). Halting
-    evaluates its value first, with nothing that can fail or jump
-    evaluated before it, so the failure is preserved on both sides. *)
+    ([cont_body] is [THalt (TVar param)] through locations). Sound
+    under the established non-tail halt semantics (round-1 review
+    finding 2): [THalt v] means [v] everywhere — codegen lowers it to
+    just [v] ([codegen_textual.ml:492-494]) and the halted value is
+    evaluated strictly first — so replacing [jump k(arg)] with
+    [THalt (arg)] evaluates [arg] exactly once, first, on both sides:
+    nothing else in [cont_body] can fail or jump before or after it
+    (the body is exactly the halt of the parameter), and a jump inside
+    [arg] itself transfers identically on both sides. The failure is
+    therefore preserved on both sides, including when the use site sits
+    in a [TLet] RHS whose rest still runs afterwards on both sides. *)
 let args_total_or_strict_halt_use params args cont_body =
   List.for_all2
     (fun param arg ->
@@ -1117,8 +1125,18 @@ let rec shrink_term term =
         shrink_term inlined
       else
         TLetCont (k, params, shrink_term cont_body, shrink_term body)
-  (* 2C: Dead code after error/halt.
-     TLet(x, TError msg, rest) — rest is unreachable, truncate. *)
+  (* 2C: Dead code after error.
+     TLet(x, TError msg, rest) — rest is unreachable, truncate. Sound:
+     codegen [codegen_textual.ml:278-285] lowers the [TLet] to
+     [Apply (Lambda (x, rest), Error)], and strict UPLC [Apply]
+     evaluates the argument first, so the script fails before [rest]
+     ever runs. A non-tail [THalt] RHS is NOT truncated (round-1
+     review finding 2): codegen lowers [THalt v] to just [v]
+     [codegen_textual.ml:492-494], so [TLet (x, THalt v, rest)] means
+     [let x = v in rest] — [rest] still runs — and deleting it turns a
+     rejection into an acceptance. Such bindings fall through to the
+     general arm below, which keeps them: [cps_may_fail (THalt _)] is
+     true, so a halt RHS is never dropped or inlined as dead. *)
   (* 2D: Single-use let inlining.
      TLet(x, rhs, body) where x occurs exactly once and rhs cannot
      abort, diverge, or move a failure across a branch. DEF-B-02: the
@@ -1129,8 +1147,6 @@ let rec shrink_term term =
   | TLet (x, t1, t2) ->
       (match view t1 with
       | TError msg -> inherit_locations t1 (TError msg)
-      | THalt value ->
-          inherit_locations t1 (THalt (shrink_term value))
       | _ ->
           let t1' = shrink_term t1 in
           let t2' = shrink_term t2 in
