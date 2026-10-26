@@ -17,6 +17,7 @@ module Arts = Cabol_backend.Backend_artifacts
 module Fx = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
 module Source_map = Cabol_backend.Source_map_v3
+module OL = Cabol_common.Optimization_level
 
 let ben_hex =
   "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
@@ -90,6 +91,19 @@ let assert_compile_ok label src =
   match out.Cabol_backend.Compile.artifacts with
   | Some arts -> arts
   | None -> assert_failure (label ^ ": no artifact")
+
+let assert_compile_ok_at level label src =
+  let out =
+    Cabol_pascard.Pascard.compile_source_with ~requested_optimization:level src
+  in
+  assert_bool
+    (label ^ " " ^ OL.to_string level ^ ": no error")
+    (not
+       (Cabol_backend.Diagnostic.has_error
+          out.Cabol_backend.Compile.diagnostics));
+  match out.Cabol_backend.Compile.artifacts with
+  | Some arts -> arts
+  | None -> assert_failure (label ^ " " ^ OL.to_string level ^ ": no artifact")
 
 let assert_located_refusal ~label ~code ~line src =
   let out = Cabol_pascard.Pascard.compile_source src in
@@ -335,10 +349,53 @@ let test_unused_scalar_const_route_invariant _ =
           (Printf.sprintf "%s: purpose-gate mapping at L%dC%d" label line1 col1)
           hit
   in
+  let count_gate_at ~label ~map ~line0 =
+    match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+    | Error err ->
+        assert_failure
+          (label ^ ": decode: " ^ Source_map.error_to_string err)
+    | Ok decoded ->
+        List.length
+          (List.filter
+             (fun (m : Source_map.named_mapping) ->
+               m.Source_map.original_line = line0
+               && m.Source_map.original_column = 3)
+             decoded.Source_map.named_mappings)
+  in
   (* bare: accept on line 4; unused const inserts a line → accept on line 5.
-     Both are `  accept` → column 3. *)
-  purpose_gate_at ~label:"bare" ~map:bare_map ~line1:4 ~col1:3;
-  purpose_gate_at ~label:"unused" ~map:unused_map ~line1:5 ~col1:3;
+     Both are `  accept` → column 3.
+     lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2. *)
+  List.iter
+    (fun level ->
+      let lvl_bare = assert_compile_ok_at level "bare accept" bare_accept in
+      let lvl_unused =
+        assert_compile_ok_at level "bare accept + unused scalar"
+          bare_accept_unused_const
+      in
+      let lvl_bare_map =
+        match lvl_bare.Arts.source_map_v3 with
+        | Some m -> m
+        | None -> assert_failure "bare accept-all missing source map"
+      in
+      let lvl_unused_map =
+        match lvl_unused.Arts.source_map_v3 with
+        | Some m -> m
+        | None -> assert_failure "unused accept-all missing source map"
+      in
+      match level with
+      | OL.O0 | OL.O1 | OL.O2 ->
+          purpose_gate_at ~label:"bare" ~map:lvl_bare_map ~line1:4 ~col1:3;
+          purpose_gate_at ~label:"unused" ~map:lvl_unused_map ~line1:5 ~col1:3
+      | OL.O3 ->
+          assert_equal ~msg:"bare route explicit O3 reproduces default"
+            bare.Arts.uplc_text lvl_bare.Arts.uplc_text;
+          assert_equal ~msg:"unused route explicit O3 reproduces default"
+            unused.Arts.uplc_text lvl_unused.Arts.uplc_text;
+          assert_equal ~msg:"bare purpose site still maps at O3" 75
+            (count_gate_at ~label:"bare" ~map:lvl_bare_map ~line0:3);
+          assert_equal ~msg:"unused purpose site still maps at O3" 75
+            (count_gate_at ~label:"unused" ~map:lvl_unused_map ~line0:4))
+    [ OL.O0; OL.O1; OL.O2; OL.O3 ];
   assert_bool "bare accept still succeeds"
     (Eval.is_unit_success
        (Eval.evaluate_validator_with_data unused (spending ~signatories:[])));
