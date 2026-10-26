@@ -2087,6 +2087,30 @@ applied to `Unit` reports
 condition is the `Unit` program parameter, total but not a Bool).
 The compiler front-ends emit Bool conditions, so this stays under the
 same well-typed assumption; no fix here.
+Round 2 (2026-10-26/27, lane 34 round 2, reviewer finding): the
+"front ends emit Bool conditions" premise is FALSE for CABOL — it
+accepts an integer-returning FUNCTION as an IF condition
+(`IF FUNCTION LENGTH-BYTESTRING("a")`, both branches ACCEPT), and the
+round-1 rule (a) (any total condition) erased the failing ifThenElse:
+base O3 rejects ("Type mismatch: Expected bool constant"), round-1
+head O3 ACCEPTs. Fixed by making the CONDITION kind shape-based
+instead of assumed: rule (a) now requires KNOWN Bool — a Bool
+constant, or the same saturated bool-returning-builtin application
+rule (b') accepts — and total (`src/uplc/totality.ml`
+`is_total_known_bool`; (a)/(b') soundness comments rewritten to split
+the precondition: builtin ARGUMENT types still assumed as in base
+`check_arity`, condition/scrutinee KIND no longer assumed). What
+stays open is exactly the ARGUMENT-type remainder documented above
+(`eqbs` class): found reachable through CABOL in this round
+(report-only, not fixed here) — `IF "a" = 1` and `IF WS-N = "a"`
+(both branches ACCEPT) are accepted, O0 rejects ("Expected
+bytestring constant"), O3 ACCEPTs, via the `either_bs`
+byte-equality lowering with no operand-type check. Front-end survey:
+CABOL IF/PERFORM UNTIL/EVALUATE/NOT/AND/`=TRUE` all take the same
+hole; PasCard scalar `IF` is gate-refused on every CLI route
+(PASC-P5-E012/E010); AdaBasic is Boolean-typed-gated (ABAS-E2208);
+Karda require is Typed-gated (KRD-07) or route-refused (E2213);
+VALIDATE/EP/CardaLog conditions are compiler-generated Bools.
 
 ### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (var-arg leftovers closed 2026-10-26; map-floor + non-var-arg residuals stay open)
 
@@ -2375,3 +2399,33 @@ sketch from the fix direction is retracted for this reason.
 Open: a termination-bound analysis for the finder shapes; variable
 scrutinees if a future measurement shows them. Trace tooling stays
 in-tree (default-off, byte-identical output).
+Lane 34 round 2 (2026-10-27, branch
+family/totality-precision-20261027, SOUNDNESS fix for rule (a) plus
+plain validation of what the restriction keeps): the known-Bool
+restriction holds (b') fully and (a) nowhere on the corpus —
+string_unstring O3 returns to the (b')-alone shape: text 29893 ->
+32707 bytes, flat 539 -> 583, test-16 cpu 16610027 -> 17792590 /
+mem 74364 -> 79071 (fixed pluc, ACCEPT `(con unit ())`); loop_test
+unchanged at 21010. Restriction cost vs round 1: +44 flat bytes
+(+7.1% cpu, +6.3% mem). Kept of the 468 -> 688 regression: 105/220
+bytes (~48%), ~63% cpu, ~66% mem. Measured cause: every one of
+rule (a)'s 103 string_unstring query conditions is a redex-bound
+variable (e.g. `unstr_ended_80` bound to `force (ifThenElse
+unstr_cend (delay False) (delay True))`, `unstr_cend` bound to a
+saturated `lessThanInteger`); the order's listed extra shapes
+(literal forced-ifThenElse / known-Bool-Case conditions) occur zero
+times and were NOT built. An environment-threaded known-Bool
+(redex-bound vars, plus the literal-ite value shape to unlock the
+chain inductively) was built and measured: unit pins pass and the
+full differential stays green (200 seeds, 0 divergences), but the
+corpus flat stays 583 with identical decline counts — the gates
+query binder-less subterms (redex arguments), so no query ever
+includes a defining redex. Retracted per the measure-first rule
+(worktree clean; no trace left in-tree). The recovery remainder is
+therefore: 44 var-condition bytes (needs gate-level environments —
+`optimize.ml`, another lane's file — or front-end Bool typing, a
+user decision) plus the recursive-finder remainder. Judge vs
+baseline-r11: guard-compare exit 0, locked equal exit 0, 84
+programs 0 rises 0 falls (fees identical — the cost corpus has no
+STRING program). Re-pins: the 5 string_unstring O3 outputs only;
+keep-spans verified by VLQ decode (same 9 source lines, none lost).
