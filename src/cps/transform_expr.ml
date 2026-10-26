@@ -316,7 +316,12 @@ let find_data_desc ctx name =
     overrides, REDEFINES, SCRIPT-PARAMETERS, LINKAGE,
     WORKING-STORAGE, in that order), where each branch yields its
     kind: flow-local pattern binders ([pattern_binders]) and iteration
-    binders read the loop/arm scalar ([None]); REDEFINES aliases
+    binders read the loop/arm scalar ([None]); a flow-local override
+    (loop accumulator, linkage-leaf read cache, function value
+    parameter) holds its initializer's value, so peeling the layer
+    ([strip_override_layer]) classifies the shadowed binding — a
+    table accumulator still denotes table storage, a REDEFINES-alias
+    accumulator the scalar extraction; REDEFINES aliases
     (own-clause and group-REDEFINES subordinates alike) read a scalar
     extraction over the base ([None]); SCRIPT-PARAMETERS binders are
     never table fields ([None]); LINKAGE resolutions classify the
@@ -605,17 +610,6 @@ let classify_linkage_result ctx field result =
   | None -> None
   | Some chain -> classify_chain chain
 
-(** A bare name's declaration chain ignoring flow-local overrides (for
-    loop accumulators, which denote the same name's storage): LINKAGE
-    first, else WORKING-STORAGE last match. *)
-let no_override_chain ctx name =
-  match
-    Field_resolver.find_field_hierarchical ctx.linkage_records
-      ctx.linkage_param_names name
-  with
-  | Some result -> linkage_result_chain ctx name result
-  | None -> ws_last_match_chain ctx name
-
 (** True when [name] is an EVALUATE MATCHING arm bind in scope
     (exact spelling, like the arm TLet's binder): reads and writes of
     that spelling in the arm body use the TLet's Constr-field scalar,
@@ -638,20 +632,38 @@ let pattern_reads_scalar_shadow ctx name =
   | R_ws _ | R_redefines _ | R_script_param _ | R_unknown -> true
   | R_linkage _ | R_override _ -> false)
 
-(** A bare name's declaration chain for the declaration the read
-    resolves to ([resolve_bare_decl]): iteration binders read the loop
-    binder ([None]); accumulators denote the same name's storage;
+(** Drop the innermost flow-local override layer for [name]
+    (case-sensitive, like the assoc [transform_identifier] resolves
+    through): the override holds the value its initializer read, so
+    peeling recovers the shadowed binding's kind. *)
+let strip_override_layer ctx name =
+  let rec remove_first acc = function
+    | [] -> List.rev acc
+    | ((k, _) as binding) :: rest ->
+        if k = name then List.rev_append acc rest
+        else remove_first (binding :: acc) rest
+  in
+  { ctx with local_overrides = remove_first [] ctx.local_overrides }
+
+(** A bare name's declaration chain for the binding the read actually
+    uses ([resolve_bare_decl]): iteration binders read the loop binder
+    ([None]); a flow-local override (loop accumulator, linkage-leaf
+    read cache, function value parameter) holds the value its
+    initializer read, so peeling the layer classifies the shadowed
+    binding — a table accumulator still denotes table storage, while
+    a REDEFINES-alias accumulator holds the scalar extraction;
     REDEFINES names read a scalar extraction over the base — never a
     list, for own-clause and group-REDEFINES aliases alike
     ([redefines_splice_write]/[generate_numeric_extraction] on the
     read path); pattern-bound names read the arm TLet's scalar shadow
     ([pattern_reads_scalar_shadow]); SCRIPT-PARAMETERS binders are
-    never table fields. *)
-let bare_decl_chain ctx id =
+    never table fields. Recursion terminates: every [R_override] step
+    strictly shrinks [local_overrides]. *)
+let rec bare_decl_chain ctx id =
   match resolve_bare_decl ctx id with
   | R_override _ ->
       if is_iteration_binder ctx id then None
-      else no_override_chain ctx id
+      else bare_decl_chain (strip_override_layer ctx id) id
   | R_redefines _ -> None
   | R_script_param _ -> None
   | R_linkage result -> linkage_result_chain ctx id result
