@@ -5237,10 +5237,17 @@ let factor_repeated_subtrees term =
   let core' = factor_core prelude_names used core in
   if core' == core then term else wrap_factor_prelude prelude core'
 
-(** Beta2 variant (a), O3-only: one [beta_reduce] round plus
-    [eliminate_dead_bindings_fixpoint]. Variant (b) reruns the whole
-    fixpoint at the ["beta2"] pipeline slot instead; the experiment
-    keeps this helper as the unit under test either way. *)
+(** Beta2, O3-only ([CABOL_DEBUG_UPLC_DISABLE] name ["beta2"]): one
+    [beta_reduce] round plus [eliminate_dead_bindings_fixpoint] after the
+    single-shot passes ([pv11list]) and before [cse]. The single-shot
+    passes build beta redexes [[(lam p (case p ...)) E]] after the
+    fixpoint's beta already ran; a variable [E] is total, so the inherited
+    [beta_reduce] soundness gates (strictness, capture, the Blaster rule
+    against duplicating non-total multi-use decoders) already cover this
+    round — no new gate is added. Disabled, the pipeline is bit-identical
+    to the run without it. Measured against variant (b) (a full fixpoint
+    rerun at this slot): byte-identical UPLC and fees on the whole cost
+    corpus, so the smaller round ships. *)
 let beta2_reduce term = term |> beta_reduce |> eliminate_dead_bindings_fixpoint
 
 (** Term size for the default-off pass timer (counts every node). *)
@@ -5316,11 +5323,7 @@ let optimize_o3_term ~factor term =
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
     |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
     |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
-    |> timed ~round:0 "beta2"
-         (gate "beta2" (fun term ->
-              (* Variant (b): rerun the whole fixpoint here instead of a
-                 single beta/deadbind round. *)
-              fixpoint 1 term))
+    |> timed ~round:0 "beta2" (gate "beta2" beta2_reduce)
     |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
     |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
     |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
