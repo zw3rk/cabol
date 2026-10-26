@@ -149,22 +149,38 @@ and is_total_force t =
         | Some (b, m) -> m >= 1 && m <= total_builtin_type_vars b
         | None -> false)
 
-(** Rule (a) (lane 34, DEBT-UPLC-TOTALITY-PRECISION-STRING): Force of a
-    saturated, fully forced [ifThenElse] whose condition is total and
-    whose two value arguments are [Delay]s of total terms is total.
+(** Rule (a) (lane 34; round 2 closes the round-1 precondition gap,
+    DEBT-UPLC-TOTALITY-PRECISION-STRING,
+    DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION): Force of a saturated,
+    fully forced [ifThenElse] whose condition is total AND known-Bool
+    by shape — a Bool constant, or the same saturated
+    bool-returning-builtin application [saturated_bool_app] accepts
+    (exact forces, exact static arity) — and whose two value arguments
+    are [Delay]s of total terms is total.
 
-    SOUNDNESS (against [Eval_reference], well-typed-builtin
-    precondition still applies): the head is exactly one [Force] over
-    the [ifThenElse] builtin (its single ∀-binder) applied to exactly
-    three value arguments. Evaluating the application evaluates the
-    condition — total by hypothesis, hence a Bool constant under the
-    precondition ("ifThenElse: non-bool condition" needs an ill-typed
-    condition) — and returns the selected branch UNEVALUATED (a
-    [VDelay]; the reference evaluator returns [th]/[el] as-is). The
-    outer [Force] then evaluates that delay body — total by hypothesis.
-    Anything else (non-total condition, a non-[Delay] branch, a
-    [Delay] of a non-total term, wrong force/argument counts, any other
-    head) still declines. *)
+    SOUNDNESS (against [Eval_reference]): the head is exactly one
+    [Force] over the [ifThenElse] builtin (its single ∀-binder)
+    applied to exactly three value arguments. The condition KIND no
+    longer rests on any well-typedness assumption: a Bool constant
+    evaluates to itself, and a saturated bool-returning-builtin
+    application — every argument total (gated by [is_total] inside
+    [is_total_known_bool]), exact forces, exact static arity —
+    evaluates to a Bool constant whenever its builtin ARGUMENTS are
+    well typed (an ill-typed argument fails first, so the condition
+    is then non-total and the rule declines). Hence whenever the
+    rule fires, the condition evaluates to a Bool constant —
+    established by shape and verified in pluc, never assumed — and
+    the reference evaluator returns the selected branch UNEVALUATED
+    (a [VDelay]; it returns [th]/[el] as-is). The outer [Force] then
+    evaluates that delay body — total by hypothesis. What still rests
+    on the well-typed-builtin-argument precondition (exactly as the
+    base [check_arity] does): the ARGUMENT types of the condition's
+    builtin (e.g. [lessThanInteger] on two integers) and of the
+    branch bodies. Anything else (non-total condition, a total but
+    non-Bool-shaped condition such as an integer constant, a
+    variable, or [lengthOfByteString], a non-[Delay] branch, a
+    [Delay] of a non-total term, wrong force/argument counts, any
+    other head) still declines. *)
 and is_total_forced_ifthenelse t =
   let head, args = apply_spine t in
   match args with
@@ -172,10 +188,23 @@ and is_total_forced_ifthenelse t =
       (match forced_builtin_head head with
       | Some (b, n) -> b = IfThenElse && n = total_builtin_type_vars b
       | None -> false)
-      && is_total cond
+      && is_total_known_bool cond
       && (match snd (strip_loc then_br) with Delay u -> is_total u | _ -> false)
       && (match snd (strip_loc else_br) with Delay u -> is_total u | _ -> false))
   | _ -> false
+
+(** A total term of statically known Bool type: total (so it evaluates
+    without failure) AND known-Bool by shape (a Bool constant, or a
+    saturated bool-returning-builtin application — so it evaluates to
+    a Bool constant whenever its builtin arguments are well typed).
+    Shared by rule (a)'s condition; rule (b') reaches the same shape
+    check through [saturated_bool_app] on its already-total-gated
+    scrutinee. *)
+and is_total_known_bool cond =
+  is_total cond
+  && (match snd (strip_loc cond) with
+     | Constant (Bool _) -> true
+     | _ -> saturated_bool_app cond)
 
 and is_total_head head args =
   match strip_loc head with
@@ -283,28 +312,35 @@ and is_total_case scrutinee branches =
         | _ -> false)
     | KReject -> false
     | KUnknown ->
-        n = 2 && scrutinee_known_bool scrutinee
+        n = 2 && saturated_bool_app scrutinee
         && List.for_all (fun b -> branch_total_at_arity b 0) branches
 
-(** Rule (b') (lane 34, DEBT-UPLC-TOTALITY-PRECISION-STRING): a [Case]
-    on a TOTAL scrutinee of statically known Bool type is total when it
-    has exactly two branches, both total at arity 0 — whichever Bool
+(** Rule (b') (lane 34; round 2 restates the precondition split,
+    DEBT-UPLC-TOTALITY-PRECISION-STRING,
+    DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION): a [Case] on a TOTAL
+    scrutinee of statically known Bool type is total when it has
+    exactly two branches, both total at arity 0 — whichever Bool
     value the scrutinee yields, the branch count is legal and the
     selected branch is evaluated directly.
 
     SOUNDNESS (against [Eval_reference], which evaluates only the
-    chosen branch; well-typed-builtin precondition still applies): the
-    scrutinee is total (gated in [is_total_case]), so it evaluates
-    without failure. Kind knowledge comes only from a saturated
-    application of a [bool_returning_builtin] — exactly its ∀-binders
-    forced, exactly its static arity applied (anything else fails in
-    pluc or returns a non-Bool) — which under the precondition
-    evaluates to a Bool constant. Bool accepts exactly the 2-branch
-    shape on both values (False: 1 or 2, True: exactly 2), and arity-0
-    branches take no fields, so no application can fail. Constants keep
-    their value-known rows; a 1-branch case on an unknown Bool still
-    declines (True would fail). *)
-and scrutinee_known_bool scrutinee =
+    chosen branch): the scrutinee is total (gated in
+    [is_total_case]), so it evaluates without failure. Kind
+    knowledge comes only from a saturated application of a
+    [bool_returning_builtin] — exactly its ∀-binders forced, exactly
+    its static arity applied (anything else fails in pluc or returns
+    a non-Bool) — which evaluates to a Bool constant whenever its
+    builtin ARGUMENTS are well typed (an ill-typed argument fails
+    first, making the scrutinee non-total, so the rule declines).
+    The scrutinee KIND (Bool) is therefore established by shape, not
+    assumed; what still rests on the well-typed-builtin-argument
+    precondition — exactly as the base [check_arity] — is the
+    ARGUMENT types of the scrutinee's builtin. Bool accepts exactly
+    the 2-branch shape on both values (False: 1 or 2, True: exactly
+    2), and arity-0 branches take no fields, so no application can
+    fail. Constants keep their value-known rows; a 1-branch case on
+    an unknown Bool still declines (True would fail). *)
+and saturated_bool_app scrutinee =
   let head, args = apply_spine scrutinee in
   match forced_builtin_head head with
   | Some (b, n) ->
