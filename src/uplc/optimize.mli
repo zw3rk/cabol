@@ -25,6 +25,13 @@ val occurs_strict_name : Uplc_ast.name -> Uplc_ast.term -> bool
 val term_weight : Uplc_ast.term -> int
 val is_inline_profitable : weight:int -> uses:int -> bool
 val beta_reduce : Uplc_ast.term -> Uplc_ast.term
+(* O3-only post-single-shot round ([CABOL_DEBUG_UPLC_DISABLE] name
+   ["beta2"]): one [beta_reduce] round plus
+   [eliminate_dead_bindings_fixpoint], run after [pv11list] and before
+   CSE. Inherits every [beta_reduce] soundness gate (strictness,
+   capture, the Blaster rule against duplicating non-total multi-use
+   decoders). *)
+val beta2_reduce : Uplc_ast.term -> Uplc_ast.term
 val contains_error : Uplc_ast.term -> bool
 val eliminate_dead_bindings : Uplc_ast.term -> Uplc_ast.term
 val eliminate_dead_bindings_fixpoint : Uplc_ast.term -> Uplc_ast.term
