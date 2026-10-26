@@ -5239,46 +5239,49 @@ and transform_move_corresponding ctx src_record dest_record =
       | None -> None
     ) src_fields
   in
-  (* CBL-57 first (rule order: a LINKAGE destination-group write is
-     CBL-57 whether or not its leaves are subscripted): a LINKAGE
-     destination group with matching leaves is a write to LINKAGE
-     storage — refuse at the dest-record operand (write_spans order:
-     [dest record]). A WS destination group writes qualified WS
-     bindings (never refused); an unknown group keeps the transform's
-     own UnsupportedPattern above. *)
-  (match find_group_entries dest_record ctx.working_storage_entries with
-   | Some _ -> ()
-   | None ->
-       if
-         List.exists
-           (fun (_, _, entries) ->
-             find_group_entries dest_record entries <> None)
-           ctx.linkage_records
-       then
-         Transform_expr.refuse_linkage_write_at ctx ~target:0
-           ~written:dest_record ~linkage:dest_record);
-  (* CBL-62: a corresponding pair whose source leaf is a table field
-     under the source group — or whose destination leaf is one under
-     the destination group — moves a table field without a subscript:
-     a located compile error naming the leaf. *)
-  List.iter
-    (fun (src_name, dest_name) ->
-      match
-        Transform_expr.table_field_under_group ctx src_record src_name
-      with
-      | Some (occurs_name, count) ->
-          Transform_expr.raise_cbl62 ctx src_name occurs_name count
-      | None -> (
-          match
-            Transform_expr.table_field_under_group ctx dest_record dest_name
-          with
-          | Some (occurs_name, count) ->
-              Transform_expr.raise_cbl62 ctx dest_name occurs_name count
-          | None -> ()))
-    matching_fields;
+  (* With no matching fields the statement writes nothing (a no-op):
+     neither rule fires — the lane-25 round-8 pin
+     (corresponding_no_match compiles as at base) holds. *)
   if matching_fields = [] then
     mk_value VUnit  (* No matching fields — MOVE CORRESPONDING is a no-op *)
   else (
+    (* CBL-57 first (rule order: a LINKAGE destination-group write is
+       CBL-57 whether or not its leaves are subscripted): a LINKAGE
+       destination group with matching leaves is a write to LINKAGE
+       storage — refuse at the dest-record operand (write_spans order:
+       [dest record]). A WS destination group writes qualified WS
+       bindings (never refused); an unknown group keeps the transform's
+       own UnsupportedPattern above. *)
+    (match find_group_entries dest_record ctx.working_storage_entries with
+     | Some _ -> ()
+     | None ->
+         if
+           List.exists
+             (fun (_, _, entries) ->
+               find_group_entries dest_record entries <> None)
+             ctx.linkage_records
+         then
+           Transform_expr.refuse_linkage_write_at ctx ~target:0
+             ~written:dest_record ~linkage:dest_record);
+    (* CBL-62: a corresponding pair whose source leaf is a table field
+       under the source group — or whose destination leaf is one under
+       the destination group — moves a table field without a subscript:
+       a located compile error naming the leaf. *)
+    List.iter
+      (fun (src_name, dest_name) ->
+        match
+          Transform_expr.table_field_under_group ctx src_record src_name
+        with
+        | Some (occurs_name, count) ->
+            Transform_expr.raise_cbl62 ctx src_name occurs_name count
+        | None -> (
+            match
+              Transform_expr.table_field_under_group ctx dest_record dest_name
+            with
+            | Some (occurs_name, count) ->
+                Transform_expr.raise_cbl62 ctx dest_name occurs_name count
+            | None -> ()))
+      matching_fields;
     let moves = List.map (fun (src_name, dest_name) ->
       (* Read source via its qualified WS binding so we don't
          accidentally pick up the destination's same-named field
