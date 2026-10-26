@@ -581,11 +581,14 @@ let test_v2_fc05_retained_artifact_evidence _ =
      736, sha fedf1028 -> f858260f (verdict unchanged per guard
      equality; fee basis of the pass).
      Merge, 2026-10-25: flat candidate 751 -> 712, sha fedf1028 ->
-     acddb2c3 (one-compare + choosedata combined; verdict unchanged). *)
-  assert_equal ~printer:string_of_int 712
+     acddb2c3 (one-compare + choosedata combined; verdict unchanged).
+     O3 beta2 single-shot cleanup, 2026-10-26: flat candidate 712 ->
+     672 (beta2 inlines post-pv11 redexes; verdict unchanged; hash
+     re-measured below). *)
+  assert_equal ~printer:string_of_int 672
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "acddb2c3bc40d628c46c31e17471d7e72399471c7f43f349854c0a48de58911a"
+    "db33bc33b0c1427488487b7f969fcb4b5569501020a11154603989724733321e"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -696,15 +699,19 @@ let test_v2_fc05_retained_artifact_evidence _ =
      -164,333 choosedata + -192,000 single deadline compare), memory
      67,561 -> 65,660 (-1,901 = -701 + -1,200); Cancel 6,200,520 ->
      5,960,520, memory 22,906 -> 21,406 (the one-compare O3 reshuffle;
-     choosedata leaves Cancel alone) (verdict unchanged). *)
+     choosedata leaves Cancel alone) (verdict unchanged).
+     O3 beta2 single-shot cleanup, 2026-10-26: Claim CPU 16,802,389
+     -> 16,034,389 (beta2 inlines post-pv11 redexes; memory 65,660
+     -> 60,860; Cancel CPU 5,960,520 -> 5,768,520, memory TBD; CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old
+     costs). *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    16802389 claim_cpu;
+    16034389 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    65660 claim_memory;
+    60860 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    5960520 cancel_cpu;
+    5768520 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
-    21406 cancel_memory;
+    20206 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
      use strict (<). No rounding or allowance for unmeasured growth is added;
      the unchanged limits retain their existing headroom. *)
