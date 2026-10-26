@@ -103,6 +103,14 @@ val refuse_linkage_write_at :
     lowering, so it fires before any CBL-57 refusal of that name.
     No-op when CBL-57 is inactive (non-Cardano target). *)
 val check_ws_linkage_clashes : Transform_context.context -> unit
+
+(** The [target]-th written-operand location of the innermost
+    statement (the same resolution the CBL-57 refusal uses): by
+    physical statement-node identity first, then the statement
+    location, then a dummy location. Lets lane-31 static checks report
+    at the operand with no new span machinery. *)
+val write_operand_loc :
+  Transform_context.context -> target:int -> Cabol_common.Ast.loc
 val find_pic :
   Transform_context.context ->
   string -> Cabol_common.Ast.picture_string option

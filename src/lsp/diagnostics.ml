@@ -269,6 +269,22 @@ let analyze_document ~filename content =
                                   ~code:(`String "CBL-61")
                                   ~message)
                               pairs
+                  | Cabol_cps.Transform_error.StringRule (loc, code, message) ->
+                      (* Lane 31 (CBL-63/64/65): the transform carries
+                         the written operand's location and the rule
+                         code — surface it as a ranged diagnostic with
+                         the registered code, the same shape as
+                         CBL-57/CBL-61. *)
+                      diags :=
+                        !diags
+                        @ [
+                              Diagnostic.create ()
+                                ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                ~severity:DiagnosticSeverity.Error
+                                ~source:"cabol"
+                                ~code:(`String code)
+                                ~message;
+                            ]
                   | _ ->
                       diags :=
                         !diags

@@ -356,10 +356,11 @@ let transform_to_cps ?(check_cli = Cabol_common.Check_policy.empty_cli) program 
   | Cabol_cps.Transform_error.Error err -> (
       match err with
       | Cabol_cps.Transform_error.LinkageWrite _
-      | Cabol_cps.Transform_error.DuplicateWsLinkage _ ->
-          (* CBL-57/CBL-61 carry their own registered file:line:col:
-             form (Transform_error.to_string); print it bare, exactly
-             as the validator-era diagnostic printed. *)
+      | Cabol_cps.Transform_error.DuplicateWsLinkage _
+      | Cabol_cps.Transform_error.StringRule _ ->
+          (* CBL-57/CBL-61/CBL-63-65 carry their own registered
+             file:line:col: form (Transform_error.to_string); print it
+             bare, exactly as the validator-era diagnostic printed. *)
           Printf.eprintf "%s\n"
             (Cabol_cps.Transform_error.to_string err);
           exit 1
@@ -674,7 +675,8 @@ let run_command (opts : Cli_args.run_options) =
         with Cabol_cps.Transform_error.Error err -> (
           match err with
           | Cabol_cps.Transform_error.LinkageWrite _
-          | Cabol_cps.Transform_error.DuplicateWsLinkage _ ->
+          | Cabol_cps.Transform_error.DuplicateWsLinkage _
+          | Cabol_cps.Transform_error.StringRule _ ->
               Printf.eprintf "%s\n"
                 (Cabol_cps.Transform_error.to_string err);
               exit 1
@@ -785,7 +787,8 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
         with Cabol_cps.Transform_error.Error err -> (
           match err with
           | Cabol_cps.Transform_error.LinkageWrite _
-          | Cabol_cps.Transform_error.DuplicateWsLinkage _ ->
+          | Cabol_cps.Transform_error.DuplicateWsLinkage _
+          | Cabol_cps.Transform_error.StringRule _ ->
               Printf.eprintf "%s\n"
                 (Cabol_cps.Transform_error.to_string err);
               exit 1

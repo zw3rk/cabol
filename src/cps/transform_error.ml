@@ -32,6 +32,11 @@ type t =
         names. Same CLI/LSP treatment as [LinkageWrite] (bare print;
         one ranged CBL-61 diagnostic per pair). The transform can only
         raise one error, so the full list rides in the one error. *)
+  | StringRule of Cabol_common.Ast.loc * string * string
+    (** Lane 31 (user decision 2026-10-26): a STRING/UNSTRING static
+        shape rule on the Cardano target (CBL-63/64/65). Carries (the
+        written operand's location, the rule code, the bare diagnostic
+        body); [to_string] renders [file:line:col: error: [CODE] body]. *)
   | Located of Cabol_common.Ast.loc option * string
     (** A free-form message tagged with the source location of the
         statement being transformed (when known). Used for errors that
@@ -80,6 +85,10 @@ let to_string = function
                loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
                loc.Cabol_common.Ast.col_start msg)
            pairs)
+  | StringRule (loc, code, msg) ->
+      Printf.sprintf "%s:%d:%d: error: [%s] %s"
+        loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
+        loc.Cabol_common.Ast.col_start code msg
   | Located (Some loc, msg) ->
       Printf.sprintf "%s:%d:%d: %s"
         loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start

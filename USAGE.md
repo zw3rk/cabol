@@ -246,6 +246,49 @@ order; a name declared twice in one section still raises exactly one
 diagnostic). Comparison is case-insensitive. Register entry: CBL-61 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## STRING and UNSTRING follow COBOL semantics (CBL-63/64/65)
+
+On the Cardano target, `STRING` concatenates and `UNSTRING` splits
+with `WITH POINTER` and `TALLYING IN` honored. `STRING` transfers each
+source in order at the pointer position (`1` when no `WITH POINTER`):
+a `DELIMITED BY d` source contributes the bytes before the first `d`
+(all of them when `d` is absent), `DELIMITED BY SIZE` the whole source;
+a source without its own delimiter takes the next source's, and a
+trailing group with none is `SIZE`. Target bytes never written keep
+their old values, and a gap before the start position counts as
+spaces. `UNSTRING` scans from the pointer position (`1` when absent):
+each receiver takes the bytes up to the earliest match of any listed
+delimiter (first-listed wins a tie; adjacent delimiters give an empty
+field), then scanning continues past the matched delimiter — or, with
+no match, the receiver takes the rest of the source and scanning ends.
+Receivers past the end of the data are unchanged, and leftover data
+after the last receiver continues normally. `TALLYING IN t` adds the
+number of receivers acted upon to `t`. After the statement the pointer
+holds start + bytes transferred (STRING) or examined (UNSTRING).
+Results are `PIC X(n)` values in the `MOVE` representation, so later
+comparisons and `MOVE`s behave as they do for a `MOVE`.
+
+Overflow rejects the transaction instead of truncating: a starting
+pointer below `1` or past the target/source end, or a `STRING` byte
+that would land past the target end, fails with the script error term
+(`Transaction rejected: STRING overflow`,
+`Transaction rejected: UNSTRING pointer out of range`).
+
+Shapes are checked at compile time with located diagnostics: the
+`STRING` target / `UNSTRING` receiver must be an elementary
+alphanumeric (`PIC X`) item (CBL-63), `WITH POINTER` must be an
+integer item large enough to hold the extent + 1 (CBL-64, the ISO
+rule), and `TALLYING IN` must be an integer item (CBL-65):
+
+```
+prog.cabol:16:46: error: [CBL-63] STRING INTO target NUM must be an elementary alphanumeric (PIC X) item: it is declared as PIC 9(4).
+prog.cabol:16:63: error: [CBL-64] STRING pointer P must be an integer item large enough to hold 7 (target size 6 + 1): it is declared as PIC X(4).
+```
+
+A `LINKAGE` item in any of those positions still reports CBL-57, and
+the checks above run after it. Register entries: CBL-63, CBL-64, CBL-65
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Subcommands
 
 ### Midnight product commands
