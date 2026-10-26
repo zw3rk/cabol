@@ -844,6 +844,122 @@ let test_shrink_2d_inlines_lambda_without_rebound_conts _ =
     ~printer:Cps_pp.term_to_string expected
     (Optimize.shrink_fixpoint capture_free_lambda_input)
 
+(* Review probe R3-array (shrinkdiff-r5 round-3 review, BLOCKING):
+   [optimize_array_accesses] minted its new [TLetCont] binders from the
+   global counter without checking them against the names already in the
+   term: for index 2 the first mint is [tail_1_k_k_1]. Here the moved
+   array argument jumps to an outer continuation of exactly that
+   spelling, so the generated binder rebinds the jump and the script
+   accepts with 2 instead of rejecting with the outer error. The array
+   pass runs at O2/O3 with shrink on or off, so every non-O1 leg must
+   reject too. *)
+let r3_array_capture_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "tail_1_k_k_1", [ "r" ], TError "outer",
+      TLetCont
+        ( "done", [ "v" ], THalt (TVar "v"),
+          TPrimApp
+            ( PListNth,
+              [ TPrimApp (PChooseUnit, [ unit; TVar "ctx" ], "tail_1_k_k_1");
+                TValue (VInt 2) ],
+              "done" ) ) )
+
+let r3_array_capture_arg =
+  Cabol_uplc.Uplc_ast.List
+    ( Cabol_uplc.Uplc_ast.TyList Cabol_uplc.Uplc_ast.TyInteger,
+      [ Cabol_uplc.Uplc_ast.List
+          ( Cabol_uplc.Uplc_ast.TyInteger,
+            [ Cabol_uplc.Uplc_ast.Integer Z.one;
+              Cabol_uplc.Uplc_ast.Integer (Z.of_int 2) ] );
+        Cabol_uplc.Uplc_ast.List
+          ( Cabol_uplc.Uplc_ast.TyInteger,
+            [ Cabol_uplc.Uplc_ast.Integer (Z.of_int 3);
+              Cabol_uplc.Uplc_ast.Integer (Z.of_int 4) ] ) ] )
+
+(* Shrink-bisection evaluation: the [CABOL_DEBUG_CPS_DISABLE] gate is
+   read on every query, so the flag must be set in the compiling
+   process's environment — which OUnit requires stay unchanged. Like
+   the differential test, run the disabled-side compile in a forked
+   child (one fork) and marshal back only whether it rejects. *)
+let eval_no_shrink_rejects level arg body =
+  let rd, wr = Unix.pipe () in
+  match Unix.fork () with
+  | 0 ->
+      Unix.close rd;
+      Unix.putenv "CABOL_DEBUG_CPS_DISABLE" "shrink";
+      let rejects =
+        Cabol_backend.Eval_reference.is_failure
+          (eval_applied level arg body)
+      in
+      let channel = Unix.out_channel_of_descr wr in
+      (try Marshal.to_channel channel rejects [] with _ -> ());
+      close_out channel;
+      Unix._exit 0
+  | pid ->
+      Unix.close wr;
+      let channel = Unix.in_channel_of_descr rd in
+      let rejects : bool = Marshal.from_channel channel in
+      close_in channel;
+      let _, _ = Unix.waitpid [] pid in
+      rejects
+  | exception _ -> assert_failure "fork failed for no-shrink evaluation"
+
+let test_array_lowering_declines_continuation_capture _ =
+  let here name outcome =
+    assert_bool
+      (name ^ " array-capture probe must reject")
+      (Cabol_backend.Eval_reference.is_failure outcome)
+  in
+  here "O1"
+    (eval_applied Optimization_level.O1 r3_array_capture_arg
+       r3_array_capture_input);
+  here "O2"
+    (eval_applied O2 r3_array_capture_arg r3_array_capture_input);
+  here "O3"
+    (eval_applied O3 r3_array_capture_arg r3_array_capture_input);
+  assert_bool "O3-no-shrink array-capture probe must reject"
+    (eval_no_shrink_rejects Optimization_level.O3 r3_array_capture_arg
+       r3_array_capture_input)
+
+(* Positive pin for the R3-array fix: without a collision the array
+   lowering keeps its historical binder spellings, so real compiler
+   outputs stay byte-identical (no golden churn). Index 2 mints the
+   continuation [tail_1_k_k_1] first, then the tail variable
+   [tail_1_2], around the untouched array argument. *)
+let array_no_collision_input =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "h", [ "r" ], TError "outer",
+      TLetCont
+        ( "done", [ "v" ], THalt (TVar "v"),
+          TPrimApp
+            ( PListNth,
+              [ TPrimApp (PChooseUnit, [ unit; TVar "ctx" ], "h");
+                TValue (VInt 2) ],
+              "done" ) ) )
+
+let test_array_lowering_keeps_historical_names_without_collision _ =
+  Transform_utils.reset_var_counter ();
+  assert_equal
+    ~msg:"collision-free array lowering must keep historical spellings"
+    ~printer:Cps_pp.term_to_string
+    (TLetCont
+       ( "h", [ "r" ], TError "outer",
+         TLetCont
+           ( "done", [ "v" ], THalt (TVar "v"),
+             TLetCont
+               ( "tail_1_k_k_1", [ "tail_1_2" ],
+                 TPrimApp (PHeadList, [ TVar "tail_1_2" ], "done"),
+                 TPrimApp
+                   ( PTailList,
+                     [ TPrimApp
+                         ( PChooseUnit,
+                           [ TValue VUnit; TVar "ctx" ],
+                           "h" ) ],
+                     "tail_1_k_k_1" ) ) ) ))
+    (Optimize.optimize_array_accesses array_no_collision_input)
+
 let suite =
   "located CPS"
   >::: [
@@ -921,6 +1037,10 @@ let suite =
          >:: test_shrink_2d_declines_capture_move;
          "shrink 2D inlines capture-free lambda"
          >:: test_shrink_2d_inlines_lambda_without_rebound_conts;
+         "array lowering declines continuation capture"
+         >:: test_array_lowering_declines_continuation_capture;
+         "array lowering keeps historical names without collision"
+         >:: test_array_lowering_keeps_historical_names_without_collision;
        ]
 
 let () = run_test_tt_main suite
