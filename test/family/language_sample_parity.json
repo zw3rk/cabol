@@ -472,7 +472,7 @@
       "expected_exit": 0,
       "stdout": {
        "mode": "exact",
-       "value": "uplc_text length: 7790 mode=residual stamp=[RESIDUAL-SC] ok\n"
+       "value": "uplc_text length: 8168 mode=residual stamp=[RESIDUAL-SC] ok\n"
       },
       "stderr": {
        "mode": "exact",
@@ -484,8 +484,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 7791,
-      "sha256": "855fa4c9d7326558f17ea44aa4c8bc26d5fa3324a8781ce8f22d035beb8cec8a"
+      "length": 8169,
+      "sha256": "b3c03e0a92a63863721dfd8eb42bf963bed3400323ca9fd797c971f409ee5933"
      },
      "version_command": {
       "argv": [
@@ -507,7 +507,7 @@
       }
      },
      "route_evidence": {
-      "compile_stdout": "uplc_text length: 7790 mode=residual stamp=[RESIDUAL-SC] ok\n"
+      "compile_stdout": "uplc_text length: 8168 mode=residual stamp=[RESIDUAL-SC] ok\n"
      }
     },
     {
