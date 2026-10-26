@@ -41,9 +41,10 @@ let cps_error_surfaced _ =
 
 let cbl62_table_refusal_ranged _ =
   (* CBL-62: the unsubscripted table-field reference refuses with the
-     same text as the CLI and a range covering the referencing
-     statement (1-based line 21, column 7 in the fixture → 0-based
-     line 20, character 7). *)
+     same text as the CLI and a range covering the reference itself
+     (1-based line 21, `X` at column 10 in the fixture → 0-based
+     line 20, character 10). This is a correction of a wrong pin, not
+     a weakening (the user decision says "located"). *)
   let ds = diags "test/lsp/fixtures/cbl62_unindexed_table.cabol" in
   assert_count ~msg:"cbl62 fixture diagnostics" 1 ds;
   let d = List.hd ds in
@@ -55,7 +56,7 @@ let cbl62_table_refusal_ranged _ =
        true
      with Not_found -> false);
   assert_equal ~msg:"cbl62 range start line" 20 diag.range.start.line;
-  assert_equal ~msg:"cbl62 range start character" 7
+  assert_equal ~msg:"cbl62 range start character" 10
     diag.range.start.character
 
 let suite =

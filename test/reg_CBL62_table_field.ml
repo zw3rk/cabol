@@ -11,12 +11,16 @@
     field WITHOUT a subscript at a position where the lowering reads or
     writes ONE element value is refused, located at the reference:
 
-    [prog.cabol:22:7: error: [CBL-62] X is a table field (G OCCURS 3);
-    write X(n)]
+    [prog.cabol:22:10: error: [CBL-62] X is a table field (G OCCURS 3);
+    use X(n)]
 
     Whole-table positions stay legal and unchanged: the SEARCH/SEARCH
-    ALL table name, LENGTH OF, CONTAINS/IN, the DISPLAY trace, the
-    INSPECT tallying target, and subscripted element reads. *)
+    ALL table name, LENGTH OF, CONTAINS/IN, the DISPLAY trace of a
+    table itself, the INSPECT tallying target, and subscripted element
+    reads. Refusals point at the offending reference (an expression or
+    recorded-operand span) and fall back to the statement span for
+    bare statement operands; this is a correction of a wrong pin, not
+    a weakening (the user decision says "located"). *)
 
 open OUnit2
 open Cabol_parser
@@ -201,10 +205,10 @@ let refuse_source ~label ~source =
             (label ^ ": expected CBL-62 refusal, but compiled clean")
       | Some err -> err)
 
-let check_cbl62 ~label ~field ~occurs ~count ~line source =
+let check_cbl62 ~label ~field ~occurs ~count ~line ~col source =
   let expected =
     Printf.sprintf
-      "error: [CBL-62] %s is a table field (%s OCCURS %d); write %s(n)"
+      "error: [CBL-62] %s is a table field (%s OCCURS %d); use %s(n)"
       field occurs count field
   in
   match refuse_source ~label ~source with
@@ -212,7 +216,7 @@ let check_cbl62 ~label ~field ~occurs ~count ~line source =
       assert_equal ~msg:(label ^ " message") expected msg;
       assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
       assert_equal ~msg:(label ^ " line") line loc.line_start;
-      assert_equal ~msg:(label ^ " col") 7 loc.col_start
+      assert_equal ~msg:(label ^ " col") col loc.col_start
   | Transform_error.Located (None, msg) ->
       assert_failure (label ^ ": CBL-62 without location: " ^ msg)
   | err ->
@@ -228,7 +232,7 @@ let test_unindexed_x _ =
       ~body:[ "IF X IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-unindexed" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:10 source
 
 (* Reviewer shape 2: qualified form X OF G. *)
 let test_qualified_x_of_g _ =
@@ -237,7 +241,7 @@ let test_qualified_x_of_g _ =
       ~body:[ "IF X OF G IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-qualified" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:10 source
 
 (* Reviewer shape 3: 88-level defined under the table field. *)
 let test_88_under_x _ =
@@ -252,7 +256,7 @@ let test_88_under_x _ =
       ~body:[ "IF READY ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-88" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:10 source
 
 (* Reviewer shape 4: MOVE CORRESPONDING moves the leaves X without
    subscripts; the diagnostic names the first table-field leaf. *)
@@ -268,7 +272,7 @@ let test_move_corresponding _ =
       ~body:[ "MOVE CORRESPONDING G TO H." ]
   in
   check_cbl62 ~label:"cbl62-movecorr" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:7 source
 
 (* Controller control: flat OCCURS leaf. *)
 let test_flat_leaf _ =
@@ -278,7 +282,7 @@ let test_flat_leaf _ =
       ~body:[ "IF A IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-flat" ~field:"A" ~occurs:"A" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:10 source
 
 (* PIC X subordinate: the fault used to be "Expected bytestring". *)
 let test_picx_subordinate _ =
@@ -292,7 +296,7 @@ let test_picx_subordinate _ =
         [ "IF FUNCTION EQUALS-BYTES(X, \"AB\") ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-picx" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:7 source
 
 (* Nested tables name the nearest OCCURS item. *)
 let test_nested_nearest _ =
@@ -306,7 +310,7 @@ let test_nested_nearest _ =
       ~body:[ "IF Y IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-nested" ~field:"Y" ~occurs:"H" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:10 source
 
 (* LINKAGE table field, unsubscripted. *)
 let test_linkage_unindexed _ =
@@ -316,7 +320,7 @@ let test_linkage_unindexed _ =
       ~body:[ "IF LK-I IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
   in
   check_cbl62 ~label:"cbl62-linkage" ~field:"LK-I" ~occurs:"LK-I"
-    ~count:3 ~line:body_start source
+    ~count:3 ~line:body_start ~col:10 source
 
 (* Rule order (controller decision, round-3 order): CBL-61 is checked
    first (program level). A name in both WORKING-STORAGE and LINKAGE
@@ -395,7 +399,7 @@ let test_ruleorder_linkage_read_is_cbl62 _ =
       ~body:[ "MOVE LK-I TO N." ]
   in
   check_cbl62 ~label:"cbl62-ruleorder62" ~field:"LK-I" ~occurs:"LK-I"
-    ~count:3 ~line:body_start source
+    ~count:3 ~line:body_start ~col:12 source
 
 (* MOVE source and destination. *)
 let test_move_source _ =
@@ -404,7 +408,7 @@ let test_move_source _ =
       ~body:[ "MOVE X TO N." ]
   in
   check_cbl62 ~label:"cbl62-movesrc" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:12 source
 
 let test_move_dest _ =
   let source, body_start =
@@ -412,7 +416,7 @@ let test_move_dest _ =
       ~body:[ "MOVE 9 TO X." ]
   in
   check_cbl62 ~label:"cbl62-movedest" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:17 source
 
 (* Group MOVE over an OCCURS group names the group itself. *)
 let test_group_move_occurs _ =
@@ -427,7 +431,7 @@ let test_group_move_occurs _ =
       ~body:[ "MOVE G TO H." ]
   in
   check_cbl62 ~label:"cbl62-groupmove" ~field:"G" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:12 source
 
 (* Arithmetic destinations. *)
 let test_add_dest _ =
@@ -436,7 +440,7 @@ let test_add_dest _ =
       ~body:[ "ADD 1 TO X." ]
   in
   check_cbl62 ~label:"cbl62-add" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:16 source
 
 let test_compute_dest _ =
   let source, body_start =
@@ -444,7 +448,7 @@ let test_compute_dest _ =
       ~body:[ "COMPUTE X = 1." ]
   in
   check_cbl62 ~label:"cbl62-compute" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:15 source
 
 (* CALL ... RETURNING into a table field. *)
 let test_call_returning _ =
@@ -458,7 +462,7 @@ let test_call_returning _ =
       ~body:[ "CALL \"sha256\" USING WS-B RETURNING X." ]
   in
   check_cbl62 ~label:"cbl62-callret" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:42 source
 
 (* STRING / UNSTRING targets hold one value. *)
 let test_string_target _ =
@@ -468,7 +472,7 @@ let test_string_target _ =
       ~body:[ "STRING \"AB\" DELIMITED BY SIZE INTO X END-STRING." ]
   in
   check_cbl62 ~label:"cbl62-string" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:42 source
 
 let test_unstring_target _ =
   let ws =
@@ -481,7 +485,7 @@ let test_unstring_target _ =
       ~body:[ "UNSTRING WS-S DELIMITED BY \",\" INTO X END-UNSTRING." ]
   in
   check_cbl62 ~label:"cbl62-unstring" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:43 source
 
 (* INSPECT needle and tallying counter are element positions; the
    target itself takes the whole table and stays legal (covered by the
@@ -498,7 +502,7 @@ let test_inspect_needle _ =
       ~body:[ "INSPECT WS-S TALLYING WS-C FOR ALL X." ]
   in
   check_cbl62 ~label:"cbl62-inspect" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:7 source
 
 let test_inspect_tallying _ =
   let ws =
@@ -512,7 +516,7 @@ let test_inspect_tallying _ =
       ~body:[ "INSPECT WS-S TALLYING X FOR ALL WS-N." ]
   in
   check_cbl62 ~label:"cbl62-tally" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:29 source
 
 (* EVALUATE subject is UnConstrData'd: one value. *)
 let test_evaluate_subject _ =
@@ -521,9 +525,10 @@ let test_evaluate_subject _ =
       ~body:[ "EVALUATE X WHEN 7 ACCEPT WHEN OTHER REJECT END-EVALUATE." ]
   in
   check_cbl62 ~label:"cbl62-evalsubj" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:7 source
 
-(* PERFORM UNTIL conditions are located at the PERFORM statement. *)
+(* PERFORM UNTIL conditions point at the offending reference (the
+   condition operand's own span), not the PERFORM statement. *)
 let test_until_condition _ =
   let ws =
     [ "01 G OCCURS 3 TIMES.";
@@ -535,7 +540,288 @@ let test_until_condition _ =
       ~body:[ "PERFORM UNTIL X IS EQUAL TO 7 ADD 1 TO I END-PERFORM." ]
   in
   check_cbl62 ~label:"cbl62-until" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start source
+    ~line:body_start ~col:21 source
+
+(* ---------- round-2 review findings ---------- *)
+
+(* Finding 1: a loop accumulator threaded for a table field still
+   denotes that field's storage — the PERFORM-body write refuses at
+   the destination operand. Base compiles and faults at runtime (Type
+   mismatch: Expected integer constant); HEAD refuses. *)
+let test_perform_body_accumulator _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 I PIC 9 VALUE 0." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-PERFBODY" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1 ADD 1 TO X \
+           END-PERFORM." ]
+  in
+  check_cbl62 ~label:"cbl62-perfbody" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:58 source
+
+(* Finding 2a: a qualified reference classifies the RESOLVED
+   declaration — X OF G (table) refuses. Base compiles and faults;
+   HEAD refuses. *)
+let test_qualified_table_resolved _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 H.";
+      "05 X PIC 9 VALUE 8." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-QTABLE" ~ws ~linkage:linkage_unused
+      ~body:[ "IF X OF G IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-qtable" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:10 source
+
+(* Finding 2b: X OF H (scalar) compiles and accepts as at base (the old
+   code wrongly refused it naming G). *)
+let test_qualified_scalar_compiles _ =
+  require_pluc ();
+  let ws =
+    [ "01 H.";
+      "05 X PIC 9 VALUE 8.";
+      "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7." ]
+  in
+  let source, _ =
+    build ~id:"CBL62-QSCALAR" ~ws ~linkage:linkage_unused
+      ~body:[ "IF X OF H IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-qscalar" ~source Opt.O1 in
+  check_accept ~label:"cbl62-qscalar" ~uplc ~arg:unused_datum_arg
+
+let linkage_input_lk_table =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 LK-I PIC 9 OCCURS 3 TIMES." ]
+
+(* Finding 2c: an unsubscripted LINKAGE table read through a qualified
+   reference is CBL-62 (the old code compiled it and faulted on the
+   list datum). *)
+let test_lk_qualified_read _ =
+  let source, body_start =
+    build ~id:"CBL62-LKQREAD" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "MOVE LK-I OF INPUT-DATA TO N." ]
+  in
+  check_cbl62 ~label:"cbl62-lkqread" ~field:"LK-I" ~occurs:"LK-I"
+    ~count:3 ~line:body_start ~col:12 source
+
+(* Finding 2c, multi-level qualification. *)
+let test_lk_multi_qualified_read _ =
+  let source, body_start =
+    build ~id:"CBL62-LKQMREAD" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "MOVE LK-I OF INPUT-DATA OF SCRIPT-CONTEXT TO N." ]
+  in
+  check_cbl62 ~label:"cbl62-lkqmread" ~field:"LK-I" ~occurs:"LK-I"
+    ~count:3 ~line:body_start ~col:12 source
+
+(* The whole-list LINKAGE datum shared by the finding-3 positives. *)
+let whole_list_datum_arg =
+  spending_arg "Constr 0 [List [I 7, I 7, I 7]]"
+
+(* Finding 3: FUNCTION NULL-LIST takes the whole list — compiles and
+   accepts as at base (the old code refused). *)
+let test_whole_null_list _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-NULLLIST" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "IF FUNCTION NULL-LIST(LK-I) REJECT ELSE ACCEPT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-nulllist" ~source Opt.O1 in
+  check_accept ~label:"cbl62-nulllist" ~uplc ~arg:whole_list_datum_arg
+
+(* Finding 3: DISPLAY FUNCTION HEAD-LIST / TAIL-LIST trace the whole
+   list — compile and accept as at base. *)
+let test_whole_head_display _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-HEADISP" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "DISPLAY FUNCTION HEAD-LIST(LK-I)."; "ACCEPT." ]
+  in
+  let uplc = compile_source ~label:"cbl62-headisp" ~source Opt.O1 in
+  check_accept ~label:"cbl62-headisp" ~uplc ~arg:whole_list_datum_arg
+
+let test_whole_tail_display _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-TAILDISP" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "DISPLAY FUNCTION TAIL-LIST(LK-I)."; "ACCEPT." ]
+  in
+  let uplc = compile_source ~label:"cbl62-taildisp" ~source Opt.O1 in
+  check_accept ~label:"cbl62-taildisp" ~uplc ~arg:whole_list_datum_arg
+
+(* Finding 3 breadth: the other KData positions (CONSTR-DATA fields,
+   SERIALISE-DATA, LIST-DATA items) are whole-table positions too —
+   compile and accept as at base. *)
+let test_whole_constr_fields _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-CONSTRF" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 D USAGE DATA." ]
+      ~body:
+        [ "MOVE FUNCTION CONSTR-DATA(0, LK-I) TO D."; "DISPLAY D.";
+          "ACCEPT." ]
+  in
+  let uplc = compile_source ~label:"cbl62-constrf" ~source Opt.O1 in
+  check_accept ~label:"cbl62-constrf" ~uplc ~arg:whole_list_datum_arg
+
+let test_whole_serialise _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-SERIAL" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 B PIC X." ]
+      ~body:
+        [ "MOVE FUNCTION SERIALISE-DATA(LK-I) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_source ~label:"cbl62-serial" ~source Opt.O1 in
+  check_accept ~label:"cbl62-serial" ~uplc ~arg:whole_list_datum_arg
+
+let test_whole_list_data _ =
+  require_pluc ();
+  let source, _ =
+    build ~id:"CBL62-LISTDATA" ~linkage:linkage_input_lk_table
+      ~ws:[ "01 D USAGE DATA." ]
+      ~body:
+        [ "MOVE FUNCTION LIST-DATA(LK-I) TO D."; "DISPLAY D."; "ACCEPT." ]
+  in
+  let uplc = compile_source ~label:"cbl62-listdata" ~source Opt.O1 in
+  check_accept ~label:"cbl62-listdata" ~uplc ~arg:whole_list_datum_arg
+
+(* Finding 3, other side: element-typed FUNCTION parameters keep the
+   check (ADD-INTEGER takes integers, not lists). *)
+let test_function_scalar_param _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9(4) VALUE 7.";
+      "01 N PIC 9 VALUE 0." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-FNSCALAR" ~ws ~linkage:linkage_unused
+      ~body:[ "COMPUTE N = FUNCTION ADD-INTEGER(X, 1)."; "ACCEPT." ]
+  in
+  check_cbl62 ~label:"cbl62-fnscalar" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:7 source
+
+(* Finding 4: SET into an unsubscripted table field refuses at the
+   written operand. *)
+let test_set_index_table _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-SET" ~ws ~linkage:linkage_unused
+      ~body:[ "SET X TO 9." ]
+  in
+  check_cbl62 ~label:"cbl62-set" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:11 source
+
+(* Finding 4: SET of an 88 under a table field writes one element of
+   that field — located at the SET operand, naming the parent. *)
+let test_set_88_table _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "88 READY VALUE 7." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-SET88" ~ws ~linkage:linkage_unused
+      ~body:[ "SET READY TO TRUE." ]
+  in
+  check_cbl62 ~label:"cbl62-set88" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:11 source
+
+(* Finding 4: PERFORM VARYING with a table-field counter refuses at
+   the counter operand. *)
+let test_varying_counter_table _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9(4) VALUE 7.";
+      "01 I PIC 9 VALUE 0." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-VARYING" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING X FROM 1 BY 1 UNTIL I > 0 MOVE 1 TO I \
+           END-PERFORM." ]
+  in
+  check_cbl62 ~label:"cbl62-varying" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:23 source
+
+(* Finding 4: FROM / BY operands are element positions located at
+   their own spans. *)
+let test_varying_from_table _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9(4) VALUE 7.";
+      "01 I PIC 9 VALUE 0." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-VARYFROM" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM X BY 1 UNTIL I > 7 CONTINUE \
+           END-PERFORM." ]
+  in
+  check_cbl62 ~label:"cbl62-varyfrom" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:30 source
+
+let test_varying_by_table _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9(4) VALUE 7.";
+      "01 I PIC 9 VALUE 0." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-VARYBY" ~ws ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY X UNTIL I > 7 CONTINUE \
+           END-PERFORM." ]
+  in
+  check_cbl62 ~label:"cbl62-varyby" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:35 source
+
+(* Finding 4: DISPLAY of an unsubscripted subordinate reads one
+   element — refused at the statement span (DISPLAY carries a bare
+   operand). DISPLAY of a table itself stays legal (pinned above). *)
+let test_display_element_table _ =
+  let source, body_start =
+    build ~id:"CBL62-DISPELEM" ~ws:ws_group_x ~linkage:linkage_unused
+      ~body:[ "DISPLAY X." ]
+  in
+  check_cbl62 ~label:"cbl62-dispelem" ~field:"X" ~occurs:"G" ~count:3
+    ~line:body_start ~col:7 source
+
+(* Finding 5: the multiline IF — X at line 2 col 11, not the IF
+   statement start. *)
+let test_multiline_reference _ =
+  let ws =
+    [ "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9(4) VALUE 7.";
+      "01 N PIC 9(4) VALUE 0." ]
+  in
+  let source, body_start =
+    build ~id:"CBL62-MULTI" ~ws ~linkage:linkage_unused
+      ~body:[ "IF N = 0 AND"; "    X = 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  check_cbl62 ~label:"cbl62-multi" ~field:"X" ~occurs:"G" ~count:3
+    ~line:(body_start + 1) ~col:11 source
 
 (* ---------- whole-table and subscripted positions still work ---------- *)
 
@@ -696,8 +982,8 @@ let test_cli_routes _ =
       let base = Filename.basename path in
       let expected =
         Printf.sprintf
-          "%s:%d:7: error: [CBL-62] X is a table field (G OCCURS 3); \
-           write X(n)"
+          "%s:%d:10: error: [CBL-62] X is a table field (G OCCURS 3); \
+           use X(n)"
           base line
       in
       let check ~route status out =
@@ -792,7 +1078,28 @@ let suite =
          "INSPECT needle is CBL-62" >:: test_inspect_needle;
          "INSPECT tallying is CBL-62" >:: test_inspect_tallying;
          "EVALUATE subject is CBL-62" >:: test_evaluate_subject;
-         "UNTIL condition is CBL-62 at PERFORM" >:: test_until_condition;
+         "UNTIL condition is CBL-62 at reference" >:: test_until_condition;
+         "PERFORM-body accumulator is CBL-62" >:: test_perform_body_accumulator;
+         "X OF G classifies resolved table" >:: test_qualified_table_resolved;
+         "X OF H scalar still compiles" >:: test_qualified_scalar_compiles;
+         "LINKAGE qualified read is CBL-62" >:: test_lk_qualified_read;
+         "LINKAGE multi-qualified read is CBL-62"
+         >:: test_lk_multi_qualified_read;
+         "FUNCTION NULL-LIST takes whole list" >:: test_whole_null_list;
+         "DISPLAY HEAD-LIST takes whole list" >:: test_whole_head_display;
+         "DISPLAY TAIL-LIST takes whole list" >:: test_whole_tail_display;
+         "CONSTR-DATA fields take whole list" >:: test_whole_constr_fields;
+         "SERIALISE-DATA takes whole list" >:: test_whole_serialise;
+         "LIST-DATA items take whole list" >:: test_whole_list_data;
+         "element-typed FUNCTION params keep check"
+         >:: test_function_scalar_param;
+         "SET index is CBL-62" >:: test_set_index_table;
+         "SET 88 under table is CBL-62" >:: test_set_88_table;
+         "VARYING counter is CBL-62" >:: test_varying_counter_table;
+         "VARYING FROM is CBL-62 at reference" >:: test_varying_from_table;
+         "VARYING BY is CBL-62 at reference" >:: test_varying_by_table;
+         "DISPLAY of subordinate is CBL-62" >:: test_display_element_table;
+         "multiline IF points at reference" >:: test_multiline_reference;
          "SEARCH table name still works" >:: test_search_table;
          "LENGTH OF still works" >:: test_length_of;
          "CONTAINS still works" >:: test_contains;
