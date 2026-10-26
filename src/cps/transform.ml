@@ -2681,18 +2681,25 @@ and unstring_source_size ctx = function
   | OpLiteral s -> Some (String.length s)
   | _ -> None
 
-(** [bind_find_delim ~src_var ~delim_var ~src_len_var ~delim_len_var
-    find_var body]: bind [find_var] to the first-delimiter scanner —
-    [find pos] is the first position [p >= pos] where the
-    [delim_len]-byte [delim_var] matches [src_var], or -1. Callers
-    only apply it to in-bounds scans; the loop itself checks the end
-    position before every slice, so no evaluated slice leaves the
-    source. *)
-and bind_find_delim ~src_var ~delim_var ~src_len_var ~delim_len_var
-    find_var body =
+(** [bind_find_delim ~src_var ~delim_var ~take_all find_var body]:
+    bind [find_var] to the first-delimiter scanner — [find pos slen
+    dlen] is the first position [p >= pos] where the [dlen]-byte
+    [delim_var] matches [src_var], or -1 ([slen] when [take_all]: a
+    STRING source then transfers its whole tail without a second use
+    of the length let). Lengths are loop PARAMETERS, not free
+    variables of the fix body: O2/O3 [beta_reduce] inlines single-use
+    (and small total multi-use) lets into the loop body, which would
+    re-evaluate the lengths on every scan step; as parameters they
+    are evaluated once per call (strict UPLC evaluates call arguments
+    once). Callers only apply it to in-bounds scans; the loop itself
+    checks the end position before every slice, so no evaluated slice
+    leaves the source. *)
+and bind_find_delim ~src_var ~delim_var ~take_all find_var body =
   (* DEF-B-09: the fix-combinator self binder is freshened. *)
   let self_name = fresh_var "find_self" in
   let pos_param = fresh_var "find_pos" in
+  let slen_param = fresh_var "find_srclen" in
+  let dlen_param = fresh_var "find_dellen" in
   let end_pos = fresh_var "find_end" in
   let k_add = fresh_cont "find_add" in
   let past_end = fresh_var "find_past" in
@@ -2707,25 +2714,28 @@ and bind_find_delim ~src_var ~delim_var ~src_len_var ~delim_len_var
     TLetCont (k_add, [end_pos],
       TLetCont (k_gt, [past_end],
         TIf (TVar past_end,
-          mk_value (VInt (-1)),
+          (if take_all then TVar slen_param else mk_value (VInt (-1))),
           TLetCont (k_slice, [substr],
             TLetCont (k_eq, [matches],
               TIf (TVar matches,
                 TVar pos_param,
                 TLetCont (k_inc, [next_pos],
-                  TApp (TVar self_name, [TVar next_pos]),
+                  TApp (TVar self_name,
+                    [TVar next_pos; TVar slen_param; TVar dlen_param]),
                   TPrimApp (PAdd, [TVar pos_param; mk_value (VInt 1)], k_inc))),
               TPrimApp (PEqualsByteString, [TVar substr; TVar delim_var], k_eq)),
             TPrimApp (PSliceByteString,
-              [TVar pos_param; TVar delim_len_var; TVar src_var], k_slice))),
-        TPrimApp (PLt, [TVar src_len_var; TVar end_pos], k_gt)),
-      TPrimApp (PAdd, [TVar pos_param; TVar delim_len_var], k_add))
+              [TVar pos_param; TVar dlen_param; TVar src_var], k_slice))),
+        TPrimApp (PLt, [TVar slen_param; TVar end_pos], k_gt)),
+      TPrimApp (PAdd, [TVar pos_param; TVar dlen_param], k_add))
   in
   let find_defn =
     TApp (mk_value (VBuiltin "fix"), [
       TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
         TApp (mk_value (VBuiltin "lambda"), [mk_var pos_param;
-          find_body])])])
+          TApp (mk_value (VBuiltin "lambda"), [mk_var slen_param;
+            TApp (mk_value (VBuiltin "lambda"), [mk_var dlen_param;
+              find_body])])])])])
   in
   TLet (find_var, find_defn, body)
 
@@ -2812,27 +2822,21 @@ and transform_string_stmt ctx s =
                   bind_primop PLengthOfByteString [ mk_var delim_var ]
                     delim_len
                     (bind_find_delim ~src_var ~delim_var
-                       ~src_len_var:src_len ~delim_len_var:delim_len
-                       find_var
-                       (let m = fresh_var "str_m" in
-                        TLet (m, TApp (TVar find_var, [ mk_value (VInt 0) ]),
-                          (let m_neg = fresh_var "str_mneg" in
-                           let k_neg = fresh_cont "str_mneg" in
-                           let take_len = fresh_var "str_takelen" in
-                           let take_bytes = fresh_var "str_takebytes" in
-                           let k_takebytes = fresh_cont "str_takebytes" in
-                           TLetCont (k_neg, [m_neg],
-                             TLet (take_len,
-                               TIf (TVar m_neg, TVar src_len, TVar m),
-                               TLetCont (k_takebytes, [take_bytes],
-                                 build_transfers rest
-                                   (take_len :: acc_lens)
-                                   (TVar take_bytes :: acc_bytes),
-                                 TPrimApp (PSliceByteString,
-                                   [ mk_value (VInt 0); TVar take_len;
-                                     mk_var src_var ], k_takebytes))),
-                             TPrimApp
-                               (PLt, [ mk_var m; mk_value (VInt 0) ], k_neg)))))))
+                       ~take_all:true find_var
+                       (let take_len = fresh_var "str_takelen" in
+                        let take_bytes = fresh_var "str_takebytes" in
+                        let k_takebytes = fresh_cont "str_takebytes" in
+                        TLet (take_len,
+                          TApp (TVar find_var,
+                            [ mk_value (VInt 0); TVar src_len;
+                              TVar delim_len ]),
+                          TLetCont (k_takebytes, [take_bytes],
+                            build_transfers rest
+                              (take_len :: acc_lens)
+                              (TVar take_bytes :: acc_bytes),
+                            TPrimApp (PSliceByteString,
+                              [ mk_value (VInt 0); TVar take_len;
+                                mk_var src_var ], k_takebytes))))))
      and assemble_string lens byte_terms =
        (* total transferred bytes *)
        let total = fresh_var "str_total" in
@@ -3114,8 +3118,7 @@ and transform_unstring_stmt ctx u =
                      bind_primop PLengthOfByteString [ mk_var delim_var ]
                        delim_len
                        (bind_find_delim ~src_var ~delim_var
-                          ~src_len_var:src_len ~delim_len_var:delim_len
-                          find_var
+                          ~take_all:false find_var
                           (bind_delims rest
                              ((delim_var, delim_len, find_var) :: acc)
                              body))))
@@ -3182,7 +3185,9 @@ and transform_unstring_stmt ctx u =
                            let m = fresh_var "unstr_m" in
                            TLet (m,
                              TIf (TVar sl,
-                               TApp (TVar find_var, [TVar scan_v]),
+                               TApp (TVar find_var,
+                                 [ TVar scan_v; TVar src_len;
+                                   TVar delim_len ]),
                                mk_value (VInt (-1))),
                              bind_ms fs ((m, delim_len) :: acc))
                      and pick_best = function

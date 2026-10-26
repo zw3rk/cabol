@@ -2092,3 +2092,34 @@ corpus effect from this entry. Fix direction: run one
 beta+deadbind fixpoint after `pv11list` (before CSE) and re-pin
 every O3 golden whose fee falls; confirm the full corpus judge
 still shows no rise and no verdict flip.
+
+### DEBT-UPLC-BETA-LOOP-INVARIANT-DUPLICATION: beta_reduce re-evaluates loop-invariant lets per iteration (open)
+
+O2/O3 `beta_reduce` (`src/uplc/optimize.ml`) inlines single-use
+bindings unconditionally, and small total multi-use bindings when
+`is_inline_profitable`, with no notion of execution multiplicity: a
+let whose single static use sits inside a `fix` loop body is spliced
+into the loop and re-evaluated on every iteration. Observed in lane
+family/string-unstring-cobol-20261026 round 2 on the 64-byte
+`cost_string_64` STRING probe (delimiter `"|"` absent, 64 scans):
+per-pass bisection with `CABOL_DEBUG_UPLC_DISABLE` (each of
+zshare, forcedelay, eta, float, cse, fbprelude, factor, choosedata,
+lazycase, pv11case, pv11drop, pv11pair, pv11list, and all of them at
+once) and `CABOL_DEBUG_CPS_DISABLE=shrink,notelim` all keep
+`length_calls=196` at O3 versus 3 at O1 (reference-observer dynamic
+counts; static `lengthOfByteString` sites stay 3); O2 (which adds
+`beta_reduce` over O1's identity+deadbind) already shows 196. The
+general rule is therefore the mover, not any single gated pass.
+Fixed-pluc O3 for that probe at the round-1 HEAD: CPU 81,015,248 /
+mem 350,538 (base O3: 6,209,167 / 32,988). Not changed in this lane
+(the optimizer is shared by all languages): the STRING/UNSTRING
+finder lowering instead passes the source/delimiter lengths as loop
+parameters, so each evaluates once per call — O3 `length_calls` 3
+(total O3 CPU 73,504,658 / mem 328,607), O1 unchanged at 3. Fix
+direction for the cost loop: teach `beta_reduce` (or a preceding
+loop-invariance analysis) not to splice total computations into
+`fix`-bound bodies that execute more than once — e.g. skip
+single-use inlining when the use sits under a `fix` lambda, or
+weight uses by loop depth; then re-pin every O2/O3 golden whose fee
+falls and confirm the corpus judge shows no rise and no verdict
+flip. Hypothesis only: no optimizer change made or verified here.
