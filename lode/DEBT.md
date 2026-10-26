@@ -2015,3 +2015,48 @@ corpus effect from this entry. Fix direction: run one
 beta+deadbind fixpoint after `pv11list` (before CSE) and re-pin
 every O3 golden whose fee falls; confirm the full corpus judge
 still shows no rise and no verdict flip.
+
+### DEBT-UPLC-FRESH-AFTER-RESET: UPLC fresh names cannot collide on the compile path (no fix)
+
+Round-3 review of the shrink-diff lane asked whether the UPLC-side
+fresh names (`src/uplc/optimize.ml`, via `Uplc_ast.fresh_name`) can
+collide with names already in the term after a reset, the way the CPS
+array lowering did (R3-array). Answer: not on any pipeline path.
+`reset_per_call_state` (`src/backend/compile.ml`) resets
+`Uplc_ast.name_counter` BEFORE codegen, and codegen mints EVERY UPLC
+binder through `fresh_name` (`codegen_textual.ml`, including the
+per-application `alpha_freshen` copies). UPLC optimization runs after
+codegen on that same term, so every later `fresh_name` draw has a
+unique strictly greater than every existing binder: collision is
+impossible by counter monotonicity (the CPS case differs because
+`compile_from_cps` accepts externally built terms whose string names
+were never drawn from the counter). Tried probe (lane scratch
+`muse/shrinkdiff-r5/uplc_probe.ml`, read-only reviewer-style): after
+`reset_names`, full O3 `Optimize.optimize_at_level` on hand-built
+small-unique terms, evaluated with the reference evaluator before and
+after — `shadow` (inner binder shadows outer, body reads outer)
+`Success(5)` -> `Success(5)`, `id` `Success(42)` -> `Success(42)`, no
+verdict flip. The worst off-path case (a draw reproducing an existing
+`Name (text, unique)`) is benign because `uplc_subst_name` compares
+exact names and respects shadowing, so the substitution is the
+identity there. No fix; no pipeline path feeds hand-built UPLC to the
+optimizer after a reset.
+
+### DEBT-CPS-PLISTNTH-ARG-ORDER: vestigial PListNth has two arg orders, no production emitter (open)
+
+`optimize_array_accesses` (`src/cps/optimize.ml`) matches
+`PListNth [arr; index]`, but codegen (`src/uplc/codegen_textual.ml`)
+reads `[index; list]`. Nothing in production emits `PListNth` any
+more (DEF-B-05 lowers array reads to head/tail chains at transform
+time), so the mismatch only affects hand-built CPS fed to
+`compile_from_cps`: at O1 the primop reaches codegen un-rewritten and
+evaluates with swapped operands (e.g. a direct valid read rejects
+with `Failure("nullList: non-list arg")`), while O2/O3 consume it in
+the optimizer first. Seen in the lane's term-variable probe
+(`muse/shrinkdiff-r5/termvar_probe.ml`: O1 rejects, O3 accepts, at
+base and HEAD alike — the O1 leg is this wart, not a capture).
+Recorded, not fixed here: changing either convention alters behavior
+beyond the lane order, and the array pass consumes the primop before
+codegen at O2/O3. Fix direction: document one order on the `PListNth`
+constructor in `cps_ast.ml` and align the stale side; re-pin any
+hand-built-term goldens that change.
