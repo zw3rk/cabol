@@ -571,7 +571,7 @@
    cabol.backend cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL57_r2_probes)
  (deps fixtures/cbl57_span/location.cabal fixtures/cbl57_span/missing_match.cabal
-  fixtures/cbl57_span/missing_alias.cabal fixtures/cbl57_span/false_shadow.cabol
+  fixtures/cbl57_span/missing_alias.cabal fixtures/cbl57_span/false_shadow.cabal
   fixtures/cbl57_span/false_corresponding.cabal
   fixtures/cbl57_span/corresponding_no_match.cabal
   fixtures/cbl57_span/inspect_ws_shadow.cabal
