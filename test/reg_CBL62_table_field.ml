@@ -318,6 +318,85 @@ let test_linkage_unindexed _ =
   check_cbl62 ~label:"cbl62-linkage" ~field:"LK-I" ~occurs:"LK-I"
     ~count:3 ~line:body_start source
 
+(* Rule order (controller decision, round-3 order): CBL-61 is checked
+   first (program level). A name in both WORKING-STORAGE and LINKAGE
+   that is also written refuses CBL-61, not CBL-57: exactly one
+   diagnostic. *)
+let test_ruleorder_cbl61_first _ =
+  let linkage =
+    [ "LINKAGE SECTION.";
+      "01 SCRIPT-CONTEXT.";
+      "05 FILLER PIC X(1).";
+      "05 FILLER PIC X(1).";
+      "05 SCRIPT-INFO.";
+      "10 INPUT-DATA.";
+      "15 WS-LIMIT PIC 9(5).";
+      "05 DUP PIC 9(4)." ]
+  in
+  let source, _body_start =
+    build ~id:"CBL62-RULEORDER61" ~ws:[ "01 DUP PIC 9(4)." ] ~linkage
+      ~body:[ "MOVE 7 TO DUP." ]
+  in
+  (* WS declaration line 9 (`01 DUP`, name at 0-based column 3);
+     LINKAGE declaration line 17 (`05 DUP`, name at column 3). *)
+  let expected_msg =
+    "DUP is declared in both WORKING-STORAGE (9:3) and LINKAGE (17:3); \
+     rename one (an unqualified DUP is ambiguous)."
+  in
+  match refuse_source ~label:"cbl62-ruleorder61" ~source with
+  | Transform_error.DuplicateWsLinkage [ (loc, msg) ] ->
+      assert_equal ~msg:"cbl62-ruleorder61 message" expected_msg msg;
+      assert_equal ~msg:"cbl62-ruleorder61 file"
+        "cbl62-ruleorder61.cabol" loc.filename;
+      assert_equal ~msg:"cbl62-ruleorder61 line" 17 loc.line_start;
+      assert_equal ~msg:"cbl62-ruleorder61 col" 3 loc.col_start
+  | err ->
+      assert_failure
+        (Printf.sprintf
+           "cbl62-ruleorder61: expected exactly one CBL-61 refusal, got: %s"
+           (Transform_error.to_string err))
+
+(* Rule order: one operand that is BOTH a LINKAGE item write and an
+   unsubscripted table field reports CBL-57 only — the write is illegal
+   whether or not it is subscripted, and CBL-57 tells the real fix. *)
+let test_ruleorder_linkage_write_is_cbl57 _ =
+  let source, body_start =
+    build ~id:"CBL62-RULEORDER57" ~linkage:linkage_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "MOVE 7 TO LK-I." ]
+  in
+  (* The written operand `LK-I` sits at 0-based column 17 of the body
+     line (`       MOVE 7 TO LK-I.`). *)
+  let expected_msg =
+    "LK-I is a LINKAGE item (read-only transaction input); MOVE it \
+     into a WORKING-STORAGE item and write that."
+  in
+  match refuse_source ~label:"cbl62-ruleorder57" ~source with
+  | Transform_error.LinkageWrite (loc, msg) ->
+      assert_equal ~msg:"cbl62-ruleorder57 message" expected_msg msg;
+      assert_equal ~msg:"cbl62-ruleorder57 file"
+        "cbl62-ruleorder57.cabol" loc.filename;
+      assert_equal ~msg:"cbl62-ruleorder57 line" body_start loc.line_start;
+      assert_equal ~msg:"cbl62-ruleorder57 col" 17 loc.col_start
+  | err ->
+      assert_failure
+        (Printf.sprintf
+           "cbl62-ruleorder57: expected CBL-57 only, got: %s"
+           (Transform_error.to_string err))
+
+(* Rule order: an unsubscripted LINKAGE table READ is CBL-62 (CBL-57
+   covers writes only). The MOVE source resolves through
+   [transform_operand], so the statement-span diagnostic fires — and no
+   CBL-57. *)
+let test_ruleorder_linkage_read_is_cbl62 _ =
+  let source, body_start =
+    build ~id:"CBL62-RULEORDER62" ~linkage:linkage_lk_table
+      ~ws:[ "01 N PIC 9." ]
+      ~body:[ "MOVE LK-I TO N." ]
+  in
+  check_cbl62 ~label:"cbl62-ruleorder62" ~field:"LK-I" ~occurs:"LK-I"
+    ~count:3 ~line:body_start source
+
 (* MOVE source and destination. *)
 let test_move_source _ =
   let source, body_start =
@@ -697,6 +776,11 @@ let suite =
          "PIC X subordinate is CBL-62" >:: test_picx_subordinate;
          "nested tables name nearest OCCURS" >:: test_nested_nearest;
          "LINKAGE table field is CBL-62" >:: test_linkage_unindexed;
+         "rule order: CBL-61 first" >:: test_ruleorder_cbl61_first;
+         "rule order: LINKAGE write is CBL-57 only"
+         >:: test_ruleorder_linkage_write_is_cbl57;
+         "rule order: LINKAGE read is CBL-62"
+         >:: test_ruleorder_linkage_read_is_cbl62;
          "MOVE source is CBL-62" >:: test_move_source;
          "MOVE destination is CBL-62" >:: test_move_dest;
          "group MOVE over OCCURS is CBL-62" >:: test_group_move_occurs;
