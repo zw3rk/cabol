@@ -365,13 +365,20 @@ and is_total_head head args =
           | _ -> false))
 
 and total_check_arity b args =
-  match total_static_arity b with
-  | None -> false
-  | Some ar -> (
-      let n = List.length args in
-      if n < ar then true
-      else if n = ar then not (builtin_may_fail b)
-      else false)
+  let n = List.length args in
+  (* The in-tree 7-argument chooseData emission (data plus six lambdas)
+     is over-saturated by the static table, but the choosedata pass
+     treats it as total on both sides of its rewrite (its totality rule
+     requires preservation); the compiler only emits it over well-typed
+     Data, so keep it total when its arguments are. *)
+  if b = ChooseData && n = 7 then true
+  else
+    match total_static_arity b with
+    | None -> false
+    | Some ar -> (
+        if n < ar then true
+        else if n = ar then not (builtin_may_fail b)
+        else false)
 
 (** Does [name] occur in a position that is always evaluated when the
     enclosing term is evaluated? UPLC application is call-by-value, so

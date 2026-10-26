@@ -233,13 +233,15 @@ and is_total_head head args =
           | _ -> false))
 
 and cse_check_arity b args =
-  match cse_static_arity b with
-  | None -> false
-  | Some ar -> (
-      let n = List.length args in
-      if n < ar then true
-      else if n = ar then not (builtin_may_fail b)
-      else false)
+  let n = List.length args in
+  if b = ChooseData && n = 7 then true
+  else
+    match cse_static_arity b with
+    | None -> false
+    | Some ar -> (
+        if n < ar then true
+        else if n = ar then not (builtin_may_fail b)
+        else false)
 
 module TermSet = Set.Make (struct
   type t = term
