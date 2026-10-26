@@ -1,0 +1,238 @@
+(** Shared sound-totality analysis for the UPLC optimizer (r4).
+
+    Single definition used by both [Optimize] and [Cse] (DEF-A-04
+    precedent: [Builtin_domain] for [builtin_may_fail]), so the two
+    copies cannot drift. A false "non-total" only declines a rewrite —
+    safe; a false "total" lets beta2/dead-binding/CSE move or drop a
+    failing term — unsound. Every rule below errs toward non-total.
+
+    An application is total only when its head is known to evaluate to
+    a function whose body is total for that argument, and a force only
+    of a delay of a total term or of a legal builtin type
+    instantiation. Unknown variables in head position (lambda
+    parameters, case-branch binders, free names) are NOT total heads; a
+    variable in argument or value position stays total (evaluating a
+    variable never fails). Trace stays total (it never fails; the base
+    pipeline already moves total traces under Delay and drops unused
+    ones, so beta2 stays consistent with base). *)
+
+open Uplc_ast
+
+(** Early mirrors of the PV11 tables (kept in sync by construction):
+    [total_builtin_type_vars] mirrors [Optimize.builtin_type_vars],
+    [total_static_arity] mirrors [Optimize.static_arity]. *)
+let total_builtin_type_vars = function
+  | FstPair | SndPair | ChooseList -> 2
+  | IfThenElse | ChooseUnit | Trace | MkCons | HeadList | TailList
+  | NullList | DropList | ChooseData ->
+      1
+  | _ -> 0
+
+let total_static_arity = function
+  | LengthOfByteString | ComplementByteString | Sha2_256 | Sha3_256
+  | Blake2b_256 | Blake2b_224 | Keccak_256 | EncodeUtf8 | DecodeUtf8
+  | FstPair | SndPair | HeadList | TailList | NullList | MapData
+  | ListData | IData | BData | UnConstrData | UnMapData | UnListData
+  | UnIData | UnBData | MkNilData | MkNilPairData | SerialiseData
+  | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
+  | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress ->
+      Some 1
+  | AddInteger | SubtractInteger | MultiplyInteger | DivideInteger
+  | QuotientInteger | RemainderInteger | ModInteger | EqualsInteger
+  | LessThanInteger | LessThanEqualsInteger | TestBitByteString
+  | AppendByteString | ConsByteString | IndexByteString | EqualsByteString
+  | LessThanByteString | LessThanEqualsByteString | ByteStringToInteger
+  | ShiftByteString | RotateByteString | ReplicateByte | AppendString
+  | EqualsString | ChooseUnit | Trace | MkCons | DropList | ConstrData
+  | EqualsData | MkPairData | Bls12_381_G1_add | Bls12_381_G1_scalarMul
+  | Bls12_381_G1_equal | Bls12_381_G1_hashToGroup | Bls12_381_G2_add
+  | Bls12_381_G2_scalarMul | Bls12_381_G2_equal | Bls12_381_G2_hashToGroup
+  | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify ->
+      Some 2
+  | ChooseData -> Some 6
+  | SliceByteString | VerifyEd25519Signature
+  | VerifyEcdsaSecp256k1Signature | VerifySchnorrSecp256k1Signature
+  | AndByteString | OrByteString | XorByteString | WriteBitByteString
+  | IntegerToByteString ->
+      Some 3
+  | _ -> None
+
+let strip_loc term =
+  let rec go outer = function
+    | TLocated (loc, inner) ->
+        let outer = match outer with None -> Some loc | Some _ -> outer in
+        go outer inner
+    | t -> (outer, t)
+  in
+  go None term
+
+let apply_spine term =
+  let rec go args = function
+    | TLocated (_, t) -> go args t
+    | Apply (f, x) -> go (x :: args) f
+    | head -> (head, args)
+  in
+  go [] term
+
+let forced_builtin_head term =
+  let rec go n t =
+    match strip_loc t with
+    | (_, Force inner) -> go (n + 1) inner
+    | (_, Builtin b) -> Some (b, n)
+    | _ -> None
+  in
+  go 0 term
+
+(** Runtime kinds of a Case scrutinee that the syntactic analysis can
+    see. Only constants: every other shape — variables (redex-bound or
+    free), applications (including constructor applications such as
+    mkCons / mkPairData / constrData), ifThenElse results, forces,
+    delays, nested cases, errors, bare builtins — is [KUnknown] and
+    makes the Case non-total. Without the runtime kind we cannot know
+    which branch is selected or how it is applied. *)
+type scrut_kind =
+  | KBool of bool
+  | KInt of Z.t
+  | KUnit
+  | KPair
+  | KListEmpty
+  | KListNonEmpty
+  | KReject
+  | KUnknown
+
+let scrut_kind = function
+  | Constant (Bool b) -> KBool b
+  | Constant (Integer z) -> KInt z
+  | Constant Unit -> KUnit
+  | Constant (Pair _) -> KPair
+  | Constant (List (_, [])) -> KListEmpty
+  | Constant (List (_, _ :: _)) -> KListNonEmpty
+  | Constant _ -> KReject
+  | _ -> KUnknown
+
+let rec is_total = function
+  | TLocated (_, term) -> is_total term
+  | Error -> false
+  | Builtin b -> not (Builtin_domain.may_fail b)
+  | Var _ | Constant _ -> true
+  | Lambda (_, body) -> is_total body
+  | Delay t -> is_total t
+  | Force t -> is_total_force t
+  | Apply _ as app ->
+      let head, args = apply_spine app in
+      List.for_all is_total args && is_total_head head args
+  | Case (scrutinee, branches) -> is_total_case scrutinee branches
+
+and is_total_force t =
+  match strip_loc t with
+  | (_, Delay u) -> is_total u
+  | _ -> (
+      match forced_builtin_head (Force t) with
+      | Some (b, m) -> m >= 1 && m <= total_builtin_type_vars b
+      | None -> false)
+
+and is_total_head head args =
+  match strip_loc head with
+  | (_, Builtin b) ->
+      if total_builtin_type_vars b <> 0 then false
+      else check_arity b args
+  | _ -> (
+      match forced_builtin_head head with
+      | Some (b, n) ->
+          if n <> total_builtin_type_vars b then false
+          else check_arity b args
+      | None -> (
+          match strip_loc head with
+          | (_, Lambda (_, body)) ->
+              if List.length args = 1 then is_total body else false
+          | (_, Var _) -> false
+          | _ -> false))
+
+and check_arity b args =
+  let n = List.length args in
+  (* The in-tree 7-argument chooseData emission is over-saturated by
+     one: the selected branch is applied to the 7th argument. Total
+     only when the scrutinee and the 7th argument are total and every
+     one of the five branches is a syntactic lambda whose body is
+     total (so applying it to the 7th argument cannot fail). The
+     compiler's real emission (data plus six constant-returning
+     lambdas) still qualifies; partially applied builtins (e.g.
+     [divideInteger 1]) or constants as branches do not. *)
+  if b = ChooseData && n = 7 then choose7_total args
+  else
+    match total_static_arity b with
+    | None -> false
+    | Some ar -> (
+        if n < ar then true
+        else if n = ar then not (Builtin_domain.may_fail b)
+        else false)
+
+and choose7_total = function
+  | [ scrut; b0; b1; b2; b3; b4; extra ] ->
+      is_total scrut && is_total extra
+      && List.for_all (fun b -> branch_total_at_arity b 1) [ b0; b1; b2; b3; b4 ]
+  | _ -> false
+
+(** A branch applied to [k] component values is total only when it is
+    a syntactic lambda chain of length [k] with a total body. A
+    variable branch (a redex parameter, a case-bound name, a free name)
+    is never total at [k > 0]: it may be bound to a partial function.
+    At [k = 0] the branch is evaluated directly, so plain totality
+    suffices. *)
+and branch_total_at_arity branch k =
+  if k = 0 then is_total branch
+  else
+    match snd (strip_loc branch) with
+    | Lambda (_, rest) -> branch_total_at_arity rest (k - 1)
+    | _ -> false
+
+(** CASE RULE (branch counts and per-branch fields mirror
+    [Eval_reference]: a case evaluates its scrutinee and applies the
+    selected branch to the kind's component values; anything else
+    fails):
+
+    kind              branches accepted   fields per branch
+    Bool False        1 or 2              0 (branch evaluated directly)
+    Bool True         exactly 2           0
+    Integer i         i in 0..n-1         0, every branch
+    Unit              exactly 1           0
+    Pair              exactly 1           2 (both components)
+    List, empty       exactly 2           branch 0: 2 (dead here, still
+                                          required), branch 1: 0
+    List, non-empty   1 or 2              branch 0: 2, branch 1
+                                          (if any): 0 (dead here)
+    other constant    none                always fails (String/Data/…)
+    non-constant      none                kind unknown: NOT total *)
+and is_total_case scrutinee branches =
+  if not (is_total scrutinee) then false
+  else
+    let n = List.length branches in
+    match scrut_kind (snd (strip_loc scrutinee)) with
+    | KBool false ->
+        (n = 1 || n = 2) && List.for_all (fun b -> branch_total_at_arity b 0) branches
+    | KBool true ->
+        n = 2 && List.for_all (fun b -> branch_total_at_arity b 0) branches
+    | KInt z ->
+        Z.sign z >= 0 && Z.fits_int z
+        && (let i = Z.to_int z in i < n)
+        && List.for_all (fun b -> branch_total_at_arity b 0) branches
+    | KUnit ->
+        n = 1 && List.for_all (fun b -> branch_total_at_arity b 0) branches
+    | KPair -> (
+        match branches with
+        | [ branch ] -> branch_total_at_arity branch 2
+        | _ -> false)
+    | KListEmpty -> (
+        match branches with
+        | [ cons_branch; empty_branch ] ->
+            branch_total_at_arity cons_branch 2
+            && branch_total_at_arity empty_branch 0
+        | _ -> false)
+    | KListNonEmpty -> (
+        match branches with
+        | [ cons_branch ] -> branch_total_at_arity cons_branch 2
+        | [ cons_branch; empty_branch ] ->
+            branch_total_at_arity cons_branch 2
+            && branch_total_at_arity empty_branch 0
+        | _ -> false)
+    | KReject | KUnknown -> false
