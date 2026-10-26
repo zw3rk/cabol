@@ -2342,3 +2342,36 @@ saturated `ifThenElse` whose two branches are Delays of total terms
 is total; a self-recursive call whose arguments are total and whose
 body is total under that assumption is total — and re-measure flat
 bytes plus test-16 CPU/mem against 468 and 9293143/44675.
+Lane 34 (2026-10-27, branch family/totality-precision-20261027,
+PARTIALLY recovered — recursion remainder stays open): default-off
+`CABOL_TOTALITY_TRACE` counting (asker x decline-reason class x
+old-would-perform, plus `CABOL_TOTALITY_TRACE_TERMS` sampling) showed
+the regression is exactly three classes: forced saturated
+`ifThenElse` (103 string_unstring + 21 corpus queries),
+`Case`-on-non-constant-scrutinee (22 + 0), and fixpoint-shaped
+`Var`-head self-application (4 + ~300 corpus-wide); `Case` branch
+arity and `chooseData-7` have zero instances. Two sound rules added
+to the one shared `src/uplc/totality.ml` (each with its
+`Eval_reference` soundness argument): (a) Force of a saturated, fully
+forced `ifThenElse` with a total condition and Delays of total terms;
+(b') `Case` on a total saturated Bool-returning-builtin scrutinee
+with exactly two total arity-0 branches (`bool_returning_builtin`
+moved to `Totality` as the single definition). Variable scrutinees
+and redex-bound `Var` heads were NOT built: the measurement shows
+zero variable scrutinees, and every `Var`-head instance is the
+closure-converted fixpoint self-application, which totalizing would
+assume terminating. Per-rule attribution (temp unsound-rule-disabled
+builds, restored exactly): (b') alone flat 688 -> 583 / cpu
+19820618 -> 17792590 / mem 88297 -> 79071; (a) on top flat 583 ->
+539 / cpu -> 16610027 / mem -> 74364. Totals: flat 539 (149/220 =
+~68% of the 468 -> 688 regression), cpu 16610027 (~30%),
+mem 74364 (~32%); verdict still ACCEPTs `(con unit ())`.
+`loop_test` is unchanged (21010): its declines are all recursion in
+delays/branches, correctly non-total. The remainder (flat 71 bytes,
+~7.3M cpu) is the recursive finder `unstr_find_68_13057` in delays
+and branches plus fixpoint `Var` heads — soundly unrecoverable
+without a termination bound; the "self-recursive call is total"
+sketch from the fix direction is retracted for this reason.
+Open: a termination-bound analysis for the finder shapes; variable
+scrutinees if a future measurement shows them. Trace tooling stays
+in-tree (default-off, byte-identical output).
