@@ -1387,10 +1387,12 @@ let transform_assert ctx atype =
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
-  (* CBL-62: the target string, the tallying counter and the FOR item
-     each hold one value; an unsubscripted table field in any of them
-     is a located compile error. *)
-  Transform_expr.refuse_table_field_element ctx target;
+  (* CBL-62: the tallying counter and the FOR item each hold one value;
+     an unsubscripted table field in either is a located compile error.
+     The target is NOT checked: [InspectAll]/[InspectIdentifier] count
+     over the target as a whole list by construction (WS-OCCURS arrays
+     are emitted as [List Data]), so a bare table target stays legal —
+     e.g. [INSPECT NUMS TALLYING ...] and [INSPECT SCR-INPUTS ...]. *)
   Transform_expr.refuse_table_field_element ctx tallying;
   (match for_what with
    | InspectIdentifier id | InspectAll id | InspectAnyAsset id ->

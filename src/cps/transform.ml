@@ -4709,15 +4709,24 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
            default, so mid-function exits keep sequencing. *)
         match cps_tail, s.node with
         | Some kapp, PerformStmt (PerformVarying { varying; from; by; until; body }) ->
-            Transform_perform.transform_perform_varying transform_stmts
-              ctx ~rest_stmts:[] ~cps_rest:kapp varying from by until body
+            (* CBL-62: the tail-loop fast path bypasses [transform_stmt],
+               so set the statement span here — PERFORM-level lowerings
+               (until/from/by, and element checks such as CBL-62) raise
+               located diagnostics at the PERFORM itself. *)
+            Utils.with_stmt_loc s.loc (fun () ->
+                Transform_perform.transform_perform_varying transform_stmts
+                  ctx ~rest_stmts:[] ~cps_rest:kapp varying from by until body)
         | Some kapp, PerformStmt (PerformUntil { until; body }) ->
-            Transform_perform.transform_perform_until transform_stmts
-              ctx ~rest_stmts:[] ~cps_rest:kapp until body
+            (* CBL-62: same statement-span cover as above. *)
+            Utils.with_stmt_loc s.loc (fun () ->
+                Transform_perform.transform_perform_until transform_stmts
+                  ctx ~rest_stmts:[] ~cps_rest:kapp until body)
         | Some kapp, PerformStmt (PerformVaryingMap { key_var; value_var; map_name; body }) ->
-            Transform_perform.transform_perform_varying_map transform_stmts
-              ctx ~rest_stmts:[] ~cps_rest:kapp ~key_var ~value_var
-              ~map_name body
+            (* CBL-62: same statement-span cover as above. *)
+            Utils.with_stmt_loc s.loc (fun () ->
+                Transform_perform.transform_perform_varying_map transform_stmts
+                  ctx ~rest_stmts:[] ~cps_rest:kapp ~key_var ~value_var
+                  ~map_name body)
         | _ -> transform_stmt ctx s)
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
@@ -4861,9 +4870,14 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   let tail_stmts ctx' ss =
                     transform_stmts_with_tail ?cps_tail ctx' ss
                   in
-                  Transform_perform.transform_perform_stmt_with_rest
-                    transform_stmts ~tail_stmts ?cps_rest:cps_tail
-                    ~site:s.loc ctx ~rest_stmts:rest p
+                  (* CBL-62: the fusion path bypasses [transform_stmt], so
+                     set the statement span here — see the tail-loop arms
+                     above. Body and rest statements set (and restore)
+                     their own spans as they lower. *)
+                  Utils.with_stmt_loc s.loc (fun () ->
+                      Transform_perform.transform_perform_stmt_with_rest
+                        transform_stmts ~tail_stmts ?cps_rest:cps_tail
+                        ~site:s.loc ctx ~rest_stmts:rest p)
               | _ ->
                   let s_term = transform_stmt ctx s in
                   let rest_term = go ctx rest in
