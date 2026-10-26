@@ -1397,12 +1397,16 @@ let transform_inspect ctx target tallying for_what =
      read, not written. *)
   Transform_expr.check_write_target ctx ~target:1 tallying;
   (* CBL-62: the tallying counter and the FOR item each hold one value;
-     an unsubscripted table field in either is a located compile error.
+     an unsubscripted table field in either is a located compile error
+     (the tallying counter at its recorded operand; the FOR item is not
+     a recorded operand, so it falls back to the statement span).
      The target is NOT checked: [InspectAll]/[InspectIdentifier] count
      over the target as a whole list by construction (WS-OCCURS arrays
      are emitted as [List Data]), so a bare table target stays legal —
      e.g. [INSPECT NUMS TALLYING ...] and [INSPECT SCR-INPUTS ...]. *)
-  Transform_expr.refuse_table_field_element ctx tallying;
+  Transform_expr.refuse_table_field_element ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:1)
+    tallying;
   (match for_what with
    | InspectIdentifier id | InspectAll id | InspectAnyAsset id ->
        Transform_expr.refuse_table_field_element ctx id);
@@ -1821,9 +1825,12 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
      write (allowed); otherwise a LINKAGE-denoting target is refused at
      the target operand (write_spans order: [target]). *)
   Transform_expr.check_write_target ctx ~target:0 target;
-  (* CBL-62: the target holds one value. Search and replacement resolve
-     through [Transform_expr.transform_operand] and refuse there. *)
-  Transform_expr.refuse_table_field_element ctx target;
+  (* CBL-62: the target holds one value (write_spans order: [target]).
+     Search and replacement resolve through
+     [Transform_expr.transform_operand] and refuse there. *)
+  Transform_expr.refuse_table_field_element ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+    target;
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
   let target_var = lookup_var ctx target in

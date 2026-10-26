@@ -2034,7 +2034,9 @@ and transform_stmt_body ctx stmt =
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
-      let src_term = Transform_expr.transform_operand ctx src.node in
+      (* CBL-62: the source operand carries its own span, so an
+         unsubscripted table field there is located at the reference. *)
+      let src_term = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
       (* If the source is a Plutus Data integer / bytestring (array
          element / LINKAGE field) and the destination is an ordinary
          WS scalar, unwrap via [unIData] / [unBData] so the
@@ -2159,9 +2161,10 @@ and transform_stmt_body ctx stmt =
       (* CBL-62: a group source that contains table fields (but is not
          itself one — a bare table-field source already refused in
          [Transform_expr.transform_operand] above) moves table fields
-         without subscripts. *)
+         without subscripts, located at the source operand. *)
       (match src.node with
-       | OpIdentifier src_id -> Transform_expr.refuse_group_operand ctx src_id
+       | OpIdentifier src_id ->
+           Transform_expr.refuse_group_operand ctx ~loc:src.loc src_id
        | _ -> ());
       (* Handle different destination types *)
       (match dest with
@@ -2169,9 +2172,14 @@ and transform_stmt_body ctx stmt =
            (* CBL-62: a bare table field as MOVE destination writes one
               element without a subscript; a group destination that is
               or contains a table field moves table fields without
-              subscripts. Both are located compile errors. *)
-           Transform_expr.refuse_table_field_element ctx id;
-           Transform_expr.refuse_group_operand ctx id;
+              subscripts. Both are located compile errors at the
+              written operand (write_spans order: [dest]). *)
+           Transform_expr.refuse_table_field_element ctx
+             ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+             id;
+           Transform_expr.refuse_group_operand ctx
+             ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+             id;
            bind_src id
        | OpArrayAccess (arr, indices) ->
            (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
@@ -2226,16 +2234,20 @@ and transform_stmt_body ctx stmt =
        | _ -> ());
       let add_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
-           writes one element without a subscript. *)
+           writes one element without a subscript (write_spans order:
+           [dest]). *)
         (match dest with
-         | OpIdentifier id -> Transform_expr.refuse_table_field_element ctx id
+         | OpIdentifier id ->
+             Transform_expr.refuse_table_field_element ctx
+               ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+               id
          | _ -> ());
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: ADD into a REDEFINES field splices the sum into
                the base field's digits. *)
             let current = Transform_expr.transform_identifier ctx id in
-            let src_val = Transform_expr.transform_operand ctx src.node in
+            let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "add" in
             let sum = fresh_var "add_result" in
             (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
@@ -2246,7 +2258,7 @@ and transform_stmt_body ctx stmt =
         | OpIdentifier id ->
             Utils.CpsPatterns.binary_op_assign PAdd
               (Transform_expr.transform_identifier ctx id)
-              (Transform_expr.transform_operand ctx src.node)
+              (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
               id "add"
         | OpArrayAccess (arr, indices) ->
             (match indices with
@@ -2255,7 +2267,7 @@ and transform_stmt_body ctx stmt =
                  let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_add = fresh_cont "add_arr" in
                  let sum = fresh_var "sum" in
-                 let src_val = Transform_expr.transform_operand ctx src.node in
+                 let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
@@ -2286,16 +2298,20 @@ and transform_stmt_body ctx stmt =
        | _ -> ());
       let sub_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
-           writes one element without a subscript. *)
+           writes one element without a subscript (write_spans order:
+           [dest]). *)
         (match dest with
-         | OpIdentifier id -> Transform_expr.refuse_table_field_element ctx id
+         | OpIdentifier id ->
+             Transform_expr.refuse_table_field_element ctx
+               ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+               id
          | _ -> ());
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: SUBTRACT from a REDEFINES field splices the
                difference into the base field's digits. *)
             let current = Transform_expr.transform_identifier ctx id in
-            let src_val = Transform_expr.transform_operand ctx src.node in
+            let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "sub" in
             let diff = fresh_var "sub_result" in
             (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
@@ -2306,7 +2322,7 @@ and transform_stmt_body ctx stmt =
         | OpIdentifier id ->
             Utils.CpsPatterns.binary_op_assign PSub
               (Transform_expr.transform_identifier ctx id)
-              (Transform_expr.transform_operand ctx src.node)
+              (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
               id "sub"
         | OpArrayAccess (arr, indices) ->
             (match indices with
@@ -2315,7 +2331,7 @@ and transform_stmt_body ctx stmt =
                  let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_sub = fresh_cont "sub_arr" in
                  let diff = fresh_var "diff" in
-                 let src_val = Transform_expr.transform_operand ctx src.node in
+                 let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
@@ -2349,10 +2365,16 @@ and transform_stmt_body ctx stmt =
          primary value); shadowing keeps them all in scope for
          the rest of the procedure body. *)
       (* CBL-62: COMPUTE into an unsubscripted table field writes one
-         element without a subscript. *)
-      Transform_expr.refuse_table_field_element ctx dest;
-      List.iter
-        (Transform_expr.refuse_table_field_element ctx)
+         element without a subscript (write_spans order:
+         [dest; extra_dests...]). *)
+      Transform_expr.refuse_table_field_element ctx
+        ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+        dest;
+      List.iteri
+        (fun i extra ->
+          Transform_expr.refuse_table_field_element ctx
+            ~loc:(Transform_expr.write_operand_loc ctx ~target:(i + 1))
+            extra)
         extra_dests;
       let raw_term = Transform_expr.transform_arith_expr ctx expr in
       (* When the COMPUTE expression is a single-leaf AEOperand
@@ -2426,9 +2448,12 @@ and transform_stmt_body ctx stmt =
   | ExitCircuitStmt ->
       THalt (mk_value VUnit)
   | DisplayStmt op ->
-      (* CBL-62: DISPLAY traces one UPLC value; a bare table field
-         traces the whole list (working at base), so this is a
-         whole-value read, not an element read. *)
+      (* CBL-62: DISPLAY traces one UPLC value. A name denoting an
+         OCCURS item itself traces the whole list (legal, as at base),
+         so the trace stays a whole-value read; an unsubscripted
+         subordinate table-field reference reads one element and is
+         refused. *)
+      Transform_expr.refuse_display_operand ctx op;
       let value = Transform_expr.transform_operand ~as_whole:true ctx op in
       let k = fresh_cont "display" in
       let result = fresh_var "trace_result" in
@@ -2478,12 +2503,16 @@ and transform_string_stmt ctx s =
      value each. Sources resolve through [transform_operand] and refuse
      there. *)
   Transform_expr.check_plain_write_target ctx ~target:0 s.target;
-  Transform_expr.refuse_table_field_element ctx s.target;
+  Transform_expr.refuse_table_field_element ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+    s.target;
   (match s.string_pointer with
    | None -> ()
    | Some pointer ->
        Transform_expr.check_plain_write_target ctx ~target:1 pointer;
-       Transform_expr.refuse_table_field_element ctx pointer);
+       Transform_expr.refuse_table_field_element ctx
+         ~loc:(Transform_expr.write_operand_loc ctx ~target:1)
+         pointer);
   let concat_sources sources =
     match sources with
     | [] -> mk_value (VByteString Bytes.empty)
@@ -2519,7 +2548,9 @@ and transform_unstring_stmt ctx u =
   List.iteri
     (fun i target ->
       Transform_expr.check_plain_write_target ctx ~target:i target;
-      Transform_expr.refuse_table_field_element ctx target)
+      Transform_expr.refuse_table_field_element ctx
+        ~loc:(Transform_expr.write_operand_loc ctx ~target:i)
+        target)
     u.targets;
   let after_targets = List.length u.targets in
   let after_pointer =
@@ -2527,14 +2558,18 @@ and transform_unstring_stmt ctx u =
     | None -> after_targets
     | Some pointer ->
         Transform_expr.check_plain_write_target ctx ~target:after_targets pointer;
-        Transform_expr.refuse_table_field_element ctx pointer;
+        Transform_expr.refuse_table_field_element ctx
+          ~loc:(Transform_expr.write_operand_loc ctx ~target:after_targets)
+          pointer;
         after_targets + 1
   in
   (match u.tallying with
    | None -> ()
    | Some tally ->
        Transform_expr.check_plain_write_target ctx ~target:after_pointer tally;
-       Transform_expr.refuse_table_field_element ctx tally);
+       Transform_expr.refuse_table_field_element ctx
+         ~loc:(Transform_expr.write_operand_loc ctx ~target:after_pointer)
+         tally);
   match u.targets with
   | [] -> mk_value VUnit
   | _ ->
@@ -2660,8 +2695,13 @@ and transform_unstring_stmt ctx u =
 (** Transform SET statement *)
 and transform_set_stmt ctx = function
   | SetIndex (id, value) ->
-      (* CBL-57: refuse before lowering (write_spans order: [id]). *)
+      (* CBL-57: refuse before lowering (write_spans order: [id]).
+         CBL-62 second: SET into an unsubscripted table field writes
+         one element without a subscript, at the written operand. *)
       Transform_expr.check_plain_write_target ctx ~target:0 id;
+      Transform_expr.refuse_table_field_element ctx
+        ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+        id;
       let value_term = Transform_expr.transform_operand ctx value in
       TLet (id, value_term, mk_value VUnit)
   | SetCondition (id, bool_val) ->
@@ -2677,8 +2717,14 @@ and transform_set_stmt ctx = function
           (* CBL-57: an 88 writes its parent flag — resolve the parent
              through the same WS-first condition_values merge the
              lowering uses (the [find_condition] above), and refuse
-             with the SET form when it is LINKAGE storage. *)
+             with the SET form when it is LINKAGE storage. CBL-62
+             second: an 88 under a table field writes one element of
+             that field without a subscript (located at the SET
+             operand, the offending reference). *)
           Transform_expr.check_set_parent_write ctx ~target:0 id var_name;
+          Transform_expr.refuse_table_field_element ctx
+            ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+            var_name;
           let value_term =
             if bool_val then
               try mk_value (VInt (int_of_string true_val))
@@ -4518,7 +4564,9 @@ and transform_call_stmt ctx call =
    | None -> ()
    | Some result ->
        Transform_expr.check_plain_write_target ctx ~target:0 result;
-       Transform_expr.refuse_table_field_element ctx result);
+       Transform_expr.refuse_table_field_element ctx
+         ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+         result);
   let dispatch_table = [
     (* Cryptographic hashes (1 arg). *)
     ("sha256",            unary_primop PSha256       "sha256");
@@ -5266,7 +5314,10 @@ and transform_move_corresponding ctx src_record dest_record =
     (* CBL-62: a corresponding pair whose source leaf is a table field
        under the source group — or whose destination leaf is one under
        the destination group — moves a table field without a subscript:
-       a located compile error naming the leaf. *)
+       a located compile error naming the leaf. The destination record
+       operand is recorded (write_spans order: [dest record]); the
+       source record has no recorded span, so it falls back to the
+       statement span. *)
     List.iter
       (fun (src_name, dest_name) ->
         match
@@ -5279,7 +5330,9 @@ and transform_move_corresponding ctx src_record dest_record =
               Transform_expr.table_field_under_group ctx dest_record dest_name
             with
             | Some (occurs_name, count) ->
-                Transform_expr.raise_cbl62 ctx dest_name occurs_name count
+                Transform_expr.raise_cbl62 ctx
+                  ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+                  dest_name occurs_name count
             | None -> ()))
       matching_fields;
     let moves = List.map (fun (src_name, dest_name) ->

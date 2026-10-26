@@ -578,6 +578,45 @@ let function_result_kind norm : result_kind =
   | Some spec -> spec.result
   | None -> RUnknown
 
+(** 0-based positions of a FUNCTION's whole-Data ([KData]) parameters:
+    positions the Cardano lowering reads as one Data value (a whole
+    list when the operand names a table), so an unsubscripted table
+    field there is a whole-table read — CBL-62 covers element reads
+    only. [None] when [name] is not a known FUNCTION (unknown
+    functions keep the element check on every argument).
+
+    Derived from [builtin_function_table], not hand-listed: [Fixed n]
+    takes the positions whose kind is [KData]; [Variadic_data]
+    (LIST-DATA: every item is Data) takes every position [0..nargs-1];
+    [Flag_signer_pairs] (COUNT-SIGNATURES-IN: present-flag/[KInt] and
+    signer/[KData] pairs) takes the odd positions. *)
+let function_whole_data_positions name nargs : int list option =
+  match
+    List.assoc_opt (normalise_function_name name) builtin_function_table
+  with
+  | None -> None
+  | Some spec -> (
+      match spec.arity with
+      | Fixed _ ->
+          let rec go i kinds acc =
+            match kinds with
+            | [] -> Some (List.rev acc)
+            | KData :: rest -> go (i + 1) rest (i :: acc)
+            | _ :: rest -> go (i + 1) rest acc
+          in
+          go 0 spec.kinds []
+      | Variadic_data ->
+          let rec range i acc =
+            if i < 0 then acc else range (i - 1) (i :: acc)
+          in
+          Some (range (nargs - 1) [])
+      | Flag_signer_pairs ->
+          let rec odds i acc =
+            if i >= nargs then Some (List.rev acc)
+            else odds (i + 2) (i :: acc)
+          in
+          odds 1 [])
+
 (** A DATA ITEM's run-time kind is not fixed by its PICTURE in CABOL:
     base programs MOVE TRUE or a G1 element into a numeric item and use
     it at Boolean and G1 positions (bool-variable, bls-native-variable

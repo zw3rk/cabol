@@ -90,6 +90,15 @@ val check_set_parent_write :
   Transform_context.context ->
   target:int -> string -> string -> unit
 
+(** The [target]-th written-operand location of the innermost
+    statement (recorded by the parser, looked up by statement-node
+    identity with the statement-location fallback): the exact span
+    CBL-57 reports, reused by CBL-62 destination refusals so both
+    rules point at the written operand. *)
+val write_operand_loc :
+  Transform_context.context ->
+  target:int -> Cabol_common.Ast.loc
+
 (** Raise the located CBL-57 error for a write the site already
     resolved to LINKAGE storage (MOVE CORRESPONDING into a matching
     LINKAGE group). No-op when CBL-57 is inactive. *)
@@ -128,27 +137,58 @@ val find_data_desc :
 (** CBL-62: [Some (occurs_name, count)] when the bare name resolves to
     a table field (the item itself described with OCCURS, or subordinate
     to one at any depth, in WORKING-STORAGE or LINKAGE); [None]
-    otherwise. See the implementation for the resolution mirror. *)
+    otherwise (including genuine iteration binders, which read the loop
+    binder rather than table storage). See the implementation for the
+    resolution mirror. *)
 val table_field_occurs :
   Transform_context.context ->
   string -> (Cabol_common.Ast.identifier * int) option
 
+(** CBL-62: true when [name] is bound as a genuine iteration variable
+    (SEARCH VARYING index / PERFORM VARYING MAP key+value) — reads and
+    writes through it are never refused. Loop accumulators are NOT
+    included: they still denote table storage. *)
+val is_iteration_binder : Transform_context.context -> string -> bool
+
 (** CBL-62: refuse an unsubscripted table-field reference at an
     element-value position with the located [CBL-62] diagnostic;
-    no-op when the name is not a table field. *)
+    no-op when the name is not a table field. [~loc] carries the
+    reference's own span when the caller has one, else the enclosing
+    statement span is used. *)
 val refuse_table_field_element :
-  Transform_context.context -> string -> unit
+  Transform_context.context -> ?loc:Cabol_common.Ast.loc -> string -> unit
+
+(** CBL-62: refuse a WORKING-STORAGE qualified reference, classifying
+    the RESOLVED declaration rather than the bare field name. *)
+val refuse_ws_qualified_element :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc -> string -> string -> unit
+
+(** CBL-62: refuse a LINKAGE qualified reference, classifying the
+    RESOLVED declaration on every branch including LINKAGE. *)
+val refuse_linkage_qualified_element :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  Field_resolver.resolution_result -> string -> unit
+
+(** CBL-62: refuse a DISPLAY operand when it is an unsubscripted
+    subordinate table-field reference; an OCCURS item itself traces
+    the whole list and stays legal. *)
+val refuse_display_operand :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
 
 (** CBL-62: raise the located diagnostic for a known table field.
     Cardano target only (same gate as CBL-57); no-op otherwise. *)
 val raise_cbl62 :
   Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
   string -> Cabol_common.Ast.identifier -> int -> unit
 
 (** CBL-62: refuse a group operand that is or contains a table field
     (group MOVE); no-op for plain groups. *)
 val refuse_group_operand :
-  Transform_context.context -> string -> unit
+  Transform_context.context -> ?loc:Cabol_common.Ast.loc -> string -> unit
 
 (** CBL-62: [Some (occurs_name, count)] when [leaf_name] names a table
     field under the [group_name] declaration. For MOVE CORRESPONDING
@@ -173,6 +213,7 @@ val transform_identifier :
   Cabol_common.Ast.identifier -> Cps_ast.term
 val transform_operand :
   ?as_whole:bool ->
+  ?loc:Cabol_common.Ast.loc ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
 val transform_arith_op :

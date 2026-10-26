@@ -584,9 +584,16 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      bindings and are never refused — the counter binds the resolved
      variable, so the check calls the same resolution. *)
   Transform_expr.check_write_target ctx ~target:0 varying;
+  (* CBL-62 second: the VARYING counter is an unsubscripted table-element
+     write when it names a table field (CBL-57 first if LINKAGE), at the
+     counter operand. FROM/BY carry their own operand spans, so an
+     unsubscripted table field there is located at the reference. *)
+  Transform_expr.refuse_table_field_element ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+    varying;
   let counter_var = lookup_var ctx varying in
-  let from_term = Transform_expr.transform_operand ctx from.node in
-  let by_term = Transform_expr.transform_operand ctx by.node in
+  let from_term = Transform_expr.transform_operand ~loc:from.loc ctx from.node in
+  let by_term = Transform_expr.transform_operand ~loc:by.loc ctx by.node in
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values body
