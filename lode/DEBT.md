@@ -2110,6 +2110,9 @@ heads), and a force only of a `Delay` of a total term or of a legal
 builtin instantiation (`Force(Builtin)` with `1 <= n <= type_vars`,
 `Force(Delay t)` with `t` total; `Force(Var)` and all other forces are
 non-total). A variable in argument/value position stays total.
+Exception: the in-tree 7-argument `chooseData` emission stays total
+when its arguments are (the `choosedata` pass requires `is_total`
+preservation across its R1/R2 rewrites).
 Applied globally in both `is_total`s, closing the same hole in the
 fixpoint beta, dead-binding elimination, let-floating, and CSE
 hoisting (the base pipeline already flipped `var_partial`,
