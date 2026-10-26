@@ -9,7 +9,7 @@
                 (case pv11_list_t_6232 (lam pv11_list_h_6229
                   (lam pv11_list_t_6230
                     [(lam v3redeemer_6063
-                      (case pv11_list_t_6230 (lam pv11_list_h_6227
+                      (case pv11_list_t_6230 (lam SCRIPT_INFO_6066
                         (lam pv11_list_t_6228
                           (case pv11_list_t_6228 (lam pv11_list_h_6225
                             (lam pv11_list_t_6226
@@ -47,7 +47,7 @@
                                                                                         (lam pv11_list_t_6196
                                                                                           (case pv11_list_t_6196 (lam pv11_list_h_6193
                                                                                             (lam pv11_list_t_6194
-                                                                                              (case [(force (builtin nullList)) pv11_list_t_6194] (error) (case [(force (builtin chooseData)) pv11_list_h_6227 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) pv11_list_h_6227] (lam pv11_pair_a_6177
+                                                                                              (case [(force (builtin nullList)) pv11_list_t_6194] (error) (case [(force (builtin chooseData)) SCRIPT_INFO_6066 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) SCRIPT_INFO_6066] (lam pv11_pair_a_6177
                                                                                                 (lam pv11_pair_b_6178
                                                                                                   (case [(builtin equalsInteger) pv11_pair_a_6177 (con integer 1)] (error) (case pv11_pair_b_6178 (lam pv11_list_h_6191
                                                                                                     (lam pv11_list_t_6192

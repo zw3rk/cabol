@@ -1,16 +1,16 @@
 (program 1.1.0 (lam ctx_0
   (case [(force (builtin chooseData)) ctx_0 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) ctx_0] (lam pv11_pair_a_4267
     (lam pv11_pair_b_4268
-      (case [(builtin equalsInteger) pv11_pair_a_4267 (con integer 0)] (error) (case pv11_pair_b_4268 (lam pv11_list_h_4317
+      (case [(builtin equalsInteger) pv11_pair_a_4267 (con integer 0)] (error) (case pv11_pair_b_4268 (lam D_TRANSACTION_4170
         (lam pv11_list_t_4318
           (case pv11_list_t_4318 (lam pv11_list_h_4315
             (lam pv11_list_t_4316
               [(lam D_REDEEMER_4173
-                (case pv11_list_t_4316 (lam pv11_list_h_4313
+                (case pv11_list_t_4316 (lam SCRIPT_INFO_4176
                   (lam pv11_list_t_4314
                     (case pv11_list_t_4314 (lam pv11_list_h_4311
                       (lam pv11_list_t_4312
-                        (error))) (case [(force (builtin chooseData)) pv11_list_h_4317 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) pv11_list_h_4317] (lam pv11_pair_a_4265
+                        (error))) (case [(force (builtin chooseData)) D_TRANSACTION_4170 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) D_TRANSACTION_4170] (lam pv11_pair_a_4265
                       (lam pv11_pair_b_4266
                         (case [(builtin equalsInteger) pv11_pair_a_4265 (con integer 0)] (error) (case pv11_pair_b_4266 (lam pv11_list_h_4309
                           (lam pv11_list_t_4310
@@ -44,7 +44,7 @@
                                                                                   (lam pv11_list_t_4282
                                                                                     (case pv11_list_t_4282 (lam pv11_list_h_4279
                                                                                       (lam pv11_list_t_4280
-                                                                                        (case [(force (builtin nullList)) pv11_list_t_4280] (error) (case [(force (builtin chooseData)) pv11_list_h_4313 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) pv11_list_h_4313] (lam pv11_pair_a_4263
+                                                                                        (case [(force (builtin nullList)) pv11_list_t_4280] (error) (case [(force (builtin chooseData)) SCRIPT_INFO_4176 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) SCRIPT_INFO_4176] (lam pv11_pair_a_4263
                                                                                           (lam pv11_pair_b_4264
                                                                                             (case [(builtin equalsInteger) pv11_pair_a_4263 (con integer 1)] (error) (case pv11_pair_b_4264 (lam pv11_list_h_4277
                                                                                               (lam pv11_list_t_4278

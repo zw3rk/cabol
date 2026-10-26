@@ -7,7 +7,7 @@
             (case pv11_list_t_6894 (lam pv11_list_h_6891
               (lam pv11_list_t_6892
                 [(lam v3redeemer_6717
-                  (case pv11_list_t_6892 (lam pv11_list_h_6889
+                  (case pv11_list_t_6892 (lam SCRIPT_INFO_6720
                     (lam pv11_list_t_6890
                       (case pv11_list_t_6890 (lam pv11_list_h_6887
                         (lam pv11_list_t_6888
@@ -45,7 +45,7 @@
                                                                                     (lam pv11_list_t_6858
                                                                                       (case pv11_list_t_6858 (lam pv11_list_h_6855
                                                                                         (lam pv11_list_t_6856
-                                                                                          (case [(force (builtin nullList)) pv11_list_t_6856] (error) (case [(force (builtin chooseData)) pv11_list_h_6889 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) pv11_list_h_6889] (lam pv11_pair_a_6839
+                                                                                          (case [(force (builtin nullList)) pv11_list_t_6856] (error) (case [(force (builtin chooseData)) SCRIPT_INFO_6720 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)] (error) (case [(builtin unConstrData) SCRIPT_INFO_6720] (lam pv11_pair_a_6839
                                                                                             (lam pv11_pair_b_6840
                                                                                               (case [(builtin equalsInteger) pv11_pair_a_6839 (con integer 1)] (error) (case pv11_pair_b_6840 (lam pv11_list_h_6853
                                                                                                 (lam pv11_list_t_6854
