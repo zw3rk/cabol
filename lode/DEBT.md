@@ -1984,7 +1984,12 @@ diagnostics).
 Whole-table positions stay legal: the SEARCH / SEARCH ALL table name,
 LENGTH OF, CONTAINS / IN, the DISPLAY trace, the INSPECT tallying
 target (which traverses the target as a whole list by construction),
-and subscripted reads. Evidence: the reviewer's four shapes (plus
+FUNCTION parameters that take a whole table (NULL-LIST / HEAD-LIST /
+TAIL-LIST, CONSTR-DATA fields, and — user decision 2026-10-26 — the
+any-Data positions: SERIALISE-DATA argument, both EQ-DATA arguments,
+LIST-DATA items; COUNT-SIGNATURES-IN signers and the one-Data
+value/lookup positions stay element), and subscripted reads.
+Evidence: the reviewer's four shapes (plus
 PIC X subordinate, flat leaf, nested OCCURS, LINKAGE field, MOVE /
 arithmetic / group destinations) refuse with the exact text and
 location on compile / run / blueprint / batch / cps and as a ranged

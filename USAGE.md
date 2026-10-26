@@ -263,7 +263,11 @@ prog.cabol:22:17: error: [CBL-62] X is a table field (G OCCURS 3); use X(n)
 
 instead. Whole-table positions stay legal (the `SEARCH` table name,
 `LENGTH OF`, `CONTAINS`, the `DISPLAY` trace of a table itself, the
-`INSPECT` tallying target), and subscripted reads/writes are unchanged. At write
+`INSPECT` tallying target, and FUNCTION parameters that take a whole
+table: `NULL-LIST`/`HEAD-LIST`/`TAIL-LIST`, `CONSTR-DATA` fields, the
+`SERIALISE-DATA` argument, both `EQ-DATA` arguments, and `LIST-DATA`
+items — `COUNT-SIGNATURES-IN` signers and the one-Data lookups stay
+element positions), and subscripted reads/writes are unchanged. At write
 positions the CBL-57 refusal fires first (a LINKAGE write is CBL-57
 whether or not it is subscripted). Under `COMPILER-TARGET.
 MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-62 in
