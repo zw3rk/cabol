@@ -870,7 +870,127 @@ let test_shrink_differential _ =
        (String.concat "," (List.map string_of_int (List.rev !divergences))))
     (!divergences = [])
 
+(* Array-naming differential (shrinkdiff-r5 finding R3): the array
+   argument jumps to an outer continuation whose name is spelled like
+   a binder the idx>=2 lowering mints ("tail_<n>_k_k_<m>",
+   "tail_<n>_<m>"), so the pre-fix lowering rebinds the jump and the
+   script accepts. The bug sits in the array pass, which runs at O2/O3
+   but never at O1 — so O1 is the reference: same pipeline, same
+   reference evaluator, only the optimization level differs, and the
+   avoid-set mutation cannot affect the O1 side. Sound because the
+   array argument jumps before [PListNth] runs, so the O1 verdict
+   equals the true semantics (reject); any O3/O1 divergence is a
+   miscompile in O2/O3-only passes. Every body is shrink-inert (no
+   [TLet], no inlinable continuation: asserted below), pinning
+   attribution to the array pass rather than shrink. *)
+let array_cont_pool = [| "tail_1_k_k_1"; "tail_2_k_k_1"; "tail_1_k_k_2"; "h" |]
+
+let array_arg =
+  let num n = Cabol_uplc.Uplc_ast.Integer (Z.of_int n) in
+  let row a b =
+    Cabol_uplc.Uplc_ast.List
+      (Cabol_uplc.Uplc_ast.TyList Cabol_uplc.Uplc_ast.TyInteger, [ num a; num b ])
+  in
+  Cabol_uplc.Uplc_ast.List
+    ( Cabol_uplc.Uplc_ast.TyList
+        (Cabol_uplc.Uplc_ast.TyList Cabol_uplc.Uplc_ast.TyInteger),
+      [ row 1 2; row 3 4; row 5 6 ] )
+
+let gen_array_body seed =
+  let rng = Random.State.make [| seed; 0xA44A1 |] in
+  let h =
+    array_cont_pool.(Random.State.int rng (Array.length array_cont_pool))
+  in
+  let idx = 2 + Random.State.int rng 2 in
+  let unit = TValue VUnit in
+  TLetCont
+    ( h, [ "r" ], TError "gen-array-outer",
+      TLetCont
+        ( "done", [ "v" ], THalt (TVar "v"),
+          TPrimApp
+            ( PListNth,
+              [ TPrimApp (PChooseUnit, [ unit; TVar "ctx" ], h);
+                TValue (VInt idx) ],
+              "done" ) ) )
+
+(* Fixed witness (shrinkdiff-r5): the reviewer probe verbatim — outer
+   [tail_1_k_k_1], index 2, so the pre-fix lowering mints the same
+   spelling and rebinds the jump. Runs with every configuration as
+   seed -4 so the bounded default run detects the avoid-set mutation:
+   O1 rejects while the mutated O3 accepts. *)
+let witness_array_capture =
+  let unit = TValue VUnit in
+  TLetCont
+    ( "tail_1_k_k_1", [ "r" ], TError "outer",
+      TLetCont
+        ( "done", [ "v" ], THalt (TVar "v"),
+          TPrimApp
+            ( PListNth,
+              [ TPrimApp (PChooseUnit, [ unit; TVar "ctx" ], "tail_1_k_k_1");
+                TValue (VInt 2) ],
+              "done" ) ) )
+
+let eval_array_at level body =
+  let result =
+    Cabol_backend.Compile.compile_from_cps
+      { config with optimization = level }
+      (make_input body)
+  in
+  match result.Cabol_backend.Compile.artifacts with
+  | Some arts ->
+      Cabol_backend.Eval_reference.string_of_outcome
+        (Cabol_backend.Eval_reference.run_applied
+           arts.Cabol_backend.Backend_artifacts.uplc_program
+           [ array_arg ])
+  | None ->
+      "no-artifact: "
+      ^ String.concat "; "
+          (List.map Cabol_backend.Diagnostic.to_string result.diagnostics)
+
+let test_array_naming_differential _ =
+  let divergences = ref [] in
+  let valid = ref 0 in
+  let skipped = ref 0 in
+  let check_one seed body =
+    let prog =
+      { name = "shrink-diff"; params = [ "ctx" ]; body; var_encodings = [] }
+    in
+    if (Cabol_cps.Cps_validator.validate_program prog).errors <> [] then (
+      incr skipped;
+      Printf.printf "array seed %d: SKIP (ill-formed)\n%!" seed)
+    else (
+      incr valid;
+      assert_bool
+        (Printf.sprintf "array seed %d: shrink must be inert" seed)
+        (Cabol_cps.Cps_ast.semantic_equal body
+           (Cabol_cps.Optimize.shrink_fixpoint body));
+      let o1 = eval_array_at O.O1 body in
+      let o3 = eval_array_at O.O3 body in
+      if o1 <> o3 then (
+        divergences := seed :: !divergences;
+        Printf.printf "array seed %d: DIVERGE o1=%s o3=%s term=%s\n%!" seed o1
+          o3
+          (Cabol_cps.Cps_pp.term_to_string body)))
+  in
+  for i = 0 to seeds - 1 do
+    let seed = seed_start + i in
+    check_one seed (gen_array_body seed)
+  done;
+  check_one (-4) witness_array_capture;
+  Printf.printf "array-naming valid=%d skipped=%d divergences=%d\n%!" !valid
+    !skipped (List.length !divergences);
+  flush stdout;
+  assert_bool
+    ("no ill-formed array terms expected, skipped=" ^ string_of_int !skipped)
+    (!skipped = 0);
+  assert_bool
+    (Printf.sprintf "array O3/O1 divergences at seeds: %s"
+       (String.concat "," (List.map string_of_int (List.rev !divergences))))
+    (!divergences = [])
+
 let suite =
-  "shrink differential" >::: [ "O3 shrink on/off agrees on generated terms" >:: test_shrink_differential ]
+  "shrink differential"
+  >::: [ "O3 shrink on/off agrees on generated terms" >:: test_shrink_differential;
+         "array naming O3 agrees with O1" >:: test_array_naming_differential ]
 
 let () = run_test_tt_main suite
