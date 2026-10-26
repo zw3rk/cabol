@@ -309,3 +309,16 @@
  (name test_o3_optimizer_differential)
  (modules test_o3_optimizer_differential)
  (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
+
+; Lane 34 round 2: non-Bool IF condition verdict pin — value-level
+; through the real CABOL compile path and the fixed pluc: an integer
+; FUNCTION call as IF condition rejects with the bool-condition type
+; mismatch at every level O0..O3, each level's verdict equal to O0's.
+(test
+ (name reg_totality_nonbool_condition)
+ (modules reg_totality_nonbool_condition)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend ounit2 unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

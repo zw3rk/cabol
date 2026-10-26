@@ -25,7 +25,12 @@
     the generator happens to miss the shape. Lane 34 adds the forced-
     ifThenElse and known-Bool-case rules the same way: unit pins for
     each rule and its near-misses, fixed seeds in discriminating
-    wrappers, and generator atoms for both shapes.
+    wrappers, and generator atoms for both shapes. Lane 34 round 2
+    restricts the forced-ifThenElse condition to KNOWN Bool by shape
+    (Bool constant or saturated bool-returning-builtin application):
+    total-non-Bool conditions are unit-pinned non-total, sit in the
+    generator pool, and have dead-binding and strict fixed seeds, so
+    the default run catches a relapse to the round-1 rule.
 
     Seeded and reproducible. [O3_DIFF_SEEDS]/[O3_DIFF_START] resize the
     run (suite default 200 seeds, 0..199; the lane ran 0..999 in
@@ -97,6 +102,10 @@ let ite_force cond t e = force (apply_n (force1 U.IfThenElse) [ cond; delay t; d
 
 let less x y = app (app (U.Builtin U.LessThanInteger) x) y
 
+(* A total non-Bool builtin application (bytestring length of "a" is 1). *)
+let len_of t = app (U.Builtin U.LengthOfByteString) t
+let bs s = U.Constant (U.ByteString (Bytes.of_string s))
+
 (* Rule (b'): case on a saturated Bool-returning builtin. *)
 let case_bool_builtin x y b0 b1 = case (less x y) [ b0; b1 ]
 
@@ -117,6 +126,17 @@ let fail_choose7_const =
 let fail_ite_bad_branch = ite_force (less (int 1) (int 2)) (int 2) fail_div_zero
 let fail_ite_bad_cond = ite_force fail_div_zero (int 2) (int 3)
 let fail_ite_nondelay_branch = force (apply_n (force1 U.IfThenElse) [ tru; int 1; int 2 ])
+
+(* Rule (a) round-2 near-misses: the condition is total but NOT known
+   Bool by shape — an integer constant, a variable (see the unit pin),
+   a total integer sum, a total non-Bool builtin application — under a
+   forced ifThenElse with total delayed branches. Each must stay
+   non-total: the reference evaluator (and pluc) fail with
+   "ifThenElse: non-bool condition", so a dead binding must keep the
+   term (the round-1 rule erased it and flipped reject to accept). *)
+let fail_ite_int_cond = ite_force (int 1) (int 2) (int 3)
+let fail_ite_add_cond = ite_force (add (int 1) (int 2)) (int 2) (int 3)
+let fail_ite_len_cond = ite_force (len_of (bs "a")) (int 2) (int 3)
 
 (* Rule (b') near-misses: each must stay non-total. *)
 let fail_case_bool_1branch = case (less (int 1) (int 2)) [ int 1 ]
@@ -140,6 +160,9 @@ let fail_atoms =
     fail_ite_bad_branch;
     fail_ite_bad_cond;
     fail_ite_nondelay_branch;
+    fail_ite_int_cond;
+    fail_ite_add_cond;
+    fail_ite_len_cond;
     fail_case_bool_1branch;
     fail_case_bool_3branch;
     fail_case_bool_badtail;
@@ -341,6 +364,12 @@ let fixed_emission_ok = w_dead_false (choose7_emission (idata 3) (int 99))
    side, and the near-miss shapes keep their failures. *)
 let fixed_r4_ite_force = w_unused (ite_force (less (int 1) (int 2)) (int 2) (int 3))
 let fixed_r4_ite_bad_branch = w_unused fail_ite_bad_branch
+(* Round-2 controls: the total-non-Bool-condition near-miss keeps its
+   failure in a dead binding (dropped only if total — the round-1
+   rule erased it and flipped reject to accept) and in a strict
+   position (all sides fail alike). *)
+let fixed_r4_ite_add_cond_dead = w_unused fail_ite_add_cond
+let fixed_r4_ite_add_cond_strict = w_strict fail_ite_add_cond
 let fixed_r4_case_bool = w_unused (case_bool_builtin (int 1) (int 2) (int 4) (int 5))
 let fixed_r4_case_bool_1branch = w_unused fail_case_bool_1branch
 
@@ -355,6 +384,8 @@ let fixed_seeds =
     ("r2-emission-ok", fixed_emission_ok);
     ("r4-ite-force", fixed_r4_ite_force);
     ("r4-ite-bad-branch", fixed_r4_ite_bad_branch);
+    ("r4-ite-add-cond-dead", fixed_r4_ite_add_cond_dead);
+    ("r4-ite-add-cond-strict", fixed_r4_ite_add_cond_strict);
     ("r4-case-bool", fixed_r4_case_bool);
     ("r4-case-bool-1branch", fixed_r4_case_bool_1branch);
   ]
@@ -398,12 +429,23 @@ let test_totality_rules _ =
           U.Lambda (h, U.Lambda (t, var h)));
          int 0;
        ]);
-  (* Rule (a): force of a saturated forced-ifThenElse with a total
-     condition and Delays of total terms is total. *)
+  (* Rule (a) (round 2): force of a saturated forced-ifThenElse
+     whose condition is total AND known Bool by shape (a Bool
+     constant, or a saturated bool-returning-builtin application)
+     with Delays of total terms is total. Round 1 also accepted any
+     total condition; that erased failing non-bool conditions, so the
+     pins below lock the restriction. *)
   assert_total "forced ifThenElse, comparison cond"
     (ite_force (less (int 1) (int 2)) (int 2) (int 3));
-  assert_total "forced ifThenElse, var cond"
+  assert_total "forced ifThenElse, Bool constant cond"
+    (ite_force tru (int 2) (int 3));
+  assert_total "forced ifThenElse, nullList cond"
+    (ite_force (app (force1 U.NullList) nil_int) (int 2) (int 3));
+  assert_nontotal "forced ifThenElse, Var cond"
     (ite_force (var (fresh "c")) (int 2) (int 3));
+  assert_nontotal "forced ifThenElse, integer constant cond" fail_ite_int_cond;
+  assert_nontotal "forced ifThenElse, total non-Bool sum cond" fail_ite_add_cond;
+  assert_nontotal "forced ifThenElse, total non-Bool builtin cond" fail_ite_len_cond;
   assert_nontotal "forced ifThenElse, failing delayed branch" fail_ite_bad_branch;
   assert_nontotal "forced ifThenElse, failing condition" fail_ite_bad_cond;
   assert_nontotal "forced ifThenElse, non-Delay branch" fail_ite_nondelay_branch;
