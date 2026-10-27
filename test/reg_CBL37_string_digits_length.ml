@@ -1526,6 +1526,90 @@ let test_cbl76_copybook _ =
       assert_equal ~msg:"cbl76-copybook: located CBL-76 refusal" expected_full
         actual_full)
 
+(* Round 6 CBL-76 LSP (controller decisions 1/6): the refusal surfaces
+   as an LSP diagnostic with code CBL-76. analyze_document works on
+   the in-memory buffer, so the source-slice locator uses the entry-
+   location fallback (the same fallback the compiler uses for unsaved
+   buffers); the range covers the entry start. *)
+let test_cbl76_lsp_diagnostic _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC 9(3) VALUE \"A,B\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  let _, diagnostics =
+    Cabol_lsp.Diagnostics.analyze_document ~filename:"cbl76-lsp.cabol"
+      source
+  in
+  let cbl76 =
+    List.filter
+      (fun (diagnostic : Lsp.Types.Diagnostic.t) ->
+        diagnostic.code = Some (`String "CBL-76"))
+      diagnostics
+  in
+  match cbl76 with
+  | [ diagnostic ] ->
+      assert_equal
+        "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+         \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+        diagnostic.message ~msg:"cbl76-lsp: message";
+      (* Entry locations start at the item name (parser.mly entry
+         rules use $startpos(name)), like the CBL-61 convention. *)
+      let expected_line, expected_col =
+        line_col_of source (index_after source 0 "01 N" + 3)
+      in
+      assert_equal (expected_line - 1) diagnostic.range.start.line
+        ~msg:"cbl76-lsp: range start line";
+      assert_equal expected_col diagnostic.range.start.character
+        ~msg:"cbl76-lsp: range start character"
+  | _ ->
+      assert_failure
+        (Printf.sprintf
+           "cbl76-lsp: expected exactly one LSP CBL-76 diagnostic, got %d"
+           (List.length cbl76))
+
+(* Round 6 CBL-76 Midnight parity (controller decisions 1/6): the same
+   declaration under a Midnight target is NOT CBL-76 (the check is
+   Cardano-gated) — it lowers through the untouched Midnight route
+   (whose own MIDNIGHT-TYPE-002 fires later in their pipeline, byte-
+   identically at HEAD and base). *)
+let test_cbl76_midnight_parity _ =
+  let source =
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. MID76.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(6) VALUE \"------\".\n       LINKAGE SECTION.\n       01 RUN-INPUTS.\n          05 IN-VAL PIC 9.\n       PROCEDURE DIVISION.\n       ENTRY-POINT RUN USING IN-VAL.\n           MOVE \"hi\" TO OUT.\n           GOBACK RETURNING OUT.\n       END CONTRACT MID76.\n"
+  in
+  let program =
+    match Parse.parse_string ~filename:"cbl76-midnight.cabol" source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "cbl76-midnight: test program must parse: %s"
+             (Parse.format_error err))
+    | Ok program -> program
+  in
+  (match Validator.validate_program program with
+  | Validator.Valid -> ()
+  | Validator.Invalid errors ->
+      assert_failure
+        (Printf.sprintf "cbl76-midnight: expected clean validation, got: %s"
+           (String.concat "; "
+              (List.map Validator.format_validation_error errors))));
+  match
+    (try
+       let _ = Transform.transform_program program in
+       None
+     with Cabol_cps.Transform_error.Error err -> Some err)
+  with
+  | None -> ()
+  | Some (Cabol_cps.Transform_error.StringRule (_, "CBL-76", _)) ->
+      assert_failure
+        "cbl76-midnight: CBL-76 must not fire on a Midnight target"
+  | Some err ->
+      assert_failure
+        (Printf.sprintf "cbl76-midnight: expected clean lowering, got: %s"
+           (Cabol_cps.Transform_error.to_string err))
+
 (* Round 6 F2 (reviewer probes F2-shadow-string/unstring/delimiter,
    controller decision 3): the qualified read sees the winning
    GRP_q_N binding — the nested PIC X "A,B", not the direct
@@ -1866,6 +1950,8 @@ let suite =
          "cbl76-88-picx-near-miss" >:: test_cbl76_88_picx_value;
          "cbl76-continuation-line" >:: test_cbl76_continuation_line;
          "cbl76-copybook" >:: test_cbl76_copybook;
+         "cbl76-lsp-diagnostic" >:: test_cbl76_lsp_diagnostic;
+         "cbl76-midnight-parity" >:: test_cbl76_midnight_parity;
          "f2-shadow-string" >:: test_f2_shadow_string;
          "f2-shadow-unstring" >:: test_f2_shadow_unstring;
          "f2-shadow-delimiter" >:: test_f2_shadow_delimiter;
