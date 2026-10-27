@@ -262,6 +262,32 @@ let build_select ~id ~ws ~linkage ~select ~body =
 let build ~id ~ws ~linkage ~body =
   build_select ~id ~ws ~linkage ~select:[] ~body
 
+(* Multi-paragraph variant of [build_select] for function-paragraph
+   tests: [paras] is an association list of paragraph name to body
+   lines; the first paragraph is the entry. Returns the source; body
+   line numbers are recomputed by the caller when needed. *)
+let build_paras ~id ~ws ~linkage ~select ~paras =
+  let header =
+    [ "IDENTIFICATION DIVISION.";
+      "CONTRACT-ID. " ^ id ^ ".";
+      "SCRIPT-PURPOSE. SPENDING.";
+      "ENVIRONMENT DIVISION.";
+      "CONFIGURATION SECTION.";
+      "COMPILER-TARGET. CARDANO-UPLC-V3." ]
+    @ select
+    @ [ "DATA DIVISION."; "WORKING-STORAGE SECTION." ]
+  in
+  let trailer = [ "END CONTRACT " ^ id ^ "." ] in
+  let para_lines (name, stmts) =
+    (name ^ ".") :: List.map (fun s -> "       " ^ s) stmts
+  in
+  let lines =
+    header @ ws @ linkage @ [ "PROCEDURE DIVISION." ]
+    @ List.concat_map para_lines paras
+    @ trailer
+  in
+  String.concat "\n" lines ^ "\n"
+
 let linkage_unused =
   [ "LINKAGE SECTION.";
     "01 SCRIPT-CONTEXT.";
@@ -514,6 +540,12 @@ type shape = {
   exp_write : expectation;
   slot_value : int;
   eval_ok : bool;
+  eval_ok_bare : bool;
+      (** Whether a BARE (unsubscripted) read of this shape ACCEPTs the
+          slot value: false when the bare read denotes a whole column
+          list or faults (multiply-bound shapes exempted from CBL-62
+          still compile, but their bare reads do not take the slot
+          value). Subscripted (b) cells keep using [eval_ok]. *)
 }
 
 (* Companion declarations shared by templates that need them. Names
@@ -547,6 +579,7 @@ let shape_flat =
     exp_write = R62 ("AA", "AA", 3);
     slot_value = 7;
     eval_ok = true;
+    eval_ok_bare = true;
   }
 
 let shape_group =
@@ -565,10 +598,15 @@ let shape_group =
     exp_write = R62 ("X", "G", 3);
     slot_value = 7;
     eval_ok = true;
+    eval_ok_bare = true;
   }
 
 (* Reviewer qualified-table-missed declarations (+ N for the checking
-   tails): the qualified read resolves to the table subordinate. *)
+   tails): the qualified read resolves to the table subordinate — but
+   X is declared twice, so the single-binding rule (user decision
+   2026-10-27) exempts it: CBL-62 never fires, exactly as base.
+   Compile-only: the qualified column read does not take the slot
+   value. *)
 let shape_qual =
   {
     sname = "qual";
@@ -583,10 +621,11 @@ let shape_qual =
     read = "X OF G";
     sub = "X OF G(2)";
     write = "X OF G";
-    exp_read = R62 ("X", "G", 3);
-    exp_write = R62 ("X", "G", 3);
+    exp_read = Compiles;
+    exp_write = Compiles;
     slot_value = 7;
     eval_ok = true;
+    eval_ok_bare = false;
   }
 
 let shape_linkage =
@@ -602,6 +641,7 @@ let shape_linkage =
     exp_write = R57;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 let shape_lkroot =
@@ -617,10 +657,16 @@ let shape_lkroot =
     exp_write = R57;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* Reviewer qualified-ambiguous-missed declarations (+ N): bare and
-   qualified reads resolve last-in-preorder, the table subordinate. *)
+   qualified reads resolve last-in-preorder, the table subordinate —
+   but X is declared twice, so the single-binding rule (user decision
+   2026-10-27) exempts it: CBL-62 never fires, exactly as base.
+   Compile-only: the bare read denotes the whole T.X column list,
+   which does not take the slot value (subscripted element reads
+   still ACCEPT). *)
 let shape_ambiguous =
   {
     sname = "ambiguous";
@@ -635,10 +681,11 @@ let shape_ambiguous =
     read = "X";
     sub = "X(2)";
     write = "X";
-    exp_read = R62 ("X", "T", 3);
-    exp_write = R62 ("X", "T", 3);
+    exp_read = Compiles;
+    exp_write = Compiles;
     slot_value = 7;
     eval_ok = true;
+    eval_ok_bare = false;
   }
 
 (* Reviewer redefines-read-scalar declarations (+ N): REDEFINES
@@ -661,6 +708,7 @@ let shape_redefines =
     exp_write = Compiles;
     slot_value = 8;
     eval_ok = true;
+    eval_ok_bare = true;
   }
 
 (* An 88 under a table: the only legal reference is the bare
@@ -683,6 +731,7 @@ let shape_cond88 =
     exp_write = R62 ("X", "G", 3);
     slot_value = 7;
     eval_ok = true;
+    eval_ok_bare = true;
   }
 
 (* Reviewer group-REDEFINES probe (R4 finding 1): the 05 X subordinate
@@ -708,13 +757,17 @@ let shape_redefines_group =
     exp_write = Compiles;
     slot_value = 8;
     eval_ok = true;
+    eval_ok_bare = true;
   }
 
 (* Qualifier-dropping reads with the table declared LAST (R4 finding 2,
    reverse order): the production flattens `X OF G` to the bare name,
-   which resolves to the table subordinate H.X — refuses, naming the
-   table the bare read binds. Only for qualifier-dropping templates
-   (real qualified reads resolve by the qualifier, not the bare name). *)
+   which resolves to the table subordinate H.X — but X is declared
+   twice, so the single-binding rule (user decision 2026-10-27)
+   exempts it: CBL-62 never fires, exactly as base. Only for
+   qualifier-dropping templates (real qualified reads resolve by the
+   qualifier, not the bare name). Compile-only: scrutinee templates
+   fault on the integer field. *)
 let shape_qdrop_rev =
   {
     sname = "qdrop-rev";
@@ -729,10 +782,11 @@ let shape_qdrop_rev =
     read = "X OF G";
     sub = "X OF G(2)";
     write = "X OF G";
-    exp_read = R62 ("X", "H", 3);
-    exp_write = R62 ("X", "H", 3);
+    exp_read = Compiles;
+    exp_write = Compiles;
     slot_value = 7;
     eval_ok = true;
+    eval_ok_bare = false;
   }
 
 (* Exploded LINKAGE OCCURS root read bare (R4 finding 4): INPUT-DATA
@@ -753,6 +807,7 @@ let shape_lkroot_bare =
     exp_write = R57;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* LINKAGE OCCURS DYNAMIC (R4 finding 5): the script-context field
@@ -783,6 +838,7 @@ let shape_dynlink =
     exp_write = R57;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* WORKING-STORAGE OCCURS DYNAMIC (R4 finding 5): the declaration is a
@@ -804,6 +860,7 @@ let shape_dynws =
     exp_write = R62D ("X", "X");
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* R5 SELECT-shadowed tables: one shape per SELECT form. The SELECT
@@ -840,6 +897,7 @@ let shape_sel_keyhash =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 let shape_sel_scripthash =
@@ -862,6 +920,7 @@ let shape_sel_scripthash =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 let shape_sel_assetname =
@@ -882,6 +941,7 @@ let shape_sel_assetname =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 let shape_sel_policyid =
@@ -902,6 +962,7 @@ let shape_sel_policyid =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 let shape_sel_datumhash =
@@ -922,6 +983,7 @@ let shape_sel_datumhash =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 let shape_sel_data =
@@ -942,6 +1004,7 @@ let shape_sel_data =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 let shape_sel_utxo =
@@ -964,6 +1027,7 @@ let shape_sel_utxo =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 let shape_sel_refinput =
@@ -986,6 +1050,7 @@ let shape_sel_refinput =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* R5 full-width REDEFINES of a table: the alias reads the base list
@@ -1012,6 +1077,7 @@ let shape_redefines_table =
     exp_write = R62 ("X", "A", 3);
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* R5 full-width REDEFINES of a full-width REDEFINES of a table: the
@@ -1036,6 +1102,7 @@ let shape_redefines_chaintable =
     exp_write = R62 ("Y", "A", 3);
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* R5 partial-width REDEFINES of a table element group: the window
@@ -1062,6 +1129,7 @@ let shape_redefines_partial =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* R5 REDEFINES of a REDEFINES (scalar chain): each window covers the
@@ -1087,6 +1155,7 @@ let shape_redefines_chain =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
+    eval_ok_bare = false;
   }
 
 (* ---------- templates ---------- *)
@@ -2685,6 +2754,33 @@ let try_compile_uplc ~label ~source =
 
 let id_of tid sname = Printf.sprintf "MX-%s-%s" tid sname
 
+(* Duplicate-declared X is exempt from CBL-62 (single-binding rule),
+   so the WRITE slots fall through to the lane-31 shape rule, which
+   judges the resolved scalar declaration (both X's are PIC 9). The
+   messages are the actual rule-order output: CBL-62 is silent, then
+   the shape rule fires naming the PIC 9 declaration. *)
+let ambiguous_write_exp tid =
+  match tid with
+  | "string-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             "STRING INTO target X must be an elementary alphanumeric \
+              (PIC X) item: it is declared as PIC 9." ))
+  | "string-pointer" ->
+      Some
+        (RShape
+           ( "CBL-64",
+             "STRING pointer X (PIC 9) holds at most 9 but must hold 33 \
+              (target size 32 + 1): use PIC 9(2) or larger." ))
+  | "unstring-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             "UNSTRING receiver X must be an elementary alphanumeric \
+              (PIC X) item: it is declared as PIC 9." ))
+  | _ -> None
+
 (* (a) cell: unsubscripted refuses (or compiles for the redefines
    positive control). *)
 let exp_of t sh =
@@ -2721,6 +2817,10 @@ let exp_of t sh =
           match alias_string_write_exp t.tid sh.write with
           | Some exp -> exp
           | None -> sh.exp_write)
+      | "ambiguous" -> (
+          match ambiguous_write_exp t.tid with
+          | Some exp -> exp
+          | None -> sh.exp_write)
       | _ -> sh.exp_write)
 
 let test_a t sh _ =
@@ -2753,7 +2853,7 @@ let test_a t sh _ =
       | Ok uplc ->
           if string_value_rejects t.tid sh.sname then
             check_rejects ~label ~uplc ~arg:unused_datum_arg
-          else if t.accept && sh.eval_ok then
+          else if t.accept && sh.eval_ok && sh.eval_ok_bare then
             check_accept ~label ~uplc ~arg:unused_datum_arg
           else ())
 
@@ -3950,6 +4050,413 @@ let test_r6_flat_alias_move_dest _ =
   assert_equal ~msg:"r6 flatliasdst new ACCEPTs" 0 new_eval;
   assert_equal ~msg:"r6 flatliasdst value parity" base_eval new_eval
 
+(* R10 single-binding rule: SELECT-shadowed reads inside a PERFORM loop
+   that mutates the shadow name. SLX is declared once (WS table) and
+   bound once (SELECT): the loop accumulator carries the SELECT scalar,
+   and the name is multiply-bound anyway — every SELECT form compiles
+   on both with identical evaluation (rc parity; ACCEPT where the
+   SELECT value cooperates with the default datum). *)
+let test_r10_select_in_loop _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let shapes =
+    [ shape_sel_keyhash; shape_sel_scripthash; shape_sel_assetname;
+      shape_sel_policyid; shape_sel_datumhash; shape_sel_data;
+      shape_sel_utxo; shape_sel_refinput ]
+  in
+  List.iter
+    (fun sh ->
+      let label = "r10 selloop " ^ sh.sname in
+      let source, _ =
+        build_select ~id:("MX-R10-SELLOOP-" ^ sh.sname)
+          ~ws:(sh.ws @ [ "01 I PIC 9." ]) ~linkage:sh.linkage
+          ~select:sh.select
+          ~body:
+            [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+              "MOVE 9 TO SLX";
+              "IF SLX = 9 CONTINUE ELSE REJECT END-IF";
+              "END-PERFORM.";
+              "IF SLX = 9 ACCEPT ELSE REJECT END-IF." ]
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
+      let base_eval, _ = eval_uplc base_out unused_datum_arg in
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
+      let new_eval, _ = eval_uplc new_out unused_datum_arg in
+      assert_equal ~msg:(label ^ " eval parity") base_eval new_eval;
+      assert_equal ~msg:(label ^ " value parity") base_eval new_eval)
+    shapes
+
+(* R10 single-binding rule: a SELECT name declared twice in WS (table
+   plus scalar) is multiply-bound: compiles on both with identical
+   evaluation on every SELECT form (rc parity). *)
+let test_r10_select_duplicate _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let shapes =
+    [ shape_sel_keyhash; shape_sel_scripthash; shape_sel_assetname;
+      shape_sel_policyid; shape_sel_datumhash; shape_sel_data;
+      shape_sel_utxo; shape_sel_refinput ]
+  in
+  List.iter
+    (fun sh ->
+      let label = "r10 seldup " ^ sh.sname in
+      let source, _ =
+        build_select ~id:("MX-R10-SELDUP-" ^ sh.sname)
+          ~ws:(sh.ws @ [ "01 G."; "05 SLX PIC 9." ]) ~linkage:sh.linkage
+          ~select:sh.select
+          ~body:[ "DISPLAY SLX."; "ACCEPT." ]
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
+      let base_eval, _ = eval_uplc base_out unused_datum_arg in
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
+      let new_eval, _ = eval_uplc new_out unused_datum_arg in
+      assert_equal ~msg:(label ^ " eval parity") base_eval new_eval;
+      assert_equal ~msg:(label ^ " value parity") base_eval new_eval)
+    shapes
+
+(* R10 single-binding rule: a pattern binder whose name is declared
+   twice in WS, read and written through the arm shadow inside a loop
+   that mutates it. Three bindings (two declarations plus the arm):
+   compiles on both with identical evaluation (rc parity; the
+   loop-mutated arm write faults identically on both). *)
+let test_r10_pattern_duplicate_in_loop _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let linkage_d =
+    [ "LINKAGE SECTION.";
+      "01 SCRIPT-CONTEXT.";
+      "05 FILLER PIC X(1).";
+      "05 FILLER PIC X(1).";
+      "05 SCRIPT-INFO.";
+      "10 INPUT-DATA.";
+      "15 D USAGE DATA." ]
+  in
+  let arg = spending_arg "Constr 0 [Constr 0 [I 8]]" in
+  let source, _ =
+    build ~id:"MX-R10-PATDUPLOOP"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 X PIC 9.";
+          "01 I PIC 9." ]
+      ~linkage:linkage_d
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+          "EVALUATE MATCHING D";
+          "WHEN CONSTR 0 (X)";
+          "IF X = 8 CONTINUE ELSE REJECT END-IF";
+          "MOVE 9 TO X";
+          "IF X = 9 ACCEPT ELSE REJECT END-IF";
+          "WHEN OTHER REJECT END-EVALUATE";
+          "END-PERFORM.";
+          "ACCEPT." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 patduploop base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r10 patduploop new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out arg in
+  assert_equal ~msg:"r10 patduploop eval parity" base_eval new_eval
+
+(* R10 single-binding positive guard: a full-width REDEFINES alias
+   declared ONCE, written through a loop that mutates it. The loop
+   accumulator carries the same table value, so the name stays
+   single-binding and CBL-62 still fires; staging (no CBL-62)
+   compiles. *)
+let test_r10_redefines_single_in_loop _ =
+  let _new_exe = require_cli () in
+  let base_exe = require_base () in
+  let body =
+    [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+      "MOVE 9 TO X";
+      "END-PERFORM.";
+      "ACCEPT." ]
+  in
+  let source, body_start =
+    build ~id:"MX-R10-REDSINGLELOOP"
+      ~ws:
+        [ "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 X REDEFINES A PIC 9(3)."; "01 I PIC 9." ]
+      ~linkage:linkage_unused ~body
+  in
+  let off, col = find_slot body "X" in
+  check_cbl62 ~label:"mx-r10-redsingleloop" ~field:"X" ~occurs:"A"
+    ~count:3 ~line:(body_start + off) ~col source;
+  let base_rc, _ = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 redsingleloop base compiles" 0 base_rc
+
+(* R10 single-binding rule: a duplicate-declared name read and written
+   inside a loop that mutates it. X is declared twice, so the
+   accumulator's table kind is filtered: compiles on both with
+   identical evaluation (rc parity; the loop write faults identically
+   on both). *)
+let test_r10_duplicate_in_loop _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R10-DUPLOOP"
+      ~ws:
+        [ "01 BASE-N PIC 9 VALUE 8."; "01 REC REDEFINES BASE-N.";
+          "05 X PIC 9."; "01 X PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9."; "01 I PIC 9." ]
+      ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+          "MOVE 9 TO X";
+          "END-PERFORM.";
+          "IF X = 9 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 duploop base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r10 duploop new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r10 duploop eval parity" base_eval new_eval
+
+(* R10 single-binding rule: a SEARCH binder whose name is a WS table
+   subordinate, read inside a loop that also mutates it. The VARYING
+   index and the declaration make X multiply-bound, and the loop
+   accumulator's table kind is filtered: compiles on both with
+   identical evaluation (rc parity). *)
+let test_r10_search_in_loop _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R10-SEARCHLOOP"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0."; "01 I PIC 9." ]
+      ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+          "SEARCH G VARYING X WHEN X(1) IS EQUAL TO 7 MOVE 1 TO N \
+           END-SEARCH";
+          "MOVE 9 TO X";
+          "END-PERFORM.";
+          "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 searchloop base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r10 searchloop new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r10 searchloop eval parity" base_eval new_eval
+
+(* R10 single-binding rule: a SEARCH binder whose name is declared
+   twice in WS. Three bindings for X: compiles on both with identical
+   evaluation (rc parity). *)
+let test_r10_search_duplicate _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R10-SEARCHDUP"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 X PIC 9.";
+          "01 N PIC 9 VALUE 0." ]
+      ~linkage:linkage_unused
+      ~body:
+        [ "SEARCH G VARYING X WHEN X(1) IS EQUAL TO 7 MOVE 1 TO N \
+           END-SEARCH.";
+          "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 searchdup base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r10 searchdup new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r10 searchdup eval parity" base_eval new_eval
+
+(* R10 single-binding rule: MAP key/value binders. K is a WS table
+   subordinate (loop) and, in the second program, also declared as a
+   top-level scalar. The MAP binder plus the declaration(s) make K
+   multiply-bound; the loop accumulator's table kind is filtered:
+   both compile with identical evaluation (rc parity). *)
+let test_r10_map_binder_variants _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let ws_of extra =
+    [ "01 G OCCURS 3 TIMES."; "05 K PIC X(28)."; "01 N PIC 9 VALUE 0.";
+      "01 I PIC 9."; "01 M MAP-OF BYTESTRING TO INTEGER." ]
+    @ extra
+  in
+  let body =
+    [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+      "MOVE \"K\" TO K";
+      "PERFORM VARYING K, V IN M CONTINUE END-PERFORM";
+      "END-PERFORM.";
+      "ACCEPT." ]
+  in
+  List.iter
+    (fun (tag, extra) ->
+      let label = "r10 mapbind " ^ tag in
+      let source, _ =
+        build ~id:("MX-R10-MAPBIND-" ^ tag) ~ws:(ws_of extra)
+          ~linkage:linkage_unused ~body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
+      let base_eval, _ = eval_uplc base_out unused_datum_arg in
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
+      let new_eval, _ = eval_uplc new_out unused_datum_arg in
+      assert_equal ~msg:(label ^ " eval parity") base_eval new_eval)
+    [ ("loop", []); ("dup", [ "01 K PIC X(28)." ]) ]
+
+(* R10 single-binding rule, function-paragraph parameters: HELPER is
+   PERFORMed twice, so with a zero call budget it becomes a shared
+   function with X (and N) as value parameters. The single WS
+   declaration of X plus the parameter binding exempts it: base
+   compiles and ACCEPTs (pasted premise), HEAD compiles with the
+   function formed. Formation is forced by prefixing the HEAD compile
+   command with CABOL_DEBUG_PERFORM_CALL_BUDGET=0 (the base compile is
+   untouched, so no process environment leaks between tests). HEAD
+   evaluation is not asserted: the formed function receives the G1
+   whole-column list for X where staging passes the scalar element
+   (pre-existing G1/staging term gap, out of CBL-62 scope). *)
+let cli_compile_o1_zero_budget exe source =
+  let path = write_temp_cabol ~label:"cbl62mx" source in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl62mx_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let out_path = Filename.temp_file "reg_cbl62mx_cli_" ".out" in
+          Fun.protect
+            ~finally:(fun () ->
+              try Sys.remove out_path with Sys_error _ -> ())
+            (fun () ->
+              let cmd =
+                String.concat " "
+                  ( "CABOL_DEBUG_PERFORM_CALL_BUDGET=0"
+                    :: Filename.quote exe
+                    :: List.map Filename.quote
+                         [ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
+                  @ [ ">"; Filename.quote out_path; "2>&1" ] )
+              in
+              let status = Sys.command cmd in
+              if status = 0 then (status, read_file uplc_path)
+              else (status, read_file out_path))))
+
+let test_r10_function_param_forced _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source =
+    build_paras ~id:"MX-R10-FNPARAM" ~linkage:linkage_unused ~select:[]
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ]
+      ~paras:
+        [ ( "MAIN-LOGIC",
+            [ "PERFORM HELPER."; "PERFORM HELPER.";
+              "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ] );
+          ( "HELPER",
+            [ "IF X IS EQUAL TO 7 MOVE 1 TO N ELSE MOVE 0 TO N END-IF." ] )
+        ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 fnparam base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r10 fnparam base ACCEPTs" 0 base_eval;
+  let new_rc, _ = cli_compile_o1_zero_budget new_exe source in
+  assert_equal ~msg:"r10 fnparam new compiles" 0 new_rc
+
+(* R10 single-binding rule, function parameter read inside a loop in
+   the helper: HELPER (PERFORMed twice) loops over X while X is also
+   its value parameter once formed. Base compiles and ACCEPTs; HEAD
+   compiles (same G1 term-gap note as above, so no HEAD eval assert). *)
+let test_r10_function_param_loop _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source =
+    build_paras ~id:"MX-R10-FNPARAMLOOP" ~linkage:linkage_unused
+      ~select:[]
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
+          "01 I PIC 9." ]
+      ~paras:
+        [ ( "MAIN-LOGIC",
+            [ "PERFORM HELPER."; "PERFORM HELPER."; "ACCEPT." ] );
+          ( "HELPER",
+            [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+              "IF X IS EQUAL TO 7 CONTINUE ELSE REJECT END-IF";
+              "END-PERFORM." ] ) ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 fnparamloop base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r10 fnparamloop base ACCEPTs" 0 base_eval;
+  let new_rc, _ = cli_compile_o1_zero_budget new_exe source in
+  assert_equal ~msg:"r10 fnparamloop new compiles" 0 new_rc
+
+(* R10 single-binding rule, function parameter plus a duplicate WS
+   declaration: X is declared under both G and H and read in a
+   twice-PERFORMed helper. Base compiles and ACCEPTs; HEAD compiles
+   (same G1 term-gap note as above, so no HEAD eval assert). *)
+let test_r10_function_param_duplicate _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source =
+    build_paras ~id:"MX-R10-FNPARAMDUP" ~linkage:linkage_unused
+      ~select:[]
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
+          "01 H OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9." ]
+      ~paras:
+        [ ( "MAIN-LOGIC",
+            [ "PERFORM HELPER."; "PERFORM HELPER.";
+              "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ] );
+          ( "HELPER",
+            [ "IF X IS EQUAL TO 7 MOVE 1 TO N ELSE MOVE 0 TO N END-IF." ] )
+        ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 fnparamdup base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r10 fnparamdup base ACCEPTs" 0 base_eval;
+  let new_rc, _ = cli_compile_o1_zero_budget new_exe source in
+  assert_equal ~msg:"r10 fnparamdup new compiles" 0 new_rc
+
+(* R10 single-binding positive guard: a single-binding table read in a
+   helper that is PERFORMed ONCE (pasted, never a function parameter)
+   still refuses CBL-62; staging (no CBL-62) compiles. *)
+let test_r10_function_single_positive _ =
+  let _new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source =
+    build_paras ~id:"MX-R10-FNSINGLE" ~linkage:linkage_unused ~select:[]
+      ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ]
+      ~paras:
+        [ ( "MAIN-LOGIC",
+            [ "PERFORM HELPER.";
+              "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ] );
+          ( "HELPER",
+            [ "IF X IS EQUAL TO 7 MOVE 1 TO N ELSE MOVE 0 TO N END-IF." ] )
+        ]
+  in
+  check_cbl62 ~label:"mx-r10-fnsingle" ~field:"X" ~occurs:"G" ~count:3
+    ~line:24 ~col:10 source;
+  let base_rc, _ = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 fnsingle base compiles" 0 base_rc
+
 (* R5 whole positions of a full-width table alias: DISPLAY traces the
    whole base list (ACCEPT, byte-identical); a whole-list FUNCTION
    argument faults identically on both compilers (parity) — the alias
@@ -4078,9 +4585,13 @@ let test_r5_narrow_chain_parity _ =
 
 (* Reviewer qualified-ambiguous-missed: `X OF G` on the
    scalar-first declarations resolves last-in-preorder, the table
-   subordinate, and refuses. *)
-let test_amb_qual_missed _ =
-  let source, body_start =
+   subordinate — but X is declared twice, so the single-binding rule
+   (user decision 2026-10-27) exempts it: both compilers compile and
+   REJECT identically (`X OF G` reads the G.X scalar, VALUE 8). *)
+let test_amb_qual_exempt _ =
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
     build ~id:"MX-AMBQUAL"
       ~ws:
         [
@@ -4093,8 +4604,16 @@ let test_amb_qual_missed _ =
       ~linkage:linkage_unused
       ~body:[ "IF X OF G IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
   in
-  check_cbl62 ~label:"mx-ambqual-missed" ~field:"X" ~occurs:"T" ~count:3
-    ~line:body_start ~col:10 source
+  let base_rc, _ = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"ambqual base compiles" 0 base_rc;
+  let new_rc, _ = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"ambqual new compiles" 0 new_rc
+(* No eval assert: the qualified read denotes the whole G.X column on
+   HEAD (G1 list binding, faults on the integer compare) while
+   staging reads the scalar element (REJECTs) — a pre-existing
+   G1/staging term gap for bare subordinate reads, out of CBL-62
+   scope. Both compilers accept the program, which is what the
+   single-binding rule decides. *)
 
 (* The four qualifier-dropping productions all compile at base with a
    qualified table reference (the G1 gap, flattened to the bare
@@ -4404,23 +4923,24 @@ let test_r4_redefines_loop _ =
   assert_equal ~msg:"r4 redloop pluc rc" base_eval new_eval
 
 (* R4 finding 2, table-last: the qualifier-dropping scrutinee reads
-   the bare table — refuses, naming the table the bare read binds.
-   Base compiles the same program (premise). *)
+   the bare table — but X is declared twice in LINKAGE (G-table-X and
+   H-scalar-X), so the single-binding rule (user decision 2026-10-27)
+   exempts it: both compilers compile the same program. *)
 let test_r4_qualified_matching_table _ =
+  let new_exe = require_cli () in
   let base_exe = require_base () in
   let body =
     [ "EVALUATE MATCHING X OF H WHEN CONSTR 0 () ACCEPT WHEN OTHER \
        REJECT END-EVALUATE." ]
   in
-  let source, body_start =
+  let source, _ =
     build ~id:"MX-R4-QMATCHT" ~ws:[ "01 N PIC 9." ]
       ~linkage:linkage_qual_matching_table ~body
   in
-  let off, col = find_slot body "X OF H" in
-  check_cbl62 ~label:"mx-r4-qmatcht" ~field:"X" ~occurs:"X" ~count:3
-    ~line:(body_start + off) ~col source;
   let base_rc, _ = cli_compile_o1 base_exe source in
-  assert_equal ~msg:"r4 qmatcht base compiles" 0 base_rc
+  assert_equal ~msg:"r4 qmatcht base compiles" 0 base_rc;
+  let new_rc, _ = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 qmatcht new compiles" 0 new_rc
 
 (* R4 finding 2, table-first: the qualifier-dropping scrutinee reads
    the bare scalar — compiles and ACCEPTs on both. *)
@@ -5194,7 +5714,7 @@ let fixed_suite =
       >:: test_lkroot ~label:"multi"
            ~stmt:"MOVE X OF INPUT-DATA OF SCRIPT-INFO OF SCRIPT-CONTEXT TO N.";
       "matrix ambiguous scalar compiles" >:: test_amb_fp;
-      "matrix ambiguous qualified refuses" >:: test_amb_qual_missed;
+      "matrix ambiguous qualified exempt" >:: test_amb_qual_exempt;
       "matrix qualifier-dropping base premise" >:: test_qual_flatten_base;
       "matrix redefines table parity" >:: test_redefines_table;
       "matrix r5 select shadow" >:: test_r5_select_shadow;
@@ -5205,6 +5725,22 @@ let fixed_suite =
       "matrix r6 pattern read in loop" >:: test_r6_pattern_read_in_loop;
       "matrix r6 flat alias move source" >:: test_r6_flat_alias_move_source;
       "matrix r6 flat alias move dest" >:: test_r6_flat_alias_move_dest;
+      "matrix r10 select in loop" >:: test_r10_select_in_loop;
+      "matrix r10 select duplicate" >:: test_r10_select_duplicate;
+      "matrix r10 pattern duplicate in loop"
+      >:: test_r10_pattern_duplicate_in_loop;
+      "matrix r10 redefines single in loop"
+      >:: test_r10_redefines_single_in_loop;
+      "matrix r10 duplicate in loop" >:: test_r10_duplicate_in_loop;
+      "matrix r10 search binder in loop" >:: test_r10_search_in_loop;
+      "matrix r10 search binder duplicate" >:: test_r10_search_duplicate;
+      "matrix r10 map binder variants" >:: test_r10_map_binder_variants;
+      "matrix r10 function param forced" >:: test_r10_function_param_forced;
+      "matrix r10 function param loop" >:: test_r10_function_param_loop;
+      "matrix r10 function param duplicate"
+      >:: test_r10_function_param_duplicate;
+      "matrix r10 function single positive"
+      >:: test_r10_function_single_positive;
       "matrix r5 fullwidth whole" >:: test_r5_fw_whole;
       "matrix r5 table subscript" >:: test_r5_table_sub;
       "matrix r5 partial parity" >:: test_r5_partial_parity;
