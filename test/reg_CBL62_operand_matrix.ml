@@ -3843,6 +3843,113 @@ let test_r5_pattern_in_loop _ =
   let new_eval, _ = eval_uplc new_out arg in
   assert_equal ~msg:"r5 patloop new ACCEPTs" 0 new_eval
 
+(* R6 finding 1 (REVISE-0): a pattern binder inside a PERFORM loop. The
+   arm binds X (a WS table subordinate) and the arm body both reads
+   and writes X through the shadow. The single-binding rule exempts X
+   (declared once, bound once by the arm): both compilers compile and
+   ACCEPT with the same value. *)
+let test_r6_pattern_read_in_loop _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let linkage_d =
+    [
+      "LINKAGE SECTION.";
+      "01 SCRIPT-CONTEXT.";
+      "05 FILLER PIC X(1).";
+      "05 FILLER PIC X(1).";
+      "05 SCRIPT-INFO.";
+      "10 INPUT-DATA.";
+      "15 D USAGE DATA.";
+    ]
+  in
+  let arg = spending_arg "Constr 0 [Constr 0 [I 8]]" in
+  let source, _ =
+    build ~id:"MX-R6-PATREADLOOP"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 I PIC 9." ]
+      ~linkage:linkage_d
+      ~body:
+        [
+          "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+          "EVALUATE MATCHING D";
+          "WHEN CONSTR 0 (X)";
+          "IF X = 8 CONTINUE ELSE REJECT END-IF";
+          "MOVE 9 TO X";
+          "IF X = 9 ACCEPT ELSE REJECT END-IF";
+          "WHEN OTHER REJECT END-EVALUATE";
+          "END-PERFORM.";
+          "ACCEPT.";
+        ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r6 patreadloop base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out arg in
+  assert_equal ~msg:"r6 patreadloop base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r6 patreadloop new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out arg in
+  assert_equal ~msg:"r6 patreadloop new ACCEPTs" 0 new_eval;
+  assert_equal ~msg:"r6 patreadloop value parity" base_eval new_eval
+
+(* R6 finding 2 (REVISE-1): a duplicate WS name. `05 X` under
+   `REC REDEFINES BASE-N` shadows nothing: the `01 X OCCURS 3` table
+   shares the spelling, so X is multiply-bound and CBL-62 never fires
+   for it. Source and destination MOVEs compile and ACCEPT as base. *)
+let test_r6_flat_alias_move_source _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R6-FLATALIASSRC"
+      ~ws:
+        [
+          "01 BASE-N PIC 9 VALUE 8.";
+          "01 REC REDEFINES BASE-N.";
+          "05 X PIC 9.";
+          "01 X PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "MOVE X TO N."; "IF N = 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r6 flataliassrc base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r6 flataliassrc base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r6 flataliassrc new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r6 flataliassrc new ACCEPTs" 0 new_eval;
+  assert_equal ~msg:"r6 flataliassrc value parity" base_eval new_eval
+
+let test_r6_flat_alias_move_dest _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R6-FLATALIASDST"
+      ~ws:
+        [
+          "01 BASE-N PIC 9 VALUE 8.";
+          "01 REC REDEFINES BASE-N.";
+          "05 X PIC 9.";
+          "01 X PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "MOVE 9 TO X."; "IF X = 9 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r6 flatliasdst base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r6 flatliasdst base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r6 flatliasdst new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r6 flatliasdst new ACCEPTs" 0 new_eval;
+  assert_equal ~msg:"r6 flatliasdst value parity" base_eval new_eval
+
 (* R5 whole positions of a full-width table alias: DISPLAY traces the
    whole base list (ACCEPT, byte-identical); a whole-list FUNCTION
    argument faults identically on both compilers (parity) — the alias
@@ -5095,6 +5202,9 @@ let fixed_suite =
       "matrix r5 alias wide" >:: test_r5_alias_wide;
       "matrix r5 alias identity" >:: test_r5_alias_identity;
       "matrix r5 pattern in loop" >:: test_r5_pattern_in_loop;
+      "matrix r6 pattern read in loop" >:: test_r6_pattern_read_in_loop;
+      "matrix r6 flat alias move source" >:: test_r6_flat_alias_move_source;
+      "matrix r6 flat alias move dest" >:: test_r6_flat_alias_move_dest;
       "matrix r5 fullwidth whole" >:: test_r5_fw_whole;
       "matrix r5 table subscript" >:: test_r5_table_sub;
       "matrix r5 partial parity" >:: test_r5_partial_parity;
