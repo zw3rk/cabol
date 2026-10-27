@@ -3063,6 +3063,416 @@ let check_ws_linkage_clashes ctx =
     | [] -> ()
     | _ -> Error.raise (Error.DuplicateWsLinkage clashes)))
 
+(** Lane 37 round 6 (controller decision 1 + user decision
+    2026-10-27 "Located error, like COBOL"): CBL-76 — a numeric item
+    (PIC 9 / S9, any digits, any level, WORKING-STORAGE and LINKAGE)
+    with a NON-NUMERIC VALUE (alphanumeric literal, hex literal,
+    SPACE/SPACES, LOW-VALUE(S)) is a located compile error on the
+    Cardano target, located at the VALUE literal:
+    [p.cabol:7:27: error: [CBL-76] numeric item N (PIC 9(3)) cannot
+    have the alphanumeric VALUE "A,B"; hint: use VALUE 42, or declare
+    N PIC X(3)].
+
+    Still legal: numeric literals, ZERO/ZEROS/ZEROES, VALUE on PIC X,
+    and REDEFINES aliases without their own VALUE (a PIC 9 REDEFINES
+    over PIC X storage stays byte-backed and keeps base behavior).
+    It removes the round-2 B3/B4 shapes and the R3 F1-second-half/F4
+    shapes by construction: no accepted program declares a numeric
+    item whose initial VALUE binds bytes.
+
+    The VALUE literal carries no span (the parser records the entry
+    span from the name to the DOT, and the lane adds no grammar/AST
+    edits), so the check re-reads the declaring file and slices the
+    literal out of the entry span (quoted regions blanked first, so
+    the word VALUE inside a literal cannot match; the clause keyword
+    is the last VALUE word before the entry's final DOT). Columns
+    follow the codebase-wide convention (1-based lines, 0-based
+    columns, as [Lsp_protocol.range_of_loc] documents). When the file
+    cannot be read (LSP unsaved buffer, synthesized filename), the
+    check falls back to the declaration entry location and renders
+    the VALUE from the AST — still located, coded, and ranged. *)
+
+(** True iff [pic] is a numeric picture in the classifier's sense:
+    no alphanumeric position (checked first, like the classifier),
+    with a 9 digit. *)
+let cbl76_numeric_pic pic =
+  let has c = String.contains pic c in
+  (not (has 'X' || has 'x' || has 'A' || has 'a')) && has '9'
+
+(** True iff [value] binds bytes rather than an integer — the exact
+    negation of [ws_desc_binds_integer]'s VALUE case (usage examined
+    separately: a non-numeric VALUE is refused whatever the usage). *)
+let cbl76_value_is_non_numeric = function
+  | Some (OpLiteral _) -> true
+  | Some (OpIdentifier id) -> (
+      match String.uppercase_ascii id with
+      | "LOW-VALUE" | "LOW-VALUES" -> true
+      | _ -> false)
+  | _ -> false
+
+(** True iff [desc] violates CBL-76: a numeric PIC with a non-numeric
+    VALUE, except a REDEFINES alias without its own VALUE (it reads
+    the base's storage and stays byte-backed). *)
+let cbl76_violates (desc : data_description) =
+  (desc.redefines = None || desc.value <> None)
+  && (match desc.picture with
+     | Some pic -> cbl76_numeric_pic pic
+     | None -> false)
+  && cbl76_value_is_non_numeric desc.value
+
+(** A CBL-76 candidate: either a numeric item with a non-numeric
+    VALUE, or an 88-level condition name under a numeric conditional
+    variable (controller addendum A, 2026-10-27: COBOL refuses an
+    alphanumeric condition value on a numeric conditional; today [IF
+    name] faults "Expected bytestring constant"). Whether the 88's
+    VALUE is non-numeric is decided from the source slice at report
+    time — the AST cannot tell [VALUE "1"] from [VALUE 1] (both reach
+    [cn_value] as ["1"]). The parent description supplies the item
+    name and picture for the message. *)
+type cbl76_violation =
+  | Cbl76_item of Cabol_common.Ast.loc * data_description
+  | Cbl76_cond of Cabol_common.Ast.loc * data_description * condition_name
+
+(** All CBL-76 candidates in document order: WORKING-STORAGE entries,
+    then every LINKAGE record's entries; each item before its own
+    88s, each 88 before the next nested item (pre-order). *)
+let cbl76_collect_violations ctx =
+  let parent_is_numeric (desc : data_description) =
+    match desc.picture with
+    | Some pic -> cbl76_numeric_pic pic
+    | None -> false
+  in
+  let rec scan_entries entries =
+    List.concat_map
+      (fun (entry : data_entry node) ->
+        match entry.node with
+        | ConditionName _ -> []
+        | DataDescription d ->
+            let here =
+              if cbl76_violates d then [ Cbl76_item (entry.loc, d) ]
+              else []
+            in
+            let conds =
+              if parent_is_numeric d then
+                List.filter_map
+                  (fun (sub : data_entry node) ->
+                    match sub.node with
+                    | ConditionName cn ->
+                        Some (Cbl76_cond (sub.loc, d, cn))
+                    | DataDescription _ -> None)
+                  d.subordinates
+              else []
+            in
+            here @ conds @ scan_entries d.subordinates)
+      entries
+  in
+  let ws = scan_entries ctx.working_storage_entries in
+  let linkage =
+    List.concat_map
+      (fun (_, _, entries) -> scan_entries entries)
+      ctx.linkage_records
+  in
+  ws @ linkage
+
+(** True iff the 88's VALUE literal is non-numeric. [spelling] is the
+    source slice of the literal: quoted or hex means non-numeric, a
+    digit means an integer literal (the only other grammar shape).
+    With no slice (unreadable file) the AST cannot tell [VALUE "1"]
+    from [VALUE 1], so an integer-parsing [cn_value] stays legal and
+    only a non-integer one is refused. *)
+let cbl76_cond_value_is_non_numeric spelling
+    (cn : condition_name) =
+  match spelling with
+  | Some s when String.length s > 0 -> (
+      match s.[0] with
+      | '"' | '\'' | 'x' | 'X' -> true
+      | _ -> false)
+  | _ -> (
+      match int_of_string_opt cn.cn_value with
+      | Some _ -> false
+      | None -> true)
+
+(** Read the whole file as lines, or [None] when it cannot be read. *)
+let cbl76_read_lines filename =
+  try
+    let ic = open_in filename in
+    let rec go acc =
+      match input_line ic with
+      | line -> go (line :: acc)
+      | exception End_of_file -> close_in ic; List.rev acc
+    in
+    Some (go [])
+  with Sys_error _ -> None
+
+(** Copy of [text] with every string/hex literal's characters replaced
+    by spaces (newlines kept), so a later word search cannot match
+    inside a literal while every offset stays valid. *)
+let cbl76_blank_quoted text =
+  let n = String.length text in
+  let buf = Bytes.of_string text in
+  let is_q c = c = '"' || c = '\'' in
+  let blank i = if text.[i] <> '\n' then Bytes.set buf i ' ' in
+  let i = ref 0 in
+  while !i < n do
+    let c = text.[!i] in
+    if (c = 'x' || c = 'X') && !i + 1 < n && is_q text.[!i + 1] then begin
+      (* Hex literal: no escapes, runs to the matching quote. *)
+      let q = text.[!i + 1] in
+      blank !i; blank (!i + 1); i := !i + 2;
+      let stop = ref false in
+      while !i < n && not !stop do
+        if text.[!i] = q then (blank !i; incr i; stop := true)
+        else (blank !i; incr i)
+      done
+    end
+    else if is_q c then begin
+      blank !i; incr i;
+      let stop = ref false in
+      while !i < n && not !stop do
+        if text.[!i] = '\\' then begin
+          blank !i;
+          if !i + 1 < n then blank (!i + 1);
+          i := !i + 2
+        end
+        else if text.[!i] = c then (blank !i; incr i; stop := true)
+        else (blank !i; incr i)
+      done
+    end
+    else incr i
+  done;
+  Bytes.to_string buf
+
+(** Last standalone VALUE word in [stripped] (COBOL words join with
+    [-], so [MY-VALUE] is one word and never matches), or -1. *)
+let cbl76_last_value_word stripped =
+  let n = String.length stripped in
+  let is_word c =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+    || (c >= '0' && c <= '9') || c = '_' || c = '-'
+  in
+  let at_value i =
+    (stripped.[i] = 'V' || stripped.[i] = 'v')
+    && (stripped.[i + 1] = 'A' || stripped.[i + 1] = 'a')
+    && (stripped.[i + 2] = 'L' || stripped.[i + 2] = 'l')
+    && (stripped.[i + 3] = 'U' || stripped.[i + 3] = 'u')
+    && (stripped.[i + 4] = 'E' || stripped.[i + 4] = 'e')
+  in
+  let last = ref (-1) in
+  let i = ref 0 in
+  while !i + 5 <= n do
+    if at_value !i then begin
+      let before_ok = !i = 0 || not (is_word stripped.[!i - 1]) in
+      let after_ok = !i + 5 >= n || not (is_word stripped.[!i + 5]) in
+      if before_ok && after_ok then last := !i;
+      i := !i + 5
+    end
+    else incr i
+  done;
+  !last
+
+(** Entry-relative text of the declaration span, or [None] when the
+    span does not fit the file lines. *)
+let cbl76_entry_text lines
+    (entry_loc : Cabol_common.Ast.loc) =
+  let ls = entry_loc.line_start and le = entry_loc.line_end in
+  let total = List.length lines in
+  if ls < 1 || le < ls || le > total then None
+  else
+    let arr = Array.of_list lines in
+    let first = arr.(ls - 1) and last = arr.(le - 1) in
+    if
+      entry_loc.col_start > String.length first
+      || entry_loc.col_end > String.length last
+    then None
+    else if ls = le then
+      Some
+        (String.sub first entry_loc.col_start
+           (entry_loc.col_end - entry_loc.col_start))
+    else
+      let buf = Buffer.create 128 in
+      Buffer.add_substring buf first entry_loc.col_start
+        (String.length first - entry_loc.col_start);
+      Buffer.add_char buf '\n';
+      for i = ls to le - 2 do
+        Buffer.add_string buf arr.(i);
+        Buffer.add_char buf '\n'
+      done;
+      Buffer.add_substring buf last 0 entry_loc.col_end;
+      Some (Buffer.contents buf)
+
+(** Absolute (line, col) of the entry-relative [offset] in [text]:
+    lines 1-based, columns 0-based (the codebase convention). *)
+let cbl76_offset_pos entry_loc text offset =
+  let line = ref entry_loc.line_start in
+  let bol = ref 0 in
+  let i = ref 0 in
+  while !i < offset && !i < String.length text do
+    if text.[!i] = '\n' then begin
+      incr line;
+      bol := !i + 1
+    end;
+    incr i
+  done;
+  let col_base = if !line = entry_loc.line_start then entry_loc.col_start else 0 in
+  (!line, col_base + (offset - !bol))
+
+(** End offset (exclusive) of the literal starting at [start] in the
+    original entry text: quoted/hex runs to the closing quote, a
+    keyword/number runs to whitespace or the DOT. *)
+let cbl76_literal_end text start =
+  let n = String.length text in
+  if start >= n then n
+  else
+    let c = text.[start] in
+    if
+      (c = 'x' || c = 'X') && start + 1 < n
+      && (text.[start + 1] = '"' || text.[start + 1] = '\'')
+    then
+      let q = text.[start + 1] in
+      let i = ref (start + 2) in
+      while !i < n && text.[!i] <> q do
+        incr i
+      done;
+      min n (!i + 1)
+    else if c = '"' || c = '\'' then
+      let i = ref (start + 1) in
+      let stop = ref false in
+      while !i < n && not !stop do
+        if text.[!i] = '\\' then i := !i + 2
+        else if text.[!i] = c then begin
+          incr i;
+          stop := true
+        end
+        else incr i
+      done;
+      min n !i
+    else
+      let i = ref start in
+      while !i < n
+            && text.[!i] <> ' ' && text.[!i] <> '\t'
+            && text.[!i] <> '\n' && text.[!i] <> '\r'
+            && text.[!i] <> '.'
+      do
+        incr i
+      done;
+      !i
+
+(** The VALUE literal's location and source spelling for the entry at
+    [entry_loc]: the sliced span when the file reads, else the entry
+    location with [None] (the caller renders the VALUE from the AST).
+    Only the first error is needed, so the file is read lazily here. *)
+let cbl76_value_loc entry_loc =
+  match cbl76_read_lines entry_loc.Cabol_common.Ast.filename with
+  | None | Some [] -> (entry_loc, None)
+  | Some lines -> (
+      match cbl76_entry_text lines entry_loc with
+      | None -> (entry_loc, None)
+      | Some text ->
+          let stripped = cbl76_blank_quoted text in
+          let kw = cbl76_last_value_word stripped in
+          if kw < 0 then (entry_loc, None)
+          else
+            (* From the keyword on, scan the ORIGINAL text (the
+               stripped copy blanked the literal itself, so skipping
+               whitespace there would eat through it to the DOT).
+               Offsets agree: blanking preserves length. *)
+            let n = String.length text in
+            let is_ws c =
+              c = ' ' || c = '\t' || c = '\n' || c = '\r'
+            in
+            let j = ref (kw + 5) in
+            let skip_ws () =
+              while !j < n && is_ws text.[!j] do
+                incr j
+              done
+            in
+            skip_ws ();
+            (* Optional IS (no valid VALUE item starts with IS). *)
+            let is_is =
+              !j + 2 <= n
+              && (text.[!j] = 'I' || text.[!j] = 'i')
+              && (text.[!j + 1] = 'S' || text.[!j + 1] = 's')
+              && (!j + 2 >= n || is_ws text.[!j + 2])
+            in
+            if is_is then begin
+              j := !j + 2;
+              skip_ws ()
+            end;
+            let lit_start = !j in
+            let lit_end = cbl76_literal_end text lit_start in
+            if lit_end <= lit_start then (entry_loc, None)
+            else
+              let line1, col1 = cbl76_offset_pos entry_loc text lit_start in
+              let line2, col2 = cbl76_offset_pos entry_loc text lit_end in
+              ( {
+                  Cabol_common.Ast.filename = entry_loc.Cabol_common.Ast.filename;
+                  line_start = line1;
+                  line_end = line2;
+                  col_start = col1;
+                  col_end = col2;
+                },
+                Some (String.sub text lit_start (lit_end - lit_start)) ))
+
+(** Fallback VALUE rendering from the AST (file unreadable). *)
+let cbl76_value_fallback = function
+  | Some (OpLiteral s) -> Printf.sprintf "%S" s
+  | Some (OpIdentifier id) -> id
+  | _ -> "?"
+
+(** CBL-76 (user decision 2026-10-27 + controller addendum A): refuse
+    the first numeric item with a non-numeric VALUE, or the first
+    88-level condition name with a non-numeric VALUE under a numeric
+    conditional variable — on the Cardano target only (the Midnight
+    lowering is untouched). Runs before lowering, right after the
+    CBL-61 clash check. An 88 candidate whose sliced literal is an
+    integer is not a violation (skipped, scanning continues). *)
+let check_cbl76_numeric_values ctx =
+  if ctx.cbl57_active then (
+    let rec first candidates =
+      match candidates with
+      | [] -> ()
+      | Cbl76_item (entry_loc, desc) :: _ ->
+          let loc, spelling = cbl76_value_loc entry_loc in
+          let value_text =
+            match spelling with
+            | Some s -> s
+            | None -> cbl76_value_fallback desc.value
+          in
+          let pic =
+            match desc.picture with Some p -> p | None -> "9"
+          in
+          Error.raise
+            (Error.StringRule
+               ( loc,
+                 "CBL-76",
+                 Printf.sprintf
+                   "numeric item %s (PIC %s) cannot have the alphanumeric \
+                    VALUE %s; hint: use VALUE 42, or declare %s PIC X(3)"
+                   desc.name pic value_text desc.name ))
+      | Cbl76_cond (entry_loc, parent, cn) :: rest ->
+          let loc, spelling = cbl76_value_loc entry_loc in
+          if cbl76_cond_value_is_non_numeric spelling cn then
+            let value_text =
+              match spelling with
+              | Some s -> s
+              | None -> Printf.sprintf "%S" cn.cn_value
+            in
+            let pic =
+              match parent.picture with Some p -> p | None -> "9"
+            in
+            Error.raise
+              (Error.StringRule
+                 ( loc,
+                   "CBL-76",
+                   Printf.sprintf
+                     "condition %s of numeric item %s (PIC %s) cannot have \
+                      the alphanumeric VALUE %s; hint: use a numeric \
+                      VALUE, or declare %s PIC X(n)"
+                     cn.cn_name parent.name pic value_text parent.name ))
+          else first rest
+    in
+    first (cbl76_collect_violations ctx))
+
 (** Lane 37 LENGTH OF lowering for [AELengthOf] (round 4).
     [ws_desc] is the resolved WS
     description ([None] keeps today's lowering for linkage and

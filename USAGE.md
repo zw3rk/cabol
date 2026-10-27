@@ -326,6 +326,29 @@ prog.cabol:13:11: error: [CBL-70] STRING delimiter must be alphanumeric: WS-D is
 prog.cabol:14:11: error: [CBL-72] UNSTRING source WS-N is numeric (PIC 9(3)); use an alphanumeric item.
 ```
 
+A numeric item (`PIC 9` / `S9`, any digits, any level,
+`WORKING-STORAGE` or `LINKAGE`) with a non-numeric `VALUE` is a
+located compile error (CBL-76), reported at the `VALUE` literal
+before any statement check runs. A `PIC 9(n)` item holds an integer,
+so an alphanumeric, hex, `SPACE`/`SPACES`, or
+`LOW-VALUE`/`LOW-VALUES` initializer cannot stand:
+
+```
+prog.cabol:7:27: error: [CBL-76] numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE "A,B"; hint: use VALUE 42, or declare N PIC X(3)
+```
+
+Still legal: numeric literals, `ZERO`/`ZEROS`/`ZEROES`, any `VALUE`
+on a `PIC X` item, and a `PIC 9 REDEFINES` alias without its own
+`VALUE` over `PIC X` storage (it stays byte-backed and keeps base
+behavior). An 88-level condition name under a numeric conditional
+variable with a non-numeric `VALUE` is refused the same way at its
+literal, e.g. `prog.cabol:10:27: error: [CBL-76] condition MATCHED of numeric item N (PIC 9) cannot have the alphanumeric VALUE "a"; hint: use a numeric VALUE, or declare N PIC X(n)`.
+`THRU`, `SPACES`, `HIGH-VALUE(S)`, `QUOTE(S)` and `ALL "x"` take no
+`VALUE` position in the grammar (an 88 or item written that way is a
+parse error before any lane check runs). `Midnight` targets are
+unaffected. Register entry: CBL-76
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 `LENGTH OF` a `PIC X` scalar is its run-time byte length
 (`lengthOfByteString` of the value it holds now): with
 `01 WS-NAME PIC X(5) VALUE "ABCDE".`,
@@ -342,7 +365,7 @@ width). `LENGTH OF` a list/table still counts its elements.
 prog.cabol:16:30: error: [CBL-71] LENGTH OF a group item is not defined in CABOL (members are separate values); use LENGTH OF A, ...
 ```
 
-Register entries: CBL-69, CBL-70, CBL-71, CBL-72, CBL-73 in
+Register entries: CBL-69, CBL-70, CBL-71, CBL-72, CBL-73, CBL-76 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Subcommands

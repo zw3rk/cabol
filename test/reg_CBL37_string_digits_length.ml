@@ -1094,57 +1094,437 @@ let test_r5_redefines_group_subordinate_delimiter _ =
     ~arg:unused_datum_arg
     ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
 
-(* Round 5 B3 (reviewer probe B3-qualified-alias): the qualified read
-   uses the GRP_q_N binding directly — no redefines extraction — so
-   the classifier answers from N's own declaration (VALUE "A,B"
-   binds bytes), not from RAW. Base and HEAD both return "A,B" plus
-   padding (byte-identical UPLC); the round-4 head exited 6 here. *)
-let test_r5_qualified_alias_bytes _ =
-  check_value_both ~label:"r5-qualified-alias-bytes"
-    ~ws:
-      ("       01 GRP.\n"
-     ^ "           05 RAW PIC 9(3) VALUE 42.\n"
-     ^ "           05 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n"
-     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+
+(* Round 6 CBL-76: the VALUE literal carries no span (the parser
+   records the entry span from the name to the DOT, and the lane adds
+   no grammar/AST edits), so the check slices it from the declaring
+   file. These tests write the source to a temp file and parse that
+   file (not parse_string), so the locator reads the same bytes back.
+   [literal] is the exact VALUE literal spelling, located via
+   [index_after]/[line_col_of] (1-based line, 0-based column — the
+   lexer reports a token where it starts). *)
+let lower_cbl76_file ~needle ~literal ~message source =
+  let path = Filename.temp_file "lane37_cbl76_" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      let program =
+        match Parse.parse_file path with
+        | Error err ->
+            assert_failure
+              (Printf.sprintf "%s: test program must parse: %s" needle
+                 (Parse.format_error err))
+        | Ok program -> program
+      in
+      (match Validator.validate_program program with
+      | Validator.Valid -> ()
+      | Validator.Invalid errors ->
+          assert_failure
+            (Printf.sprintf "%s: expected clean validation, got: %s" needle
+               (String.concat "; "
+                  (List.map Validator.format_validation_error errors))));
+      match
+        (try
+           let _ = Transform.transform_program program in
+           None
+         with Cabol_cps.Transform_error.Error
+                (Cabol_cps.Transform_error.StringRule (loc, code, message')) ->
+           Some (loc, code, message')
+         | Cabol_cps.Transform_error.Error err ->
+             assert_failure
+               (Printf.sprintf "%s: expected CBL-76 refusal, got: %s" needle
+                  (Cabol_cps.Transform_error.to_string err)))
+      with
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: expected CBL-76 refusal, lowered cleanly" needle)
+      | Some (loc, code, message') ->
+          let expected_line, expected_col =
+            line_col_of source (index_after source 0 literal)
+          in
+          let expected_full =
+            Printf.sprintf "%s:%d:%d: error: [CBL-76] %s" path expected_line
+              expected_col message
+          in
+          let actual_full =
+            Cabol_cps.Transform_error.to_string
+              (Cabol_cps.Transform_error.StringRule (loc, code, message'))
+          in
+          assert_equal ~msg:(needle ^ ": located CBL-76 refusal") expected_full
+            actual_full)
+
+(* Round 6 CBL-76 positive: a numeric PIC with an alphanumeric VALUE
+   is refused at the VALUE literal (user decision 2026-10-27, the
+   decision's example shape: 7-space indent puts the literal at
+   column 27). *)
+let test_cbl76_alphanumeric_literal _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC 9(3) VALUE \"A,B\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-alphanumeric" ~literal:"\"A,B\""
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 6 CBL-76 positive, signed (R3 F4 shape): PIC S9 with a text
+   VALUE is refused at the literal. Width-matching (1 byte into
+   S9(1)) so the PIC/VALUE width check passes through to CBL-76. *)
+let test_cbl76_signed_text _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC S9(1) VALUE \"A\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-signed" ~literal:"\"A\""
+    ~message:
+      "numeric item N (PIC S9(1)) cannot have the alphanumeric VALUE \
+       \"A\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 6 CBL-76 positives: SPACES, LOW-VALUES, and hex literals. *)
+let test_cbl76_spaces _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC 9(3) VALUE SPACES.\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-spaces" ~literal:"SPACES"
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       SPACES; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+let test_cbl76_low_values _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC 9(3) VALUE LOW-VALUES.\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-low-values" ~literal:"LOW-VALUES"
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       LOW-VALUES; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+let test_cbl76_hex _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC 9(2) VALUE x\"4142\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-hex" ~literal:"x\"4142\""
+    ~message:
+      "numeric item N (PIC 9(2)) cannot have the alphanumeric VALUE \
+       x\"4142\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 6 CBL-76: any level — a subordinate numeric item with a text
+   VALUE is refused at its literal. *)
+let test_cbl76_nested_level _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+        ^ "           05 N PIC 9(3) VALUE \"A,B\".\n"
+        ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N OF GRP DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-nested" ~literal:"\"A,B\""
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 6 CBL-76: a REDEFINES alias WITH its own text VALUE is
+   refused (round-2 B3 shape, removed by construction). *)
+let test_cbl76_redefines_own_text_value _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 RAW PIC 9(3) VALUE 42.\n"
+       ^ "           05 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n"
+       ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N OF GRP DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-redefines-own-value" ~literal:"\"A,B\""
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 6 CBL-76 near-misses (must compile): numeric literal, ZERO,
+   text VALUE on PIC X, and a PIC 9 REDEFINES alias without its own
+   VALUE over PIC X storage (stays byte-backed, base behavior). *)
+let test_cbl76_near_miss_numeric _ =
+  check_value_both ~label:"cbl76-near-miss-numeric"
+    ~ws:("       01 N PIC 9(3) VALUE 42.\n" ^ ws_out6)
     ~linkage:no_linkage
     ~stmts:
-      {|           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.
-           GOBACK RETURNING OUT.
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
 |}
     ~arg:unused_datum_arg
-    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+    ~expect:"(con bytestring #3034322d2d2d)"
 
-(* Round 5 B4 (reviewer probes B4-bytes-unstring/delimiter): a numeric PIC with an
-   alphanumeric VALUE binds bytes, so the UNSTRING source and
-   delimiter checks must not refuse it. Base and HEAD both evaluate
-   ("A" / "X"); the round-4 head refused CBL-72 / CBL-70. *)
-let test_r5_bytes_valued_numeric_unstring _ =
-  check_value_both ~label:"r5-bytes-numeric-unstring"
-    ~ws:
-      ("       01 GRP.\n"
-     ^ "           05 N PIC 9(3) VALUE \"A,B\".\n"
-     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+let test_cbl76_near_miss_zero _ =
+  check_value_both ~label:"cbl76-near-miss-zero"
+    ~ws:("       01 N PIC 9(3) VALUE ZERO.\n" ^ ws_out6)
     ~linkage:no_linkage
     ~stmts:
-      {|           UNSTRING N OF GRP DELIMITED BY "," INTO OUT
-           END-UNSTRING.
-           GOBACK RETURNING OUT.
-|}
-    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
-
-let test_r5_bytes_valued_numeric_delimiter _ =
-  check_value_both ~label:"r5-bytes-numeric-delimiter"
-    ~ws:
-      ("       01 GRP.\n"
-     ^ "           05 N PIC 9(3) VALUE \"A,B\".\n"
-     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
-    ~linkage:no_linkage
-    ~stmts:
-      {|           STRING "XA,BY" DELIMITED BY N OF GRP INTO OUT END-STRING.
-           GOBACK RETURNING OUT.
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
 |}
     ~arg:unused_datum_arg
-    ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+    ~expect:"(con bytestring #3030302d2d2d)"
+
+let test_cbl76_near_miss_picx _ =
+  check_value_both ~label:"cbl76-near-miss-picx"
+    ~ws:("       01 N PIC X(3) VALUE \"A,B\".\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #412c422d2d2d)"
+
+let test_cbl76_near_miss_redefines_alias _ =
+  check_value_both ~label:"cbl76-near-miss-redefines"
+    ~ws:
+      ("       01 RAW PIC X(3) VALUE \"A,B\".\n"
+     ^ "       01 N REDEFINES RAW PIC 9(3).\n"
+     ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #412c422d2d2d)"
+
+(* Round 6 CBL-76: R3 F1-move shape — the SOURCE carries the text
+   VALUE, so the declaration of SRC is refused at its VALUE literal
+   (document order: N is clean, SRC fires). *)
+let test_cbl76_f1_move_source _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 N PIC 9(3) VALUE 42.\n"
+       ^ "       01 SRC PIC 9(3) VALUE \"A,B\".\n"
+       ^ ws_out6)
+      ~linkage:no_linkage
+      {|           MOVE SRC TO N.
+           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-f1-move" ~literal:"\"A,B\""
+    ~message:
+      "numeric item SRC (PIC 9(3)) cannot have the alphanumeric VALUE \
+       \"A,B\"; hint: use VALUE 42, or declare SRC PIC X(3)"
+    source
+
+(* Round 6 CBL-76: R3 F1-compute shape — a numeric item initialized
+   with a text VALUE is refused at the literal even though the
+   procedure would overwrite it with an integer. *)
+let test_cbl76_f1_compute_overwrite _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC 9(3) VALUE \"A,B\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           COMPUTE N = 40 + 2.
+           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-f1-compute" ~literal:"\"A,B\""
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 6 CBL-76, controller addendum A: an 88-level condition name
+   with a text VALUE under a numeric conditional variable is refused
+   at the 88's VALUE literal (today IF MATCHED faults "Expected
+   bytestring constant"). *)
+let test_cbl76_88_string _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 N PIC 9 VALUE 1.\n"
+        ^ "          88 MATCHED VALUE \"a\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-88-string" ~literal:"\"a\""
+    ~message:
+      "condition MATCHED of numeric item N (PIC 9) cannot have the \
+       alphanumeric VALUE \"a\"; hint: use a numeric VALUE, or declare \
+       N PIC X(n)"
+    source
+
+(* Round 6 CBL-76 near-miss: an 88 with an integer VALUE under a
+   numeric conditional stays legal and evaluates (MATCHED is true). *)
+let test_cbl76_88_integer_value _ =
+  check_value_both ~label:"cbl76-88-integer-near-miss"
+    ~ws:
+      ("       01 N PIC 9 VALUE 1.\n"
+      ^ "          88 MATCHED VALUE 1.\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #594553)"
+
+(* Round 6 CBL-76 near-miss: an 88 with a text VALUE under a PIC X
+   conditional stays legal and evaluates. *)
+let test_cbl76_88_picx_value _ =
+  check_value_both ~label:"cbl76-88-picx-near-miss"
+    ~ws:
+      ("       01 N PIC X VALUE \"a\".\n"
+      ^ "          88 MATCHED VALUE \"a\".\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #594553)"
+
+(* Round 6 CBL-76, controller addendum D: a VALUE literal on a
+   continuation line is located on that line (the entry span covers
+   both lines; the slicer maps the offset back). *)
+let test_cbl76_continuation_line _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC 9(3)\n" ^ "           VALUE \"A,B\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-continuation" ~literal:"\"A,B\""
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 6 CBL-76, controller addendum D: an item declared in a
+   copybook is located inside the copybook (entry locs name the
+   copybook file, so the slicer reads it back). *)
+let test_cbl76_copybook _ =
+  let dir = Filename.get_temp_dir_name () in
+  let book_name =
+    Printf.sprintf "lane37_cbl76_%d.cpy" (Unix.getpid ())
+  in
+  let book_path = Filename.concat dir book_name in
+  let book_stem = Filename.chop_suffix book_name ".cpy" in
+  let book_content = "       01 N PIC 9(3) VALUE \"A,B\".\n" in
+  let main_source =
+    prog ~id:"LANE37"
+      ~ws:(Printf.sprintf "       COPY %s.\n" book_stem ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  let main_path = Filename.temp_file "lane37_cbl76_main_" ".cabol" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove book_path with Sys_error _ -> ());
+      (try Sys.remove main_path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin book_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc book_content);
+      let oc = open_out_bin main_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc main_source);
+      let program =
+        match Parse.parse_file ~copy_dirs:[ dir ] main_path with
+        | Error err ->
+            assert_failure
+              (Printf.sprintf "cbl76-copybook: test program must parse: %s"
+                 (Parse.format_error err))
+        | Ok program -> program
+      in
+      (match Validator.validate_program program with
+      | Validator.Valid -> ()
+      | Validator.Invalid errors ->
+          assert_failure
+            (Printf.sprintf
+               "cbl76-copybook: expected clean validation, got: %s"
+               (String.concat "; "
+                  (List.map Validator.format_validation_error errors))));
+      let loc, code, message =
+        match
+          (try
+             let _ = Transform.transform_program program in
+             None
+           with Cabol_cps.Transform_error.Error
+                  (Cabol_cps.Transform_error.StringRule
+                     (loc, code, message)) ->
+             Some (loc, code, message)
+           | Cabol_cps.Transform_error.Error err ->
+               assert_failure
+                 (Printf.sprintf "cbl76-copybook: expected CBL-76 refusal, got: %s"
+                    (Cabol_cps.Transform_error.to_string err)))
+        with
+        | None ->
+            assert_failure
+              "cbl76-copybook: expected CBL-76 refusal, lowered cleanly"
+        | Some refusal -> refusal
+      in
+      let expected_line, expected_col =
+        line_col_of book_content (index_after book_content 0 "\"A,B\"")
+      in
+      let expected_full =
+        Printf.sprintf "%s:%d:%d: error: [CBL-76] %s" book_path
+          expected_line expected_col
+          "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+           \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+      in
+      let actual_full =
+        Cabol_cps.Transform_error.to_string
+          (Cabol_cps.Transform_error.StringRule (loc, code, message))
+      in
+      assert_equal ~msg:"cbl76-copybook: located CBL-76 refusal" expected_full
+        actual_full)
 
 let suite =
   "lane37_string_digits_length"
@@ -1203,11 +1583,26 @@ let suite =
          >:: test_r5_redefines_group_subordinate_unstring;
          "r5-group-subordinate-delimiter"
          >:: test_r5_redefines_group_subordinate_delimiter;
-         "r5-qualified-alias-bytes" >:: test_r5_qualified_alias_bytes;
-         "r5-bytes-numeric-unstring"
-         >:: test_r5_bytes_valued_numeric_unstring;
-         "r5-bytes-numeric-delimiter"
-         >:: test_r5_bytes_valued_numeric_delimiter;
+         "cbl76-alphanumeric-literal" >:: test_cbl76_alphanumeric_literal;
+         "cbl76-signed-text" >:: test_cbl76_signed_text;
+         "cbl76-spaces" >:: test_cbl76_spaces;
+         "cbl76-low-values" >:: test_cbl76_low_values;
+         "cbl76-hex" >:: test_cbl76_hex;
+         "cbl76-nested-level" >:: test_cbl76_nested_level;
+         "cbl76-redefines-own-text-value"
+         >:: test_cbl76_redefines_own_text_value;
+         "cbl76-f1-move-source" >:: test_cbl76_f1_move_source;
+         "cbl76-f1-compute-overwrite" >:: test_cbl76_f1_compute_overwrite;
+         "cbl76-near-miss-numeric" >:: test_cbl76_near_miss_numeric;
+         "cbl76-near-miss-zero" >:: test_cbl76_near_miss_zero;
+         "cbl76-near-miss-picx" >:: test_cbl76_near_miss_picx;
+         "cbl76-near-miss-redefines-alias"
+         >:: test_cbl76_near_miss_redefines_alias;
+         "cbl76-88-string" >:: test_cbl76_88_string;
+         "cbl76-88-integer-near-miss" >:: test_cbl76_88_integer_value;
+         "cbl76-88-picx-near-miss" >:: test_cbl76_88_picx_value;
+         "cbl76-continuation-line" >:: test_cbl76_continuation_line;
+         "cbl76-copybook" >:: test_cbl76_copybook;
          "no-formatter-when-unused" >:: test_no_formatter_when_unused;
          "formatter-shared" >:: test_formatter_shared;
        ]

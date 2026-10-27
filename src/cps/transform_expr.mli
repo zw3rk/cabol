@@ -104,6 +104,13 @@ val refuse_linkage_write_at :
     No-op when CBL-57 is inactive (non-Cardano target). *)
 val check_ws_linkage_clashes : Transform_context.context -> unit
 
+(** Lane 37 round 6 (controller decision 1 + user decision 2026-10-27):
+    CBL-76 — refuse a numeric item (PIC 9 / S9, any digits, any level,
+    WORKING-STORAGE and LINKAGE) with a non-numeric VALUE, located at
+    the VALUE literal. No-op when CBL-57 is inactive (non-Cardano
+    target). *)
+val check_cbl76_numeric_values : Transform_context.context -> unit
+
 (** The [target]-th written-operand location of the innermost
     statement (the same resolution the CBL-57 refusal uses): by
     physical statement-node identity first, then the statement

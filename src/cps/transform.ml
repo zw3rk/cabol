@@ -8642,6 +8642,13 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      be present. *)
   Transform_expr.check_ws_linkage_clashes ctx;
 
+  (* Lane 37 round 6 (controller decision 1): CBL-76 — a numeric item
+     with a non-numeric VALUE is a located compile error on the
+     Cardano target. Declaration-only, before lowering (hence before
+     any lane-37 statement refusal), right after the CBL-61 clash
+     check. *)
+  Transform_expr.check_cbl76_numeric_values ctx;
+
 
   (* A parameter is a compile-time constant (SUB-PARAM-1): refuse every
      procedure write to a SCRIPT-PARAMETERS name before lowering. *)
