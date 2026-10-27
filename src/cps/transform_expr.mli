@@ -117,6 +117,27 @@ val find_pic :
 val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option
+
+(** Lane 37 round 4: resolve a STRING/UNSTRING/LENGTH OF operand to
+    its WORKING-STORAGE declaration — one classifier for bare and
+    qualified operands. Returns the display name ([field OF record
+    ...]) with the description, or [None] when the operand keeps
+    today's path (linkage, undeclared, non-identifier). *)
+val resolve_ws_operand_desc :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  (string * Cabol_common.Ast.data_description) option
+
+(** Lane 37 round 4: follow a REDEFINES chain to the ultimate base
+    description ([None] for non-aliases and dangling bases). *)
+val redefines_ultimate_base_desc :
+  Transform_context.context ->
+  Cabol_common.Ast.data_description ->
+  Cabol_common.Ast.data_description option
+
+(** Lane 37 round 4: true iff the description's bound value is a
+    UPLC integer (mirror of [Transform_perf.scalar_default]). *)
+val ws_desc_binds_integer : Cabol_common.Ast.data_description -> bool
 val find_datum_description :
   (Cabol_common.Ast.identifier * Cabol_common.Ast.loc
    * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->

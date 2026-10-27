@@ -2690,22 +2690,6 @@ and check_string_tally ctx ~target name =
     arrive as Plutus Data) and PIC-less integer items (S1's n-digit
     rule needs a declared width). *)
 
-(** [find_ws_desc ctx name]: the WORKING-STORAGE description of
-    [name] ([None] for linkage-only/undeclared names). WS-first like
-    [Transform_expr.find_data_desc], but linkage descriptions are
-    excluded since linkage reads arrive as Plutus Data. *)
-and find_ws_desc ctx name =
-  let rec scan entries =
-    List.find_map
-      (fun (entry : data_entry node) ->
-        match entry.node with
-        | DataDescription d when same_ident d.name name -> Some d
-        | DataDescription d -> scan d.subordinates
-        | ConditionName _ -> None)
-      entries
-  in
-  scan ctx.working_storage_entries
-
 (** True iff [pic] carries a sign (S9): COBOL sign-overpunch
     territory, which lane 37 refuses (CBL-69) instead of inventing. *)
 and string_pic_is_signed pic =
@@ -2734,26 +2718,66 @@ and ws_desc_value_binds_integer d =
     no run-time formatter is needed for it. *)
 and string_digits_of_int n = string_of_int (abs n)
 
+(** Round 4 (controller decision 3): the integer-vs-bytes answer for
+    an operand description — from the ultimate REDEFINES base for
+    aliases (a read extracts from base storage, so the alias's
+    compiled value IS the base's bound value), from the description
+    itself otherwise. For non-aliases this is exactly
+    [ws_desc_value_binds_integer]. *)
+and operand_value_binds_integer ctx d =
+  match Transform_expr.redefines_ultimate_base_desc ctx d with
+  | Some base -> Transform_expr.ws_desc_binds_integer base
+  | None -> ws_desc_value_binds_integer d
+
+(** Round 4: true iff [d] is a REDEFINES alias over byte-backed
+    storage. Its compiled value IS those bytes (whole-window
+    extraction is the base term itself), so it keeps today's
+    alphanumeric path and is never a numeric delimiter or source. *)
+and alias_is_byte_backed ctx (d : data_description) =
+  d.redefines <> None && not (operand_value_binds_integer ctx d)
+
 (** Classify a WS description as a STRING source operand: groups,
-    whole tables, aliases and non-DISPLAY usages keep today's path,
-    as do PIC-less items (S1's n-digit rule needs a declared width)
-    and pictures with no numeric positions. *)
-and ws_string_desc_shape name d =
+    whole tables and non-DISPLAY usages keep today's path, as do
+    PIC-less items (S1's n-digit rule needs a declared width) and
+    pictures with no numeric positions. REDEFINES aliases classify by
+    what their compiled value IS at run time (round 4, controller
+    decision 3): an alias over byte-backed storage keeps today's
+    path; an alias over integer-bound storage follows the numeric
+    rules with the alias's own declared width (the extraction window
+    the read materializes, whose usage clause the extraction
+    ignores). *)
+and ws_string_desc_shape ctx name d =
   if d.subordinates <> [] || d.occurs <> None || d.occurs_dynamic
-     || d.redefines <> None || d.map_of <> None || d.optional_item then
+     || d.map_of <> None || d.optional_item then
     SBytes
   else (
-    match d.usage with
-    | Some (Binary | Data) -> SBytes
-    | _ -> (
-        match d.picture with
-        | Some pic when string_pic_is_alpha pic -> SBytes
-        | Some pic when string_pic_is_signed pic -> SSigned (name, pic)
-        | Some pic when String.contains pic '9' ->
-            if ws_desc_value_binds_integer d then
-              SIntWidth (Redefines_utils.pic_length pic, name)
-            else SBytes
-        | _ -> SBytes))
+    match Transform_expr.redefines_ultimate_base_desc ctx d with
+    | Some base when not (Transform_expr.ws_desc_binds_integer base) ->
+        SBytes
+    | alias_base ->
+        let value_is_int =
+          match alias_base with
+          | Some base -> Transform_expr.ws_desc_binds_integer base
+          | None -> ws_desc_value_binds_integer d
+        in
+        let usage_ok =
+          match d.redefines with
+          | Some _ -> true
+          | None -> (
+              match d.usage with
+              | Some (Binary | Data) -> false
+              | _ -> true)
+        in
+        if not usage_ok then SBytes
+        else (
+          match d.picture with
+          | Some pic when string_pic_is_alpha pic -> SBytes
+          | Some pic when string_pic_is_signed pic -> SSigned (name, pic)
+          | Some pic when String.contains pic '9' ->
+              if value_is_int then
+                SIntWidth (Redefines_utils.pic_length pic, name)
+              else SBytes
+          | _ -> SBytes))
 
 (** Classify a WS OCCURS element read as a STRING operand by the
     array's declared element picture (the same picture
@@ -2768,15 +2792,17 @@ and array_elem_string_shape ctx arr =
       SIntElemWidth (Redefines_utils.pic_length pic, arr)
   | _ -> SBytes
 
-(** Classify a STRING source operand. Pure (never raises): the
-    CBL-69 refusal is raised by the statement checks. *)
+(** Classify a STRING source operand (round 4: one classifier for
+    bare and qualified operands — the operand resolves to its
+    declaration and the same shape rules apply). Pure (never raises):
+    the CBL-69 refusal is raised by the statement checks. *)
 and classify_string_source ctx op =
   match op with
   | OpInteger n -> SIntLit (string_digits_of_int n)
-  | OpIdentifier id -> (
-      match find_ws_desc ctx id with
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
+      match Transform_expr.resolve_ws_operand_desc ctx op with
       | None -> SBytes
-      | Some d -> ws_string_desc_shape id d)
+      | Some (name, d) -> ws_string_desc_shape ctx name d)
   | OpArrayAccess (arr, _) -> array_elem_string_shape ctx arr
   | OpQualifiedArray (field, _, _) -> array_elem_string_shape ctx field
   | _ -> SBytes
@@ -2789,19 +2815,30 @@ and string_delim_numeric_detail ctx op =
   let pic_detail name pic =
     Some (Printf.sprintf "%s is declared as PIC %s" name pic)
   in
+  let ws_detail name d =
+    match d.picture with
+    | Some pic when string_pic_is_alpha pic -> None
+    | Some pic when String.contains pic '9' -> pic_detail name pic
+    | _ when operand_value_binds_integer ctx d ->
+        Some (Printf.sprintf "%s holds an integer value, not bytes" name)
+    | _ -> None
+  in
+  (* Round 4: one classifier for bare and qualified operands, and
+     byte-backed REDEFINES storage is never a numeric delimiter
+     (its compiled value IS those bytes). *)
+  let ws_operand_detail () =
+    match Transform_expr.resolve_ws_operand_desc ctx op with
+    | Some (_, d) when alias_is_byte_backed ctx d -> None
+    | Some (name, d) -> ws_detail name d
+    | None -> None
+  in
   match op with
   | OpInteger n ->
       Some (Printf.sprintf "it is the numeric literal %d" n)
   | OpIdentifier id -> (
-      match find_ws_desc ctx id with
-      | Some d -> (
-          match d.picture with
-          | Some pic when string_pic_is_alpha pic -> None
-          | Some pic when String.contains pic '9' -> pic_detail id pic
-          | _ when ws_desc_value_binds_integer d ->
-              Some
-                (Printf.sprintf "%s holds an integer value, not bytes" id)
-          | _ -> None)
+      match Transform_expr.resolve_ws_operand_desc ctx op with
+      | Some (_, d) when alias_is_byte_backed ctx d -> None
+      | Some (name, d) -> ws_detail name d
       | None -> (
           match Transform_expr.find_data_desc ctx id with
           | Some { picture = Some pic; _ }
@@ -2809,6 +2846,7 @@ and string_delim_numeric_detail ctx op =
                  && String.contains pic '9' ->
               pic_detail id pic
           | _ -> None))
+  | OpQualified _ | OpQualifiedMulti _ -> ws_operand_detail ()
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
       match Transform_expr.find_pic ctx arr with
       | Some pic
@@ -2867,16 +2905,27 @@ and unstring_source_numeric_detail ctx op =
   let is_numeric_pic pic =
     (not (string_pic_is_alpha pic)) && String.contains pic '9'
   in
-  match op with
-  | OpIdentifier id -> (
-      match find_ws_desc ctx id with
-      | Some { picture = Some pic; _ } when is_numeric_pic pic ->
-          Some (id, pic)
-      | _ -> (
+  (* Round 4: one classifier for bare and qualified operands, and a
+     byte-backed REDEFINES alias is never a numeric source (its
+     compiled value IS those bytes). *)
+  let ws_source_detail () =
+    let linkage_fallback () =
+      match op with
+      | OpIdentifier id -> (
           match Transform_expr.find_data_desc ctx id with
           | Some { picture = Some pic; _ } when is_numeric_pic pic ->
               Some (id, pic)
-          | _ -> None))
+          | _ -> None)
+      | _ -> None
+    in
+    match Transform_expr.resolve_ws_operand_desc ctx op with
+    | Some (_, d) when alias_is_byte_backed ctx d -> None
+    | Some (name, { picture = Some pic; _ }) when is_numeric_pic pic ->
+        Some (name, pic)
+    | _ -> linkage_fallback ()
+  in
+  match op with
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> ws_source_detail ()
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
       match Transform_expr.find_pic ctx arr with
       | Some pic when is_numeric_pic pic -> Some (arr, pic)
@@ -2886,21 +2935,24 @@ and unstring_source_numeric_detail ctx op =
 (** [Some name] iff [op] is a PIC-less integer-bound WS scalar used as
     a STRING source (Q4, CBL-73): `01 N VALUE 42` holds an integer
     but declares no digit width, so S1's n-digit rule cannot apply.
-    Literals keep the static-digits path; BINARY/DATA usages,
-    groups/tables/aliases and linkage names keep today's path. *)
+    Literals keep the static-digits path; BINARY/DATA usages and
+    groups/tables keep today's path (round 4: the old
+    [d.redefines = None] guard is subsumed — non-aliases never carry
+    REDEFINES, while an integer-bound alias answers from its base —
+    and linkage names keep today's path). *)
 and string_source_no_pic_detail ctx op =
   match op with
-  | OpIdentifier id -> (
-      match find_ws_desc ctx id with
-      | Some d
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
+      match Transform_expr.resolve_ws_operand_desc ctx op with
+      | Some (name, d)
         when d.picture = None && d.subordinates = [] && d.occurs = None
-             && (not d.occurs_dynamic) && d.redefines = None
-             && d.map_of = None && (not d.optional_item)
+             && (not d.occurs_dynamic) && d.map_of = None
+             && (not d.optional_item)
              && (match d.usage with
                  | None | Some Display -> true
                  | _ -> false)
-             && ws_desc_value_binds_integer d ->
-          Some id
+             && operand_value_binds_integer ctx d ->
+          Some name
       | _ -> None)
   | _ -> None
 

@@ -282,6 +282,165 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** Lane 37 round 4: the direct subordinate [field] of a WS group
+    description, if any. *)
+let find_ws_group_member group_desc field =
+  List.find_map
+    (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription s ->
+          if same_ident s.name field then Some s else None
+      | ConditionName _ -> None)
+    group_desc.subordinates
+
+(** Lane 37 round 4: the first WS group named [name] anywhere in
+    WORKING-STORAGE (groups nest, so the search descends). *)
+let find_ws_group ctx name =
+  let rec scan entries =
+    match entries with
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription d when same_ident d.name name -> Some d
+        | DataDescription d -> (
+            match scan d.subordinates with
+            | Some _ as found -> found
+            | None -> scan rest)
+        | ConditionName _ -> scan rest)
+  in
+  scan ctx.working_storage_entries
+
+(** Lane 37 round 4: the subordinate [field] of a WS group named
+    [record] (the first group with that subordinate; same-named
+    groups without it are skipped). Mirrors the [record_has_field]
+    check in [transform_operand]: the qualified read binds
+    [record_q_field] exactly when such a group exists. *)
+let find_ws_qualified_member ctx field record =
+  let rec scan entries =
+    match entries with
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription d when same_ident d.name record -> (
+            match find_ws_group_member d field with
+            | Some _ as found -> found
+            | None -> scan rest)
+        | DataDescription d -> (
+            match scan d.subordinates with
+            | Some _ as found -> found
+            | None -> scan rest)
+        | ConditionName _ -> scan rest)
+  in
+  scan ctx.working_storage_entries
+
+(** Lane 37 round 4: hierarchical descent for [field OF r1 OF ...],
+    where [records] is innermost-first. Finds the outermost
+    qualifier anywhere in WS, then descends inward; each
+    intermediate qualifier must name a group subordinate. *)
+let find_ws_multi_member ctx field records =
+  match List.rev records with
+  | [] -> find_ws_data_desc ctx field
+  | outer :: inners -> (
+      match find_ws_group ctx outer with
+      | None -> None
+      | Some group ->
+          let rec descend group_desc = function
+            | [] -> find_ws_group_member group_desc field
+            | r :: rs -> (
+                match find_ws_group_member group_desc r with
+                | Some sub when sub.subordinates <> [] -> descend sub rs
+                | _ -> None)
+          in
+          descend group inners)
+
+(** Lane 37 round 4: resolve a STRING/UNSTRING/LENGTH OF operand to
+    its WORKING-STORAGE declaration — one classifier for bare and
+    qualified operands (controller decision, round 4).
+
+    - [OpIdentifier id]: the WS description of [id] ([None] for
+      linkage-only/undeclared names; linkage reads arrive as Plutus
+      Data, so they keep today's path).
+    - [OpQualified (field, record)]: the subordinate [field] of the
+      WS group [record] — the declaration the qualified read is
+      bound from (see [Transform_perf.build_var_init_list]). When no
+      WS group [record] has that subordinate, the read falls back to
+      the bare name, so resolve the bare name instead.
+    - [OpQualifiedMulti (field, records)]: hierarchical descent from
+      the outermost qualifier to the declaration at the qualified
+      path; on failure the bare name (the WS read fallback is the
+      bare binding).
+
+    A LINKAGE resolution keeps today's path ([None]). Returns the
+    display name ([field OF record ...]) with the description. *)
+let resolve_ws_operand_desc ctx op =
+  let linkage_hit field records =
+    Option.is_some
+      (Field_resolver.resolve_qualified_field ctx.linkage_records
+         ctx.linkage_param_names field records)
+  in
+  let bare field =
+    match find_ws_data_desc ctx field with
+    | None -> None
+    | Some d -> Some (field, d)
+  in
+  match op with
+  | OpIdentifier id -> bare id
+  | OpQualified (field, record) ->
+      if linkage_hit field [record] then None
+      else (
+        match find_ws_qualified_member ctx field record with
+        | Some d -> Some (field ^ " OF " ^ record, d)
+        | None -> bare field)
+  | OpQualifiedMulti (field, []) -> bare field
+  | OpQualifiedMulti (field, records) ->
+      if linkage_hit field records then None
+      else (
+        match find_ws_multi_member ctx field records with
+        | Some d -> Some (field ^ " OF " ^ String.concat " OF " records, d)
+        | None -> bare field)
+  | _ -> None
+
+(** Lane 37 round 4 (controller decision 3): follow a REDEFINES
+    chain to the ultimate base description. Reads of an alias
+    extract from the base field ([transform_identifier] applies
+    [generate_numeric_extraction] to the base term), so the alias's
+    compiled value IS the base storage: byte-backed when the base
+    binds bytes, integer-bound when the base binds an integer.
+    Returns [None] for non-aliases and for dangling bases;
+    cycle-guarded like [follow_redefines]. *)
+let redefines_ultimate_base_desc ctx (desc : data_description) =
+  let rec loop seen (d : data_description) =
+    match d.redefines with
+    | None -> Some d
+    | Some base_name when List.exists (same_ident base_name) seen -> None
+    | Some base_name -> (
+        match find_ws_data_desc ctx base_name with
+        | None -> None
+        | Some base -> loop (base_name :: seen) base)
+  in
+  match desc.redefines with None -> None | Some _ -> loop [] desc
+
+(** Lane 37 round 4 (controller decision 3): true iff [desc]'s bound
+    value is a UPLC integer — an exact mirror of
+    [Transform_perf.scalar_default]'s integer-vs-bytes decision
+    (Binary/Data usage binds bytes; a literal or LOW-VALUES value
+    binds bytes; any other VALUE binds an integer; otherwise a
+    numeric picture binds integer zero and anything else binds empty
+    bytes). Byte-backed-ness is its negation. *)
+let ws_desc_binds_integer (desc : data_description) =
+  (match desc.usage with Some (Binary | Data) -> false | _ -> true)
+  && (match desc.value with
+      | Some (OpLiteral _) -> false
+      | Some (OpIdentifier id) -> (
+          match String.uppercase_ascii id with
+          | "LOW-VALUE" | "LOW-VALUES" -> false
+          | _ -> true)
+      | Some _ -> true
+      | None -> (
+          match desc.picture with
+          | Some pic when String.contains pic '9' -> true
+          | _ -> false))
+
 (** Transform an identifier that might be a field access or REDEFINES.
 
     Resolution order:
@@ -2871,6 +3030,112 @@ let check_ws_linkage_clashes ctx =
     | [] -> ()
     | _ -> Error.raise (Error.DuplicateWsLinkage clashes)))
 
+(** Lane 37 LENGTH OF lowering for [AELengthOf] (round 4).
+    [ws_desc] is the resolved WS
+    description ([None] keeps today's lowering for linkage and
+    undeclared names), [read_scalar] lowers the operand for the PIC X
+    run-time-length path, and [list_name] is the variable the
+    list-count path measures.
+
+    Order (controller decision, round 4): a table (any OCCURS item,
+    group or elementary) keeps the base list count; CBL-71 applies
+    only to a group item WITHOUT OCCURS; then the scalar rules (WS
+    PIC 9(n)/S9(n) is the compile-time constant n, WS PIC X is its
+    run-time byte length). REDEFINES aliases keep today's list-count
+    lowering exactly (base behavior, byte-identical). *)
+let lower_length_of ctx expr ws_desc read_scalar list_name =
+  let length_operand_loc () =
+    if expr.loc.filename <> "" then expr.loc
+    else (match !Utils.current_stmt_loc with
+      | Some l -> l
+      | None -> dummy_loc)
+  in
+  (match ws_desc with
+   | Some d when d.subordinates <> [] && d.occurs = None
+        && (not d.occurs_dynamic) ->
+       let member_names =
+         List.filter_map
+           (fun (entry : data_entry node) ->
+             match entry.node with
+             | DataDescription dd -> Some dd.name
+             | ConditionName _ -> None)
+           d.subordinates
+       in
+       let shown =
+         let rec take n acc = function
+           | [] -> List.rev acc
+           | _ when n <= 0 -> List.rev acc
+           | x :: xs -> take (n - 1) (x :: acc) xs
+         in
+         take 3 [] member_names
+       in
+       let hint =
+         match shown with
+         | [] -> "use LENGTH OF its members"
+         | names ->
+             let listed = "use LENGTH OF " ^ String.concat ", " names in
+             if List.length member_names > List.length shown then
+               listed ^ ", ..."
+             else listed
+       in
+       Error.raise
+         (Error.StringRule
+            ( length_operand_loc (),
+              "CBL-71",
+              Printf.sprintf
+                "LENGTH OF a group item is not defined in CABOL \
+                 (members are separate values); %s." hint))
+   | _ -> ());
+  let ws_pic_x_scalar =
+    match ws_desc with
+    | Some d
+      when d.subordinates = [] && d.occurs = None
+           && (not d.occurs_dynamic) && d.redefines = None
+           && d.map_of = None && (not d.optional_item)
+           && (match d.usage with None | Some Display -> true | _ -> false)
+      -> (
+        match d.picture with
+        | Some pic
+          when String.contains pic 'X' || String.contains pic 'x'
+               || String.contains pic 'A' || String.contains pic 'a' ->
+            true
+        | _ -> false)
+    | _ -> false
+  in
+  let ws_pic9_width =
+    match ws_desc with
+    | Some d
+      when d.subordinates = [] && d.occurs = None
+           && (not d.occurs_dynamic) && d.redefines = None
+           && d.map_of = None && (not d.optional_item)
+           && (match d.usage with None | Some Display -> true | _ -> false)
+      -> (
+        match d.picture with
+        | Some pic
+          when (not (String.contains pic 'X' || String.contains pic 'x'
+                     || String.contains pic 'A' || String.contains pic 'a'))
+               && String.contains pic '9' ->
+            Some (Redefines_utils.pic_length pic)
+        | _ -> None)
+    | _ -> None
+  in
+  (match ws_pic9_width with
+   | Some n -> mk_value (VInt n)
+   | None ->
+       if ws_pic_x_scalar then
+         let k = fresh_cont "len" in
+         let len_result = fresh_var "len_result" in
+         let v = fresh_var "len_bs" in
+         TLetCont (k, [len_result], TVar len_result,
+           TLet (v, read_scalar (),
+             TPrimApp (PLengthOfByteString, [TVar v], k)))
+       else
+         let k = fresh_cont "len" in
+         let len_result = fresh_var "len_result" in
+         TLetCont (k, [len_result], TVar len_result,
+           Transform_v3_helpers.with_iter_list ctx list_name (fun list_var ->
+             TPrimApp (PListLength, [TVar list_var], k))))
+
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData
     when a leaf operand resolves to a LINKAGE field. *)
@@ -2895,117 +3160,14 @@ and transform_arith_expr_body ctx expr =
                 TPrimApp (transform_arith_op op,
                   [TVar x_ref; TVar y_ref], k))))))
   | AELengthOf id ->
-      (* LENGTH OF <id>: count items in a list-valued identifier. For
-         a FIELD-INDEX'd OCCURS group the lowering navigates into
-         txInfo.<idx> and UnListData's it; for a non-FIELD-INDEX
-         identifier we fall back to lookup_var (covers WS lists and
-         already-resolved list parameters). Result is bound through
-         an identity-cont so the CPS IR stays closed under the
-         cont-binding invariant.
-         Lane 37 (S3, user decision 2026-10-27, Cardano target only):
-         LENGTH OF a WS PIC X scalar is its run-time byte length
-         (lengthOfByteString of the value it holds now — MOVE stores
-         PIC X values verbatim, so this tracks the current value, not
-         the declared width). Round 3 (Q1/Q2, user decision
-         2026-10-27, Cardano target only): LENGTH OF a WS PIC 9(n)
-         scalar (signed S9 included — the sign does not change the
-         digit width) is the compile-time constant n (COBOL DISPLAY
-         size, the bytes its digits take in STRING); LENGTH OF a
-         group item is a located CBL-71 compile error. Lists/tables
-         (OCCURS, DYNAMIC) and every non-WS shape keep today's
-         list-count lowering exactly. Midnight keeps its own
+      (* LENGTH OF <id>: count items in a list-valued identifier —
+         see [lower_length_of] for the table-first, group, and scalar
+         rules (round 4: tables keep the base list count, CBL-71 only
+         for groups without OCCURS). Midnight keeps its own
          AELengthOf lowering and is untouched. *)
-      let length_operand_loc () =
-        if expr.loc.filename <> "" then expr.loc
-        else (match !Utils.current_stmt_loc with
-          | Some l -> l
-          | None -> dummy_loc)
-      in
-      (match find_ws_data_desc ctx id with
-       | Some d when d.subordinates <> [] ->
-           let member_names =
-             List.filter_map
-               (fun (entry : data_entry node) ->
-                 match entry.node with
-                 | DataDescription dd -> Some dd.name
-                 | ConditionName _ -> None)
-               d.subordinates
-           in
-           let shown =
-             let rec take n acc = function
-               | [] -> List.rev acc
-               | _ when n <= 0 -> List.rev acc
-               | x :: xs -> take (n - 1) (x :: acc) xs
-             in
-             take 3 [] member_names
-           in
-           let hint =
-             match shown with
-             | [] -> "use LENGTH OF its members"
-             | names ->
-                 let listed = "use LENGTH OF " ^ String.concat ", " names in
-                 if List.length member_names > List.length shown then
-                   listed ^ ", ..."
-                 else listed
-           in
-           Error.raise
-             (Error.StringRule
-                ( length_operand_loc (),
-                  "CBL-71",
-                  Printf.sprintf
-                    "LENGTH OF a group item is not defined in CABOL \
-                     (members are separate values); %s." hint))
-       | _ -> ());
-      let ws_desc = find_ws_data_desc ctx id in
-      let ws_pic_x_scalar =
-        match ws_desc with
-        | Some d
-          when d.subordinates = [] && d.occurs = None
-               && (not d.occurs_dynamic) && d.redefines = None
-               && d.map_of = None && (not d.optional_item)
-               && (match d.usage with None | Some Display -> true | _ -> false)
-          -> (
-            match d.picture with
-            | Some pic
-              when String.contains pic 'X' || String.contains pic 'x'
-                   || String.contains pic 'A' || String.contains pic 'a' ->
-                true
-            | _ -> false)
-        | _ -> false
-      in
-      let ws_pic9_width =
-        match ws_desc with
-        | Some d
-          when d.subordinates = [] && d.occurs = None
-               && (not d.occurs_dynamic) && d.redefines = None
-               && d.map_of = None && (not d.optional_item)
-               && (match d.usage with None | Some Display -> true | _ -> false)
-          -> (
-            match d.picture with
-            | Some pic
-              when (not (String.contains pic 'X' || String.contains pic 'x'
-                         || String.contains pic 'A' || String.contains pic 'a'))
-                   && String.contains pic '9' ->
-                Some (Redefines_utils.pic_length pic)
-            | _ -> None)
-        | _ -> None
-      in
-      (match ws_pic9_width with
-       | Some n -> mk_value (VInt n)
-       | None ->
-           if ws_pic_x_scalar then
-             let k = fresh_cont "len" in
-             let len_result = fresh_var "len_result" in
-             let v = fresh_var "len_bs" in
-             TLetCont (k, [len_result], TVar len_result,
-               TLet (v, transform_identifier ctx id,
-                 TPrimApp (PLengthOfByteString, [TVar v], k)))
-           else
-             let k = fresh_cont "len" in
-             let len_result = fresh_var "len_result" in
-             TLetCont (k, [len_result], TVar len_result,
-               Transform_v3_helpers.with_iter_list ctx id (fun list_var ->
-                 TPrimApp (PListLength, [TVar list_var], k))))
+      lower_length_of ctx expr (find_ws_data_desc ctx id)
+        (fun () -> transform_identifier ctx id)
+        id
 
 (** Transform condition.
 
