@@ -1534,6 +1534,212 @@ let test_cbl76_88_string _ =
        N PIC X(n)"
     source
 
+(* Round 7 F2 (review R4, controller decision 2): a comment
+   carrying a fake VALUE between the 88's VALUE keyword and its real
+   literal does not fool acceptance — the AST says "a" — and the
+   refusal points at the real literal, not the comment. *)
+let test_cbl76_comment_before_illegal _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 N PIC 9 VALUE 1.\n"
+        ^ "          88 MATCHED VALUE\n"
+        ^ "      *> VALUE 1\n"
+        ^ "           \"a\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-comment-before-illegal" ~literal:"\"a\""
+    ~message:
+      "condition MATCHED of numeric item N (PIC 9) cannot have the \
+       alphanumeric VALUE \"a\"; hint: use a numeric VALUE, or declare \
+       N PIC X(n)"
+    source
+
+(* Round 7 F2: a comment carrying a fake VALUE inside a legal 88
+   entry is skipped exactly as the parser skips it — the entry
+   stays legal and evaluates the base value (MATCHED is true). *)
+let test_cbl76_comment_inside_legal _ =
+  check_value_both ~label:"cbl76-comment-inside-legal"
+    ~ws:
+      ("       01 N PIC 9 VALUE 1.\n"
+      ^ "          88 MATCHED VALUE 1\n"
+      ^ "      *> VALUE \"a\"\n" ^ "           .\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #594553)"
+
+(* Round 7 F2: a comment carrying a fake VALUE before a numeric
+   item's real literal does not move the refusal — CBL-76 points
+   at the real "A,B". *)
+let test_cbl76_comment_before_item _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 N PIC 9(3) VALUE\n"
+        ^ "      *> VALUE \"zzz\"\n"
+        ^ "           \"A,B\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-comment-before-item" ~literal:"\"A,B\""
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 7 F2: an unreadable source file changes nothing about
+   acceptance or code — the 88 refusal still fires (AST-only),
+   located at the entry with the AST rendering. *)
+let test_cbl76_unreadable_88 _ =
+  let ws_text =
+    "       01 N PIC 9 VALUE 1.\n" ^ "          88 MATCHED VALUE \"a\".\n"
+    ^ ws_out6
+  in
+  let source =
+    prog ~id:"LANE37" ~ws:ws_text ~linkage:no_linkage
+      {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  let path = Filename.temp_file "lane37_cbl76_gone_" ".cabol" in
+  let oc = open_out_bin path in
+  output_string oc source;
+  close_out_noerr oc;
+  let program =
+    match Parse.parse_file path with
+    | Error err ->
+        assert_failure
+          ("cbl76-unreadable-88: test program must parse: "
+         ^ Parse.format_error err)
+    | Ok program -> program
+  in
+  (try Sys.remove path with Sys_error _ -> ());
+  (match
+     (try
+        let _ = Transform.transform_program program in
+        None
+      with Cabol_cps.Transform_error.Error
+             (Cabol_cps.Transform_error.StringRule (loc, code, message')) ->
+        Some (loc, code, message')
+      | Cabol_cps.Transform_error.Error err ->
+          assert_failure
+            ("cbl76-unreadable-88: expected CBL-76 refusal, got: "
+           ^ Cabol_cps.Transform_error.to_string err))
+   with
+  | None ->
+      assert_failure
+        "cbl76-unreadable-88: expected CBL-76 refusal, lowered cleanly"
+  | Some (loc, code, message') ->
+      assert_equal "CBL-76" code;
+      assert_equal
+        "condition MATCHED of numeric item N (PIC 9) cannot have the \
+         alphanumeric VALUE \"a\"; hint: use a numeric VALUE, or declare \
+         N PIC X(n)"
+        message';
+      (* Entry location: the 88's line, at the entry start. *)
+      let expected_line, expected_col =
+        line_col_of source (index_after source 0 "88 MATCHED")
+      in
+      assert_equal expected_line loc.Cabol_common.Ast.line_start;
+      assert_equal expected_col loc.Cabol_common.Ast.col_start)
+
+(* Round 7 F2: an unreadable source file keeps a legal 88 legal —
+   the program lowers and evaluates the base value. *)
+let test_cbl76_unreadable_88_legal _ =
+  let ws_text =
+    "       01 N PIC 9 VALUE 1.\n" ^ "          88 MATCHED VALUE 1.\n"
+    ^ ws_out6
+  in
+  let source =
+    prog ~id:"LANE37" ~ws:ws_text ~linkage:no_linkage
+      {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  let path = Filename.temp_file "lane37_cbl76_gone_" ".cabol" in
+  let oc = open_out_bin path in
+  output_string oc source;
+  close_out_noerr oc;
+  let program =
+    match Parse.parse_file path with
+    | Error err ->
+        assert_failure
+          ("cbl76-unreadable-88-legal: test program must parse: "
+         ^ Parse.format_error err)
+    | Ok program -> program
+  in
+  (try Sys.remove path with Sys_error _ -> ());
+  (match Validator.validate_program program with
+  | Validator.Valid -> ()
+  | Validator.Invalid errors ->
+      assert_failure
+        ("cbl76-unreadable-88-legal: expected clean validation, got: "
+       ^ String.concat "; "
+           (List.map Validator.format_validation_error errors)));
+  let uplc =
+    compile_source ~label:"cbl76-unreadable-88-legal" ~source
+      Cabol_common.Optimization_level.O1
+  in
+  check_value ~label:"cbl76-unreadable-88-legal @O" ~uplc
+    ~arg:unused_datum_arg ~expect:"(con bytestring #594553)"
+
+(* Round 7 F2: same unreadable-source fallback for an item VALUE —
+   refusal with the AST rendering at the entry. *)
+let test_cbl76_unreadable_item _ =
+  let ws_text = "       01 N PIC 9(3) VALUE \"A,B\".\n" ^ ws_out6 in
+  let source =
+    prog ~id:"LANE37" ~ws:ws_text ~linkage:no_linkage
+      {|           GOBACK RETURNING N.
+|}
+  in
+  let path = Filename.temp_file "lane37_cbl76_gone_" ".cabol" in
+  let oc = open_out_bin path in
+  output_string oc source;
+  close_out_noerr oc;
+  let program =
+    match Parse.parse_file path with
+    | Error err ->
+        assert_failure
+          ("cbl76-unreadable-item: test program must parse: "
+         ^ Parse.format_error err)
+    | Ok program -> program
+  in
+  (try Sys.remove path with Sys_error _ -> ());
+  (match
+     (try
+        let _ = Transform.transform_program program in
+        None
+      with Cabol_cps.Transform_error.Error
+             (Cabol_cps.Transform_error.StringRule (loc, code, message')) ->
+        Some (loc, code, message')
+      | Cabol_cps.Transform_error.Error err ->
+          assert_failure
+            ("cbl76-unreadable-item: expected CBL-76 refusal, got: "
+           ^ Cabol_cps.Transform_error.to_string err))
+   with
+  | None ->
+      assert_failure
+        "cbl76-unreadable-item: expected CBL-76 refusal, lowered cleanly"
+  | Some (loc, code, message') ->
+      assert_equal "CBL-76" code;
+      assert_equal
+        "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+         \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
+        message';
+      let expected_line, expected_col =
+        line_col_of source (index_after source 0 "01 N PIC 9(3)")
+      in
+      assert_equal expected_line loc.Cabol_common.Ast.line_start;
+      assert_equal expected_col loc.Cabol_common.Ast.col_start)
+
 (* Round 6 CBL-76 near-miss: an 88 with an integer VALUE under a
    numeric conditional stays legal and evaluates (MATCHED is true). *)
 let test_cbl76_88_integer_value _ =
@@ -2095,6 +2301,12 @@ let suite =
          "cbl76-near-miss-redefines-alias"
          >:: test_cbl76_near_miss_redefines_alias;
          "cbl76-88-string" >:: test_cbl76_88_string;
+         "cbl76-comment-before-illegal" >:: test_cbl76_comment_before_illegal;
+         "cbl76-comment-inside-legal" >:: test_cbl76_comment_inside_legal;
+         "cbl76-comment-before-item" >:: test_cbl76_comment_before_item;
+         "cbl76-unreadable-88" >:: test_cbl76_unreadable_88;
+         "cbl76-unreadable-88-legal" >:: test_cbl76_unreadable_88_legal;
+         "cbl76-unreadable-item" >:: test_cbl76_unreadable_item;
          "cbl76-88-integer-near-miss" >:: test_cbl76_88_integer_value;
          "cbl76-88-picx-near-miss" >:: test_cbl76_88_picx_value;
          "cbl76-continuation-line" >:: test_cbl76_continuation_line;

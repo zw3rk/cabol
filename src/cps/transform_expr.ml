@@ -3208,23 +3208,16 @@ let cbl76_collect_violations ctx =
   in
   ws @ linkage
 
-(** True iff the 88's VALUE literal is non-numeric. [spelling] is the
-    source slice of the literal: quoted or hex means non-numeric, a
-    digit means an integer literal (the only other grammar shape).
-    With no slice (unreadable file) the AST cannot tell [VALUE "1"]
-    from [VALUE 1], so an integer-parsing [cn_value] stays legal and
-    only a non-integer one is refused. *)
-let cbl76_cond_value_is_non_numeric spelling
-    (cn : condition_name) =
-  match spelling with
-  | Some s when String.length s > 0 -> (
-      match s.[0] with
-      | '"' | '\'' | 'x' | 'X' -> true
-      | _ -> false)
-  | _ -> (
-      match int_of_string_opt cn.cn_value with
-      | Some _ -> false
-      | None -> true)
+(** True iff the 88's VALUE is non-numeric — from the AST alone
+    (controller decision 2): [cn_value] is the literal's TEXT, so
+    [VALUE "1"] (same AST as [VALUE 1]) stays legal exactly as the
+    base compares it as the integer, and only a [cn_value] that is
+    not the text of an integer literal refuses. (Backlog: the AST
+    does not record the literal kind.) *)
+let cbl76_cond_value_is_non_numeric (cn : condition_name) =
+  match int_of_string_opt cn.cn_value with
+  | Some _ -> false
+  | None -> true
 
 (** Read the whole file as lines, or [None] when it cannot be read. *)
 let cbl76_read_lines filename =
@@ -3237,72 +3230,6 @@ let cbl76_read_lines filename =
     in
     Some (go [])
   with Sys_error _ -> None
-
-(** Copy of [text] with every string/hex literal's characters replaced
-    by spaces (newlines kept), so a later word search cannot match
-    inside a literal while every offset stays valid. *)
-let cbl76_blank_quoted text =
-  let n = String.length text in
-  let buf = Bytes.of_string text in
-  let is_q c = c = '"' || c = '\'' in
-  let blank i = if text.[i] <> '\n' then Bytes.set buf i ' ' in
-  let i = ref 0 in
-  while !i < n do
-    let c = text.[!i] in
-    if (c = 'x' || c = 'X') && !i + 1 < n && is_q text.[!i + 1] then begin
-      (* Hex literal: no escapes, runs to the matching quote. *)
-      let q = text.[!i + 1] in
-      blank !i; blank (!i + 1); i := !i + 2;
-      let stop = ref false in
-      while !i < n && not !stop do
-        if text.[!i] = q then (blank !i; incr i; stop := true)
-        else (blank !i; incr i)
-      done
-    end
-    else if is_q c then begin
-      blank !i; incr i;
-      let stop = ref false in
-      while !i < n && not !stop do
-        if text.[!i] = '\\' then begin
-          blank !i;
-          if !i + 1 < n then blank (!i + 1);
-          i := !i + 2
-        end
-        else if text.[!i] = c then (blank !i; incr i; stop := true)
-        else (blank !i; incr i)
-      done
-    end
-    else incr i
-  done;
-  Bytes.to_string buf
-
-(** Last standalone VALUE word in [stripped] (COBOL words join with
-    [-], so [MY-VALUE] is one word and never matches), or -1. *)
-let cbl76_last_value_word stripped =
-  let n = String.length stripped in
-  let is_word c =
-    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-    || (c >= '0' && c <= '9') || c = '_' || c = '-'
-  in
-  let at_value i =
-    (stripped.[i] = 'V' || stripped.[i] = 'v')
-    && (stripped.[i + 1] = 'A' || stripped.[i + 1] = 'a')
-    && (stripped.[i + 2] = 'L' || stripped.[i + 2] = 'l')
-    && (stripped.[i + 3] = 'U' || stripped.[i + 3] = 'u')
-    && (stripped.[i + 4] = 'E' || stripped.[i + 4] = 'e')
-  in
-  let last = ref (-1) in
-  let i = ref 0 in
-  while !i + 5 <= n do
-    if at_value !i then begin
-      let before_ok = !i = 0 || not (is_word stripped.[!i - 1]) in
-      let after_ok = !i + 5 >= n || not (is_word stripped.[!i + 5]) in
-      if before_ok && after_ok then last := !i;
-      i := !i + 5
-    end
-    else incr i
-  done;
-  !last
 
 (** Entry-relative text of the declaration span, or [None] when the
     span does not fit the file lines. *)
@@ -3350,94 +3277,161 @@ let cbl76_offset_pos entry_loc text offset =
   let col_base = if !line = entry_loc.line_start then entry_loc.col_start else 0 in
   (!line, col_base + (offset - !bol))
 
-(** End offset (exclusive) of the literal starting at [start] in the
-    original entry text: quoted/hex runs to the closing quote, a
-    keyword/number runs to whitespace or the DOT. *)
-let cbl76_literal_end text start =
+(** Skip one gap unit (whitespace, a [*>] or full-line [*]
+    comment, or a standalone IS word) at [i] in the entry fragment
+    [text], mirroring the lexer's comment rules ([*>] anywhere; a
+    bare [*] only as the first non-whitespace character of its
+    line, which after a VALUE token can only start a comment —
+    anything else there is a syntax error, and the entry parsed).
+    Returns the advanced offset, or [None] when no gap unit starts
+    at [i]. *)
+let cbl76_skip_gap text i =
   let n = String.length text in
-  if start >= n then n
+  if i >= n then None
   else
-    let c = text.[start] in
-    if
-      (c = 'x' || c = 'X') && start + 1 < n
-      && (text.[start + 1] = '"' || text.[start + 1] = '\'')
-    then
-      let q = text.[start + 1] in
-      let i = ref (start + 2) in
-      while !i < n && text.[!i] <> q do
-        incr i
+    let c = text.[i] in
+    if c = ' ' || c = '\t' || c = '\n' || c = '\r' then
+      Some (i + 1)
+    else if
+      c = '*' && i + 1 < n && text.[i + 1] = '>'
+    then begin
+      let j = ref (i + 2) in
+      while !j < n && text.[!j] <> '\n' do
+        incr j
       done;
-      min n (!i + 1)
-    else if c = '"' || c = '\'' then
-      let i = ref (start + 1) in
-      let stop = ref false in
-      while !i < n && not !stop do
-        if text.[!i] = '\\' then i := !i + 2
-        else if text.[!i] = c then begin
-          incr i;
-          stop := true
-        end
-        else incr i
-      done;
-      min n !i
-    else
-      let i = ref start in
-      while !i < n
-            && text.[!i] <> ' ' && text.[!i] <> '\t'
-            && text.[!i] <> '\n' && text.[!i] <> '\r'
-            && text.[!i] <> '.'
+      Some !j
+    end
+    else if c = '*' then begin
+      (* Full-line comment iff only whitespace precedes it on its
+         line. *)
+      let k = ref (i - 1) in
+      while !k >= 0
+            && (text.[!k] = ' ' || text.[!k] = '\t' || text.[!k] = '\r')
       do
-        incr i
+        decr k
       done;
-      !i
+      let at_line_start = !k < 0 || text.[!k] = '\n' in
+      if at_line_start then begin
+        let j = ref (i + 1) in
+        while !j < n && text.[!j] <> '\n' do
+          incr j
+        done;
+        Some !j
+      end
+      else None
+    end
+    else
+      let is_word c =
+        (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+        || (c >= '0' && c <= '9') || c = '_' || c = '-'
+      in
+      if
+        (c = 'I' || c = 'i')
+        && i + 1 < n
+        && (text.[i + 1] = 'S' || text.[i + 1] = 's')
+        && (i + 2 >= n || not (is_word text.[i + 2]))
+      then Some (i + 2)
+      else None
+
+(** The VALUE literal's relative extent in the entry fragment
+    [text], via the existing lexer (read-only use of the [token]
+    function): token identity decides (comments are skipped and
+    quotes handled exactly as the parser handles them, so a
+    comment's [VALUE "a"] can never be mistaken for the real
+    literal), while positions are anchored end-first. Only
+    [lex_curr_p] (the token END) is trustworthy — the lexer's
+    multi-part string/hex rules clobber [lex_start_p] — and the
+    entry parsed, so between the LAST VALUE's end and the
+    literal's end there is only gap (whitespace, comments, an
+    optional IS). The literal starts where the gap scan from the
+    VALUE end stops; its end is the lexer's token end (extended
+    over the number for a leading MINUS). Returns [None] when the
+    fragment does not lex to a VALUE literal (the caller falls back
+    to the entry location). Any lexer failure means [None] — never
+    a wrong location; per the lexer's M7 contract this uses
+    [from_string]/[next_token], whose global state the next parse
+    resets. *)
+let cbl76_lex_literal entry_loc text =
+  let module L = Cabol_parser.Lexer in
+  let module P = Cabol_parser.Parser in
+  try
+    let lexbuf = L.from_string entry_loc.Cabol_common.Ast.filename text in
+    let toks = ref [] in
+    let budget = ref (String.length text * 2 + 10) in
+    let finished = ref false in
+    while not !finished && !budget > 0 do
+      decr budget;
+      let tok = L.next_token lexbuf in
+      if tok = P.EOF then finished := true
+      else
+        toks := (tok, lexbuf.Lexing.lex_curr_p.Lexing.pos_cnum) :: !toks
+    done;
+    let toks = List.rev !toks in
+    let last_vi = ref (-1) in
+    let value_end = ref (-1) in
+    List.iteri
+      (fun i (tok, e) ->
+        if tok = P.VALUE then (last_vi := i; value_end := e))
+      toks;
+    if !last_vi < 0 then None
+    else
+      let ntoks = List.length toks in
+      let at j = if j < ntoks then Some (List.nth toks j) else None in
+      (* The literal is the first non-IS token after VALUE; a
+         leading MINUS extends over the number that follows. *)
+      let lit_end =
+        match at (!last_vi + 1) with
+        | Some (tok, _) when tok = P.IS -> (
+            match at (!last_vi + 2) with
+            | Some (tok2, e2) when tok2 = P.MINUS -> (
+                match at (!last_vi + 3) with
+                | Some (_, e3) -> Some e3
+                | None -> Some e2)
+            | Some (_, e2) -> Some e2
+            | None -> None)
+        | Some (tok, e) when tok = P.MINUS -> (
+            match at (!last_vi + 2) with
+            | Some (_, e2) -> Some e2
+            | None -> Some e)
+        | Some (_, e) -> Some e
+        | None -> None
+      in
+      (match lit_end with
+      | None -> None
+      | Some e ->
+          let i = ref !value_end in
+          let stop = ref false in
+          while !i < e && !i < String.length text && not !stop do
+            match cbl76_skip_gap text !i with
+            | Some j -> i := j
+            | None -> stop := true
+          done;
+          if !i >= 0 && !i < e && e <= String.length text then
+            Some (!i, e)
+          else None)
+  with _ -> None
 
 (** The VALUE literal's location and source spelling for the entry at
-    [entry_loc]: the sliced span when the file reads, else the entry
-    location with [None] (the caller renders the VALUE from the AST).
-    Only the first error is needed, so the file is read lazily here. *)
+    [entry_loc]: the lexer-found literal span when the file reads,
+    else the entry location with [None] (the caller renders the
+    VALUE from the AST). Only the first error is needed, so the
+    file is read lazily here. *)
 let cbl76_value_loc entry_loc =
   match cbl76_read_lines entry_loc.Cabol_common.Ast.filename with
   | None | Some [] -> (entry_loc, None)
   | Some lines -> (
       match cbl76_entry_text lines entry_loc with
       | None -> (entry_loc, None)
-      | Some text ->
-          let stripped = cbl76_blank_quoted text in
-          let kw = cbl76_last_value_word stripped in
-          if kw < 0 then (entry_loc, None)
-          else
-            (* From the keyword on, scan the ORIGINAL text (the
-               stripped copy blanked the literal itself, so skipping
-               whitespace there would eat through it to the DOT).
-               Offsets agree: blanking preserves length. *)
-            let n = String.length text in
-            let is_ws c =
-              c = ' ' || c = '\t' || c = '\n' || c = '\r'
-            in
-            let j = ref (kw + 5) in
-            let skip_ws () =
-              while !j < n && is_ws text.[!j] do
-                incr j
-              done
-            in
-            skip_ws ();
-            (* Optional IS (no valid VALUE item starts with IS). *)
-            let is_is =
-              !j + 2 <= n
-              && (text.[!j] = 'I' || text.[!j] = 'i')
-              && (text.[!j + 1] = 'S' || text.[!j + 1] = 's')
-              && (!j + 2 >= n || is_ws text.[!j + 2])
-            in
-            if is_is then begin
-              j := !j + 2;
-              skip_ws ()
-            end;
-            let lit_start = !j in
-            let lit_end = cbl76_literal_end text lit_start in
-            if lit_end <= lit_start then (entry_loc, None)
-            else
-              let line1, col1 = cbl76_offset_pos entry_loc text lit_start in
-              let line2, col2 = cbl76_offset_pos entry_loc text lit_end in
+      | Some text -> (
+          match cbl76_lex_literal entry_loc text with
+          | None -> (entry_loc, None)
+          | Some (lit_start, lit_end) ->
+              let line1, col1 =
+                cbl76_offset_pos entry_loc text lit_start
+              in
+              let line2, col2 =
+                cbl76_offset_pos entry_loc text lit_end
+              in
               ( {
                   Cabol_common.Ast.filename = entry_loc.Cabol_common.Ast.filename;
                   line_start = line1;
@@ -3445,7 +3439,7 @@ let cbl76_value_loc entry_loc =
                   col_start = col1;
                   col_end = col2;
                 },
-                Some (String.sub text lit_start (lit_end - lit_start)) ))
+                Some (String.sub text lit_start (lit_end - lit_start)) )))
 
 (** Fallback VALUE rendering from the AST (file unreadable). *)
 let cbl76_value_fallback = function
@@ -3453,13 +3447,15 @@ let cbl76_value_fallback = function
   | Some (OpIdentifier id) -> id
   | _ -> "?"
 
-(** CBL-76 (user decision 2026-10-27 + controller addendum A): refuse
-    the first numeric item with a non-numeric VALUE, or the first
-    88-level condition name with a non-numeric VALUE under a numeric
-    conditional variable — on the Cardano target only (the Midnight
-    lowering is untouched). Runs before lowering, right after the
-    CBL-61 clash check. An 88 candidate whose sliced literal is an
-    integer is not a violation (skipped, scanning continues). *)
+(** CBL-76 (user decision 2026-10-27 + controller decision 2):
+    refuse the first numeric item with a non-numeric VALUE, or
+    the first 88-level condition name with a non-numeric VALUE
+    under a numeric conditional variable — on the Cardano target
+    only (the Midnight lowering is untouched). Runs before
+    lowering, right after the CBL-61 clash check. Acceptance comes
+    ONLY from the AST (item VALUE: [OpLiteral] vs [OpInteger];
+    88 VALUE: [cn_value] integer text or not); the source only
+    locates the literal, via the existing lexer. *)
 let check_cbl76_numeric_values ctx =
   if ctx.cbl57_active then (
     let rec first candidates =
@@ -3485,7 +3481,7 @@ let check_cbl76_numeric_values ctx =
                    desc.name pic value_text desc.name ))
       | Cbl76_cond (entry_loc, parent, cn) :: rest ->
           let loc, spelling = cbl76_value_loc entry_loc in
-          if cbl76_cond_value_is_non_numeric spelling cn then
+          if cbl76_cond_value_is_non_numeric cn then
             let value_text =
               match spelling with
               | Some s -> s
