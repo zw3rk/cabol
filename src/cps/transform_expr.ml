@@ -375,6 +375,135 @@ let is_iteration_binder ctx name =
   | Some _ -> List.mem name ctx.iteration_binders
   | None -> false
 
+(** CBL-62 single-binding rule (user decision 2026-10-27, "Only
+    single-binding names"): CBL-62 fires only when the referenced name
+    has exactly ONE binding in the program. A name declared more than
+    once (any DATA DIVISION section, REDEFINES members and group
+    subordinates included, copybooks expanded) or also bound by a
+    pattern binder, SELECT, MAP key/value, SEARCH binder, or
+    procedure/entry USING parameter is never refused anywhere in that
+    program — it compiles exactly as base. Overrides carrying the SAME
+    item's value (PERFORM VARYING/UNTIL accumulators, LINKAGE leaf
+    caches) are not second bindings and are not collected here. The
+    pre-pass collects the multiply-bound names (case-insensitive); the
+    kind returned with the term becomes [K_unknown] for any of them. *)
+let is_cbl62_exempt ctx name =
+  List.mem (String.uppercase_ascii name) ctx.cbl62_multiply_bound
+
+let filter_cbl62_kind ctx name kind =
+  if is_cbl62_exempt ctx name then K_unknown else kind
+
+(** Pre-pass: collect the multiply-bound names of a program
+    (case-insensitive: the result holds uppercase spellings with a
+    binding count of two or more). Sources: every [DataDescription]
+    name in WORKING-STORAGE, LEDGER-STORAGE, WITNESS-STORAGE and
+    LINKAGE records (recursively, so group subordinates count) plus
+    the LINKAGE record names themselves; every SELECT-bound name in
+    the ENVIRONMENT DIVISION; every SCRIPT-PARAMETERS name; every
+    EVALUATE MATCHING arm bind (["_"] excluded, like the lowering);
+    every SEARCH binder (the VARYING index, or the synthesized
+    [<table>_IDX] when no VARYING names one) and every PERFORM
+    VARYING MAP key/value; the PROCEDURE USING name and every entry
+    USING name. Accumulators and LINKAGE leaf caches are threading
+    artifacts of a single item's own value, never collected. *)
+let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list =
+  let up s = String.uppercase_ascii s in
+  let counts : (string, int) Hashtbl.t = Hashtbl.create 256 in
+  let bump name =
+    if name <> "_" then (
+      let k = up name in
+      Hashtbl.replace counts k (1 + Option.value ~default:0 (Hashtbl.find_opt counts k)))
+  in
+  let rec add_entries entries =
+    List.iter
+      (fun (e : data_entry node) ->
+        match e.node with
+        | DataDescription d ->
+            bump d.name;
+            add_entries d.subordinates
+        | ConditionName _ -> ())
+      entries
+  in
+  let data = prog.data.node in
+  add_entries data.working_storage;
+  add_entries data.ledger_storage;
+  add_entries data.witness_storage;
+  List.iter
+    (fun (rname, _, entries) ->
+      bump rname;
+      add_entries entries)
+    data.linkage_records;
+  let bump_select = function
+    | SelectScript (n, _)
+    | SelectKeyHash (n, _)
+    | SelectData (n, _)
+    | SelectUtxo (n, _)
+    | SelectReferenceInput (n, _, _) ->
+        bump n
+    | SelectBytes (n, _, _) -> bump n
+    | SelectAddress (n, _, _) -> bump n
+  in
+  let env = prog.environment.node in
+  List.iter bump_select env.reference_inputs;
+  List.iter bump_select env.reference_scripts;
+  List.iter (fun (n, _) -> bump n) prog.script_parameters;
+  let proc = prog.procedure.node in
+  (match proc.procedure_using with Some n -> bump n | None -> ());
+  List.iter
+    (fun (ep : entry_point node) -> List.iter bump ep.node.entry_using)
+    proc.entry_points;
+  let rec walk_stmts stmts = List.iter walk_stmt stmts
+  and walk_stmt (st : statement node) =
+    match st.node with
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        walk_stmts then_stmts;
+        (match else_stmts with Some s -> walk_stmts s | None -> ())
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.iter (fun (_, s) -> walk_stmts s) when_clauses;
+        (match when_other with Some s -> walk_stmts s | None -> ())
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.iter
+          (fun arm ->
+            List.iter bump arm.arm_binds;
+            walk_stmts arm.arm_stmts)
+          arms;
+        (match when_other with Some s -> walk_stmts s | None -> ())
+    | PerformStmt p -> walk_perform p
+    | AddStmt { on_size_error; not_on_size_error; _ }
+    | SubtractStmt { on_size_error; not_on_size_error; _ }
+    | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+        (match on_size_error with Some s -> walk_stmts s | None -> ());
+        (match not_on_size_error with Some s -> walk_stmts s | None -> ())
+    | SearchStmt (SearchBasic { varying; table_name; at_end; when_clauses }) ->
+        (match varying with
+        | Some v -> bump v
+        | None -> bump (table_name ^ "_IDX"));
+        walk_stmts at_end;
+        List.iter (fun (_, s) -> walk_stmts s) when_clauses
+    | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
+        bump (table_name ^ "_IDX");
+        walk_stmts at_end;
+        walk_stmts (snd when_clause)
+    | _ -> ()
+  and walk_perform = function
+    | PerformParagraph _ | PerformThru _ -> ()
+    | PerformVarying { body; _ } -> walk_stmts body
+    | PerformUntil { body; _ } -> walk_stmts body
+    | PerformVaryingMap { key_var; value_var; body; _ } ->
+        bump key_var;
+        bump value_var;
+        walk_stmts body
+  in
+  List.iter
+    (fun (para : paragraph node) ->
+      List.iter walk_stmts para.node.sentences)
+    proc.paragraphs;
+  List.iter
+    (fun (ep : entry_point node) ->
+      List.iter walk_stmts ep.node.entry_sentences)
+    proc.entry_points;
+  Hashtbl.fold (fun k n acc -> if n >= 2 then k :: acc else acc) counts []
+
 (** ONE SEAM for CBL-62 reads (round-3 restructure, round-5 one
     derivation): the declaration a read actually resolves to.
     [resolve_bare_decl] follows [transform_identifier]'s branches in
@@ -652,9 +781,12 @@ let kind_of_mark = function
 
 (** The kind of a LINKAGE resolution (the same resolution the read
     uses): a table when the resolved declaration sits at or under an
-    OCCURS item, else a scalar read. *)
+    OCCURS item, else a scalar read. Multiply-bound names are
+    [K_unknown]: the single-binding filter sits inside every kind
+    helper so no CBL-62 site consults declarations on its own. *)
 let kind_of_linkage_result ctx field result =
-  kind_of_mark (classify_linkage_result ctx field result)
+  if is_cbl62_exempt ctx field then K_unknown
+  else kind_of_mark (classify_linkage_result ctx field result)
 
 (** True when [name] is an EVALUATE MATCHING arm bind in scope
     (exact spelling, like the arm TLet's binder): reads and writes of
@@ -683,9 +815,10 @@ let pattern_reads_scalar_shadow ctx name =
     reads the arm TLet's scalar shadow (the TLet binds the spelling,
     inside the WS scope), never the declared item; otherwise the
     chain's own mark. Shared by [transform_identifier] and
-    [binding_kind_of]. *)
+    [binding_kind_of]. Multiply-bound names are [K_unknown]. *)
 let kind_of_ws_chain ctx id chain =
-  if is_pattern_bound ctx id then K_element
+  if is_cbl62_exempt ctx id then K_unknown
+  else if is_pattern_bound ctx id then K_element
   else kind_of_mark (classify_chain chain)
 
 (** True when the REDEFINES window covers the whole base field — the
@@ -709,18 +842,24 @@ let redefines_window_is_whole
     installed; patterns contribute [K_element] through
     [kind_of_ws_chain]; SELECT scalars are [K_element]; SCRIPT-PARAMETERS
     and unknown names are [K_unknown], which never refuses. *)
-let rec binding_kind_of ctx id =
+let rec binding_kind_of_inner ctx id =
   match resolve_bare_decl ctx id with
   | R_override (_, kind) -> kind
   | R_redefines info ->
       if redefines_window_is_whole info then
-        binding_kind_of ctx info.base_field
+        binding_kind_of_inner ctx info.base_field
       else K_element
   | R_script_param _ -> K_unknown
-  | R_linkage result -> kind_of_linkage_result ctx id result
+  | R_linkage result ->
+      kind_of_mark (classify_linkage_result ctx id result)
   | R_select _ -> K_element
-  | R_ws chain -> kind_of_ws_chain ctx id chain
+  | R_ws chain ->
+      if is_pattern_bound ctx id then K_element
+      else kind_of_mark (classify_chain chain)
   | R_unknown -> K_unknown
+
+let binding_kind_of ctx id =
+  filter_cbl62_kind ctx id (binding_kind_of_inner ctx id)
 
 (** Drop the innermost flow-local override layer for [name]
     (case-sensitive, like the assoc [transform_identifier] resolves
@@ -767,11 +906,14 @@ let rec bare_decl_chain ctx id =
     ([ws_qualified_chain]); the bare-name kind when the gate fails
     (the read falls back to the bare identifier there too). A
     qualified read never uses the arm TLet's bare-spelling shadow, so
-    — unlike the bare path — there is no pattern exemption here. *)
+    — unlike the bare path — there is no pattern exemption here.
+    Multiply-bound field names are [K_unknown]. *)
 let kind_of_qualified_ws ctx record field =
-  match ws_qualified_chain ctx record field with
-  | Some chain -> kind_of_mark (classify_chain chain)
-  | None -> binding_kind_of ctx field
+  if is_cbl62_exempt ctx field then K_unknown
+  else
+    match ws_qualified_chain ctx record field with
+    | Some chain -> kind_of_mark (classify_chain chain)
+    | None -> binding_kind_of ctx field
 
 (** Raise the located CBL-62 diagnostic for [field] (nearest OCCURS
     item [occurs_name] with [count] repetitions, [None] for OCCURS
@@ -843,10 +985,13 @@ let resolve_id_loc ctx id = resolve_operand_loc ctx (OpIdentifier id)
     kind the call that produced the term returned. No-op unless the
     kind is a table; otherwise raises the located CBL-62 diagnostic at
     the reference ([~loc]) or, failing that, at the enclosing
-    statement. [K_unknown] never refuses. *)
+    statement. [K_unknown] never refuses. Multiply-bound names never
+    refuse: the single-binding filter is enforced here as well, so no
+    CBL-62 site consults declarations on its own. *)
 let refuse_returned_kind ctx ?loc name = function
   | K_table (occurs_name, count) ->
-      raise_cbl62 ctx ?loc name occurs_name count
+      if is_cbl62_exempt ctx name then ()
+      else raise_cbl62 ctx ?loc name occurs_name count
   | K_element | K_unknown -> ()
 
 (** Check-only CBL-62 classification of one operand: the same kinds
@@ -1085,14 +1230,17 @@ let first_table_field_in_group ctx group_name =
 (** Refuse a group operand that is or contains a table field (group
     MOVE): no-op for plain groups; otherwise the located CBL-62
     diagnostic naming the first table-field item (the group itself when
-    it is a table field, else the first contained one). A name bound as
-    a genuine iteration variable reads and writes the loop binder,
+    it is a table field, else the first contained one). Multiply-bound
+    names never refuse (single-binding rule): the filter sits here so
+    this MOVE path never consults declarations on its own. A name bound
+    as a genuine iteration variable reads and writes the loop binder,
     never table storage, so it is not a table reference; a
     pattern-bound name whose read uses the arm TLet's scalar shadow is
     not one either. A loop accumulator threaded for a table still
     denotes that table. *)
 let refuse_group_operand ctx ?loc group_name =
-  if is_iteration_binder ctx group_name then ()
+  if is_cbl62_exempt ctx group_name then ()
+  else if is_iteration_binder ctx group_name then ()
   else if pattern_reads_scalar_shadow ctx group_name then ()
   else
     match resolve_bare_decl ctx group_name with
@@ -1121,12 +1269,14 @@ let subordinate_table_field name chain =
       | [] -> None)
 
 (** Refuse one resolved chain at a DISPLAY position when it is a
-    subordinate table field. *)
+    subordinate table field. Multiply-bound names never refuse. *)
 let refuse_display_chain ctx ?loc name chain =
-  match subordinate_table_field name chain with
-  | None -> ()
-  | Some (field, occurs_name, count) ->
-      raise_cbl62 ctx ?loc field occurs_name count
+  if is_cbl62_exempt ctx name then ()
+  else
+    match subordinate_table_field name chain with
+    | None -> ()
+    | Some (field, occurs_name, count) ->
+        raise_cbl62 ctx ?loc field occurs_name count
 
 (** CBL-62 for DISPLAY operands: DISPLAY traces one UPLC value. A name
     denoting an OCCURS item itself (a flat OCCURS leaf or an OCCURS
@@ -1421,10 +1571,13 @@ let reject_r1_ledger_fallback ctx id =
     - [R_select]: [K_element] — every SELECT form binds one scalar.
     - [R_ws]: the kind of the binding [lookup_var] returns, exempting
       the arm TLet's scalar shadow exactly when the read uses it.
-    - [R_unknown]: [K_unknown] (never refuses). *)
+    - [R_unknown]: [K_unknown] (never refuses).
+    Multiply-bound names return [K_unknown] with the same term (the
+    single-binding filter). *)
 let rec transform_identifier ctx id =
   require_scriptinfo_name_purpose ctx id;
-  match resolve_bare_decl ctx id with
+  let term, kind =
+    match resolve_bare_decl ctx id with
   | R_override (local, kind) -> (mk_var local, kind)
   | R_redefines redef_info ->
       let base_term, base_kind =
@@ -1462,6 +1615,8 @@ let rec transform_identifier ctx id =
   | R_unknown ->
       reject_r1_ledger_fallback ctx id;
       (mk_var (lookup_var ctx id), K_unknown)
+  in
+  (term, filter_cbl62_kind ctx id kind)
 
 
 (** Transform operand to CPS term.

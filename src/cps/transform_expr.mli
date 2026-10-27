@@ -175,6 +175,23 @@ val is_pattern_bound : Transform_context.context -> string -> bool
     included: they still denote table storage. *)
 val is_iteration_binder : Transform_context.context -> string -> bool
 
+(** CBL-62 single-binding rule (user decision 2026-10-27): true when
+    [name] is multiply-bound in the program (case-insensitive); such
+    names never refuse. *)
+val is_cbl62_exempt : Transform_context.context -> string -> bool
+
+(** CBL-62 single-binding filter: [K_unknown] for multiply-bound
+    names, the input kind otherwise. *)
+val filter_cbl62_kind :
+  Transform_context.context ->
+  string -> Transform_context.binding_kind -> Transform_context.binding_kind
+
+(** CBL-62 single-binding pre-pass: uppercase names bound more than
+    once in the program (declarations after copybook expansion plus
+    pattern/SELECT/SEARCH/MAP/USING binders; same-value accumulators
+    and leaf caches excluded). *)
+val compute_cbl62_multiply_bound : Cabol_common.Ast.program -> string list
+
 (** CBL-62: refuse an unsubscripted table-field reference at an
     element-value position, consuming a RETURNED kind (never a
     re-derived one): the kind the call that produced the term

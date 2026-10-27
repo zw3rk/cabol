@@ -8537,6 +8537,13 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
           exploded;
     }
   in
+  (* CBL-62 single-binding rule (user decision 2026-10-27): collect the
+     multiply-bound names once per program (case-insensitive, after
+     copybook expansion — [prog] carries the expanded DATA DIVISION);
+     every CBL-62 site consumes the filtered kind. *)
+  let ctx =
+    { ctx with cbl62_multiply_bound = Transform_expr.compute_cbl62_multiply_bound prog }
+  in
 
   (* Transform procedure division. WORKING-STORAGE and SELECT constant
      bindings are wrapped outside the V3 preamble below so synthesized

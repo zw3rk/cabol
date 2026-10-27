@@ -139,6 +139,16 @@ type context = {
           WHEN OTHER); a LINKAGE resolution underneath still reads the
           field chain, so the check classifies that case as declared.
           See the [.ml] comment and [Transform_expr.is_pattern_bound]. *)
+  cbl62_multiply_bound : string list;
+      (** CBL-62 single-binding rule (user decision 2026-10-27): uppercase
+          names bound more than once in the program (case-insensitive,
+          after copybook expansion). A name declared more than once, or
+          declared once and also bound by a pattern binder, SELECT, MAP
+          key/value, SEARCH binder, or procedure/entry USING parameter,
+          is never refused by CBL-62 anywhere in that program. Computed
+          once per program by [Transform.transform_program_unlocked];
+          default [] so hand-built contexts keep their previous
+          behaviour. *)
 }
 val empty_context : context
 val lookup_var :

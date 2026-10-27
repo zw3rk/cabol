@@ -272,6 +272,10 @@ type context = {
       shadow. Installed per arm on the arm-body context only (sibling
       arms and WHEN OTHER keep the caller's binders). Term-neutral:
       check-only metadata, like [iteration_binders]. *)
+  cbl62_multiply_bound : string list;
+  (** Uppercase names bound more than once in the program (CBL-62
+      single-binding rule, user decision 2026-10-27). Computed once per
+      program; default []. *)
 }
 
 (** Empty context for initialization *)
@@ -317,6 +321,7 @@ let empty_context =
     read_qual_chains = [];
     iteration_binders = [];
     pattern_binders = [];
+    cbl62_multiply_bound = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}
