@@ -5523,19 +5523,46 @@ let factor_core prelude_names used core =
   done;
   !current
 
+(** Mixed named/indexed inputs: inserting the shared-definition binder
+    shifts every free de Bruijn index in the core (round-4 review r2:
+    [DB(2)] denoting the prelude binder denoted the helper after
+    insertion, turning [Success(919)] into [Failure]). The
+    candidate-only guard cannot see this (the candidates may be
+    named-only while the rest of the core is not), and the shift is
+    mode-independent (it fires in [factorfree] exact-identity grouping
+    too). Refuse the whole pass when the core mentions any de Bruijn
+    name; the compile path never produces one (named terms only — de
+    Bruijn names enter only through the text parsers and tools, never
+    from a frontend), so the corpus cost is zero (judge-pinned). The
+    prelude needs no check: [split_factor_prelude] only peels
+    [Force (Builtin _)] definitions, which mention no names. *)
+let rec factor_core_has_debruijn = function
+  | TLocated (_, t) -> factor_core_has_debruijn t
+  | Var (DeBruijn _) -> true
+  | Lambda (DeBruijn _, _) -> true
+  | Lambda (_, body) -> factor_core_has_debruijn body
+  | Apply (f, x) -> factor_core_has_debruijn f || factor_core_has_debruijn x
+  | Delay t | Force t -> factor_core_has_debruijn t
+  | Case (scrutinee, branches) ->
+      factor_core_has_debruijn scrutinee
+      || List.exists factor_core_has_debruijn branches
+  | Var _ | Constant _ | Builtin _ | Error -> false
+
 (** O3-only code factoring: abstract repeated alpha-equivalent subtrees
     into shared definitions just inside the forced-builtin prelude.
     O0/O1/O2 never call it. *)
 let factor_repeated_subtrees term =
   let prelude, core = split_factor_prelude term in
-  let prelude_names =
-    List.fold_left
-      (fun acc (name, _) -> ExactNameSet.add name acc)
-      ExactNameSet.empty prelude
-  in
-  let used = factor_all_names term in
-  let core' = factor_core prelude_names used core in
-  if core' == core then term else wrap_factor_prelude prelude core'
+  if factor_core_has_debruijn core then term
+  else
+    let prelude_names =
+      List.fold_left
+        (fun acc (name, _) -> ExactNameSet.add name acc)
+        ExactNameSet.empty prelude
+    in
+    let used = factor_all_names term in
+    let core' = factor_core prelude_names used core in
+    if core' == core then term else wrap_factor_prelude prelude core'
 
 (** Beta2 span keeper (round 2, O3-only): zero-byte declaration-span
     preservation for beta2 inlines.
