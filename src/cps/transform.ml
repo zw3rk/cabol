@@ -2532,7 +2532,8 @@ and check_string_target ctx ~target name role =
     | None -> ()
     | Some d ->
         let reason =
-          if d.subordinates <> [] then Some "it is a group item"
+          if Transform_expr.has_data_children d then
+            Some "it is a group item"
           else if d.occurs <> None then Some "it is an OCCURS table"
           else if d.occurs_dynamic then Some "it is an OCCURS DYNAMIC list"
           else if d.redefines <> None then Some "it is a REDEFINES alias"
@@ -2598,7 +2599,7 @@ and string_integer_slot ctx name =
   match Transform_expr.find_data_desc ctx name with
   | None -> Ok None
   | Some d ->
-      if d.subordinates <> [] then Error "it is a group item"
+      if Transform_expr.has_data_children d then Error "it is a group item"
       else if d.occurs <> None then Error "it is an OCCURS table"
       else if d.occurs_dynamic then Error "it is an OCCURS DYNAMIC list"
       else if d.redefines <> None then Error "it is a REDEFINES alias"
@@ -2773,8 +2774,8 @@ and alias_is_byte_backed ctx rd =
     storage follows the numeric rules with the alias's own declared
     width). *)
 and ws_string_desc_shape ctx name rd d =
-  if d.subordinates <> [] || d.occurs <> None || d.occurs_dynamic
-     || d.map_of <> None || d.optional_item then
+  if Transform_expr.has_data_children d || d.occurs <> None
+     || d.occurs_dynamic || d.map_of <> None || d.optional_item then
     SBytes
   else
     let value_is_int = ws_read_binds_integer ctx [] rd in
@@ -3012,9 +3013,10 @@ and string_source_no_pic_detail ctx op =
       in
       match desc_of with
       | Some d
-        when d.picture = None && d.subordinates = [] && d.occurs = None
-             && (not d.occurs_dynamic) && d.map_of = None
-             && (not d.optional_item)
+        when d.picture = None
+             && (not (Transform_expr.has_data_children d))
+             && d.occurs = None && (not d.occurs_dynamic)
+             && d.map_of = None && (not d.optional_item)
              && (match d.usage with
                  | None | Some Display -> true
                  | _ -> false)

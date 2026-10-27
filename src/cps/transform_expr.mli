@@ -234,6 +234,11 @@ val operand_runtime_kind :
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)
 val ws_desc_binds_integer : Cabol_common.Ast.data_description -> bool
+
+(** Lane 37 round 7 (review R4 F4, controller decision 4): true iff
+    the description has subordinate DATA items — a level-88
+    condition-name child never makes an item a group. *)
+val has_data_children : Cabol_common.Ast.data_description -> bool
 val find_datum_description :
   (Cabol_common.Ast.identifier * Cabol_common.Ast.loc
    * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->

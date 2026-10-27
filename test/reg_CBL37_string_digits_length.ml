@@ -680,6 +680,83 @@ let test_cbl71_group _ =
        separate values); use LENGTH OF A, B."
     source
 
+(* Round 7 F4 (review R4, controller decision 4): a level-88
+   child never makes an item a group. PIC 9(3) with a legal 88 still
+   formats digits ("042"); LENGTH OF is the digit width 3. Faults at
+   the base (exit 6 / list fault); decided here. *)
+let test_r7_88_numeric_string _ =
+  check_value_both ~label:"r7-88-numeric-string"
+    ~ws:
+      ("       01 N PIC 9(3) VALUE 42.\n"
+     ^ "          88 MATCHED VALUE 42.\n"
+     ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #3034322d2d2d)"
+
+let test_r7_88_numeric_length _ =
+  check_value_both ~label:"r7-88-numeric-length"
+    ~ws:
+      ("       01 N PIC 9(3) VALUE 42.\n"
+     ^ "          88 MATCHED VALUE 42.\n"
+     ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           COMPUTE WS-LEN = LENGTH OF N.
+           GOBACK RETURNING WS-LEN.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+
+(* Round 7 F4: PIC X with a legal 88 keeps the run-time byte length;
+   a STRING source keeps the base bytes. *)
+let test_r7_88_picx_length _ =
+  check_value_both ~label:"r7-88-picx-length"
+    ~ws:
+      ("       01 X PIC X(5) VALUE \"ABCDE\".\n"
+     ^ "          88 C VALUE \"ABCDE\".\n"
+     ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           COMPUTE WS-LEN = LENGTH OF X.
+           GOBACK RETURNING WS-LEN.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 5)"
+
+let test_r7_88_picx_string _ =
+  check_value_both ~label:"r7-88-picx-string"
+    ~ws:
+      ("       01 X PIC X(3) VALUE \"A,B\".\n"
+     ^ "          88 C VALUE \"A,B\".\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING X DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #412c422d2d2d)"
+
+(* Round 7 F4: a real group carrying an 88 inside is still CBL-71. *)
+let test_r7_88_real_group_length _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 A PIC X(2) VALUE \"AB\".\n"
+       ^ "              88 C VALUE \"AB\".\n"
+       ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+      ~linkage:no_linkage
+              {|           COMPUTE WS-LEN = LENGTH OF GRP.
+           GOBACK RETURNING WS-LEN.
+|}
+  in
+  assert_lane37_refused ~needle:"GRP" ~keyword:"LENGTH OF" ~code:"CBL-71"
+    ~message:
+      "LENGTH OF a group item is not defined in CABOL (members are \
+       separate values); use LENGTH OF A."
+    source
+
 (* Round 3 Q3/CBL-72: a numeric UNSTRING source is a located
    compile error. Compiles cleanly at the base (r3probes Q3). *)
 let test_cbl72_unstring_numeric _ =
@@ -1903,6 +1980,11 @@ let suite =
          "length-pic9-1" >:: test_length_pic9_1;
          "length-pics9-4" >:: test_length_pics9_4;
          "cbl71-group" >:: test_cbl71_group;
+         "r7-88-numeric-string" >:: test_r7_88_numeric_string;
+         "r7-88-numeric-length" >:: test_r7_88_numeric_length;
+         "r7-88-picx-length" >:: test_r7_88_picx_length;
+         "r7-88-picx-string" >:: test_r7_88_picx_string;
+         "r7-88-real-group-length" >:: test_r7_88_real_group_length;
          "cbl72-unstring-numeric" >:: test_cbl72_unstring_numeric;
          "cbl73-no-pic" >:: test_cbl73_no_pic;
          "unstring-picx-source" >:: test_unstring_picx_source;

@@ -507,6 +507,23 @@ let ws_desc_binds_integer (desc : data_description) =
           | Some pic when String.contains pic '9' -> true
           | _ -> false))
 
+(** Lane 37 round 7 (review R4 F4, controller decision 4): true iff
+    [desc] has subordinate DATA items — a level-88 condition-name
+    child never makes an item a group. [ConditionName] entries are
+    never data children; a [DataDescription] child at level 88 (never
+    produced by the parser today, guarded like the MOVE-destination
+    check in [Transform]) is not one either. Every group-ness
+    predicate on the lane-37 paths uses this (STRING/UNSTRING/LENGTH
+    OF shapes, CBL-63/CBL-64/65 slots), so an 88 child keeps the
+    item elementary. *)
+let has_data_children (desc : data_description) =
+  List.exists
+    (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d -> d.level <> Level88
+      | ConditionName _ -> false)
+    desc.subordinates
+
 (** Transform an identifier that might be a field access or REDEFINES.
 
     Resolution order:
@@ -3905,7 +3922,7 @@ let lower_length_of ctx expr ws_desc read_scalar list_name =
       | None -> dummy_loc)
   in
   (match ws_desc with
-   | Some d when d.subordinates <> [] && d.occurs = None
+   | Some d when has_data_children d && d.occurs = None
         && (not d.occurs_dynamic) ->
        let member_names =
          List.filter_map
@@ -3943,9 +3960,10 @@ let lower_length_of ctx expr ws_desc read_scalar list_name =
   let ws_pic_x_scalar =
     match ws_desc with
     | Some d
-      when d.subordinates = [] && d.occurs = None
-           && (not d.occurs_dynamic) && d.redefines = None
-           && d.map_of = None && (not d.optional_item)
+      when (not (has_data_children d))
+           && d.occurs = None && (not d.occurs_dynamic)
+           && d.redefines = None && d.map_of = None
+           && (not d.optional_item)
            && (match d.usage with None | Some Display -> true | _ -> false)
       -> (
         match d.picture with
@@ -3959,9 +3977,10 @@ let lower_length_of ctx expr ws_desc read_scalar list_name =
   let ws_pic9_width =
     match ws_desc with
     | Some d
-      when d.subordinates = [] && d.occurs = None
-           && (not d.occurs_dynamic) && d.redefines = None
-           && d.map_of = None && (not d.optional_item)
+      when (not (has_data_children d))
+           && d.occurs = None && (not d.occurs_dynamic)
+           && d.redefines = None && d.map_of = None
+           && (not d.optional_item)
            && (match d.usage with None | Some Display -> true | _ -> false)
            && not (lane37_tainted ctx d.name)
       -> (
@@ -3982,9 +4001,10 @@ let lower_length_of ctx expr ws_desc read_scalar list_name =
   let ws_tainted_numeric =
     match ws_desc with
     | Some d
-      when d.subordinates = [] && d.occurs = None
-           && (not d.occurs_dynamic) && d.redefines = None
-           && d.map_of = None && (not d.optional_item)
+      when (not (has_data_children d))
+           && d.occurs = None && (not d.occurs_dynamic)
+           && d.redefines = None && d.map_of = None
+           && (not d.optional_item)
            && (match d.usage with None | Some Display -> true | _ -> false)
            && lane37_tainted ctx d.name
       -> (
