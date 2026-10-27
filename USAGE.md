@@ -352,10 +352,12 @@ apply. Register entry: CBL-67 in
 ## MOVE literals must match the PIC width (CBL-68)
 
 On the Cardano target, a `MOVE` of a literal whose byte length
-differs from the receiving item's `PIC` width is a compile error —
-the same rule the `VALUE` clause already enforces (same pictures,
-same exemptions: an empty literal and `SPACES` pass; hex literals
-count decoded bytes):
+differs from the receiving item's `PIC X` width is a compile error —
+the same exemptions the `VALUE` clause already enforces (an empty
+literal and `SPACES` pass; hex literals count decoded bytes). Only
+alphanumeric destinations are checked; a numeric destination with an
+alphanumeric literal is already refused by the semantic check
+(`TYPE003`):
 
 ```cobol
        01 WS-NAME PIC X(5).
