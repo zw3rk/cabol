@@ -104,6 +104,14 @@ val refuse_linkage_write_at :
     No-op when CBL-57 is inactive (non-Cardano target). *)
 val check_ws_linkage_clashes : Transform_context.context -> unit
 
+(** CBL-75 (user decision 2026-10-27): refuse an arithmetic operand
+    with a definite non-numeric kind at its own span. [statement]
+    names the enclosing statement (COMPUTE, ADD, SUBTRACT, MULTIPLY,
+    DIVIDE) for the diagnostic. No-op when CBL-57 is inactive. *)
+val check_cbl75_arith_operand :
+  Transform_context.context ->
+  statement:string -> loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
+
 (** The [target]-th written-operand location of the innermost
     statement (the same resolution the CBL-57 refusal uses): by
     physical statement-node identity first, then the statement
@@ -150,6 +158,7 @@ val lift_operand_to_data :
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
 val transform_arith_expr :
+  ?statement:string ->
   Transform_context.context ->
   Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
   Cps_ast.term

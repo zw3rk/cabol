@@ -215,6 +215,13 @@ type context = {
       refusal looks the written operand's location up here first, by
       physical identity of the innermost statement node, so identical
       locations from different COPY-expansions cannot collide. *)
+  function_call_spans : (operand * loc) list;
+  (** Source spans of FUNCTION-call operands
+      ([program.function_call_spans], filled by the parser). The CBL-74
+      FUNCTION-argument check resolves the offending call's span from
+      this carrier by physical identity of the call operand; a call
+      with no entry (a parser desugar that builds a fresh call, such as
+      word-form MOD) keeps today's behavior. *)
   iteration_binders : string list;
   (** Names bound as iteration variables by the enclosing SEARCH
       VARYING index / PERFORM VARYING MAP key+value constructs — the
@@ -266,6 +273,7 @@ let empty_context =
     cbl57_active = false;
     cbl57_spans = [];
     cbl57_span_stmts = [];
+    function_call_spans = [];
     iteration_binders = [];
   }
 

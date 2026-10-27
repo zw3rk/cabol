@@ -2193,6 +2193,10 @@ and transform_stmt_body ctx stmt =
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
+      (* CBL-75 (user decision 2026-10-27): the ADD source is an
+         arithmetic operand; refuse a definite non-numeric one. *)
+      Transform_expr.check_cbl75_arith_operand ctx ~statement:"ADD" ~loc:src.loc
+        src.node;
       let add_body =
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
@@ -2248,6 +2252,10 @@ and transform_stmt_body ctx stmt =
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
+      (* CBL-75 (user decision 2026-10-27): the SUBTRACT source is an
+         arithmetic operand; refuse a definite non-numeric one. *)
+      Transform_expr.check_cbl75_arith_operand ctx ~statement:"SUBTRACT"
+        ~loc:src.loc src.node;
       let sub_body =
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
@@ -2307,7 +2315,7 @@ and transform_stmt_body ctx stmt =
          doesn't matter semantically (each extra reads the same
          primary value); shadowing keeps them all in scope for
          the rest of the procedure body. *)
-      let raw_term = Transform_expr.transform_arith_expr ctx expr in
+      let raw_term = Transform_expr.transform_arith_expr ~statement:"COMPUTE" ctx expr in
       (* When the COMPUTE expression is a single-leaf AEOperand
          that resolves to a Data value (LINKAGE field), the
          expression transform returns the raw Data without
@@ -8086,6 +8094,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
         = Cabol_common.Ast.CardanoUplcV3;
       cbl57_spans = prog.write_spans;
       cbl57_span_stmts = prog.write_span_stmts;
+      function_call_spans = prog.function_call_spans;
     }
   in
 

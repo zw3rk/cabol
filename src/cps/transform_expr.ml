@@ -453,6 +453,272 @@ let field_not_found_located what =
   in
   Error.raise (FieldNotFound (what ^ where))
 
+(** Check if an arithmetic expression leaf carries a Plutus [Data]
+    representation, requiring [UnIData] unwrap before use in integer
+    builtins.
+
+    - LINKAGE identifiers and qualified fields resolve through V3
+      ScriptContext and arrive as [Data].
+    - Array element reads via [OpArrayAccess] produce [Data] values
+      regardless of LINKAGE / WS origin: LINKAGE OCCURS lists are
+      already [List Data], and WS OCCURS arrays are initialized as
+      [List Data] by [build_data_list_init].
+
+    (Moved before [transform_identifier]: the CBL-74 FUNCTION-argument
+    check runs inside [transform_operand] and shares this classifier.) *)
+let is_linkage_field_expr ctx expr =
+  match expr.node with
+  | AEOperand (OpIdentifier id) ->
+      (* #160 — if id is in local_overrides (a PERFORM accumulator
+         that already had its LINKAGE Data initial unwrapped to
+         Integer/ByteString before the lambda call), it is NOT
+         Data anymore inside this scope. Avoid wrapping it again
+         with UnIData / UnBData. *)
+      not (List.mem_assoc id ctx.local_overrides)
+      && (id = "CURRENT-POLICY-ID"
+          || Field_resolver.find_field_hierarchical
+               ctx.linkage_records ctx.linkage_param_names id <> None)
+  | AEOperand (OpQualified (field, record)) ->
+      Field_resolver.resolve_qualified_field
+        ctx.linkage_records ctx.linkage_param_names field [record] <> None
+  | AEOperand (OpQualifiedMulti (field, records)) ->
+      Field_resolver.resolve_qualified_field
+        ctx.linkage_records ctx.linkage_param_names field records <> None
+  | AEOperand (OpArrayAccess (_, _)) -> true
+  | _ -> false
+
+(** M4: under Minting, the declared payload child (e.g.
+    POLICY-SYMBOL) denotes the currency symbol — a bytestring —
+    exactly like CURRENT-POLICY-ID. *)
+let is_minting_payload_symbol ctx id =
+  match ctx.script_purpose with
+  | Named Minting -> (
+      match ctx.linkage_pieces.datum with
+      | Some datum -> same_ident id datum
+      | None -> false)
+  | _ -> false
+
+(** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
+    literal). Used by [transform_condition] to dispatch [Equal] / [LessThan]
+    onto the bytestring relops instead of the integer ones. *)
+let is_bytestring_expr ctx expr =
+  let pic_is_alphanumeric pic =
+    String.contains pic 'X' || String.contains pic 'A'
+  in
+  match expr.node with
+  | AEOperand (OpLiteral _) -> true
+  | AEOperand (OpIdentifier "CURRENT-POLICY-ID") -> true
+  | AEOperand (OpIdentifier id) ->
+      is_minting_payload_symbol ctx id
+      ||
+      (match find_pic ctx id with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | AEOperand (OpQualified (field, _)) ->
+      (match find_pic ctx field with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | AEOperand (OpQualifiedMulti (field, _)) ->
+      (match find_pic ctx field with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | AEOperand (OpArrayAccess (arr, _))
+  | AEOperand (OpQualifiedArray (arr, _, _)) ->
+      (* Indexing an OCCURS array yields an element of the leaf's
+         declared PIC type. find_pic returns the array's PIC string
+         (which is the element type for an OCCURS leaf). *)
+      (match find_pic ctx arr with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | _ -> false
+
+let is_txoutref_data_expr ctx expr =
+  match expr.node with
+  | AEOperand (OpIdentifier id) ->
+      id = "CURRENT-SPENDING-UTXO" || List.mem id ctx.select_utxo_names
+  | _ -> false
+
+(** CBL-66/67 (user decision 2026-10-27), extended by CBL-74/75 (user
+    decision 2026-10-27): definite scalar kind of a condition,
+    comparison, arithmetic or FUNCTION-argument operand on the Cardano
+    target.
+
+    The classes mirror the lowering itself: literals lower to a fixed
+    UPLC scalar ([OpLiteral] to a bytestring, [OpInteger] to an
+    integer, [OpBool] to a Boolean); a data item takes its picture's
+    class (X/A is alphanumeric, 9 is numeric); a FUNCTION call takes
+    the CBL-58 definite result kind; a UTXO-reference operand
+    (CURRENT-SPENDING-UTXO, SELECT UTXO-REFERENCE bindings) is its own
+    [KUtxo] kind. Anything else — an undeclared name, a non-scalar
+    call result — is [KUnknown] and stays lenient, exactly like the
+    CBL-58 UNKNOWN rule, so the checks below only fire on definite
+    mismatches. *)
+type cbl66_operand_kind = KBytes | KInt | KBool | KUtxo | KUnknown
+
+let pic_operand_kind pic =
+  if String.contains pic 'X' || String.contains pic 'A' then KBytes
+  else if String.contains pic '9' then KInt
+  else KUnknown
+
+let classify_named_operand ctx name =
+  match find_pic ctx name with Some pic -> pic_operand_kind pic | None -> KUnknown
+
+let rec classify_condition_operand ctx expr =
+  if is_txoutref_data_expr ctx expr then KUtxo
+  else
+    match expr.node with
+    | AEOperand op -> classify_condition_operand_op ctx op
+    | AEBinary _ -> KInt
+    | AELengthOf _ -> KInt
+
+and classify_condition_operand_op ctx op =
+  match op with
+  | OpLiteral _ -> KBytes
+  | OpInteger _ -> KInt
+  | OpBool _ -> KBool
+  | OpIdentifier "CURRENT-POLICY-ID" -> KBytes
+  | OpIdentifier id when is_minting_payload_symbol ctx id -> KBytes
+  | OpIdentifier id -> classify_named_operand ctx id
+  | OpQualified (field, _) -> classify_named_operand ctx field
+  | OpQualifiedMulti (field, _) -> classify_named_operand ctx field
+  | OpArrayAccess (arr, _) -> classify_named_operand ctx arr
+  | OpQualifiedArray (arr, _, _) -> classify_named_operand ctx arr
+  | OpFunctionCall (fname, _) -> (
+      match
+        Cabol_validation.Type_checker.function_result_kind
+          (Cabol_validation.Type_checker.normalise_function_name fname)
+      with
+      | Cabol_validation.Type_checker.RBool -> KBool
+      | Cabol_validation.Type_checker.RInt -> KInt
+      | Cabol_validation.Type_checker.RBytes -> KBytes
+      | Cabol_validation.Type_checker.RG1
+      | Cabol_validation.Type_checker.RG2
+      | Cabol_validation.Type_checker.RMlResult
+      | Cabol_validation.Type_checker.RData
+      | Cabol_validation.Type_checker.RUnknown -> KUnknown)
+
+(** CBL-74/75 and the CBL-67 Bool/UTXO extension (user decision
+    2026-10-27): operands whose scalar kind is fixed only when their
+    run-time Data is decoded — LINKAGE leaves (Data in V3) and table
+    elements (every array is a [List Data], so each element is Data
+    regardless of WS/LINKAGE origin) — classify [KUnknown] and keep
+    today's behavior. TXOUTREF operands are NOT lenient here: they
+    carry the [KUtxo] signal itself. *)
+let classify_lenient_operand ctx op =
+  match op with
+  | OpArrayAccess _ | OpQualifiedArray _ -> KUnknown
+  | _ ->
+      let probe =
+        Cabol_common.Ast.{
+          loc = { filename = ""; line_start = 0; col_start = 0;
+                  line_end = 0; col_end = 0 };
+          node = AEOperand op
+        }
+      in
+      if is_txoutref_data_expr ctx probe || is_linkage_field_expr ctx probe
+      then KUnknown
+      else classify_condition_operand ctx probe
+
+(** Same leniency at expression level, for the CBL-67 extension: a
+    side that denotes run-time Data (but is not itself a UTXO
+    reference) never refuses. *)
+let is_lenient_data_expr ctx expr =
+  (not (is_txoutref_data_expr ctx expr))
+  &&
+  match expr.node with
+  | AEOperand (OpArrayAccess _) | AEOperand (OpQualifiedArray _) -> true
+  | _ -> is_linkage_field_expr ctx expr
+
+(** CBL-74 (user decision 2026-10-27): how a refused FUNCTION argument
+    reads. Named PIC items name the item and its picture; every other
+    shape (unreachable through the validator guard, which refuses
+    definite literal and nested-call mismatches before lowering) falls
+    back to the source spelling. *)
+let describe_cbl74_arg ctx arg =
+  let named name =
+    match find_pic ctx name with
+    | Some pic ->
+        let cls =
+          match pic_operand_kind pic with KBytes -> "alphanumeric" | _ -> "numeric"
+        in
+        Printf.sprintf "%s is %s (PIC %s)" name cls pic
+    | None -> Cabol_common.Ast_pp.show_operand arg
+  in
+  match arg with
+  | OpIdentifier id -> named id
+  | OpQualified (field, _) -> named field
+  | OpQualifiedMulti (field, _) -> named field
+  | _ -> Cabol_common.Ast_pp.show_operand arg
+
+(** CBL-74 (user decision 2026-10-27): a FUNCTION argument with a
+    definite PIC kind that the builtin's typed (bytestring, integer,
+    Boolean) parameter rejects is a compile error on the Cardano
+    target. Only KBytes/KInt/KBool positions are checked (KData,
+    KIntLit, G1/G2/Miller positions keep today's behavior); only
+    DEFINITE mismatches refuse (LINKAGE/DATA items decoded at run
+    time, table elements, unknown names and Data/unknown-kind call
+    results stay lenient). Located at the offending call's recorded
+    span — argument operands carry no AST spans, so the call span is
+    the most precise available (same convention as the validator's
+    TYPE007); a call with no recorded span (a parser desugar that
+    builds a fresh call, such as word-form MOD) keeps today's
+    behavior. No-op when CBL-57 is inactive (non-Cardano target). *)
+let check_cbl74_function_args ctx call_op =
+  if ctx.cbl57_active then
+    match call_op with
+    | OpFunctionCall (fname, args) -> (
+        match
+          List.assoc_opt
+            (Cabol_validation.Type_checker.normalise_function_name fname)
+            Cabol_validation.Type_checker.builtin_function_table
+        with
+        | None -> ()
+        | Some spec ->
+            let expected_at i =
+              match spec.Cabol_validation.Type_checker.arity with
+              | Cabol_validation.Type_checker.Fixed _ ->
+                  List.nth_opt spec.Cabol_validation.Type_checker.kinds i
+              | Cabol_validation.Type_checker.Variadic_data -> None
+              | Cabol_validation.Type_checker.Flag_signer_pairs ->
+                  List.nth_opt spec.Cabol_validation.Type_checker.kinds
+                    (i mod 2)
+            in
+            let check_arg i arg =
+              match expected_at i with
+              | Some
+                  ((Cabol_validation.Type_checker.KBytes
+                   | Cabol_validation.Type_checker.KInt
+                   | Cabol_validation.Type_checker.KBool) as expected) ->
+                  let ok =
+                    match (expected, classify_lenient_operand ctx arg) with
+                    | (Cabol_validation.Type_checker.KBytes, KBytes)
+                    | (Cabol_validation.Type_checker.KInt, KInt)
+                    | (Cabol_validation.Type_checker.KBool, KBool)
+                    | (_, KUnknown) ->
+                        true
+                    | (_, _) -> false
+                  in
+                  if ok then ()
+                  else
+                    (match
+                       List.find_opt (fun (op, _) -> op == call_op)
+                         ctx.function_call_spans
+                     with
+                    | None -> ()
+                    | Some (_, loc) ->
+                        Error.raise
+                          (Error.StringRule
+                             ( loc,
+                               "CBL-74",
+                               Printf.sprintf "%s expects %s; %s" fname
+                                 (Cabol_validation.Type_checker.kind_name
+                                    expected)
+                                 (describe_cbl74_arg ctx arg) )))
+              | _ -> ()
+            in
+            List.iteri check_arg args)
+    | _ -> ()
+
 let rec transform_identifier ctx id =
   require_scriptinfo_name_purpose ctx id;
   match List.assoc_opt id ctx.local_overrides with
@@ -1172,7 +1438,12 @@ and transform_operand ctx = function
       | [idx] -> access idx field_term
       | _ -> List.fold_left (fun acc_term idx -> access idx acc_term)
                field_term indices)
-  | OpFunctionCall (fname, args) ->
+  | OpFunctionCall (fname, args) as call_op ->
+      (* CBL-74 (user decision 2026-10-27): refuse a DEFINITE named-item
+         kind mismatch at a typed builtin position before lowering (the
+         check lives here, in the operand funnel every FUNCTION call
+         lowers through, so every call position is covered). *)
+      check_cbl74_function_args ctx call_op;
       (* FUNCTION fname(args) — pure-value operand form. COBOL's
          intrinsic-function shape, complementary to CALL (which
          models statement-level subroutines). The dispatch is
@@ -2190,169 +2461,41 @@ let transform_arith_op = function
   | Multiply -> PMul
   | Divide -> PDiv
 
-(** Check if an arithmetic expression leaf carries a Plutus [Data]
-    representation, requiring [UnIData] unwrap before use in integer
-    builtins.
-
-    - LINKAGE identifiers and qualified fields resolve through V3
-      ScriptContext and arrive as [Data].
-    - Array element reads via [OpArrayAccess] produce [Data] values
-      regardless of LINKAGE / WS origin: LINKAGE OCCURS lists are
-      already [List Data], and WS OCCURS arrays are initialized as
-      [List Data] by [build_data_list_init]. *)
-let is_linkage_field_expr ctx expr =
-  match expr.node with
-  | AEOperand (OpIdentifier id) ->
-      (* #160 — if id is in local_overrides (a PERFORM accumulator
-         that already had its LINKAGE Data initial unwrapped to
-         Integer/ByteString before the lambda call), it is NOT
-         Data anymore inside this scope. Avoid wrapping it again
-         with UnIData / UnBData. *)
-      not (List.mem_assoc id ctx.local_overrides)
-      && (id = "CURRENT-POLICY-ID"
-          || Field_resolver.find_field_hierarchical
-               ctx.linkage_records ctx.linkage_param_names id <> None)
-  | AEOperand (OpQualified (field, record)) ->
-      Field_resolver.resolve_qualified_field
-        ctx.linkage_records ctx.linkage_param_names field [record] <> None
-  | AEOperand (OpQualifiedMulti (field, records)) ->
-      Field_resolver.resolve_qualified_field
-        ctx.linkage_records ctx.linkage_param_names field records <> None
-  | AEOperand (OpArrayAccess (_, _)) -> true
-  | _ -> false
-
-(** M4: under Minting, the declared payload child (e.g.
-    POLICY-SYMBOL) denotes the currency symbol — a bytestring —
-    exactly like CURRENT-POLICY-ID. *)
-let is_minting_payload_symbol ctx id =
-  match ctx.script_purpose with
-  | Named Minting -> (
-      match ctx.linkage_pieces.datum with
-      | Some datum -> same_ident id datum
-      | None -> false)
-  | _ -> false
-
-(** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
-    literal). Used by [transform_condition] to dispatch [Equal] / [LessThan]
-    onto the bytestring relops instead of the integer ones. *)
-let is_bytestring_expr ctx expr =
-  let pic_is_alphanumeric pic =
-    String.contains pic 'X' || String.contains pic 'A'
-  in
-  match expr.node with
-  | AEOperand (OpLiteral _) -> true
-  | AEOperand (OpIdentifier "CURRENT-POLICY-ID") -> true
-  | AEOperand (OpIdentifier id) ->
-      is_minting_payload_symbol ctx id
-      ||
-      (match find_pic ctx id with
-       | Some pic -> pic_is_alphanumeric pic
-       | None -> false)
-  | AEOperand (OpQualified (field, _)) ->
-      (match find_pic ctx field with
-       | Some pic -> pic_is_alphanumeric pic
-       | None -> false)
-  | AEOperand (OpQualifiedMulti (field, _)) ->
-      (match find_pic ctx field with
-       | Some pic -> pic_is_alphanumeric pic
-       | None -> false)
-  | AEOperand (OpArrayAccess (arr, _))
-  | AEOperand (OpQualifiedArray (arr, _, _)) ->
-      (* Indexing an OCCURS array yields an element of the leaf's
-         declared PIC type. find_pic returns the array's PIC string
-         (which is the element type for an OCCURS leaf). *)
-      (match find_pic ctx arr with
-       | Some pic -> pic_is_alphanumeric pic
-       | None -> false)
-  | _ -> false
-
-let is_txoutref_data_expr ctx expr =
-  match expr.node with
-  | AEOperand (OpIdentifier id) ->
-      id = "CURRENT-SPENDING-UTXO" || List.mem id ctx.select_utxo_names
-  | _ -> false
-
-(** CBL-66/67 (user decision 2026-10-27): definite scalar kind of a
-    condition or comparison operand on the Cardano target.
-
-    The classes mirror the lowering itself: literals lower to a fixed
-    UPLC scalar ([OpLiteral] to a bytestring, [OpInteger] to an
-    integer, [OpBool] to a Boolean); a data item takes its picture's
-    class (X/A is alphanumeric, 9 is numeric); a FUNCTION call takes
-    the CBL-58 definite result kind. Anything else — an undeclared
-    name, a txoutref operand, a non-scalar call result — is [KUnknown]
-    and stays lenient, exactly like the CBL-58 UNKNOWN rule, so the
-    checks below only fire on definite mismatches. *)
-type cbl66_operand_kind = KBytes | KInt | KBool | KUnknown
-
-let pic_operand_kind pic =
-  if String.contains pic 'X' || String.contains pic 'A' then KBytes
-  else if String.contains pic '9' then KInt
-  else KUnknown
-
-let classify_named_operand ctx name =
-  match find_pic ctx name with Some pic -> pic_operand_kind pic | None -> KUnknown
-
-let rec classify_condition_operand ctx expr =
-  if is_txoutref_data_expr ctx expr then KUnknown
-  else
-    match expr.node with
-    | AEOperand op -> classify_condition_operand_op ctx op
-    | AEBinary _ -> KInt
-    | AELengthOf _ -> KInt
-
-and classify_condition_operand_op ctx op =
-  match op with
-  | OpLiteral _ -> KBytes
-  | OpInteger _ -> KInt
-  | OpBool _ -> KBool
-  | OpIdentifier "CURRENT-POLICY-ID" -> KBytes
-  | OpIdentifier id when is_minting_payload_symbol ctx id -> KBytes
-  | OpIdentifier id -> classify_named_operand ctx id
-  | OpQualified (field, _) -> classify_named_operand ctx field
-  | OpQualifiedMulti (field, _) -> classify_named_operand ctx field
-  | OpArrayAccess (arr, _) -> classify_named_operand ctx arr
-  | OpQualifiedArray (arr, _, _) -> classify_named_operand ctx arr
-  | OpFunctionCall (fname, _) -> (
-      match
-        Cabol_validation.Type_checker.function_result_kind
-          (Cabol_validation.Type_checker.normalise_function_name fname)
-      with
-      | Cabol_validation.Type_checker.RBool -> KBool
-      | Cabol_validation.Type_checker.RInt -> KInt
-      | Cabol_validation.Type_checker.RBytes -> KBytes
-      | Cabol_validation.Type_checker.RG1
-      | Cabol_validation.Type_checker.RG2
-      | Cabol_validation.Type_checker.RMlResult
-      | Cabol_validation.Type_checker.RData
-      | Cabol_validation.Type_checker.RUnknown -> KUnknown)
-
 (** CBL-67 (user decision 2026-10-27): comparing alphanumeric with
     numeric is a compile error on the Cardano target. Both sides must
     classify definite ([KUnknown] stays lenient) and disagree; the
     diagnostic is located at the alphanumeric side when it is on the
     left, else at the right operand. No-op when CBL-57 is inactive
     (non-Cardano target). *)
-let describe_cbl67_operand ctx op kind =
+let describe_cbl67_operand ?(new_style = false) ctx op kind =
   let num_or_alpha = match kind with KBytes -> "alphanumeric" | _ -> "numeric" in
   let named name =
     match find_pic ctx name with
     | Some pic -> Printf.sprintf "%s %s (PIC %s)" num_or_alpha name pic
     | None -> name
   in
-  match op with
-  | OpIdentifier id -> named id
-  | OpQualified (field, _) -> named field
-  | OpQualifiedMulti (field, _) -> named field
-  | OpArrayAccess (arr, _) -> named arr
-  | OpQualifiedArray (arr, _, _) -> named arr
-  | OpLiteral s -> Printf.sprintf "alphanumeric literal \"%s\"" s
-  | OpInteger n -> Printf.sprintf "numeric literal %d" n
-  | OpFunctionCall (fname, args) ->
-      Printf.sprintf "%s result of FUNCTION %s(%s)" num_or_alpha fname
-        (String.concat ", "
-           (List.map Cabol_common.Ast_pp.show_operand args))
-  | OpBool b -> Printf.sprintf "Boolean literal %s" (if b then "TRUE" else "FALSE")
+  match op, kind with
+  | OpIdentifier id, KUtxo -> Printf.sprintf "a UTXO reference %s" id
+  | _, _ -> (
+      match op with
+      | OpIdentifier id -> named id
+      | OpQualified (field, _) -> named field
+      | OpQualifiedMulti (field, _) -> named field
+      | OpArrayAccess (arr, _) -> named arr
+      | OpQualifiedArray (arr, _, _) -> named arr
+      | OpLiteral s when new_style -> Printf.sprintf "alphanumeric \"%s\"" s
+      | OpLiteral s -> Printf.sprintf "alphanumeric literal \"%s\"" s
+      | OpInteger n when new_style -> Printf.sprintf "numeric %d" n
+      | OpInteger n -> Printf.sprintf "numeric literal %d" n
+      | OpFunctionCall (fname, args) when kind = KBool ->
+          Printf.sprintf "Bool FUNCTION %s(%s)" fname
+            (String.concat ", "
+               (List.map Cabol_common.Ast_pp.show_operand args))
+      | OpFunctionCall (fname, args) ->
+          Printf.sprintf "%s result of FUNCTION %s(%s)" num_or_alpha fname
+            (String.concat ", "
+               (List.map Cabol_common.Ast_pp.show_operand args))
+      | OpBool b -> Printf.sprintf "Bool %s" (if b then "TRUE" else "FALSE"))
 
 let describe_cbl67_side ctx expr kind =
   match expr.node with
@@ -2362,14 +2505,39 @@ let describe_cbl67_side ctx expr kind =
       | KBytes -> "an alphanumeric expression"
       | _ -> "an integer expression")
 
-let cbl67_hint left right =
-  let numeric_looking s = int_of_string_opt s <> None in
-  match left.node, right.node with
-  | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
-  | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
-    when numeric_looking s ->
-      Printf.sprintf "hint: compare with %s, or use a PIC X item" s
-  | _ -> "hint: compare two numerics or two alphanumerics"
+(** CBL-67 extension (user decision 2026-10-27): how a side involving
+    a Bool or a UTXO reference reads. Literals and calls use the brief
+    new-pair style; named items and nested expressions reuse the
+    classic descriptions. *)
+let describe_cbl67_new_side ctx expr kind =
+  match expr.node with
+  | AEOperand op -> describe_cbl67_operand ~new_style:true ctx op kind
+  | _ -> describe_cbl67_side ctx expr kind
+
+let cbl67_hint left right lk rk =
+  let bool_call_source =
+    let side s k =
+      match s.node with
+      | AEOperand (OpFunctionCall _ as op) when k = KBool ->
+          Some (Cabol_common.Ast_pp.show_operand op)
+      | _ -> None
+    in
+    match side left lk with Some s -> Some s | None -> side right rk
+  in
+  match bool_call_source with
+  | Some src -> Printf.sprintf "hint: write IF %s" src
+  | None when lk = KUtxo || rk = KUtxo ->
+      "hint: compare two UTXO references or two non-UTXO values"
+  | None when lk = KBool || rk = KBool ->
+      "hint: compare two numbers or two Bools"
+  | None ->
+      let numeric_looking s = int_of_string_opt s <> None in
+      (match left.node, right.node with
+      | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
+      | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
+        when numeric_looking s ->
+          Printf.sprintf "hint: compare with %s, or use a PIC X item" s
+      | _ -> "hint: compare two numerics or two alphanumerics")
 
 let check_cbl67_comparison ctx left right =
   if ctx.cbl57_active then
@@ -2385,7 +2553,29 @@ let check_cbl67_comparison ctx left right =
                Printf.sprintf "cannot compare %s with %s\n%s"
                  (describe_cbl67_side ctx left lk)
                  (describe_cbl67_side ctx right rk)
-                 (cbl67_hint left right) ))
+                 (cbl67_hint left right lk rk) ))
+    | (KBool, (KInt | KBytes)) | ((KInt | KBytes), KBool)
+    | (KUtxo, (KInt | KBytes | KBool)) | ((KInt | KBytes | KBool), KUtxo) ->
+        (* CBL-67 extension (user decision 2026-10-27): Bool and UTXO
+           references are definite kinds of their own — a Bool compared
+           with a number, or a UTXO reference compared with a non-UTXO
+           value, emits an ill-typed builtin exactly like the classic
+           alphanumeric/numeric mismatch. Sides denoting run-time Data
+           stay lenient (same KUnknown rule); in particular a UTXO
+           reference compared with a LINKAGE DATA item keeps today's
+           PEqualsData behavior. No-op when CBL-57 is inactive. *)
+        if is_lenient_data_expr ctx left || is_lenient_data_expr ctx right
+        then ()
+        else
+          let loc = if lk = KInt then right.loc else left.loc in
+          Error.raise
+            (Error.StringRule
+               ( loc,
+                 "CBL-67",
+                 Printf.sprintf "cannot compare %s with %s\n%s"
+                   (describe_cbl67_new_side ctx left lk)
+                   (describe_cbl67_new_side ctx right rk)
+                   (cbl67_hint left right lk rk) ))
     | _ -> ()
 
 (** CBL-66 (user decision 2026-10-27): the `= TRUE` / `= FALSE`
@@ -2399,7 +2589,7 @@ let check_cbl67_comparison ctx left right =
 let check_cbl66_condition_operand ctx ~position expr =
   if ctx.cbl57_active then
     match classify_condition_operand ctx expr with
-    | KBool | KUnknown -> ()
+    | KBool | KUtxo | KUnknown -> ()
     | (KInt | KBytes) as kind ->
         let got =
           match kind with
@@ -2415,6 +2605,42 @@ let check_cbl66_condition_operand ctx ~position expr =
                   name, Bool function); got %s\nhint: write %s %s > 0"
                  position got position
                  (Cabol_common.Ast_pp.show_arithmetic_expr expr.node) ))
+
+(** CBL-75 (user decision 2026-10-27): an arithmetic operand with a
+    definite non-numeric kind is a compile error on the Cardano target.
+    The check fires for direct Boolean literals and FUNCTION calls
+    with a definite bytestring/Bool result — the shapes the
+    validator's numeric-operand check lets through (it classifies Bool
+    as numeric and cannot see call results). Named PIC X items never
+    reach the lowering (the validator refuses them first) except
+    through positions it does not walk, such as embedded condition
+    arithmetic — those refuse here too, with their picture named.
+    Numerics, LINKAGE/DATA items decoded at run time, table elements
+    and unknown names stay lenient. Located at the offending
+    operand's own span. No-op when CBL-57 is inactive. *)
+let check_cbl75_arith_operand ctx ~statement ~loc op =
+  if ctx.cbl57_active then
+    match classify_lenient_operand ctx op with
+    | KBytes | KBool as kind ->
+        let kind_word = match kind with KBytes -> "bytestring" | _ -> "Bool" in
+        let desc =
+          match op with
+          | OpFunctionCall (fname, _) ->
+              Printf.sprintf "FUNCTION %s result" fname
+          | OpBool b -> if b then "TRUE" else "FALSE"
+          | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _) -> (
+              match find_pic ctx id with
+              | Some pic -> Printf.sprintf "%s (PIC %s)" id pic
+              | None -> Cabol_common.Ast_pp.show_operand op)
+          | _ -> Cabol_common.Ast_pp.show_operand op
+        in
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-75",
+               Printf.sprintf "arithmetic operand is a %s (%s); %s needs numbers"
+                 kind_word desc statement ))
+    | _ -> ()
 
 (** Optionally wrap a variable with UnIData if it holds a Data value *)
 let maybe_unwrap_int needs_unwrap var_name body =
@@ -3003,16 +3229,35 @@ let check_ws_linkage_clashes ctx =
     | [] -> ()
     | _ -> Error.raise (Error.DuplicateWsLinkage clashes)))
 
+(** CBL-75 helper: check both direct operands of one [AEBinary] node.
+    Nested binary sides classify [KInt] (they recurse through
+    [transform_arith_expr], which checks their own operands), so only
+    [AEOperand] sides can fire. *)
+let check_cbl75_arith_sides ctx ~statement left right =
+  let one side =
+    match side.node with
+    | AEOperand op -> check_cbl75_arith_operand ctx ~statement ~loc:side.loc op
+    | _ -> ()
+  in
+  one left;
+  one right
+
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData
-    when a leaf operand resolves to a LINKAGE field. *)
-let rec transform_arith_expr ctx expr =
-  TLocated (expr.loc, transform_arith_expr_body ctx expr)
+    when a leaf operand resolves to a LINKAGE field.
 
-and transform_arith_expr_body ctx expr =
+    [~statement] names the enclosing arithmetic statement for the
+    CBL-75 diagnostic (COMPUTE, ADD, SUBTRACT, MULTIPLY, DIVIDE);
+    positions without a statement (for example arithmetic embedded in
+    a condition) use the generic "arithmetic" label. *)
+let rec transform_arith_expr ?(statement = "arithmetic") ctx expr =
+  TLocated (expr.loc, transform_arith_expr_body ~statement ctx expr)
+
+and transform_arith_expr_body ~statement ctx expr =
   match expr.node with
   | AEOperand op -> transform_operand ctx op
   | AEBinary (left, op, right) ->
+      check_cbl75_arith_sides ctx ~statement left right;
       let k = fresh_cont "arith" in
       let x = fresh_var "x" in
       let y = fresh_var "y" in
@@ -3020,8 +3265,8 @@ and transform_arith_expr_body ctx expr =
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
       TLetCont (k, [result_var], TVar result_var,
-        TLet (x, transform_arith_expr ctx left,
-          TLet (y, transform_arith_expr ctx right,
+        TLet (x, transform_arith_expr ~statement ctx left,
+          TLet (y, transform_arith_expr ~statement ctx right,
             maybe_unwrap_int left_is_data x (fun x_ref ->
               maybe_unwrap_int right_is_data y (fun y_ref ->
                 TPrimApp (transform_arith_op op,
