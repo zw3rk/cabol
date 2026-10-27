@@ -6055,7 +6055,20 @@ let build_inv_source c =
           source)
 
 let eval_inv uplc_text datum_data =
-  eval_uplc uplc_text (spending_arg datum_data)
+  let status, out = eval_uplc uplc_text (spending_arg datum_data) in
+  (* A pluc argument/program parsing failure (exit 2, "Error parsing")
+     is harness or fixture breakage, never run-time evidence: fail the
+     cell loudly instead of letting a pin sanctify it (R9 F2). This
+     choke point serves HEAD and base checks at both levels, so a
+     setup failure can pass as evidence for neither compiler. *)
+  if status = 2 || str_contains out "Error parsing" then
+    assert_failure
+      (Printf.sprintf
+         "pluc setup failure (status %d), not run-time evidence, for \
+          datum %s: %s"
+         status datum_data
+         (String.sub out 0 (min 300 (String.length out))));
+  (status, out)
 
 let run_inv_cell c _ =
   require_pluc ();
@@ -6848,7 +6861,7 @@ let inv_cells =
    - UNSTRING INTO <subscript>: the grammar takes no subscript in the INTO slot;
      whole-table UNSTRING targets are CBL-63 fault-parity cells instead. *)
 let r12_datum_match = "Constr 0 [Constr 0 [I 7]]"
-let r12_datum_matchb = "Constr 0 [Constr 0 [B #\"4142\"]]"
+let r12_datum_matchb = "Constr 0 [Constr 0 [B #4142]]"
 let r12_datum_map = "Constr 0 [Map []]"
 let r12_datum_constr = "Constr 0 [List [], Constr 7 []]"
 let r12_datum_linktag = "Constr 0 [Constr 0 [I 0], Constr 0 [I 0], List []]"
@@ -11461,8 +11474,8 @@ let inv_cells_r12 = [
      ];
       idatum = r12_datum_matchb;
       ihead = Par;
-      ipin_o1 = (0, 2);
-      ipin_dflt = (0, 2);
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
       izero = false;
       ibytes = true;
       ibase = true;
@@ -11557,8 +11570,8 @@ let inv_cells_r12 = [
      ];
       idatum = r12_datum_matchb;
       ihead = Par;
-      ipin_o1 = (0, 2);
-      ipin_dflt = (0, 2);
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
       izero = false;
       ibytes = true;
       ibase = true;
@@ -11589,8 +11602,8 @@ let inv_cells_r12 = [
      ];
       idatum = r12_datum_matchb;
       ihead = Par;
-      ipin_o1 = (0, 2);
-      ipin_dflt = (0, 2);
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
       izero = false;
       ibytes = true;
       ibase = true;
@@ -11882,8 +11895,8 @@ let inv_cells_r12 = [
      ];
       idatum = r12_datum_matchb;
       ihead = Par;
-      ipin_o1 = (0, 2);
-      ipin_dflt = (0, 2);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
       ibytes = true;
       ibase = true;
@@ -11978,11 +11991,15 @@ let inv_cells_r12 = [
      ];
       idatum = r12_datum_matchb;
       ihead = Par;
-      ipin_o1 = (0, 2);
-      ipin_dflt = (0, 2);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
       ibytes = false;
-      ibase = true;
+      (* Single-binding G3 write fix (R9 F2 audit): base wraps the
+         "AB" move source with PIData and faults 6 (Type mismatch:
+         Expected integer constant) on the element read; HEAD wraps
+         PBData and ACCEPTs. Pins are HEAD behavior. *)
+      ibase = false;
     };
     {
       iname = "r12-sg-match-string-src";
@@ -12010,8 +12027,8 @@ let inv_cells_r12 = [
      ];
       idatum = r12_datum_matchb;
       ihead = Par;
-      ipin_o1 = (0, 2);
-      ipin_dflt = (0, 2);
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
       izero = false;
       ibytes = true;
       ibase = true;
