@@ -307,21 +307,21 @@ one shared helper per program, emitted only when a program uses a
 numeric source, so programs without one compile byte-identically. A
 `PIC X` `OCCURS` element used as a source or delimiter behaves like
 any alphanumeric item. Two shapes are located compile errors: a
-signed numeric source (CBL-66) and a numeric delimiter — an integer
+signed numeric source (CBL-69) and a numeric delimiter — an integer
 literal or `PIC 9` identifier in `STRING DELIMITED BY` or `UNSTRING
-DELIMITED BY` (CBL-67, `delimiter must be alphanumeric`):
+DELIMITED BY` (CBL-70, `delimiter must be alphanumeric`):
 
 ```
-prog.cabol:13:11: error: [CBL-66] STRING source WS-S is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.
-prog.cabol:13:11: error: [CBL-67] STRING delimiter must be alphanumeric: WS-D is declared as PIC 9(1).
+prog.cabol:13:11: error: [CBL-69] STRING source WS-S is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.
+prog.cabol:13:11: error: [CBL-70] STRING delimiter must be alphanumeric: WS-D is declared as PIC 9(1).
 ```
 
 `LENGTH OF` a `PIC X` scalar is its run-time byte length
 (`lengthOfByteString` of the value it holds now): with
 `01 WS-NAME PIC X(5) VALUE "ABCDE".`,
 `COMPUTE WS-LEN = LENGTH OF WS-NAME` stores `5`. `LENGTH OF` a
-list/table still counts its elements. Register entries: CBL-66,
-CBL-67 in
+list/table still counts its elements. Register entries: CBL-69,
+CBL-70 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Subcommands

@@ -1,6 +1,6 @@
 (** Lane 37 (user decision 2026-10-27): COBOL STRING numeric sources
-    (S1: CBL-66 for signed sources, digits for unsigned PIC 9 and
-    integer literals), numeric-delimiter refusals (S2: CBL-67), and
+    (S1: CBL-69 for signed sources, digits for unsigned PIC 9 and
+    integer literals), numeric-delimiter refusals (S2: CBL-70), and
     LENGTH OF on a PIC X scalar (S3: run-time byte length).
 
     Representation: an unsigned WS PIC 9 item holds a UPLC integer, so
@@ -11,7 +11,7 @@
     as a source or delimiter faults the same way there (probes P04/P07
     — the existing COBOL decision that an element behaves like any
     alphanumeric item, fixed in this lane); numeric delimiters compile
-    and fault there too (probes P05/P06/P10/P11, now CBL-67); LENGTH
+    and fault there too (probes P05/P06/P10/P11, now CBL-70); LENGTH
     OF on a PIC X scalar compiles and faults with "Expected list
     constant" there (probes P12/P19, now the byte length). Every
     value test below fails at the base and passes here; every refusal
@@ -193,7 +193,7 @@ let line_col_of source idx =
 (* Lower [source] and return the first lane-37 refusal: validation
    must be clean first (validation runs first in every subcommand and
    ignores STRING/UNSTRING shapes, so any refusal here comes from the
-   transform's CBL-66/67 checks). *)
+   transform's CBL-69/70 checks). *)
 let lower_lane37_rule ~needle source =
   let program =
     match Parse.parse_string ~filename:"lane37.cabol" source with
@@ -393,7 +393,7 @@ let test_digits_two_sources _ =
 |}
     ~arg:unused_datum_arg ~expect:"(con bytestring #30373431)"
 
-(* S1/CBL-66: a signed numeric source is a located compile error. *)
+(* S1/CBL-69: a signed numeric source is a located compile error. *)
 let test_cbl66_signed_source _ =
   let source =
     prog ~id:"LANE37"
@@ -405,13 +405,13 @@ let test_cbl66_signed_source _ =
            GOBACK RETURNING WS-OUT.
 |}
   in
-  assert_lane37_refused ~needle:"WS-S" ~keyword:"STRING" ~code:"CBL-66"
+  assert_lane37_refused ~needle:"WS-S" ~keyword:"STRING" ~code:"CBL-69"
     ~message:
       "STRING source WS-S is signed (PIC S9(3)); use an unsigned PIC 9 \
        or alphanumeric item."
     source
 
-(* S2/CBL-67: an integer literal delimiter in STRING is refused. *)
+(* S2/CBL-70: an integer literal delimiter in STRING is refused. *)
 let test_cbl67_string_literal_delimiter _ =
   let source =
     prog ~id:"LANE37" ~ws:ws_out6 ~linkage:no_linkage
@@ -421,13 +421,13 @@ let test_cbl67_string_literal_delimiter _ =
 |}
   in
   assert_lane37_refused ~needle:"DELIMITED" ~keyword:"STRING"
-    ~code:"CBL-67"
+    ~code:"CBL-70"
     ~message:
       "STRING delimiter must be alphanumeric: it is the numeric literal \
        1."
     source
 
-(* S2/CBL-67: a PIC 9 delimiter in STRING is refused. *)
+(* S2/CBL-70: a PIC 9 delimiter in STRING is refused. *)
 let test_cbl67_string_pic9_delimiter _ =
   let source =
     prog ~id:"LANE37"
@@ -439,13 +439,13 @@ let test_cbl67_string_pic9_delimiter _ =
 |}
   in
   assert_lane37_refused ~needle:"DELIMITED" ~keyword:"STRING"
-    ~code:"CBL-67"
+    ~code:"CBL-70"
     ~message:
       "STRING delimiter must be alphanumeric: WS-D is declared as PIC \
        9(1)."
     source
 
-(* S2/CBL-67: an integer literal delimiter in UNSTRING is refused. *)
+(* S2/CBL-70: an integer literal delimiter in UNSTRING is refused. *)
 let test_cbl67_unstring_literal_delimiter _ =
   let source =
     prog ~id:"LANE37"
@@ -459,13 +459,13 @@ let test_cbl67_unstring_literal_delimiter _ =
 |}
   in
   assert_lane37_refused ~needle:"DELIMITED" ~keyword:"UNSTRING"
-    ~code:"CBL-67"
+    ~code:"CBL-70"
     ~message:
       "UNSTRING delimiter must be alphanumeric: it is the numeric \
        literal 1."
     source
 
-(* S2/CBL-67: a PIC 9 delimiter in UNSTRING is refused. *)
+(* S2/CBL-70: a PIC 9 delimiter in UNSTRING is refused. *)
 let test_cbl67_unstring_pic9_delimiter _ =
   let source =
     prog ~id:"LANE37"
@@ -480,13 +480,13 @@ let test_cbl67_unstring_pic9_delimiter _ =
 |}
   in
   assert_lane37_refused ~needle:"DELIMITED" ~keyword:"UNSTRING"
-    ~code:"CBL-67"
+    ~code:"CBL-70"
     ~message:
       "UNSTRING delimiter must be alphanumeric: WS-D is declared as \
        PIC 9(1)."
     source
 
-(* S2/CBL-67: a signed item as delimiter reports the delimiter rule,
+(* S2/CBL-70: a signed item as delimiter reports the delimiter rule,
    not the signed-source rule. *)
 let test_cbl67_signed_delimiter _ =
   let source =
@@ -500,7 +500,7 @@ let test_cbl67_signed_delimiter _ =
 |}
   in
   assert_lane37_refused ~needle:"DELIMITED" ~keyword:"STRING"
-    ~code:"CBL-67"
+    ~code:"CBL-70"
     ~message:
       "STRING delimiter must be alphanumeric: WS-S is declared as PIC \
        S9(1)."

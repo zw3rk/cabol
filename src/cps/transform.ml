@@ -48,7 +48,7 @@ type string_operand_shape =
   | SIntLit of string  (** integer literal: static decimal digits *)
   | SIntWidth of int * string  (** WS unsigned PIC 9 scalar: width, name *)
   | SIntElemWidth of int * string  (** OCCURS unsigned PIC 9 element: width, array *)
-  | SSigned of string * string  (** signed source: name, pic (CBL-66) *)
+  | SSigned of string * string  (** signed source: name, pic (CBL-69) *)
 
 let rec operand_mentions id = function
   | OpIdentifier name -> same_ident id name
@@ -2674,8 +2674,8 @@ and check_string_tally ctx ~target name =
                   item: %s." name why))
 
 (** Lane 37 (user decision 2026-10-27): COBOL digits for numeric
-    STRING sources (S1), the signed-source refusal (S1, CBL-66) and
-    the numeric-delimiter refusal (S2, CBL-67).
+    STRING sources (S1), the signed-source refusal (S1, CBL-69) and
+    the numeric-delimiter refusal (S2, CBL-70).
 
     Representation: an unsigned WS PIC 9 item holds a UPLC integer
     ([Transform_perf.scalar_default]: an integer VALUE, or no VALUE
@@ -2707,7 +2707,7 @@ and find_ws_desc ctx name =
   scan ctx.working_storage_entries
 
 (** True iff [pic] carries a sign (S9): COBOL sign-overpunch
-    territory, which lane 37 refuses (CBL-66) instead of inventing. *)
+    territory, which lane 37 refuses (CBL-69) instead of inventing. *)
 and string_pic_is_signed pic =
   String.contains (String.uppercase_ascii pic) 'S'
 
@@ -2769,7 +2769,7 @@ and array_elem_string_shape ctx arr =
   | _ -> SBytes
 
 (** Classify a STRING source operand. Pure (never raises): the
-    CBL-66 refusal is raised by the statement checks. *)
+    CBL-69 refusal is raised by the statement checks. *)
 and classify_string_source ctx op =
   match op with
   | OpInteger n -> SIntLit (string_digits_of_int n)
@@ -2817,7 +2817,7 @@ and string_delim_numeric_detail ctx op =
       | _ -> None)
   | _ -> None
 
-(** The innermost statement's location, for the CBL-66/67 refusals:
+(** The innermost statement's location, for the CBL-69/70 refusals:
     source/delimiter operands carry no spans (the parser records
     spans for written operands only, and lane 37 adds no parser
     edits), so the statement is the anchor. *)
@@ -2828,7 +2828,7 @@ and raise_string_signed_source name pic =
   Error.raise
     (Error.StringRule
        ( string_stmt_loc (),
-         "CBL-66",
+         "CBL-69",
          Printf.sprintf
            "STRING source %s is signed (PIC %s); use an unsigned PIC 9 \
             or alphanumeric item." name pic))
@@ -2837,7 +2837,7 @@ and raise_string_delimiter what detail =
   Error.raise
     (Error.StringRule
        ( string_stmt_loc (),
-         "CBL-67",
+         "CBL-70",
          Printf.sprintf "%s delimiter must be alphanumeric: %s." what
            detail))
 
@@ -3095,7 +3095,7 @@ and transform_string_stmt ctx s =
     in
     List.map (fun (op, d) -> (op, Option.value ~default:DelimitedSize d)) acc
   in
-  (* Lane 37 (S1/S2, CBL-66/67): classify sources and delimiters
+  (* Lane 37 (S1/S2, CBL-69/70): classify sources and delimiters
      (after CBL-57/63/64 so those keep precedence), refuse signed
      sources and numeric delimiters, then bind. No-ops on Midnight:
      every shape stays [SBytes] and no detail is computed there. *)
@@ -3435,7 +3435,7 @@ and transform_unstring_stmt ctx u =
   (match u.tallying with
    | None -> ()
    | Some tally -> check_string_tally ctx ~target:after_pointer tally);
-  (* Lane 37 (S2, CBL-67): a numeric delimiter is a located compile
+  (* Lane 37 (S2, CBL-70): a numeric delimiter is a located compile
      error (after CBL-57/63/64/65 so those keep precedence). The
      UNSTRING source itself is unchanged (numeric sources keep
      today's behavior; see the lane report). No-ops on Midnight. *)
