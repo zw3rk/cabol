@@ -249,6 +249,22 @@ let array_elem_unwrap_primop ctx op =
       Some PUnBData
   | Some _ -> Some PUnIData
 
+(** WORKING-STORAGE-only description lookup (lane 37, S3): like
+    [find_data_desc] but linkage records are excluded, so a LINKAGE
+    name never takes the WS scalar path (linkage reads arrive as
+    Plutus Data). *)
+let find_ws_data_desc ctx name =
+  let same n = String.uppercase_ascii n = String.uppercase_ascii name in
+  let rec scan entries =
+    List.find_map (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same d.name -> Some d
+      | DataDescription d -> scan d.subordinates
+      | ConditionName _ -> None
+    ) entries
+  in
+  scan ctx.working_storage_entries
+
 (** M2: full description lookup, working-storage first (MOVE
     destinations usually live there). *)
 let find_data_desc ctx name =
@@ -2885,12 +2901,43 @@ and transform_arith_expr_body ctx expr =
          identifier we fall back to lookup_var (covers WS lists and
          already-resolved list parameters). Result is bound through
          an identity-cont so the CPS IR stays closed under the
-         cont-binding invariant. *)
+         cont-binding invariant.
+         Lane 37 (S3, user decision 2026-10-27, Cardano target only):
+         LENGTH OF a WS PIC X scalar is its run-time byte length
+         (lengthOfByteString of the value it holds now — MOVE stores
+         PIC X values verbatim, so this tracks the current value, not
+         the declared width). Lists/tables (OCCURS, DYNAMIC),
+         groups, PIC 9 scalars and every non-WS shape keep today's
+         list-count lowering exactly (a PIC 9 scalar or group faults
+         the same way today; per S3 those are listed for a decision,
+         not changed). *)
       let k = fresh_cont "len" in
       let len_result = fresh_var "len_result" in
-      TLetCont (k, [len_result], TVar len_result,
-        Transform_v3_helpers.with_iter_list ctx id (fun list_var ->
-          TPrimApp (PListLength, [TVar list_var], k)))
+      let ws_pic_x_scalar =
+        match find_ws_data_desc ctx id with
+        | Some d
+          when d.subordinates = [] && d.occurs = None
+               && (not d.occurs_dynamic) && d.redefines = None
+               && d.map_of = None && (not d.optional_item)
+               && (match d.usage with None | Some Display -> true | _ -> false)
+          -> (
+            match d.picture with
+            | Some pic
+              when String.contains pic 'X' || String.contains pic 'x'
+                   || String.contains pic 'A' || String.contains pic 'a' ->
+                true
+            | _ -> false)
+        | _ -> false
+      in
+      if ws_pic_x_scalar then
+        let v = fresh_var "len_bs" in
+        TLetCont (k, [len_result], TVar len_result,
+          TLet (v, transform_identifier ctx id,
+            TPrimApp (PLengthOfByteString, [TVar v], k)))
+      else
+        TLetCont (k, [len_result], TVar len_result,
+          Transform_v3_helpers.with_iter_list ctx id (fun list_var ->
+            TPrimApp (PListLength, [TVar list_var], k)))
 
 (** Transform condition.
 

@@ -225,6 +225,16 @@ type context = {
       accumulator is a lost-write vehicle and is refused. Scoped by
       construction: installed with [{ ctx with ... }] on the body
       context only. *)
+  string_digits_use : (string * Cabol_common.Ast.loc) option ref;
+  (** Lane 37 (user decision 2026-10-27): first-use record for the
+      shared COBOL-digits formatter. [None] until a STRING statement
+      lowers an unsigned PIC 9 source; then [Some (var, loc)] naming
+      the program-level helper binding and the first using STRING
+      statement's location (for the helper's source-map spans).
+      A reference cell so every [{ ctx with ... }] copy shares one
+      program-level record; [Transform] binds the helper around the
+      lowered body only when set, so programs without a numeric
+      source keep byte-identical output. *)
 }
 
 (** Empty context for initialization *)
@@ -267,6 +277,7 @@ let empty_context =
     cbl57_spans = [];
     cbl57_span_stmts = [];
     iteration_binders = [];
+    string_digits_use = ref None;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

@@ -38,6 +38,18 @@ let is_empty_literal_operand = function
   | OpLiteral "" -> true
   | _ -> false
 
+(** Lane 37 (user decision 2026-10-27): runtime shape of a STRING
+    source / delimiter operand. [SBytes] keeps today's lowering
+    byte-identically (literals, PIC X scalars, anything already
+    bytes). *)
+type string_operand_shape =
+  | SBytes
+  | SBytesElem  (** OCCURS PIC X/A element: PUnBData-unwrap first *)
+  | SIntLit of string  (** integer literal: static decimal digits *)
+  | SIntWidth of int * string  (** WS unsigned PIC 9 scalar: width, name *)
+  | SIntElemWidth of int * string  (** OCCURS unsigned PIC 9 element: width, array *)
+  | SSigned of string * string  (** signed source: name, pic (CBL-66) *)
+
 let rec operand_mentions id = function
   | OpIdentifier name -> same_ident id name
   | OpQualified (field, record) ->
@@ -2661,6 +2673,312 @@ and check_string_tally ctx ~target name =
                  "UNSTRING TALLYING IN counter %s must be an integer \
                   item: %s." name why))
 
+(** Lane 37 (user decision 2026-10-27): COBOL digits for numeric
+    STRING sources (S1), the signed-source refusal (S1, CBL-66) and
+    the numeric-delimiter refusal (S2, CBL-67).
+
+    Representation: an unsigned WS PIC 9 item holds a UPLC integer
+    ([Transform_perf.scalar_default]: an integer VALUE, or no VALUE
+    with a numeric PIC, binds [VInt]; an alphanumeric VALUE binds
+    bytes). A WS OCCURS element read yields a Plutus Data value
+    ([build_data_list_init] stores every array as List Data), so a
+    PIC X/A element needs [PUnBData] and a PIC 9 element [PUnIData]
+    before use — the PIC X case is the existing COBOL decision (an
+    OCCURS element behaves like any alphanumeric item), fixed here.
+    Operands that already hold bytes keep today's path
+    byte-identically, as do linkage descriptions (linkage reads
+    arrive as Plutus Data) and PIC-less integer items (S1's n-digit
+    rule needs a declared width). *)
+
+(** [find_ws_desc ctx name]: the WORKING-STORAGE description of
+    [name] ([None] for linkage-only/undeclared names). WS-first like
+    [Transform_expr.find_data_desc], but linkage descriptions are
+    excluded since linkage reads arrive as Plutus Data. *)
+and find_ws_desc ctx name =
+  let rec scan entries =
+    List.find_map
+      (fun (entry : data_entry node) ->
+        match entry.node with
+        | DataDescription d when same_ident d.name name -> Some d
+        | DataDescription d -> scan d.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  scan ctx.working_storage_entries
+
+(** True iff [pic] carries a sign (S9): COBOL sign-overpunch
+    territory, which lane 37 refuses (CBL-66) instead of inventing. *)
+and string_pic_is_signed pic =
+  String.contains (String.uppercase_ascii pic) 'S'
+
+(** The VALUE-kind half of [Transform_perf.scalar_default]'s
+    integer-vs-bytes decision (the usage and picture halves are
+    checked by callers): [true] iff the VALUE clause binds an
+    integer. *)
+and ws_desc_value_binds_integer d =
+  match d.value with
+  | Some (OpInteger _) | Some (OpBool _) -> true
+  | Some (OpLiteral _) -> false
+  | Some (OpIdentifier id) -> (
+      match String.uppercase_ascii id with
+      | "LOW-VALUE" | "LOW-VALUES" -> false
+      | _ -> true)
+  | Some _ -> true
+  | None -> (
+      match d.picture with
+      | Some pic when String.contains pic '9' -> true
+      | _ -> false)
+
+(** Static decimal digits of an integer literal (the sign is dropped,
+    like an unsigned PIC 9). A literal source's value is static, so
+    no run-time formatter is needed for it. *)
+and string_digits_of_int n = string_of_int (abs n)
+
+(** Classify a WS description as a STRING source operand: groups,
+    whole tables, aliases and non-DISPLAY usages keep today's path,
+    as do PIC-less items (S1's n-digit rule needs a declared width)
+    and pictures with no numeric positions. *)
+and ws_string_desc_shape name d =
+  if d.subordinates <> [] || d.occurs <> None || d.occurs_dynamic
+     || d.redefines <> None || d.map_of <> None || d.optional_item then
+    SBytes
+  else (
+    match d.usage with
+    | Some (Binary | Data) -> SBytes
+    | _ -> (
+        match d.picture with
+        | Some pic when string_pic_is_alpha pic -> SBytes
+        | Some pic when string_pic_is_signed pic -> SSigned (name, pic)
+        | Some pic when String.contains pic '9' ->
+            if ws_desc_value_binds_integer d then
+              SIntWidth (Redefines_utils.pic_length pic, name)
+            else SBytes
+        | _ -> SBytes))
+
+(** Classify a WS OCCURS element read as a STRING operand by the
+    array's declared element picture (the same picture
+    [Transform_expr.array_elem_unwrap_primop] unwraps by). A missing
+    picture keeps today's path: with no width S1's rule does not
+    apply. *)
+and array_elem_string_shape ctx arr =
+  match Transform_expr.find_pic ctx arr with
+  | Some pic when string_pic_is_alpha pic -> SBytesElem
+  | Some pic when string_pic_is_signed pic -> SSigned (arr, pic)
+  | Some pic when String.contains pic '9' ->
+      SIntElemWidth (Redefines_utils.pic_length pic, arr)
+  | _ -> SBytes
+
+(** Classify a STRING source operand. Pure (never raises): the
+    CBL-66 refusal is raised by the statement checks. *)
+and classify_string_source ctx op =
+  match op with
+  | OpInteger n -> SIntLit (string_digits_of_int n)
+  | OpIdentifier id -> (
+      match find_ws_desc ctx id with
+      | None -> SBytes
+      | Some d -> ws_string_desc_shape id d)
+  | OpArrayAccess (arr, _) -> array_elem_string_shape ctx arr
+  | OpQualifiedArray (field, _, _) -> array_elem_string_shape ctx field
+  | _ -> SBytes
+
+(** [Some detail] iff [op] is a numeric delimiter (S2): an integer
+    literal, or an identifier/element whose declared picture is
+    numeric (signed counts: it is not alphanumeric either). [None]
+    keeps today's binding (plus the OCCURS-element unwrap fix). *)
+and string_delim_numeric_detail ctx op =
+  let pic_detail name pic =
+    Some (Printf.sprintf "%s is declared as PIC %s" name pic)
+  in
+  match op with
+  | OpInteger n ->
+      Some (Printf.sprintf "it is the numeric literal %d" n)
+  | OpIdentifier id -> (
+      match find_ws_desc ctx id with
+      | Some d -> (
+          match d.picture with
+          | Some pic when string_pic_is_alpha pic -> None
+          | Some pic when String.contains pic '9' -> pic_detail id pic
+          | _ when ws_desc_value_binds_integer d ->
+              Some
+                (Printf.sprintf "%s holds an integer value, not bytes" id)
+          | _ -> None)
+      | None -> (
+          match Transform_expr.find_data_desc ctx id with
+          | Some { picture = Some pic; _ }
+            when (not (string_pic_is_alpha pic))
+                 && String.contains pic '9' ->
+              pic_detail id pic
+          | _ -> None))
+  | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
+      match Transform_expr.find_pic ctx arr with
+      | Some pic
+        when (not (string_pic_is_alpha pic)) && String.contains pic '9' ->
+          pic_detail arr pic
+      | _ -> None)
+  | _ -> None
+
+(** The innermost statement's location, for the CBL-66/67 refusals:
+    source/delimiter operands carry no spans (the parser records
+    spans for written operands only, and lane 37 adds no parser
+    edits), so the statement is the anchor. *)
+and string_stmt_loc () =
+  match !Utils.current_stmt_loc with Some l -> l | None -> dummy_loc
+
+and raise_string_signed_source name pic =
+  Error.raise
+    (Error.StringRule
+       ( string_stmt_loc (),
+         "CBL-66",
+         Printf.sprintf
+           "STRING source %s is signed (PIC %s); use an unsigned PIC 9 \
+            or alphanumeric item." name pic))
+
+and raise_string_delimiter what detail =
+  Error.raise
+    (Error.StringRule
+       ( string_stmt_loc (),
+         "CBL-67",
+         Printf.sprintf "%s delimiter must be alphanumeric: %s." what
+           detail))
+
+(** First-use record for the shared digits formatter: mint the name
+    on first use (inside the using statement's scope, so its
+    source-map span is that STRING statement) and reuse it after.
+    The program-level binding is emitted by
+    [transform_program_unlocked] only when this is set. *)
+and note_string_digits_use ctx =
+  match !(ctx.string_digits_use) with
+  | Some (name, _) -> name
+  | None ->
+      let name = fresh_var "str_digits_fmt" in
+      ctx.string_digits_use := Some (name, string_stmt_loc ());
+      name
+
+(** Bind a STRING source's bytes to [src_var]: numeric shapes go
+    through the shared formatter ([SIntLit] is static), OCCURS PIC
+    X/A elements are [PUnBData]-unwrapped (the lane-37 fix), and
+    everything else keeps today's term. [SSigned] is unreachable
+    here (the statement checks refuse it first) and falls back to
+    today's term defensively. *)
+and bind_string_source ctx op src_var shape rest =
+  match shape with
+  | SBytes | SSigned _ ->
+      TLet (src_var, Transform_expr.transform_operand ctx op, rest)
+  | SIntLit digits ->
+      TLet
+        (src_var, mk_value (VByteString (Bytes.of_string digits)), rest)
+  | SIntWidth (width, _) ->
+      let raw = fresh_var "str_numraw" in
+      let fmt = note_string_digits_use ctx in
+      TLet
+        ( raw,
+          Transform_expr.transform_operand ctx op,
+          TLet
+            ( src_var,
+              TApp (TVar fmt, [ TVar raw; mk_value (VInt width) ]),
+              rest ) )
+  | SIntElemWidth (width, _) ->
+      let raw = fresh_var "str_numraw" in
+      let unwrapped = fresh_var "str_numnative" in
+      let fmt = note_string_digits_use ctx in
+      TLet
+        ( raw,
+          Transform_expr.transform_operand ctx op,
+          bind_primop PUnIData [ TVar raw ] unwrapped
+            (TLet
+               ( src_var,
+                 TApp (TVar fmt, [ TVar unwrapped; mk_value (VInt width) ]),
+                 rest )) )
+  | SBytesElem ->
+      let raw = fresh_var "str_arraw" in
+      TLet
+        ( raw,
+          Transform_expr.transform_operand ctx op,
+          bind_primop PUnBData [ TVar raw ] src_var rest )
+
+(** Bind a STRING delimiter's bytes to [delim_var]: the OCCURS PIC
+    X/A unwrap fix; numeric shapes are unreachable (refused first)
+    and keep today's term defensively. *)
+and bind_string_delim ctx d delim_var shape rest =
+  match shape with
+  | SBytesElem ->
+      let raw = fresh_var "str_delimraw" in
+      TLet
+        ( raw,
+          Transform_expr.transform_operand ctx d,
+          bind_primop PUnBData [ TVar raw ] delim_var rest )
+  | _ -> TLet (delim_var, Transform_expr.transform_operand ctx d, rest)
+
+(** fmt v w: the shared COBOL-digits formatter — the n-digit
+    zero-padded decimal rendering of |v| (low-order n digits when
+    |v| needs more), built once per program and applied at every
+    numeric STRING source site. The loop counts [w] down while
+    prepending (48 + v mod 10): after [w] steps the accumulator
+    holds exactly the low-order [w] digits with leading zeros. All
+    names are minted by the caller inside the first using STRING
+    statement's location scope. *)
+and build_string_digits_fmt () =
+  let v = fresh_var "str_fmt_v" in
+  let w = fresh_var "str_fmt_w" in
+  let mag = fresh_var "str_fmt_mag" in
+  let neg = fresh_var "str_fmt_negv" in
+  let loop = fresh_var "str_fmt_loop" in
+  let self = fresh_var "str_fmt_self" in
+  let rem = fresh_var "str_fmt_rem" in
+  let cnt = fresh_var "str_fmt_cnt" in
+  let acc = fresh_var "str_fmt_acc" in
+  let cneg = fresh_var "str_fmt_cneg" in
+  let kneg = fresh_cont "str_fmt_neg" in
+  let knegv = fresh_cont "str_fmt_negv" in
+  let cdone = fresh_var "str_fmt_cdone" in
+  let kdone = fresh_cont "str_fmt_done" in
+  let digit = fresh_var "str_fmt_digit" in
+  let kdigit = fresh_cont "str_fmt_digit" in
+  let rem' = fresh_var "str_fmt_rem" in
+  let kquot = fresh_cont "str_fmt_quot" in
+  let cnt' = fresh_var "str_fmt_cnt" in
+  let kcnt = fresh_cont "str_fmt_cnt" in
+  let byte = fresh_var "str_fmt_byte" in
+  let kbyte = fresh_cont "str_fmt_byte" in
+  let acc' = fresh_var "str_fmt_acc" in
+  let kacc = fresh_cont "str_fmt_acc" in
+  let loop_body =
+    TLetCont (kdone, [ cdone ],
+      TIf (TVar cdone, TVar acc,
+        TLetCont (kdigit, [ digit ],
+          TLetCont (kquot, [ rem' ],
+            TLetCont (kcnt, [ cnt' ],
+              TLetCont (kbyte, [ byte ],
+                TLetCont (kacc, [ acc' ],
+                  TApp (TVar self, [ TVar rem'; TVar cnt'; TVar acc' ]),
+                  TPrimApp
+                    (PConsByteString, [ TVar byte; TVar acc ], kacc)),
+                TPrimApp (PAdd, [ TVar digit; mk_value (VInt 48) ], kbyte)),
+              TPrimApp (PSub, [ TVar cnt; mk_value (VInt 1) ], kcnt)),
+            TPrimApp (PQuotient, [ TVar rem; mk_value (VInt 10) ], kquot)),
+          TPrimApp (PMod, [ TVar rem; mk_value (VInt 10) ], kdigit))),
+      TPrimApp (PEq, [ TVar cnt; mk_value (VInt 0) ], kdone))
+  in
+  let loop_defn =
+    TApp (mk_value (VBuiltin "fix"), [
+      TApp (mk_value (VBuiltin "lambda"), [ mk_var self;
+        TApp (mk_value (VBuiltin "lambda"), [ mk_var rem;
+          TApp (mk_value (VBuiltin "lambda"), [ mk_var cnt;
+            TApp (mk_value (VBuiltin "lambda"), [ mk_var acc;
+              loop_body ]) ]) ])])])
+  in
+  TApp (mk_value (VBuiltin "lambda"), [ mk_var v;
+    TApp (mk_value (VBuiltin "lambda"), [ mk_var w;
+      TLetCont (kneg, [ cneg ],
+        TLetCont (knegv, [ neg ],
+          TLet (mag, TIf (TVar cneg, TVar neg, TVar v),
+            TLet (loop, loop_defn,
+              TApp (TVar loop,
+                [ TVar mag; TVar w;
+                  mk_value (VByteString Bytes.empty) ]))),
+          TPrimApp (PSub, [ mk_value (VInt 0); TVar v ], knegv)),
+        TPrimApp (PLt, [ TVar v; mk_value (VInt 0) ], kneg)) ])])
+
 (** Declared byte width of a STRING target: the PIC width, or [None]
     for a PIC-less elementary item (CBL-63 lets those through; the
     runtime length is the only extent known). *)
@@ -2777,38 +3095,63 @@ and transform_string_stmt ctx s =
     in
     List.map (fun (op, d) -> (op, Option.value ~default:DelimitedSize d)) acc
   in
-  (* Bind every source and delimiter operand once. *)
-  let bound =
+  (* Lane 37 (S1/S2, CBL-66/67): classify sources and delimiters
+     (after CBL-57/63/64 so those keep precedence), refuse signed
+     sources and numeric delimiters, then bind. No-ops on Midnight:
+     every shape stays [SBytes] and no detail is computed there. *)
+  let classified =
     List.map
       (fun (op, delim) ->
         let src_var = fresh_var "str_src" in
-        let src_term = Transform_expr.transform_operand ctx op in
+        let src_shape =
+          if ctx.cbl57_active then classify_string_source ctx op else SBytes
+        in
         let delim_info =
           match delim with
           | DelimitedSize -> None
           | DelimitedBy d ->
               let delim_var = fresh_var "str_delim" in
-              Some (delim_var, Transform_expr.transform_operand ctx d)
+              let delim_shape =
+                if ctx.cbl57_active then classify_string_source ctx d
+                else SBytes
+              in
+              let numeric_detail =
+                if ctx.cbl57_active then string_delim_numeric_detail ctx d
+                else None
+              in
+              Some (d, delim_var, delim_shape, numeric_detail)
         in
-        (src_var, src_term, delim_info))
+        (op, src_var, src_shape, delim_info))
       resolved
   in
+  List.iter
+    (fun (_, _, src_shape, delim_info) ->
+      (match src_shape with
+       | SSigned (name, pic) -> raise_string_signed_source name pic
+       | _ -> ());
+      (match delim_info with
+       | Some (_, _, _, Some detail) ->
+           raise_string_delimiter "STRING" detail
+       | _ -> ()))
+    classified;
+  (* Bind every source and delimiter operand once. *)
   let bind_operands body =
     List.fold_right
-      (fun (src_var, src_term, delim_info) rest ->
+      (fun (op, src_var, src_shape, delim_info) rest ->
         let inner =
           match delim_info with
           | None -> rest
-          | Some (delim_var, delim_term) -> TLet (delim_var, delim_term, rest)
+          | Some (d, delim_var, delim_shape, _) ->
+              bind_string_delim ctx d delim_var delim_shape rest
         in
-        TLet (src_var, src_term, inner))
-      bound body
+        bind_string_source ctx op src_var src_shape inner)
+      classified body
   in
   bind_operands
     (let rec build_transfers parts acc_lens acc_bytes =
        match parts with
        | [] -> assemble_string (List.rev acc_lens) (List.rev acc_bytes)
-       | (src_var, _, delim_info) :: rest ->
+       | (_, src_var, _, delim_info) :: rest ->
            let src_len = fresh_var "str_srclen" in
            bind_primop PLengthOfByteString [ mk_var src_var ] src_len
              (match delim_info with
@@ -2816,7 +3159,7 @@ and transform_string_stmt ctx s =
                   (* DELIMITED BY SIZE: the whole source. *)
                   build_transfers rest (src_len :: acc_lens)
                     (mk_var src_var :: acc_bytes)
-              | Some (delim_var, _) ->
+              | Some (_, delim_var, _, _) ->
                   let delim_len = fresh_var "str_dellen" in
                   let find_var = fresh_var "str_find" in
                   bind_primop PLengthOfByteString [ mk_var delim_var ]
@@ -3045,7 +3388,7 @@ and transform_string_stmt ctx s =
                    TLet (ptr, TVar p_end, mk_value VUnit),
                    TPrimApp (PAdd, [TVar p0; TVar total], kpend))))
      in
-     build_transfers bound [] [])
+     build_transfers classified [] [])
 
 
 (** Transform UNSTRING statement — COBOL delimited split with WITH
@@ -3092,6 +3435,17 @@ and transform_unstring_stmt ctx u =
   (match u.tallying with
    | None -> ()
    | Some tally -> check_string_tally ctx ~target:after_pointer tally);
+  (* Lane 37 (S2, CBL-67): a numeric delimiter is a located compile
+     error (after CBL-57/63/64/65 so those keep precedence). The
+     UNSTRING source itself is unchanged (numeric sources keep
+     today's behavior; see the lane report). No-ops on Midnight. *)
+  if ctx.cbl57_active then
+    List.iter
+      (fun d ->
+        match string_delim_numeric_detail ctx d with
+        | None -> ()
+        | Some detail -> raise_string_delimiter "UNSTRING" detail)
+      u.delimiters;
   match u.targets with
   | [] -> mk_value VUnit
   | _ ->
@@ -3102,7 +3456,24 @@ and transform_unstring_stmt ctx u =
         List.map
           (fun d ->
             let delim_var = fresh_var "unstr_delim" in
-            (delim_var, Transform_expr.transform_operand ctx d))
+            let bind rest =
+              if not ctx.cbl57_active then
+                TLet
+                  (delim_var, Transform_expr.transform_operand ctx d, rest)
+              else (
+                match classify_string_source ctx d with
+                | SBytesElem ->
+                    let raw = fresh_var "unstr_delimraw" in
+                    TLet
+                      ( raw,
+                        Transform_expr.transform_operand ctx d,
+                        bind_primop PUnBData [ TVar raw ] delim_var rest )
+                | _ ->
+                    TLet
+                      (delim_var, Transform_expr.transform_operand ctx d,
+                       rest))
+            in
+            (delim_var, bind))
           u.delimiters
       in
       TLet (src_var, src_term,
@@ -3111,8 +3482,8 @@ and transform_unstring_stmt ctx u =
            (let rec bind_delims bound acc body =
               match bound with
               | [] -> body (List.rev acc)
-              | (delim_var, delim_term) :: rest ->
-                  TLet (delim_var, delim_term,
+              | (delim_var, bind) :: rest ->
+                  bind
                     (let delim_len = fresh_var "unstr_dellen" in
                      let find_var = fresh_var "unstr_find" in
                      bind_primop PLengthOfByteString [ mk_var delim_var ]
@@ -3121,7 +3492,7 @@ and transform_unstring_stmt ctx u =
                           ~take_all:false find_var
                           (bind_delims rest
                              ((delim_var, delim_len, find_var) :: acc)
-                             body))))
+                             body)))
             and start_scan finders =
               let p_term =
                 match u.unstring_pointer with
@@ -6218,6 +6589,10 @@ let transform_data_division ?(script_params = []) data_div =
       working_storage_entries = data_div.node.working_storage;
       map_fields;
       iteration_binders = [];
+      (* Fresh lane-37 first-use cell per compilation: [empty_context]
+         is a single shared value, so its cell would otherwise leak a
+         previous program's helper into this one. *)
+      string_digits_use = ref None;
     }
   in
 
@@ -8227,6 +8602,21 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      preamble code (notably filtered REFERENCE-INPUT walkers) can use
      named constants such as REF-POLICY / REF-NAME. *)
   let body = transform_procedure ctx prog.procedure in
+  (* Lane 37 (S1): bind the shared COBOL-digits formatter around the
+     lowered body — inside the WS/SELECT wrappers below, so every
+     paragraph (including function paragraphs) sees it — only when a
+     STRING statement formatted a numeric source. The closure is
+     minted inside the first using statement's location scope, so its
+     source-map spans belong to that STRING statement. Programs
+     without a numeric source skip this and keep byte-identical
+     output. *)
+  let body =
+    match !(ctx.string_digits_use) with
+    | None -> body
+    | Some (fmt_var, fmt_loc) ->
+        Utils.with_stmt_loc fmt_loc (fun () ->
+            TLocated (fmt_loc, TLet (fmt_var, build_string_digits_fmt (), body)))
+  in
 
   (* Generated ScriptContext destructuring uses the entry paragraph as its
      fallback origin. Nested procedure nodes retain their exact AST spans. *)
