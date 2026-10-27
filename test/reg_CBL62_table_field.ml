@@ -570,6 +570,52 @@ let test_perform_body_accumulator _ =
 (* Finding 2a: a qualified reference classifies the RESOLVED
    declaration — X OF G (table) refuses. Base compiles and faults;
    HEAD refuses. *)
+(* ---------- CLI + base helpers (used by qualified-table test above) ---------- *)
+
+let require_cli () =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      assert_failure
+        "reg_CBL62_table_field CLI tests require CABOL_REVIEW_CLI; \
+         refusing to silently skip"
+
+let require_base () =
+  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      assert_failure
+        "reg_CBL62_table_field base-compare tests require \
+         CABOL_MATRIX_BASE (read-only base cabol.exe); refusing to \
+         silently skip"
+
+let write_temp_cabol ~label source =
+  let path = Filename.temp_file label ".cabol" in
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc source);
+  path
+
+let run_cli exe args =
+  let out_path = Filename.temp_file "reg_cbl62_cli_" ".out" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
+    (fun () ->
+      let cmd =
+        String.concat " "
+          (Filename.quote exe :: List.map Filename.quote args
+         @ [ ">"; Filename.quote out_path; "2>&1" ])
+      in
+      let status = Sys.command cmd in
+      (status, read_file out_path))
+
+(* Single-binding rule (user decision 2026-10-27): X is declared twice
+   (G.X and H.X), so X is multiply-bound and CBL-62 never fires for it in
+   this program. It compiles exactly as base: both compilers accept the
+   identical source. Compile parity only: HEAD binds the bare qualified
+   read to the whole-column list while staging binds the scalar (the
+   pre-existing G1 gap), so no eval assertion here. *)
 let test_qualified_table_resolved _ =
   let ws =
     [ "01 G OCCURS 3 TIMES.";
@@ -577,12 +623,29 @@ let test_qualified_table_resolved _ =
       "01 H.";
       "05 X PIC 9 VALUE 8." ]
   in
-  let source, body_start =
+  let source, _ =
     build ~id:"CBL62-QTABLE" ~ws ~linkage:linkage_unused
       ~body:[ "IF X OF G IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
   in
-  check_cbl62 ~label:"cbl62-qtable" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:10 source
+  let head = require_cli () in
+  let base = require_base () in
+  let path = write_temp_cabol ~label:"cbl62_qtable" source in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let compile exe tag =
+        let out = Filename.temp_file "reg_cbl62_qtable_" ".uplc" in
+        Fun.protect
+          ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+          (fun () ->
+            let status, cli_out = run_cli exe [ "compile"; path; "-o"; out ] in
+            assert_bool
+              (Printf.sprintf "cbl62 qtable %s: expected exit 0, got %d: %s"
+                 tag status cli_out)
+              (status = 0))
+      in
+      compile head "HEAD";
+      compile base "staging")
 
 (* Finding 2b: X OF H (scalar) compiles and accepts as at base (the old
    code wrongly refused it naming G). *)
@@ -1116,35 +1179,6 @@ let test_perform_varying_indexed _ =
 
 (* ---------- CLI routes: same text and location ---------- *)
 
-let require_cli () =
-  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
-  | Some exe when exe <> "" -> exe
-  | _ ->
-      assert_failure
-        "reg_CBL62_table_field CLI tests require CABOL_REVIEW_CLI; \
-         refusing to silently skip"
-
-let write_temp_cabol ~label source =
-  let path = Filename.temp_file label ".cabol" in
-  let oc = open_out_bin path in
-  Fun.protect
-    ~finally:(fun () -> close_out_noerr oc)
-    (fun () -> output_string oc source);
-  path
-
-let run_cli exe args =
-  let out_path = Filename.temp_file "reg_cbl62_cli_" ".out" in
-  Fun.protect
-    ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
-    (fun () ->
-      let cmd =
-        String.concat " "
-          (Filename.quote exe :: List.map Filename.quote args
-         @ [ ">"; Filename.quote out_path; "2>&1" ])
-      in
-      let status = Sys.command cmd in
-      (status, read_file out_path))
-
 let cli_fixture_source () =
   let source, body_start =
     build ~id:"CBL62-CLI" ~ws:ws_group_x ~linkage:linkage_unused
@@ -1420,7 +1454,8 @@ let suite =
          "EVALUATE subject is CBL-62" >:: test_evaluate_subject;
          "UNTIL condition is CBL-62 at reference" >:: test_until_condition;
          "PERFORM-body accumulator is CBL-62" >:: test_perform_body_accumulator;
-         "X OF G classifies resolved table" >:: test_qualified_table_resolved;
+         "X OF G with duplicate X compiles as base"
+        >:: test_qualified_table_resolved;
          "X OF H scalar still compiles" >:: test_qualified_scalar_compiles;
          "LINKAGE qualified read is CBL-62" >:: test_lk_qualified_read;
          "LINKAGE multi-qualified read is CBL-62"
