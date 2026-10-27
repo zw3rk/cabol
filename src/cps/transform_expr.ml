@@ -234,8 +234,22 @@ let find_pic ctx name =
     every array is a [List Data], so an element read yields Data and
     must be unwrapped, and [None] PIC falls back to integer — exactly
     [prepare_native_args]' decision. Both [prepare_native_args] and
-    [unwrap_array_arg_by_pic] call this so they cannot drift apart. *)
+    [unwrap_array_arg_by_pic] call this so they cannot drift apart.
+    CBL-62 single-binding rule (R7 F1): a multiply-bound array name
+    takes the BASE lowering, so this returns [None] for it (callers
+    already fall back to the base integer [PUnIData]/[PIData]) — the
+    one place where the G2/G3 element representation is chosen. *)
 let array_elem_unwrap_primop ctx op =
+  let exempt =
+    match op with
+    | OpArrayAccess (arr, _) ->
+        List.mem (String.uppercase_ascii arr) ctx.cbl62_multiply_bound
+    | OpQualifiedArray (field, _, _) ->
+        List.mem (String.uppercase_ascii field) ctx.cbl62_multiply_bound
+    | _ -> false
+  in
+  if exempt then None
+  else
   let elem_pic =
     match op with
     | OpArrayAccess (arr, _) -> Some (find_pic ctx arr)
@@ -2697,20 +2711,26 @@ and transform_operand ?(whole = None) ?loc ctx op =
         | Cabol_common.Ast.OpQualifiedArray _ ->
             unwrap_array_arg_by_pic op raw
         | _ ->
+            (* Multiply-bound LINKAGE names keep the base raw lowering
+               (single-binding rule): the G4 unwrap applies to
+               single-binding names only. *)
             let needs_unwrap =
               match op with
               | Cabol_common.Ast.OpIdentifier id ->
                   Field_resolver.find_field_hierarchical
                     ctx.linkage_records ctx.linkage_param_names id <> None
                   && not (is_value_override ctx id)
+                  && not (is_cbl62_exempt ctx id)
               | Cabol_common.Ast.OpQualified (field, record) ->
                   Field_resolver.resolve_qualified_field
                     ctx.linkage_records ctx.linkage_param_names field [record]
                   <> None
+                  && not (is_cbl62_exempt ctx field)
               | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
                   Field_resolver.resolve_qualified_field
                     ctx.linkage_records ctx.linkage_param_names field records
                   <> None
+                  && not (is_cbl62_exempt ctx field)
               | _ -> false
             in
             if not needs_unwrap then raw

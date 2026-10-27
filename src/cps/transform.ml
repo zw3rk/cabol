@@ -2073,7 +2073,9 @@ and transform_stmt_body ctx stmt =
            element PIC's primop — the same shared decision the typed
            builtins use — instead of the integer fallthrough. A PIC
            X/A element unwraps with [PUnBData]; a missing PIC keeps
-           the integer fallback. *)
+           the integer fallback. Multiply-bound array names keep the
+           base integer fallthrough via the shared helper's
+           single-binding rule. *)
         | (OpArrayAccess _ | OpQualifiedArray _) as arr_op -> (
             match Transform_expr.array_elem_unwrap_primop ctx arr_op with
             | Some p -> p
@@ -2195,6 +2197,8 @@ and transform_stmt_body ctx stmt =
               element decision, so reads and writes cannot drift
               apart. *)
            let wrap_data =
+             (* Multiply-bound arrays keep the base [iData] default via
+                the shared helper's single-binding rule. *)
              match Transform_expr.array_elem_wrap_primop ctx dest with
              | Some p -> p
              | None -> PIData
