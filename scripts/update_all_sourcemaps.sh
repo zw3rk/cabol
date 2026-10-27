@@ -90,6 +90,14 @@ if [[ "$SCOPE" == "all" || "$SCOPE" == "--goldens-only" ]]; then
     # Update sourcemaps in test/golden/sourcemaps — both variants
     echo -e "\n${BLUE}Updating golden test sourcemaps (single + pretty)...${NC}"
     for cabol in test/golden/sourcemaps/*/*.cabol; do
+        # evaluate_range_test pins the O1 lowering in its sidecars
+        # (ruling 25; the O1 pin is checked byte-for-byte by
+        # test_cps_producer_seams). The CLI-default O3 re-pin must
+        # not touch this fixture (round-3 review B2).
+        if [[ "$cabol" == */evaluate_range_test/* ]]; then
+            echo -e "${YELLOW}skip${NC} (O1 pin): $cabol"
+            continue
+        fi
         if [[ -f "$cabol" ]]; then
             update_sourcemap_both "$cabol"
         fi

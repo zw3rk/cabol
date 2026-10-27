@@ -253,6 +253,52 @@ order; a name declared twice in one section still raises exactly one
 diagnostic). Comparison is case-insensitive. Register entry: CBL-61 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Unsubscripted table-field references are errors (CBL-62)
+
+On the Cardano target, a reference to a table field WITHOUT a
+subscript at a position where the lowering reads or writes ONE element
+value is a compile error. A table field is a data item described with
+`OCCURS` (a flat `OCCURS` leaf or an `OCCURS` group) or any item
+subordinate to one, at any depth. `MOVE 7 TO X` with `05 X` under
+`01 G OCCURS 3 TIMES` fails with, for example (at the written
+operand; expression references report their own span, other bare
+statement operands fall back to the statement span)
+
+```
+prog.cabol:22:17: error: [CBL-62] X is a table field (G OCCURS 3); use X(n)
+```
+
+instead. Only single-binding names refuse (user decision 2026-10-27):
+CBL-62 fires only when the referenced name has exactly one binding in
+the program. A name declared more than once (any section, REDEFINES
+members and group subordinates included, copybooks expanded), or also
+bound by an `EVALUATE MATCHING` pattern binder, a `SELECT`, a `MAP`
+key/value or `SEARCH` binder, a function-paragraph parameter, or any
+other construct that introduces the name with its own value, is never
+refused by CBL-62 anywhere in that program — it compiles exactly as
+base. Overrides carrying the same item's value (`PERFORM VARYING` /
+`UNTIL` accumulators of the item, `LINKAGE` leaf caches of the item)
+are not second bindings. For example, `01 T PIC 9 OCCURS 3 TIMES VALUE
+7.` with `COMPUTE N = T + 1.` refuses (`use T(n)`), while `01 G OCCURS
+3 TIMES. 05 X PIC 9.` with `WHEN CONSTR 0 (X)` anywhere in the program
+never refuses for `X`. A full-width `REDEFINES` alias declared once
+(`01 X REDEFINES A PIC 9.`) still carries the table and still refuses.
+
+Whole-table positions stay legal (the `SEARCH` table name,
+`LENGTH OF`, `CONTAINS`, the `DISPLAY` trace of a table itself, the
+`INSPECT` tallying target, and FUNCTION parameters that take a whole
+table: `NULL-LIST`/`HEAD-LIST`/`TAIL-LIST`, `CONSTR-DATA` fields, the
+`SERIALISE-DATA` argument, both `EQ-DATA` arguments, and `LIST-DATA`
+items — `COUNT-SIGNATURES-IN` signers and the one-Data lookups stay
+element positions), and subscripted reads/writes are unchanged. Rule
+order on one operand: CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 — at
+write positions the CBL-57 refusal fires first (a LINKAGE write is
+CBL-57 whether or not it is subscripted), then CBL-62, so an
+unsubscripted table field in a `STRING`/`UNSTRING` write slot reports
+CBL-62, not a shape rule. Under `COMPILER-TARGET.
+MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-62 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## STRING and UNSTRING follow COBOL semantics (CBL-63/64/65)
 
 On the Cardano target, `STRING` concatenates and `UNSTRING` splits
@@ -292,9 +338,12 @@ prog.cabol:16:46: error: [CBL-63] STRING INTO target NUM must be an elementary a
 prog.cabol:16:63: error: [CBL-64] STRING pointer P must be an integer item large enough to hold 7 (target size 6 + 1): it is declared as PIC X(4).
 ```
 
-A `LINKAGE` item in any of those positions still reports CBL-57, and
-the checks above run after it. Register entries: CBL-63, CBL-64, CBL-65
-in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+A `LINKAGE` item in any of those positions still reports CBL-57, an
+unsubscripted table field still reports CBL-62, and the checks above
+run after both (rule order CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 —
+exactly one diagnostic per operand). Register entries: CBL-63, CBL-64,
+CBL-65 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 A numeric `STRING` source contributes its COBOL digits: with
 `01 WS-N PIC 9(3) VALUE 42.`,

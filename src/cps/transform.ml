@@ -512,7 +512,7 @@ let string_has_prefix prefix value =
 let operand_data_var ctx = function
   | OpIdentifier id -> (
       match List.assoc_opt id ctx.local_overrides with
-      | Some var when string_has_prefix "link_cached_" var -> Some var
+      | Some (var, _) when string_has_prefix "link_cached_" var -> Some var
       | Some _ -> None
       | None when List.mem id ctx.select_script_names -> Some id
       | _ -> None)
@@ -2046,7 +2046,9 @@ and transform_stmt_body ctx stmt =
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
-      let src_term = Transform_expr.transform_operand ctx src.node in
+      (* CBL-62: the source operand carries its own span, so an
+         unsubscripted table field there is located at the reference. *)
+      let src_term = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
       (* If the source is a Plutus Data integer / bytestring (array
          element / LINKAGE field) and the destination is an ordinary
          WS scalar, unwrap via [unIData] / [unBData] so the
@@ -2078,6 +2080,28 @@ and transform_stmt_body ctx stmt =
             (match Transform_expr.find_pic ctx field with
              | Some pic when pic_is_alphanumeric pic -> PUnBData
              | _ -> PUnIData)
+        (* DEBT-CBL-DATA-ARRAY-REMAINDER G2: an OCCURS element is raw
+           Data ([List Data] at either origin), so unwrap with the
+           element PIC's primop — the same shared decision the typed
+           builtins use — instead of the integer fallthrough. A PIC
+           X/A element unwraps with [PUnBData]; a missing PIC keeps
+           the integer fallback. G2 single-binding rule (R8 F1
+           audit): this site is NEW, so a multiply-bound array name
+           takes the BASE code of this site, verbatim — the integer
+           fallthrough (base [src_unwrap_primop]'s [| _ -> PUnIData])
+           — while a single-binding name takes the new PIC rule. *)
+        | (OpArrayAccess _ | OpQualifiedArray _) as arr_op -> (
+            let arr_name =
+              match arr_op with
+              | OpArrayAccess (arr, _) -> arr
+              | OpQualifiedArray (field, _, _) -> field
+              | _ -> ""
+            in
+            if Transform_expr.is_cbl62_exempt ctx arr_name then PUnIData
+            else
+              match Transform_expr.array_elem_unwrap_primop ctx arr_op with
+              | Some p -> p
+              | None -> PUnIData)
         | _ -> PUnIData
       in
       let bind_scalar id value =
@@ -2158,22 +2182,62 @@ and transform_stmt_body ctx stmt =
                 (if dest_pic_is_alphanumeric then PUnBData else PUnIData)
                 id)
       in
+      (* CBL-62: a group source that contains table fields (but is not
+         itself one — a bare table-field source already refused in
+         [Transform_expr.transform_operand] above) moves table fields
+         without subscripts, located at the source operand. *)
+      (match src.node with
+       | OpIdentifier src_id ->
+           Transform_expr.refuse_group_operand ctx ~loc:src.loc src_id
+       | _ -> ());
       (* Handle different destination types *)
       (match dest with
        | OpIdentifier id ->
+           (* CBL-62: a bare table field as MOVE destination writes one
+              element without a subscript; a group destination that is
+              or contains a table field moves table fields without
+              subscripts. Both are located compile errors at the
+              written operand (write_spans order: [dest]). *)
+           (* CBL-62 decided from the term-free kind over the same
+              resolution (no term-producing call at this
+              destination site; [binding_kind_of] shares every leaf
+              with the seam). *)
+           Transform_expr.refuse_returned_kind ctx
+             ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+             id
+             (Transform_expr.binding_kind_of ctx id);
+           Transform_expr.refuse_group_operand ctx
+             ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+             id;
            bind_src id
        | OpArrayAccess (arr, indices) ->
+           (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
+              the destination array's kind — a bytestring scalar moved
+              into a PIC X/A array wraps with [bData], not [iData]
+              (the [ListUpdate] default, kept for integer arrays). The
+              wrap primop is the wrap-side sibling of the shared
+              element decision, so reads and writes cannot drift
+              apart. *)
+           let wrap_data =
+             (* Multiply-bound arrays keep the base [iData] default via
+                the shared helper's single-binding rule. *)
+             match Transform_expr.array_elem_wrap_primop ctx dest with
+             | Some p -> p
+             | None -> PIData
+           in
            (match indices with
             | [idx] ->
-                let arr_term = Transform_expr.transform_identifier ctx arr in
+                let arr_term =
+                  fst (Transform_expr.transform_identifier ctx arr)
+                in
                 let idx_term = Transform_expr.transform_operand ctx idx in
                 (match idx with
                  | OpInteger n ->
-                     ListUpdate.update_at_index arr_term n src_term arr
-                       (mk_value VUnit)
+                     ListUpdate.update_at_index ~wrap_data arr_term n
+                       src_term arr (mk_value VUnit)
                  | _ ->
-                     ListUpdate.update_at_dynamic_index arr_term idx_term src_term arr
-                       (mk_value VUnit))
+                     ListUpdate.update_at_dynamic_index ~wrap_data arr_term
+                       idx_term src_term arr (mk_value VUnit))
             | _ ->
                 Error.raise (UnsupportedPattern "Multi-dimensional array assignment not yet implemented"))
        | OpQualified (field, record) ->
@@ -2202,12 +2266,27 @@ and transform_stmt_body ctx stmt =
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
       let add_body =
+        (* CBL-62: arithmetic into an unsubscripted table field reads and
+           writes one element without a subscript (write_spans order:
+           [dest]). *)
+        (match dest with
+         | OpIdentifier id ->
+             (* CBL-62 decided from the term-free kind over the same
+                resolution (destination site; [binding_kind_of]
+                shares every leaf with the seam). *)
+             Transform_expr.refuse_returned_kind ctx
+               ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+               id
+               (Transform_expr.binding_kind_of ctx id)
+         | _ -> ());
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: ADD into a REDEFINES field splices the sum into
                the base field's digits. *)
-            let current = Transform_expr.transform_identifier ctx id in
-            let src_val = Transform_expr.transform_operand ctx src.node in
+            let current =
+              fst (Transform_expr.transform_identifier ctx id)
+            in
+            let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "add" in
             let sum = fresh_var "add_result" in
             (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
@@ -2217,17 +2296,19 @@ and transform_stmt_body ctx stmt =
                  Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
         | OpIdentifier id ->
             Utils.CpsPatterns.binary_op_assign PAdd
-              (Transform_expr.transform_identifier ctx id)
-              (Transform_expr.transform_operand ctx src.node)
+              (fst (Transform_expr.transform_identifier ctx id))
+              (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
               id "add"
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
-                 let arr_term = Transform_expr.transform_identifier ctx arr in
+                 let arr_term =
+                   fst (Transform_expr.transform_identifier ctx arr)
+                 in
                  let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_add = fresh_cont "add_arr" in
                  let sum = fresh_var "sum" in
-                 let src_val = Transform_expr.transform_operand ctx src.node in
+                 let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
@@ -2257,12 +2338,27 @@ and transform_stmt_body ctx stmt =
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
       let sub_body =
+        (* CBL-62: arithmetic into an unsubscripted table field reads and
+           writes one element without a subscript (write_spans order:
+           [dest]). *)
+        (match dest with
+         | OpIdentifier id ->
+             (* CBL-62 decided from the term-free kind over the same
+                resolution (destination site; [binding_kind_of]
+                shares every leaf with the seam). *)
+             Transform_expr.refuse_returned_kind ctx
+               ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+               id
+               (Transform_expr.binding_kind_of ctx id)
+         | _ -> ());
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: SUBTRACT from a REDEFINES field splices the
                difference into the base field's digits. *)
-            let current = Transform_expr.transform_identifier ctx id in
-            let src_val = Transform_expr.transform_operand ctx src.node in
+            let current =
+              fst (Transform_expr.transform_identifier ctx id)
+            in
+            let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "sub" in
             let diff = fresh_var "sub_result" in
             (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
@@ -2272,17 +2368,19 @@ and transform_stmt_body ctx stmt =
                  Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
         | OpIdentifier id ->
             Utils.CpsPatterns.binary_op_assign PSub
-              (Transform_expr.transform_identifier ctx id)
-              (Transform_expr.transform_operand ctx src.node)
+              (fst (Transform_expr.transform_identifier ctx id))
+              (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
               id "sub"
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
-                 let arr_term = Transform_expr.transform_identifier ctx arr in
+                 let arr_term =
+                   fst (Transform_expr.transform_identifier ctx arr)
+                 in
                  let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_sub = fresh_cont "sub_arr" in
                  let diff = fresh_var "diff" in
-                 let src_val = Transform_expr.transform_operand ctx src.node in
+                 let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
@@ -2315,6 +2413,20 @@ and transform_stmt_body ctx stmt =
          doesn't matter semantically (each extra reads the same
          primary value); shadowing keeps them all in scope for
          the rest of the procedure body. *)
+      (* CBL-62: COMPUTE into an unsubscripted table field writes one
+         element without a subscript (write_spans order:
+         [dest; extra_dests...]). *)
+      Transform_expr.refuse_returned_kind ctx
+        ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+        dest
+        (Transform_expr.binding_kind_of ctx dest);
+      List.iteri
+        (fun i extra ->
+          Transform_expr.refuse_returned_kind ctx
+            ~loc:(Transform_expr.write_operand_loc ctx ~target:(i + 1))
+            extra
+            (Transform_expr.binding_kind_of ctx extra))
+        extra_dests;
       let raw_term = Transform_expr.transform_arith_expr ctx expr in
       (* When the COMPUTE expression is a single-leaf AEOperand
          that resolves to a Data value (LINKAGE field), the
@@ -2387,7 +2499,17 @@ and transform_stmt_body ctx stmt =
   | ExitCircuitStmt ->
       THalt (mk_value VUnit)
   | DisplayStmt op ->
-      let value = Transform_expr.transform_operand ctx op in
+      (* CBL-62: DISPLAY traces one UPLC value. A name denoting an
+         OCCURS item itself traces the whole list (legal, as at base),
+         so the trace stays a whole-value read; an unsubscripted
+         subordinate table-field reference reads one element and is
+         refused. *)
+      Transform_expr.refuse_display_operand ctx op;
+      let value =
+        Transform_expr.transform_operand
+          ~whole:(Some Transform_expr.Display_occurs)
+          ctx op
+      in
       let k = fresh_cont "display" in
       let result = fresh_var "trace_result" in
       TLetCont
@@ -3239,16 +3361,29 @@ and bind_find_delim ~src_var ~delim_var ~take_all find_var body =
 (** Transform STRING statement — COBOL concatenation with DELIMITED
     BY, WITH POINTER and overflow rejection. *)
 and transform_string_stmt ctx s =
-  (* CBL-57: refuse before lowering (write_spans order:
-     [target; pointer?]). The pointer is always bound by the lane-31
-     lowering, and a LINKAGE pointer is still a write the user meant. *)
+  (* Rule order per operand: CBL-61 (program-level clash) > CBL-57
+     (a LINKAGE write is CBL-57 even when the operand is also an
+     unsubscripted table field) > CBL-62 (the target and the pointer
+     each hold one value) > CBL-63/64 (static shape rules judge the
+     target and pointer as lane 31 does). write_spans order:
+     [target; pointer?]. Sources and DELIMITED BY operands resolve
+     through [transform_operand] and refuse there. *)
   Transform_expr.check_plain_write_target ctx ~target:0 s.target;
+  Transform_expr.refuse_returned_kind ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+    s.target
+    (Transform_expr.binding_kind_of ctx s.target);
   (match s.string_pointer with
    | None -> ()
    | Some pointer ->
-       Transform_expr.check_plain_write_target ctx ~target:1 pointer);
-  (* Lane 31 (CBL-63/64): static shape rules, after CBL-57 so a
-     LINKAGE item still reports CBL-57. No-ops on Midnight. *)
+       Transform_expr.check_plain_write_target ctx ~target:1 pointer;
+       Transform_expr.refuse_returned_kind ctx
+         ~loc:(Transform_expr.write_operand_loc ctx ~target:1)
+         pointer
+         (Transform_expr.binding_kind_of ctx pointer));
+  (* Lane 31 (CBL-63/64): static shape rules, after CBL-57/CBL-62 so a
+     LINKAGE item still reports CBL-57 and an unsubscripted table field
+     still reports CBL-62. No-ops on Midnight. *)
   check_string_target ctx ~target:0 s.target "STRING INTO target";
   let target_size = string_target_size ctx s.target in
   let pointer_need =
@@ -3382,7 +3517,9 @@ and transform_string_stmt ctx s =
          go (mk_value (VInt 0)) lens
        in
        bind_total
-         (let old_term = Transform_expr.transform_identifier ctx s.target in
+         (let old_term =
+            fst (Transform_expr.transform_identifier ctx s.target)
+          in
           let old_len = fresh_var "str_oldlen" in
           bind_primop PLengthOfByteString [ old_term ] old_len
             (let p_term =
@@ -3583,13 +3720,19 @@ and transform_string_stmt ctx s =
     end-of-data rules (the D1-D3 semantics in the lane-31 block
     above). *)
 and transform_unstring_stmt ctx u =
-  (* CBL-57: refuse every target before lowering (write_spans order:
-     [targets...; pointer?; tallying?]). The pointer and tallying are
-     always bound by the lane-31 lowering, and a LINKAGE one is still
-     a write the user meant. *)
+  (* Rule order per operand: CBL-61 (program-level clash) > CBL-57
+     > CBL-62 (every UNSTRING target, and the pointer and tallying
+     counter, each hold one value) > CBL-63/64/65 (static shape rules
+     judge receivers, pointer and tally as lane 31 does).
+     write_spans order: [targets...; pointer?; tallying?]. Source and
+     delimiters resolve through [transform_operand] and refuse there. *)
   List.iteri
     (fun i target ->
-      Transform_expr.check_plain_write_target ctx ~target:i target)
+      Transform_expr.check_plain_write_target ctx ~target:i target;
+      Transform_expr.refuse_returned_kind ctx
+        ~loc:(Transform_expr.write_operand_loc ctx ~target:i)
+        target
+        (Transform_expr.binding_kind_of ctx target))
     u.targets;
   let after_targets = List.length u.targets in
   let after_pointer =
@@ -3597,14 +3740,23 @@ and transform_unstring_stmt ctx u =
     | None -> after_targets
     | Some pointer ->
         Transform_expr.check_plain_write_target ctx ~target:after_targets pointer;
+        Transform_expr.refuse_returned_kind ctx
+          ~loc:(Transform_expr.write_operand_loc ctx ~target:after_targets)
+          pointer
+          (Transform_expr.binding_kind_of ctx pointer);
         after_targets + 1
   in
   (match u.tallying with
    | None -> ()
    | Some tally ->
-       Transform_expr.check_plain_write_target ctx ~target:after_pointer tally);
-  (* Lane 31 (CBL-63/64/65): static shape rules, after CBL-57 so a
-     LINKAGE item still reports CBL-57. No-ops on Midnight. *)
+       Transform_expr.check_plain_write_target ctx ~target:after_pointer tally;
+       Transform_expr.refuse_returned_kind ctx
+         ~loc:(Transform_expr.write_operand_loc ctx ~target:after_pointer)
+         tally
+         (Transform_expr.binding_kind_of ctx tally));
+  (* Lane 31 (CBL-63/64/65): static shape rules, after CBL-57/CBL-62 so a
+     LINKAGE item still reports CBL-57 and an unsubscripted table field
+     still reports CBL-62. No-ops on Midnight. *)
   List.iteri
     (fun i target ->
       check_string_target ctx ~target:i target "UNSTRING receiver")
@@ -3955,7 +4107,7 @@ and transform_unstring_stmt ctx u =
                 | None -> mk_value VUnit
                 | Some tally ->
                     let tally_old =
-                      Transform_expr.transform_identifier ctx tally
+                      fst (Transform_expr.transform_identifier ctx tally)
                     in
                     TLetCont (knew, [t_new],
                       TLet (tally, TVar t_new, mk_value VUnit),
@@ -3974,8 +4126,14 @@ and transform_unstring_stmt ctx u =
 (** Transform SET statement *)
 and transform_set_stmt ctx = function
   | SetIndex (id, value) ->
-      (* CBL-57: refuse before lowering (write_spans order: [id]). *)
+      (* CBL-57: refuse before lowering (write_spans order: [id]).
+         CBL-62 second: SET into an unsubscripted table field writes
+         one element without a subscript, at the written operand. *)
       Transform_expr.check_plain_write_target ctx ~target:0 id;
+      Transform_expr.refuse_returned_kind ctx
+        ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+        id
+        (Transform_expr.binding_kind_of ctx id);
       let value_term = Transform_expr.transform_operand ctx value in
       TLet (id, value_term, mk_value VUnit)
   | SetCondition (id, bool_val) ->
@@ -3991,8 +4149,15 @@ and transform_set_stmt ctx = function
           (* CBL-57: an 88 writes its parent flag — resolve the parent
              through the same WS-first condition_values merge the
              lowering uses (the [find_condition] above), and refuse
-             with the SET form when it is LINKAGE storage. *)
+             with the SET form when it is LINKAGE storage. CBL-62
+             second: an 88 under a table field writes one element of
+             that field without a subscript (located at the SET
+             operand, the offending reference). *)
           Transform_expr.check_set_parent_write ctx ~target:0 id var_name;
+          Transform_expr.refuse_returned_kind ctx
+            ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+            var_name
+            (Transform_expr.binding_kind_of ctx var_name);
           let value_term =
             if bool_val then
               try mk_value (VInt (int_of_string true_val))
@@ -4037,7 +4202,10 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
   let occurs_count = find_occurs_count ctx table_name in
   let inner_ctx =
     { ctx with
-      local_overrides = (index_var, index_var) :: ctx.local_overrides;
+      (* The SEARCH index is a genuine iteration binder: the unrolled
+         TLets hold scalar integers (R5 round-5 ONE DERIVATION). *)
+      local_overrides =
+        (index_var, (index_var, K_element)) :: ctx.local_overrides;
       iteration_binders = index_var :: ctx.iteration_binders }
   in
   let not_found_branch = transform_stmts inner_ctx at_end in
@@ -4613,8 +4781,16 @@ and data_constr_field_data ctx call =
 and data_equals ctx call =
   match call.using_params, call.returning with
   | [left_op; right_op], Some result ->
-      let left_term = Transform_expr.lift_operand_to_data ctx left_op in
-      let right_term = Transform_expr.lift_operand_to_data ctx right_op in
+      (* CBL-62: data-equals takes ANY Data value at both positions —
+         a whole table is one legal value there (same classification
+         as FUNCTION EQ-DATA). *)
+      let whole = Some (Transform_expr.Data_any "data-equals") in
+      let left_term =
+        Transform_expr.lift_operand_to_data ~whole ctx left_op
+      in
+      let right_term =
+        Transform_expr.lift_operand_to_data ~whole ctx right_op
+      in
       let k = fresh_cont "deq" in
       let eq_var = fresh_var "deq_result" in
       TLet (result,
@@ -5822,13 +5998,49 @@ and value_of_nth_output_asset ctx call =
     both the static [CallLiteral] and dynamic [CallIdentifier] paths
     pick it up automatically. *)
 and transform_call_stmt ctx call =
-  (* CBL-57: refuse the RETURNING name before dispatch (write_spans
-     order: [returning?]). The validator used to run first, so the
-     refusal keeps precedence over the dispatch's own errors. *)
+  (* CBL-57 first (rule order): refuse the RETURNING name before
+     dispatch (write_spans order: [returning?]). The validator used to
+     run first, so the refusal keeps precedence over the dispatch's own
+     errors. CBL-62 second: RETURNING into an unsubscripted table field
+     writes one element without a subscript. One gate here covers every
+     CALL builtin, which all bind [call.returning]. *)
   (match call.returning with
    | None -> ()
    | Some result ->
-       Transform_expr.check_plain_write_target ctx ~target:0 result);
+       Transform_expr.check_plain_write_target ctx ~target:0 result;
+       Transform_expr.refuse_returned_kind ctx
+         ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+         result
+         (Transform_expr.binding_kind_of ctx result));
+  (* CBL-62 (checked by default): every USING operand is an element
+     position unless the static CALL target names a builtin whose
+     parameter accepts a whole table there — the same classification
+     the FUNCTION surface uses per builtin parameter (see
+     [Cabol_validation.Type_checker.function_list_positions]:
+     data-equals takes ANY Data value at both positions, so a whole
+     table is one legal value there). Classify each operand once,
+     before the dispatch chain: static builders classify the same
+     operands again during lowering (unreached when this fires, same
+     rule and span), and the dynamic chain below must not swallow the
+     refusal. Check-only, so later UPLC numbering is unchanged.
+     Dynamic targets keep the element check on every operand (the
+     target is unknown at compile time). *)
+  let call_whole =
+    match call.call_target with
+    | CallLiteral name -> (
+        match
+          Cabol_validation.Type_checker.function_list_positions name
+            (List.length call.using_params)
+        with
+        | None -> []
+        | Some ps -> ps)
+    | CallIdentifier _ -> []
+  in
+  List.iteri
+    (fun i op ->
+      if List.mem i call_whole then ()
+      else Transform_expr.refuse_operand_element ctx op)
+    call.using_params;
   let dispatch_table = [
     (* Cryptographic hashes (1 arg). *)
     ("sha256",            unary_primop PSha256       "sha256");
@@ -6046,15 +6258,50 @@ and transform_call_stmt ctx call =
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
          against each known builtin name and dispatch to the corresponding
-         implementation, falling through to TError for unknown names. *)
-      let id_term = Transform_expr.transform_identifier ctx id in
+         implementation, falling through to TError for unknown names.
+         CBL-62 (checked by default): the target is one bytestring
+         value — an unsubscripted table field reads a list where one
+         value is expected. *)
+      (* CBL-62 decided from the kind the term call returns. *)
+      let id_term, id_kind = Transform_expr.transform_identifier ctx id in
+      Transform_expr.refuse_returned_kind ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id id_kind;
       List.fold_right (fun (name, builder) fallback ->
         let k_eq = fresh_cont "call_eq" in
         let eq_result = fresh_var "call_match" in
+        let contains_cbl62 msg =
+          let needle = "[CBL-62]" in
+          let nn = String.length needle and hn = String.length msg in
+          let rec go i =
+            i + nn <= hn
+            && (String.sub msg i nn = needle || go (i + 1))
+          in
+          go 0
+        in
         let branch =
           try builder ctx call
-          with Error.Error _ ->
-            TError (Printf.sprintf "CALL does not match %s" name)
+          with
+          | Error.Error
+              (Error.LinkageWrite _ | Error.DuplicateWsLinkage _
+              | Error.Internal_invariant _) as exn ->
+              (* Never swallow a classification refusal (CBL-57,
+                 CBL-61) or a compiler invariant: re-raise. *)
+              raise exn
+          | Error.Error (Error.Located (_, msg)) as exn
+            when contains_cbl62 msg ->
+              (* Never swallow a CBL-62 refusal: re-raise. Only the
+                 coded refusal repeats the pre-pass diagnostic. A
+                 bare Located without the code is a per-candidate
+                 arity/type mismatch (builders raise those located at
+                 the statement span, e.g. "map-contains-key requires
+                 ..."): it must fall through to the next candidate,
+                 else scalar dynamic targets (which base compiles)
+                 stop compiling. The USING operands were already
+                 classified by the pre-pass above. *)
+              raise exn
+          | Error.Error _ ->
+              TError (Printf.sprintf "CALL does not match %s" name)
         in
         TLetCont (k_eq, [eq_result],
           TIf (TVar eq_result, branch, fallback),
@@ -6088,19 +6335,25 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
            default, so mid-function exits keep sequencing. *)
         match cps_tail, s.node with
         | Some kapp, PerformStmt (PerformVarying { varying; from; by; until; body }) ->
-            (* CBL-57 (finding 4): this path bypasses [transform_stmt]
-               and its location scope — scope the statement here, as
-               [transform_stmt] would have, so the VARYING counter
-               refusal carries the operand's location. *)
+            (* Merged CBL-57/CBL-62: the tail-loop fast path bypasses
+               [transform_stmt] and its location scope — scope the
+               statement here with the single [with_stmt_node]
+               mechanism (sets both the span and the node, as
+               [transform_stmt] would have), so the VARYING counter
+               refusal and PERFORM-level lowerings (until/from/by, and
+               element checks such as CBL-62) raise diagnostics located
+               at the PERFORM itself. *)
             Utils.with_stmt_node s (fun () ->
                 Transform_perform.transform_perform_varying
                   transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
                   varying from by until body)
         | Some kapp, PerformStmt (PerformUntil { until; body }) ->
+            (* Merged: same single-mechanism statement-span cover as above. *)
             Utils.with_stmt_node s (fun () ->
                 Transform_perform.transform_perform_until transform_stmts
                   ctx ~rest_stmts:[] ~cps_rest:kapp until body)
         | Some kapp, PerformStmt (PerformVaryingMap { key_var; value_var; map_name; body }) ->
+            (* Merged: same single-mechanism statement-span cover as above. *)
             Utils.with_stmt_node s (fun () ->
                 Transform_perform.transform_perform_varying_map
                   transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
@@ -6248,11 +6501,13 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   let tail_stmts ctx' ss =
                     transform_stmts_with_tail ?cps_tail ctx' ss
                   in
-                  (* CBL-57 (finding 4): this path bypasses
-                     [transform_stmt] and its location scope — scope the
-                     statement here, as [transform_stmt] would have, so
-                     every refusal (notably the VARYING counter) carries
-                     the operand's location on every route. *)
+                  (* Merged CBL-57/CBL-62: the fusion path bypasses
+                     [transform_stmt], so scope the statement here with
+                     the single [with_stmt_node] mechanism — see the
+                     tail-loop arms above. Body and rest statements set
+                     (and restore) their own spans as they lower, so
+                     every refusal carries its operand's location on
+                     every route. *)
                   Utils.with_stmt_node s (fun () ->
                       Transform_perform.transform_perform_stmt_with_rest
                         transform_stmts ~tail_stmts ?cps_rest:cps_tail
@@ -6291,7 +6546,16 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   local_overrides =
                     List.fold_left
                       (fun acc (id, cache_var, _) ->
-                         (id, cache_var) :: acc)
+                         (* The cache TLet holds the linkage field
+                            chain's value, so it records the shadowed
+                            binding's kind in the installing (parent)
+                            context — exactly what peeling the layer
+                            would classify (R5 round-5 ONE
+                            DERIVATION). *)
+                         ( id,
+                           ( cache_var,
+                             Transform_expr.binding_kind_of ctx id ) )
+                         :: acc)
                       ctx.local_overrides
                       bindings;
                 }
@@ -6365,11 +6629,12 @@ and transform_evaluate ctx expr when_clauses when_other =
         [Utils.mark_data_bound] so subsequent references treat it
         as raw Data. *)
 and transform_evaluate_matching ctx scrutinee arms when_other =
-  (* CBL-57: a CONSTR/pattern bind writes its name — refuse LINKAGE
-     denotations before lowering (write_spans order: flattened non-"_"
-     arm binds, arm order). The arm bodies bind the bare name (no
-     flow-local override is installed), so a LINKAGE bind is silently
-     lost to the script-context field chain. *)
+  (* CBL-57 first (rule order: binds are writes): a CONSTR/pattern bind
+     writes its name — refuse LINKAGE denotations before lowering
+     (write_spans order: flattened non-"_" arm binds, arm order). The
+     arm bodies bind the bare name (no flow-local override is
+     installed), so a LINKAGE bind is silently lost to the
+     script-context field chain. *)
   (let bind_index = ref 0 in
    List.iter
      (fun arm ->
@@ -6380,7 +6645,19 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
              incr bind_index))
          arm.arm_binds)
      arms);
-  let scrutinee_term = Transform_expr.transform_identifier ctx scrutinee in
+  (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
+     table field there faults at runtime today; refuse it located at
+     the scrutinee reference. The production flattens `scrutinee OF
+     quals` to the bare name before reading, so classify the
+     qualified reference first (same refusal as the operand spelling);
+     the read below is unchanged. *)
+  (* CBL-62 decided from the kind the term call returns. *)
+  let scrutinee_term, scrutinee_kind =
+    Transform_expr.transform_identifier ctx scrutinee
+  in
+  Transform_expr.refuse_returned_kind ctx
+    ?loc:(Transform_expr.resolve_id_loc ctx scrutinee)
+    scrutinee scrutinee_kind;
   let pair_var   = fresh_var "em_pair"  in
   let tag_var    = fresh_var "em_tag"   in
   let fields_var = fresh_var "em_flds"  in
@@ -6418,15 +6695,25 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
           None
   in
 
+  (* CBL-62: each arm's binds name the scalars the arm TLet's (see
+     [Transform_expr.is_pattern_bound]): install them on the arm-body
+     context — per arm, never leaking to siblings or WHEN OTHER — so
+     reads and writes of a bound name classify as the scalar shadow,
+     not the same-named table declaration. Term-neutral (a check-only
+     list; the TLet already binds the spelling). *)
+  let arm_ctx_of arm =
+    let binds = List.filter (fun b -> b <> "_") arm.arm_binds in
+    { arm_ctx with pattern_binders = binds @ arm_ctx.pattern_binders }
+  in
   (* Build the arm body: walk N TailLists into [fields_var], extract
      each leaf via PHeadList, unwrap to the right type, and bind to
      the user-named identifier, then evaluate the arm's statements. *)
-  let build_arm_body binds stmts =
+  let build_arm_body body_ctx binds stmts =
     let rec walk current_var binds =
       match binds with
-      | [] -> transform_stmts arm_ctx stmts
+      | [] -> transform_stmts body_ctx stmts
       | "_" :: rest ->
-        if rest = [] then transform_stmts arm_ctx stmts
+        if rest = [] then transform_stmts body_ctx stmts
         else
           let tail_var = fresh_var "em_tail" in
           bind_primop PTailList [TVar current_var] tail_var
@@ -6438,13 +6725,13 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
           (match unwrap_for_bind name with
            | None ->
                TLet (name, TVar head_var,
-                 (if rest = [] then transform_stmts arm_ctx stmts
+                 (if rest = [] then transform_stmts body_ctx stmts
                   else
                     bind_primop PTailList [TVar current_var] tail_var
                       (walk tail_var rest)))
            | Some op ->
                bind_primop op [TVar head_var] name
-                 (if rest = [] then transform_stmts arm_ctx stmts
+                 (if rest = [] then transform_stmts body_ctx stmts
                   else
                     bind_primop PTailList [TVar current_var] tail_var
                       (walk tail_var rest))))
@@ -6465,7 +6752,7 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
       bind_primop PEq
         [TVar tag_var; mk_value (VInt arm.arm_tag)] cmp_result
         (TIf (TVar cmp_result,
-              build_arm_body arm.arm_binds arm.arm_stmts,
+              build_arm_body (arm_ctx_of arm) arm.arm_binds arm.arm_stmts,
               rest))
     ) arms other_body
   in
@@ -6537,14 +6824,19 @@ and transform_move_corresponding ctx src_record dest_record =
       | None -> None
     ) src_fields
   in
+  (* With no matching fields the statement writes nothing (a no-op):
+     neither rule fires — the lane-25 round-8 pin
+     (corresponding_no_match compiles as at base) holds. *)
   if matching_fields = [] then
     mk_value VUnit  (* No matching fields — MOVE CORRESPONDING is a no-op *)
   else (
-    (* CBL-57: a LINKAGE destination group with matching leaves is a
-       write to LINKAGE storage — refuse at the dest-record operand
-       (write_spans order: [dest record]). A WS destination group
-       writes qualified WS bindings (never refused); an unknown group
-       keeps the transform's own UnsupportedPattern above. *)
+    (* CBL-57 first (rule order: a LINKAGE destination-group write is
+       CBL-57 whether or not its leaves are subscripted): a LINKAGE
+       destination group with matching leaves is a write to LINKAGE
+       storage — refuse at the dest-record operand (write_spans order:
+       [dest record]). A WS destination group writes qualified WS
+       bindings (never refused); an unknown group keeps the transform's
+       own UnsupportedPattern above. *)
     (match find_group_entries dest_record ctx.working_storage_entries with
      | Some _ -> ()
      | None ->
@@ -6556,6 +6848,37 @@ and transform_move_corresponding ctx src_record dest_record =
          then
            Transform_expr.refuse_linkage_write_at ctx ~target:0
              ~written:dest_record ~linkage:dest_record);
+    (* CBL-62: a corresponding pair whose source leaf is a table field
+       under the source group — or whose destination leaf is one under
+       the destination group — moves a table field without a subscript:
+       a located compile error naming the leaf. The destination record
+       operand is recorded (write_spans order: [dest record]); the
+       source record reference is recorded in the read-operand table,
+       so the source-leaf refusal points at it. *)
+    List.iter
+      (fun (src_name, dest_name) ->
+        if Transform_expr.is_cbl62_exempt ctx src_name then ()
+        else
+          match
+            Transform_expr.table_field_under_group ctx src_record src_name
+          with
+          | Some (occurs_name, count) ->
+              Transform_expr.raise_cbl62 ctx
+                ?loc:(Transform_expr.resolve_id_loc ctx src_record)
+                src_name occurs_name count
+          | None -> (
+              if Transform_expr.is_cbl62_exempt ctx dest_name then ()
+              else
+                match
+                  Transform_expr.table_field_under_group ctx dest_record
+                    dest_name
+                with
+                | Some (occurs_name, count) ->
+                    Transform_expr.raise_cbl62 ctx
+                      ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+                      dest_name occurs_name count
+                | None -> ()))
+      matching_fields;
     let moves = List.map (fun (src_name, dest_name) ->
       (* Read source via its qualified WS binding so we don't
          accidentally pick up the destination's same-named field
@@ -6651,7 +6974,7 @@ let check_pic_value_mismatch =
     binders of the compiled entry (see [transform_program_unlocked]);
     each is data-bound so references resolve and lift as raw Plutus
     Data. *)
-let transform_data_division ?(script_params = []) data_div =
+let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div =
   let process_entries_with_positions entries =
     Transform_perf.assign_field_positions entries
   in
@@ -6672,8 +6995,13 @@ let transform_data_division ?(script_params = []) data_div =
     Redefines_utils.build_full_redefines_map entries
   in
 
-  (* Process working storage entries to get variable names and initial values *)
-  let ws_vars = Transform_perf.build_var_init_list data_div.node.working_storage in
+  (* Process working storage entries to get variable names and initial values.
+     Multiply-bound names bind as at base (CBL-62 single-binding rule:
+     no G1 inherited subordinate list). *)
+  let ws_vars =
+    Transform_perf.build_var_init_list ~exempt:cbl62_exempt
+      data_div.node.working_storage
+  in
 
   (* Process linkage records *)
   let linkage_fields =
@@ -6941,7 +7269,17 @@ let transform_procedure ctx proc_div =
                 let fn_ctx =
                   { ctx_ext with
                     local_overrides =
-                      List.map (fun v -> (v, v)) spec.overrides
+                      List.map
+                        (fun v ->
+                          (* Function parameters hold their argument
+                             values: the shadowed binding's kind in the
+                             installing context (R5 round-5 ONE
+                             DERIVATION). *)
+                          ( v,
+                            ( v,
+                              Transform_expr.binding_kind_of ctx_ext
+                                v ) ))
+                        spec.overrides
                       @ ctx_ext.local_overrides }
                 in
                 let kapp =
@@ -8622,6 +8960,11 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      cabol.ml stays valid. *)
   let prog = Desugar.desugar_program prog in
 
+  (* CBL-62 single-binding rule (user decision 2026-10-27): the
+     multiply-bound names, collected once per program (case-insensitive,
+     after copybook expansion). The DATA DIVISION bindings (G1 base
+     lowering for exempt names) and every CBL-62 site consume it. *)
+  let cbl62_exempt = Transform_expr.compute_cbl62_multiply_bound prog in
   (* Lane 37 round 7 (controller decision 6): declaration checks
      run before the data-division lowering (hence before the
      PIC/VALUE width check inside it) so a numeric item with a
@@ -8635,10 +8978,10 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
   in
   Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
   Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
-
   (* Build initial context from data division and get working storage vars *)
   let ctx, ws_vars =
-    transform_data_division ~script_params:prog.script_parameters prog.data
+    transform_data_division ~script_params:prog.script_parameters
+      ~cbl62_exempt prog.data
   in
 
   (* CBL-57 (user decision 2026-10-24): a procedure write to a LINKAGE
@@ -8654,6 +8997,8 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       cbl57_active;
       cbl57_spans = prog.write_spans;
       cbl57_span_stmts = prog.write_span_stmts;
+      read_operand_spans = prog.read_operand_spans;
+      read_qual_chains = prog.read_qual_chains;
     }
   in
 
@@ -8814,6 +9159,9 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
           exploded;
     }
   in
+  (* The DATA DIVISION step above already collected the multiply-bound
+     names; install them so every CBL-62 site consumes the filtered kind. *)
+  let ctx = { ctx with cbl62_multiply_bound = cbl62_exempt } in
 
   (* Transform procedure division. WORKING-STORAGE and SELECT constant
      bindings are wrapped outside the V3 preamble below so synthesized

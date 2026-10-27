@@ -56,6 +56,17 @@ type proven_output_script_count_one = {
   proven_count_one_script_hash : identifier;
 }
 
+type binding_kind =
+  | K_table of string * int option
+  | K_element
+  | K_unknown
+(** The kind of value a name binding denotes (R5 round-5 ONE
+    DERIVATION): [K_table (occurs_name, count)] for a table (a
+    list-valued binding: OCCURS, OCCURS DYNAMIC, G1 subordinate lists,
+    LINKAGE tables and exploded OCCURS roots — [count] is [None] for
+    OCCURS DYNAMIC), [K_element] for a scalar read, [K_unknown] when
+    the binding denotes no declared item. [K_unknown] never refuses. *)
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -107,12 +118,21 @@ type context = {
       [lift_identifier_to_data] consults this set to skip the
       re-lift that would otherwise crash pluc with a type
       mismatch when comparing an already-Data binding. *)
-  local_overrides : (identifier * var) list;
+  local_overrides : (identifier * (var * binding_kind)) list;
   (** Highest-priority name bindings, checked BEFORE LINKAGE field
       resolution. Used by PERFORM VARYING / UNTIL to shadow a
       LINKAGE-bound accumulator with the loop's lambda parameter, so
       [ADD I TO TOTAL] inside the body reads/writes the threaded local
-      rather than the immutable LINKAGE field. *)
+      rather than the immutable LINKAGE field.
+
+      Each entry records the kind its binder holds (R5 round-5 ONE
+      DERIVATION): the CBL-62 element check consumes the kind stored
+      with the override when it was installed, so no second
+      classification pass can miss a binding form. Genuine iteration
+      binders (SEARCH index, MAP key/value) record [K_element]; loop
+      accumulators, linkage-leaf caches and function parameters record
+      the kind the shadowed binding has in the installing (parent)
+      context — exactly what peeling the layer would classify. *)
   paragraph_bodies : (identifier * Cps_ast.term) list;
   (** Pre-transformed CPS bodies of named paragraphs, indexed by name.
       [PERFORM] and [PERFORM ... THRU] retrieve these and splice them
@@ -198,9 +218,12 @@ type context = {
   (** Run-time check classes. Default [all_on]. The preamble drops a
       class only when it is off. *)
   cbl57_active : bool;
-  (** CBL-57 (user decision 2026-10-24): a procedure write to a LINKAGE
-      item is a located compile error — on the Cardano target only,
-      where LINKAGE items are read-only transaction inputs. Set by
+  (** Cardano-target gate for the located refusal rules: CBL-57 (user
+      decision 2026-10-24, a procedure write to a LINKAGE item),
+      CBL-61 (user decision 2026-10-25, a WS/LINKAGE name clash) and
+      CBL-62 (round-2 user decision, an unsubscripted table-field
+      reference) all refuse only on the Cardano target, where LINKAGE
+      items are read-only transaction inputs. Set by
       [Transform.transform_program_unlocked] from the program's
       compiler target; default [false] so contexts built by hand
       (unit-level lowerings in tests) keep their previous behaviour. *)
@@ -215,6 +238,18 @@ type context = {
       refusal looks the written operand's location up here first, by
       physical identity of the innermost statement node, so identical
       locations from different COPY-expansions cannot collide. *)
+  read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
+  (** Read-operand locations ([program.read_operand_spans], filled by
+      the parser): one (operand, span) pair per identifier-carrying
+      [operand]-rule reduction plus one ([OpIdentifier id], span) pair
+      per bare-identifier read position. Lookup is by physical identity
+      ([==]); a miss falls back to the enclosing span. *)
+  read_qual_chains : (string * string list) list;
+  (** Qualifier lists of the qualifier-dropping read productions
+      ([program.read_qual_chains], filled by the parser): one
+      (field-token, qualifiers) pair per reduction, [[]] for the
+      unqualified spellings. Lookup is by physical identity of the
+      field token object; a miss behaves as [[]]. *)
   iteration_binders : string list;
   (** Names bound as iteration variables by the enclosing SEARCH
       VARYING index / PERFORM VARYING MAP key+value constructs — the
@@ -242,6 +277,22 @@ type context = {
       Set once before lowering; the lane-37 classifiers (and
       lanes 36/38 through [operand_runtime_kind]) answer from
       this. Plain list (not a ref): computed once per program. *)
+  pattern_binders : string list;
+  (** EVALUATE MATCHING arm binds (CONSTR field names, ["_"] excluded)
+      in scope for the arm body being lowered. Each arm binds its
+      names through TLet to one Constr-field scalar (unwrapped by PIC,
+      or raw Data via mark_data_bound), so reads and writes of that
+      spelling in the arm body use the shadow, never the declared
+      item — CBL-62 classifies them as scalars (see
+      [Transform_expr.is_pattern_bound]), unless the name resolves to
+      LINKAGE storage, whose field-chain read the TLet does not
+      shadow. Installed per arm on the arm-body context only (sibling
+      arms and WHEN OTHER keep the caller's binders). Term-neutral:
+      check-only metadata, like [iteration_binders]. *)
+  cbl62_multiply_bound : string list;
+  (** Uppercase names bound more than once in the program (CBL-62
+      single-binding rule, user decision 2026-10-27). Computed once per
+      program; default []. *)
 }
 
 (** Empty context for initialization *)
@@ -283,9 +334,13 @@ let empty_context =
     cbl57_active = false;
     cbl57_spans = [];
     cbl57_span_stmts = [];
+    read_operand_spans = [];
+    read_qual_chains = [];
     iteration_binders = [];
     string_digits_use = ref None;
     lane37_kinds = [];
+    pattern_binders = [];
+    cbl62_multiply_bound = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}
