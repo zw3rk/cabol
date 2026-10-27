@@ -306,22 +306,43 @@ would); an unsigned `PIC 9` drops the sign. The digit formatter is
 one shared helper per program, emitted only when a program uses a
 numeric source, so programs without one compile byte-identically. A
 `PIC X` `OCCURS` element used as a source or delimiter behaves like
-any alphanumeric item. Two shapes are located compile errors: a
-signed numeric source (CBL-69) and a numeric delimiter — an integer
-literal or `PIC 9` identifier in `STRING DELIMITED BY` or `UNSTRING
-DELIMITED BY` (CBL-70, `delimiter must be alphanumeric`):
+any alphanumeric item. A numeric `STRING` source with no `PIC`
+(`01 N VALUE 42.`) is a located compile error (CBL-73) — without a
+declared width the `n`-digit rule cannot apply:
+
+```
+prog.cabol:13:11: error: [CBL-73] STRING source N has no PIC; declare PIC 9(n) to give its digit width.
+```
+
+Three shapes are located compile errors: a signed numeric source
+(CBL-69), a numeric delimiter — an integer literal or `PIC 9`
+identifier in `STRING DELIMITED BY` or `UNSTRING DELIMITED BY`
+(CBL-70, `delimiter must be alphanumeric`) — and a numeric
+`UNSTRING` source (CBL-72):
 
 ```
 prog.cabol:13:11: error: [CBL-69] STRING source WS-S is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.
 prog.cabol:13:11: error: [CBL-70] STRING delimiter must be alphanumeric: WS-D is declared as PIC 9(1).
+prog.cabol:14:11: error: [CBL-72] UNSTRING source WS-N is numeric (PIC 9(3)); use an alphanumeric item.
 ```
 
 `LENGTH OF` a `PIC X` scalar is its run-time byte length
 (`lengthOfByteString` of the value it holds now): with
 `01 WS-NAME PIC X(5) VALUE "ABCDE".`,
 `COMPUTE WS-LEN = LENGTH OF WS-NAME` stores `5`. `LENGTH OF` a
-list/table still counts its elements. Register entries: CBL-69,
-CBL-70 in
+`PIC 9(n)` scalar is `n`, the digit width (the bytes its digits
+take in `STRING`; COBOL DISPLAY size), a compile-time constant:
+with `01 WS-N PIC 9(3) VALUE 42.`, `COMPUTE L = LENGTH OF WS-N`
+stores `3` (`01 WS-N PIC 9 VALUE 5.` gives `1`). Signed `PIC
+S9(n)` is `n` as well (the sign does not change the digit
+width). `LENGTH OF` a list/table still counts its elements.
+`LENGTH OF` a group item is a located compile error (CBL-71):
+
+```
+prog.cabol:16:30: error: [CBL-71] LENGTH OF a group item is not defined in CABOL (members are separate values); use LENGTH OF A, ...
+```
+
+Register entries: CBL-69, CBL-70, CBL-71, CBL-72, CBL-73 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Subcommands
