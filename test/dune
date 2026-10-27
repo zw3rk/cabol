@@ -663,6 +663,46 @@
 ; unstring-long-source-value, string-large-gap-pointer,
 ; string-large-gap-bytes). Code CBL-68 stays reserved; no test.
 
+; Lane 38 (user decision 2026-10-27): CBL-74 FUNCTION argument kind,
+; CBL-75 arithmetic operand kind, CBL-67 Bool/UTXO extension.
+; Transform, CLI (real executable), LSP, and Midnight-parity routes;
+; fully inline sources, no fixture deps.
+(test
+ (name reg_CBL74_function_arg_kind)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL74_function_arg_kind)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name reg_CBL75_arith_operand_kind)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL75_arith_operand_kind)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name reg_CBL67_bool_utxo_compare)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL67_bool_utxo_compare)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
 ; raises; dotted copybook names expand cleanly.
 (test
