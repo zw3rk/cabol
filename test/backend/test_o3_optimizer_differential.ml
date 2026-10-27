@@ -30,7 +30,14 @@
     (Bool constant or saturated bool-returning-builtin application):
     total-non-Bool conditions are unit-pinned non-total, sit in the
     generator pool, and have dead-binding and strict fixed seeds, so
-    the default run catches a relapse to the round-1 rule.
+    the default run catches a relapse to the round-1 rule. Lane 34
+    round 3 (review n3) adds explicit generator arms for the
+    one-branch and three-branch Bool-builtin cases, a variable
+    scrutinee, and the known-Bool forced ifThenElse with a failing
+    delayed branch, each in a discriminating dead-binding wrapper,
+    so the DEFAULT run reaches every new rule and every near-miss
+    (the one-branch Bool-case rule was previously reached only by
+    the fixed witness r4-case-bool-1branch).
 
     Seeded and reproducible. [O3_DIFF_SEEDS]/[O3_DIFF_START] resize the
     run (suite default 200 seeds, 0..199; the lane ran 0..999 in
@@ -283,7 +290,7 @@ let pick_int_atom rng =
   else int_atoms_fail.(Random.State.int rng (Array.length int_atoms_fail))
 
 let gen_term rng =
-  match Random.State.int rng 4 with
+  match Random.State.int rng 5 with
   | 0 ->
       (match Random.State.int rng 7 with
       | 6 -> w_strict (pick_int_atom rng)
@@ -295,7 +302,7 @@ let gen_term rng =
           wrappers.(i) f)
   | 1 -> w_pair_var_branch (U.Lambda (fresh "a", U.Lambda (fresh "b", fail_div_zero)))
   | 2 -> w_var_head (int 0)
-  | _ ->
+  | 3 ->
       (* Case with a lambda branch over a constant scrutinee, in a dead
          branch; plus bare (non-redex) failing atoms to pin verdicts. *)
       let scrut =
@@ -316,6 +323,27 @@ let gen_term rng =
       in
       let inner = case scrut branches in
       if Random.State.bool rng then w_dead_false inner else inner
+  | _ -> (
+      (* Round-3 reach arms (review n3): every new rule and every
+         near-miss in a discriminating dead-binding wrapper: the
+         one-branch and three-branch Bool-builtin cases, a variable
+         scrutinee, the known-Bool forced ifThenElse with a failing
+         delayed branch, plus firing controls (a known-Bool
+         ifThenElse and a two-branch Bool-builtin case).
+         The variable scrutinee is bound by an enclosing lambda
+         (terms are closed by construction); argument 5 makes the
+         case fail at runtime (index out of range), so a rule that
+         wrongly calls any of the near-miss shapes total diverges
+         from unopt. *)
+      match Random.State.int rng 6 with
+      | 0 -> w_unused fail_case_bool_1branch
+      | 1 -> w_unused fail_case_bool_3branch
+      | 2 ->
+          let v = fresh "vs" in
+          app (U.Lambda (v, w_unused (case (var v) [ int 1; int 2 ]))) (int 5)
+      | 3 -> w_unused fail_ite_bad_branch
+      | 4 -> w_unused (ite_force (less (int 1) (int 2)) (int 2) (int 3))
+      | _ -> w_unused (case_bool_builtin (int 1) (int 2) (int 4) (int 5)))
 
 (* Fixed seeds: every blocking reviewer witness, hand-encoded. *)
 
@@ -461,6 +489,7 @@ let test_totality_rules _ =
   assert_nontotal "case on Bool builtin, failing branch" fail_case_bool_badtail;
   assert_nontotal "case on non-Bool builtin" fail_case_nonbool_scrut;
   assert_nontotal "case on partial Bool builtin" fail_case_bool_partial;
+  assert_nontotal "case on variable scrutinee" (case (var (fresh "v")) [ int 1; int 2 ]);
   assert_bool "cse agrees with optimize" (Cabol_uplc.Cse.is_total fail_case_data = Opt.is_total fail_case_data)
 
 (* Outcome comparison. *)
