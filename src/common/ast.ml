@@ -834,6 +834,8 @@ type program = {
   write_spans : write_spans;
   write_span_stmts : write_span_stmts;
   function_call_spans : (operand * loc) list;
+  read_operand_spans : (operand * loc) list;
+  read_qual_chains : (identifier * identifier list) list;
 }
 (** Complete CABOL program
 
@@ -869,7 +871,33 @@ type program = {
     when the call is absent (parser desugars such as word-form MOD build
     calls without a source span). [[]] for programs without calls; the
     lowering ignores it, so existing spans and source maps are
-    unchanged. *)
+    unchanged.
+
+    [read_operand_spans] carries the source span of every
+    identifier-carrying operand the parser reduced (CBL-62, round-3
+    finding 7): one (operand, span) pair per [operand]-rule
+    identifier reduction, plus one ([OpIdentifier id], span) pair per
+    bare-identifier read position the productions below record
+    (VALIDATE/ASSERT identifiers, the CALL target, 88 condition names,
+    the EVALUATE MATCHING scrutinee, MOVE CORRESPONDING group names).
+    Lookup is by physical identity ([==]): each reduction builds a
+    fresh value (and each IDENTIFIER token a fresh string), so
+    duplicate spellings never collide, while desugared or synthesized
+    operands miss and fall back to the enclosing span — the same
+    philosophy as [write_span_stmts]. [[]] for programs without
+    identifier reads.
+
+    [read_qual_chains] carries the qualifier lists of the four
+    qualifier-dropping read productions (VALIDATE SIGNATURE base,
+    VALIDATE TIME-RANGE IS AFTER/BEFORE field, EVALUATE MATCHING
+    scrutinee): one (field-token, qualifiers) pair per reduction of
+    those productions ([[]] for the unqualified spellings). The lowerings drop the
+    qualifiers before reading (pre-existing desugar, kept
+    byte-identical), but classify the qualified reference first, so a
+    qualified table read refuses exactly like the equivalent operand.
+    Lookup is by physical identity of the field token object, which
+    the AST preserves into the lowering; a miss behaves as [[]]
+    (the bare check the lowering already ran). *)
 
 (** Helper functions for AST construction *)
 let make_node node loc = { node; loc }
