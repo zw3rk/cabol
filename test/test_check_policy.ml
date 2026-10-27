@@ -71,9 +71,10 @@ let test_source_location_beats_command_line _ =
       src P.Fault_guards "b.cabol" 10 4 ]
   in
   let policy = P.merge ~cli ~source in
+  (* D4 (lane 36 R3): stored columns are 0-based, printed 1-based. *)
   assert_equal
-    [ "warning: check class fault-guards is off (b.cabol:10:4)";
-      "warning: check class purpose is off (b.cabol:9:2)" ]
+    [ "warning: check class fault-guards is off (b.cabol:10:5)";
+      "warning: check class purpose is off (b.cabol:9:3)" ]
     (P.warning_lines policy)
 
 let test_command_line_origin _ =

@@ -3259,7 +3259,9 @@ let refusal_span (policy : Cabol_common.Check_policy.t) : Syntax.span =
       (fun (_, origin) ->
         match origin with
         | Cabol_common.Check_policy.Source { line; column; _ } ->
-            Some (Locked_ast.point_span ~line ~col:column)
+            (* D4 (lane 36 R3): the stored column is 0-based; karda
+               spans are 1-based. *)
+            Some (Locked_ast.point_span ~line ~col:(column + 1))
         | Cabol_common.Check_policy.Command_line -> None)
       policy.suppressed
   in
@@ -3268,21 +3270,26 @@ let refusal_span (policy : Cabol_common.Check_policy.t) : Syntax.span =
   | None -> Locked_ast.point_span ~line:1 ~col:1
 
 let refusal_text ~filename policy message =
-  let file, line, column =
-    match
-      List.find_map
-        (fun (_, origin) ->
-          match origin with
-          | Cabol_common.Check_policy.Source directive ->
-              Some (directive.file, directive.line, directive.column)
-          | Cabol_common.Check_policy.Command_line -> None)
-        policy.Cabol_common.Check_policy.suppressed
-    with
-    | Some point -> point
-    | None -> (filename, 1, 1)
-  in
-  Printf.sprintf "%s:%d:%d: %s: %s" file line column
-    Locked_ast.code_check_route message
+  (* D4 (lane 36 R3): a stored directive column is 0-based — print it
+     1-based; the no-directive default is already the 1-based 1:1. *)
+  match
+    List.find_map
+      (fun (_, origin) ->
+        match origin with
+        | Cabol_common.Check_policy.Source directive ->
+            Some
+              ( directive.file,
+                directive.line,
+                directive.column + 1 )
+        | Cabol_common.Check_policy.Command_line -> None)
+      policy.Cabol_common.Check_policy.suppressed
+  with
+  | Some (file, line, column) ->
+      Printf.sprintf "%s:%d:%d: %s: %s" file line column
+        Locked_ast.code_check_route message
+  | None ->
+      Printf.sprintf "%s:1:1: %s: %s" filename
+        Locked_ast.code_check_route message
 
 let resolve_check_policy ~filename src cli =
   match Locked_parse.scan_unchecked ~filename src with
