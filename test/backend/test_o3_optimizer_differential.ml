@@ -26,7 +26,9 @@
     sides. Round 3 adds a slot-named prelude binding
     ([("factor_free", 0)]): the two occurrences place the prelude
     reference and the parameter in opposite positions, so a key that
-    conflates slots with literal names diverges.
+    conflates slots with literal names diverges. Round 4 adds a de
+    Bruijn reference across the prelude ([DB(2)] denoting it): helper
+    insertion would rebind the index, so the pass must refuse.
 
     Fixed seeds pin every blocking reviewer witness from rounds 1-2
     (the r1 division and [Force] witnesses, the r2 [late_choose7],
@@ -273,7 +275,7 @@ let gen_shared rng =
   let a = fresh "sa" in
   let b = fresh "sb" in
   let closed body = U.Lambda (a, U.Lambda (b, body)) in
-  match Random.State.int rng 8 with
+  match Random.State.int rng 9 with
   | 0 -> closed (add (big_add (var a)) (big_add (var b)))
   | 1 ->
       closed (add (big_add2 (var a) (var b)) (big_add2 (var b) (var a)))
@@ -326,6 +328,42 @@ let gen_shared rng =
               ( y,
                 add (add occ1 occ1)
                   (add (add occ2 occ2) (add occ2 occ2)) ) )
+      in
+      app
+        (U.Lambda
+           ( p,
+             app
+               (app inner (cons_int (int 7) nil_int))
+               (U.Lambda (k, int 1000)) ))
+        (force1 U.HeadList)
+  | 8 ->
+      (* De Bruijn reference across the prelude (round-4 review r2):
+         the arm-7 slot-named-prelude shape (two same-shape
+         occurrences in opposite positions) plus a [DB(2)] tail
+         denoting the prelude [p]. Unfixed factoring inserts the
+         helper between [p] and [x] and rebinds the index to the
+         helper; the pass must refuse, so every side agrees. [p] is
+         used by name throughout (as in arm 7), so dead-binding
+         elimination and beta keep the prelude binder: only the
+         factor insertion could move the index. The tail list is
+         [[8]], not [[7]], so CSE has no duplicate to merge. Closed:
+         [2 * H 7 + 4 * H 1000 + head [8] = 16116 + 8 = 16124]. *)
+      let p = U.Name ("factor_free", 0) in
+      let x = fresh "sx" in
+      let y = fresh "sy" in
+      let k = fresh "sk" in
+      let occ1 = big_add (app (var p) (var x)) in
+      let occ2 = big_add (app (var y) (var p)) in
+      let inner =
+        U.Lambda
+          ( x,
+            U.Lambda
+              ( y,
+                add
+                  (add (add occ1 occ1)
+                     (add (add occ2 occ2) (add occ2 occ2)))
+                  (app (U.Var (U.DeBruijn 2))
+                     (cons_int (int 8) nil_int)) ) )
       in
       app
         (U.Lambda

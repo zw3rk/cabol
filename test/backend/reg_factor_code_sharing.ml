@@ -2405,6 +2405,97 @@ let test_slot_prelude_no_collision _ =
   assert_same_value ~label:"slot/prelude collision" term rw;
   assert_no_flop ~label:"slot/prelude collision" term rw
 
+(** Round-4 review r2 (BLOCKING) helpers: mixed named/indexed inputs.
+    [db_to_named] is the faithful index-to-name rendering the
+    reviewer's probe uses for pluc (the reference evaluator runs the
+    indexed AST directly; [textual_name] would emit [!2], which pluc
+    rejects). *)
+let db_to_named term =
+  let next = ref 800000 in
+  let rec go stack = function
+    | U.Var (U.DeBruijn i) -> U.Var (List.nth stack i)
+    | U.Lambda (name, body) -> (
+        match name with
+        | U.Name _ -> U.Lambda (name, go (name :: stack) body)
+        | U.DeBruijn _ ->
+            incr next;
+            let fresh = U.Name ("db_binder", !next) in
+            U.Lambda (fresh, go (fresh :: stack) body))
+    | U.Apply (f, x) -> U.Apply (go stack f, go stack x)
+    | U.Delay t -> U.Delay (go stack t)
+    | U.Force t -> U.Force (go stack t)
+    | U.Case (s, bs) -> U.Case (go stack s, List.map (go stack) bs)
+    | U.TLocated (loc, t) -> U.TLocated (loc, go stack t)
+    | t -> t
+  in
+  go [] term
+
+(** pluc must accept both raw and optimized under the faithful
+    rendering: the rewrite keeps the accept. *)
+let assert_no_flop_named ~label before after =
+  if pluc_on_path () then (
+    let rc_before = pluc_exit ~label:(label ^ " before") (db_to_named before) in
+    let rc_after = pluc_exit ~label:(label ^ " after") (db_to_named after) in
+    assert_equal ~msg:(label ^ ": pluc rc before") 0 rc_before;
+    assert_equal ~msg:(label ^ ": pluc rc after") 0 rc_after)
+  else skip_if true "pluc not on PATH"
+
+(* R9 (round-4 review r2, BLOCKING): helper insertion must not change
+   what a de Bruijn reference denotes. [let p = force headList in
+   let x = 10 in let y = 20 in H(x) + H(y) + DB(2)([7])] with
+   [H z = ((z+1)*(z-2)) + ((z+3)*(z-4))]: before factoring [DB(2)]
+   denotes the prelude [p]; inserting the [factor] helper between [p]
+   and [x] rebinds it to the helper (reference [Failure], pluc exit 6
+   instead of [Success(919)] / exit 0). The candidates are named-only
+   so the candidate guard does not see this; the pass refuses any core
+   mentioning a de Bruijn name and returns the input unchanged:
+   [H 10 = 166], [H 20 = 746], [head [7] = 7]: total 919. *)
+let test_debruijn_prelude_refused _ =
+  let x = varn "x" 10 in
+  let y = varn "y" 20 in
+  let body =
+    add_int (add_int (big_open x) (big_open y))
+      (app (U.Var (U.DeBruijn 2)) (cons_int (int 7) nil_int))
+  in
+  let term =
+    app
+      (lamn "p" 100
+         (app (app (lamn "x" 10 (lamn "y" 20 body)) (int 10)) (int 20)))
+      (force1 U.HeadList)
+  in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "debruijn prelude: no factoring may fire (refusal)" (rw = term);
+  assert_succeeds_int ~label:"debruijn prelude: raw" 919 term;
+  assert_succeeds_int ~label:"debruijn prelude: optimized" 919 rw;
+  assert_same_value ~label:"debruijn prelude" term rw;
+  assert_no_flop_named ~label:"debruijn prelude" term rw
+
+(* R9 pre-existing variant: [H(x) + H(x) + DB(2)([7])] groups by exact
+   free-name identity too, so the round-2 (base) grouping factors it:
+   under [CABOL_DEBUG_UPLC_DISABLE=factorfree] (which reproduces the
+   base grouping) the unfixed pass fails the same way. The refusal
+   covers that path as well (same entry guard, mode-independent):
+   [2 * H 10 + head [7] = 332 + 7 = 339]. *)
+let test_debruijn_base_groupable_refused _ =
+  let x = varn "x" 10 in
+  let body =
+    add_int (add_int (big_open x) (big_open x))
+      (app (U.Var (U.DeBruijn 2)) (cons_int (int 7) nil_int))
+  in
+  let term =
+    app
+      (lamn "p" 100
+         (app (app (lamn "x" 10 (lamn "y" 20 body)) (int 10)) (int 20)))
+      (force1 U.HeadList)
+  in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_bool "debruijn base-groupable: no factoring may fire (refusal)"
+    (rw = term);
+  assert_succeeds_int ~label:"debruijn base-groupable: raw" 339 term;
+  assert_succeeds_int ~label:"debruijn base-groupable: optimized" 339 rw;
+  assert_same_value ~label:"debruijn base-groupable" term rw;
+  assert_no_flop_named ~label:"debruijn base-groupable" term rw
+
 let suite =
   "reg-factor-code-sharing"
   >::: [
@@ -2555,6 +2646,10 @@ let suite =
          >:: test_r8_lazy_different_vars;
          "B1 slot-named prelude binding never equals a parameter slot"
          >:: test_slot_prelude_no_collision;
+         "R9 debruijn reference across the prelude refuses to factor"
+         >:: test_debruijn_prelude_refused;
+         "R9 debruijn base-groupable variant refuses to factor"
+         >:: test_debruijn_base_groupable_refused;
        ]
 
 let () = run_test_tt_main suite
