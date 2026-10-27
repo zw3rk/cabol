@@ -1880,6 +1880,385 @@ let row_w_ti_q2_usrc =
     base = BaseFault "Type mismatch: Expected bytestring constant";
     head = Cbl ("CBL-72", 16, 11, "UNSTRING source N OF GRP2 is numeric (PIC 9(3)); use an alphanumeric item.") }
 
+(** Round-7 D7 datums (beyond [unused_datum_arg]): verbatim the
+    reviewer census shapes — see test/reg_CBL37_api_conformance.ml
+    for the same builders. *)
+let datum_map_key =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [Constr 0 [Map [(B #412c425859, B #56)]]]]]))"
+    txinfo
+
+let datum_match_probed =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [Constr 0 [Constr 0 [I 42]]]]]))"
+    txinfo
+
+let datum_input_n_42 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map \
+   [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 \
+   []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], \
+   Constr 0 [B #00], Map [], List [], Constr 1 [], I 0], Constr 0 [], \
+   Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 42]]]]))"
+
+let d7_linkage_script_input_n =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X(1).\n       05 RDM.\n          10 FILLER PIC X(1).\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 INPUT-N PIC 9(3).\n"
+
+let d7_linkage_script_map =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X(1).\n       05 RDM.\n          10 FILLER PIC X(1).\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 M MAP-OF BYTESTRING TO BYTESTRING.\n"
+
+let d7_linkage_script_match =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X(1).\n       05 RDM.\n          10 FILLER PIC X(1).\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 M USAGE DATA.\n"
+
+let d7_f1_ws =
+  "       01 RAW PIC X(5) VALUE \"A,BXY\".\n       01 SRC REDEFINES RAW PIC 9(5).\n       01 N PIC 9(3) VALUE 42.\n       01 M PIC 9(3).\n       01 L PIC 9(3) VALUE 0.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n"
+
+(* base: BaseValue bytestring #412c425859 + 19 dashes *)
+let row_d7_f1_move_ssrc =
+  { name = "d7-f1-move-ssrc";
+    ws = d7_f1_ws;
+    stmts =
+      "           MOVE SRC TO N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseValue bytestring #58412c42 + 20 dashes *)
+let row_d7_f1_move_udelim =
+  { name = "d7-f1-move-udelim";
+    ws = d7_f1_ws;
+    stmts =
+      "           MOVE SRC TO N.\n           STRING \"XA,B\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #58412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #58412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseValue bytestring #41 *)
+let row_d7_f1_move_usrc =
+  { name = "d7-f1-move-usrc";
+    ws = d7_f1_ws;
+    stmts =
+      "           MOVE SRC TO N.\n           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+
+(* base: BaseValue bytestring #412c425859 + 19 dashes *)
+let row_d7_f1_compute_ssrc =
+  { name = "d7-f1-compute-ssrc";
+    ws = d7_f1_ws;
+    stmts =
+      "           COMPUTE N = SRC.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseValue bytestring #412c425859 + 19 dashes *)
+let row_d7_f1_set_ssrc =
+  { name = "d7-f1-set-ssrc";
+    ws = d7_f1_ws;
+    stmts =
+      "           SET N TO SRC.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseValue bytestring #412c425859 + 19 dashes *)
+let row_d7_f1_chain_ssrc =
+  { name = "d7-f1-chain-ssrc";
+    ws = d7_f1_ws;
+    stmts =
+      "           MOVE SRC TO M.\n           MOVE M TO N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseValue bytestring #412c425859 + 19 dashes *)
+let row_d7_f1_thru_ssrc =
+  { name = "d7-f1-thru-ssrc";
+    ws = d7_f1_ws;
+    stmts =
+      "           PERFORM P1 THRU P2.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n       P1.\n           MOVE SRC TO N.\n       P2.\n           CONTINUE.";
+    base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseValue bytestring #412c425859 + 19 dashes *)
+let row_d7_f1_qualified_set_ssrc =
+  { name = "d7-f1-qualified-set-ssrc";
+    ws =
+      "       01 G1.\n          05 SRC PIC 9(3) VALUE 42.\n       01 G2.\n          05 SRC PIC X(5) VALUE \"A,BXY\".\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SET N TO SRC OF G2.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-7 F2 (controller decision 2): a comment carrying a fake
+   VALUE before an illegal 88 literal does not move the refusal —
+   base binds N = 1 and returns it, HEAD refuses at the real
+   literal. base: BaseValue integer 1. *)
+let row_d7_f2_comment_illegal =
+  { name = "d7-f2-comment-illegal";
+    ws =
+      "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE\n      *> VALUE 1\n           \"a\".\n";
+    stmts = "           GOBACK RETURNING N.";
+    base = BaseValue "integer 1";
+    head =
+      Cbl
+        ( "CBL-76",
+          12,
+          11,
+          "condition MATCHED of numeric item N (PIC 9) cannot have the \
+           alphanumeric VALUE \"a\"; hint: use a numeric VALUE, or \
+           declare N PIC X(n)" ) }
+
+(* A comment carrying a fake VALUE inside a legal 88 entry is
+   skipped exactly as the parser skips it: both return 1.
+   base: BaseValue integer 1. *)
+let row_d7_f2_comment_legal =
+  { name = "d7-f2-comment-legal";
+    ws =
+      "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE 1\n      *> VALUE \"a\"\n           .\n";
+    stmts = "           GOBACK RETURNING N.";
+    base = BaseValue "integer 1";
+    head = Value "(con integer 1)" }
+
+(* A comment carrying a fake VALUE before a numeric item's real
+   literal does not move the refusal. base: the text binds and is
+   returned. base: BaseValue bytestring #412c42. *)
+let row_d7_f2_comment_misloc =
+  { name = "d7-f2-comment-misloc";
+    ws =
+      "       01 N PIC 9(3) VALUE\n      *> VALUE \"zzz\"\n           \"A,B\".\n";
+    stmts = "           GOBACK RETURNING N.";
+    base = BaseValue "bytestring #412c42";
+    head =
+      Cbl
+        ( "CBL-76",
+          11,
+          11,
+          "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+           \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)" ) }
+
+(* An all-digit 88 string value stays legal (base compares it as the
+   integer): both return YES. base: BaseValue bytestring #594553. *)
+let row_d7_f2_88_alldigit =
+  { name = "d7-f2-88-alldigit";
+    ws =
+      "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE \"1\".\n       01 OUT PIC X(6) VALUE \"------\".\n";
+    stmts =
+      "           IF MATCHED MOVE \"YES\" TO OUT END-IF.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #594553";
+    head = Value "(con bytestring #594553)" }
+
+(* Round-7 F4 (controller decision 4): a level-88 child never makes
+   an elementary item a group. base exit 6 (bytestring); HEAD "042".
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let row_d7_f4_88_string =
+  { name = "d7-f4-88-string";
+    ws =
+      "       01 N PIC 9(3) VALUE 42.\n          88 M VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base exit 6 (list); HEAD 3.
+   base: BaseFault Type mismatch: Expected list constant. *)
+let row_d7_f4_88_length =
+  { name = "d7-f4-88-length";
+    ws =
+      "       01 N PIC 9(3) VALUE 42.\n          88 M VALUE 42.\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+
+(* PIC X with an 88 child: base exit 6 (list); HEAD the run-time
+   bytes count. base: BaseFault Type mismatch: Expected list
+   constant. *)
+let row_d7_f4_88_picx_length =
+  { name = "d7-f4-88-picx-length";
+    ws =
+      "       01 X PIC X(3) VALUE \"ABC\".\n          88 C VALUE \"ABC\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF X.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+
+(* A real group with an 88 inside still refuses CBL-71; base
+   evaluates and faults on the list. base: BaseFault Type mismatch:
+   Expected list constant. *)
+let row_d7_f4_88_real_group =
+  { name = "d7-f4-88-real-group";
+    ws =
+      "       01 GRP.\n           05 A PIC X(2) VALUE \"AB\".\n              88 C VALUE \"AB\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF GRP.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head =
+      Cbl
+        ( "CBL-71",
+          15,
+          23,
+          "LENGTH OF a group item is not defined in CABOL (members are \
+           separate values); use LENGTH OF A." ) }
+
+(* Round-7 D7: reviewer round-4 inputs as matrix cells. The final-*
+   alias shapes are the F1 byte-backed alias read in each use; both
+   sides agree byte-for-byte.
+   base: BaseValue bytestring #412c425859 + 19 dashes. *)
+let row_d7_r4_alias_string =
+  { name = "d7-r4-alias-string";
+    ws =
+      "       01 RAW PIC X(5) VALUE \"A,BXY\".\n       01 SRC REDEFINES RAW PIC 9(5).\n       01 N PIC 9(3).\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE SRC TO N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseValue bytestring #41. *)
+let row_d7_r4_alias_unstring =
+  { name = "d7-r4-alias-unstring";
+    ws =
+      "       01 RAW PIC X(5) VALUE \"A,BXY\".\n       01 SRC REDEFINES RAW PIC 9(5).\n       01 N PIC 9(3).\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE SRC TO N.\n           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+
+(* LENGTH OF a byte-backed store faults identically on the list at
+   both sides (no digits from bytes, no new fault).
+   base: BaseFault Type mismatch: Expected list constant. *)
+let row_d7_r4_alias_length =
+  { name = "d7-r4-alias-length";
+    ws =
+      "       01 RAW PIC X(5) VALUE \"A,BXY\".\n       01 SRC REDEFINES RAW PIC 9(5).\n       01 N PIC 9(3).\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE SRC TO N.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
+
+(* base: BaseValue bytestring #58 + 23 dashes. *)
+let row_d7_r4_alias_delimiter =
+  { name = "d7-r4-alias-delimiter";
+    ws =
+      "       01 RAW PIC X(5) VALUE \"A,BXY\".\n       01 SRC REDEFINES RAW PIC 9(5).\n       01 N PIC 9(3).\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE SRC TO N.\n           STRING \"XA,BXYY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* The api_run.py operand forms: an alias over PIC X reads the base
+   storage (bytes), tables read as Data lists — identical both
+   sides. base: BaseValue bytestring #412c42. *)
+let row_d7_r4_api_alias =
+  { name = "d7-r4-api-alias";
+    ws =
+      "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 SRC REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3).\n";
+    stmts = "           GOBACK RETURNING SRC.";
+    base = BaseValue "bytestring #412c42";
+    head = Value "(con bytestring #412c42)" }
+
+(* base: BaseValue (list data) [I 42, I 42]. *)
+let row_d7_r4_api_table =
+  { name = "d7-r4-api-table";
+    ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n";
+    stmts = "           GOBACK RETURNING N.";
+    base = BaseValue "(list data) [I 42, I 42]";
+    head = Value "(con (list data) [I 42, I 42])" }
+
+(* base: BaseValue (list data) [B #412c42, B #412c42]. *)
+let row_d7_r4_api_alpha_table =
+  { name = "d7-r4-api-alpha-table";
+    ws = "       01 N PIC X(3) OCCURS 2 TIMES VALUE \"A,B\".\n";
+    stmts = "           GOBACK RETURNING N.";
+    base = BaseValue "(list data) [B #412c42, B #412c42]";
+    head = Value "(con (list data) [B #412c42, B #412c42])" }
+
+(* An unproven FUNCTION result copied into N: both sides fault on
+   the error term (never digits from Data).
+   base: BaseFault Evaluation error: Encountered error term. *)
+let row_d7_r4_census_function =
+  { name = "d7-r4-census-function";
+    ws =
+      "       01 RAW PIC X(2) VALUE \"AB\".\n       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE FUNCTION SHA-256(RAW) TO N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Evaluation error: Encountered error term";
+    head = EvalFault "Evaluation error: Encountered error term" }
+
+(* A CALL RETURNING target copied into N: same error-term fault at
+   both sides.
+   base: BaseFault Evaluation error: Encountered error term. *)
+let row_d7_r4_census_call =
+  { name = "d7-r4-census-call";
+    ws =
+      "       01 RAW PIC X(2) VALUE \"AB\".\n       01 N PIC 9(3).\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           CALL \"sha256\" USING RAW RETURNING N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Evaluation error: Encountered error term";
+    head = EvalFault "Evaluation error: Encountered error term" }
+
+(* The SEARCH index is an integer counter (the lowering binds VInt
+   literals): copying it proves Int — base faults on the bytes
+   path, HEAD gives digits. Preserved by the D3 scope fix.
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let row_d7_r4_census_search =
+  { name = "d7-r4-census-search";
+    ws =
+      "       01 T PIC 9(3) OCCURS 1 TIMES VALUE 42.\n       01 K PIC 9(3).\n       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING K\n               AT END CONTINUE\n               WHEN K = 1\n                   MOVE K TO N\n                   STRING N DELIMITED BY SIZE INTO OUT END-STRING\n           END-SEARCH.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030312d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* The override-function paragraphs: the FORMAT-N override reads N
+   (VALUE 42, never written through the override) — base faults,
+   HEAD gives decided digits.
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let row_d7_r4_override_function_default_ss =
+  { name = "d7-r4-override-function-default-ss";
+    ws =
+      "       01 N PIC 9(3) VALUE 42.\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           PERFORM FORMAT-N.\n           PERFORM FORMAT-N.\n           GOBACK RETURNING OUT.\n       FORMAT-N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseFault Type mismatch: Expected list constant. *)
+let row_d7_r4_override_function_default_len =
+  { name = "d7-r4-override-function-default-len";
+    ws =
+      "       01 N PIC 9(3) VALUE 42.\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           PERFORM FORMAT-N.\n           PERFORM FORMAT-N.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n       FORMAT-N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+
+(* base: BaseFault Type mismatch: Expected bytestring constant. *)
+let row_d7_r4_override_function_budget0_ss =
+  { name = "d7-r4-override-function-budget0-ss";
+    ws =
+      "       01 N PIC 9(3) VALUE 42.\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           PERFORM FORMAT-N.\n           PERFORM FORMAT-N.\n           GOBACK RETURNING OUT.\n       FORMAT-N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* base: BaseFault Type mismatch: Expected list constant. *)
+let row_d7_r4_override_function_budget0_len =
+  { name = "d7-r4-override-function-budget0-len";
+    ws =
+      "       01 N PIC 9(3) VALUE 42.\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           PERFORM FORMAT-N.\n           PERFORM FORMAT-N.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n       FORMAT-N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+
+(* A qualified SET from a byte-backed field: both sides agree on
+   the base bytes.
+   base: BaseValue bytestring #412c425859 + 19 dashes. *)
+let row_d7_r4_set_qualified_bytes =
+  { name = "d7-r4-set-qualified-bytes";
+    ws =
+      "       01 G1.\n          05 SRC PIC 9(3) VALUE 42.\n       01 G2.\n          05 SRC PIC X(5) VALUE \"A,BXY\".\n       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SET N TO SRC OF G2.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
 let rows = [
   row_a_alias9_partial_bare_len;
   row_a_alias9_partial_bare_sdel;
@@ -2109,7 +2488,146 @@ let rows = [
   row_w_ti_q1_usrc;
   row_w_ti_q2_ssrc;
   row_w_ti_q2_usrc;
+  row_d7_f1_move_ssrc;
+  row_d7_f1_move_udelim;
+  row_d7_f1_move_usrc;
+  row_d7_f1_compute_ssrc;
+  row_d7_f1_set_ssrc;
+  row_d7_f1_chain_ssrc;
+  row_d7_f1_thru_ssrc;
+  row_d7_f1_qualified_set_ssrc;
+  row_d7_f2_comment_illegal;
+  row_d7_f2_comment_legal;
+  row_d7_f2_comment_misloc;
+  row_d7_f2_88_alldigit;
+  row_d7_f4_88_string;
+  row_d7_f4_88_length;
+  row_d7_f4_88_picx_length;
+  row_d7_f4_88_real_group;
+  row_d7_r4_alias_string;
+  row_d7_r4_alias_unstring;
+  row_d7_r4_alias_length;
+  row_d7_r4_alias_delimiter;
+  row_d7_r4_api_alias;
+  row_d7_r4_api_table;
+  row_d7_r4_api_alpha_table;
+  row_d7_r4_census_function;
+  row_d7_r4_census_call;
+  row_d7_r4_census_search;
+  row_d7_r4_override_function_default_ss;
+  row_d7_r4_override_function_default_len;
+  row_d7_r4_override_function_budget0_ss;
+  row_d7_r4_override_function_budget0_len;
+  row_d7_r4_set_qualified_bytes;
 ]
+
+(** Round-7 D7 datum rows: the same matrix contract for programs
+    with a LINKAGE SECTION (map keys, MATCHING subjects, LINKAGE
+    leaves). The runner mirrors [check_row] with the cell's datum;
+    the invariant below covers both lists. *)
+let prog_link ~ws ~linkage ~stmts =
+  Printf.sprintf
+    {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M37P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+%s%s       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+%s       END CONTRACT M37P.
+|}
+    ws linkage stmts
+
+type drow = {
+  dname : string;
+  dws : string;
+  dlinkage : string;
+  dstmts : string;
+  ddatum : string;
+  dbase : base_pinned;
+  dhead : head_expect;
+}
+
+(* F1 map-key copy through STRING: both sides the base bytes.
+   base: BaseValue bytestring #412c425859 + 19 dashes. *)
+let drow_d7_f1_mapkey_ssrc =
+  { dname = "d7-f1-mapkey-ssrc";
+    dws =
+      "       01 K PIC 9(3).\n       01 V PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = d7_linkage_script_map;
+    dstmts =
+      "           PERFORM VARYING K, V IN M\n               MOVE K TO N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    ddatum = datum_map_key;
+    dbase = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    dhead = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* F5 LINKAGE leaf cache through STRING: base faults on the
+   bytestring path, HEAD gives the decided digits.
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let drow_d7_f5_linkage_string =
+  { dname = "d7-f5-linkage-string";
+    dws =
+      "       01 UNUSED PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = d7_linkage_script_input_n;
+    dstmts =
+      "           CALL \"sum-output-value-at-script\" USING INPUT-N \"\" \"\" RETURNING UNUSED.\n           IF UNUSED < 0 REJECT END-IF.\n           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    ddatum = datum_input_n_42;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* MATCHING binds the WS numeric to the datum integer: base faults,
+   HEAD gives digits.
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let drow_d7_r4_census_match =
+  { dname = "d7-r4-census-match";
+    dws =
+      "       01 K PIC 9(3).\n       01 V PIC 9(3).\n       01 N PIC 9(3).\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = d7_linkage_script_match;
+    dstmts =
+      "           EVALUATE MATCHING M\n               WHEN CONSTR 0 (N)\n                   STRING N DELIMITED BY SIZE INTO OUT END-STRING\n           END-EVALUATE.\n           GOBACK RETURNING OUT.";
+    ddatum = datum_match_probed;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* LENGTH OF a map-key copy faults on the list at both sides.
+   base: BaseFault Type mismatch: Expected list constant. *)
+let drow_d7_r4_census_map_key_len =
+  { dname = "d7-r4-census-map-key-len";
+    dws =
+      "       01 K PIC 9(3).\n       01 V PIC 9(3).\n       01 N PIC 9(3).\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = d7_linkage_script_map;
+    dstmts =
+      "           PERFORM VARYING K, V IN M\n               MOVE K TO N\n           END-PERFORM.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    ddatum = datum_map_key;
+    dbase = BaseFault "Type mismatch: Expected list constant";
+    dhead = EvalFault "Type mismatch: Expected list constant" }
+
+(* An uncached LINKAGE read moved to WS holds Data: both sides
+   fault identically (no caching, no lane change).
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let drow_d7_r4_override_linkage_move_ss =
+  { dname = "d7-r4-override-linkage-move-ss";
+    dws =
+      "       01 N PIC 9(3).\n       01 J PIC 9.\n       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage =
+      "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 INPUT-N PIC 9(3).\n";
+    dstmts =
+      "           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n               MOVE INPUT-N TO N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    ddatum = datum_input_n_42;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+
+let drows =
+  [
+    drow_d7_f1_mapkey_ssrc;
+    drow_d7_f5_linkage_string;
+    drow_d7_r4_census_match;
+    drow_d7_r4_census_map_key_len;
+    drow_d7_r4_override_linkage_move_ss;
+  ]
 
 let check_row row =
   let source = prog ~ws:row.ws ~stmts:row.stmts in
@@ -2148,9 +2666,47 @@ let check_row row =
             (status <> 0 && strip_uplc_pos out = needle))
     [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
 
+let check_drow drow =
+  let source = prog_link ~ws:drow.dws ~linkage:drow.dlinkage ~stmts:drow.dstmts in
+  List.iter
+    (fun level ->
+      match drow.dhead with
+      | Cbl (code, line, col, message) -> (
+          match lower_string_rule_opt source with
+          | Some (actual_code, actual_line, actual_col, actual_message)
+            when actual_code = code && actual_line = line && actual_col = col
+                 && actual_message = message -> ()
+          | Some (actual_code, actual_line, actual_col, actual_message) ->
+              assert_failure
+                (Printf.sprintf "%s: expected [%s] %d:%d %s, got [%s] %d:%d %s"
+                   drow.dname code line col message actual_code actual_line
+                   actual_col actual_message)
+          | None ->
+              assert_failure
+                (Printf.sprintf "%s: expected [%s] refusal, lowered cleanly"
+                   drow.dname code))
+      | Value expect ->
+          let uplc = compile_source ~label:drow.dname ~source level in
+          let status, out = eval_uplc uplc drow.ddatum in
+          assert_bool
+            (Printf.sprintf "%s: expected value %s (status 0), got status %d out %s"
+               drow.dname expect status
+               (String.sub out 0 (min 300 (String.length out))))
+            (status = 0 && count_sub expect out > 0)
+      | EvalFault needle ->
+          let uplc = compile_source ~label:drow.dname ~source level in
+          let status, out = eval_uplc uplc drow.ddatum in
+          assert_bool
+            (Printf.sprintf "%s: expected pluc eval fault %s, got status %d out %s"
+               drow.dname needle status
+               (String.sub out 0 (min 300 (String.length out))))
+            (status <> 0 && strip_uplc_pos out = needle))
+    [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
+
 let test_matrix_cells _ =
   require_pluc ();
-  List.iter check_row rows
+  List.iter check_row rows;
+  List.iter check_drow drows
 
 (** Round-6 invariant over the pinned pairs: HEAD never changes a
     successful base result, except programs that declare a numeric
@@ -2181,6 +2737,29 @@ let test_matrix_invariant _ =
       | BaseFault _, (Value _ | Cbl _) -> ())
     rows
 
-let suite = "lane37_string_digits_parity" >::: [ "matrix-cells" >:: test_matrix_cells; "matrix-invariant" >:: test_matrix_invariant ]
+(** Same contract for the datum rows. *)
+let test_dmatrix_invariant _ =
+  List.iter
+    (fun drow ->
+      match drow.dbase, drow.dhead with
+      | BaseValue v, Value h ->
+          assert_equal ~msg:(drow.dname ^ ": base success forces identical HEAD")
+            ("(con " ^ v ^ ")") h
+      | BaseValue _, Cbl ("CBL-76", _, _, _) -> ()
+      | BaseValue v, head ->
+          assert_failure
+            (Printf.sprintf "%s: base returned %s but HEAD is %s"
+               drow.dname v
+               (match head with
+                | Value h -> "Value " ^ h
+                | Cbl (c, l, col, m) -> Printf.sprintf "Cbl %s %d:%d %s" c l col m
+                | EvalFault f -> "EvalFault " ^ f))
+      | BaseFault m, EvalFault h ->
+          if String.length m >= 2 && String.sub m 0 2 = "C:" then ()
+          else assert_equal ~msg:(drow.dname ^ ": preserved fault must match base") m h
+      | BaseFault _, (Value _ | Cbl _) -> ())
+    drows
+
+let suite = "lane37_string_digits_parity" >::: [ "matrix-cells" >:: test_matrix_cells; "matrix-invariant" >:: test_matrix_invariant; "dmatrix-invariant" >:: test_dmatrix_invariant ]
 
 let () = run_test_tt_main suite
