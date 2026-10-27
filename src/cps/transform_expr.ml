@@ -4199,6 +4199,54 @@ let lane37_linkage_kind ctx name =
         | _ -> `Unknown
       else `Unknown
 
+(** True iff the local [v] is a linkage-leaf read-cache
+    variable: installed as a non-identity override by the
+    statement-level linkage cache in [Transform] (the
+    [link_cached_] prefix, see [Transform.operand_data_var]).
+    Identity overrides (accumulators, function parameters,
+    SEARCH/MAP binders) never match. *)
+let lane37_is_linkage_cache_var v =
+  let prefix = "link_cached_" in
+  String.length v >= String.length prefix
+  && String.sub v 0 (String.length prefix) = prefix
+
+(** The LINKAGE base denoted by the cached leaf [name], or [None]
+    (uncached, or shadowed by a non-cache local). *)
+let lane37_cached_linkage_base ctx name =
+  match List.assoc_opt name ctx.local_overrides with
+  | Some v
+    when v <> name && lane37_is_linkage_cache_var v ->
+      linkage_base_of ctx name
+  | _ -> None
+
+(** Lane 37 round 7 (controller decision 5): the digit width of
+    a LINKAGE scalar leaf read, or [None]. [Some w] iff [name]
+    denotes LINKAGE and its LINKAGE description proves [Int]
+    (PIC 9/S9 scalar, read-only datum): the STRING SIntWidth
+    width for cached ([WsLocal] DATA cache) and direct
+    ([WsLinkage]) reads alike. A non-cache shadowing local (an
+    accumulator, binder or parameter of the same name) proves
+    nothing — the read sees the local, not the datum. *)
+let lane37_linkage_int_width ctx name =
+  let base =
+    match lane37_cached_linkage_base ctx name with
+    | Some _ as found -> found
+    | None -> (
+        match List.assoc_opt name ctx.local_overrides with
+        | Some _ -> None
+        | None -> linkage_base_of ctx name)
+  in
+  match base with
+  | None -> None
+  | Some b -> (
+      match lane37_linkage_kind ctx b with
+      | `Int -> (
+          match lane37_linkage_desc ctx b with
+          | Some { picture = Some pic; _ } ->
+              Some (Redefines_utils.pic_length pic)
+          | _ -> None)
+      | _ -> None)
+
 (** True iff [d] is an unsubscripted table (or list-valued
     OCCURS-DYNAMIC binding): its term is a UPLC list, never an
     integer or bytestring. *)
@@ -4419,17 +4467,13 @@ let operand_runtime_kind ctx op =
           in
           match id with
           | None -> `Unknown
-          | Some name when not (is_iteration_binder ctx name) -> (
-              (* Carrying identity overrides were re-resolved by
-                 [resolve_ws_operand_for_classify]; a [WsLocal] here
-                 is a genuine binder (Unknown) or a non-identity
-                 local. Non-identity locals holding DATA are the
-                 linkage-leaf read caches: answer the LINKAGE
-                 item's kind. *)
-              match linkage_base_of ctx name with
+          | Some name -> (
+              (* Only the DATA cache proves: every other local
+                 (accumulators, binders, parameters) reads the
+                 local, not the datum. *)
+              match lane37_cached_linkage_base ctx name with
               | Some base -> lane37_linkage_kind ctx base
-              | None -> `Unknown)
-          | _ -> `Unknown)
+              | None -> `Unknown))
       | WsLinkage _ -> (
           let field =
             match op with
@@ -4440,6 +4484,33 @@ let operand_runtime_kind ctx op =
           lane37_linkage_kind ctx field)
       | _ -> `Unknown)
   | OpArrayAccess _ | OpQualifiedArray _ -> `Unknown
+
+(** Lane 37 round 7 (controller decision 5): true iff binding the
+    operand [op] as a numeric STRING source must [PUnIData]-unwrap
+    the read term first. The read term is Data (not a native
+    integer) exactly for direct LINKAGE reads ([WsLinkage]) and
+    non-identity locals (the linkage-leaf read caches); identity
+    locals (accumulators, carrying the unwrapped native — the F3
+    rule) and WS bindings need no unwrap. Gated by the single kind
+    answer: only an [Int]-classified read unwraps. *)
+let lane37_source_needs_unwrap ctx op =
+  if operand_runtime_kind ctx op <> `Int then false
+  else
+    let id =
+      match op with
+      | OpIdentifier i -> Some i
+      | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+          Some field
+      | _ -> None
+    in
+    match id with
+    | None -> false
+    | Some name -> (
+        match resolve_ws_name ctx name with
+        | WsLinkage _ -> true
+        | WsLocal _ ->
+            Option.is_some (lane37_cached_linkage_base ctx name)
+        | _ -> false)
 
 (** Lane 37 LENGTH OF lowering for [AELengthOf] (rounds 4+7).
     [ws_desc] is the resolved WS description ([None] keeps today's
@@ -4579,23 +4650,38 @@ and transform_arith_expr_body ctx expr =
          rules (round 4: tables keep the base list count, CBL-71 only
          for groups without OCCURS). The description is the lane-37
          classification resolution's WS answer ([None] keeps today's
-         lowering for linkage, aliases — which keep the list-count
-         lowering exactly — and undeclared names; round 6: a
-         carrying override answers its item's own declaration, so a
-         PIC 9 accumulator measures the digit width and a PIC X
-         accumulator the run-time bytes). Midnight keeps its own
-         AELengthOf lowering and is untouched. *)
-      let ws_desc =
-        match resolve_ws_operand_for_classify ctx (OpIdentifier id) with
-        | WsBare (Some d) | WsQualified (_, d) -> Some d
-        | WsLocal _ | WsScriptParam _ | WsLinkage _ | WsBare None
-        | WsAlias _ | WsFaultFieldNotFound _ | WsFaultUnresolved _
-        | WsUndeclared ->
-            None
+         lowering for aliases — which keep the list-count lowering
+         exactly — and undeclared names; round 6: a carrying
+         override answers its item's own declaration, so a PIC 9
+         accumulator measures the digit width and a PIC X
+         accumulator the run-time bytes). Round 7 (controller
+         decision 5): a linkage-denoting leaf read with a proven
+         [Int] LINKAGE description measures the digit-width
+         constant — reading the same binding other reads use, so no
+         free variable (the pre-existing fault when the list-count
+         path met a linkage name). Anything else linkage keeps
+         today's lowering. Midnight keeps its own AELengthOf
+         lowering and is untouched. *)
+      let rd = resolve_ws_operand_for_classify ctx (OpIdentifier id) in
+      let linkage_width =
+        match rd with
+        | WsLinkage _ | WsLocal _ -> lane37_linkage_int_width ctx id
+        | _ -> None
       in
-      lower_length_of ctx expr ws_desc
-        (fun () -> transform_identifier ctx id)
-        id
+      (match linkage_width with
+      | Some width -> mk_value (VInt width)
+      | None ->
+          let ws_desc =
+            match rd with
+            | WsBare (Some d) | WsQualified (_, d) -> Some d
+            | WsLocal _ | WsScriptParam _ | WsLinkage _ | WsBare None
+            | WsAlias _ | WsFaultFieldNotFound _ | WsFaultUnresolved _
+            | WsUndeclared ->
+                None
+          in
+          lower_length_of ctx expr ws_desc
+            (fun () -> transform_identifier ctx id)
+            id)
 
 (** Transform condition.
 

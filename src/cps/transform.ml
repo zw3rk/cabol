@@ -2783,6 +2783,23 @@ and classify_string_source ctx op =
           ws_string_desc_shape ctx name rd d op
       | Transform_expr.WsAlias { alias = Some d; _ } ->
           ws_string_desc_shape ctx name rd d op
+      | Transform_expr.WsLocal _ | Transform_expr.WsLinkage _ -> (
+          (* Round 7 (controller decision 5): a linkage-denoting
+             leaf read with a proven [Int] LINKAGE description
+             formats digits (the DATA term is unwrapped at bind
+             time); anything else keeps today's path. *)
+          let field =
+            match op with
+            | OpIdentifier id -> Some id
+            | OpQualified (f, _) | OpQualifiedMulti (f, _) -> Some f
+            | _ -> None
+          in
+          (match field with
+          | None -> SBytes
+          | Some id -> (
+              match Transform_expr.lane37_linkage_int_width ctx id with
+              | Some width -> SIntWidth (width, name)
+              | None -> SBytes)))
       | _ -> SBytes)
   | OpArrayAccess (arr, _) -> array_elem_string_shape ctx arr
   | OpQualifiedArray (field, _, _) -> array_elem_string_shape ctx field
@@ -3017,13 +3034,28 @@ and bind_string_source ctx op src_var shape rest =
   | SIntWidth (width, _) ->
       let raw = fresh_var "str_numraw" in
       let fmt = note_string_digits_use ctx in
-      TLet
-        ( raw,
-          Transform_expr.transform_operand ctx op,
-          TLet
-            ( src_var,
-              TApp (TVar fmt, [ TVar raw; mk_value (VInt width) ]),
-              rest ) )
+      if Transform_expr.lane37_source_needs_unwrap ctx op then
+        (* Round 7 (controller decision 5): a linkage-denoting
+           integer read arrives as Data — unwrap it exactly like an
+           OCCURS element before formatting. *)
+        let unwrapped = fresh_var "str_linknative" in
+        TLet
+          ( raw,
+            Transform_expr.transform_operand ctx op,
+            bind_primop PUnIData [ TVar raw ] unwrapped
+              (TLet
+                 ( src_var,
+                   TApp
+                     (TVar fmt, [ TVar unwrapped; mk_value (VInt width) ]),
+                   rest )) )
+      else
+        TLet
+          ( raw,
+            Transform_expr.transform_operand ctx op,
+            TLet
+              ( src_var,
+                TApp (TVar fmt, [ TVar raw; mk_value (VInt width) ]),
+                rest ) )
   | SIntElemWidth (width, _) ->
       let raw = fresh_var "str_numraw" in
       let unwrapped = fresh_var "str_numnative" in

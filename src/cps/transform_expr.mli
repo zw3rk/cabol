@@ -202,6 +202,20 @@ val resolve_ws_operand_for_classify :
 val lane37_storage_holds_int :
   Transform_context.context -> ws_read -> bool
 
+(** Lane 37 round 7 (controller decision 5): the digit width of a
+    LINKAGE scalar leaf read ([Some w] iff [name] denotes LINKAGE,
+    is not an iteration binder, and its LINKAGE description proves
+    [Int]), or [None]. *)
+val lane37_linkage_int_width :
+  Transform_context.context -> string -> int option
+
+(** Lane 37 round 7 (controller decision 5): true iff binding the
+    operand as a numeric STRING source must [PUnIData]-unwrap the
+    read term first (direct LINKAGE reads and non-identity locals
+    holding DATA; never accumulators or WS bindings). *)
+val lane37_source_needs_unwrap :
+  Transform_context.context -> Cabol_common.Ast.operand -> bool
+
 (** Lane 37 round 7 (controller decision 1 + addendum B): ONE
     entry point to the run-time representation classifier, for
     lanes 36/38 (and lane 37 itself). Built on the shared resolver

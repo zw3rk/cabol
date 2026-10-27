@@ -755,6 +755,51 @@ let test_r7_88_picx_string _ =
 |}
     ~arg:unused_datum_arg ~expect:"(con bytestring #412c422d2d2d)"
 
+(* Round 7 F5 (review R4, controller decision 5): the LINKAGE
+   leaf cache carries the item's value. INPUT-N is PIC 9(3); after
+   a CALL that caches the leaf, STRING INPUT-N formats digits
+   ("042", datum integer 42) and LENGTH OF INPUT-N is the digit
+   width 3 — the classifier answers the item's kind and the
+   lowering reads the same binding (no free variable). Both
+   faulted at the base (exit 6 / free-variable WF failure);
+   decided here. *)
+let linkage_input_n_3 =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X(1).\n       05 RDM.\n          10 FILLER PIC X(1).\n       05 SCRIPT-INFO.\n       10 DATUM.\n          15 INPUT-N PIC 9(3).\n"
+
+let datum_input_n_42 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map \
+   [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 \
+   []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], \
+   Constr 0 [B #00], Map [], List [], Constr 1 [], I 0], Constr 0 [], \
+   Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 42]]]]))"
+
+let test_r7_linkage_cache_string _ =
+  check_value_both ~label:"r7-linkage-cache-string"
+    ~ws:
+      ("       01 UNUSED PIC 9(3).\n       01 L PIC 9(3).\n" ^ ws_out6)
+    ~linkage:linkage_input_n_3
+    ~stmts:
+      {|           CALL "sum-output-value-at-script" USING INPUT-N "" "" RETURNING UNUSED.
+           IF UNUSED < 0 REJECT END-IF.
+           STRING INPUT-N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:datum_input_n_42 ~expect:"(con bytestring #3034322d2d2d)"
+
+let test_r7_linkage_cache_length _ =
+  check_value_both ~label:"r7-linkage-cache-length"
+    ~ws:
+      ("       01 UNUSED PIC 9(3).\n       01 L PIC 9(3).\n"
+     ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+    ~linkage:linkage_input_n_3
+    ~stmts:
+      {|           CALL "sum-output-value-at-script" USING INPUT-N "" "" RETURNING UNUSED.
+           IF UNUSED < 0 REJECT END-IF.
+           COMPUTE WS-LEN = LENGTH OF INPUT-N.
+           GOBACK RETURNING WS-LEN.
+|}
+    ~arg:datum_input_n_42 ~expect:"(con integer 3)"
+
 (* Round 7 F4: a real group carrying an 88 inside is still CBL-71. *)
 let test_r7_88_real_group_length _ =
   let source =
@@ -2005,6 +2050,8 @@ let suite =
          "r7-88-picx-length" >:: test_r7_88_picx_length;
          "r7-88-picx-string" >:: test_r7_88_picx_string;
          "r7-88-real-group-length" >:: test_r7_88_real_group_length;
+         "r7-linkage-cache-string" >:: test_r7_linkage_cache_string;
+         "r7-linkage-cache-length" >:: test_r7_linkage_cache_length;
          "cbl72-unstring-numeric" >:: test_cbl72_unstring_numeric;
          "cbl73-no-pic" >:: test_cbl73_no_pic;
          "unstring-picx-source" >:: test_unstring_picx_source;
