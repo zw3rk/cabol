@@ -296,6 +296,84 @@ A `LINKAGE` item in any of those positions still reports CBL-57, and
 the checks above run after it. Register entries: CBL-63, CBL-64, CBL-65
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Conditions must be Bool (CBL-66)
+
+On the Cardano target, every condition position — `IF`,
+`PERFORM UNTIL`, `EVALUATE WHEN` (including `EVALUATE TRUE`),
+`NOT`/`AND`/`OR` operands, `= TRUE` / `= FALSE` — refuses a term
+that is not a condition (a comparison, a condition name, a `Bool`
+function). A non-`Bool` term used to compile and reject every
+transaction at run time:
+
+```cobol
+           IF FUNCTION LENGTH-BYTESTRING("a")
+```
+
+fails with, for example
+
+```
+prog.cabol:15:15: error: [CBL-66] IF condition must be a condition (comparison, condition name, Bool function); got an integer expression
+hint: write IF FUNCTION LENGTH-BYTESTRING("a") > 0
+```
+
+instead. The diagnostic is located at the offending operand's span
+and names its position. Comparisons, condition names, and `Bool`
+`FUNCTION`s such as `EQUALS-BYTES` still compile. Under
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
+Register entry: CBL-66 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Alphanumeric and numeric do not compare (CBL-67)
+
+On the Cardano target, comparing an alphanumeric with a numeric is a
+compile error, for every comparison operator and every comparison
+position (`IF`, `PERFORM UNTIL`, `EVALUATE` subject/object pairs,
+conditions nested in `NOT`/`AND`/`OR`):
+
+```cobol
+       01 WS-N PIC 9.
+           IF WS-N = "a"
+```
+
+fails with, for example
+
+```
+prog.cabol:15:15: error: [CBL-67] cannot compare numeric WS-N (PIC 9) with alphanumeric literal "5"
+hint: compare with 5, or use a PIC X item
+```
+
+instead. The diagnostic is located at the comparison's offending
+operand span. Such comparisons used to compile and reject at run
+time. Comparisons of two numerics and of two alphanumerics still
+compile. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
+apply. Register entry: CBL-67 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## MOVE literals must match the PIC width (CBL-68)
+
+On the Cardano target, a `MOVE` of a literal whose byte length
+differs from the receiving item's `PIC` width is a compile error —
+the same rule the `VALUE` clause already enforces (same pictures,
+same exemptions: an empty literal and `SPACES` pass; hex literals
+count decoded bytes):
+
+```cobol
+       01 WS-NAME PIC X(5).
+           MOVE "ab" TO WS-NAME.
+```
+
+fails with, for example
+
+```
+prog.cabol:12:17: error: [CBL-68] literal is 2 bytes but WS-NAME is PIC X(5); use a 5-byte literal or PIC X(2)
+```
+
+instead. The diagnostic is located at the `MOVE` literal's span.
+`MOVE` of a variable is unchanged — only literal sources are
+checked. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
+apply. Register entry: CBL-68 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Subcommands
 
 ### Midnight product commands
