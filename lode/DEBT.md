@@ -2370,6 +2370,26 @@ suites). Keep-spans holds: all 15 checked programs (5 locked
 fixtures + 10 CABOL corpus) lose no source line from their O3 V3
 maps, factor on vs off.
 
+### LANE35R3-LOOP-BOUND-POLICY: fee may rise past 32 iterations per level (recorded)
+
+Pre-existing policy, no code change (round-3 review n2). A factored
+call costs the measured 3k CEK steps per call for k parameters plus
+the 3-step definition binding, priced through the fee formula
+(`factor_steps_per_call`, `factor_defn_binding_steps`); every
+recursive loop body counts `factor_loop_contacts` (33 = 32 iterations
+plus the terminal contact) per level, nested levels multiply. The
+profitability rule admits factoring only when the byte saving covers
+the added steps for up to N = `factor_typical_loop_iterations` = 32
+iterations per loop level. Past that bound a fee rise is allowed by
+policy. Reviewer witness (100-iteration new-group probe,
+integer-equal on both evaluators): witness bytes 249 -> 165, cpu
+499540282 -> 509188282, memory 1338902 -> 1399202, fee 124227.50 ->
+124706.43 (+478.93, +0.38553%). Measured overhead is exactly 6n+3
+CEK steps, so the pricing is right and the bound is policy, not a
+defect. The judge corpus (maxima well under the bound) shows no
+per-program fee rise. No CardaLog new-group witness exists (CardaLog
+gain is 0).
+
 ### DEBT-UPLC-FACTOR-DECODE-ONCE: factored helpers re-walk per call site (open)
 
 The factored helper on the ep branch-accept probe is self-recursive
