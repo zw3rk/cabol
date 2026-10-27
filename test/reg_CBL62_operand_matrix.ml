@@ -3675,14 +3675,28 @@ let loc_cases =
     ("index", [ "MOVE A("; "    X) TO N."; "ACCEPT." ]);
   ]
 
+(* Single-binding rule (user decision 2026-10-27): X is declared under
+   both G and H, so the corresponding-table source leaf is multiply-bound
+   and never refused — the statement compiles exactly as base (compile +
+   eval parity). A corresponding pair always names a leaf declared in
+   both records, so this CBL-62 path only fires for multiply-bound
+   names. *)
 let test_loc_corresponding _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
   let ws = loc_ws @ [ "01 H."; "05 X PIC 9." ] in
-  let source, body_start =
+  let source, _ =
     build ~id:"MX-LOC-CORR" ~ws ~linkage:linkage_unused
       ~body:[ "MOVE CORRESPONDING"; "    G TO H."; "ACCEPT." ]
   in
-  check_cbl62 ~label:"mx-loc-corresponding" ~field:"X" ~occurs:"G" ~count:3
-    ~line:(body_start + 1) ~col:11 source
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"mx-loc-corresponding base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"mx-loc-corresponding head compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"mx-loc-corresponding eval parity" base_eval new_eval
 
 (* Finding 3 triple: bare, qualified and fully-qualified reads through
    the exploded LINKAGE root all refuse (reviewer linkage_root.py). *)
@@ -5651,10 +5665,16 @@ let test_string_delim_numeric_divergence _ =
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_bool "delimdiv new REJECTs numeric delimiter" (new_eval <> 0)
 
-(* Reviewer corresponding-no-match: the source group slot refuses even
-   when the destination record cannot match. *)
+(* Reviewer corresponding-no-match: X is declared under both G and H,
+   so the corresponding-table source leaf is multiply-bound and never
+   refused — the statement compiles exactly as base (single-binding
+   rule, user decision 2026-10-27). Compile + eval parity; the
+   destination-side variant below covers the second raiser. *)
 let test_movecorr_nomatch _ =
-  let source, body_start =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
     build ~id:"MX-MOVECORR-NOMATCH"
       ~ws:
         [
@@ -5665,8 +5685,43 @@ let test_movecorr_nomatch _ =
         ]
       ~linkage:linkage_unused ~body:[ "MOVE CORRESPONDING G TO H." ]
   in
-  check_cbl62 ~label:"mx-movecorr-nomatch" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:26 source
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"mx-movecorr-nomatch base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"mx-movecorr-nomatch head compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"mx-movecorr-nomatch eval parity" base_eval new_eval
+
+(* Destination-side corresponding exemption: the source leaf X is a
+   scalar while the destination leaf is a table field, but X is declared
+   three times, so the destination raiser (transform.ml) stays silent
+   and the statement compiles exactly as base. *)
+let test_movecorr_dest_exempt _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-MOVECORR-DEST-EXEMPT"
+      ~ws:
+        [
+          "01 S1.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 0.";
+          "01 S2.";
+          "05 X PIC 9 VALUE 8.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "MOVE CORRESPONDING S1 TO H."; "ACCEPT." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"mx-movecorr-dest-exempt base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"mx-movecorr-dest-exempt head compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"mx-movecorr-dest-exempt eval parity" base_eval new_eval
 
 (* ---------- suite ---------- *)
 
@@ -5802,6 +5857,7 @@ let fixed_suite =
       "matrix string-delim numeric divergence"
       >:: test_string_delim_numeric_divergence;
       "matrix movecorr no-match" >:: test_movecorr_nomatch;
+      "matrix movecorr dest exempt" >:: test_movecorr_dest_exempt;
       "matrix arm bind binder reads" >:: test_arm_bind_binder_reads;
       "matrix r4 pattern write" >:: test_r4_pattern_write;
       "matrix r4 pattern shadow" >:: test_r4_pattern_shadow;
