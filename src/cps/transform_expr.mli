@@ -126,7 +126,7 @@ val collect_lane37_storage_kinds :
   Transform_context.context ->
   Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
   Cabol_common.Ast.sentence list list ->
-  (string * [ `Int | `Bytes | `Bool ] list) list
+  (string * [ `Int | `Bytes | `Bool | `List ] list) list
 
 (** The [target]-th written-operand location of the innermost
     statement (the same resolution the CBL-57 refusal uses): by
@@ -222,36 +222,64 @@ val lane37_linkage_int_width :
 val lane37_source_needs_unwrap :
   Transform_context.context -> Cabol_common.Ast.operand -> bool
 
-(** Lane 37 round 7 (controller decision 1 + addendum B): ONE
-    entry point to the run-time representation classifier, for
-    lanes 36/38 (and lane 37 itself). Built on the shared resolver
-    ([resolve_ws_operand_for_classify], hence F3-aware) and the
-    write-path greatest fixpoint ([collect_lane37_storage_kinds],
-    keyed by storage).
+(** Lane 37 round 8 (controller decision 2a): pre-pass observation
+    point for the private [CABOL_DEBUG_OPERAND_KIND] debug hook —
+    resolve each requested name with the real pre-pass context and
+    print to stderr. Called once per compilation from
+    [Transform.transform_program]; stderr only, never the term. *)
+val lane37_debug_emit_prepass : Transform_context.context -> unit
 
-    Contract — what each answer guarantees about the operand's
-    COMPILED term, evaluated without any use-site unwrap:
-    - [`Int]: the term is a UPLC Integer on every reaching path:
-      an integer literal, or a scalar WS storage whose every
-      declaration is PIC 9/S9-shaped with an integer initial
-      binding and whose every procedure write stores a proven
-      integer, or a LINKAGE PIC 9/S9 scalar leaf.
-    - [`Bytes]: the term is a UPLC ByteString on every reaching
-      path: an alphanumeric literal, or an alphanumeric-or-picless
-      scalar WS storage with bytes initial binding and all-bytes
-      writes, or a LINKAGE PIC X scalar leaf.
+(** Lane 37 round 8 (controller decision 2): ONE entry point to
+    the run-time classifier for lanes 36/38 (and lane 37 itself).
+    Built on the shared resolver
+    ([resolve_ws_operand_for_classify]) and the write-path
+    greatest fixpoint ([collect_lane37_storage_kinds], keyed by
+    storage).
+
+    Contract — the TYPED USE-SITE KIND (round 8, controller
+    decision 2): what each answer guarantees about the value that
+    TYPED use sites receive after the lowering's own read
+    conversion. Typed use sites are: comparison and arithmetic
+    operands (unwrapped by PIC), STRING/UNSTRING operands and
+    delimiters, LENGTH OF operands, FUNCTION arguments prepared by
+    PIC, and MOVE destinations into typed WS items.
+    - [`Int]: typed use sites receive a UPLC Integer: an integer
+      literal; a scalar WS storage whose every declaration is
+      PIC 9/S9-shaped with an integer initial binding and whose
+      every procedure write stores a proven integer; a
+      PIC-converted binder (SEARCH index, integer PERFORM VARYING
+      counter, integer EVALUATE MATCHING bind); or a LINKAGE
+      PIC 9/S9 scalar leaf (a read-only datum the typed lowerings
+      unwrap by PIC).
+    - [`Bytes]: typed use sites receive a UPLC ByteString: an
+      alphanumeric literal, a scalar WS storage with an
+      alphanumeric-or-absent picture, bytes initial binding and
+      all-bytes writes, a PIC-converted alphanumeric MATCHING
+      bind, or a LINKAGE PIC X scalar leaf.
     - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal or an
       allow-listed Bool builtin.
-    - [`List]: the term is a UPLC list: an unsubscripted OCCURS
-      table (or OCCURS DYNAMIC) binding.
-    - [`Unknown]: anything else — write-unproven storages, table
-      elements and MAP-OF lookups (Plutus Data until the use site
-      unwraps), LINKAGE items without a proven PIC rule,
-      SCRIPT-PARAMETERS/USAGE-DATA reads (Data), unproven
-      FUNCTION results, iteration binders, undeclared names, and
-      refusal shapes.
+    - [`List]: typed list uses receive a UPLC list: an
+      unsubscripted OCCURS table whose every write to the
+      unsubscripted name stores a proven list.
+    - [`Unknown]: no guarantee — write-unproven storages, table
+      elements (Plutus Data until the use site unwraps), LINKAGE
+      items without a proven PIC rule, SCRIPT-PARAMETERS/USAGE-DATA
+      reads (Data), unproven FUNCTION results, raw (unconverted)
+      binders, undeclared names, and refusal shapes.
+
+    WS bindings hold native values, so a WS answer also describes
+    raw reads ([GOBACK RETURNING] and any other raw position
+    observes the same kind). LINKAGE leaves and PIC-converted
+    MATCHING binds read as Plutus Data: a datum violating the
+    declared PIC fails at the conversion at run time, at base as
+    at HEAD. Raw positions of such bindings ([GOBACK RETURNING],
+    Data-typed slots, CALL Data arguments) are OUTSIDE the
+    guarantee — they observe Data.
+
     Target-independent (a representation truth, not a refusal);
-    callers keep their own target gating. *)
+    callers keep their own target gating. See the implementation
+    for the [CABOL_DEBUG_OPERAND_KIND] debug hook, which prints
+    the answer resolved in the real lowering context. *)
 val operand_runtime_kind :
   Transform_context.context ->
   Cabol_common.Ast.operand ->

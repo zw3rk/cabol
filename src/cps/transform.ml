@@ -8677,6 +8677,9 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
              prog.procedure.node.entry_points);
     }
   in
+  (* Lane 37 round 8 (controller decision 2a): pre-pass observation
+     point for the debug hook — stderr only, never the term. *)
+  Transform_expr.lane37_debug_emit_prepass ctx;
 
 
   (* A parameter is a compile-time constant (SUB-PARAM-1): refuse every

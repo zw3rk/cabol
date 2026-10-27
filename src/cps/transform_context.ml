@@ -235,7 +235,7 @@ type context = {
       program-level record; [Transform] binds the helper around the
       lowered body only when set, so programs without a numeric
       source keep byte-identical output. *)
-  lane37_kinds : (string * [ `Int | `Bytes | `Bool ] list) list;
+  lane37_kinds : (string * [ `Int | `Bytes | `Bool | `List ] list) list;
   (** Lane 37 round 7 (controller decision 1): storage key to
       proven representation proofs, from the write-path greatest
       fixpoint ([Transform_expr.collect_lane37_storage_kinds]).

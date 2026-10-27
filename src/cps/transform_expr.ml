@@ -3541,9 +3541,13 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
       proven [Int] iff [cn_value] parses as an integer.
     - [EVALUATE MATCHING] arm binds (transform.ml
       [transform_evaluate_matching ~6343]): PIC-directed unwraps
-      of the bind's own WS-first declaration — a WS numeric name
-      unwraps to integer ([Int]), an alphanumeric one to bytes
-      ([Bytes]).
+      of the bind's own declaration — the PIC-directed conversion
+      the lowering performs at the bind (transform.ml
+      [transform_evaluate_matching]'s [unwrap_for_bind]): a MAP-OF
+      name binds raw Data; otherwise the WS-first declaration's own
+      picture decides (uppercase X/A unwraps to bytes, a picture
+      containing '9' to integer); PIC-less and undeclared names bind
+      raw Data. Mirrored exactly ([lane37_match_bind_proof]).
     - [MOVE CORRESPONDING] leaves (transform.ml
       [transform_move_corresponding ~6475]): per-leaf verbatim
       rebinds — the destination leaf proves the source leaf's
@@ -3554,12 +3558,25 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
       targets (transform.ml [~3241]: byte strings) prove [Bytes].
     - [TRUE]/[FALSE] literals and the allow-listed Bool builtins
       ([lane37_bool_function]) prove [Bool].
+    - a list-initial table ([OCCURS n], [n > 0]) with every write to
+      the unsubscripted name storing a proven list (a copy of a
+      [List]-proven operand) proves [List]; any scalar write to the
+      unsubscripted name drops it ([lane37_list_candidate]).
+    - binder-observed reads: a [SEARCH VARYING] index ([ScopeSearch])
+      observes the position's [VInt] literal ([Int]); a [PERFORM
+      VARYING] counter ([ScopeCounter]) observes [Int] iff FROM and
+      BY both carry [Int]; a PIC-converted [EVALUATE MATCHING] bind
+      ([ScopeMatch]) observes its conversion proof. Reads resolve
+      through the lowering's own resolver with the lowering's own
+      override spellings (exact case, exact qualification), and a
+      binder entry proves only while no write in the program targets
+      its bound variable ([lane37_entry_live]).
 
     Everything else is [Unknown]: [FUNCTION] results not proven,
-    [CALL ... RETURNING], map/SEARCH binders and copies of them,
+    [CALL ... RETURNING], MAP key/value binders and copies of them,
     LINKAGE/DATA leaves unless a proven rule covers them (the
     LINKAGE PIC rule in [operand_runtime_kind]), table elements
-    unless proven (element reads/writes are Data-list machinery),
+    (element reads/writes are Data-list machinery),
     [UNSTRING INTO] targets, [INSPECT]/[INSPECT REPLACING]
     targets, and any statement not listed above (no [INITIALIZE]
     statement exists in CABOL; [GOBACK]/[ACCEPT]/[DISPLAY]/[EXIT]/
@@ -3792,50 +3809,143 @@ let lane37_storage_key_of_operand ctx op =
   lane37_key_of_rd ctx (resolve_ws_operand ctx op)
 
 (** Names bound by iteration/binder statements in the current walk
-    scope, with the proofs a read through the binding carries (used
-    by the fixpoint walk, which runs pre-lowering with empty
-    override tables and so cannot see the lowering's locals):
-    - [ScopeStatic ps]: MAP key/value binders prove [ps] (always []
-      — they bind raw Data; decision-1 Unknown), as does a SEARCH
-      index ([`Int] — the unrolled lowering binds it to [VInt]
-      literals, integer by construction like a VARYING counter).
-    - [ScopeCounter (from_op, by_op)]: a PERFORM VARYING counter
-      proves [Int] iff the FROM and BY operands both carry [Int]
-      (evaluated in the ENCLOSING scope, exactly like the
-      counter's [W_copy2] write — FROM/BY run before the binding).
-    A MATCHING arm bind is deliberately NOT scoped: the bind writes
-    the WS homonym ([W_always] at its keys, the PIC-directed rule),
-    so reads through the homonym stay consistent. *)
-type lane37_scope_proof =
-  | ScopeStatic of [ `Int | `Bytes | `Bool ] list
-  | ScopeCounter of Cabol_common.Ast.operand * Cabol_common.Ast.operand
+    scope, with the proofs a read through the binding carries. Every
+    entry mirrors the lowering's own binding mechanism EXACTLY — the
+    same case rule (binders are case-sensitive: [k] is not [K],
+    because [resolve_ws_name] consults [local_overrides] with the
+    case-sensitive assoc and [lookup_var] is the identity) and the
+    same qualification rule ([K OF SRCG] reads the qualified
+    binding, never the index, through [resolve_ws_qualified]) — so a
+    read resolves to the binder in the proof walk iff the lowering
+    reads the binder there:
 
-(** Uppercase binder name to scope proofs, innermost first. *)
-type lane37_scope = (string * lane37_scope_proof) list
+    - [ScopeSearch v]: [SEARCH T VARYING v] installs the identity
+      override [(v, v)] ([transform_search_unrolled]). A bare read
+      spelling [v] EXACTLY resolves [WsLocal v] and observes the
+      position's [VInt] literal ([Int]); any other spelling misses
+      the override and resolves on; a qualified read resolves
+      through [resolve_ws_qualified] (never the binder).
+    - [ScopeMap (k, vv)]: [PERFORM VARYING k, vv IN map] installs
+      [(k, k); (vv, vv)] ([transform_perform_varying_map]); the
+      bindings hold raw Data, so reads through them prove nothing.
+    - [ScopeCounter (v, from_op, by_op)]: [PERFORM VARYING v]
+      installs NO override — the counter binds [v] itself as the
+      fix-combinator parameter. A bare read of the exact spelling
+      [v] that otherwise resolves to a plain value binding
+      ([WsBare]/[WsUndeclared], or a same-spelled script parameter
+      the counter shadows) observes the counter: [Int] iff the FROM
+      and BY operands both carry [Int] (evaluated in the ENCLOSING
+      scope — FROM/BY run before the binding, exactly like the
+      counter's [W_copy2] write).
+    - [ScopeMatch (b, proof)]: an [EVALUATE MATCHING] arm bind of
+      spelling [b] installs NO override — the arm body binds the
+      exact spelling ([transform_evaluate_matching]'s
+      [build_arm_body] TLet's [b]). A bare read of the exact
+      spelling that otherwise resolves to a plain value binding
+      observes the bind: [proof] (the PIC-directed conversion the
+      lowering performs at the bind — [Some p] iff it unwraps by
+      PIC, mirrored from [unwrap_for_bind]; [None] for a raw
+      unconverted Data bind, which proves nothing).
 
-(** Drop the innermost entry for [key] (FROM/BY evaluate before the
-    binding, so a self-reference sees the enclosing scope — and the
-    recursion terminates, the scope strictly shrinking). *)
-let lane37_scope_pop key scope =
-  let rec go = function
-    | [] -> []
-    | (k, _) :: rest when String.equal k key -> rest
-    | entry :: rest -> entry :: go rest
-  in
-  go scope
+    A read resolving to anything else (a qualified binding, an alias
+    extraction, a LINKAGE field, a fault) never observes a binder.
+    The innermost entry binding the produced variable wins — exactly
+    the CPS shadowing. Entries compare structurally; two textually
+    identical binders in nested scopes carry identical proofs. *)
+type lane37_scope_entry =
+  | ScopeSearch of string
+  | ScopeMap of string * string
+  | ScopeCounter of
+      string * Cabol_common.Ast.operand * Cabol_common.Ast.operand
+  | ScopeMatch of
+      string * [ `Int | `Bytes | `Bool | `List ] option
 
-(** The proofs the operand [op] carries under the current
-    fixpoint state [proofs_of] (storage key to proven proofs) and
-    binder [scope]: literals and proven builtins directly;
-    scope-bound names from their scope proofs (never the WS
-    homonym — the binding shadows it); other WS scalar reads from
-    their storage's current proofs; everything else (LINKAGE and
-    DATA leaves, table elements, unproven FUNCTION results,
-    undeclared names) proves nothing. This is the ONE provenance
-    function for the fixpoint ([W_copy] checks); the final answer
-    ([operand_runtime_kind]) resolves through the lowering's own
-    locals instead. *)
-let rec lane37_operand_proofs proofs_of ctx scope op =
+(** Binder entries, innermost first. *)
+type lane37_scope = lane37_scope_entry list
+
+(** True iff [entry] binds the variable [v] through an
+    identity-override read (SEARCH index, MAP key/value, MATCHING
+    bind spelling — counters install no override). Exact spelling:
+    the lowering's assoc is case-sensitive. *)
+let lane37_entry_binds_override entry v =
+  match entry with
+  | ScopeSearch w -> String.equal w v
+  | ScopeMap (k, vv) -> String.equal k v || String.equal vv v
+  | ScopeCounter _ -> false
+  | ScopeMatch (b, _) -> String.equal b v
+
+(** The innermost entry binding the override variable [v], or [None]
+    (a lowering-installed local the walk does not model — loop
+    accumulator, linkage cache — which proves nothing). *)
+let lane37_innermost_owner scope v =
+  List.find_opt (fun e -> lane37_entry_binds_override e v) scope
+
+(** The innermost counter/MATCHING entry binding the plain-produced
+    variable [t] (exact spelling — the lowering TLet's the exact
+    spelling), or [None]. SEARCH/MAP entries bind override
+    variables, never plain-produced ones. *)
+let lane37_innermost_plain scope t =
+  List.find_opt
+    (function
+      | ScopeCounter (v, _, _) when String.equal v t -> true
+      | ScopeMatch (b, _) when String.equal b t -> true
+      | _ -> false)
+    scope
+
+(** The identity overrides the scope's binders install in the
+    lowering, innermost first (SEARCH/MAP only — counters and
+    MATCHING binds install none). *)
+let lane37_scope_overrides scope =
+  List.concat_map
+    (function
+      | ScopeSearch v -> [ (v, v) ]
+      | ScopeMap (k, vv) -> [ (k, k); (vv, vv) ]
+      | ScopeCounter _ | ScopeMatch _ -> [])
+    scope
+
+(** The bound variable names of [entry] (exact spellings). *)
+let lane37_entry_bound_names entry =
+  match entry with
+  | ScopeSearch v -> [ v ]
+  | ScopeMap (k, vv) -> [ k; vv ]
+  | ScopeCounter (v, _, _) -> [ v ]
+  | ScopeMatch (b, _) -> [ b ]
+
+(** True iff the binder entry [entry] proves reads under [scope]:
+    [entry] encloses the read, and no write in the program targets
+    [entry]'s bound variable. Writes are flow-insensitive (every
+    paragraph is walked, so every store is live): a write spelled
+    exactly like the bound variable inside the binder's region
+    changes what in-region reads observe (sibling statements write
+    the binder's own TLet; an inner loop threading the name shadows
+    it with an accumulator), while writes spelled otherwise write a
+    different binding (the WS homonym the binder shadows, never the
+    TLet). The binder's own binding writes never void it: the
+    counter's [W_copy2] and a MATCHING bind's [W_always] sit at the
+    enclosing scope, which does not contain the entry. *)
+let lane37_entry_live writes scope entry =
+  List.mem entry scope
+  && (let bound = lane37_entry_bound_names entry in
+      not
+        (List.exists
+           (fun (_, _, _, spelling) ->
+             match spelling with
+             | Some s -> List.exists (String.equal s) bound
+             | None -> false)
+           writes))
+
+(** The proofs the operand [op] carries under the current fixpoint
+    state [proofs_of] (storage key to proven proofs), the full write
+    list [writes] (for the binder-void rule), and binder [scope]:
+    literals and proven builtins directly; binder-observed reads
+    from their scope entry (never the WS homonym — the binding
+    shadows it); other WS reads from their storage's current proofs;
+    everything else (LINKAGE and DATA leaves, table elements,
+    unproven FUNCTION results, undeclared names) proves nothing.
+    This is the ONE provenance function for the fixpoint ([W_copy]
+    checks); the final answer ([operand_runtime_kind]) resolves
+    through the lowering's own locals instead. *)
+let rec lane37_operand_proofs proofs_of writes ctx scope op =
   match op with
   | OpInteger _ -> [ `Int ]
   | OpLiteral _ -> [ `Bytes ]
@@ -3843,36 +3953,67 @@ let rec lane37_operand_proofs proofs_of ctx scope op =
   | OpFunctionCall (fname, _) ->
       if lane37_bool_function fname then [ `Bool ] else []
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      let field_name =
-        match op with
-        | OpIdentifier id -> Some id
-        | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
-            Some field
-        | _ -> None
+      let ctx' =
+        {
+          ctx with
+          local_overrides =
+            lane37_scope_overrides scope @ ctx.local_overrides;
+        }
       in
-      match
-        Option.bind field_name (fun name ->
-            List.assoc_opt (String.uppercase_ascii name) scope)
-      with
-      | Some (ScopeStatic ps) -> ps
-      | Some (ScopeCounter (a, b)) ->
-          let scope' =
-            match field_name with
-            | None -> scope
-            | Some name ->
-                lane37_scope_pop (String.uppercase_ascii name) scope
-          in
-          let pa = lane37_operand_proofs proofs_of ctx scope' a in
-          let pb = lane37_operand_proofs proofs_of ctx scope' b in
-          if List.mem `Int pa && List.mem `Int pb then [ `Int ] else []
-      | None -> (
-          match lane37_storage_key_of_operand ctx op with
-          | None -> []
-          | Some key -> (
-              match List.assoc_opt key proofs_of with
+      match resolve_ws_operand ctx' op with
+      | WsLocal v -> (
+          match lane37_innermost_owner scope v with
+          | Some (ScopeSearch _ as e)
+            when lane37_entry_live writes scope e ->
+              [ `Int ]
+          | Some (ScopeMatch (_, Some p) as e)
+            when lane37_entry_live writes scope e ->
+              [ p ]
+          | _ -> [])
+      | rd -> (
+          match lane37_plain_binder proofs_of writes ctx scope rd op with
+          | Some ps -> ps
+          | None -> (
+              match lane37_storage_key_of_operand ctx op with
               | None -> []
-              | Some proofs -> proofs)))
+              | Some key -> (
+                  match List.assoc_opt key proofs_of with
+                  | None -> []
+                  | Some proofs -> proofs))))
   | OpArrayAccess _ | OpQualifiedArray _ -> []
+
+(** The binder a non-override read observes: a counter or MATCHING
+    entry whose exact spelling the lowering's produced variable
+    carries. [WsBare]/[WsUndeclared] reads produce the read spelling
+    itself ([lookup_var] is the identity); a same-spelled script
+    parameter is shadowed by the binder's TLet. Anything else (a
+    qualified binding, an alias extraction, a LINKAGE field, a fault)
+    never observes a binder. *)
+and lane37_plain_binder proofs_of writes ctx scope rd op =
+  let produced =
+    match (rd, op) with
+    | ( (WsBare _ | WsUndeclared),
+        ( OpIdentifier id
+        | OpQualified (id, _)
+        | OpQualifiedMulti (id, _) ) ) ->
+        Some id
+    | WsScriptParam name, _ -> Some name
+    | _ -> None
+  in
+  match produced with
+  | None -> None
+  | Some t -> (
+      match lane37_innermost_plain scope t with
+      | Some (ScopeCounter (_, a, b) as e)
+        when lane37_entry_live writes scope e ->
+          let scope' = List.filter (fun x -> x <> e) scope in
+          let pa = lane37_operand_proofs proofs_of writes ctx scope' a in
+          let pb = lane37_operand_proofs proofs_of writes ctx scope' b in
+          Some (if List.mem `Int pa && List.mem `Int pb then [ `Int ] else [])
+      | Some (ScopeMatch (_, proof) as e)
+        when lane37_entry_live writes scope e -> (
+          match proof with Some p -> Some [ p ] | None -> Some [])
+      | _ -> None)
 
 (** A write to a storage, in fixpoint terms: [W_copy] is proven
     for a proof iff the operand carries it ([MOVE]/bare-[COMPUTE]/
@@ -3886,7 +4027,7 @@ let rec lane37_operand_proofs proofs_of ctx scope op =
 type lane37_write =
   | W_copy of Cabol_common.Ast.operand
   | W_copy2 of Cabol_common.Ast.operand * Cabol_common.Ast.operand
-  | W_always of [ `Int | `Bytes | `Bool ]
+  | W_always of [ `Int | `Bytes | `Bool | `List ]
   | W_never
 
 (** Elementary leaf names of a WS or LINKAGE record, for MOVE
@@ -3958,16 +4099,23 @@ let lane37_88_parent ctx cn_name =
   scan ctx.working_storage_entries
 
 (** The proof an [EVALUATE MATCHING] arm bind of [name] stores:
-    the PIC-directed unwrap of the bind's own WS-first
-    declaration (integer for numeric PIC, bytes for alphanumeric),
-    or [None] when the bind proves nothing recordable. *)
+    the PIC-directed conversion the lowering performs at the bind —
+    an exact mirror of [transform_evaluate_matching]'s
+    [unwrap_for_bind] (same order, same case rules): a MAP-OF (or
+    otherwise map-declared) name binds raw Data; otherwise the
+    WS-first declaration's own picture decides — alphanumeric
+    (uppercase X/A) unwraps to bytes ([PUnBData]), a picture
+    containing '9' (including S9) to integer ([PUnIData]); PIC-less
+    and undeclared names bind raw Data — or [None] when the bind
+    proves nothing recordable. *)
 let lane37_match_bind_proof ctx name =
-  match find_data_desc ctx name with
-  | None -> None
-  | Some d -> (
-      match d.picture with
-      | Some pic when cbl76_numeric_pic pic -> Some `Int
-      | Some pic when lane37_pic_is_alpha pic -> Some `Bytes
+  match List.assoc_opt name ctx.map_fields with
+  | Some _ -> None
+  | None -> (
+      match find_pic ctx name with
+      | Some pic when String.contains pic 'X' || String.contains pic 'A' ->
+          Some `Bytes
+      | Some pic when String.contains pic '9' -> Some `Int
       | _ -> None)
 
 (** Storage keys a write to the destination operand [dest]
@@ -4000,23 +4148,124 @@ let lane37_dest_keys ctx dest =
   | OpQualifiedArray _ | OpFunctionCall _ ->
       []
 
-(** [(scope, key, write)] triples from one statement: [scope] is
-    the binder scope at the write (innermost first), so a [W_copy]
-    operand naming a bound identifier resolves through the binding
-    (never the WS homonym it shadows) when the fixpoint checks it.
-    Nested statement lists recurse; conditions hold no stores and
-    are not walked. Writes to a shadowed name still mark the
-    same-named storage: over-marking, hence proof-dropping, hence
-    safe (a spurious write can only remove proofs, never add
-    one). *)
+(** Whether [transform_search_unrolled] unrolls any position for
+    [table_name]: the zero/nonzero mirror of [find_occurs_count]
+    (only zero/nonzero matters here — every unrolled position
+    binds a [VInt] literal). With no positions the WHEN bodies are
+    structurally absent from the term (only the not-found branch
+    remains), so the walk skips them. *)
+let lane37_search_has_positions ctx table_name =
+  let same n =
+    String.uppercase_ascii n = String.uppercase_ascii table_name
+  in
+  let rec scan entries =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription d when same d.name -> (
+            match d.occurs with
+            | Some (n, _) -> Some n
+            | None -> Some 0)
+        | DataDescription d -> scan d.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  match scan ctx.working_storage_entries with
+  | Some n when n > 0 -> true
+  | _ -> (
+      match
+        List.find_map
+          (fun (_, _, entries) -> scan entries)
+          ctx.linkage_records
+      with
+      | Some n -> n > 0
+      | None -> false)
+
+(** True iff AT-END reads spelling the SEARCH index [v] observe an
+    integer when no position unrolls: the not-found branch sits
+    outside the position TLet's, so it observes the WS homonym's
+    initial binding — the TLet [build_var_init_list] binds under the
+    exact spelling [v] (last pre-order hit shadows). That binding is
+    an integer exactly for a scalar description binding one
+    ([ws_desc_binds_integer]'s exact mirror of [scalar_default]);
+    with positions the branch observes the last [VInt] (always an
+    integer), and without a same-spelled description the read is a
+    free variable (claim nothing). *)
+let lane37_search_homonym_int ctx v =
+  let rec scan entries best =
+    List.fold_left
+      (fun best entry ->
+        match entry.node with
+        | DataDescription d ->
+            let best =
+              if String.equal d.name v then Some d else best
+            in
+            scan d.subordinates best
+        | ConditionName _ -> best)
+      best entries
+  in
+  match scan ctx.working_storage_entries None with
+  | None -> false
+  | Some d ->
+      d.occurs = None && (not d.occurs_dynamic)
+      && ws_desc_binds_integer d
+
+(** The binder scope for a SEARCH body: the index entry observes
+    the exact spelling [v] in WHEN bodies (position [VInt] TLet's)
+    and, when the not-found branch binds it, in AT END; with no
+    positions the WHEN bodies are absent from the term and walked
+    not at all. *)
+let lane37_search_scopes ctx scope table_name varying =
+  let entry_opt =
+    match varying with
+    | None -> Some (ScopeSearch (table_name ^ "_IDX"))
+    | Some v -> Some (ScopeSearch v)
+  in
+  let positions = lane37_search_has_positions ctx table_name in
+  let when_scope =
+    match entry_opt with
+    | Some e when positions -> e :: scope
+    | _ -> scope
+  in
+  let at_end_scope =
+    match entry_opt with
+    | Some (ScopeSearch v as e)
+      when positions || lane37_search_homonym_int ctx v ->
+        e :: scope
+    | _ -> scope
+  in
+  (when_scope, at_end_scope, positions)
+
+(** The exact destination spelling a write targets ([Some] for
+    identifier-like destinations, [None] for element, function and
+    literal destinations, which never name a binder variable). A
+    write spelled exactly like a binder observes the binder's own
+    binding in the lowering (the case-sensitive override assoc),
+    voiding that binder's scope proofs; any other spelling writes a
+    different binding. *)
+let lane37_dest_spelling = function
+  | OpIdentifier id -> Some id
+  | OpQualified (field, _) | OpQualifiedMulti (field, _) -> Some field
+  | _ -> None
+
+(** [(scope, key, write, spelling)] quadruples from one statement:
+    [scope] is the binder scope at the write (innermost first), so
+    a [W_copy] operand naming a bound identifier resolves through
+    the binding (never the WS homonym it shadows) when the fixpoint
+    checks it; [spelling] is the write's exact destination spelling
+    (for the binder-void rule). Nested statement lists recurse;
+    conditions hold no stores and are not walked. Writes to a
+    shadowed name still mark the same-named storage: over-marking,
+    hence proof-dropping, hence safe (a spurious write can only
+    remove proofs, never add one). *)
 let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
-  let at_keys keys write = List.map (fun k -> (k, write)) keys in
-  let at_here keys write =
-    List.map (fun (k, w) -> (scope, k, w)) (at_keys keys write)
+  let at_here keys write spelling =
+    List.map (fun k -> (scope, k, write, spelling)) keys
   in
   match st.node with
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
       at_here (lane37_dest_keys ctx dest) (W_copy src.node)
+        (lane37_dest_spelling dest)
   | MoveCorresponding (src_rec, dst_rec, _) ->
       (* Mirror the lowering's per-leaf moves exactly (see
          [Transform.transform_move_corresponding]): the source leaf
@@ -4035,11 +4284,13 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
               at_here
                 (lane37_dest_keys ctx (OpQualified (dname, dst_rec)))
                 (W_copy (OpQualified (sname, src_rec)))
+                (Some dname)
           | None -> [])
         dst_leaves
   | AddStmt { dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
       at_here (lane37_dest_keys ctx dest) (W_always `Int)
+        (lane37_dest_spelling dest)
       @ lane37_writes_of_opt_list ctx scope on_size_error
       @ lane37_writes_of_opt_list ctx scope not_on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
@@ -4050,16 +4301,17 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
         | AELengthOf _ -> W_always `Int
       in
       List.concat_map
-        (fun id -> at_here (lane37_write_keys ctx id) write)
+        (fun id -> at_here (lane37_write_keys ctx id) write (Some id))
         (dest :: extra_dests)
       @ lane37_writes_of_opt_list ctx scope on_size_error
       @ lane37_writes_of_opt_list ctx scope not_on_size_error
   | SetStmt (SetIndex (id, value)) ->
-      at_here (lane37_write_keys ctx id) (W_copy value)
+      at_here (lane37_write_keys ctx id) (W_copy value) (Some id)
   | SetStmt (SetCondition (cn_name, _)) -> (
       (* The parent flag takes the 88's VALUE: proven [Int] iff it
          parses as an integer, [Bytes] otherwise (CBL-76 keeps
-         numeric parents numeric). *)
+         numeric parents numeric). The write targets the parent
+         flag's own binding, so it voids a same-spelled binder. *)
       match lane37_88_parent ctx cn_name with
       | None -> []
       | Some parent -> (
@@ -4080,66 +4332,75 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
                 | None -> `Bytes
               in
               at_here [ lane37_key_of_desc ctx None parent ]
-                (W_always proof)))
+                (W_always proof)
+                (Some parent.name)))
   | StringStmt s ->
       at_here (lane37_write_keys ctx s.target) (W_always `Bytes)
+        (Some s.target)
       @ (match s.string_pointer with
         | None -> []
-        | Some p -> at_here (lane37_write_keys ctx p) (W_always `Int))
+        | Some p ->
+            at_here (lane37_write_keys ctx p) (W_always `Int) (Some p))
   | UnstringStmt u ->
       List.concat_map
-        (fun t -> at_here (lane37_write_keys ctx t) W_never)
+        (fun t -> at_here (lane37_write_keys ctx t) W_never (Some t))
         u.targets
       @ (match u.unstring_pointer with
         | None -> []
-        | Some p -> at_here (lane37_write_keys ctx p) (W_always `Int))
+        | Some p ->
+            at_here (lane37_write_keys ctx p) (W_always `Int) (Some p))
       @ (match u.tallying with
         | None -> []
-        | Some t -> at_here (lane37_write_keys ctx t) (W_always `Int))
-  | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
+        | Some t ->
+            at_here (lane37_write_keys ctx t) (W_always `Int) (Some t))
+  | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses; _ }) ->
       (* The SEARCH index is bound to a literal integer at each
-         unrolled position ([transform_search_unrolled] ([TLet]
-         with [VInt])), so it proves [Int] exactly like a VARYING
-         counter — shadowing any WS homonym there. (MAP key/value
-         binders, which hold raw Data, stay [ScopeStatic []].) *)
-      let scope' =
-        match varying with
-        | None -> scope
-        | Some v ->
-            (String.uppercase_ascii v, ScopeStatic [ `Int ]) :: scope
+         unrolled position ([transform_search_unrolled] installs the
+         identity override [(index_var, index_var)] and TLet's
+         [VInt] literals). WHEN bodies observe the index through
+         the exact-spelled override; AT END observes the not-found
+         branch's own binding (the last [VInt] with positions, the
+         WS homonym's initial binding without). *)
+      let when_scope, at_end_scope, positions =
+        lane37_search_scopes ctx scope table_name varying
       in
-      lane37_writes_of_stmts ctx scope' at_end
-      @ List.concat_map
-          (fun (_, body) -> lane37_writes_of_stmts ctx scope' body)
-          when_clauses
-  | SearchStmt (SearchAll { at_end; when_clause = (_, body); _ }) ->
-      lane37_writes_of_stmts ctx scope at_end
-      @ lane37_writes_of_stmts ctx scope body
+      lane37_writes_of_stmts ctx at_end_scope at_end
+      @ (if positions then
+           List.concat_map
+             (fun (_, body) -> lane37_writes_of_stmts ctx when_scope body)
+             when_clauses
+         else [])
+  | SearchStmt
+      (SearchAll { table_name; at_end; when_clause = (_, body); _ }) ->
+      let when_scope, at_end_scope, positions =
+        lane37_search_scopes ctx scope table_name None
+      in
+      lane37_writes_of_stmts ctx at_end_scope at_end
+      @ (if positions then lane37_writes_of_stmts ctx when_scope body
+         else [])
   | CallStmt c -> (
       match c.returning with
-      | Some r -> at_here (lane37_write_keys ctx r) W_never
+      | Some r -> at_here (lane37_write_keys ctx r) W_never (Some r)
       | None -> [])
   | PerformStmt (PerformVarying { varying; from; by; body; _ }) ->
       (* The counter write stays at the homonym's keys (the
-         top-level read after the loop needs it); reads through the
-         counter inside the body resolve through the scope entry
+         top-level read after the loop needs it); reads of the exact
+         spelling inside the body resolve through the scope entry
          (FROM/BY run before the binding), never the homonym. *)
       at_here (lane37_write_keys ctx varying)
         (W_copy2 (from.node, by.node))
+        (Some varying)
       @ lane37_writes_of_stmts ctx
-          ((String.uppercase_ascii varying,
-            ScopeCounter (from.node, by.node))
-          :: scope)
+          (ScopeCounter (varying, from.node, by.node) :: scope)
           body
   | PerformStmt (PerformUntil { body; _ }) ->
       lane37_writes_of_stmts ctx scope body
   | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
-      (* MAP key/value bind raw Data (decision-1 Unknown),
-         shadowing any WS homonym in the body. *)
+      (* MAP key/value install identity overrides holding raw Data
+         (decision-1 Unknown), shadowing any WS homonym in the body
+         at the exact spelling. *)
       lane37_writes_of_stmts ctx
-        ((String.uppercase_ascii key_var, ScopeStatic [])
-        :: (String.uppercase_ascii value_var, ScopeStatic [])
-        :: scope)
+        (ScopeMap (key_var, value_var) :: scope)
         body
   | PerformStmt (PerformParagraph _ | PerformThru _) -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
@@ -4164,21 +4425,35 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
                   match find_data_desc ctx bind with
                   | None -> []
                   | Some _ ->
-                      at_here (lane37_write_keys ctx bind) W_never)
+                      at_here (lane37_write_keys ctx bind) W_never None)
               | Some proof ->
                   at_here (lane37_write_keys ctx bind)
-                    (W_always proof))
+                    (W_always proof) None)
             arm.arm_binds
-          @ lane37_writes_of_stmts ctx scope arm.arm_stmts)
+          @ lane37_writes_of_stmts ctx
+              (List.fold_left
+                 (fun sc b ->
+                   if String.equal b "_" then sc
+                   else
+                     ScopeMatch
+                       ( b,
+                         (lane37_match_bind_proof ctx b
+                           : [ `Int | `Bytes | `Bool ] option
+                           :> [ `Int | `Bytes | `Bool | `List ] option)
+                       )
+                     :: sc)
+                 scope arm.arm_binds)
+              arm.arm_stmts)
         arms
       @ (match when_other with
         | Some bodies -> lane37_writes_of_stmts ctx scope bodies
         | None -> [])
   | InspectStmt { target; tallying; _ } ->
-      at_here (lane37_write_keys ctx target) W_never
+      at_here (lane37_write_keys ctx target) W_never (Some target)
       @ at_here (lane37_write_keys ctx tallying) (W_always `Int)
+          (Some tallying)
   | InspectReplacingStmt { target; _ } ->
-      at_here (lane37_write_keys ctx target) W_never
+      at_here (lane37_write_keys ctx target) W_never (Some target)
   | ValidateStmt _ | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
   | GobackStmt _ | AcceptStmt | DisplayStmt _ | ExitCircuitStmt
   | ExitPerformStmt | ContinueStmt ->
@@ -4340,20 +4615,41 @@ let lane37_linkage_int_width ctx name =
           | _ -> None)
       | _ -> None)
 
-(** True iff [d] is an unsubscripted table (or list-valued
-    OCCURS-DYNAMIC binding): its term is a UPLC list, never an
-    integer or bytestring. *)
+(** True iff [d] is an unsubscripted table (or OCCURS-DYNAMIC
+    binding): a table-shaped declaration. The term is a UPLC list
+    only while every write to the unsubscripted name stores a list
+    (the [List] write rule below); a scalar write (or a scalar
+    initial binding) makes it [Unknown]. *)
 let lane37_is_table_desc (d : data_description) =
   d.occurs <> None || d.occurs_dynamic
+
+(** True iff [d] is a list-initial table: the lowering's initial
+    binding is a UPLC list. Mirrors [default_value_of_desc]: an
+    [OCCURS n] with [n > 0] binds [build_data_list_init]; anything
+    else (including [OCCURS 0] and OCCURS-DYNAMIC) binds the scalar
+    default. *)
+let lane37_list_candidate (d : data_description) =
+  match d.occurs with
+  | Some (n, _) when n > 0 -> true
+  | _ -> false
 
 (** The kind answer for a WS scalar description [d] whose
     immediate parent record is [record] ([None] scans by identity):
     the storage's fixpoint proofs, gated by the declaration's own
     picture (the PIC 9/S9 gate for [Int]; alphanumeric-or-absent
     for [Bytes]). [Bool] needs no gate (no WS storage ever proves
-    it). *)
+    it). A table answers [List] only while its storage keeps the
+    [List] proof — any scalar write to the unsubscripted name (or a
+    scalar initial binding) drops it to [Unknown]; element writes
+    never touch the unsubscripted storage. *)
 let lane37_kind_of_ws_desc ctx record_opt (d : data_description) =
-  if lane37_is_table_desc d then `List
+  if lane37_is_table_desc d then
+    match
+      lane37_proofs_of ctx.lane37_kinds
+        (lane37_key_of_desc ctx record_opt d)
+    with
+    | Some proofs when List.mem `List proofs -> `List
+    | _ -> `Unknown
   else
     match
       lane37_proofs_of ctx.lane37_kinds
@@ -4389,23 +4685,23 @@ let lane37_fixpoint ctx stored_kinds writes =
   let check_key proofs_of (key, proofs) =
     let relevant =
       List.filter_map
-        (fun (scope, k, w) ->
+        (fun (scope, k, w, _) ->
           if String.equal k key then Some (scope, w) else None)
         writes
     in
     List.filter
-      (fun (p : [ `Int | `Bytes | `Bool ]) ->
+      (fun (p : [ `Int | `Bytes | `Bool | `List ]) ->
         List.for_all
           (fun (scope, w) ->
             match w with
             | W_copy op ->
                 List.mem p
-                  (lane37_operand_proofs proofs_of ctx scope op)
+                  (lane37_operand_proofs proofs_of writes ctx scope op)
             | W_copy2 (a, b) ->
                 List.mem p
-                  (lane37_operand_proofs proofs_of ctx scope a)
+                  (lane37_operand_proofs proofs_of writes ctx scope a)
                 && List.mem p
-                     (lane37_operand_proofs proofs_of ctx scope b)
+                     (lane37_operand_proofs proofs_of writes ctx scope b)
             | W_always q -> p = q
             | W_never -> false)
           relevant)
@@ -4461,26 +4757,38 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
         (* Group descs bind no scalar storage (their subordinates do,
            under the same key), so only scalar descs constrain the
            candidacy — a group REDEFINES alias over an integer base
-           must not veto the windows' proofs. *)
+           must not veto the windows' proofs. A key with no scalar
+           desc at all (a group-table key) can still prove [List]. *)
         let scalar_ds =
           List.filter
             (fun (d : data_description) -> not (has_data_children d))
             ds
         in
         match scalar_ds with
-        | [] -> None
+        | [] ->
+            let list_ok = List.for_all lane37_list_candidate ds in
+            if list_ok then Some (key, [ `List ]) else None
         | _ ->
             let int_ok = List.for_all lane37_int_candidate scalar_ds in
             let bytes_ok =
               List.for_all lane37_bytes_candidate scalar_ds
             in
-            (match (int_ok, bytes_ok) with
-            | false, false -> None
+            (* The List write rule: a table storage starts proven
+               [List] only when EVERY description sharing the key is
+               a list-initial table; any scalar write to the
+               unsubscripted name (a [W_copy] of a non-list, a
+               [W_always] of a scalar, a [W_never], or a MATCHING
+               bind of the table name) drops it in the fixpoint, as
+               does any non-table description sharing the key. *)
+            let list_ok = List.for_all lane37_list_candidate ds in
+            (match (int_ok, bytes_ok, list_ok) with
+            | false, false, false -> None
             | _ ->
                 Some
                   (key,
                    (if int_ok then [ `Int ] else [])
-                   @ (if bytes_ok then [ `Bytes ] else []))))
+                   @ (if bytes_ok then [ `Bytes ] else [])
+                   @ (if list_ok then [ `List ] else []))))
       by_key
   in
   lane37_fixpoint ctx kinds writes
@@ -4492,37 +4800,263 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
     write-path fixpoint ([collect_lane37_storage_kinds], keyed by
     storage).
 
-    Contract — what each answer guarantees about the operand's
-    COMPILED term, evaluated without any use-site unwrap:
-    - [`Int]: the term is a UPLC Integer on every reaching path:
-      an integer literal, or a scalar WS storage whose every
-      declaration is PIC 9/S9-shaped with an integer initial
-      binding and whose every procedure write stores a proven
-      integer, or a LINKAGE PIC 9/S9 scalar leaf (read-only
-      datum, PIC-directed like the arithmetic lowerings).
-    - [`Bytes]: the term is a UPLC ByteString on every reaching
-      path: an alphanumeric literal, or a scalar WS storage with
-      an alphanumeric-or-absent picture, bytes initial binding
-      and all-bytes writes, or a LINKAGE PIC X scalar leaf.
-    - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal or
-      an allow-listed Bool builtin ([lane37_bool_function]).
-    - [`List]: the term is a UPLC list: an unsubscripted OCCURS
-      table (or OCCURS DYNAMIC) binding.
-    - [`Unknown]: anything else — write-unproven storages (either
-      representation may arrive), tables with OCCURS elements
-      (Plutus Data until the use site unwraps), LINKAGE items
-      without a proven PIC rule, SCRIPT-PARAMETERS/USAGE-DATA
-      reads (Data), unproven FUNCTION results, iteration binders,
-      undeclared names, and refusal shapes.
+    The answer contract is the TYPED USE-SITE KIND below.
     Target-independent (a representation truth, not a refusal);
-    callers keep their own target gating. *)
+    callers keep their own target gating.
+
+    Contract — the TYPED USE-SITE KIND (round 8, controller
+    decision 2): what each answer guarantees about the value that
+    TYPED use sites receive after the lowering's own read
+    conversion. Typed use sites are: comparison and arithmetic
+    operands (unwrapped by PIC), STRING/UNSTRING operands and
+    delimiters, LENGTH OF operands, FUNCTION arguments prepared by
+    PIC, and MOVE destinations into typed WS items. In detail:
+    - [`Int]: typed use sites receive a UPLC Integer: an integer
+      literal; a scalar WS storage whose every declaration is
+      PIC 9/S9-shaped with an integer initial binding and whose
+      every procedure write stores a proven integer; a
+      PIC-converted binder (SEARCH index, integer PERFORM VARYING
+      counter, integer EVALUATE MATCHING bind); or a LINKAGE
+      PIC 9/S9 scalar leaf (a read-only datum the typed lowerings
+      unwrap by PIC).
+    - [`Bytes]: typed use sites receive a UPLC ByteString: an
+      alphanumeric literal, a scalar WS storage with an
+      alphanumeric-or-absent picture, bytes initial binding and
+      all-bytes writes, a PIC-converted alphanumeric MATCHING
+      bind, or a LINKAGE PIC X scalar leaf.
+    - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal or an
+      allow-listed Bool builtin ([lane37_bool_function]).
+    - [`List]: typed list uses receive a UPLC list: an
+      unsubscripted OCCURS table whose every write to the
+      unsubscripted name stores a proven list.
+    - [`Unknown]: no guarantee — write-unproven storages, table
+      elements (Plutus Data until the use site unwraps), LINKAGE
+      items without a proven PIC rule, SCRIPT-PARAMETERS/USAGE-DATA
+      reads (Data), unproven FUNCTION results, raw (unconverted)
+      binders, undeclared names, and refusal shapes.
+
+    WS bindings hold native values, so a WS answer also describes
+    raw reads ([GOBACK RETURNING] and any other raw position
+    observes the same kind). LINKAGE leaves and PIC-converted
+    MATCHING binds read as Plutus Data: a datum violating the
+    declared PIC fails at the conversion at run time, at base as at
+    HEAD. Raw positions of such bindings ([GOBACK RETURNING],
+    Data-typed slots, CALL Data arguments) are OUTSIDE the
+    guarantee — they observe Data. *)
+
+(** Lane 37 round 8 (controller decision 2a): private debug hook
+    observing the classifier in the real compile. When
+    [CABOL_DEBUG_OPERAND_KIND] holds a comma-separated list of
+    operand spellings, each [operand_runtime_kind] call whose
+    operand matches a listed spelling (case-insensitive) prints
+    "<operand spelling>: <kind>" to stderr — resolved in the real
+    lowering context, after the pre-pass. No effect on output when
+    unset (stderr only, never the compiled term).
+
+    Split a hook name list on top-level commas: commas inside
+    parentheses or double-quoted strings do not separate, so an
+    operand spelling such as [FUNCTION F("A", "A")] names a single
+    operand. *)
+let lane37_split_hook_names s =
+  let parts = ref [] in
+  let buf = Buffer.create 16 in
+  let depth = ref 0 in
+  let in_str = ref false in
+  String.iter
+    (fun c ->
+      if !in_str then (
+        Buffer.add_char buf c;
+        if c = '"' then in_str := false)
+      else if c = '"' then (
+        in_str := true;
+        Buffer.add_char buf c)
+      else if c = '(' then (
+        incr depth;
+        Buffer.add_char buf c)
+      else if c = ')' then (
+        decr depth;
+        Buffer.add_char buf c)
+      else if c = ',' && !depth = 0 then (
+        parts := Buffer.contents buf :: !parts;
+        Buffer.clear buf)
+      else Buffer.add_char buf c)
+    s;
+  List.rev (Buffer.contents buf :: !parts)
+
+let lane37_debug_names : string list option Lazy.t =
+  lazy
+    (match Sys.getenv_opt "CABOL_DEBUG_OPERAND_KIND" with
+    | None -> None
+    | Some s ->
+        let names =
+          List.filter_map
+            (fun piece ->
+              let t = String.trim piece in
+              if t = "" then None else Some t)
+            (lane37_split_hook_names s)
+        in
+        if names = [] then None else Some names)
+
+let lane37_debug_print display kind =
+  Printf.eprintf "%s: %s\n%!" display
+    (match kind with
+    | `Int -> "Int"
+    | `Bytes -> "Bytes"
+    | `Bool -> "Bool"
+    | `List -> "List"
+    | `Unknown -> "Unknown")
+
+let lane37_debug_emit ?display op kind =
+  match Lazy.force lane37_debug_names with
+  | None -> ()
+  | Some names ->
+      let spelling =
+        match op with
+        | OpIdentifier id -> Some id
+        | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+            Some field
+        | _ -> None
+      in
+      (match spelling with
+      | None -> ()
+      | Some s ->
+          if List.exists (fun n -> same_ident n s) names then
+            lane37_debug_print
+              (match display with Some d -> d | None -> s)
+              kind)
+
+(** Parse a hook name back into an operand for the pre-pass
+    observation point. Supported forms (enough for the API
+    conformance operands): integer literals ([42]), text literals
+    (["A,B"]), [TRUE]/[FALSE], bare and [F OF R ...] qualified
+    reads, element reads ([N(1)]), and function calls
+    ([FUNCTION EQ-BYTESTRING("A", "A")]). Anything else becomes an
+    [OpIdentifier] of the whole name (likely [Unknown]). *)
+let lane37_debug_operand_of_name name =
+  let name = String.trim name in
+  let n = String.length name in
+  let unquote s =
+    let m = String.length s in
+    if m >= 2 && s.[0] = '"' && s.[m - 1] = '"' then
+      Some (String.sub s 1 (m - 2))
+    else None
+  in
+  let split_top_commas s =
+    let parts = ref [] in
+    let buf = Buffer.create 16 in
+    let depth = ref 0 in
+    let in_str = ref false in
+    String.iter
+      (fun c ->
+        if !in_str then (
+          Buffer.add_char buf c;
+          if c = '"' then in_str := false)
+        else if c = '"' then (
+          in_str := true;
+          Buffer.add_char buf c)
+        else if c = '(' then (
+          incr depth;
+          Buffer.add_char buf c)
+        else if c = ')' then (
+          decr depth;
+          Buffer.add_char buf c)
+        else if c = ',' && !depth = 0 then (
+          parts := Buffer.contents buf :: !parts;
+          Buffer.clear buf)
+        else Buffer.add_char buf c)
+      s;
+    List.rev (Buffer.contents buf :: !parts)
+  in
+  let rec parse_atom s =
+    let s = String.trim s in
+    match int_of_string_opt s with
+    | Some i -> Cabol_common.Ast.OpInteger i
+    | None -> (
+        match unquote s with
+        | Some lit -> Cabol_common.Ast.OpLiteral lit
+        | None -> (
+            match String.uppercase_ascii s with
+            | "TRUE" -> Cabol_common.Ast.OpBool true
+            | "FALSE" -> Cabol_common.Ast.OpBool false
+            | _ ->
+                let m = String.length s in
+                if
+                  m > 2 && s.[m - 1] = ')'
+                  && String.contains s '('
+                then
+                  let open_paren = String.index s '(' in
+                  let head =
+                    String.trim (String.sub s 0 open_paren)
+                  in
+                  let inner =
+                    String.sub s (open_paren + 1) (m - open_paren - 2)
+                  in
+                  let args =
+                    List.map parse_atom (split_top_commas inner)
+                  in
+                  if
+                    String.length head >= 8
+                    && String.uppercase_ascii
+                         (String.sub head 0 8)
+                       = "FUNCTION"
+                  then
+                    let fname =
+                      String.trim
+                        (String.sub head 8 (String.length head - 8))
+                    in
+                    Cabol_common.Ast.OpFunctionCall (fname, args)
+                  else
+                    let idx_args =
+                      List.map
+                        (function
+                          | Cabol_common.Ast.OpInteger i ->
+                              Cabol_common.Ast.OpInteger i
+                          | _ -> Cabol_common.Ast.OpInteger 1)
+                        args
+                    in
+                    Cabol_common.Ast.OpArrayAccess (head, idx_args)
+                else Cabol_common.Ast.OpIdentifier s))
+  in
+  (* Qualification splits on top-level " OF " (string literals
+     cannot appear in qualifiers, so no quote tracking needed). *)
+  let split_of s =
+    let m = String.length s in
+    let rec go i =
+      if i + 3 < m && String.sub s i 4 = " OF " then
+        Some
+          ( String.trim (String.sub s 0 i),
+            String.trim (String.sub s (i + 4) (m - i - 4)) )
+      else if i < m then go (i + 1)
+      else None
+    in
+    go 0
+  in
+  let rec split_chain s =
+    match split_of s with
+    | None -> [ s ]
+    | Some (head, rest) -> head :: split_chain rest
+  in
+  (* A quoted name is a text literal, never a qualifier. *)
+  if n >= 2 && name.[0] = '"' && name.[n - 1] = '"' then
+    parse_atom name
+  else
+    match split_chain name with
+    | [] -> Cabol_common.Ast.OpIdentifier name
+    | [ single ] -> parse_atom single
+    | [ field; record ] ->
+        Cabol_common.Ast.OpQualified (field, String.trim record)
+    | field :: records ->
+        Cabol_common.Ast.OpQualifiedMulti
+          (field, List.map String.trim records)
+
 let operand_runtime_kind ctx op =
-  match op with
-  | OpInteger _ -> `Int
-  | OpLiteral _ -> `Bytes
-  | OpBool _ -> `Bool
-  | OpFunctionCall (fname, _) ->
-      if lane37_bool_function fname then `Bool else `Unknown
+  let kind =
+    match op with
+    | OpInteger _ -> `Int
+    | OpLiteral _ -> `Bytes
+    | OpBool _ -> `Bool
+    | OpFunctionCall (fname, _) ->
+        if lane37_bool_function fname then `Bool else `Unknown
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
       let rd = resolve_ws_operand_for_classify ctx op in
       match rd with
@@ -4583,6 +5117,29 @@ let operand_runtime_kind ctx op =
           lane37_linkage_kind ctx field)
       | _ -> `Unknown)
   | OpArrayAccess _ | OpQualifiedArray _ -> `Unknown
+  in
+  lane37_debug_emit op kind;
+  kind
+
+(** Lane 37 round 8 (controller decision 2a): pre-pass observation
+    point — resolve each requested name with the real pre-pass
+    context (after the fixpoint) and print. Called once per
+    compilation from [Transform.transform_program]; stderr only,
+    never the term. Identifier operands are additionally observed
+    at their real use sites by the hook in [operand_runtime_kind]
+    (those lines must agree); non-identifier operands (literals,
+    builtins, elements) never reach the classifier during lowering
+    — their branches ignore the context by construction — so the
+    pre-pass point is their only observation. *)
+let lane37_debug_emit_prepass ctx =
+  match Lazy.force lane37_debug_names with
+  | None -> ()
+  | Some names ->
+      List.iter
+        (fun name ->
+          let op = lane37_debug_operand_of_name name in
+          lane37_debug_print name (operand_runtime_kind ctx op))
+        names
 
 (** Lane 37 round 7 (controller decision 5): true iff binding the
     operand [op] as a numeric STRING source must [PUnIData]-unwrap
