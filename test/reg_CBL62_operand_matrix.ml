@@ -157,7 +157,10 @@ let require_cli () =
    Without CABOL_MATRIX_BASE a base-compare check is reported as
    SKIPPED (visible in the OUnit summary), never as a pass; every
    check of HEAD against pinned outcomes still runs. Review runs set
-   CABOL_MATRIX_BASE and execute everything. *)
+   CABOL_MATRIX_BASE and execute everything. The base is main before
+   lane 29, 02e6dc552 (it includes lane 35's O3 factor sharing). The
+   lane's original base 0a2b269ac predates lane 35 and fails the
+   default-level byte-identity checks on every multiply-bound cell. *)
 let base_skip_msg =
   "base-compare check skipped: set CABOL_MATRIX_BASE to the read-only \
    base cabol.exe to run it"
@@ -6023,7 +6026,16 @@ let test_groupmove_member_exempt _ =
 
      /private/tmp/claude-501/-Users-angerman-Projects-zw3rk-cabol/bbcabe46-94cd-43d2-81e9-ce97af61ae02/scratchpad/takeover/cost-run/baseline-r12-wt/_build/default/src/cabol.exe
 
-   (0a2b269ac, the merge-base compiler). When CABOL_MATRIX_BASE names
+   (0a2b269ac, the lane's merge-base compiler). After the merge into
+   main the base is main before lane 29, 02e6dc552:
+
+     /private/tmp/claude-501/-Users-angerman-Projects-zw3rk-cabol/bbcabe46-94cd-43d2-81e9-ce97af61ae02/scratchpad/takeover/cost-run/baseline-r13-wt/_build/default/src/cabol.exe
+
+   Lane 35 (O3 factor sharing) sits between the two. It changes
+   default-level bytes but no compile or evaluation outcome, so the
+   pins hold for both; the byte-identity checks (ibytes) pass only
+   against 02e6dc552 (3243/3243 on main 618f03406; 0a2b269ac fails
+   all 208 ibytes cells at default). When CABOL_MATRIX_BASE names
    an exe, the runner additionally cross-checks the live base against
    the pins, so stale pins fail loudly. pluc runs through direnv
    (fixed 0.2.0): eval 0 is ACCEPT, nonzero is REJECT/fault. *)

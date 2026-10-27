@@ -147,7 +147,8 @@ let require_cli () =
 (* The base compiler is review-time evidence outside the repository.
    Without CABOL_MATRIX_BASE a base-compare test is reported as SKIPPED
    (visible in the OUnit summary), never as a pass. Review runs set
-   CABOL_MATRIX_BASE and execute it. *)
+   CABOL_MATRIX_BASE and execute it. The base is main before lane 29,
+   02e6dc552; see reg_CBL62_operand_matrix.ml. *)
 let require_base () =
   match Sys.getenv_opt "CABOL_MATRIX_BASE" with
   | Some exe when exe <> "" -> exe

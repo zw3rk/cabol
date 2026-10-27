@@ -535,8 +535,8 @@
 ; src/parser/parser.mly that takes an identifier operand, crossed with
 ; every table shape; unsubscripted refuses at the slot, subscripted
 ; compiles/evaluates or holds base parity, whole positions are
-; byte-identical to base (CABOL_MATRIX_BASE, read-only base exe).
-; dune test has no base exe: the base-compare checks of this suite and
+; byte-identical to base (CABOL_MATRIX_BASE, read-only base exe built
+; from 02e6dc552, main before lane 29). dune test has no base exe: the base-compare checks of this suite and
 ; of reg_CBL62_table_field report SKIPPED; HEAD pins still run.
 (test
  (name reg_CBL62_operand_matrix)
