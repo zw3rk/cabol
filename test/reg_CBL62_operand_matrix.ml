@@ -5974,6 +5974,15 @@ type inv_cell = {
       (** Also exercise the forced-function budget
           (CABOL_DEBUG_PERFORM_CALL_BUDGET=0): positives refuse there
           too, exempt cells compile and evaluate as base. *)
+  ibytes : bool;
+      (** Exempt-only cells: the HEAD UPLC must be byte-identical to
+          the base-exe UPLC at -O1 and default (evaluation then
+          matches by construction). No UPLC exists for refusals. *)
+  ibase : bool;
+      (** Live-check the base exe against the pins. False only for
+          single-binding cells whose HEAD behavior intentionally
+          differs from base (the decided G1-G4 value); their pins are
+          HEAD behavior justified in the report. *)
 }
 
 let default_datum = "Constr 0 [Constr 0 [I 0]]"
@@ -6027,10 +6036,13 @@ let run_inv_cell c _ =
         assert_bool (label ^ " head refuses") (rc <> 0);
         assert_bool
           (label ^ " head diagnostic carries " ^ needle)
-          (str_contains out needle))
+          (str_contains out needle));
+    (rc, out)
   in
-  check_head ~tag:"o1" ~cli:cli_compile_o1 ~pin:c.ipin_o1;
-  check_head ~tag:"dflt" ~cli:cli_compile_default ~pin:c.ipin_dflt;
+  let head_o1 = check_head ~tag:"o1" ~cli:cli_compile_o1 ~pin:c.ipin_o1 in
+  let head_dflt =
+    check_head ~tag:"dflt" ~cli:cli_compile_default ~pin:c.ipin_dflt
+  in
   (match c.ihead, c.izero with
   | Ref needle, true ->
       let rc, out = cli_compile_o1_zero_budget new_exe source in
@@ -6048,9 +6060,16 @@ let run_inv_cell c _ =
         let status, _ = eval_inv out c.idatum in
         assert_equal ~msg:(label ^ " zero-budget eval") pin_e status)
   | _, false -> ());
-  (* Live base cross-check: pins never go stale silently. *)
+  (* Live base cross-check: pins never go stale silently. Exempt-only
+     cells (ibytes) additionally assert byte-identical UPLC: the
+     evaluation then matches by construction. *)
   (match Sys.getenv_opt "CABOL_MATRIX_BASE" with
-  | None -> ()
+  | None ->
+      if c.ibytes then
+        assert_failure
+          ("inv-" ^ c.iname
+         ^ ": ibytes needs CABOL_MATRIX_BASE (read-only base cabol.exe)")
+      else ()
   | Some base_exe ->
       let check_base ~tag ~cli ~pin =
         let pin_c, pin_e = pin in
@@ -6063,14 +6082,33 @@ let run_inv_cell c _ =
               cli_compile_opt_copybook base_exe ~opt source ~copy_name
                 ~copy_content
         in
-        assert_equal ~msg:(label ^ " base compiles = pin") pin_c rc;
-        if rc = 0 then (
-          let status, _ = eval_inv out c.idatum in
-          assert_equal ~msg:(label ^ " base eval = pin") pin_e status)
-        else ignore out
+        (if c.ibase then (
+           assert_equal ~msg:(label ^ " base compiles = pin") pin_c rc;
+           if rc = 0 then (
+             let status, _ = eval_inv out c.idatum in
+             assert_equal ~msg:(label ^ " base eval = pin") pin_e status)
+           else ignore out)
+        else ignore out);
+        (rc, out)
       in
-      check_base ~tag:"o1" ~cli:cli_compile_o1 ~pin:c.ipin_o1;
-      check_base ~tag:"dflt" ~cli:cli_compile_default ~pin:c.ipin_dflt)
+      let base_o1 = check_base ~tag:"o1" ~cli:cli_compile_o1 ~pin:c.ipin_o1 in
+      let base_dflt =
+        check_base ~tag:"dflt" ~cli:cli_compile_default ~pin:c.ipin_dflt
+      in
+      if c.ibytes then (
+        match c.ihead with
+        | Ref _ ->
+            assert_failure ("inv-" ^ c.iname ^ ": ibytes on a refusal cell")
+        | Par ->
+            let cmp tag (head_rc, head_uplc) (base_rc, base_uplc) =
+              if head_rc = 0 && base_rc = 0 then
+                assert_bool
+                  ("inv-" ^ c.iname ^ "-" ^ tag
+                 ^ " UPLC byte-identical to base")
+                  (head_uplc = base_uplc)
+            in
+            cmp "o1" head_o1 base_o1;
+            cmp "dflt" head_dflt base_dflt))
 
 (* Presence witness: every multiply-bound form the pre-pass counts is
    named here (WS/LINKAGE/copybook duplicates incl. table columns, 88
@@ -6101,6 +6139,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "dup-top-subordinate";
@@ -6122,6 +6162,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "dup-cols-bare";
@@ -6144,6 +6186,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "qual-table-missed";
@@ -6166,6 +6210,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "copybook-dup";
@@ -6187,6 +6233,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "cond88";
@@ -6210,6 +6258,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "pattern-elsewhere";
@@ -6237,6 +6287,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "search-elsewhere";
@@ -6262,6 +6314,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "map-elsewhere";
@@ -6292,6 +6346,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "redefines-member";
@@ -6313,6 +6369,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "loop-exempt";
@@ -6341,6 +6399,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "write-bare";
@@ -6362,6 +6422,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "move-src";
@@ -6385,6 +6447,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "linkage-dup";
@@ -6404,6 +6468,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "func-dup";
@@ -6435,6 +6501,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = true;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "string-fault";
@@ -6457,6 +6525,8 @@ let inv_cells =
       ipin_dflt = (1, -1);
       ihead = Ref "[CBL-63] STRING INTO target X";
       izero = false;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "unstring-fault";
@@ -6479,6 +6549,8 @@ let inv_cells =
       ipin_dflt = (1, -1);
       ihead = Ref "[CBL-63] UNSTRING receiver X";
       izero = false;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "qual-write-unsupported";
@@ -6504,6 +6576,8 @@ let inv_cells =
       ipin_dflt = (1, -1);
       ihead = Ref "Qualified field assignment in MOVE not yet implemented";
       izero = false;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "linkage-clash";
@@ -6524,6 +6598,8 @@ let inv_cells =
       ipin_dflt = (1, -1);
       ihead = Ref "[CBL-61] WS-LIMIT is declared in both WORKING-STORAGE";
       izero = false;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "qdrop-rev-reject";
@@ -6546,6 +6622,8 @@ let inv_cells =
       ipin_dflt = (0, 6);
       ihead = Par;
       izero = false;
+      ibytes = true;
+      ibase = true;
     };
     {
       iname = "proc-using-positive";
@@ -6566,6 +6644,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
       izero = false;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "single-read";
@@ -6581,6 +6661,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
       izero = false;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "single-loop";
@@ -6607,6 +6689,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
       izero = false;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "helper-halts";
@@ -6629,6 +6713,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
       izero = true;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "helper-small";
@@ -6655,6 +6741,8 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
       izero = true;
+      ibytes = false;
+      ibase = true;
     };
     {
       iname = "helper-two-hop";
@@ -6683,9 +6771,10207 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
       izero = true;
+      ibytes = false;
+      ibase = true;
     };
   ]
 
+(* R12 generated cross product: 12 binding forms x 14 use sites (minus dropped),
+   plus mixed and reviewer-r8 cells. Generated by data-array2/r12/emit_ocaml.py
+   from gen_matrix.py programs; pins measured against the base exe 0a2b269ac.
+   Dropped combinations (grammar refuses at base):
+   - match+constr: one datum cannot serve the arm match and the EXPECTED comparand;
+     covered by non-match constr cells and match arith/move cells.
+   - linkws length / linkws unstring-tgt: qualified reads do not compose with
+     LENGTH OF / UNSTRING INTO at the grammar level (base parse refusal).
+   - UNSTRING INTO <subscript>: the grammar takes no subscript in the INTO slot;
+     whole-table UNSTRING targets are CBL-63 fault-parity cells instead. *)
+let r12_datum_match = "Constr 0 [Constr 0 [I 7]]"
+let r12_datum_matchb = "Constr 0 [Constr 0 [B #\"4142\"]]"
+let r12_datum_map = "Constr 0 [Map []]"
+let r12_datum_constr = "Constr 0 [List [], Constr 7 []]"
+let r12_datum_linktag = "Constr 0 [Constr 0 [I 0], Constr 0 [I 0], List []]"
+let r12_linkage_matchd =
+  [ "LINKAGE SECTION."; "01 SCRIPT-CONTEXT."; "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1)."; "05 SCRIPT-INFO."; "10 INPUT-DATA."; "15 D USAGE DATA." ]
+
+let inv_cells_r12 = [
+    {
+      iname = "r12-ex-dup-ws-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is an OCCURS tabl";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-ws-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-ws-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-ws-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FX is a table field (FX OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-ws-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-elt-read";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-elt-write";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-whole-ser";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-length";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-arith";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-bytes";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-constr";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-mvsrc";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-mvdst";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-mvdstb";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-string-src";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-unstring-tgt";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-in-loop";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-dup-sub-in-func";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 H OCCURS 2 TIMES.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2 OCCURS 2 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-sub-elt-read";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-sub-elt-write";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-sub-whole-ser";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-sub-length";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-sub-arith";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-sub-bytes";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-sub-constr";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-sub-mvsrc";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-sub-mvdst";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-sub-mvdstb";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-sub-string-src";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-sub-unstring-tgt";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FX is a table field (G2 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-dup-sub-in-loop";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-dup-sub-in-func";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-elt-read";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-elt-write";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-whole-ser";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-length";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-arith";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-bytes";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-constr";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-mvsrc";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-mvdst";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-mvdstb";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-string-src";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-unstring-tgt";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is an OCCURS tabl";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-in-loop";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-copy-in-func";
+     iws = [
+       {|COPY MXB.|};
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-elt-read";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-elt-write";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-whole-ser";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-copy-length";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-arith";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-bytes";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-constr";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-mvsrc";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-mvdst";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-mvdstb";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-copy-string-src";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-unstring-tgt";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FX is a table field (FX OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-in-loop";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-copy-in-func";
+     iws = [
+       {|COPY MXB.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = Some ("MXB", {|       01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.
+       01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|});
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-elt-read";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-elt-write";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-whole-ser";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-length";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-arith";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-bytes";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FXB(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-constr";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-mvsrc";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-mvdst";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-mvdstb";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FXB(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FXB(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-string-src";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FXB(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-unstring-tgt";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FXB END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-in-loop";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-cond88-in-func";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|88 F9 VALUE 1.|};
+       {|88 FXB VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-cond88-elt-read";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-cond88-elt-write";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-cond88-whole-ser";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-cond88-length";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-cond88-arith";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-cond88-bytes";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FXB(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-cond88-constr";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-cond88-mvsrc";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-cond88-mvdst";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-cond88-mvdstb";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FXB(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FXB(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-cond88-string-src";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FXB(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-cond88-unstring-tgt";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FXB END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FXB is a table field (G2 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-cond88-in-loop";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-cond88-in-func";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 F9 PIC 9 VALUE 7.|};
+       {|01 FLAG PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 FXB PIC X(2) VALUE "AB".|};
+       {|01 B2 PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-elt-read";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-elt-write";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-whole-ser";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-length";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-arith";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-bytes";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-constr";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-mvsrc";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-mvdst";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-mvdstb";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-string-src";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-unstring-tgt";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is a REDEFINES al";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-in-loop";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-redefines-in-func";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 H.|};
+       {|05 A9 PIC 9 VALUE 8.|};
+       {|05 F9 PIC 9 VALUE 8.|};
+       {|01 H2.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX PIC X(2) VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-elt-read";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-elt-write";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-whole-ser";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-length";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-redefines-arith";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-bytes";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-constr";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-mvsrc";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-mvdst";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-redefines-mvdstb";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-redefines-string-src";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-unstring-tgt";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FX is a table field (G2 OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-in-loop";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-redefines-in-func";
+     iws = [
+       {|01 G OCCURS 3 TIMES.|};
+       {|05 A9 PIC 9 VALUE 7.|};
+       {|05 F9 REDEFINES A9 PIC 9.|};
+       {|01 G2 OCCURS 3 TIMES.|};
+       {|05 AB PIC X(2) VALUE "AB".|};
+       {|05 FX REDEFINES AB PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (G OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (F9)|};
+       {|IF F9 = 7 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (F9)|};
+       {|MOVE 7 TO F9|};
+       {|ACCEPT|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (F9)|};
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (F9)|};
+       {|COMPUTE N = LENGTH OF F9|};
+       {|IF N = 3 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (F9)|};
+       {|COMPUTE N = F9(1) + 1|};
+       {|IF N = 8 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (FX)|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_matchb;
+      ihead = Par;
+      ipin_o1 = (0, 2);
+      ipin_dflt = (0, 2);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (F9)|};
+       {|MOVE F9(1) TO N|};
+       {|IF N = 7 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (F9)|};
+       {|MOVE 7 TO F9(1)|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (FX)|};
+       {|MOVE "AB" TO FX(1)|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_matchb;
+      ihead = Par;
+      ipin_o1 = (0, 2);
+      ipin_dflt = (0, 2);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (FX)|};
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_matchb;
+      ihead = Par;
+      ipin_o1 = (0, 2);
+      ipin_dflt = (0, 2);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (FX)|};
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING|};
+       {|ACCEPT|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_matchb;
+      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is an OCCURS tabl";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (F9)|};
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM|};
+       {|ACCEPT|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-match-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|EVALUATE MATCHING D|};
+          {|WHEN CONSTR 0 (F9)|};
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF|};
+          {|WHEN OTHER REJECT END-EVALUATE.|}
+        ])
+      ];
+      ibody = [];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (G9)|};
+       {|IF F9 = 7 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (G9)|};
+       {|MOVE 7 TO F9|};
+       {|ACCEPT|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (G9)|};
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-match-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (G9)|};
+       {|COMPUTE N = LENGTH OF F9|};
+       {|IF N = 3 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (G9)|};
+       {|COMPUTE N = F9(1) + 1|};
+       {|IF N = 8 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (GX)|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_matchb;
+      ihead = Par;
+      ipin_o1 = (0, 2);
+      ipin_dflt = (0, 2);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (G9)|};
+       {|MOVE F9(1) TO N|};
+       {|IF N = 7 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (G9)|};
+       {|MOVE 7 TO F9(1)|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (GX)|};
+       {|MOVE "AB" TO FX(1)|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_matchb;
+      ihead = Par;
+      ipin_o1 = (0, 2);
+      ipin_dflt = (0, 2);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (GX)|};
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_matchb;
+      ihead = Par;
+      ipin_o1 = (0, 2);
+      ipin_dflt = (0, 2);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (GX)|};
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING|};
+       {|ACCEPT|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_matchb;
+      ihead = Ref "[CBL-62] FX is a table field (FX OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|EVALUATE MATCHING D|};
+       {|WHEN CONSTR 0 (G9)|};
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM|};
+       {|ACCEPT|};
+       {|WHEN OTHER REJECT END-EVALUATE.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_match;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-match-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = r12_linkage_matchd;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|EVALUATE MATCHING D|};
+          {|WHEN CONSTR 0 (G9)|};
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF|};
+          {|WHEN OTHER REJECT END-EVALUATE.|}
+        ])
+      ];
+      ibody = [];
+      idatum = r12_datum_match;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is an OCCURS tabl";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-select-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT F9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT FX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-select-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-select-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FX is a table field (FX OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-select-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [
+       {|ON-CHAIN-IO SECTION.|};
+       {|REFERENCE-SCRIPT-CONTROL.|};
+       {|SELECT G9 ASSIGN TO KEY-HASH "4142".|};
+       {|SELECT GX ASSIGN TO KEY-HASH "4242".|}
+     ];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is an OCCURS tabl";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-map-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Ref "[CBL-62] FX is a table field (FX OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = r12_datum_map;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-map-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(28) OCCURS 3 TIMES.|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(28).|};
+       {|01 M MAP-OF BYTESTRING TO INTEGER.|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = r12_datum_map;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-elt-read";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-elt-write";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-whole-ser";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-length";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-arith";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-bytes";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-constr";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-mvsrc";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-mvdst";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-mvdstb";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-string-src";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-unstring-tgt";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is an OCCURS tabl";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-in-loop";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-search-in-func";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
+          {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-elt-read";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-elt-write";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-whole-ser";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-search-length";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-arith";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-bytes";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-constr";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-mvsrc";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-mvdst";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-mvdstb";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-search-string-src";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-unstring-tgt";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FX is a table field (FX OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-in-loop";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+       {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-search-in-func";
+     iws = [
+       {|01 A9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 AB PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 G9 PIC 9.|};
+       {|01 GX PIC X(2).|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
+          {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-using-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "F9";
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-using-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-using-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FX is a table field (FX OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-using-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 OF LKF = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9 OF LKF.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9 OF LKF) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (25:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-ex-linkws-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 WS-LIMIT PIC 9(5).|};
+       {|15 LKF.|};
+       {|20 F9 PIC 9 OCCURS 2 TIMES.|};
+       {|20 FX PIC X(2) OCCURS 2 TIMES.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 OF LKF = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-elt-read";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-elt-write";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-whole-ser";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-single-length";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = LENGTH OF F9.|};
+       {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-arith";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|COMPUTE N = F9(1) + 1.|};
+       {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-bytes";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-constr";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+     ilinkage = [
+       {|LINKAGE SECTION.|};
+       {|01 SCRIPT-CONTEXT.|};
+       {|05 FILLER PIC X(1).|};
+       {|05 FILLER PIC X(1).|};
+       {|05 SCRIPT-INFO.|};
+       {|10 INPUT-DATA.|};
+       {|15 F USAGE DATA.|};
+       {|15 EXPECTED USAGE DATA.|}
+     ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE FUNCTION CONSTR-DATA(F9(1), F) TO D.|};
+       {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-mvsrc";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE F9(1) TO N.|};
+       {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-mvdst";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE 7 TO F9(1).|};
+       {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-mvdstb";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|MOVE "AB" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = false;
+      ibase = false;
+    };
+    {
+      iname = "r12-sg-single-string-src";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
+       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-unstring-tgt";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|UNSTRING B DELIMITED BY " " INTO FX END-UNSTRING.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] FX is a table field (FX OCCURS 3)";
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-in-loop";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+     ibody = [
+       {|PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1|};
+       {|IF F9(1) = 7 CONTINUE ELSE REJECT END-IF|};
+       {|END-PERFORM.|};
+       {|ACCEPT.|}
+     ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    {
+      iname = "r12-sg-single-in-func";
+     iws = [
+       {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+       {|01 FX PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+       {|01 N PIC 9.|};
+       {|01 B PIC X(30).|};
+       {|01 D USAGE DATA.|};
+       {|01 I PIC 9.|}
+     ];
+     iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF F9 = 7 CONTINUE ELSE REJECT END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] F9 is a table field (F9 OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    (* r12-mx-dupsub-serial: exempt serialise identical to base; single S9T guard changes nothing *)
+    {
+      iname = "r12-mx-dupsub-serial";
+      iws = [
+        {|01 G OCCURS 3 TIMES.|};
+        {|05 F9 PIC 9 VALUE 7.|};
+        {|01 H OCCURS 2 TIMES.|};
+        {|05 F9 PIC 9 VALUE 8.|};
+        {|01 N PIC 9.|};
+        {|01 B PIC X(30).|};
+        {|01 D USAGE DATA.|};
+        {|01 I PIC 9.|};
+        {|01 S9T PIC 9 OCCURS 3 TIMES VALUE 7.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|IF S9T(2) = 7 CONTINUE ELSE REJECT END-IF.|};
+        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
+        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    (* r12-mx-dupsub-serial-b: byte twin of the mixed serialise cell *)
+    {
+      iname = "r12-mx-dupsub-serial-b";
+      iws = [
+        {|01 G2 OCCURS 3 TIMES.|};
+        {|05 FX PIC X(2) VALUE "AB".|};
+        {|01 H2 OCCURS 2 TIMES.|};
+        {|05 FX PIC X(2) VALUE "AB".|};
+        {|01 N PIC 9.|};
+        {|01 B PIC X(30).|};
+        {|01 D USAGE DATA.|};
+        {|01 I PIC 9.|};
+        {|01 S9B PIC X(2) OCCURS 3 TIMES VALUE "AB".|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|IF FUNCTION EQUALS-BYTES(S9B(2), "AB") CONTINUE ELSE REJECT END-IF.|};
+        {|MOVE FUNCTION SERIALISE-DATA(FX) TO B.|};
+        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    (* r12-mx-dupws-single-read: decided CBL-62 on the single read; exempt twins untouched *)
+    {
+      iname = "r12-mx-dupws-single-read";
+      iws = [
+        {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+        {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+        {|01 N PIC 9.|};
+        {|01 B PIC X(30).|};
+        {|01 D USAGE DATA.|};
+        {|01 I PIC 9.|};
+        {|01 S9T PIC 9 OCCURS 3 TIMES VALUE 7.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|IF S9T = 7 ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] S9T is a table field (S9T OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    (* r12-mx-dupws-single-read-b: byte twin of the decided-CBL-62 mixed cell *)
+    {
+      iname = "r12-mx-dupws-single-read-b";
+      iws = [
+        {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+        {|01 F9 PIC 9 OCCURS 3 TIMES VALUE 7.|};
+        {|01 N PIC 9.|};
+        {|01 B PIC X(30).|};
+        {|01 D USAGE DATA.|};
+        {|01 I PIC 9.|};
+        {|01 S9B PIC X(2) OCCURS 3 TIMES VALUE "AB".|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|IF S9B = "AB" ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Ref "[CBL-62] S9B is a table field (S9B OCCURS 3)";
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    (* r12-r8-dup-byte-native: R8 F1 bytes probe: exempt multiply-bound array unwraps per PIC exactly as base *)
+    {
+      iname = "r12-r8-dup-byte-native";
+      iws = [
+        {|01 G.|};
+        {|05 A PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 H.|};
+        {|05 A PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 N PIC 9.|};
+        {|01 B PIC X(2).|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|IF FUNCTION EQUALS-BYTES(A(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    (* r12-r8-dup-byte-special: PIC A twin of the F1 bytes probe *)
+    {
+      iname = "r12-r8-dup-byte-special";
+      iws = [
+        {|01 G.|};
+        {|05 A PIC A(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 H.|};
+        {|05 A PIC A(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 N PIC 9.|};
+        {|01 B PIC X(2).|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|IF FUNCTION EQUALS-BYTES(A(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    (* r12-r8-dup-whole-serialise: R8 F2 probe: exempt own-OCCURS whole read takes the base scalar lift (fault 6) *)
+    {
+      iname = "r12-r8-dup-whole-serialise";
+      iws = [
+        {|01 G.|};
+        {|05 A PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 H.|};
+        {|05 A PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 N PIC 9.|};
+        {|01 B PIC X(2).|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|MOVE FUNCTION SERIALISE-DATA(A) TO B.|};
+        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    (* r12-r8-dup-num-cons-bytes: numeric builtin-argument probe over an exempt array *)
+    {
+      iname = "r12-r8-dup-num-cons-bytes";
+      iws = [
+        {|01 G.|};
+        {|05 A PIC 9 OCCURS 3 TIMES VALUE 7.|};
+        {|01 H.|};
+        {|05 A PIC 9 OCCURS 3 TIMES VALUE 7.|};
+        {|01 V PIC 9V9.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|IF FUNCTION CONS-BYTES(PINTODATA(A(1), 1, 7), A(2)) = A(3) ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    (* r12-r8-dup-num-constr-tag: R8 F1 CONSTR-tag probe: exempt numeric array unwraps per PIC exactly as base *)
+    {
+      iname = "r12-r8-dup-num-constr-tag";
+      iws = [
+        {|01 G.|};
+        {|05 A PIC 9 OCCURS 3 TIMES VALUE 7.|};
+        {|01 H.|};
+        {|05 A PIC 9 OCCURS 3 TIMES VALUE 7.|};
+        {|01 D USAGE DATA.|}
+      ];
+      iselect = [];
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 F USAGE DATA.|};
+        {|15 EXPECTED USAGE DATA.|}
+      ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|MOVE FUNCTION CONSTR-DATA(A(1), F) TO D.|};
+        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = r12_datum_constr;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    (* r12-r8-dup-linkage-tag: exempt array under a linkage tag group: base fault identical, bytes identical *)
+    {
+      iname = "r12-r8-dup-linkage-tag";
+      iws = [
+        {|01 G.|};
+        {|05 B PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 H.|};
+        {|05 B PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 D USAGE DATA.|}
+      ];
+      iselect = [];
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 G.|};
+        {|20 TAG PIC 9.|};
+        {|15 F USAGE DATA.|}
+      ];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|MOVE FUNCTION CONSTR-DATA(CONCAT-BYTES(B(1), B(2), B(3)), F) TO D.|};
+        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = r12_datum_linktag;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = true;
+      ibase = true;
+    };
+    (* r12-r8-dup-alias-single: mixed (A single): identical fault to base; bytes differ by the intended G1 list *)
+    {
+      iname = "r12-r8-dup-alias-single";
+      iws = [
+        {|01 G OCCURS 3.|};
+        {|05 A PIC 9 VALUE 7.|};
+        {|05 X REDEFINES A PIC 9.|};
+        {|01 H.|};
+        {|05 X PIC 9 VALUE 8.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [
+        {|IF X = 7 ACCEPT ELSE REJECT END-IF.|}
+      ];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      izero = false;
+      ibytes = false;
+      ibase = true;
+    };
+    (* r12-r8-budget-whole-serialise: R8 F3 probe: threaded single table reads as the item at budget 0 and default *)
+    {
+      iname = "r12-r8-budget-whole-serialise";
+      iws = [
+        {|01 G OCCURS 3 TIMES.|};
+        {|05 X PIC 9 VALUE 7.|};
+        {|01 B PIC X(30).|};
+        {|01 N PIC 9.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+        ]);
+        ("HELPER", [
+          {|MOVE FUNCTION SERIALISE-DATA(X) TO B.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    (* r12-r8-budget-whole-eq: threaded whole-table Data equality agrees across budgets and compilers *)
+    {
+      iname = "r12-r8-budget-whole-eq";
+      iws = [
+        {|01 G OCCURS 3 TIMES.|};
+        {|05 X PIC 9 VALUE 7.|};
+        {|01 B PIC X(30).|};
+        {|01 N PIC 9.|};
+        {|01 D USAGE DATA.|};
+        {|01 EXPECTED USAGE DATA.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|IF FUNCTION EQ-DATA(B, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+        ]);
+        ("HELPER", [
+          {|MOVE FUNCTION SERIALISE-DATA(X) TO B.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = false;
+      ibase = true;
+    };
+    (* r12-r8-budget-whole-length: intended G1: LENGTH OF a single table is 3 where base faults; agrees across budgets *)
+    {
+      iname = "r12-r8-budget-whole-length";
+      iws = [
+        {|01 G OCCURS 3 TIMES.|};
+        {|05 X PIC 9 VALUE 7.|};
+        {|01 B PIC X(30).|};
+        {|01 N PIC 9.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+        ]);
+        ("HELPER", [
+          {|COMPUTE N = LENGTH OF X.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = false;
+      ibase = false;
+    };
+    (* r12-r8-budget-whole-null: intended G1: a single table is a non-empty list (NULL-LIST false) where base faults; agrees across budgets *)
+    {
+      iname = "r12-r8-budget-whole-null";
+      iws = [
+        {|01 G OCCURS 3 TIMES.|};
+        {|05 X PIC 9 VALUE 7.|};
+        {|01 B PIC X(30).|};
+        {|01 N PIC 9.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|ACCEPT.|}
+        ]);
+        ("HELPER", [
+          {|IF FUNCTION NULL-LIST(X) REJECT ELSE MOVE 1 TO N END-IF.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = false;
+      ibase = false;
+    };
+    (* r12-r8-budget-indexed-bytes: indexed single-byte read through a threaded paragraph; agrees across budgets *)
+    {
+      iname = "r12-r8-budget-indexed-bytes";
+      iws = [
+        {|01 G.|};
+        {|05 A PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 B PIC X(30).|};
+        {|01 N PIC 9.|}
+      ];
+      iselect = [];
+      ilinkage = linkage_unused;
+      iusing = None;
+      icopy = None;
+      iparas = Some [
+        ("MAIN-LOGIC", [
+          {|PERFORM HELPER.|};
+          {|PERFORM HELPER.|};
+          {|IF FUNCTION EQUALS-BYTES(B, "AB") ACCEPT ELSE REJECT END-IF.|}
+        ]);
+        ("HELPER", [
+          {|MOVE A(2) TO B.|}
+        ])
+      ];
+      ibody = [];
+      idatum = default_datum;
+      ihead = Par;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      izero = true;
+      ibytes = false;
+      ibase = false;
+    };
+
+]
 let inv_class c =
   match c.ihead, c.ipin_o1 with
   | Par, _ -> "parity";
@@ -6695,14 +16981,14 @@ let inv_class c =
 let inv_suite =
   List.map
     (fun c -> ("matrix invariant " ^ c.iname) >:: run_inv_cell c)
-    inv_cells
+    (inv_cells @ inv_cells_r12)
 
 let test_inv_stats _ =
   let count cls =
-    List.length (List.filter (fun c -> inv_class c = cls) inv_cells)
+    List.length (List.filter (fun c -> inv_class c = cls) (inv_cells @ inv_cells_r12))
   in
   Printf.printf "invariant: %d cells (%d parity, %d fault, %d positive)\n"
-    (List.length inv_cells)
+    (List.length (inv_cells @ inv_cells_r12))
     (count "parity") (count "fault") (count "positive")
 
 (* ---------- suite ---------- *)
