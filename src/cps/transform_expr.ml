@@ -2906,15 +2906,59 @@ and transform_arith_expr_body ctx expr =
          LENGTH OF a WS PIC X scalar is its run-time byte length
          (lengthOfByteString of the value it holds now — MOVE stores
          PIC X values verbatim, so this tracks the current value, not
-         the declared width). Lists/tables (OCCURS, DYNAMIC),
-         groups, PIC 9 scalars and every non-WS shape keep today's
-         list-count lowering exactly (a PIC 9 scalar or group faults
-         the same way today; per S3 those are listed for a decision,
-         not changed). *)
-      let k = fresh_cont "len" in
-      let len_result = fresh_var "len_result" in
+         the declared width). Round 3 (Q1/Q2, user decision
+         2026-10-27, Cardano target only): LENGTH OF a WS PIC 9(n)
+         scalar (signed S9 included — the sign does not change the
+         digit width) is the compile-time constant n (COBOL DISPLAY
+         size, the bytes its digits take in STRING); LENGTH OF a
+         group item is a located CBL-71 compile error. Lists/tables
+         (OCCURS, DYNAMIC) and every non-WS shape keep today's
+         list-count lowering exactly. Midnight keeps its own
+         AELengthOf lowering and is untouched. *)
+      let length_operand_loc () =
+        if expr.loc.filename <> "" then expr.loc
+        else (match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc)
+      in
+      (match find_ws_data_desc ctx id with
+       | Some d when d.subordinates <> [] ->
+           let member_names =
+             List.filter_map
+               (fun (entry : data_entry node) ->
+                 match entry.node with
+                 | DataDescription dd -> Some dd.name
+                 | ConditionName _ -> None)
+               d.subordinates
+           in
+           let shown =
+             let rec take n acc = function
+               | [] -> List.rev acc
+               | _ when n <= 0 -> List.rev acc
+               | x :: xs -> take (n - 1) (x :: acc) xs
+             in
+             take 3 [] member_names
+           in
+           let hint =
+             match shown with
+             | [] -> "use LENGTH OF its members"
+             | names ->
+                 let listed = "use LENGTH OF " ^ String.concat ", " names in
+                 if List.length member_names > List.length shown then
+                   listed ^ ", ..."
+                 else listed
+           in
+           Error.raise
+             (Error.StringRule
+                ( length_operand_loc (),
+                  "CBL-71",
+                  Printf.sprintf
+                    "LENGTH OF a group item is not defined in CABOL \
+                     (members are separate values); %s." hint))
+       | _ -> ());
+      let ws_desc = find_ws_data_desc ctx id in
       let ws_pic_x_scalar =
-        match find_ws_data_desc ctx id with
+        match ws_desc with
         | Some d
           when d.subordinates = [] && d.occurs = None
                && (not d.occurs_dynamic) && d.redefines = None
@@ -2929,15 +2973,39 @@ and transform_arith_expr_body ctx expr =
             | _ -> false)
         | _ -> false
       in
-      if ws_pic_x_scalar then
-        let v = fresh_var "len_bs" in
-        TLetCont (k, [len_result], TVar len_result,
-          TLet (v, transform_identifier ctx id,
-            TPrimApp (PLengthOfByteString, [TVar v], k)))
-      else
-        TLetCont (k, [len_result], TVar len_result,
-          Transform_v3_helpers.with_iter_list ctx id (fun list_var ->
-            TPrimApp (PListLength, [TVar list_var], k)))
+      let ws_pic9_width =
+        match ws_desc with
+        | Some d
+          when d.subordinates = [] && d.occurs = None
+               && (not d.occurs_dynamic) && d.redefines = None
+               && d.map_of = None && (not d.optional_item)
+               && (match d.usage with None | Some Display -> true | _ -> false)
+          -> (
+            match d.picture with
+            | Some pic
+              when (not (String.contains pic 'X' || String.contains pic 'x'
+                         || String.contains pic 'A' || String.contains pic 'a'))
+                   && String.contains pic '9' ->
+                Some (Redefines_utils.pic_length pic)
+            | _ -> None)
+        | _ -> None
+      in
+      (match ws_pic9_width with
+       | Some n -> mk_value (VInt n)
+       | None ->
+           if ws_pic_x_scalar then
+             let k = fresh_cont "len" in
+             let len_result = fresh_var "len_result" in
+             let v = fresh_var "len_bs" in
+             TLetCont (k, [len_result], TVar len_result,
+               TLet (v, transform_identifier ctx id,
+                 TPrimApp (PLengthOfByteString, [TVar v], k)))
+           else
+             let k = fresh_cont "len" in
+             let len_result = fresh_var "len_result" in
+             TLetCont (k, [len_result], TVar len_result,
+               Transform_v3_helpers.with_iter_list ctx id (fun list_var ->
+                 TPrimApp (PListLength, [TVar list_var], k))))
 
 (** Transform condition.
 

@@ -2841,6 +2841,69 @@ and raise_string_delimiter what detail =
          Printf.sprintf "%s delimiter must be alphanumeric: %s." what
            detail))
 
+and raise_unstring_numeric_source name pic =
+  Error.raise
+    (Error.StringRule
+       ( string_stmt_loc (),
+         "CBL-72",
+         Printf.sprintf
+           "UNSTRING source %s is numeric (PIC %s); use an alphanumeric \
+            item." name pic))
+
+and raise_string_no_pic_source name =
+  Error.raise
+    (Error.StringRule
+       ( string_stmt_loc (),
+         "CBL-73",
+         Printf.sprintf
+           "STRING source %s has no PIC; declare PIC 9(n) to give its \
+            digit width." name))
+
+(** [Some (name, pic)] iff [op] is a numeric UNSTRING source (Q3,
+    CBL-72): an identifier/element whose declared picture is numeric
+    (signed counts). PIC-less items keep today's behavior (Q3 names a
+    PIC); literals are bytes. *)
+and unstring_source_numeric_detail ctx op =
+  let is_numeric_pic pic =
+    (not (string_pic_is_alpha pic)) && String.contains pic '9'
+  in
+  match op with
+  | OpIdentifier id -> (
+      match find_ws_desc ctx id with
+      | Some { picture = Some pic; _ } when is_numeric_pic pic ->
+          Some (id, pic)
+      | _ -> (
+          match Transform_expr.find_data_desc ctx id with
+          | Some { picture = Some pic; _ } when is_numeric_pic pic ->
+              Some (id, pic)
+          | _ -> None))
+  | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
+      match Transform_expr.find_pic ctx arr with
+      | Some pic when is_numeric_pic pic -> Some (arr, pic)
+      | _ -> None)
+  | _ -> None
+
+(** [Some name] iff [op] is a PIC-less integer-bound WS scalar used as
+    a STRING source (Q4, CBL-73): `01 N VALUE 42` holds an integer
+    but declares no digit width, so S1's n-digit rule cannot apply.
+    Literals keep the static-digits path; BINARY/DATA usages,
+    groups/tables/aliases and linkage names keep today's path. *)
+and string_source_no_pic_detail ctx op =
+  match op with
+  | OpIdentifier id -> (
+      match find_ws_desc ctx id with
+      | Some d
+        when d.picture = None && d.subordinates = [] && d.occurs = None
+             && (not d.occurs_dynamic) && d.redefines = None
+             && d.map_of = None && (not d.optional_item)
+             && (match d.usage with
+                 | None | Some Display -> true
+                 | _ -> false)
+             && ws_desc_value_binds_integer d ->
+          Some id
+      | _ -> None)
+  | _ -> None
+
 (** First-use record for the shared digits formatter: mint the name
     on first use (inside the using statement's scope, so its
     source-map span is that STRING statement) and reuse it after.
@@ -3095,10 +3158,11 @@ and transform_string_stmt ctx s =
     in
     List.map (fun (op, d) -> (op, Option.value ~default:DelimitedSize d)) acc
   in
-  (* Lane 37 (S1/S2, CBL-69/70): classify sources and delimiters
-     (after CBL-57/63/64 so those keep precedence), refuse signed
-     sources and numeric delimiters, then bind. No-ops on Midnight:
-     every shape stays [SBytes] and no detail is computed there. *)
+  (* Lane 37 (S1/S2, CBL-69/70; round 3 Q4, CBL-73): classify
+     sources and delimiters (after CBL-57/63/64 so those keep
+     precedence), refuse signed sources, PIC-less integer sources
+     and numeric delimiters, then bind. No-ops on Midnight: every
+     shape stays [SBytes] and no detail is computed there. *)
   let classified =
     List.map
       (fun (op, delim) ->
@@ -3125,10 +3189,17 @@ and transform_string_stmt ctx s =
       resolved
   in
   List.iter
-    (fun (_, _, src_shape, delim_info) ->
+    (fun (op, _, src_shape, delim_info) ->
       (match src_shape with
        | SSigned (name, pic) -> raise_string_signed_source name pic
        | _ -> ());
+      (match src_shape with
+       | SSigned _ -> ()
+       | _ ->
+           if ctx.cbl57_active then
+             (match string_source_no_pic_detail ctx op with
+              | Some name -> raise_string_no_pic_source name
+              | None -> ()));
       (match delim_info with
        | Some (_, _, _, Some detail) ->
            raise_string_delimiter "STRING" detail
@@ -3435,17 +3506,20 @@ and transform_unstring_stmt ctx u =
   (match u.tallying with
    | None -> ()
    | Some tally -> check_string_tally ctx ~target:after_pointer tally);
-  (* Lane 37 (S2, CBL-70): a numeric delimiter is a located compile
-     error (after CBL-57/63/64/65 so those keep precedence). The
-     UNSTRING source itself is unchanged (numeric sources keep
-     today's behavior; see the lane report). No-ops on Midnight. *)
-  if ctx.cbl57_active then
+  (* Lane 37 (S2, CBL-70; round 3 Q3, CBL-72): a numeric
+     delimiter and a numeric UNSTRING source are located compile
+     errors (after CBL-57/63/64/65 so those keep precedence).
+     No-ops on Midnight. *)
+  if ctx.cbl57_active then (
+    (match unstring_source_numeric_detail ctx u.source with
+     | None -> ()
+     | Some (name, pic) -> raise_unstring_numeric_source name pic);
     List.iter
       (fun d ->
         match string_delim_numeric_detail ctx d with
         | None -> ()
         | Some detail -> raise_string_delimiter "UNSTRING" detail)
-      u.delimiters;
+      u.delimiters);
   match u.targets with
   | [] -> mk_value VUnit
   | _ ->
