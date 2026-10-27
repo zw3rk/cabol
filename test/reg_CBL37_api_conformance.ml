@@ -19,10 +19,11 @@
     - List: a subscripted element read with a comparison ([IF
       N(1) = ...]) runs and the program returns 1/0. ([FUNCTION
       NULL-LIST] takes Data, not a native OCCURS table: applied to
-      one it faults, so the subscript read is the typed site. An
-      unsubscripted table name cannot itself be returned:
-      [GOBACK RETURNING N] faults with "Expected integer constant"
-      at base as at HEAD, byte-identical UPLC.)
+      one it faults with "Expected integer constant" at base as at
+      HEAD (byte-identical UPLC), so the subscript read is the typed
+      site. A bare [GOBACK RETURNING N] of a table works at both
+      sides — it only returns the list, it does not prove the
+      classifier's List answer at a typed use.)
     - Scalar WS items: [GOBACK RETURNING op] carries the same kind
       (WS bindings are native).
     A LINKAGE raw-position canary asserts the shared Int

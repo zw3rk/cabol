@@ -3,13 +3,19 @@
     grid (kept) PLUS reviewer F1-F4 inputs, PERFORM accumulator /
     function-parameter override forms, CBL-76 positives per
     non-numeric VALUE kind, near-misses, and write-path taint
-    chains.
+    chains. Round 8 D5 (controller decision 5) adds every round-5
+    reviewer input (scopes.py, followups.py, last_checks.py,
+    focus.py table/binder/LINKAGE inputs): 21 rows + 37 datum rows.
 
-    GENERATED — do not hand-edit. Generator:
+    GENERATED — do not hand-edit. Generators:
     scratchpad/takeover/strdigits/r6/gen_matrix_r6.py (cells, base +
     HEAD outcomes at -O1 and default with pluc 0.2.0) +
-    scratchpad/takeover/strdigits/r6/emit_r6.py (this file). Base
-    outcomes were recorded with the base compiler exe
+    scratchpad/takeover/strdigits/r6/emit_r6.py (this file), and for
+    the Round-8 D5 cells scratchpad/takeover/strdigits/r8/
+    gen_cells_r8.py (cells, base + HEAD at -O1 and default with
+    pluc 0.2.0) + emit_fragment_r8.py (fragment) + splice_r8.py
+    (splice; hand-run, re-derived by rerun). Base outcomes were
+    recorded with the base compiler exe
     (cost-run/baseline-r12-wt/_build/default/src/cabol.exe, 0a2b269ac;
     path recorded here, never executed by this test); -O1 and
     default agreed on every cell after path/position
@@ -18,22 +24,31 @@
     pluc on PATH.
 
     Outcome classes and counts over the pinned pairs (checked by
-    test_matrix_invariant):
+    test_matrix_invariant; recount mechanically — the round-6
+    list undercounted by 36):
     - base-fault -> CBL-69: 3
-    - base-fault -> CBL-70: 51
-    - base-fault -> CBL-72: 25
+    - base-fault -> CBL-70: 47
+    - base-fault -> CBL-71: 1
+    - base-fault -> CBL-72: 23
     - base-fault -> CBL-73: 3
     - base-fault -> CBL-76: 3
-    - base-fault -> evalfault-identical: 29
-    - base-fault -> value: 36
-    - base-ok -> CBL-76: 25
-    - base-ok -> identical: 53
+    - base-fault -> evalfault-identical: 43 + 17 (r8) = 60
+    - base-fault -> value: 43 + 8 (r8) = 51
+    - base-error -> value: 0 + 6 (r8) = 6
+    - base-ok -> CBL-76: 27
+    - base-ok -> identical: 71 + 27 (r8) = 98
+    264 + 58 = 322 pairs executed (259 rows + 5 datum rows, all
+    listed; plus 21 r8 rows + 37 r8 datum rows, all listed).
     The invariant is: HEAD never changes a successful base result,
     except programs that declare a numeric item with a non-numeric
     VALUE (base success -> CBL-76, user decision 2026-10-27). A
     BaseFault cell pins its exact HEAD outcome: decided digits, a
     decided CBL code with file line:col, or the identical base
-    fault message. *)
+    fault message. A BaseError cell records a base-side compile
+    failure (here the BE-CPS-WF free-variable internal error on
+    LINKAGE reads in LENGTH position); the test never executes
+    base, so the pin is documentary and the exact HEAD outcome is
+    still asserted by check_row/check_drow. *)
 
 open OUnit2
 
@@ -241,7 +256,10 @@ type head_expect =
   | Value of string
   | Cbl of string * int * int * string
   | EvalFault of string
-type base_pinned = BaseValue of string | BaseFault of string
+type base_pinned =
+  | BaseValue of string
+  | BaseFault of string
+  | BaseError of string
 type row = {
   name : string;
   ws : string;
@@ -1902,6 +1920,12 @@ let datum_input_n_42 =
    Constr 0 [B #00], Map [], List [], Constr 1 [], I 0], Constr 0 [], \
    Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 42]]]]))"
 
+let datum_input_n_bytes =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0], Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [B #412c42]]]]))"
+
+let datum_input_n_list =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0], Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [List [I 1, I 2]]]]]))"
+
 let d7_linkage_script_input_n =
   "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X(1).\n       05 RDM.\n          10 FILLER PIC X(1).\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 INPUT-N PIC 9(3).\n"
 
@@ -1910,6 +1934,19 @@ let d7_linkage_script_map =
 
 let d7_linkage_script_match =
   "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X(1).\n       05 RDM.\n          10 FILLER PIC X(1).\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 M USAGE DATA.\n"
+
+let r8_linkage_0 =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n       10 DATUM.\n          15 INPUT-N PIC 9(3).\n"
+
+let r8_linkage_1 =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n       10 DATUM.\n          15 INPUT-N PIC S9(3).\n"
+
+let r8_linkage_2 =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n       10 DATUM.\n          15 INPUT-N PIC X(3).\n"
+
+let r8_linkage_3 =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n       10 DATUM.\n          15 M USAGE DATA.\n"
+
 
 let d7_f1_ws =
   "       01 RAW PIC X(5) VALUE \"A,BXY\".\n       01 SRC REDEFINES RAW PIC 9(5).\n       01 N PIC 9(3) VALUE 42.\n       01 M PIC 9(3).\n       01 L PIC 9(3) VALUE 0.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n"
@@ -2259,6 +2296,237 @@ let row_d7_r4_set_qualified_bytes =
     base = BaseValue "bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
     head = Value "(con bytestring #412c4258592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
+(* Round-8 D5 r5 reviewer input alias-write-never.cabol.
+   base: BaseValue "integer 42". *)
+let row_r8_alias_write_never =
+  { name = "r8-alias-write-never";
+    ws =
+      "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           GOBACK RETURNING N.\n       DEAD-PARA.\n           MOVE K TO N.\n";
+    base = BaseValue "integer 42";
+    head = Value "(con integer 42)" }
+
+(* Round-8 D5 r5 reviewer input alias-write-thru.cabol.
+   base: BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
+let row_r8_alias_write_thru =
+  { name = "r8-alias-write-thru";
+    ws =
+      "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           PERFORM FIRST-PARA THRU LAST-PARA.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n       FIRST-PARA.\n           MOVE K TO N.\n       LAST-PARA.\n           CONTINUE.\n";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input corr88-both.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let row_r8_corr88_both =
+  { name = "r8-corr88-both";
+    ws =
+      "       01 SRCG.\n          05 N PIC X(3) VALUE \"A,B\".\n             88 FLAG VALUE \"A,B\".\n       01 DSTG.\n          05 N PIC 9(3) VALUE 42.\n             88 FLAG2 VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE CORRESPONDING SRCG TO DSTG.\n           STRING N OF DSTG DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input corr88-dst.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let row_r8_corr88_dst =
+  { name = "r8-corr88-dst";
+    ws =
+      "       01 SRCG.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 DSTG.\n          05 N PIC 9(3) VALUE 42.\n             88 FLAG2 VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE CORRESPONDING SRCG TO DSTG.\n           STRING N OF DSTG DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input corr88-src.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let row_r8_corr88_src =
+  { name = "r8-corr88-src";
+    ws =
+      "       01 SRCG.\n          05 N PIC X(3) VALUE \"A,B\".\n             88 FLAG VALUE \"A,B\".\n       01 DSTG.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE CORRESPONDING SRCG TO DSTG.\n           STRING N OF DSTG DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input group-store-group.cabol.
+   base: BaseFault "Type mismatch: Expected integer constant". *)
+let row_r8_group_store_group =
+  { name = "r8-group-store-group";
+    ws =
+      "       01 N PIC 9(3) VALUE 42.\n       01 G REDEFINES N.\n          05 K PIC 9(3).\n       01 RAW PIC X(3) VALUE \"A,B\".\n       01 SRC REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           MOVE SRC TO G.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+
+(* Round-8 D5 r5 reviewer input search-case.cabol.
+   base: BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
+let row_r8_search_case =
+  { name = "r8-search-case";
+    ws =
+      "       01 T PIC 9 OCCURS 1 TIMES VALUE 1.\n       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input search-case-delimiter.cabol.
+   base: BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
+let row_r8_search_case_delimiter =
+  { name = "r8-search-case-delimiter";
+    ws =
+      "       01 T PIC 9 OCCURS 1 TIMES VALUE 1.\n       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input search-case-return.cabol.
+   base: BaseValue "bytestring #412c42". *)
+let row_r8_search_case_return =
+  { name = "r8-search-case-return";
+    ws =
+      "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 T PIC 9 OCCURS 1 TIMES VALUE 1.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           GOBACK RETURNING N.\n";
+    base = BaseValue "bytestring #412c42";
+    head = Value "(con bytestring #412c42)" }
+
+(* Round-8 D5 r5 reviewer input search-case-unstring.cabol.
+   base: BaseValue "bytestring #41". *)
+let row_r8_search_case_unstring =
+  { name = "r8-search-case-unstring";
+    ws =
+      "       01 T PIC 9 OCCURS 1 TIMES VALUE 1.\n       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+
+(* Round-8 D5 r5 reviewer input search-corresponding.cabol.
+   base: BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
+let row_r8_search_corresponding =
+  { name = "r8-search-corresponding";
+    ws =
+      "       01 T PIC 9 OCCURS 1 TIMES VALUE 1.\n       01 K PIC 9.\n       01 SRCG.\n          05 K PIC X(3) VALUE \"A,B\".\n       01 DSTG.\n          05 K PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING K\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE CORRESPONDING SRCG TO DSTG\n           END-SEARCH.\n           STRING K OF DSTG DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input search-end-one.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let row_r8_search_end_one =
+  { name = "r8-search-end-one";
+    ws =
+      "       01 T PIC 9 OCCURS 1 TIMES VALUE 1.\n       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING K\n               AT END MOVE K TO N\n               WHEN K = 999 CONTINUE\n           END-SEARCH.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030312d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input search-end-scalar.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let row_r8_search_end_scalar =
+  { name = "r8-search-end-scalar";
+    ws =
+      "       01 T PIC 9 VALUE 1.\n       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING K\n               AT END MOVE K TO N\n               WHEN K = 999 CONTINUE\n           END-SEARCH.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input search-end-zero.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let row_r8_search_end_zero =
+  { name = "r8-search-end-zero";
+    ws =
+      "       01 T PIC 9 OCCURS 0 TIMES.\n       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING K\n               AT END MOVE K TO N\n               WHEN K = 999 CONTINUE\n           END-SEARCH.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input search-zero-return.cabol.
+   base: BaseValue "integer 0". *)
+let row_r8_search_zero_return =
+  { name = "r8-search-zero-return";
+    ws =
+      "       01 T PIC 9 OCCURS 0 TIMES.\n       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           SEARCH T VARYING K\n               AT END MOVE K TO N\n               WHEN 1 = 0 CONTINUE\n           END-SEARCH.\n           GOBACK RETURNING N.\n";
+    base = BaseValue "integer 0";
+    head = Value "(con integer 0)" }
+
+(* Round-8 D5 r5 reviewer input table-9-42.cabol.
+   base: BaseValue "integer 42". *)
+let row_r8_table_9_42 =
+  { name = "r8-table-9-42";
+    ws =
+      "       01 N PIC 9(3) OCCURS 2 TIMES.\n";
+    stmts =
+      "           MOVE 42 TO N.\n           GOBACK RETURNING N.\n";
+    base = BaseValue "integer 42";
+    head = Value "(con integer 42)" }
+
+(* Round-8 D5 r5 reviewer input table-9-TRUE.cabol.
+   base: BaseValue "bool True". *)
+let row_r8_table_9_TRUE =
+  { name = "r8-table-9-TRUE";
+    ws =
+      "       01 N PIC 9(3) OCCURS 2 TIMES.\n";
+    stmts =
+      "           MOVE TRUE TO N.\n           GOBACK RETURNING N.\n";
+    base = BaseValue "bool True";
+    head = Value "(con bool True)" }
+
+(* Round-8 D5 r5 reviewer input table-X-ABC.cabol.
+   base: BaseValue "bytestring #414243". *)
+let row_r8_table_X_ABC =
+  { name = "r8-table-X-ABC";
+    ws =
+      "       01 N PIC X(3) OCCURS 2 TIMES.\n";
+    stmts =
+      "           MOVE \"ABC\" TO N.\n           GOBACK RETURNING N.\n";
+    base = BaseValue "bytestring #414243";
+    head = Value "(con bytestring #414243)" }
+
+(* Round-8 D5 r5 reviewer input varying-by.cabol.
+   base: BaseFault "Type mismatch: Expected integer constant". *)
+let row_r8_varying_by =
+  { name = "r8-varying-by";
+    ws =
+      "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           PERFORM VARYING J FROM 1 BY K UNTIL 1 = 0\n               MOVE J TO N\n               GOBACK RETURNING N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+
+(* Round-8 D5 r5 reviewer input varying-case.cabol.
+   base: BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
+let row_r8_varying_case =
+  { name = "r8-varying-case";
+    ws =
+      "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 T PIC 9 OCCURS 1 TIMES VALUE 1.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           PERFORM VARYING k FROM 1 BY 1 UNTIL k > 1\n               MOVE K TO N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input varying-from.cabol.
+   base: BaseFault "Type mismatch: Expected integer constant". *)
+let row_r8_varying_from =
+  { name = "r8-varying-from";
+    ws =
+      "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 K REDEFINES RAW PIC 9(3).\n       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts =
+      "           PERFORM VARYING J FROM K BY 1 UNTIL 1 = 0\n               MOVE J TO N\n               GOBACK RETURNING N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+
 let rows = [
   row_a_alias9_partial_bare_len;
   row_a_alias9_partial_bare_sdel;
@@ -2519,6 +2787,27 @@ let rows = [
   row_d7_r4_override_function_budget0_ss;
   row_d7_r4_override_function_budget0_len;
   row_d7_r4_set_qualified_bytes;
+  row_r8_alias_write_never;
+  row_r8_alias_write_thru;
+  row_r8_corr88_both;
+  row_r8_corr88_dst;
+  row_r8_corr88_src;
+  row_r8_group_store_group;
+  row_r8_search_case;
+  row_r8_search_case_delimiter;
+  row_r8_search_case_return;
+  row_r8_search_case_unstring;
+  row_r8_search_corresponding;
+  row_r8_search_end_one;
+  row_r8_search_end_scalar;
+  row_r8_search_end_zero;
+  row_r8_search_zero_return;
+  row_r8_table_9_42;
+  row_r8_table_9_TRUE;
+  row_r8_table_X_ABC;
+  row_r8_varying_by;
+  row_r8_varying_case;
+  row_r8_varying_from;
 ]
 
 (** Round-7 D7 datum rows: the same matrix contract for programs
@@ -2620,6 +2909,488 @@ let drow_d7_r4_override_linkage_move_ss =
     dbase = BaseFault "Type mismatch: Expected bytestring constant";
     dhead = EvalFault "Type mismatch: Expected bytestring constant" }
 
+(* Round-8 D5 r5 reviewer input link-93-bytes-arith.cabol.
+   base: BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)". *)
+let drow_r8_link_93_bytes_arith =
+  { dname = "r8-link-93-bytes-arith";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)";
+    dhead = EvalFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)" }
+
+(* Round-8 D5 r5 reviewer input link-93-bytes-compare.cabol.
+   base: BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)". *)
+let drow_r8_link_93_bytes_compare =
+  { dname = "r8-link-93-bytes-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)";
+    dhead = EvalFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)" }
+
+(* Round-8 D5 r5 reviewer input link-93-bytes-length.cabol.
+   base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
+let drow_r8_link_93_bytes_length =
+  { dname = "r8-link-93-bytes-length";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           COMPUTE L = LENGTH OF INPUT-N.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N";
+    dhead = Value "(con integer 3)" }
+
+(* Round-8 D5 r5 reviewer input link-93-bytes-return.cabol.
+   base: BaseValue "data (B #412c42)". *)
+let drow_r8_link_93_bytes_return =
+  { dname = "r8-link-93-bytes-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseValue "data (B #412c42)";
+    dhead = Value "(con data (B #412c42))" }
+
+(* Round-8 D5 r5 reviewer input link-93-int-arith.cabol.
+   base: BaseValue "integer 43". *)
+let drow_r8_link_93_int_arith =
+  { dname = "r8-link-93-int-arith";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseValue "integer 43";
+    dhead = Value "(con integer 43)" }
+
+(* Round-8 D5 r5 reviewer input link-93-int-compare.cabol.
+   base: BaseValue "integer 1". *)
+let drow_r8_link_93_int_compare =
+  { dname = "r8-link-93-int-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseValue "integer 1";
+    dhead = Value "(con integer 1)" }
+
+(* Round-8 D5 r5 reviewer input link-93-int-length.cabol.
+   base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
+let drow_r8_link_93_int_length =
+  { dname = "r8-link-93-int-length";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           COMPUTE L = LENGTH OF INPUT-N.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N";
+    dhead = Value "(con integer 3)" }
+
+(* Round-8 D5 r5 reviewer input link-93-int-return.cabol.
+   base: BaseValue "data (I 42)". *)
+let drow_r8_link_93_int_return =
+  { dname = "r8-link-93-int-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseValue "data (I 42)";
+    dhead = Value "(con data (I 42))" }
+
+(* Round-8 D5 r5 reviewer input link-93-int-string.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let drow_r8_link_93_int_string =
+  { dname = "r8-link-93-int-string";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input link-93-list-arith.cabol.
+   base: BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)". *)
+let drow_r8_link_93_list_arith =
+  { dname = "r8-link-93-list-arith";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)";
+    dhead = EvalFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)" }
+
+(* Round-8 D5 r5 reviewer input link-93-list-compare.cabol.
+   base: BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)". *)
+let drow_r8_link_93_list_compare =
+  { dname = "r8-link-93-list-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)";
+    dhead = EvalFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)" }
+
+(* Round-8 D5 r5 reviewer input link-93-list-length.cabol.
+   base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
+let drow_r8_link_93_list_length =
+  { dname = "r8-link-93-list-length";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           COMPUTE L = LENGTH OF INPUT-N.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N";
+    dhead = Value "(con integer 3)" }
+
+(* Round-8 D5 r5 reviewer input link-93-list-return.cabol.
+   base: BaseValue "data (List [I 1, I 2])". *)
+let drow_r8_link_93_list_return =
+  { dname = "r8-link-93-list-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_0;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseValue "data (List [I 1, I 2])";
+    dhead = Value "(con data (List [I 1, I 2]))" }
+
+(* Round-8 D5 r5 reviewer input link-S93-bytes-arith.cabol.
+   base: BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)". *)
+let drow_r8_link_S93_bytes_arith =
+  { dname = "r8-link-S93-bytes-arith";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)";
+    dhead = EvalFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-bytes-compare.cabol.
+   base: BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)". *)
+let drow_r8_link_S93_bytes_compare =
+  { dname = "r8-link-S93-bytes-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)";
+    dhead = EvalFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-bytes-length.cabol.
+   base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
+let drow_r8_link_S93_bytes_length =
+  { dname = "r8-link-S93-bytes-length";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           COMPUTE L = LENGTH OF INPUT-N.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N";
+    dhead = Value "(con integer 3)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-bytes-return.cabol.
+   base: BaseValue "data (B #412c42)". *)
+let drow_r8_link_S93_bytes_return =
+  { dname = "r8-link-S93-bytes-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseValue "data (B #412c42)";
+    dhead = Value "(con data (B #412c42))" }
+
+(* Round-8 D5 r5 reviewer input link-S93-int-arith.cabol.
+   base: BaseValue "integer 43". *)
+let drow_r8_link_S93_int_arith =
+  { dname = "r8-link-S93-int-arith";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseValue "integer 43";
+    dhead = Value "(con integer 43)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-int-compare.cabol.
+   base: BaseValue "integer 1". *)
+let drow_r8_link_S93_int_compare =
+  { dname = "r8-link-S93-int-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseValue "integer 1";
+    dhead = Value "(con integer 1)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-int-length.cabol.
+   base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
+let drow_r8_link_S93_int_length =
+  { dname = "r8-link-S93-int-length";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           COMPUTE L = LENGTH OF INPUT-N.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N";
+    dhead = Value "(con integer 3)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-int-return.cabol.
+   base: BaseValue "data (I 42)". *)
+let drow_r8_link_S93_int_return =
+  { dname = "r8-link-S93-int-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseValue "data (I 42)";
+    dhead = Value "(con data (I 42))" }
+
+(* Round-8 D5 r5 reviewer input link-S93-int-string.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let drow_r8_link_S93_int_string =
+  { dname = "r8-link-S93-int-string";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-list-arith.cabol.
+   base: BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)". *)
+let drow_r8_link_S93_list_arith =
+  { dname = "r8-link-S93-list-arith";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)";
+    dhead = EvalFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-list-compare.cabol.
+   base: BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)". *)
+let drow_r8_link_S93_list_compare =
+  { dname = "r8-link-S93-list-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)";
+    dhead = EvalFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-list-length.cabol.
+   base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
+let drow_r8_link_S93_list_length =
+  { dname = "r8-link-S93-list-length";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           COMPUTE L = LENGTH OF INPUT-N.\n           GOBACK RETURNING L.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N";
+    dhead = Value "(con integer 3)" }
+
+(* Round-8 D5 r5 reviewer input link-S93-list-return.cabol.
+   base: BaseValue "data (List [I 1, I 2])". *)
+let drow_r8_link_S93_list_return =
+  { dname = "r8-link-S93-list-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_1;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseValue "data (List [I 1, I 2])";
+    dhead = Value "(con data (List [I 1, I 2]))" }
+
+(* Round-8 D5 r5 reviewer input link-X3-bytes-compare.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let drow_r8_link_X3_bytes_compare =
+  { dname = "r8-link-X3-bytes-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+
+(* Round-8 D5 r5 reviewer input link-X3-bytes-return.cabol.
+   base: BaseValue "data (B #412c42)". *)
+let drow_r8_link_X3_bytes_return =
+  { dname = "r8-link-X3-bytes-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseValue "data (B #412c42)";
+    dhead = Value "(con data (B #412c42))" }
+
+(* Round-8 D5 r5 reviewer input link-X3-bytes-string.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let drow_r8_link_X3_bytes_string =
+  { dname = "r8-link-X3-bytes-string";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    ddatum = datum_input_n_bytes;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+
+(* Round-8 D5 r5 reviewer input link-X3-int-compare.cabol.
+   base: BaseFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)". *)
+let drow_r8_link_X3_int_compare =
+  { dname = "r8-link-X3-int-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)";
+    dhead = EvalFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)" }
+
+(* Round-8 D5 r5 reviewer input link-X3-int-return.cabol.
+   base: BaseValue "data (I 42)". *)
+let drow_r8_link_X3_int_return =
+  { dname = "r8-link-X3-int-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseValue "data (I 42)";
+    dhead = Value "(con data (I 42))" }
+
+(* Round-8 D5 r5 reviewer input link-X3-int-string.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let drow_r8_link_X3_int_string =
+  { dname = "r8-link-X3-int-string";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    ddatum = datum_input_n_42;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+
+(* Round-8 D5 r5 reviewer input link-X3-list-compare.cabol.
+   base: BaseFault "Type mismatch: unBData((List [I 1, I 2])) failed: expected B (bytestring), got major type 4 (array)". *)
+let drow_r8_link_X3_list_compare =
+  { dname = "r8-link-X3-list-compare";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseFault "Type mismatch: unBData((List [I 1, I 2])) failed: expected B (bytestring), got major type 4 (array)";
+    dhead = EvalFault "Type mismatch: unBData((List [I 1, I 2])) failed: expected B (bytestring), got major type 4 (array)" }
+
+(* Round-8 D5 r5 reviewer input link-X3-list-return.cabol.
+   base: BaseValue "data (List [I 1, I 2])". *)
+let drow_r8_link_X3_list_return =
+  { dname = "r8-link-X3-list-return";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           GOBACK RETURNING INPUT-N.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseValue "data (List [I 1, I 2])";
+    dhead = Value "(con data (List [I 1, I 2]))" }
+
+(* Round-8 D5 r5 reviewer input link-X3-list-string.cabol.
+   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+let drow_r8_link_X3_list_string =
+  { dname = "r8-link-X3-list-string";
+    dws =
+      "       01 L PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    dlinkage = r8_linkage_2;
+    dstmts =
+      "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    ddatum = datum_input_n_list;
+    dbase = BaseFault "Type mismatch: Expected bytestring constant";
+    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+
+(* Round-8 D5 r5 reviewer input match-scalar-return.cabol.
+   base: BaseValue "integer 42". *)
+let drow_r8_match_scalar_return =
+  { dname = "r8-match-scalar-return";
+    dws =
+      "       01 N PIC 9(3).\n";
+    dlinkage = r8_linkage_3;
+    dstmts =
+      "           EVALUATE MATCHING M\n               WHEN CONSTR 0 (N) GOBACK RETURNING N\n           END-EVALUATE.\n";
+    ddatum = datum_match_probed;
+    dbase = BaseValue "integer 42";
+    dhead = Value "(con integer 42)" }
+
+(* Round-8 D5 r5 reviewer input matching-table.cabol.
+   base: BaseValue "integer 42". *)
+let drow_r8_matching_table =
+  { dname = "r8-matching-table";
+    dws =
+      "       01 N PIC 9(3) OCCURS 2 TIMES.\n";
+    dlinkage = r8_linkage_3;
+    dstmts =
+      "           EVALUATE MATCHING M\n               WHEN CONSTR 0 (N) GOBACK RETURNING N\n           END-EVALUATE.\n";
+    ddatum = datum_match_probed;
+    dbase = BaseValue "integer 42";
+    dhead = Value "(con integer 42)" }
+
+
 let drows =
   [
     drow_d7_f1_mapkey_ssrc;
@@ -2627,6 +3398,43 @@ let drows =
     drow_d7_r4_census_match;
     drow_d7_r4_census_map_key_len;
     drow_d7_r4_override_linkage_move_ss;
+  drow_r8_link_93_bytes_arith;
+  drow_r8_link_93_bytes_compare;
+  drow_r8_link_93_bytes_length;
+  drow_r8_link_93_bytes_return;
+  drow_r8_link_93_int_arith;
+  drow_r8_link_93_int_compare;
+  drow_r8_link_93_int_length;
+  drow_r8_link_93_int_return;
+  drow_r8_link_93_int_string;
+  drow_r8_link_93_list_arith;
+  drow_r8_link_93_list_compare;
+  drow_r8_link_93_list_length;
+  drow_r8_link_93_list_return;
+  drow_r8_link_S93_bytes_arith;
+  drow_r8_link_S93_bytes_compare;
+  drow_r8_link_S93_bytes_length;
+  drow_r8_link_S93_bytes_return;
+  drow_r8_link_S93_int_arith;
+  drow_r8_link_S93_int_compare;
+  drow_r8_link_S93_int_length;
+  drow_r8_link_S93_int_return;
+  drow_r8_link_S93_int_string;
+  drow_r8_link_S93_list_arith;
+  drow_r8_link_S93_list_compare;
+  drow_r8_link_S93_list_length;
+  drow_r8_link_S93_list_return;
+  drow_r8_link_X3_bytes_compare;
+  drow_r8_link_X3_bytes_return;
+  drow_r8_link_X3_bytes_string;
+  drow_r8_link_X3_int_compare;
+  drow_r8_link_X3_int_return;
+  drow_r8_link_X3_int_string;
+  drow_r8_link_X3_list_compare;
+  drow_r8_link_X3_list_return;
+  drow_r8_link_X3_list_string;
+  drow_r8_match_scalar_return;
+  drow_r8_matching_table;
   ]
 
 let check_row row =
@@ -2734,7 +3542,8 @@ let test_matrix_invariant _ =
       | BaseFault m, EvalFault h ->
           if String.length m >= 2 && String.sub m 0 2 = "C:" then ()
           else assert_equal ~msg:(row.name ^ ": preserved fault must match base") m h
-      | BaseFault _, (Value _ | Cbl _) -> ())
+      | BaseFault _, (Value _ | Cbl _) -> ()
+      | BaseError _, _ -> ())
     rows
 
 (** Same contract for the datum rows. *)
@@ -2757,7 +3566,8 @@ let test_dmatrix_invariant _ =
       | BaseFault m, EvalFault h ->
           if String.length m >= 2 && String.sub m 0 2 = "C:" then ()
           else assert_equal ~msg:(drow.dname ^ ": preserved fault must match base") m h
-      | BaseFault _, (Value _ | Cbl _) -> ())
+      | BaseFault _, (Value _ | Cbl _) -> ()
+      | BaseError _, _ -> ())
     drows
 
 let suite = "lane37_string_digits_parity" >::: [ "matrix-cells" >:: test_matrix_cells; "matrix-invariant" >:: test_matrix_invariant; "dmatrix-invariant" >:: test_dmatrix_invariant ]
