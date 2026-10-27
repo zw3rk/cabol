@@ -1727,13 +1727,20 @@ let row_t_grp_name_len =
     stmts = "           COMPUTE L = LENGTH OF G.\n           GOBACK RETURNING L.";
     base = BaseValue "integer 2";
     head = Value "(con integer 2)" }
-(* base: BaseFault Type mismatch: Expected bytestring constant *)
+(* base: BaseFault Type mismatch: Expected bytestring constant.
+   Round 9: single-binding qualified table delimiter — lane 29 CBL-62
+   (user decision 2026-10-27) fires first; lane 37 CBL-69..73 never run. *)
 let row_t_grp_qual_sdel =
   { name = "t-grp-qual-sdel";
     ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF G INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N OF G is declared as PIC 9(3).") }
+    head =
+      Cbl
+        ( "CBL-62",
+          14,
+          39,
+          "error: [CBL-62] N is a table field (G OCCURS 2); use N(n)" ) }
 (* base: BaseFault Type mismatch: Expected bytestring constant.
    Round 9: single-binding qualified table source — lane 29 CBL-62
    (user decision 2026-10-27) fires first; lane 37 CBL-69..73 never run. *)
@@ -1748,13 +1755,22 @@ let row_t_grp_qual_ssrc =
           14,
           18,
           "error: [CBL-62] N is a table field (G OCCURS 2); use N(n)" ) }
-(* base: BaseFault Type mismatch: Expected bytestring constant *)
+(* base: BaseFault Type mismatch: Expected bytestring constant.
+   Round 9: single-binding qualified table source — lane 29 CBL-62
+   (user decision 2026-10-27) fires first; lane 37 CBL-69..73 never
+   run. (The matrix qual shape stays CBL-72: its X is multiply-bound,
+   hence exempt.) *)
 let row_t_grp_qual_usrc =
   { name = "t-grp-qual-usrc";
     ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF G DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-72", 14, 11, "UNSTRING source N OF G is numeric (PIC 9(3)); use an alphanumeric item.") }
+    head =
+      Cbl
+        ( "CBL-62",
+          14,
+          20,
+          "error: [CBL-62] N is a table field (G OCCURS 2); use N(n)" ) }
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_t_set_compute_ssrc =
   { name = "t-set-compute-ssrc";
