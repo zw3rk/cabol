@@ -394,32 +394,26 @@ let filter_cbl62_kind ctx name kind =
   if is_cbl62_exempt ctx name then K_unknown else kind
 
 (** Pre-pass: collect the multiply-bound names of a program
-    (case-insensitive: the result holds uppercase spellings that are
-    either bound twice or more, or read or written in a paragraph that
-    may become a shared function). Sources: every [DataDescription]
-    name in WORKING-STORAGE, LEDGER-STORAGE, WITNESS-STORAGE and
-    LINKAGE records (recursively, so group subordinates count) plus
-    the LINKAGE record names themselves; every SELECT-bound name in
-    the ENVIRONMENT DIVISION; every SCRIPT-PARAMETERS name; every
-    EVALUATE MATCHING arm bind (["_"] excluded, like the lowering);
-    every SEARCH binder (the VARYING index, or the synthesized
-    [<table>_IDX] when no VARYING names one) and every PERFORM
-    VARYING MAP key/value; the PROCEDURE USING name and every entry
-    USING name; and every potential function-paragraph parameter —
-    each name read or written in a non-entry paragraph PERFORMed from
-    two or more sites (transitively through its callees), which the
-    shared-function lowering would bind as a value parameter.
-    Accumulators and LINKAGE leaf caches are threading artifacts of a
-    single item's own value, never collected. Condition names and
-    REDEFINES aliases can never be function parameters (the lowering
-    maps the former to their parent and computes the latter from its
-    base), so they are excluded from the potential-parameter set
-    (they still count as declarations when that is what they are). *)
+    (case-insensitive: the result holds uppercase spellings bound
+    twice or more). Sources: every [DataDescription] name in
+    WORKING-STORAGE, LEDGER-STORAGE, WITNESS-STORAGE and LINKAGE
+    records (recursively, so group subordinates count) plus the
+    LINKAGE record names themselves; every condition name (88);
+    every SELECT-bound name in the ENVIRONMENT DIVISION; every
+    SCRIPT-PARAMETERS name; every EVALUATE MATCHING arm bind (["_"]
+    excluded, like the lowering); every SEARCH binder (the VARYING
+    index, or the synthesized [<table>_IDX] when no VARYING names
+    one) and every PERFORM VARYING MAP key/value; the PROCEDURE
+    USING name and every entry USING name. Accumulators, LINKAGE
+    leaf caches and threaded function-paragraph parameters carry the
+    SAME item's value (exactly like PERFORM VARYING accumulators),
+    so they are never collected: a single-binding table field read
+    inside a function-paragraph refuses CBL-62 exactly as it does
+    when the paragraph is pasted. Explicit PROCEDURE DIVISION USING
+    and entry USING parameters stay second bindings. *)
 let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list =
   let up s = String.uppercase_ascii s in
   let counts : (string, int) Hashtbl.t = Hashtbl.create 256 in
-  let cond88s : (string, unit) Hashtbl.t = Hashtbl.create 32 in
-  let redef_aliases : (string, unit) Hashtbl.t = Hashtbl.create 32 in
   let bump name =
     if name <> "_" then (
       let k = up name in
@@ -431,12 +425,10 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
         match e.node with
         | DataDescription d ->
             bump d.name;
-            (match d.redefines with
-            | Some _ -> Hashtbl.replace redef_aliases (up d.name) ()
-            | None -> ());
             add_entries d.subordinates
         | ConditionName cn ->
-            Hashtbl.replace cond88s (up cn.cn_name) ())
+            (* A condition name (88) is a binding. *)
+            bump cn.cn_name)
       entries
   in
   let data = prog.data.node in
@@ -517,345 +509,7 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
     (fun (ep : entry_point node) ->
       List.iter walk_stmts ep.node.entry_sentences)
     proc.entry_points;
-  (* Potential function-paragraph parameters: names read or written in
-     a paragraph that may become a shared function (PERFORMed from two
-     or more sites — a single site always pastes, so its reads keep
-     the declared binding). The entry paragraph and circuit entry
-     points never become functions. References flow transitively
-     through callees, mirroring [function_params]' transpose reads and
-     writes. Whole-position table uses (SEARCH table names, MAP
-     names) introduce no value and are skipped, as are the locally
-     bound SEARCH/MAP variables (already collected above). *)
-  let para_names =
-    List.map (fun (p : paragraph node) -> p.node.name) proc.paragraphs
-  in
-  let para_index = Hashtbl.create 32 in
-  List.iteri
-    (fun i n -> Hashtbl.replace para_index (up n) i)
-    para_names;
-  let sites : (string, int) Hashtbl.t = Hashtbl.create 32 in
-  let bump_site n =
-    let k = up n in
-    Hashtbl.replace sites k
-      (1 + Option.value ~default:0 (Hashtbl.find_opt sites k))
-  in
-  let bump_range from_para to_para =
-    match
-      (Hashtbl.find_opt para_index (up from_para),
-      Hashtbl.find_opt para_index (up to_para))
-    with
-    | Some i, Some j ->
-        let lo, hi = (min i j, max i j) in
-        List.iter
-          (fun n -> bump_site n)
-          (List.filteri (fun k _ -> lo <= k && k <= hi) para_names)
-    | _ ->
-        bump_site from_para;
-        bump_site to_para
-  in
-  let rec ref_operand add = function
-    | OpIdentifier id -> add id
-    | OpQualified (f, r) -> add f; add r
-    | OpQualifiedMulti (f, rs) -> add f; List.iter add rs
-    | OpArrayAccess (arr, idx) ->
-        add arr;
-        List.iter (ref_operand add) idx
-    | OpQualifiedArray (f, r, idx) ->
-        add f;
-        add r;
-        List.iter (ref_operand add) idx
-    | OpFunctionCall (_, args) -> List.iter (ref_operand add) args
-    | OpLiteral _ | OpInteger _ | OpBool _ -> ()
-  in
-  let rec ref_arith add = function
-    | AEOperand op -> ref_operand add op
-    | AEBinary (a, _, b) -> ref_arith add a.node; ref_arith add b.node
-    | AELengthOf id -> add id
-  in
-  let rec ref_cond add = function
-    | CondCompare (a, _, b) -> ref_arith add a.node; ref_arith add b.node
-    | CondIdentifier (id, cn) -> add id; add cn
-    | CondQualified (a, b, c) -> add a; add b; add c
-    | CondContains (a, b) -> add a; add b
-    | CondContainsOp (a, op) -> add a; ref_operand add op
-    | CondIn (op, id) -> ref_operand add op; add id
-    | CondNot c -> ref_cond add c.node
-    | CondAnd (a, b) | CondOr (a, b) ->
-        ref_cond add a.node;
-        ref_cond add b.node
-    | CondTrue | CondFalse -> ()
-  in
-  let ref_voc add = function
-    | ValueCond op -> ref_operand add op
-    | Condition c -> ref_cond add c.node
-    | RangeCond (a, b) -> ref_operand add a; ref_operand add b
-  in
-  let ref_inspect_for add = function
-    | InspectIdentifier id | InspectAnyAsset id | InspectAll id -> add id
-  in
-  let ref_validate add = function
-    | ValidateSignature id -> add id
-    | ValidateSignatureThreshold th ->
-        List.iter add th.threshold_signers;
-        (match th.threshold_present_flags with
-        | Some fs -> List.iter add fs
-        | None -> ());
-        ref_operand add th.threshold_at_least
-    | ValidateTimeAfter id | ValidateTimeBefore id
-    | ValidateRangeEndAfter id ->
-        add id
-  in
-  let rec ref_assert add = function
-    | AssertWithReason (a, _) -> ref_assert add a
-    | AssertOutputHasValue (_, id)
-    | AssertOutputAtScriptHash (_, id)
-    | AssertOutputHasDatum (_, id)
-    | AssertOutputMatches (_, id)
-    | AssertMintedValue id
-    | AssertTxInputAtScriptHash id ->
-        add id
-    | AssertOutputDatumConstr (_, _, ops) ->
-        List.iter (ref_operand add) ops
-    | AssertOutputDatumFrom (_, id, repls) ->
-        add id;
-        List.iter (ref_datum_repl add) repls
-    | AssertContinuingOutput (_, id, clauses) ->
-        add id;
-        List.iter (ref_cont_clause add) clauses
-  and ref_datum_repl add r =
-    add r.replace_field;
-    ref_operand add r.replace_value
-  and ref_cont_clause add = function
-    | ContinuingCount op -> ref_operand add op
-    | ContinuingDatumConstr (_, ops) ->
-        List.iter (ref_operand add) ops
-    | ContinuingDatumFrom (id, repls) ->
-        add id;
-        List.iter (ref_datum_repl add) repls
-    | ContinuingValue (a, b, c) ->
-        ref_operand add a;
-        ref_operand add b;
-        ref_operand add c
-  in
-  let rec walk_ref_stmts ~site ~ref ~call stmts =
-    List.iter (walk_ref_stmt ~site ~ref ~call) stmts
-  and walk_ref_stmt ~site ~ref ~call (st : statement node) =
-    match st.node with
-    | IfStmt { condition; then_stmts; else_stmts; _ } ->
-        ref_cond ref condition.node;
-        walk_ref_stmts ~site ~ref ~call then_stmts;
-        (match else_stmts with
-        | Some s -> walk_ref_stmts ~site ~ref ~call s
-        | None -> ())
-    | EvaluateStmt { expr; when_clauses; when_other; _ } ->
-        ref expr;
-        List.iter
-          (fun (voc, s) ->
-            ref_voc ref voc.node;
-            walk_ref_stmts ~site ~ref ~call s)
-          when_clauses;
-        (match when_other with
-        | Some s -> walk_ref_stmts ~site ~ref ~call s
-        | None -> ())
-    | EvaluateMatchingStmt { scrutinee; arms; when_other; _ } ->
-        ref scrutinee;
-        List.iter
-          (fun arm -> walk_ref_stmts ~site ~ref ~call arm.arm_stmts)
-          arms;
-        (match when_other with
-        | Some s -> walk_ref_stmts ~site ~ref ~call s
-        | None -> ())
-    | PerformStmt p -> walk_ref_perform ~site ~ref ~call p
-    | MoveStmt (src, dst) ->
-        ref_operand ref src.node;
-        ref_operand ref dst
-    | MoveDisclosureStmt (src, dst) ->
-        ref_operand ref src.node;
-        ref_operand ref dst
-    | MoveCorresponding (src_rec, dst_rec, _) ->
-        ref src_rec;
-        ref dst_rec
-    | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
-    | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
-        ref_operand ref source.node;
-        ref_operand ref dest;
-        (match on_size_error with
-        | Some s -> walk_ref_stmts ~site ~ref ~call s
-        | None -> ());
-        (match not_on_size_error with
-        | Some s -> walk_ref_stmts ~site ~ref ~call s
-        | None -> ())
-    | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
-        ref dest;
-        List.iter ref extra_dests;
-        ref_arith ref expr.node;
-        (match on_size_error with
-        | Some s -> walk_ref_stmts ~site ~ref ~call s
-        | None -> ());
-        (match not_on_size_error with
-        | Some s -> walk_ref_stmts ~site ~ref ~call s
-        | None -> ())
-    | InspectStmt { target; tallying; for_what; _ } ->
-        ref target;
-        ref tallying;
-        ref_inspect_for ref for_what
-    | InspectReplacingStmt { target; search; replacement; _ } ->
-        ref target;
-        ref_operand ref search;
-        ref_operand ref replacement
-    | ValidateStmt v -> ref_validate ref v
-    | AssertStmt a -> ref_assert ref a
-    | GobackStmt (Some op) -> ref_operand ref op
-    | DisplayStmt op -> ref_operand ref op
-    | StringStmt s ->
-        List.iter
-          (fun (op, delim) ->
-            ref_operand ref op;
-            (match delim with
-            | None | Some DelimitedSize -> ()
-            | Some (DelimitedBy d) -> ref_operand ref d))
-          s.sources;
-        ref s.target;
-        (match s.string_pointer with Some p -> ref p | None -> ())
-    | UnstringStmt u ->
-        ref_operand ref u.source;
-        List.iter (ref_operand ref) u.delimiters;
-        List.iter ref u.targets;
-        (match u.unstring_pointer with Some p -> ref p | None -> ());
-        (match u.tallying with Some t -> ref t | None -> ())
-    | SetStmt (SetIndex (id, op)) ->
-        ref id;
-        ref_operand ref op
-    | SetStmt (SetCondition (id, _)) -> ref id
-    | SearchStmt
-        (SearchBasic { table_name = _; at_end; when_clauses; _ }) ->
-        walk_ref_stmts ~site ~ref ~call at_end;
-        List.iter
-          (fun (c, s) ->
-            ref_cond ref c.node;
-            walk_ref_stmts ~site ~ref ~call s)
-          when_clauses
-    | SearchStmt (SearchAll { at_end; when_clause; _ }) ->
-        walk_ref_stmts ~site ~ref ~call at_end;
-        ref_cond ref (fst when_clause).node;
-        walk_ref_stmts ~site ~ref ~call (snd when_clause)
-    | CallStmt c ->
-        (match c.call_target with
-        | CallIdentifier n -> ref n
-        | CallLiteral _ -> ());
-        List.iter (ref_operand ref) c.using_params;
-        (match c.returning with Some r -> ref r | None -> ())
-    | RejectStmt _ | RejectTransactionStmt _ | GobackStmt None | AcceptStmt
-    | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
-        ()
-  and walk_ref_perform ~site ~ref ~call = function
-    | PerformParagraph n ->
-        site n;
-        call n
-    | PerformThru { from_para; to_para } ->
-        bump_range from_para to_para;
-        (match
-          ( Hashtbl.find_opt para_index (up from_para),
-            Hashtbl.find_opt para_index (up to_para) )
-        with
-        | Some i, Some j ->
-            let lo, hi = (min i j, max i j) in
-            List.iter
-              call
-              (List.filteri (fun k _ -> lo <= k && k <= hi) para_names)
-        | _ ->
-            call from_para;
-            call to_para)
-    | PerformVarying { varying; from; by; until; body; _ } ->
-        ref varying;
-        ref_operand ref from.node;
-        ref_operand ref by.node;
-        ref_cond ref until.node;
-        walk_ref_stmts ~site ~ref ~call body
-    | PerformUntil { until; body; _ } ->
-        ref_cond ref until.node;
-        walk_ref_stmts ~site ~ref ~call body
-    | PerformVaryingMap { key_var = _; value_var = _; map_name = _; body; _ } ->
-        walk_ref_stmts ~site ~ref ~call body
-  in
-  (* PERFORM sites program-wide: the entry, every paragraph, and every
-     circuit entry point can contain PERFORMs. Each paragraph body is
-     walked exactly once (double counting would promote single-site
-     helpers into would-be functions). *)
-  let ignore _ = () in
-  let count_sites stmts =
-    walk_ref_stmts ~site:bump_site ~ref:ignore ~call:ignore stmts
-  in
-  List.iter
-    (fun (para : paragraph node) ->
-      List.iter count_sites para.node.sentences)
-    proc.paragraphs;
-  List.iter
-    (fun (ep : entry_point node) ->
-      List.iter count_sites ep.node.entry_sentences)
-    proc.entry_points;
-  (* Per-paragraph references and direct callees (non-entry paragraphs
-     only); the transitive closure mirrors [function_params]. Sites
-     were already counted program-wide above, so this pass only
-     attributes references and callees. *)
-  let own_refs : (string * string list) list ref = ref [] in
-  let callees : (string * string list) list ref = ref [] in
-  (match proc.paragraphs with
-  | [] -> ()
-  | _first :: rest ->
-      List.iter
-        (fun (para : paragraph node) ->
-          let pname = up para.node.name in
-          let refs = ref [] in
-          let calls = ref [] in
-          let add_ref n =
-            let k = up n in
-            if
-              k <> "_"
-              && not (Hashtbl.mem cond88s k)
-              && not (Hashtbl.mem redef_aliases k)
-            then refs := k :: !refs
-          in
-          let add_call n = calls := up n :: !calls in
-          List.iter
-            (walk_ref_stmts ~site:ignore ~ref:add_ref ~call:add_call)
-            para.node.sentences;
-          own_refs :=
-            (pname, List.sort_uniq String.compare !refs) :: !own_refs;
-          callees :=
-            (pname, List.sort_uniq String.compare !calls) :: !callees)
-        rest);
-  let refs_of n =
-    Option.value ~default:[] (List.assoc_opt n !own_refs)
-  in
-  let calls_of n =
-    Option.value ~default:[] (List.assoc_opt n !callees)
-  in
-  let closure = Hashtbl.create 32 in
-  List.iter (fun (n, rs) -> Hashtbl.replace closure n rs) !own_refs;
-  for _ = 1 to List.length !own_refs do
-    List.iter
-      (fun (n, _) ->
-        let grown =
-          List.sort_uniq String.compare
-            (Hashtbl.find closure n
-            @ List.concat_map refs_of (calls_of n))
-        in
-        Hashtbl.replace closure n grown)
-      !own_refs
-  done;
-  let potential =
-    List.sort_uniq String.compare
-      (List.concat_map
-        (fun (n, _) ->
-          match Hashtbl.find_opt sites n with
-          | Some c when c >= 2 -> Hashtbl.find closure n
-          | _ -> [])
-        !own_refs)
-  in
-  List.sort_uniq String.compare
-    (Hashtbl.fold (fun k n acc -> if n >= 2 then k :: acc else acc) counts []
-    @ potential)
+  Hashtbl.fold (fun k n acc -> if n >= 2 then k :: acc else acc) counts []
 
 (** ONE SEAM for CBL-62 reads (round-3 restructure, round-5 one
     derivation): the declaration a read actually resolves to.
