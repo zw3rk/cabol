@@ -638,6 +638,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 37 round 5 (controller decision, ONE resolution): generated
+; base-vs-HEAD parity matrix (operand form x declaration x use).
+; Same value-level route (in-process compile, real pluc on PATH),
+; at O1 and default (O3). Generated — see the file header.
+(test
+ (name reg_CBL37_string_digits_parity)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend ounit2 unix)
+ (modules reg_CBL37_string_digits_parity)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; DEF-C-12: PIC sanity check aligned with the lexer's pic_string class.
 (test
  (name reg_C12_pic_sanity)

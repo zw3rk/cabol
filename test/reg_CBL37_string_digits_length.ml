@@ -761,10 +761,10 @@ let test_r4_qualified_string_unsigned _ =
       "(con bytestring \
        #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
 
-(* Round 4 fix 2, multi-level: F OF MID OF OUTER resolves down the
-   qualifier chain to the same declaration the bare read binds (the
-   names are unique), so the value formats the same way: 7 is
-   "007". *)
+(* Round 4 fix 2, multi-level (round 5 semantics: multi-level
+   qualification emits no qualified binding, so the read — and the
+   classifier — take the bare name; the names are unique here, so it
+   is the same declaration either way): 7 formats as "007". *)
 let test_r4_qualified_multi_string _ =
   check_value_both ~label:"r4-qualified-multi-string"
     ~ws:
@@ -1015,6 +1015,137 @@ let test_unstring_picx_source _ =
 |}
     ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
 
+(* Round 5 B1 (reviewer probes B1-nested/B1-multi): multi-level
+   qualification emits no qualified binding — the lowering reads the
+   bare name — so the classifier answers the bare fallback too. The
+   bare N binding is GRP2's ("A,B", last declaration shadows), never
+   OUTER's integer. Base and HEAD both return "A,B" plus padding
+   (byte-identical UPLC); the round-4 head exited 6 here. *)
+let test_r5_multi_qualified_shadowed _ =
+  List.iter
+    (fun op ->
+      check_value_both ~label:("r5-multi-" ^ op)
+        ~ws:
+          ("       01 OUTER.\n"
+         ^ "           05 MID.\n"
+         ^ "               10 N PIC 9(3) VALUE 42.\n"
+         ^ "       01 GRP2.\n"
+         ^ "           05 N PIC X(3) VALUE \"A,B\".\n"
+         ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+        ~linkage:no_linkage
+        ~stmts:
+          (Printf.sprintf
+             {|           STRING %s DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|} op)
+        ~arg:unused_datum_arg
+        ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)")
+    [ "N OF MID"; "N OF MID OF OUTER" ]
+
+(* Round 5 B2 (reviewer probes B2-group-string/unstring/delimiter): N is a subordinate of a
+   REDEFINES group, so the read extracts from RAW through
+   ctx.redefines even though N's own declaration carries no
+   REDEFINES clause. The window covers the whole byte base, so every
+   use keeps base behavior: STRING "A,B", UNSTRING "A", delimiter
+   "X". Base and HEAD evaluate identically (byte-identical UPLC);
+   the round-4 head exited 6 / refused CBL-72 / CBL-70. *)
+let test_r5_redefines_group_subordinate_string _ =
+  check_value_both ~label:"r5-group-subordinate-string"
+    ~ws:
+      ("       01 RAW PIC X(3) VALUE \"A,B\".\n"
+     ^ "       01 GRP REDEFINES RAW.\n"
+     ^ "           05 N PIC 9(3).\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+let test_r5_redefines_group_subordinate_unstring _ =
+  check_value_both ~label:"r5-group-subordinate-unstring"
+    ~ws:
+      ("       01 RAW PIC X(3) VALUE \"A,B\".\n"
+     ^ "       01 GRP REDEFINES RAW.\n"
+     ^ "           05 N PIC 9(3).\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           UNSTRING N DELIMITED BY "," INTO OUT
+           END-UNSTRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
+
+let test_r5_redefines_group_subordinate_delimiter _ =
+  check_value_both ~label:"r5-group-subordinate-delimiter"
+    ~ws:
+      ("       01 RAW PIC X(3) VALUE \"A,B\".\n"
+     ^ "       01 GRP REDEFINES RAW.\n"
+     ^ "           05 N PIC 9(3).\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING "XA,BY" DELIMITED BY N INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+(* Round 5 B3 (reviewer probe B3-qualified-alias): the qualified read
+   uses the GRP_q_N binding directly — no redefines extraction — so
+   the classifier answers from N's own declaration (VALUE "A,B"
+   binds bytes), not from RAW. Base and HEAD both return "A,B" plus
+   padding (byte-identical UPLC); the round-4 head exited 6 here. *)
+let test_r5_qualified_alias_bytes _ =
+  check_value_both ~label:"r5-qualified-alias-bytes"
+    ~ws:
+      ("       01 GRP.\n"
+     ^ "           05 RAW PIC 9(3) VALUE 42.\n"
+     ^ "           05 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+(* Round 5 B4 (reviewer probes B4-bytes-unstring/delimiter): a numeric PIC with an
+   alphanumeric VALUE binds bytes, so the UNSTRING source and
+   delimiter checks must not refuse it. Base and HEAD both evaluate
+   ("A" / "X"); the round-4 head refused CBL-72 / CBL-70. *)
+let test_r5_bytes_valued_numeric_unstring _ =
+  check_value_both ~label:"r5-bytes-numeric-unstring"
+    ~ws:
+      ("       01 GRP.\n"
+     ^ "           05 N PIC 9(3) VALUE \"A,B\".\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           UNSTRING N OF GRP DELIMITED BY "," INTO OUT
+           END-UNSTRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
+
+let test_r5_bytes_valued_numeric_delimiter _ =
+  check_value_both ~label:"r5-bytes-numeric-delimiter"
+    ~ws:
+      ("       01 GRP.\n"
+     ^ "           05 N PIC 9(3) VALUE \"A,B\".\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING "XA,BY" DELIMITED BY N OF GRP INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
 let suite =
   "lane37_string_digits_length"
   >::: [
@@ -1065,6 +1196,18 @@ let suite =
          "r4-alias-unstring-numeric" >:: test_r4_alias_unstring_numeric;
          "r4-lengthof-qualified-parse-error"
          >:: test_r4_lengthof_qualified_parse_error;
+         "r5-multi-qualified-shadowed" >:: test_r5_multi_qualified_shadowed;
+         "r5-group-subordinate-string"
+         >:: test_r5_redefines_group_subordinate_string;
+         "r5-group-subordinate-unstring"
+         >:: test_r5_redefines_group_subordinate_unstring;
+         "r5-group-subordinate-delimiter"
+         >:: test_r5_redefines_group_subordinate_delimiter;
+         "r5-qualified-alias-bytes" >:: test_r5_qualified_alias_bytes;
+         "r5-bytes-numeric-unstring"
+         >:: test_r5_bytes_valued_numeric_unstring;
+         "r5-bytes-numeric-delimiter"
+         >:: test_r5_bytes_valued_numeric_delimiter;
          "no-formatter-when-unused" >:: test_no_formatter_when_unused;
          "formatter-shared" >:: test_formatter_shared;
        ]
