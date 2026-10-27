@@ -273,6 +273,24 @@ let check_value_both ~label ~ws ~linkage ~stmts ~arg ~expect =
       check_value ~label:(label ^ " @O") ~uplc ~arg ~expect)
     [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
 
+(* The program must compile at O1 and default (O3) but fault at run
+   time with [needle] in the pluc output (a pinned base-identical
+   fault, e.g. an unproven LENGTH OF scalar taking the base
+   list-count path). *)
+let check_fault_both ~label ~ws ~linkage ~stmts ~arg ~needle =
+  require_pluc ();
+  let source = prog ~id:"LANE37" ~ws ~linkage stmts in
+  List.iter
+    (fun level ->
+      let uplc = compile_source ~label ~source level in
+      let status, out = eval_uplc uplc arg in
+      assert_bool
+        (Printf.sprintf "%s: expected run-time fault %s, got status %d out %s"
+           label needle status
+           (String.sub out 0 (min 300 (String.length out))))
+        (status <> 0 && count_sub needle out > 0))
+    [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
+
 let no_linkage = ""
 let ws_out6 = "       01 WS-OUT PIC X(6) VALUE \"------\".\n"
 
@@ -1881,12 +1899,14 @@ let test_pp_tainted_move_string _ =
     ~arg:unused_datum_arg
     ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
 
-(* Round 6 pre-pass: LENGTH OF a tainted PIC 9 is the run-time byte
-   length — the source is 5 bytes ("A,BCD") while the digit width is
-   3, so only the run-time answer 5 discriminates (an untainted N
-   answers the constant 3). *)
+(* Round 7 (controller decision 1): LENGTH OF a write-unproven
+   PIC 9 keeps the base list-count lowering (the base faults with
+   "Expected list constant" there — verified against the base exe).
+   The round-6 run-time-bytes pin (5) encoded the deny-list taint;
+   the allow-list proves nothing for N (SET I TO bytes, MOVE I TO
+   N), so the outcome is base behavior, not a decided digit. *)
 let test_pp_tainted_move_length _ =
-  check_value_both ~label:"pp-tainted-move-length"
+  check_fault_both ~label:"pp-tainted-move-length"
     ~ws:
       ("       01 N PIC 9(3) VALUE 42.\n"
       ^ "       01 I PIC 9(5) VALUE 0.\n"
@@ -1899,7 +1919,7 @@ let test_pp_tainted_move_length _ =
            COMPUTE L = LENGTH OF N.
            GOBACK RETURNING L.
 |}
-    ~arg:unused_datum_arg ~expect:"(con integer 5)"
+    ~arg:unused_datum_arg ~needle:"Expected list constant"
 
 (* Round 6 pre-pass: SET index TO a byte-capable value taints the
    index — STRING keeps base behavior. *)

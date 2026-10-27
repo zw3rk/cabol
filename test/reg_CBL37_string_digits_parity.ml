@@ -1509,28 +1509,44 @@ let row_s_grpsubX_partial_qual_sdel =
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+    (* Round 7 (controller decision 1, R4 F1 class): a PIC 9(2)
+       window over byte-backed storage holds bytes, so the single
+       kind answer is Unknown and the CBL-70 refusal is gone — HEAD
+       faults exactly like the base. Interim hand-pin; the D7
+       generator re-derives it. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_partial_qual_ssrc =
   { name = "s-grpsubX-partial-qual-ssrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    (* Round 7 (controller decision 1, R4 F1 class): a qualified
+       PIC 9(2) window over byte-backed storage holds bytes, so the
+       single kind answer is Unknown — the old digits-from-bytes
+       value is gone and HEAD faults exactly like the base.
+       Interim hand-pin; the D7 generator re-derives it. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_partial_qual_udel =
   { name = "s-grpsubX-partial-qual-udel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+    (* Round 7 (controller decision 1, R4 F1 class): window over
+       byte-backed storage — Unknown, no CBL-70; HEAD faults
+       exactly like the base. Interim hand-pin; D7 re-derives. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_partial_qual_usrc =
   { name = "s-grpsubX-partial-qual-usrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(2)); use an alphanumeric item.") }
+    (* Round 7 (controller decision 1, R4 F1 class): window over
+       byte-backed storage — Unknown, no CBL-72; HEAD faults
+       exactly like the base. Interim hand-pin; D7 re-derives. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected list constant *)
 let row_s_grpsubX_whole_bare_len =
   { name = "s-grpsubX-whole-bare-len";
@@ -1572,28 +1588,40 @@ let row_s_grpsubX_whole_qual_sdel =
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+    (* Round 7 (controller decision 1, R4 F1 class): window over
+       byte-backed storage — Unknown, no CBL-70; HEAD faults
+       exactly like the base. Interim hand-pin; D7 re-derives. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_whole_qual_ssrc =
   { name = "s-grpsubX-whole-qual-ssrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    (* Round 7 (controller decision 1, R4 F1 class): window over
+       byte-backed storage — Unknown, digits-from-bytes gone; HEAD
+       faults exactly like the base. Interim hand-pin. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_whole_qual_udel =
   { name = "s-grpsubX-whole-qual-udel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+    (* Round 7 (controller decision 1, R4 F1 class): window over
+       byte-backed storage — Unknown, no CBL-70; HEAD faults
+       exactly like the base. Interim hand-pin; D7 re-derives. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_whole_qual_usrc =
   { name = "s-grpsubX-whole-qual-usrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
+    (* Round 7 (controller decision 1, R4 F1 class): window over
+       byte-backed storage — Unknown, no CBL-72; HEAD faults
+       exactly like the base. Interim hand-pin; D7 re-derives. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Evaluation error: Encountered error term *)
 let row_t_call_sha_ssrc =
   { name = "t-call-sha-ssrc";
@@ -1698,7 +1726,12 @@ let row_t_set_move_len =
     ws = "       01 N PIC 9(3) VALUE 42.\n       01 I PIC 9(3) VALUE 0.\n       01 SRC PIC X(3) VALUE \"A,B\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           SET I TO SRC.\n           MOVE I TO N.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = Value "(con integer 3)" }
+    (* Round 7 (controller decision 1): N is write-unproven
+       (SET I TO bytes, MOVE I TO N), so LENGTH OF keeps the base
+       list-count lowering and faults exactly like the base. The
+       old run-time-bytes pin measured an unproven storage.
+       Interim hand-pin; the D7 generator re-derives it. *)
+    head = EvalFault "Type mismatch: Expected list constant" }
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_t_set_move_ssrc =
   { name = "t-set-move-ssrc";

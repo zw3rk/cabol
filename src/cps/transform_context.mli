@@ -115,10 +115,10 @@ type context = {
   string_digits_use : (string * Cabol_common.Ast.loc) option ref;
       (** Lane 37 (user decision 2026-10-27): first-use record for the
           shared COBOL-digits formatter. See the [.ml] comment. *)
-  lane37_tainted : string list;
-      (** Lane 37 round 6 (controller decision 2): uppercased names
-          of WS items a procedure store may leave bytes in. See the
-          [.ml] comment. *)
+  lane37_kinds : (string * [ `Int | `Bytes | `Bool ] list) list;
+      (** Lane 37 round 7 (controller decision 1): storage key to
+          proven representation proofs, from the write-path
+          greatest fixpoint. See the [.ml] comment. *)
 }
 val empty_context : context
 val lookup_var :

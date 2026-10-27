@@ -3507,190 +3507,333 @@ let check_cbl76_numeric_values ctx =
     in
     first (cbl76_collect_violations ctx))
 
-(** Lane 37 round 6 (controller decision 2): the write-path census
-    pre-pass. Lists EVERY statement or construct that can store a
-    value into a WS numeric item, with file:line of the lowering that
-    decides the stored representation:
+(** Lane 37 round 7 (controller decision 1): ONE classifier,
+    allow-list. [operand_runtime_kind] is the only kind answer on
+    the STRING/UNSTRING/LENGTH OF paths; the pre-pass feeds it. A
+    PIC 9 declaration is never taken as proof of an integer — every
+    fact below is keyed by STORAGE (the binding the lowering
+    reads, via the shared resolver): a REDEFINES alias and its
+    base share one storage, so a write through either name is a
+    write to the storage and an alias read classifies by the
+    storage.
 
-    - MOVE / MOVE WITH DISCLOSURE of a byte-capable source
-      (transform.ml MOVE dispatch [~2180]: WS sources rebind verbatim;
-      LINKAGE sources unwrap by source PIC — bytes for PIC X,
-      integer for PIC 9; literals/elements/FUNCTION results keep
-      their own representation) — always an integer only for
-      integer literals and integer-bound WS/LINKAGE scalars and
-      numeric-table elements.
-    - MOVE CORRESPONDING leaves (transform.ml
-      [transform_move_corresponding ~6475]: per-leaf verbatim
-      rebinds) — integer only when the same-named source leaf is.
-    - COMPUTE of a single byte-capable operand (transform.ml
-      COMPUTE dispatch [~2305]: arithmetic ([AEBinary]) always
-      stores an integer — [PAdd]/[PSub]/[PMul]/[PDiv] fault on
-      bytes rather than store them — while a bare [AEOperand]
-      stores the operand's value verbatim, unwrapped from Data
-      for LINKAGE leaves only).
-    - ADD / SUBTRACT (transform.ml ADD/SUBTRACT dispatches):
-      ALWAYS an integer ([PAdd]/[PSub] of the current value).
-    - CALL ... RETURNING / FUNCTION results (transform.ml
-      [primop_call ~4078], transform_expr.ml [OpFunctionCall
-      ~1399]): the builtin table mixes integer (counts, sums,
-      asset values), bytestring (hashes, credentials, datum
-      bytes), boolean (verifies, comparisons) and Data results —
-      never assumed integer.
-    - UNSTRING receivers / STRING targets (transform.ml
-      [~3599]/[~3241]): byte strings (CBL-63 refuses numeric
-      receivers/targets, so on accepted programs these names are
-      alphanumeric and the taint is moot — recorded anyway).
-    - SET index TO value (transform.ml [transform_set_stmt
-      ~3964]: verbatim rebind) — integer only for integer values.
-      SET condition writes the parent's declared condition value
-      (CBL-76 keeps numeric parents numeric).
-    - PERFORM VARYING counter FROM value (transform_perform.ml
-      [transform_perform_varying ~577]: the counter binds the FROM
-      term verbatim first) — integer only for integer FROMs.
-      VARYING-MAP key/value and SEARCH indexes are genuine
-      iteration binders (fresh integer/Data bindings, never the
-      item's value): no taint — reads keep today's path, which is
-      base-identical.
-    - EVALUATE MATCHING arm binds (transform.ml
+    The allow-list (each proven source with the lowering seam that
+    decides the stored representation):
+
+    - integer literal ([OpInteger]; [scalar_default] binds [VInt]).
+    - arithmetic results: [COMPUTE] with an operator ([AEBinary];
+      transform.ml COMPUTE dispatch [~2305]: [PAdd]/[PSub]/[PMul]/
+      [PDiv] fault on bytes rather than store them), [ADD]/[SUBTRACT]
+      destinations (transform.ml ADD/SUBTRACT dispatches: [PAdd]/
+      [PSub] of the current value), and [LENGTH OF] ([AELengthOf]
+      always yields an integer).
+    - [PERFORM VARYING] counter with integer [FROM] and [BY]
+      (transform_perform.ml [transform_perform_varying ~577]: the
+      counter binds the FROM term verbatim first, stepped by BY).
+    - [INSPECT TALLYING] counters and STRING/UNSTRING pointer and
+      [TALLYING] destinations: integers by construction.
+    - [MOVE]/[MOVE WITH DISCLOSURE]/bare-[COMPUTE]/[SET] index
+      [TO] from an operand that itself classifies [Int].
+    - [SET] condition: the parent flag takes the 88's VALUE —
+      proven [Int] iff [cn_value] parses as an integer.
+    - [EVALUATE MATCHING] arm binds (transform.ml
       [transform_evaluate_matching ~6343]): PIC-directed unwraps
       of the bind's own WS-first declaration — a WS numeric name
-      unwraps to integer, so no taint (kept: the first-vs-last
-      declaration subtlety faults at base and must keep
-      faulting, which an "unknown" answer would mask).
-    - Paragraph/function parameters
-      (transform_perform.ml hybrid path): they CARRY the item's
-      value (identity overrides of unwrapped natives) — not
-      tainted; the F3 rule classifies reads as the declaration.
-    - No INITIALIZE statement exists in CABOL (no
-      [InitializeStmt]): nothing to record.
-    - INSPECT TALLYING counters, STRING/UNSTRING pointers and
-      TALLYINGs, EXIT PERFORM flags: integers by construction.
-    - GOBACK / ACCEPT / DISPLAY / EXIT / CONTINUE /
-      VALIDATE / ASSERT / REJECT: no WS stores.
+      unwraps to integer ([Int]), an alphanumeric one to bytes
+      ([Bytes]).
+    - [MOVE CORRESPONDING] leaves (transform.ml
+      [transform_move_corresponding ~6475]): per-leaf verbatim
+      rebinds — the destination leaf proves the source leaf's
+      kind. The leaf walk mirrors the lowering's
+      [collect_leaf_names] exactly (an 88-carrying item contributes
+      no leaf there either).
+    - text literals ([OpLiteral]; [Bytes]) and [STRING INTO]
+      targets (transform.ml [~3241]: byte strings) prove [Bytes].
+    - [TRUE]/[FALSE] literals and the allow-listed Bool builtins
+      ([lane37_bool_function]) prove [Bool].
 
-    For each path that can store bytes into a PIC 9 item on an
-    accepted program, the item's uppercased name joins the tainted
-    set; the lane-37 classifiers answer "unknown" (base behavior)
-    for every scalar read of it. The walk is flow-insensitive
-    (every paragraph, every nested statement list — paragraphs
-    splice inline, so every store is live) and runs to a fixpoint
-    for MOVE chains. Table-element destinations are NOT tainted:
-    element stores/reads are Data-list machinery whose base
-    behavior is fault-heavy and which the declared-pic element
-    rules already reproduce; taint would mask base faults. *)
+    Everything else is [Unknown]: [FUNCTION] results not proven,
+    [CALL ... RETURNING], map/SEARCH binders and copies of them,
+    LINKAGE/DATA leaves unless a proven rule covers them (the
+    LINKAGE PIC rule in [operand_runtime_kind]), table elements
+    unless proven (element reads/writes are Data-list machinery),
+    [UNSTRING INTO] targets, [INSPECT]/[INSPECT REPLACING]
+    targets, and any statement not listed above (no [INITIALIZE]
+    statement exists in CABOL; [GOBACK]/[ACCEPT]/[DISPLAY]/[EXIT]/
+    [CONTINUE]/[VALIDATE]/[ASSERT]/[REJECT] store nothing; [IF]/
+    [EVALUATE]/[SEARCH]/[PERFORM] bodies recurse; [PERFORM
+    PARAGRAPH]/[THRU] add nothing — every paragraph is walked, so
+    every store is live).
 
-(** True iff [name] may hold bytes after a procedure write (it is in
-    the pre-pass set). *)
-let lane37_tainted ctx name =
-  List.mem (String.uppercase_ascii name) ctx.lane37_tainted
+    Provenance is a greatest fixpoint over storages: start with
+    every candidate storage proven, drop any storage with a write
+    that is not proven under the current sets, repeat until
+    stable. A missed case costs a decided digit, never a changed
+    base success or a wrong refusal: [Unknown] always means base
+    behavior on lane 37 (read the value as-is) and no refusal on
+    lanes 36/38. *)
 
-(** The WS-only first pre-order description named [id], if any. *)
-let lane37_ws_desc ctx id =
-  let want = String.uppercase_ascii id in
-  let rec scan entries =
+(** Lane 37 round 7: STORAGE keys. A storage is the binding the
+    lowering reads, keyed by REDEFINES-equivalence, not by bare
+    name: a REDEFINES alias and its ultimate base share one key,
+    so a write through either name is a write to the storage and
+    an alias read classifies by the storage; same-named items in
+    different records (the R6 F2 shape) stay DISTINCT storages, so
+    a qualified read answers from its own winning declaration.
+    Keys encode the immediate parent record
+    ([upper-record ^ "\x00" ^ upper-name], ["" ] for top-level);
+    an alias takes its ultimate base's key. The case-sensitive
+    assoc walk mirrors
+    [transform_identifier]/[redefines_splice_write] exactly
+    (cycle-guarded); everything is uppercased after. *)
+let lane37_key_join record name = record ^ "\x00" ^ name
+
+(** The immediate parent record name of the description [d]
+    ([""] for top-level items), by physical identity: [d] comes
+    from the same post-desugar trees the resolver scans, so [==]
+    finds its exact node. *)
+let lane37_record_of_desc ctx (d : data_description) =
+  let rec scan record entries =
     List.find_map
       (fun entry ->
         match entry.node with
-        | DataDescription d when String.uppercase_ascii d.name = want ->
-            Some d
-        | DataDescription d -> scan d.subordinates
+        | DataDescription dd when dd == d -> Some record
+        | DataDescription dd -> scan dd.name dd.subordinates
         | ConditionName _ -> None)
       entries
   in
-  scan ctx.working_storage_entries
+  match scan "" ctx.working_storage_entries with
+  | Some record -> String.uppercase_ascii record
+  | None -> ""
 
-(** True iff [d]'s initial binding is bytes (or Data) rather than an
-    integer — the same decision [Transform_perf.scalar_default]
-    makes, read from the declaration (see [ws_desc_binds_integer]'s
-    doc comment for the mirror). *)
-let lane37_desc_binds_bytes (d : data_description) =
-  match d.usage with
-  | Some (Binary | Data) -> true
-  | _ -> (
-      match d.value with
-      | Some (OpInteger _) -> false
-      | Some _ -> true
-      | None -> (
-          match d.picture with
-          | Some pic
-            when (not (String.contains pic 'X' || String.contains pic 'x'
-                      || String.contains pic 'A' || String.contains pic 'a'))
-                 && String.contains pic '9' -> false
-          | _ -> true))
+(** The immediate parent record of the LAST pre-order WS match
+    of [name] ([""] for a top-level item), or [None] when [name]
+    denotes no WS item. *)
+let lane37_record_of_name ctx name =
+  let want = String.uppercase_ascii name in
+  let rec scan record entries best =
+    List.fold_left
+      (fun best entry ->
+        match entry.node with
+        | DataDescription dd when String.uppercase_ascii dd.name = want ->
+            Some record
+        | DataDescription dd -> scan dd.name dd.subordinates best
+        | ConditionName _ -> best)
+      best entries
+  in
+  match scan "" ctx.working_storage_entries None with
+  | Some record -> Some (String.uppercase_ascii record)
+  | None -> None
 
-(** True iff the value denoted by WS/LINKAGE name [id] may be bytes:
-    a tainted name, a bytes-binding declaration (WS-first, then
-    LINKAGE), or an undeclared name (conservative — no binding to
-    vouch for it). The LINKAGE scan is local: [find_datum_description]
-    is defined later in this file's [let-rec] chain. *)
-let lane37_name_may_be_bytes ctx tainted id =
-  if tainted id then true
-  else
-    match lane37_ws_desc ctx id with
-    | Some d -> lane37_desc_binds_bytes d
-    | None -> (
-        let want = String.uppercase_ascii id in
-        let rec scan entries =
-          List.find_map
-            (fun entry ->
-              match entry.node with
-              | DataDescription d
-                when String.uppercase_ascii d.name = want -> Some d
-              | DataDescription d -> scan d.subordinates
-              | ConditionName _ -> None)
-            entries
-        in
-        match
-          List.find_map
-            (fun (_, _, entries) -> scan entries)
-            ctx.linkage_records
-        with
-        | Some d -> lane37_desc_binds_bytes d
-        | None -> true)
+(** The storage key of the description [d] whose immediate parent
+    record is [record] ([None] when unknown — then scanned by
+    identity). *)
+let lane37_key_of_desc ctx record_opt (d : data_description) =
+  let upper_name = String.uppercase_ascii d.name in
+  match List.assoc_opt d.name ctx.redefines with
+  | Some _ ->
+      (* A REDEFINES alias: the ultimate base's key. The base
+         record is whatever the base's own binding uses (top-level
+         in practice); a base with no WS description leaves a key
+         no storage holds (LINKAGE bases read [Unknown]). *)
+      let base = follow_redefines ctx d.name in
+      let base_upper = String.uppercase_ascii base in
+      let base_record =
+        match lane37_record_of_name ctx base with
+        | Some record -> record
+        | None -> ""
+      in
+      lane37_key_join base_record base_upper
+  | None ->
+      let record =
+        match record_opt with
+        | Some record -> String.uppercase_ascii record
+        | None -> lane37_record_of_desc ctx d
+      in
+      lane37_key_join record upper_name
 
-(** True iff an OCCURS/MAP element read of table [arr] (or the
-    [field] side of a qualified element, mirroring
-    [array_elem_string_shape]) may be bytes: MAP-OF lookups by
-    value type, OCCURS elements by the declared element picture
-    (numeric WS/LINKAGE elements unwrap to integer — the
-    elem-move probe stores 7, not Data). *)
-let lane37_elem_may_be_bytes ctx arr =
-  match List.assoc_opt arr ctx.map_fields with
-  | Some md -> md.value_type <> MapInteger
-  | None -> (
-      match find_pic ctx arr with
-      | Some pic
-        when (not (String.contains pic 'X' || String.contains pic 'x'
-                  || String.contains pic 'A' || String.contains pic 'a'))
-             && String.contains pic '9' -> false
-      | _ -> true)
+(** True iff [pic] is an alphanumeric slot (PIC X/A,
+    case-insensitive) — the same rule [Transform.string_pic_is_alpha]
+    uses on the classifier side. *)
+let lane37_pic_is_alpha pic =
+  String.contains pic 'X' || String.contains pic 'x'
+  || String.contains pic 'A' || String.contains pic 'a'
 
-(** True iff storing operand [op] verbatim may store bytes. *)
-let lane37_src_may_be_bytes ctx tainted op =
+(** True iff [d] has the scalar shape provenance can reason about:
+    no DATA children (an 88 child is fine), no OCCURS, no MAP-OF,
+    not optional, DISPLAY usage. Groups, tables, USAGE DATA/BINARY
+    and friends keep today's lowering (base behavior) and never
+    prove a kind. *)
+let lane37_scalar_shape (d : data_description) =
+  (not (has_data_children d))
+  && d.occurs = None && (not d.occurs_dynamic)
+  && d.map_of = None && (not d.optional_item)
+  && (match d.usage with None | Some Display -> true | _ -> false)
+
+(** True iff [d] may start proven [Int]: scalar shape, an integer
+    initial binding ([ws_desc_binds_integer], the exact mirror of
+    [Transform_perf.scalar_default]), and a numeric picture or no
+    picture (the PIC 9/S9 gate for the [Int] answer lives in
+    [operand_runtime_kind]; the PIC-less case feeds the CBL-73 /
+    delimiter tier-2 rules). *)
+let lane37_int_candidate (d : data_description) =
+  lane37_scalar_shape d && ws_desc_binds_integer d
+  && (match d.picture with
+     | Some pic -> cbl76_numeric_pic pic
+     | None -> true)
+
+(** True iff [d] may start proven [Bytes]: scalar shape, a bytes
+    initial binding, and an alphanumeric picture or no picture. *)
+let lane37_bytes_candidate (d : data_description) =
+  lane37_scalar_shape d && not (ws_desc_binds_integer d)
+  && (match d.picture with
+     | Some pic -> lane37_pic_is_alpha pic
+     | None -> true)
+
+(** No WS storage ever proves [Bool]: an [OpBool] VALUE binds
+    integer 0 ([scalar_default]'s [Some _] case), so no initial
+    binding is a Bool. [Bool] answers come only from [TRUE]/[FALSE]
+    literals and the allow-listed Bool builtins. The fixpoint keeps
+    the (always empty) Bool set so the write rule holds uniformly. *)
+
+(** Lane 37 round 7: the proven-[Bool] FUNCTION allow-list.
+    Every name below evaluates to a UPLC Bool on every path
+    (verify* / comparison primops); every other FUNCTION result is
+    [Unknown] (the builtin table mixes integers, bytestrings, bools
+    and Data). Both hyphen and underscore spellings, as in the
+    [OpFunctionCall] table. *)
+let lane37_bool_function fname =
+  match String.uppercase_ascii fname with
+  | "VERIFY-ED25519" | "VERIFY_ED25519"
+  | "VERIFY-ED25519-SIGNATURE" | "VERIFY_ED25519_SIGNATURE"
+  | "VERIFY-ECDSA-SECP256K1-SIGNATURE" | "VERIFY_ECDSA_SECP256K1_SIGNATURE"
+  | "VERIFY-SCHNORR-SECP256K1-SIGNATURE"
+  | "VERIFY_SCHNORR_SECP256K1_SIGNATURE" -> true
+  | "EQ-BYTESTRING" | "EQ_BYTESTRING" | "EQUALS-BYTESTRING"
+  | "EQUALS_BYTESTRING" | "EQ-BYTES" | "EQ_BYTES" | "EQUALS-BYTES"
+  | "EQUALS_BYTES" -> true
+  | "LT-BYTESTRING" | "LT_BYTESTRING" | "LESS-THAN-BYTESTRING"
+  | "LESS_THAN_BYTESTRING" | "LT-BYTES" | "LT_BYTES"
+  | "LESS-THAN-BYTES" | "LESS_THAN_BYTES" -> true
+  | "LE-BYTESTRING" | "LE_BYTESTRING" | "LESS-THAN-EQUALS-BYTESTRING"
+  | "LESS_THAN_EQUALS_BYTESTRING" | "LESS-THAN-OR-EQUAL-BYTESTRING"
+  | "LESS_THAN_OR_EQUAL_BYTESTRING" | "LESS-THAN-EQUAL-BYTESTRING"
+  | "LESS_THAN_EQUAL_BYTESTRING" | "LE-BYTES" | "LE_BYTES"
+  | "LESS-THAN-EQUALS-BYTES" | "LESS_THAN_EQUALS_BYTES"
+  | "LESS-THAN-OR-EQUAL-BYTES" | "LESS_THAN_OR_EQUAL_BYTES"
+  | "LESS-THAN-EQUAL-BYTES" | "LESS_THAN_EQUAL_BYTES" -> true
+  | "EQ-INTEGER" | "EQ_INTEGER" | "EQUALS-INTEGER" | "EQUALS_INTEGER"
+  | "LT-INTEGER" | "LT_INTEGER" | "LESS-THAN-INTEGER"
+  | "LESS_THAN_INTEGER" | "LE-INTEGER" | "LE_INTEGER"
+  | "LESS-THAN-EQUALS-INTEGER" | "LESS_THAN_EQUALS_INTEGER"
+  | "LESS-THAN-OR-EQUAL-INTEGER" | "LESS_THAN_OR_EQUAL_INTEGER"
+  | "LESS-THAN-EQUAL-INTEGER" | "LESS_THAN_EQUAL_INTEGER" -> true
+  | "EQ-DATA" | "EQ_DATA" | "EQUALS-DATA" | "EQUALS_DATA"
+  | "DATA-EQUALS" | "DATA_EQUALS" -> true
+  | _ -> false
+
+(** The storage key a [ws_read] resolution reads, or [None]
+    when the read is not a WS scalar storage (linkage /
+    script-param / local / element / fault reads never prove).
+    REDEFINES aliases resolve to their ultimate base key, so an
+    alias read classifies by the storage; same-named items in
+    different records keep distinct keys (R6 F2). *)
+let lane37_key_of_rd ctx rd =
+  match rd with
+  | WsBare (Some d) -> Some (lane37_key_of_desc ctx None d)
+  | WsQualified (record_name, d) ->
+      Some (lane37_key_of_desc ctx (Some record_name) d)
+  | WsAlias { base_name; _ } ->
+      let base = follow_redefines ctx base_name in
+      let base_record =
+        match lane37_record_of_name ctx base with
+        | Some record -> record
+        | None -> ""
+      in
+      Some
+        (lane37_key_join base_record (String.uppercase_ascii base))
+  | WsLocal _ | WsScriptParam _ | WsLinkage _ | WsBare None
+  | WsFaultFieldNotFound _ | WsFaultUnresolved _ | WsUndeclared ->
+      None
+
+(** All storage keys a write to the bare spelling [name] may
+    land on: the key of every WS description so named, in any
+    record (the lowering writes the winning binding, which
+    flow-insensitive analysis cannot name). A REDEFINES alias's
+    own description keys to its base, so both land together.
+    Over-marking only ever drops a proof (safe); keys with no
+    candidate storage are ignored by the fixpoint. *)
+let lane37_write_keys ctx name =
+  let rec scan record entries acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription d ->
+            let acc =
+              if same_ident d.name name then
+                lane37_key_of_desc ctx (Some record) d :: acc
+              else acc
+            in
+            scan d.name d.subordinates acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  List.sort_uniq String.compare
+    (scan "" ctx.working_storage_entries [])
+
+(** The storage key the operand [op] reads under the plain shared
+    resolution (the pre-pass context carries no overrides, so this
+    is the resolution the lowering starts from). [None] for
+    non-storage reads. *)
+let lane37_storage_key_of_operand ctx op =
+  lane37_key_of_rd ctx (resolve_ws_operand ctx op)
+
+(** The proofs the operand [op] carries under the current
+    fixpoint state [proofs_of] (storage key to proven proofs):
+    literals and proven builtins directly; WS scalar reads from
+    their storage's current proofs; everything else (LINKAGE and
+    DATA leaves, table elements, unproven FUNCTION results,
+    iteration binders, undeclared names) proves nothing. This is
+    the ONE provenance function: the fixpoint ([W_copy] checks)
+    and [operand_runtime_kind] (the final answer) share it. *)
+let lane37_operand_proofs proofs_of ctx op =
   match op with
-  | OpLiteral _ -> true
-  | OpInteger _ -> false
-  | OpBool _ -> true
-  | OpIdentifier id -> lane37_name_may_be_bytes ctx tainted id
-  | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
-      lane37_name_may_be_bytes ctx tainted field
-  | OpArrayAccess (arr, _) -> lane37_elem_may_be_bytes ctx arr
-  | OpQualifiedArray (field, _, _) -> lane37_elem_may_be_bytes ctx field
-  | OpFunctionCall _ -> true
+  | OpInteger _ -> [ `Int ]
+  | OpLiteral _ -> [ `Bytes ]
+  | OpBool _ -> [ `Bool ]
+  | OpFunctionCall (fname, _) ->
+      if lane37_bool_function fname then [ `Bool ] else []
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
+      match lane37_storage_key_of_operand ctx op with
+      | None -> []
+      | Some key -> (
+          match List.assoc_opt key proofs_of with
+          | None -> []
+          | Some proofs -> proofs))
+  | OpArrayAccess _ | OpQualifiedArray _ -> []
 
-(** True iff arithmetic expression [expr] stored verbatim may be
-    bytes: a bare operand keeps its representation, while
-    [AEBinary] ([PAdd]/[PSub]/[PMul]/[PDiv]) and [AELengthOf] (every
-    LENGTH OF path yields an integer) always store an integer
-    (faulting on bytes). *)
-let lane37_arith_may_be_bytes ctx tainted expr =
-  match expr with
-  | AEOperand op -> lane37_src_may_be_bytes ctx tainted op
-  | AEBinary _ | AELengthOf _ -> false
+(** A write to a storage, in fixpoint terms: [W_copy] is proven
+    for a proof iff the operand carries it ([MOVE]/bare-[COMPUTE]/
+    [SET] index verbatim stores, [MOVE CORRESPONDING] per-leaf
+    rebinds); [W_copy2] iff both operands carry it ([PERFORM
+    VARYING] binds FROM first, stepped by BY); [W_always]
+    unconditionally (arithmetic, counters, [LENGTH OF], PIC-directed
+    [MATCHING] binds, [STRING INTO]/[SET] condition values);
+    [W_never] for anything unproven ([CALL ... RETURNING],
+    [UNSTRING INTO], [INSPECT] targets, ...). *)
+type lane37_write =
+  | W_copy of Cabol_common.Ast.operand
+  | W_copy2 of Cabol_common.Ast.operand * Cabol_common.Ast.operand
+  | W_always of [ `Int | `Bytes | `Bool ]
+  | W_never
 
-(** Elementary (leaf) descendants [(name, desc)] of a WS or LINKAGE
-    record, for MOVE CORRESPONDING taint. *)
-let lane37_record_leaves ctx rec_name =
+(** Elementary leaf names of a WS or LINKAGE record, for MOVE
+    CORRESPONDING writes. Mirrors the lowering's
+    [Transform.transform_move_corresponding]/[collect_leaf_names]
+    exactly — including its 88 behavior (an 88-carrying item
+    contributes no leaf there, so no write is recorded either);
+    the lowering is the contract here. *)
+let lane37_corr_leaves ctx rec_name =
   let want = String.uppercase_ascii rec_name in
   let rec find_top entries =
     List.find_map
@@ -3717,7 +3860,7 @@ let lane37_record_leaves ctx rec_name =
   | None -> []
   | Some d ->
       let rec leaves acc desc =
-        if desc.subordinates = [] then (desc.name, desc) :: acc
+        if desc.subordinates = [] then desc.name :: acc
         else
           List.fold_left
             (fun acc entry ->
@@ -3728,123 +3871,232 @@ let lane37_record_leaves ctx rec_name =
       in
       leaves [] d
 
-(** New taints (uppercased names) from one statement, given the
-    current taint predicate. Nested statement lists recurse;
-    conditions hold no stores and are not walked. *)
-let rec lane37_taints_of_stmt ctx tainted st =
-  let upper id = String.uppercase_ascii id in
-  let guard taint ids = if taint then List.map upper ids else [] in
+(** The WS description owning the 88 condition name [cn_name]
+    (first pre-order hit, like the lowering's WS-first
+    [condition_values] merge), or [None] for LINKAGE/undeclared
+    parents (a [SET] there writes no WS storage). *)
+let lane37_88_parent ctx cn_name =
+  let rec scan entries =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription d ->
+            let here =
+              List.exists
+                (fun sub ->
+                  match sub.node with
+                  | ConditionName cn -> same_ident cn.cn_name cn_name
+                  | DataDescription _ -> false)
+                d.subordinates
+            in
+            if here then Some d else scan d.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  scan ctx.working_storage_entries
+
+(** The proof an [EVALUATE MATCHING] arm bind of [name] stores:
+    the PIC-directed unwrap of the bind's own WS-first
+    declaration (integer for numeric PIC, bytes for alphanumeric),
+    or [None] when the bind proves nothing recordable. *)
+let lane37_match_bind_proof ctx name =
+  match find_data_desc ctx name with
+  | None -> None
+  | Some d -> (
+      match d.picture with
+      | Some pic when cbl76_numeric_pic pic -> Some `Int
+      | Some pic when lane37_pic_is_alpha pic -> Some `Bytes
+      | _ -> None)
+
+(** Storage keys a write to the destination operand [dest]
+    lands on. Element destinations ([OpArrayAccess]/
+    [OpQualifiedArray]) write Data-list machinery, not a scalar
+    storage: no keys. A qualified destination marks its winning
+    member's key (alias-aware); if the member cannot be found, the
+    bare fan-out. *)
+let lane37_dest_keys ctx dest =
+  match dest with
+  | OpIdentifier id -> lane37_write_keys ctx id
+  | OpQualified (field, record) -> (
+      match
+        List.find_map
+          (fun entry ->
+            match entry.node with
+            | DataDescription d when same_ident d.name record ->
+                Some d
+            | _ -> None)
+          ctx.working_storage_entries
+      with
+      | None -> lane37_write_keys ctx field
+      | Some record_desc -> (
+          match find_winning_qualified_member record_desc field with
+          | None -> lane37_write_keys ctx field
+          | Some member ->
+              [ lane37_key_of_desc ctx (Some record) member ]))
+  | OpQualifiedMulti (field, _) -> lane37_write_keys ctx field
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpArrayAccess _
+  | OpQualifiedArray _ | OpFunctionCall _ ->
+      []
+
+(** [(key, write)] pairs from one statement. Nested statement
+    lists recurse; conditions hold no stores and are not walked.
+    Binder shadowing (SEARCH indexes, MAP keys/values, MATCHING
+    binds, VARYING accumulators, the linkage-leaf cache) resolves
+    under the pre-pass context's empty override table, so a write
+    to a shadowed name marks the same-named storage: over-marking,
+    hence proof-dropping, hence safe. *)
+let rec lane37_writes_of_stmt ctx st =
+  let at_keys keys write = List.map (fun k -> (k, write)) keys in
   match st.node with
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
-      let taint = lane37_src_may_be_bytes ctx tainted src.node in
-      (match dest with
-      | OpIdentifier id -> guard taint [ id ]
-      | _ -> [])
+      at_keys (lane37_dest_keys ctx dest) (W_copy src.node)
   | MoveCorresponding (src_rec, dst_rec, _) ->
-      let src_leaves = lane37_record_leaves ctx src_rec in
-      let dst_leaves = lane37_record_leaves ctx dst_rec in
+      (* Mirror the lowering's per-leaf moves exactly (see
+         [Transform.transform_move_corresponding]): the source leaf
+         is read through its QUALIFIED binding (never the bare
+         winner — a same-named destination field would shadow it),
+         and the destination leaf is written through its qualified
+         binding. *)
+      let src_leaves = lane37_corr_leaves ctx src_rec in
+      let dst_leaves = lane37_corr_leaves ctx dst_rec in
       List.concat_map
-        (fun (dname, _) ->
+        (fun dname ->
           match
-            List.find_opt
-              (fun (sname, _) -> same_ident sname dname)
-              src_leaves
+            List.find_opt (fun sname -> same_ident sname dname) src_leaves
           with
-          | Some (_, sdesc) ->
-              let taint =
-                tainted sdesc.name
-                || lane37_desc_binds_bytes sdesc
-              in
-              guard taint [ dname ]
+          | Some sname ->
+              at_keys
+                (lane37_dest_keys ctx (OpQualified (dname, dst_rec)))
+                (W_copy (OpQualified (sname, src_rec)))
           | None -> [])
         dst_leaves
-  | AddStmt { on_size_error; not_on_size_error; _ }
-  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
-      lane37_taints_of_opt_list ctx tainted on_size_error
-      @ lane37_taints_of_opt_list ctx tainted not_on_size_error
+  | AddStmt { dest; on_size_error; not_on_size_error; _ }
+  | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
+      at_keys (lane37_dest_keys ctx dest) (W_always `Int)
+      @ lane37_writes_of_opt_list ctx on_size_error
+      @ lane37_writes_of_opt_list ctx not_on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
-      let taint = lane37_arith_may_be_bytes ctx tainted expr.node in
-      guard taint (dest :: extra_dests)
-      @ lane37_taints_of_opt_list ctx tainted on_size_error
-      @ lane37_taints_of_opt_list ctx tainted not_on_size_error
+      let write =
+        match expr.node with
+        | AEOperand op -> W_copy op
+        | AEBinary _ -> W_always `Int
+        | AELengthOf _ -> W_always `Int
+      in
+      List.concat_map
+        (fun id -> at_keys (lane37_write_keys ctx id) write)
+        (dest :: extra_dests)
+      @ lane37_writes_of_opt_list ctx on_size_error
+      @ lane37_writes_of_opt_list ctx not_on_size_error
   | SetStmt (SetIndex (id, value)) ->
-      guard (lane37_src_may_be_bytes ctx tainted value) [ id ]
-  | SetStmt (SetCondition _) -> []
-  | StringStmt s -> [ upper s.target ]
-  | UnstringStmt u -> List.map upper u.targets
+      at_keys (lane37_write_keys ctx id) (W_copy value)
+  | SetStmt (SetCondition (cn_name, _)) -> (
+      (* The parent flag takes the 88's VALUE: proven [Int] iff it
+         parses as an integer, [Bytes] otherwise (CBL-76 keeps
+         numeric parents numeric). *)
+      match lane37_88_parent ctx cn_name with
+      | None -> []
+      | Some parent -> (
+          match
+            List.find_map
+              (fun sub ->
+                match sub.node with
+                | ConditionName cn when same_ident cn.cn_name cn_name ->
+                    Some cn.cn_value
+                | _ -> None)
+              parent.subordinates
+          with
+          | None -> []
+          | Some value ->
+              let proof =
+                match int_of_string_opt value with
+                | Some _ -> `Int
+                | None -> `Bytes
+              in
+              at_keys [ lane37_key_of_desc ctx None parent ] (W_always proof)))
+  | StringStmt s ->
+      at_keys (lane37_write_keys ctx s.target) (W_always `Bytes)
+      @ (match s.string_pointer with
+        | None -> []
+        | Some p -> at_keys (lane37_write_keys ctx p) (W_always `Int))
+  | UnstringStmt u ->
+      List.concat_map
+        (fun t -> at_keys (lane37_write_keys ctx t) W_never)
+        u.targets
+      @ (match u.unstring_pointer with
+        | None -> []
+        | Some p -> at_keys (lane37_write_keys ctx p) (W_always `Int))
+      @ (match u.tallying with
+        | None -> []
+        | Some t -> at_keys (lane37_write_keys ctx t) (W_always `Int))
   | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
-      lane37_taints_of_stmts ctx tainted at_end
+      lane37_writes_of_stmts ctx at_end
       @ List.concat_map
-          (fun (_, body) -> lane37_taints_of_stmts ctx tainted body)
+          (fun (_, body) -> lane37_writes_of_stmts ctx body)
           when_clauses
   | SearchStmt (SearchAll { at_end; when_clause = (_, body); _ }) ->
-      lane37_taints_of_stmts ctx tainted at_end
-      @ lane37_taints_of_stmts ctx tainted body
+      lane37_writes_of_stmts ctx at_end
+      @ lane37_writes_of_stmts ctx body
   | CallStmt c -> (
       match c.returning with
-      | Some r -> [ upper r ]
+      | Some r -> at_keys (lane37_write_keys ctx r) W_never
       | None -> [])
-  | PerformStmt (PerformVarying { varying; from; body; _ }) ->
-      guard (lane37_src_may_be_bytes ctx tainted from.node) [ varying ]
-      @ lane37_taints_of_stmts ctx tainted body
+  | PerformStmt (PerformVarying { varying; from; by; body; _ }) ->
+      at_keys (lane37_write_keys ctx varying)
+        (W_copy2 (from.node, by.node))
+      @ lane37_writes_of_stmts ctx body
   | PerformStmt (PerformUntil { body; _ }) ->
-      lane37_taints_of_stmts ctx tainted body
+      lane37_writes_of_stmts ctx body
   | PerformStmt (PerformVaryingMap { body; _ }) ->
-      lane37_taints_of_stmts ctx tainted body
+      lane37_writes_of_stmts ctx body
   | PerformStmt (PerformParagraph _ | PerformThru _) -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
-      lane37_taints_of_stmts ctx tainted then_stmts
+      lane37_writes_of_stmts ctx then_stmts
       @ (match else_stmts with
-        | Some bodies -> lane37_taints_of_stmts ctx tainted bodies
+        | Some bodies -> lane37_writes_of_stmts ctx bodies
         | None -> [])
   | EvaluateStmt { when_clauses; when_other; _ } ->
       List.concat_map
-        (fun (_, body) -> lane37_taints_of_stmts ctx tainted body)
+        (fun (_, body) -> lane37_writes_of_stmts ctx body)
         when_clauses
       @ (match when_other with
-        | Some bodies -> lane37_taints_of_stmts ctx tainted bodies
+        | Some bodies -> lane37_writes_of_stmts ctx bodies
         | None -> [])
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       List.concat_map
-        (fun arm -> lane37_taints_of_stmts ctx tainted arm.arm_stmts)
+        (fun arm ->
+          List.concat_map
+            (fun bind ->
+              match lane37_match_bind_proof ctx bind with
+              | None -> (
+                  match find_data_desc ctx bind with
+                  | None -> []
+                  | Some _ ->
+                      at_keys (lane37_write_keys ctx bind) W_never)
+              | Some proof ->
+                  at_keys (lane37_write_keys ctx bind)
+                    (W_always proof))
+            arm.arm_binds
+          @ lane37_writes_of_stmts ctx arm.arm_stmts)
         arms
       @ (match when_other with
-        | Some bodies -> lane37_taints_of_stmts ctx tainted bodies
+        | Some bodies -> lane37_writes_of_stmts ctx bodies
         | None -> [])
-  | InspectStmt { target; _ } | InspectReplacingStmt { target; _ } ->
-      [ upper target ]
+  | InspectStmt { target; tallying; _ } ->
+      at_keys (lane37_write_keys ctx target) W_never
+      @ at_keys (lane37_write_keys ctx tallying) (W_always `Int)
+  | InspectReplacingStmt { target; _ } ->
+      at_keys (lane37_write_keys ctx target) W_never
   | ValidateStmt _ | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
   | GobackStmt _ | AcceptStmt | DisplayStmt _ | ExitCircuitStmt
   | ExitPerformStmt | ContinueStmt ->
       []
 
-and lane37_taints_of_stmts ctx tainted stmts =
-  List.concat_map (lane37_taints_of_stmt ctx tainted) stmts
+and lane37_writes_of_stmts ctx stmts =
+  List.concat_map (lane37_writes_of_stmt ctx) stmts
 
-and lane37_taints_of_opt_list ctx tainted = function
-  | Some bodies -> lane37_taints_of_stmts ctx tainted bodies
+and lane37_writes_of_opt_list ctx = function
+  | Some bodies -> lane37_writes_of_stmts ctx bodies
   | None -> []
-
-(** The write-path pre-pass (controller decision 2): every paragraph
-    and entry point body, flow-insensitive, to a fixpoint for MOVE
-    chains. Returns uppercased names. *)
-let collect_lane37_taint ctx paragraphs entry_sentence_lists =
-  let all =
-    List.concat_map
-      (fun (p : paragraph node) -> List.concat p.node.sentences)
-      paragraphs
-    @ List.concat_map List.concat entry_sentence_lists
-  in
-  let rec fix tainted =
-    let is_tainted id = List.mem (String.uppercase_ascii id) tainted in
-    let added = lane37_taints_of_stmts ctx is_tainted all in
-    let merged =
-      List.sort_uniq String.compare (tainted @ added)
-    in
-    if List.length merged = List.length tainted then tainted
-    else fix merged
-  in
-  fix []
 
 (** Lane 37 round 6 (R3 F3, controller decision 4): the resolution
     lane-37 classifiers use for an operand. A carrying override —
@@ -3871,49 +4123,343 @@ let resolve_ws_operand_for_classify ctx op =
       resolve_ws_operand { ctx with local_overrides = [] } op
   | rd, _ -> rd
 
-(** Lane 37 round 6 (controller addendum B): ONE entry point to the
-    run-time representation classifier for lanes 36/38 (and lane
-    37 itself). Built on the shared resolver
+(** All WS scalar descriptions merged by storage key (every
+    nesting level; LINKAGE lives outside this table — LINKAGE
+    leaves never prove through writes). *)
+let lane37_collect_storages ctx =
+  let rec walk record acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription d ->
+            walk d.name
+              ((lane37_key_of_desc ctx (Some record) d, d) :: acc)
+              d.subordinates
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  walk "" [] ctx.working_storage_entries
+
+(** The proofs a storage key currently holds: [None] when the key
+    is not a candidate storage (groups, tables, DATA usages and
+    friends keep today's lowering). *)
+let lane37_proofs_of kinds key = List.assoc_opt key kinds
+
+(** True iff the resolution [rd] reads a storage whose fixpoint
+    proofs include [Int] (the PIC gate is the caller's: the [Int]
+    answer needs a numeric picture, the CBL-73 / delimiter tier-2
+    rules need a missing one). *)
+let lane37_storage_holds_int ctx rd =
+  match lane37_key_of_rd ctx rd with
+  | None -> false
+  | Some key -> (
+      match lane37_proofs_of ctx.lane37_kinds key with
+      | Some proofs -> List.mem `Int proofs
+      | None -> false)
+
+(** A LINKAGE-only description scan (the WS-first [find_data_desc]
+    could return a WS shadow; a WS/LINKAGE collision is CBL-61 on
+    the Cardano target, but the classifier is target-independent). *)
+let lane37_linkage_desc ctx name =
+  let want = String.uppercase_ascii name in
+  let rec scan entries =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription d when String.uppercase_ascii d.name = want ->
+            Some d
+        | DataDescription d -> scan d.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
+
+(** The proven kind of a LINKAGE leaf read: LINKAGE items are
+    read-only (procedure writes are CBL-57), so a PIC 9/S9 scalar
+    leaf always denotes an integer datum and a PIC X scalar leaf a
+    byte string — the same PIC-directed assumption the arithmetic
+    and comparison lowerings already make ([is_linkage_field_expr]
+    unwraps by PIC). Anything else (groups, tables, PIC-less,
+    non-DISPLAY) is [Unknown]. *)
+let lane37_linkage_kind ctx name =
+  match lane37_linkage_desc ctx name with
+  | None -> `Unknown
+  | Some d ->
+      if
+        (not (has_data_children d))
+        && d.occurs = None && (not d.occurs_dynamic)
+        && d.map_of = None && (not d.optional_item)
+        && (match d.usage with
+           | None | Some Display -> true
+           | _ -> false)
+      then
+        match d.picture with
+        | Some pic when cbl76_numeric_pic pic -> `Int
+        | Some pic when lane37_pic_is_alpha pic -> `Bytes
+        | _ -> `Unknown
+      else `Unknown
+
+(** True iff [d] is an unsubscripted table (or list-valued
+    OCCURS-DYNAMIC binding): its term is a UPLC list, never an
+    integer or bytestring. *)
+let lane37_is_table_desc (d : data_description) =
+  d.occurs <> None || d.occurs_dynamic
+
+(** The kind answer for a WS scalar description [d] whose
+    immediate parent record is [record] ([None] scans by identity):
+    the storage's fixpoint proofs, gated by the declaration's own
+    picture (the PIC 9/S9 gate for [Int]; alphanumeric-or-absent
+    for [Bytes]). [Bool] needs no gate (no WS storage ever proves
+    it). *)
+let lane37_kind_of_ws_desc ctx record_opt (d : data_description) =
+  if lane37_is_table_desc d then `List
+  else
+    match
+      lane37_proofs_of ctx.lane37_kinds
+        (lane37_key_of_desc ctx record_opt d)
+    with
+    | None -> `Unknown
+    | Some proofs ->
+        if
+          List.mem `Int proofs
+          && (match d.picture with
+             | Some pic -> cbl76_numeric_pic pic
+             | None -> false)
+        then `Int
+        else if
+          List.mem `Bytes proofs
+          && (match d.picture with
+             | Some pic -> lane37_pic_is_alpha pic
+             | None -> true)
+        then `Bytes
+        else if List.mem `Bool proofs then `Bool
+        else `Unknown
+
+(** The greatest fixpoint over storages: start every candidate
+    proven, drop any storage with a write that is not proven under
+    the current sets, repeat until stable. [writes] is collected
+    once (flow-insensitive); only the sets shrink, so iteration
+    terminates. *)
+let lane37_fixpoint ctx stored_kinds writes =
+  (* Per-key, per-proof check: a proof survives iff every write to
+     the key proves it. *)
+  let check_key proofs_of (key, proofs) =
+    let relevant =
+      List.filter_map
+        (fun (k, w) -> if String.equal k key then Some w else None)
+        writes
+    in
+    List.filter
+      (fun (p : [ `Int | `Bytes | `Bool ]) ->
+        List.for_all
+          (fun w ->
+            match w with
+            | W_copy op ->
+                List.mem p (lane37_operand_proofs proofs_of ctx op)
+            | W_copy2 (a, b) ->
+                List.mem p (lane37_operand_proofs proofs_of ctx a)
+                && List.mem p (lane37_operand_proofs proofs_of ctx b)
+            | W_always q -> p = q
+            | W_never -> false)
+          relevant)
+      proofs
+  in
+  let by_key (a, _) (b, _) = String.compare a b in
+  let rec fix proofs_of =
+    let next =
+      List.map
+        (fun (key, proofs) -> (key, check_key proofs_of (key, proofs)))
+        proofs_of
+    in
+    let norm =
+      List.sort by_key
+        (List.map
+           (fun (k, ps) -> (k, List.sort compare ps))
+           next)
+    in
+    let prev =
+      List.sort by_key
+        (List.map
+           (fun (k, ps) -> (k, List.sort compare ps))
+           proofs_of)
+    in
+    if norm = prev then proofs_of else fix next
+  in
+  fix stored_kinds
+
+(** The write-path pre-pass (controller decision 1): every
+    paragraph and entry point body, flow-insensitive, to the
+    greatest fixpoint for write chains. Returns storage key to
+    proven proofs. *)
+let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
+  let all =
+    List.concat_map
+      (fun (p : paragraph node) -> List.concat p.node.sentences)
+      paragraphs
+    @ List.concat_map List.concat entry_sentence_lists
+  in
+  let writes = lane37_writes_of_stmts ctx all in
+  let merged = lane37_collect_storages ctx in
+  let by_key =
+    List.fold_left
+      (fun acc (key, d) ->
+        match List.assoc_opt key acc with
+        | None -> (key, [ d ]) :: acc
+        | Some ds -> (key, d :: ds) :: List.remove_assoc key acc)
+      [] merged
+  in
+  let kinds =
+    List.filter_map
+      (fun (key, ds) ->
+        (* Group descs bind no scalar storage (their subordinates do,
+           under the same key), so only scalar descs constrain the
+           candidacy — a group REDEFINES alias over an integer base
+           must not veto the windows' proofs. *)
+        let scalar_ds =
+          List.filter
+            (fun (d : data_description) -> not (has_data_children d))
+            ds
+        in
+        match scalar_ds with
+        | [] -> None
+        | _ ->
+            let int_ok = List.for_all lane37_int_candidate scalar_ds in
+            let bytes_ok =
+              List.for_all lane37_bytes_candidate scalar_ds
+            in
+            (match (int_ok, bytes_ok) with
+            | false, false -> None
+            | _ ->
+                Some
+                  (key,
+                   (if int_ok then [ `Int ] else [])
+                   @ (if bytes_ok then [ `Bytes ] else []))))
+      by_key
+  in
+  lane37_fixpoint ctx kinds writes
+
+(** Lane 37 round 7 (controller decision 1 + addendum B): ONE
+    entry point to the run-time representation classifier for
+    lanes 36/38 (and lane 37 itself). Built on the shared resolver
     ([resolve_ws_operand_for_classify], hence F3-aware) and the
-    write-path pre-pass ([lane37_tainted]). *)
+    write-path fixpoint ([collect_lane37_storage_kinds], keyed by
+    storage).
+
+    Contract — what each answer guarantees about the operand's
+    COMPILED term, evaluated without any use-site unwrap:
+    - [`Int]: the term is a UPLC Integer on every reaching path:
+      an integer literal, or a scalar WS storage whose every
+      declaration is PIC 9/S9-shaped with an integer initial
+      binding and whose every procedure write stores a proven
+      integer, or a LINKAGE PIC 9/S9 scalar leaf (read-only
+      datum, PIC-directed like the arithmetic lowerings).
+    - [`Bytes]: the term is a UPLC ByteString on every reaching
+      path: an alphanumeric literal, or a scalar WS storage with
+      an alphanumeric-or-absent picture, bytes initial binding
+      and all-bytes writes, or a LINKAGE PIC X scalar leaf.
+    - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal or
+      an allow-listed Bool builtin ([lane37_bool_function]).
+    - [`List]: the term is a UPLC list: an unsubscripted OCCURS
+      table (or OCCURS DYNAMIC) binding.
+    - [`Unknown]: anything else — write-unproven storages (either
+      representation may arrive), tables with OCCURS elements
+      (Plutus Data until the use site unwraps), LINKAGE items
+      without a proven PIC rule, SCRIPT-PARAMETERS/USAGE-DATA
+      reads (Data), unproven FUNCTION results, iteration binders,
+      undeclared names, and refusal shapes.
+    Target-independent (a representation truth, not a refusal);
+    callers keep their own target gating. *)
 let operand_runtime_kind ctx op =
-  let int_of_desc d = not (lane37_desc_binds_bytes d) in
   match op with
   | OpInteger _ -> `Int
   | OpLiteral _ -> `Bytes
   | OpBool _ -> `Bool
-  | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _) -> (
-      if lane37_tainted ctx id then `Unknown
-      else
-        match resolve_ws_operand_for_classify ctx op with
-        | WsBare (Some d) | WsQualified (_, d) -> (
-            match d.usage with
-            | Some Data -> `Unknown
-            | _ -> if int_of_desc d then `Int else `Bytes)
-        | WsAlias { alias = Some d; base_name; _ } -> (
-            match d.usage with
-            | Some Data -> `Unknown
-            | _ ->
-                if lane37_tainted ctx d.name
-                   || lane37_tainted ctx base_name
-                then `Unknown
-                else if int_of_desc d then `Int else `Bytes)
-        | _ -> `Unknown)
-  | OpArrayAccess _ | OpQualifiedArray _ | OpFunctionCall _ -> `Unknown
+  | OpFunctionCall (fname, _) ->
+      if lane37_bool_function fname then `Bool else `Unknown
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
+      let rd = resolve_ws_operand_for_classify ctx op in
+      match rd with
+      | WsBare (Some d) -> lane37_kind_of_ws_desc ctx None d
+      | WsQualified (record_name, d) ->
+          lane37_kind_of_ws_desc ctx (Some record_name) d
+      | WsAlias { alias = Some d; base_name; _ } -> (
+          let base = follow_redefines ctx base_name in
+          let base_record =
+            match lane37_record_of_name ctx base with
+            | Some record -> record
+            | None -> ""
+          in
+          match
+            lane37_proofs_of ctx.lane37_kinds
+              (lane37_key_join base_record (String.uppercase_ascii base))
+          with
+          | None -> `Unknown
+          | Some proofs ->
+              if
+                List.mem `Int proofs
+                && (match d.picture with
+                   | Some pic -> cbl76_numeric_pic pic
+                   | None -> false)
+              then `Int
+              else if
+                List.mem `Bytes proofs
+                && (match d.picture with
+                   | Some pic -> lane37_pic_is_alpha pic
+                   | None -> true)
+              then `Bytes
+              else `Unknown)
+      | WsAlias { alias = None; _ } -> `Unknown
+      | WsLocal _ -> (
+          let id =
+            match op with
+            | OpIdentifier i -> Some i
+            | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+                Some field
+            | _ -> None
+          in
+          match id with
+          | None -> `Unknown
+          | Some name when not (is_iteration_binder ctx name) -> (
+              (* Carrying identity overrides were re-resolved by
+                 [resolve_ws_operand_for_classify]; a [WsLocal] here
+                 is a genuine binder (Unknown) or a non-identity
+                 local. Non-identity locals holding DATA are the
+                 linkage-leaf read caches: answer the LINKAGE
+                 item's kind. *)
+              match linkage_base_of ctx name with
+              | Some base -> lane37_linkage_kind ctx base
+              | None -> `Unknown)
+          | _ -> `Unknown)
+      | WsLinkage _ -> (
+          let field =
+            match op with
+            | OpIdentifier i -> i
+            | OpQualified (f, _) | OpQualifiedMulti (f, _) -> f
+            | _ -> ""
+          in
+          lane37_linkage_kind ctx field)
+      | _ -> `Unknown)
+  | OpArrayAccess _ | OpQualifiedArray _ -> `Unknown
 
-(** Lane 37 LENGTH OF lowering for [AELengthOf] (round 4).
-    [ws_desc] is the resolved WS
-    description ([None] keeps today's lowering for linkage and
-    undeclared names), [read_scalar] lowers the operand for the PIC X
-    run-time-length path, and [list_name] is the variable the
-    list-count path measures.
+(** Lane 37 LENGTH OF lowering for [AELengthOf] (rounds 4+7).
+    [ws_desc] is the resolved WS description ([None] keeps today's
+    lowering for linkage and undeclared names — the D5 linkage
+    rule resolves those at the [AELengthOf] site instead),
+    [read_scalar] lowers the operand for the PIC X run-time-length
+    path, and [list_name] is the variable the list-count path
+    measures.
 
     Order (controller decision, round 4): a table (any OCCURS item,
     group or elementary) keeps the base list count; CBL-71 applies
-    only to a group item WITHOUT OCCURS; then the scalar rules (WS
-    PIC 9(n)/S9(n) is the compile-time constant n, WS PIC X is its
-    run-time byte length). REDEFINES aliases keep today's list-count
-    lowering exactly (base behavior, byte-identical). *)
+    only to a group item WITHOUT OCCURS (an 88 child is not a
+    group); then the scalar rules. Round 7 (controller decision
+    1): a WS PIC 9(n)/S9(n) scalar is the compile-time constant n
+    only when the lane-37 kind answer is [Int] (proven through the
+    write fixpoint); an unproven numeric scalar keeps the
+    list-count lowering (base behavior — the base faults there).
+    WS PIC X keeps its run-time byte length. REDEFINES aliases keep
+    today's list-count lowering exactly (base behavior,
+    byte-identical). *)
 let lower_length_of ctx expr ws_desc read_scalar list_name =
   let length_operand_loc () =
     if expr.loc.filename <> "" then expr.loc
@@ -3974,52 +4520,23 @@ let lower_length_of ctx expr ws_desc read_scalar list_name =
         | _ -> false)
     | _ -> false
   in
+  (* Round 7: the compile-time width applies only to proven
+     integers — the single kind answer, which already gates on the
+     storage proofs, the numeric picture, and the non-table shape.
+     An unproven numeric scalar falls through to the list-count
+     lowering (base behavior). *)
   let ws_pic9_width =
     match ws_desc with
-    | Some d
-      when (not (has_data_children d))
-           && d.occurs = None && (not d.occurs_dynamic)
-           && d.redefines = None && d.map_of = None
-           && (not d.optional_item)
-           && (match d.usage with None | Some Display -> true | _ -> false)
-           && not (lane37_tainted ctx d.name)
-      -> (
+    | Some d when lane37_kind_of_ws_desc ctx None d = `Int -> (
         match d.picture with
-        | Some pic
-          when (not (String.contains pic 'X' || String.contains pic 'x'
-                     || String.contains pic 'A' || String.contains pic 'a'))
-               && String.contains pic '9' ->
-            Some (Redefines_utils.pic_length pic)
-        | _ -> None)
+        | Some pic -> Some (Redefines_utils.pic_length pic)
+        | None -> None)
     | _ -> None
-  in
-  (* Round 6 (controller decision 2): a write-tainted numeric scalar
-     may hold bytes, so the compile-time width would lie — measure
-     the run-time byte length instead (the PIC X path below). An
-     untainted PIC 9 keeps the constant; REDEFINES aliases keep the
-     list-count lowering exactly (same guards as above). *)
-  let ws_tainted_numeric =
-    match ws_desc with
-    | Some d
-      when (not (has_data_children d))
-           && d.occurs = None && (not d.occurs_dynamic)
-           && d.redefines = None && d.map_of = None
-           && (not d.optional_item)
-           && (match d.usage with None | Some Display -> true | _ -> false)
-           && lane37_tainted ctx d.name
-      -> (
-        match d.picture with
-        | Some pic
-          when (not (String.contains pic 'X' || String.contains pic 'x'
-                     || String.contains pic 'A' || String.contains pic 'a'))
-               && String.contains pic '9' -> true
-        | _ -> false)
-    | _ -> false
   in
   (match ws_pic9_width with
    | Some n -> mk_value (VInt n)
    | None ->
-       if ws_pic_x_scalar || ws_tainted_numeric then
+       if ws_pic_x_scalar then
          let k = fresh_cont "len" in
          let len_result = fresh_var "len_result" in
          let v = fresh_var "len_bs" in

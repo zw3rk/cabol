@@ -111,23 +111,16 @@ val check_ws_linkage_clashes : Transform_context.context -> unit
     target). *)
 val check_cbl76_numeric_values : Transform_context.context -> unit
 
-(** Lane 37 round 6 (controller decision 2): true iff [name] may hold
-    bytes after a procedure write — it is in the write-path pre-pass
-    set ([collect_lane37_taint]). Consulted for scalar reads only;
-    table-element reads keep their declared-pic rules. *)
-val lane37_tainted : Transform_context.context -> string -> bool
-
-(** Lane 37 round 6 (controller decision 2): the write-path pre-pass
-    over [paragraphs] and [entry_sentences] (flow-insensitive, to a
-    fixpoint for MOVE chains). Returns the uppercased names of
-    WORKING-STORAGE items (and OCCURS tables, for source
-    capability) that a procedure statement may store bytes into.
-    Pure: reads declarations from [context], writes nothing. *)
-val collect_lane37_taint :
+(** Lane 37 round 7 (controller decision 1): the write-path
+    greatest fixpoint over [paragraphs] and [entry_sentences]
+    (flow-insensitive). Returns storage key to proven
+    representation proofs. Pure: reads declarations from
+    [context], writes nothing. *)
+val collect_lane37_storage_kinds :
   Transform_context.context ->
   Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
   Cabol_common.Ast.sentence list list ->
-  string list
+  (string * [ `Int | `Bytes | `Bool ] list) list
 
 (** The [target]-th written-operand location of the innermost
     statement (the same resolution the CBL-57 refusal uses): by
@@ -201,35 +194,48 @@ val resolve_ws_operand :
 val resolve_ws_operand_for_classify :
   Transform_context.context -> Cabol_common.Ast.operand -> ws_read
 
-(** Lane 37 round 6 (controller addendum B): ONE entry point to the
-    run-time representation classifier, for lanes 36/38 (and lane 37
-    itself). Built on the shared resolver
+(** Lane 37 round 7 (controller decision 1): true iff the
+    resolution [rd] reads a storage whose write-path fixpoint proofs
+    include [Int]. The PIC gate is the caller's: the [Int] kind
+    answer needs a numeric picture, the CBL-73 / delimiter tier-2
+    rules need a missing one. *)
+val lane37_storage_holds_int :
+  Transform_context.context -> ws_read -> bool
+
+(** Lane 37 round 7 (controller decision 1 + addendum B): ONE
+    entry point to the run-time representation classifier, for
+    lanes 36/38 (and lane 37 itself). Built on the shared resolver
     ([resolve_ws_operand_for_classify], hence F3-aware) and the
-    write-path pre-pass ([lane37_tainted]).
+    write-path greatest fixpoint ([collect_lane37_storage_kinds],
+    keyed by storage).
 
     Contract — what each answer guarantees about the operand's
     COMPILED term, evaluated without any use-site unwrap:
     - [`Int]: the term is a UPLC Integer on every reaching path:
-      an integer literal, or a scalar whose initial binding is an
-      integer, that is not write-tainted (no procedure store can
-      put bytes in it) and whose declaration is not a
-      byte-binding usage.
+      an integer literal, or a scalar WS storage whose every
+      declaration is PIC 9/S9-shaped with an integer initial
+      binding and whose every procedure write stores a proven
+      integer, or a LINKAGE PIC 9/S9 scalar leaf.
     - [`Bytes]: the term is a UPLC ByteString on every reaching
-      path: an alphanumeric literal, or an untainted scalar whose
-      initial binding is bytes.
-    - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal.
-    - [`Unknown]: anything else — write-tainted scalars (either
-      representation may arrive), table elements and MAP-OF
-      lookups (Plutus Data until the use site unwraps),
-      LINKAGE/SCRIPT-PARAMETERS/USAGE-DATA reads (Data),
-      FUNCTION results (the builtin table mixes all shapes),
-      undeclared names, and refusal shapes.
+      path: an alphanumeric literal, or an alphanumeric-or-picless
+      scalar WS storage with bytes initial binding and all-bytes
+      writes, or a LINKAGE PIC X scalar leaf.
+    - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal or an
+      allow-listed Bool builtin.
+    - [`List]: the term is a UPLC list: an unsubscripted OCCURS
+      table (or OCCURS DYNAMIC) binding.
+    - [`Unknown]: anything else — write-unproven storages, table
+      elements and MAP-OF lookups (Plutus Data until the use site
+      unwraps), LINKAGE items without a proven PIC rule,
+      SCRIPT-PARAMETERS/USAGE-DATA reads (Data), unproven
+      FUNCTION results, iteration binders, undeclared names, and
+      refusal shapes.
     Target-independent (a representation truth, not a refusal);
     callers keep their own target gating. *)
 val operand_runtime_kind :
   Transform_context.context ->
   Cabol_common.Ast.operand ->
-  [ `Int | `Bytes | `Bool | `Unknown ]
+  [ `Int | `Bytes | `Bool | `List | `Unknown ]
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)
