@@ -4624,10 +4624,10 @@ let test_amb_qual_exempt _ =
   assert_equal ~msg:"ambqual new compiles" 0 new_rc
 (* No eval assert: the qualified read denotes the whole G.X column on
    HEAD (G1 list binding, faults on the integer compare) while
-   staging reads the scalar element (REJECTs) — a pre-existing
-   G1/staging term gap for bare subordinate reads, out of CBL-62
-   scope. Both compilers accept the program, which is what the
-   single-binding rule decides. *)
+   staging reads the scalar element (ACCEPTs, reading the 7) — a
+   pre-existing G1/staging term gap for duplicate-subordinate reads,
+   out of CBL-62 scope. Both compilers accept the program, which is
+   what the single-binding rule decides. *)
 
 (* The four qualifier-dropping productions all compile at base with a
    qualified table reference (the G1 gap, flattened to the bare
