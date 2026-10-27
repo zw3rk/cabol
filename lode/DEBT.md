@@ -2342,3 +2342,125 @@ saturated `ifThenElse` whose two branches are Delays of total terms
 is total; a self-recursive call whose arguments are total and whose
 body is total under that assumption is total — and re-measure flat
 bytes plus test-16 CPU/mem against 468 and 9293143/44675.
+
+## O3 factor code-sharing lane (2026-10-26/27, branch family/cabol-fieldwalk-share-20261027)
+
+### LANE35R2-H5-RETRACTED: the two-step walk share raised fees (closed)
+
+Round-1 H5 (share the two-step TxInfo walk) measured fee
++8.5..+14.3% on the judge corpus and is RETRACTED. Round 2
+implements H2 (kind-test sharing generalized to alpha-equivalence
+with free-variable parameterization) instead.
+
+### LANE35R2-H2-RESULT: factor_repeated_subtrees with alpha-equivalence (shipped)
+
+`factor_repeated_subtrees` (`src/uplc/optimize.ml`) groups
+candidates by alpha-equivalence with free-variable parameterization
+(one helper per shape, free variables passed as arguments,
+continuation explicit where the shape needs one). Judge vs
+baseline-r11: decision KEEP; CABOL fee -4.27%, adabasic -0.32%,
+karda -0.47%, cardalog/pascard 0; no per-program FEE rise in the
+corpus (16 fees fell, 68 unchanged). CPU/memory may rise where the
+fee falls (flagged trade-offs): e.g. the ep unchecked
+branch-accept probe cpu 3861042 -> 4005042 (+3.7%), mem
+15980 -> 16880 (+5.6%), witness bytes 309 -> 304, fee -1.07%.
+Gate: `CABOL_DEBUG_UPLC_DISABLE=factorfree` restores the exact old
+key (fallback output is byte-identical to base on all re-pinned
+suites). Keep-spans holds: all 15 checked programs (5 locked
+fixtures + 10 CABOL corpus) lose no source line from their O3 V3
+maps, factor on vs off.
+
+### LANE35R3-LOOP-BOUND-POLICY: fee may rise past 32 iterations per level (recorded)
+
+Pre-existing policy, no code change (round-3 review n2). A factored
+call costs the measured 3k CEK steps per call for k parameters plus
+the 3-step definition binding, priced through the fee formula
+(`factor_steps_per_call`, `factor_defn_binding_steps`); every
+recursive loop body counts `factor_loop_contacts` (33 = 32 iterations
+plus the terminal contact) per level, nested levels multiply. The
+profitability rule admits factoring only when the byte saving covers
+the added steps for up to N = `factor_typical_loop_iterations` = 32
+iterations per loop level. Past that bound a fee rise is allowed by
+policy. Reviewer witness (100-iteration new-group probe,
+integer-equal on both evaluators): witness bytes 249 -> 165, cpu
+499540282 -> 509188282, memory 1338902 -> 1399202, fee 124227.50 ->
+124706.43 (+478.93, +0.38553%). Measured overhead is exactly 6n+3
+CEK steps, so the pricing is right and the bound is policy, not a
+defect. The judge corpus (maxima well under the bound) shows no
+per-program fee rise. No CardaLog new-group witness exists (CardaLog
+gain is 0).
+
+### DEBT-UPLC-FACTOR-DECODE-ONCE: factored helpers re-walk per call site (open)
+
+The factored helper on the ep branch-accept probe is self-recursive
+through a self-passing first argument and re-walks the TxInfo tail
+per call site (cpu +144k on that probe even as the fee falls via
+-5 witness bytes). A decode-once follow-up — one shared decode of
+the walked structure reused across the helper's call sites instead
+of one walk per site — could keep the byte win while removing the
+cpu/mem rise. Count to beat on the probe: cpu 4005042 / mem 16880
+back toward 3861042 / 15980 with witness bytes at most 304.
+
+### DEBT-UPLC-MIXED-DEBRUIJN: O3 binder add/remove passes assume named terms (open, report-only round-4 survey)
+
+Round-4 review r2 BLOCKING: `factor_repeated_subtrees`
+(`src/uplc/optimize.ml`) inserted its helper binder mid-term without
+shifting DeBruijn-indexed references, rebinding `DB(2)` from the
+prelude to the helper (raw/factorfree `Success(919)`, factored
+`Failure`, pluc exit 6; validator accepted both). Fixed by refusal:
+the pass returns the input unchanged when the core mentions any
+DeBruijn name (round-4 commits `99cdfaa9c`, `47e18aeba`; corpus cost
+zero — the compile path emits named terms only, judge-pinned). No
+source-language witness exists (front ends emit named terms). The
+survey below covers the other O3 passes that add or remove binders;
+NOT fixed per the round-4 order, listed here as evidence.
+
+Validator ground rule (`src/uplc/validator.ml`): every `Lambda`
+(named or DeBruijn) increments DeBruijn depth by 1, so adding or
+removing any binder re-scopes every DeBruijn reference across it.
+All use-count/substitution helpers (`is_name_used`,
+`count_name_uses`, `uplc_subst_name`, `occurs_strict_name`,
+`uplc_would_capture_name`) compare exact names and pass DeBruijn
+references through unchanged, so no pass shifts them.
+
+| Pass | Binder change | Mixed-term handling | Verdict |
+|---|---|---|---|
+| `beta_reduce` | removes one binder per inlined redex (`uplc_subst_name`, no shifting) | DB refs across the redex re-scope; `count_name_uses`/`subst_name_is_safe` are DB-blind | UNSOUND on mixed terms (probe below: 207 -> 107, valid both sides) |
+| `eliminate_dead_bindings` (+fixpoint) | removes the binder of an unused total arg | `is_name_used` never sees DB uses, so the binder reads as unused; cascade can strip outer binders too | UNSOUND on mixed terms (probe below: `Success(200)` -> `Failure(unbound de Bruijn index 2)`, validator 0 -> 1 error) |
+| `beta2_reduce` | keeper rename pre-pass + one `beta_reduce` + deadbind fixpoint | rename (`uplc_subst_name`) only renames named binders (index-neutral); the beta/deadbind rounds inherit their rows | rename SAFE; inline/cleanup UNSOUND as above |
+| `float_lets_inward` | moves one binder (removes outer, re-adds inside a `Delay` branch) | use counts are DB-blind; moved binder re-scopes DB refs on the fast/slow paths differently | UNSOUND class (not probed) |
+| CSE hoist (`apply_cse`) | adds outermost `Lambda` binders around the whole term | outermost wrap is index-neutral for bound references, BUT hoisting relocates candidate bodies outward so free DB refs inside a candidate re-scope; the scope filter (`free_vars`/`program_fvs`) treats DeBruijn names nominally, not positionally | UNSOUND class for candidates with free DB refs (not probed) |
+| pv11 pair (`pair_destructure_to_case`) | adds 2 binders (`pv11_pair_a/b`) inside the body around replaced projections | `subst_pair_binders` only rewrites the named target; other DB refs in the body shift across the 2 new binders | UNSOUND class (not probed) |
+| pv11 list (`nulltest_to_list_case`) | adds 2 binders (`pv11_list_h/t`) around the nonempty branch | same as pair: `subst_list_binders` stops only at the named target | UNSOUND class (not probed) |
+| choosedata R1/R2 | removes 6 branch `Lambda`s | accepted shapes require constant branch bodies (no names of any kind inside), so nothing re-scopes | SAFE (by shape restriction) |
+| lazycase (`bool_case_delay_elision`) | removes `Delay` wrappers only — not binders | n/a | SAFE |
+| ifthenelse->case, taillist->droplist | `Apply`->`Case`/builtin, no binder change | n/a | SAFE |
+| span keeper (`keeper_rename_pass`) | renames named binders only, adds/removes none | DB references pass through `uplc_subst_name` unchanged and unshifted, which is correct for a pure rename | SAFE |
+| `share_forced_builtins` | adds outermost prelude binders | outermost wrap is index-neutral; hoisted definitions are closed `Force (Builtin _)` shapes with no names inside, and only `Var` sites are rewritten | SAFE even for mixed terms |
+| factor (`factor_repeated_subtrees`) | inserted one binder mid-term (inside the prelude) | shifted every DB ref past the insertion point | UNSOUND — FIXED by refusal (this lane) |
+
+Probes (scratch, removed after the run; reference evaluator +
+repository validator; `beta` mirrors the r2 finding with the
+validator passing before AND after):
+
+- deadbind: `[lam p. lam q. lam r. (lam x. DB(2)) 7] 100 200 300`
+  — raw: 0 validator errors, `Success(200)` (DB(2) = q); after
+  `eliminate_dead_bindings_fixpoint`: 1 validator error
+  (`UnboundDeBruijnIndex`), `Failure(unbound de Bruijn index 2)` —
+  the cascade also strips p/q/r since DB uses are invisible to
+  `is_name_used`.
+- beta: same spine with body `add(x, DB(2))`, x:=7 — raw: 0
+  errors, `Success(207)`; after one `beta_reduce`: 0 errors,
+  `Success(107)` (DB(2) re-scoped from q = 200 to p = 100).
+
+Where a DeBruijn name can enter the optimizer: the UPLC text
+parser `src/tools/cost_trace/uplc_text.ml` (`!N` tokens, used by
+the `cost-trace` CLI for programs and arguments) and hand-built
+terms in tests/probes. No compile path produces one: the backend
+calls `optimize_at_level` only on codegen output
+(`src/backend/compile.ml`), codegen emits `Name` binders only
+(`fresh_name`; `alpha_freshen` in `src/uplc/codegen_textual.ml`
+passes a `DeBruijn` binder through but never creates one), and no
+frontend emits DeBruijn. So the factor refusal costs the corpus
+nothing, and none of the open rows above can fire on compiled
+programs — only on parsed or hand-built mixed terms.

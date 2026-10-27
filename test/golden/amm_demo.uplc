@@ -1,17 +1,11 @@
 (program 1.1.0
 [(lam f_headList_12455
    [(lam f_tailList_12456
-      [(lam factor_12459
+      [(lam factor_12463
          [(lam factor_12457
             (lam ctx_0
               (case
-                [(force (builtin chooseData))
-                  ctx_0
-                  (con bool True)
-                  (con bool False)
-                  (con bool False)
-                  (con bool False)
-                  (con bool False)]
+                [factor_12463 ctx_0]
                 (error)
                 (case
                   [(builtin unConstrData) ctx_0]
@@ -39,13 +33,7 @@
                                             (lam pv11_list_h_12447
                                               (lam pv11_list_t_12448 (error)))
                                             (case
-                                              [(force (builtin chooseData))
-                                                pv11_list_h_12453
-                                                (con bool True)
-                                                (con bool False)
-                                                (con bool False)
-                                                (con bool False)
-                                                (con bool False)]
+                                              [factor_12463 pv11_list_h_12453]
                                               (error)
                                               (case
                                                 [(builtin unConstrData)
@@ -127,14 +115,8 @@
                                                                     pv11_list_t_12416]
                                                                     (error)
                                                                     (case
-                                                                    [(force
-                                                                    (builtin chooseData))
-                                                                    pv11_list_h_12449
-                                                                    (con bool True)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)]
+                                                                    [factor_12463
+                                                                    pv11_list_h_12449]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
@@ -161,14 +143,8 @@
                                                                     (lam pv11_list_t_12410
                                                                     (error)))
                                                                     (case
-                                                                    [(force
-                                                                    (builtin chooseData))
-                                                                    pv11_list_h_12411
-                                                                    (con bool True)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)]
+                                                                    [factor_12463
+                                                                    pv11_list_h_12411]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
@@ -224,26 +200,12 @@
                                                                     link_fields_cached_amm_redeemer_16_12306]]]]]
                                                                     [(lam WS_Y_NEW_12321
                                                                     [(lam WS_X_NEW_12323
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    WS_X_NEW_12323
-                                                                    WS_Y_NEW_12321]
-                                                                    [(builtin multiplyInteger)
-                                                                    WS_X_uw_8_12300
-                                                                    WS_Y_uw_14_12303]]
-                                                                    (case
                                                                     [factor_12457
-                                                                    link_fields_cached_amm_redeemer_16_12306
-                                                                    WS_X_NEW_12323]
-                                                                    (error)
-                                                                    (case
-                                                                    [factor_12459
-                                                                    link_fields_cached_amm_redeemer_16_12306
-                                                                    WS_Y_NEW_12321]
-                                                                    (error)
-                                                                    (con unit ())))
-                                                                    (error)))
+                                                                    WS_X_NEW_12323
+                                                                    WS_Y_NEW_12321
+                                                                    WS_X_uw_8_12300
+                                                                    WS_Y_uw_14_12303
+                                                                    link_fields_cached_amm_redeemer_16_12306])
                                                                     [(builtin subtractInteger)
                                                                     WS_X_uw_8_12300
                                                                     WS_DY_12319]])
@@ -271,26 +233,12 @@
                                                                     link_fields_cached_amm_redeemer_16_12306]]]]]
                                                                     [(lam WS_X_NEW_12363
                                                                     [(lam WS_Y_NEW_12365
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    WS_X_NEW_12363
-                                                                    WS_Y_NEW_12365]
-                                                                    [(builtin multiplyInteger)
-                                                                    WS_X_uw_8_12300
-                                                                    WS_Y_uw_14_12303]]
-                                                                    (case
                                                                     [factor_12457
-                                                                    link_fields_cached_amm_redeemer_16_12306
-                                                                    WS_X_NEW_12363]
-                                                                    (error)
-                                                                    (case
-                                                                    [factor_12459
-                                                                    link_fields_cached_amm_redeemer_16_12306
-                                                                    WS_Y_NEW_12365]
-                                                                    (error)
-                                                                    (con unit ())))
-                                                                    (error)))
+                                                                    WS_X_NEW_12363
+                                                                    WS_Y_NEW_12365
+                                                                    WS_X_uw_8_12300
+                                                                    WS_Y_uw_14_12303
+                                                                    link_fields_cached_amm_redeemer_16_12306])
                                                                     [(builtin subtractInteger)
                                                                     WS_Y_uw_14_12303
                                                                     WS_DY_12361]])
@@ -355,21 +303,48 @@
                                       (error))))
                                 (error))))
                           (error)))))))))
-           (lam link_fields_cached_amm_redeemer_16_12458
-             [(builtin equalsInteger)
-               [(builtin unIData)
-                 [f_headList_12455
-                   [f_tailList_12456
-                     [(force (builtin dropList))
-                       (con integer 2)
-                       link_fields_cached_amm_redeemer_16_12458]]]]])])
-        (lam link_fields_cached_amm_redeemer_16_12460
-          [(builtin equalsInteger)
-            [(builtin unIData)
-              [f_headList_12455
-                [f_tailList_12456
-                  [(force (builtin dropList))
-                    (con integer 3)
-                    link_fields_cached_amm_redeemer_16_12460]]]]])])
+           (lam WS_X_NEW_12458
+             (lam WS_Y_NEW_12459
+               (lam WS_X_uw_8_12460
+                 (lam WS_Y_uw_14_12461
+                   (lam link_fields_cached_amm_redeemer_16_12462
+                     (case
+                       [(builtin lessThanInteger)
+                         [(builtin multiplyInteger)
+                           WS_X_NEW_12458
+                           WS_Y_NEW_12459]
+                         [(builtin multiplyInteger)
+                           WS_X_uw_8_12460
+                           WS_Y_uw_14_12461]]
+                       (case
+                         [(builtin equalsInteger)
+                           [(builtin unIData)
+                             [f_headList_12455
+                               [f_tailList_12456
+                                 [(force (builtin dropList))
+                                   (con integer 2)
+                                   link_fields_cached_amm_redeemer_16_12462]]]]
+                           WS_X_NEW_12458]
+                         (error)
+                         (case
+                           [(builtin equalsInteger)
+                             [(builtin unIData)
+                               [f_headList_12455
+                                 [f_tailList_12456
+                                   [(force (builtin dropList))
+                                     (con integer 3)
+                                     link_fields_cached_amm_redeemer_16_12462]]]]
+                             WS_Y_NEW_12459]
+                           (error)
+                           (con unit ())))
+                       (error)))))))])
+        (lam ctx_12464
+          [(force (builtin chooseData))
+            ctx_12464
+            (con bool True)
+            (con bool False)
+            (con bool False)
+            (con bool False)
+            (con bool False)])])
      (force (builtin tailList))])
   (force (builtin headList))])
