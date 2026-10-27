@@ -8622,6 +8622,20 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      cabol.ml stays valid. *)
   let prog = Desugar.desugar_program prog in
 
+  (* Lane 37 round 7 (controller decision 6): declaration checks
+     run before the data-division lowering (hence before the
+     PIC/VALUE width check inside it) so a numeric item with a
+     non-numeric VALUE reports CBL-76 at the literal rather than
+     the width error. CBL-61 first, then CBL-76, as documented on
+     both checks. Both read only the DATA DIVISION declarations
+     and the target gate — nothing the lowering computes. *)
+  let cbl57_active =
+    prog.environment.node.compiler_target
+    = Cabol_common.Ast.CardanoUplcV3
+  in
+  Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
+  Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
+
   (* Build initial context from data division and get working storage vars *)
   let ctx, ws_vars =
     transform_data_division ~script_params:prog.script_parameters prog.data
@@ -8637,28 +8651,11 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
   let ctx =
     {
       ctx with
-      cbl57_active =
-        prog.environment.node.compiler_target
-        = Cabol_common.Ast.CardanoUplcV3;
+      cbl57_active;
       cbl57_spans = prog.write_spans;
       cbl57_span_stmts = prog.write_span_stmts;
     }
   in
-
-  (* CBL-61 (user decision 2026-10-25): a data name declared in both
-     WORKING-STORAGE and LINKAGE is ambiguous (reads resolve
-     LINKAGE-first, the WS-only lookup resolves WS-first) — refuse at
-     the later declaration, naming both, before lowering (hence before
-     any CBL-57 refusal of that name). Declaration-only: no write need
-     be present. *)
-  Transform_expr.check_ws_linkage_clashes ctx;
-
-  (* Lane 37 round 6 (controller decision 1): CBL-76 — a numeric item
-     with a non-numeric VALUE is a located compile error on the
-     Cardano target. Declaration-only, before lowering (hence before
-     any lane-37 statement refusal), right after the CBL-61 clash
-     check. *)
-  Transform_expr.check_cbl76_numeric_values ctx;
 
   (* Lane 37 round 7 (controller decision 1): the write-path
      greatest fixpoint — one flow-insensitive walk over every

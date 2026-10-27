@@ -1734,11 +1734,16 @@ let test_cbl76_unreadable_item _ =
         "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
          \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
         message';
+      (* The parser records an item entry span from the NAME to the
+         DOT, so the fallback location is the name, not the level
+         number. *)
       let expected_line, expected_col =
-        line_col_of source (index_after source 0 "01 N PIC 9(3)")
+        line_col_of source (index_after source 0 "N PIC 9(3)")
       in
-      assert_equal expected_line loc.Cabol_common.Ast.line_start;
-      assert_equal expected_col loc.Cabol_common.Ast.col_start)
+      assert_equal ~printer:string_of_int expected_line
+        loc.Cabol_common.Ast.line_start;
+      assert_equal ~printer:string_of_int expected_col
+        loc.Cabol_common.Ast.col_start)
 
 (* Round 6 CBL-76 near-miss: an 88 with an integer VALUE under a
    numeric conditional stays legal and evaluates (MATCHED is true). *)
@@ -1954,6 +1959,71 @@ let test_cbl76_midnight_parity _ =
   | Some err ->
       assert_failure
         (Printf.sprintf "cbl76-midnight: expected clean lowering, got: %s"
+           (Cabol_cps.Transform_error.to_string err))
+
+(* Round 7 D6 (controller decision 6): CBL-76 runs before the
+   PIC/VALUE width check — a numeric item whose text VALUE also
+   mismatches the width reports CBL-76 at the literal, not the
+   width error. *)
+let test_cbl76_item_width_now_cbl76 _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N PIC 9(3) VALUE \"A\".\n" ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING N DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  lower_cbl76_file ~needle:"cbl76-item-width-now-cbl76" ~literal:"\"A\""
+    ~message:
+      "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
+       \"A\"; hint: use VALUE 42, or declare N PIC X(3)"
+    source
+
+(* Round 7 D6: on a Midnight target CBL-76 stays silent and the
+   width check still owns the mismatch (Midnight lowering
+   untouched): `PIC 9(3) VALUE "A"` is the width error, never
+   CBL-76. *)
+let test_cbl76_midnight_width_kept _ =
+  let source =
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. MID76W.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 N PIC 9(3) VALUE \"A\".\n       01 OUT PIC X(6) VALUE \"------\".\n       LINKAGE SECTION.\n       01 RUN-INPUTS.\n          05 IN-VAL PIC 9.\n       PROCEDURE DIVISION.\n       ENTRY-POINT RUN USING IN-VAL.\n           MOVE \"hi\" TO OUT.\n           GOBACK RETURNING OUT.\n       END CONTRACT MID76W.\n"
+  in
+  let program =
+    match Parse.parse_string ~filename:"cbl76-midnight-width.cabol" source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "cbl76-midnight-width: test program must parse: %s"
+             (Parse.format_error err))
+    | Ok program -> program
+  in
+  (match Validator.validate_program program with
+  | Validator.Valid -> ()
+  | Validator.Invalid errors ->
+      assert_failure
+        (Printf.sprintf
+           "cbl76-midnight-width: expected clean validation, got: %s"
+           (String.concat "; "
+              (List.map Validator.format_validation_error errors))));
+  match
+    (try
+       let _ = Transform.transform_program program in
+       None
+     with Cabol_cps.Transform_error.Error err -> Some err)
+  with
+  | None ->
+      assert_failure
+        "cbl76-midnight-width: expected the width refusal, lowered cleanly"
+  | Some (Cabol_cps.Transform_error.StringRule (_, "CBL-76", _)) ->
+      assert_failure
+        "cbl76-midnight-width: CBL-76 must not fire on a Midnight target"
+  | Some (Cabol_cps.Transform_error.UnsupportedPattern msg) ->
+      assert_bool
+        "cbl76-midnight-width: width refusal names the mismatch"
+        (count_sub "but VALUE literal is 1 bytes" msg > 0)
+  | Some err ->
+      assert_failure
+        (Printf.sprintf
+           "cbl76-midnight-width: expected the width refusal, got: %s"
            (Cabol_cps.Transform_error.to_string err))
 
 (* Round 6 F2 (reviewer probes F2-shadow-string/unstring/delimiter,
@@ -2313,6 +2383,8 @@ let suite =
          "cbl76-copybook" >:: test_cbl76_copybook;
          "cbl76-lsp-diagnostic" >:: test_cbl76_lsp_diagnostic;
          "cbl76-midnight-parity" >:: test_cbl76_midnight_parity;
+         "cbl76-item-width-now-cbl76" >:: test_cbl76_item_width_now_cbl76;
+         "cbl76-midnight-width-kept" >:: test_cbl76_midnight_width_kept;
          "f2-shadow-string" >:: test_f2_shadow_string;
          "f2-shadow-unstring" >:: test_f2_shadow_unstring;
          "f2-shadow-delimiter" >:: test_f2_shadow_delimiter;

@@ -102,14 +102,20 @@ val refuse_linkage_write_at :
     declaration and naming both. Runs on declarations, before
     lowering, so it fires before any CBL-57 refusal of that name.
     No-op when CBL-57 is inactive (non-Cardano target). *)
-val check_ws_linkage_clashes : Transform_context.context -> unit
+val check_ws_linkage_clashes :
+  cbl57_active:bool ->
+  Cabol_common.Ast.data_division Cabol_common.Ast.node ->
+  unit
 
 (** Lane 37 round 6 (controller decision 1 + user decision 2026-10-27):
     CBL-76 — refuse a numeric item (PIC 9 / S9, any digits, any level,
     WORKING-STORAGE and LINKAGE) with a non-numeric VALUE, located at
     the VALUE literal. No-op when CBL-57 is inactive (non-Cardano
     target). *)
-val check_cbl76_numeric_values : Transform_context.context -> unit
+val check_cbl76_numeric_values :
+  cbl57_active:bool ->
+  Cabol_common.Ast.data_division Cabol_common.Ast.node ->
+  unit
 
 (** Lane 37 round 7 (controller decision 1): the write-path
     greatest fixpoint over [paragraphs] and [entry_sentences]

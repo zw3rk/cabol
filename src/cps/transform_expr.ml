@@ -3016,9 +3016,11 @@ let ws_linkage_declared_names entries =
   in
   List.rev (walk [] entries)
 
-let check_ws_linkage_clashes ctx =
-  if ctx.cbl57_active then (
-    let ws_names = ws_linkage_declared_names ctx.working_storage_entries in
+let check_ws_linkage_clashes ~cbl57_active data_div =
+  if cbl57_active then (
+    let ws_names =
+      ws_linkage_declared_names data_div.node.working_storage
+    in
     let linkage_names =
       List.concat_map
         (fun (record_name, record_loc, entries) ->
@@ -3027,7 +3029,7 @@ let check_ws_linkage_clashes ctx =
             else [ (record_name, record_loc) ]
           in
           record @ ws_linkage_declared_names entries)
-        ctx.linkage_records
+        data_div.node.linkage_records
     in
     (* Group declarations by case-insensitive name ([same_ident]),
        keeping first-appearance order of groups and declaration order
@@ -3170,7 +3172,7 @@ type cbl76_violation =
 (** All CBL-76 candidates in document order: WORKING-STORAGE entries,
     then every LINKAGE record's entries; each item before its own
     88s, each 88 before the next nested item (pre-order). *)
-let cbl76_collect_violations ctx =
+let cbl76_collect_violations ws_entries linkage_records =
   let parent_is_numeric (desc : data_description) =
     match desc.picture with
     | Some pic -> cbl76_numeric_pic pic
@@ -3200,11 +3202,11 @@ let cbl76_collect_violations ctx =
             here @ conds @ scan_entries d.subordinates)
       entries
   in
-  let ws = scan_entries ctx.working_storage_entries in
+  let ws = scan_entries ws_entries in
   let linkage =
     List.concat_map
       (fun (_, _, entries) -> scan_entries entries)
-      ctx.linkage_records
+      linkage_records
   in
   ws @ linkage
 
@@ -3451,13 +3453,16 @@ let cbl76_value_fallback = function
     refuse the first numeric item with a non-numeric VALUE, or
     the first 88-level condition name with a non-numeric VALUE
     under a numeric conditional variable — on the Cardano target
-    only (the Midnight lowering is untouched). Runs before
-    lowering, right after the CBL-61 clash check. Acceptance comes
+    only (the Midnight lowering is untouched). Runs on
+    declarations before the data-division lowering (hence before
+    the PIC/VALUE width check, so a numeric item with a text VALUE
+    reports CBL-76 at the literal), right after the CBL-61 clash
+    check. Acceptance comes
     ONLY from the AST (item VALUE: [OpLiteral] vs [OpInteger];
     88 VALUE: [cn_value] integer text or not); the source only
     locates the literal, via the existing lexer. *)
-let check_cbl76_numeric_values ctx =
-  if ctx.cbl57_active then (
+let check_cbl76_numeric_values ~cbl57_active data_div =
+  if cbl57_active then (
     let rec first candidates =
       match candidates with
       | [] -> ()
@@ -3501,7 +3506,9 @@ let check_cbl76_numeric_values ctx =
                      cn.cn_name parent.name pic value_text parent.name ))
           else first rest
     in
-    first (cbl76_collect_violations ctx))
+    first
+      (cbl76_collect_violations data_div.node.working_storage
+         data_div.node.linkage_records))
 
 (** Lane 37 round 7 (controller decision 1): ONE classifier,
     allow-list. [operand_runtime_kind] is the only kind answer on
