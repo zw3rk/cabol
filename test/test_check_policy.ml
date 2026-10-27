@@ -162,9 +162,10 @@ let test_refusal _ =
     P.merge ~cli:P.empty_cli
       ~source:[ src P.Ledger_context "a.karda" 2 1 ]
   in
+  (* D4 (lane 36 R3): the stored column 1 is 0-based, printed 1-based. *)
   assert_equal
     (Some
-       "route canonical refuses unchecked check classes: ledger-context (a.karda:2:1)")
+       "route canonical refuses unchecked check classes: ledger-context (a.karda:2:2)")
     (P.refusal ~route:"canonical" policy)
 
 let suite =
