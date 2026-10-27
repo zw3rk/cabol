@@ -25,9 +25,9 @@
        PROCEDURE DIVISION.
        MAIN-LOGIC.
       *    THE DEBUG FIELDS SHOULD NOT BE AVAILABLE.
-           MOVE "TEST" TO FIELD1.
+           MOVE "TEST      " TO FIELD1.
            MOVE 100 TO FIELD2.
-           MOVE "DATA" TO FIELD3.
+           MOVE "DATA                          " TO FIELD3.
            GO-BACK.
       *
        END CONTRACT TEST-COPY-SUPPRESSING.
