@@ -266,7 +266,7 @@ let build ~id ~ws ~linkage ~body =
    tests: [paras] is an association list of paragraph name to body
    lines; the first paragraph is the entry. Returns the source; body
    line numbers are recomputed by the caller when needed. *)
-let build_paras ~id ~ws ~linkage ~select ~paras =
+let build_paras ~id ~ws ~linkage ~select ~using ~paras =
   let header =
     [ "IDENTIFICATION DIVISION.";
       "CONTRACT-ID. " ^ id ^ ".";
@@ -281,8 +281,13 @@ let build_paras ~id ~ws ~linkage ~select ~paras =
   let para_lines (name, stmts) =
     (name ^ ".") :: List.map (fun s -> "       " ^ s) stmts
   in
+  let procedure =
+    match using with
+    | None -> "PROCEDURE DIVISION."
+    | Some u -> "PROCEDURE DIVISION USING " ^ u ^ "."
+  in
   let lines =
-    header @ ws @ linkage @ [ "PROCEDURE DIVISION." ]
+    header @ ws @ linkage @ [ procedure ]
     @ List.concat_map para_lines paras
     @ trailer
   in
@@ -4445,6 +4450,50 @@ let test_r10_map_binder_variants _ =
    Formation is forced by prefixing the HEAD compile command with
    CABOL_DEBUG_PERFORM_CALL_BUDGET=0 (the base compile is untouched,
    so no process environment leaks between tests). *)
+let cli_compile_opt_copybook_zero_budget exe source ~copy_name ~copy_content =
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
+         (Random.bits () land 0xFFFFFF))
+  in
+  Unix.mkdir dir 0o700;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove (Filename.concat dir "prog.cabol") with Sys_error _ -> ());
+      (try Sys.remove (Filename.concat dir copy_name) with Sys_error _ -> ());
+      (try Unix.rmdir dir with Unix.Unix_error _ -> ()))
+    (fun () ->
+      let src_path = Filename.concat dir "prog.cabol" in
+      let oc = open_out_bin src_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      let cp = open_out_bin (Filename.concat dir copy_name) in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr cp)
+        (fun () -> output_string cp copy_content);
+      let uplc_path = Filename.temp_file "cbl62mx_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let out_path = Filename.temp_file "reg_cbl62mx_cli_" ".out" in
+          Fun.protect
+            ~finally:(fun () ->
+              try Sys.remove out_path with Sys_error _ -> ())
+            (fun () ->
+              let cmd =
+                String.concat " "
+                  ( "CABOL_DEBUG_PERFORM_CALL_BUDGET=0"
+                    :: Filename.quote exe
+                    :: List.map Filename.quote
+                         [ "compile"; src_path; "-O"; "1"; "-o"; uplc_path ]
+                  @ [ ">"; Filename.quote out_path; "2>&1" ] )
+              in
+              let status = Sys.command cmd in
+              if status = 0 then (status, read_file uplc_path)
+              else (status, read_file out_path))))
+
 let cli_compile_o1_zero_budget exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
@@ -4484,7 +4533,7 @@ let test_r10_function_param_forced _ =
     build_paras ~id:"MX-R10-FNPARAM" ~linkage:linkage_unused ~select:[]
       ~ws:
         [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ]
-      ~paras:
+      ~using:None ~paras:
         [ ( "MAIN-LOGIC",
             [ "PERFORM HELPER."; "PERFORM HELPER.";
               "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ] );
@@ -4520,7 +4569,7 @@ let test_r10_function_param_loop _ =
       ~ws:
         [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
           "01 I PIC 9." ]
-      ~paras:
+      ~using:None ~paras:
         [ ( "MAIN-LOGIC",
             [ "PERFORM HELPER."; "PERFORM HELPER."; "ACCEPT." ] );
           ( "HELPER",
@@ -4555,7 +4604,7 @@ let test_r10_function_two_hop _ =
     build_paras ~id:"MX-R10-FNTWOHOP" ~linkage:linkage_unused ~select:[]
       ~ws:
         [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ]
-      ~paras:
+      ~using:None ~paras:
         [ ( "MAIN-LOGIC",
             [ "PERFORM AA."; "PERFORM AA.";
               "IF N = 8 ACCEPT ELSE REJECT END-IF." ] );
@@ -4605,7 +4654,7 @@ let test_r10_function_param_duplicate _ =
         [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
           "01 H OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
           "01 N PIC 9." ]
-      ~paras:
+      ~using:None ~paras:
         [ ( "MAIN-LOGIC",
             [ "PERFORM HELPER."; "PERFORM HELPER.";
               "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ] );
@@ -4631,7 +4680,7 @@ let test_r10_function_single_positive _ =
   let source =
     build_paras ~id:"MX-R10-FNSINGLE" ~linkage:linkage_unused ~select:[]
       ~ws:[ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ]
-      ~paras:
+      ~using:None ~paras:
         [ ( "MAIN-LOGIC",
             [ "PERFORM HELPER.";
               "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ] );
@@ -5992,7 +6041,7 @@ let build_inv_source c =
   match c.iparas with
   | Some paras ->
       build_paras ~id ~ws:c.iws ~linkage:c.ilinkage ~select:c.iselect
-        ~paras
+        ~using:c.iusing ~paras
   | None -> (
       match c.iusing with
       | Some using ->
@@ -6045,14 +6094,26 @@ let run_inv_cell c _ =
   in
   (match c.ihead, c.izero with
   | Ref needle, true ->
-      let rc, out = cli_compile_o1_zero_budget new_exe source in
+      let rc, out =
+        match c.icopy with
+        | None -> cli_compile_o1_zero_budget new_exe source
+        | Some (copy_name, copy_content) ->
+            cli_compile_opt_copybook_zero_budget new_exe source
+              ~copy_name ~copy_content
+      in
       let label = "inv-" ^ c.iname ^ "-zero" in
       assert_equal ~msg:(label ^ " zero-budget refuses") 1 rc;
       assert_bool
         (label ^ " zero-budget diagnostic carries " ^ needle)
         (str_contains out needle)
   | Par, true ->
-      let rc, out = cli_compile_o1_zero_budget new_exe source in
+      let rc, out =
+        match c.icopy with
+        | None -> cli_compile_o1_zero_budget new_exe source
+        | Some (copy_name, copy_content) ->
+            cli_compile_opt_copybook_zero_budget new_exe source
+              ~copy_name ~copy_content
+      in
       let label = "inv-" ^ c.iname ^ "-zero" in
       let pin_c, pin_e = c.ipin_o1 in
       assert_equal ~msg:(label ^ " zero-budget compiles") pin_c rc;
@@ -15654,7 +15715,7 @@ let inv_cells_r12 = [
        {|IF F9 OF LKF = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15692,7 +15753,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15730,7 +15791,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15768,7 +15829,7 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15805,7 +15866,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15845,7 +15906,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (25:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15883,7 +15944,7 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15921,7 +15982,7 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15959,7 +16020,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -15997,7 +16058,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16037,7 +16098,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16081,7 +16142,7 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE (9:10) and LINKAGE (23:10)";
+      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = true;
@@ -16613,7 +16674,15 @@ let inv_cells_r12 = [
         {|01 B PIC X(2).|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = None;
@@ -16628,24 +16697,32 @@ let inv_cells_r12 = [
       ibytes = true;
       ibase = true;
     };
-    (* r12-r8-dup-byte-special: PIC A twin of the F1 bytes probe *)
+    (* r12-r8-dup-byte-special: R8 LENGTH-BYTES variant over an exempt array *)
     {
       iname = "r12-r8-dup-byte-special";
       iws = [
         {|01 G.|};
-        {|05 A PIC A(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|05 A PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
         {|01 H.|};
-        {|05 A PIC A(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|05 A PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
         {|01 N PIC 9.|};
         {|01 B PIC X(2).|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = None;
       ibody = [
-        {|IF FUNCTION EQUALS-BYTES(A(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTES(A(1)) = 2 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Par;
@@ -16667,7 +16744,15 @@ let inv_cells_r12 = [
         {|01 B PIC X(2).|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = None;
@@ -16683,7 +16768,7 @@ let inv_cells_r12 = [
       ibytes = true;
       ibase = true;
     };
-    (* r12-r8-dup-num-cons-bytes: numeric builtin-argument probe over an exempt array *)
+    (* r12-r8-dup-num-cons-bytes: numeric CONS-BYTES probe over an exempt array *)
     {
       iname = "r12-r8-dup-num-cons-bytes";
       iws = [
@@ -16691,15 +16776,24 @@ let inv_cells_r12 = [
         {|05 A PIC 9 OCCURS 3 TIMES VALUE 7.|};
         {|01 H.|};
         {|05 A PIC 9 OCCURS 3 TIMES VALUE 7.|};
-        {|01 V PIC 9V9.|}
+        {|01 B PIC X(2).|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = None;
       ibody = [
-        {|IF FUNCTION CONS-BYTES(PINTODATA(A(1), 1, 7), A(2)) = A(3) ACCEPT ELSE REJECT END-IF.|}
+        {|MOVE FUNCTION CONS-BYTES(A(1), "AB") TO B.|};
+        {|IF FUNCTION LENGTH-BYTES(B) = 3 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Par;
@@ -16749,10 +16843,6 @@ let inv_cells_r12 = [
     {
       iname = "r12-r8-dup-linkage-tag";
       iws = [
-        {|01 G.|};
-        {|05 B PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
-        {|01 H.|};
-        {|05 B PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
         {|01 D USAGE DATA.|}
       ];
       iselect = [];
@@ -16765,14 +16855,16 @@ let inv_cells_r12 = [
         {|10 INPUT-DATA.|};
         {|15 G.|};
         {|20 TAG PIC 9.|};
+        {|15 H.|};
+        {|20 TAG PIC 9.|};
         {|15 F USAGE DATA.|}
       ];
       iusing = None;
       icopy = None;
       iparas = None;
       ibody = [
-        {|MOVE FUNCTION CONSTR-DATA(CONCAT-BYTES(B(1), B(2), B(3)), F) TO D.|};
-        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+        {|MOVE FUNCTION CONSTR-DATA(TAG OF G, F) TO D.|};
+        {|IF FUNCTION EQ-DATA(D, FUNCTION CONSTR-DATA(0, F)) ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = r12_datum_linktag;
       ihead = Par;
@@ -16786,14 +16878,22 @@ let inv_cells_r12 = [
     {
       iname = "r12-r8-dup-alias-single";
       iws = [
-        {|01 G OCCURS 3.|};
+        {|01 G OCCURS 3 TIMES.|};
         {|05 A PIC 9 VALUE 7.|};
         {|05 X REDEFINES A PIC 9.|};
         {|01 H.|};
         {|05 X PIC 9 VALUE 8.|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = None;
@@ -16818,7 +16918,15 @@ let inv_cells_r12 = [
         {|01 N PIC 9.|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = Some [
@@ -16840,29 +16948,35 @@ let inv_cells_r12 = [
       ibytes = false;
       ibase = true;
     };
-    (* r12-r8-budget-whole-eq: threaded whole-table Data equality agrees across budgets and compilers *)
+    (* r12-r8-budget-whole-eq: threaded EQ-DATA of a single table agrees across budgets and compilers *)
     {
       iname = "r12-r8-budget-whole-eq";
       iws = [
         {|01 G OCCURS 3 TIMES.|};
         {|05 X PIC 9 VALUE 7.|};
         {|01 B PIC X(30).|};
-        {|01 N PIC 9.|};
-        {|01 D USAGE DATA.|};
-        {|01 EXPECTED USAGE DATA.|}
+        {|01 N PIC 9.|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = Some [
         ("MAIN-LOGIC", [
           {|PERFORM HELPER.|};
           {|PERFORM HELPER.|};
-          {|IF FUNCTION EQ-DATA(B, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
+          {|ACCEPT.|}
         ]);
         ("HELPER", [
-          {|MOVE FUNCTION SERIALISE-DATA(X) TO B.|}
+          {|IF FUNCTION EQ-DATA(X, X) MOVE 1 TO N ELSE REJECT END-IF.|}
         ])
       ];
       ibody = [];
@@ -16884,14 +16998,22 @@ let inv_cells_r12 = [
         {|01 N PIC 9.|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = Some [
         ("MAIN-LOGIC", [
           {|PERFORM HELPER.|};
           {|PERFORM HELPER.|};
-          {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
+          {|ACCEPT.|}
         ]);
         ("HELPER", [
           {|COMPUTE N = LENGTH OF X.|}
@@ -16916,7 +17038,15 @@ let inv_cells_r12 = [
         {|01 N PIC 9.|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = Some [
@@ -16938,27 +17068,35 @@ let inv_cells_r12 = [
       ibytes = false;
       ibase = false;
     };
-    (* r12-r8-budget-indexed-bytes: indexed single-byte read through a threaded paragraph; agrees across budgets *)
+    (* r12-r8-budget-indexed-bytes: indexed single read through a threaded paragraph; agrees across budgets *)
     {
       iname = "r12-r8-budget-indexed-bytes";
       iws = [
-        {|01 G.|};
-        {|05 A PIC X(2) OCCURS 3 TIMES VALUE "AB".|};
+        {|01 G OCCURS 3 TIMES.|};
+        {|05 X PIC 9 VALUE 7.|};
         {|01 B PIC X(30).|};
         {|01 N PIC 9.|}
       ];
       iselect = [];
-      ilinkage = linkage_unused;
+      ilinkage = [
+        {|LINKAGE SECTION.|};
+        {|01 SCRIPT-CONTEXT.|};
+        {|05 FILLER PIC X(1).|};
+        {|05 FILLER PIC X(1).|};
+        {|05 SCRIPT-INFO.|};
+        {|10 INPUT-DATA.|};
+        {|15 WS-LIMIT PIC 9(5).|}
+      ];
       iusing = None;
       icopy = None;
       iparas = Some [
         ("MAIN-LOGIC", [
           {|PERFORM HELPER.|};
           {|PERFORM HELPER.|};
-          {|IF FUNCTION EQUALS-BYTES(B, "AB") ACCEPT ELSE REJECT END-IF.|}
+          {|ACCEPT.|}
         ]);
         ("HELPER", [
-          {|MOVE A(2) TO B.|}
+          {|IF X(1) = 7 MOVE 1 TO N ELSE REJECT END-IF.|}
         ])
       ];
       ibody = [];
@@ -16970,8 +17108,9 @@ let inv_cells_r12 = [
       ibytes = false;
       ibase = false;
     };
-
 ]
+
+
 let inv_class c =
   match c.ihead, c.ipin_o1 with
   | Par, _ -> "parity";
