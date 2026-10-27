@@ -288,6 +288,30 @@ let build_paras ~id ~ws ~linkage ~select ~paras =
   in
   String.concat "\n" lines ^ "\n"
 
+(* PROCEDURE DIVISION USING variant of [build_select] (explicit USING
+   parameters are second bindings in the CBL-62 pre-pass). *)
+let build_using ~id ~ws ~linkage ~select ~using ~body =
+  let header =
+    [ "IDENTIFICATION DIVISION.";
+      "CONTRACT-ID. " ^ id ^ ".";
+      "SCRIPT-PURPOSE. SPENDING.";
+      "ENVIRONMENT DIVISION.";
+      "CONFIGURATION SECTION.";
+      "COMPILER-TARGET. CARDANO-UPLC-V3." ]
+    @ select
+    @ [ "DATA DIVISION."; "WORKING-STORAGE SECTION." ]
+  in
+  let middle =
+    [ "PROCEDURE DIVISION USING " ^ using ^ "."; "MAIN-LOGIC." ]
+  in
+  let trailer = [ "END CONTRACT " ^ id ^ "." ] in
+  let lines =
+    header @ ws @ linkage @ middle
+    @ List.map (fun s -> "       " ^ s) body
+    @ trailer
+  in
+  String.concat "\n" lines ^ "\n"
+
 let linkage_unused =
   [ "LINKAGE SECTION.";
     "01 SCRIPT-CONTEXT.";
@@ -517,6 +541,60 @@ let cli_compile_o1 exe source =
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
+(* Default optimization level (no -O flag): the invariant test pins
+   base outcomes at both -O1 and default, so HEAD must match at both. *)
+let cli_compile_default exe source =
+  let path = write_temp_cabol ~label:"cbl62mx" source in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl62mx_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let status, out =
+            run_cli exe [ "compile"; path; "-o"; uplc_path ]
+          in
+          if status = 0 then (status, read_file uplc_path)
+          else (status, out)))
+
+(* Copybook variant: the source and its COPY book live in one fresh
+   directory (COPY resolves next to the source file). *)
+let cli_compile_opt_copybook exe ~opt source ~copy_name ~copy_content =
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
+         (Random.bits () land 0xFFFFFF))
+  in
+  Unix.mkdir dir 0o700;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove (Filename.concat dir "prog.cabol") with Sys_error _ -> ());
+      (try Sys.remove (Filename.concat dir copy_name) with Sys_error _ -> ());
+      (try Unix.rmdir dir with Unix.Unix_error _ -> ()))
+    (fun () ->
+      let src_path = Filename.concat dir "prog.cabol" in
+      let oc = open_out_bin src_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      let cp = open_out_bin (Filename.concat dir copy_name) in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr cp)
+        (fun () -> output_string cp copy_content);
+      let uplc_path = Filename.temp_file "cbl62mx_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let status, out =
+            run_cli exe
+              ([ "compile"; src_path; "-o"; uplc_path ] @ opt)
+          in
+          if status = 0 then (status, read_file uplc_path)
+          else (status, out)))
+
 (* ---------- shapes ---------- *)
 
 type expectation =
@@ -604,9 +682,9 @@ let shape_group =
 (* Reviewer qualified-table-missed declarations (+ N for the checking
    tails): the qualified read resolves to the table subordinate — but
    X is declared twice, so the single-binding rule (user decision
-   2026-10-27) exempts it: CBL-62 never fires, exactly as base.
-   Compile-only: the qualified column read does not take the slot
-   value. *)
+   2026-10-27) exempts it: CBL-62 never fires, exactly as base. R11:
+   the exempt qualified binding is the base scalar (G.X VALUE 7), so
+   the (a) cells assert ACCEPT on HEAD exactly as base does. *)
 let shape_qual =
   {
     sname = "qual";
@@ -625,7 +703,7 @@ let shape_qual =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = true;
-    eval_ok_bare = false;
+    eval_ok_bare = true;
   }
 
 let shape_linkage =
@@ -663,10 +741,12 @@ let shape_lkroot =
 (* Reviewer qualified-ambiguous-missed declarations (+ N): bare and
    qualified reads resolve last-in-preorder, the table subordinate —
    but X is declared twice, so the single-binding rule (user decision
-   2026-10-27) exempts it: CBL-62 never fires, exactly as base.
-   Compile-only: the bare read denotes the whole T.X column list,
-   which does not take the slot value (subscripted element reads
-   still ACCEPT). *)
+   2026-10-27) exempts it: CBL-62 never fires, exactly as base. R11:
+   the exempt binding is the base scalar (T.X VALUE 7), so the bare
+   read takes the slot value and the (a) cells assert ACCEPT on HEAD
+   exactly as base does. Subscripted reads denote a list access over
+   the base scalar and fault exactly as base does (base/new parity in
+   the (b) cells, not ACCEPT). *)
 let shape_ambiguous =
   {
     sname = "ambiguous";
@@ -685,7 +765,7 @@ let shape_ambiguous =
     exp_write = Compiles;
     slot_value = 7;
     eval_ok = true;
-    eval_ok_bare = false;
+    eval_ok_bare = true;
   }
 
 (* Reviewer redefines-read-scalar declarations (+ N): REDEFINES
@@ -2649,7 +2729,10 @@ let string_value_rejects tid sname =
   match tid with
   | "string-src" | "unstring-src" | "unstring-delim" -> (
       match sname with
-      | "flat" | "group" | "ambiguous" | "redefines" | "redefines-group" ->
+      | "flat" | "group" | "ambiguous" | "redefines" | "redefines-group"
+      | "qual" ->
+          (* R11: the exempt qual binding is the base PIC 9 scalar, so
+             byte-position reads fault exactly as base does. *)
           true
       | _ -> false)
   | _ -> false
@@ -2864,7 +2947,9 @@ let test_a t sh _ =
    subscript spelling (`X(2) OF G` is a syntax error; `X OF G(2)`
    reaches the backend on some paths and fails BE-CODEGEN on
    others): those cells pin base/new parity (same compile rc, same
-   pluc rc when both compile) instead of compiling. *)
+   pluc rc when both compile) instead of compiling. R11: the
+   ambiguous shape pins the same parity — the exempt bare binding is
+   the base scalar, so subscripted reads fault exactly as base. *)
 let test_b t sh _ =
   let label = Printf.sprintf "mx-b-%s-%s" t.tid sh.sname in
   let is_linkage_write =
@@ -2902,6 +2987,29 @@ let test_b t sh _ =
       let new_exe = require_cli () in
       let base_exe = require_base () in
       let body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let source, _ =
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select
+          ~linkage:sh.linkage ~body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+      if base_rc = 0 then (
+        let base_eval, _ = eval_uplc base_out unused_datum_arg in
+        let new_eval, _ = eval_uplc new_out unused_datum_arg in
+        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
+      else ())
+  | SubOperand when sh.sname = "ambiguous" -> (
+      (* R11: the exempt bare binding is the base scalar, so a
+         subscripted read denotes a list access over an integer and
+         faults exactly as base does — parity, not ACCEPT. *)
+      require_pluc ();
+      let new_exe = require_cli () in
+      let base_exe = require_base () in
+      let mk_sub =
+        match t.mk_sub with None -> t.mk | Some f -> f
+      in
+      let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
       let source, _ =
         build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select
           ~linkage:sh.linkage ~body
@@ -4329,17 +4437,14 @@ let test_r10_map_binder_variants _ =
       assert_equal ~msg:(label ^ " eval parity") base_eval new_eval)
     [ ("loop", []); ("dup", [ "01 K PIC X(28)." ]) ]
 
-(* R10 single-binding rule, function-paragraph parameters: HELPER is
-   PERFORMed twice, so with a zero call budget it becomes a shared
-   function with X (and N) as value parameters. The single WS
-   declaration of X plus the parameter binding exempts it: base
-   compiles and ACCEPTs (pasted premise), HEAD compiles with the
-   function formed. Formation is forced by prefixing the HEAD compile
-   command with CABOL_DEBUG_PERFORM_CALL_BUDGET=0 (the base compile is
-   untouched, so no process environment leaks between tests). HEAD
-   evaluation is not asserted: the formed function receives the G1
-   whole-column list for X where staging passes the scalar element
-   (pre-existing G1/staging term gap, out of CBL-62 scope). *)
+(* R11 single-binding rule (controller decision on R7 F2/F3): the
+   "potential function params" heuristic is deleted. Threaded
+   function-paragraph parameters carry the SAME item's value (like
+   PERFORM VARYING accumulators), so a single-binding table field read
+   inside a function-paragraph refuses CBL-62 exactly as when pasted.
+   Formation is forced by prefixing the HEAD compile command with
+   CABOL_DEBUG_PERFORM_CALL_BUDGET=0 (the base compile is untouched,
+   so no process environment leaks between tests). *)
 let cli_compile_o1_zero_budget exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
@@ -4367,6 +4472,10 @@ let cli_compile_o1_zero_budget exe source =
               if status = 0 then (status, read_file uplc_path)
               else (status, read_file out_path))))
 
+(* R11 single-binding rule (R7 F2): HELPER is PERFORMed twice and X
+   has one binding, so the read refuses CBL-62 at the default budget
+   (pasted) and with the function formed (zero budget) alike. Base
+   compiles and ACCEPTs. *)
 let test_r10_function_param_forced _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -4387,13 +4496,20 @@ let test_r10_function_param_forced _ =
   assert_equal ~msg:"r10 fnparam base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r10 fnparam base ACCEPTs" 0 base_eval;
-  let new_rc, _ = cli_compile_o1_zero_budget new_exe source in
-  assert_equal ~msg:"r10 fnparam new compiles" 0 new_rc
+  check_cbl62 ~label:"mx-r10-fnparam" ~field:"X" ~occurs:"G" ~count:3
+    ~line:25 ~col:10 source;
+  let new_rc_d, new_out_d = cli_compile_default new_exe source in
+  assert_equal ~msg:"r10 fnparam default refuses" 1 new_rc_d;
+  assert_bool "r10 fnparam default CBL-62"
+    (str_contains new_out_d "[CBL-62] X is a table field (G OCCURS 3)");
+  let new_rc, new_out = cli_compile_o1_zero_budget new_exe source in
+  assert_equal ~msg:"r10 fnparam zero-budget refuses" 1 new_rc;
+  assert_bool "r10 fnparam zero-budget CBL-62"
+    (str_contains new_out "[CBL-62] X is a table field (G OCCURS 3)")
 
-(* R10 single-binding rule, function parameter read inside a loop in
-   the helper: HELPER (PERFORMed twice) loops over X while X is also
-   its value parameter once formed. Base compiles and ACCEPTs; HEAD
-   compiles (same G1 term-gap note as above, so no HEAD eval assert). *)
+(* R11 single-binding rule (R7 F2/F3): the helper loops over the
+   single-binding X. Pasted or formed, the read refuses CBL-62. Base
+   compiles and ACCEPTs. *)
 let test_r10_function_param_loop _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -4416,13 +4532,68 @@ let test_r10_function_param_loop _ =
   assert_equal ~msg:"r10 fnparamloop base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r10 fnparamloop base ACCEPTs" 0 base_eval;
-  let new_rc, _ = cli_compile_o1_zero_budget new_exe source in
-  assert_equal ~msg:"r10 fnparamloop new compiles" 0 new_rc
+  check_cbl62 ~label:"mx-r10-fnparamloop" ~field:"X" ~occurs:"G" ~count:3
+    ~line:26 ~col:10 source;
+  let new_rc_d, new_out_d = cli_compile_default new_exe source in
+  assert_equal ~msg:"r10 fnparamloop default refuses" 1 new_rc_d;
+  assert_bool "r10 fnparamloop default CBL-62"
+    (str_contains new_out_d "[CBL-62] X is a table field (G OCCURS 3)");
+  let new_rc, new_out = cli_compile_o1_zero_budget new_exe source in
+  assert_equal ~msg:"r10 fnparamloop zero-budget refuses" 1 new_rc;
+  assert_bool "r10 fnparamloop zero-budget CBL-62"
+    (str_contains new_out "[CBL-62] X is a table field (G OCCURS 3)")
 
-(* R10 single-binding rule, function parameter plus a duplicate WS
-   declaration: X is declared under both G and H and read in a
-   twice-PERFORMed helper. Base compiles and ACCEPTs; HEAD compiles
-   (same G1 term-gap note as above, so no HEAD eval assert). *)
+(* R11 single-binding rule (R7 F3): MAIN performs AA twice; AA -> BB
+   -> CC reads the single-binding X. Pasted or formed, the CC read
+   refuses CBL-62 at the CC line, at default and zero budgets alike.
+   Base compiles and ACCEPTs. *)
+let test_r10_function_two_hop _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source =
+    build_paras ~id:"MX-R10-FNTWOHOP" ~linkage:linkage_unused ~select:[]
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ]
+      ~paras:
+        [ ( "MAIN-LOGIC",
+            [ "PERFORM AA."; "PERFORM AA.";
+              "IF N = 8 ACCEPT ELSE REJECT END-IF." ] );
+          ("AA", [ "PERFORM BB." ]);
+          ("BB", [ "PERFORM CC." ]);
+          ("CC", [ "COMPUTE N = X + 1." ]) ]
+  in
+  let lines = String.split_on_char '\n' source in
+  let cc_line =
+    let rec go i = function
+      | [] -> assert_failure "two-hop CC read missing"
+      | l :: ls ->
+          if str_contains l "COMPUTE N = X" then (i, l) else go (i + 1) ls
+    in
+    go 1 lines
+  in
+  let line_no, cc_text = cc_line in
+  let col_no = String.index cc_text 'X' in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r10 fntwohop base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r10 fntwohop base ACCEPTs" 0 base_eval;
+  check_cbl62 ~label:"mx-r10-fntwohop" ~field:"X" ~occurs:"G" ~count:3
+    ~line:line_no ~col:col_no source;
+  let new_rc_d, new_out_d = cli_compile_default new_exe source in
+  assert_equal ~msg:"r10 fntwohop default refuses" 1 new_rc_d;
+  assert_bool "r10 fntwohop default CBL-62 at CC read"
+    (str_contains new_out_d "[CBL-62] X is a table field (G OCCURS 3)");
+  let new_rc, new_out = cli_compile_o1_zero_budget new_exe source in
+  assert_equal ~msg:"r10 fntwohop zero-budget refuses" 1 new_rc;
+  assert_bool "r10 fntwohop zero-budget CBL-62 at CC read"
+    (str_contains new_out "[CBL-62] X is a table field (G OCCURS 3)")
+
+(* R11 single-binding rule (R7 F1): X is declared under both G and H,
+   so it is exempt everywhere, including inside the twice-PERFORMed
+   (forced-function) helper: HEAD compiles and evaluates exactly as
+   base (the F1 base binding closes the old G1 term gap, so the HEAD
+   evaluation assert holds now). *)
 let test_r10_function_param_duplicate _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -4446,8 +4617,10 @@ let test_r10_function_param_duplicate _ =
   assert_equal ~msg:"r10 fnparamdup base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r10 fnparamdup base ACCEPTs" 0 base_eval;
-  let new_rc, _ = cli_compile_o1_zero_budget new_exe source in
-  assert_equal ~msg:"r10 fnparamdup new compiles" 0 new_rc
+  let new_rc, new_out = cli_compile_o1_zero_budget new_exe source in
+  assert_equal ~msg:"r10 fnparamdup new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r10 fnparamdup eval parity" base_eval new_eval
 
 (* R10 single-binding positive guard: a single-binding table read in a
    helper that is PERFORMed ONCE (pasted, never a function parameter)
@@ -4597,12 +4770,13 @@ let test_r5_narrow_chain_parity _ =
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 narrowchain eval parity" base_eval new_eval
 
-(* Reviewer qualified-ambiguous-missed: `X OF G` on the
-   scalar-first declarations resolves last-in-preorder, the table
-   subordinate — but X is declared twice, so the single-binding rule
-   (user decision 2026-10-27) exempts it: both compilers compile and
-   REJECT identically (`X OF G` reads the G.X scalar, VALUE 8). *)
+(* Reviewer qualified-ambiguous-missed (R7 F1): `X OF G` resolves
+   last-in-preorder to the nested `10 X VALUE 7` — but X is declared
+   twice, so the single-binding rule (user decision 2026-10-27)
+   exempts it: no G1 list binding, no CBL-62. Both compilers compile
+   and ACCEPT identically (the read binds the scalar 7). *)
 let test_amb_qual_exempt _ =
+  require_pluc ();
   let new_exe = require_cli () in
   let base_exe = require_base () in
   let source, _ =
@@ -4618,16 +4792,14 @@ let test_amb_qual_exempt _ =
       ~linkage:linkage_unused
       ~body:[ "IF X OF G IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
   in
-  let base_rc, _ = cli_compile_o1 base_exe source in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"ambqual base compiles" 0 base_rc;
-  let new_rc, _ = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"ambqual new compiles" 0 new_rc
-(* No eval assert: the qualified read denotes the whole G.X column on
-   HEAD (G1 list binding, faults on the integer compare) while
-   staging reads the scalar element (ACCEPTs, reading the 7) — a
-   pre-existing G1/staging term gap for duplicate-subordinate reads,
-   out of CBL-62 scope. Both compilers accept the program, which is
-   what the single-binding rule decides. *)
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"ambqual base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"ambqual new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"ambqual eval parity" base_eval new_eval
 
 (* The four qualifier-dropping productions all compile at base with a
    qualified table reference (the G1 gap, flattened to the bare
@@ -4939,10 +5111,16 @@ let test_r4_redefines_loop _ =
 (* R4 finding 2, table-last: the qualifier-dropping scrutinee reads
    the bare table — but X is declared twice in LINKAGE (G-table-X and
    H-scalar-X), so the single-binding rule (user decision 2026-10-27)
-   exempts it: both compilers compile the same program. *)
+   exempts it: both compilers compile the same program. R11: HEAD
+   evaluation asserted (ACCEPT, as base). *)
 let test_r4_qualified_matching_table _ =
+  require_pluc ();
   let new_exe = require_cli () in
   let base_exe = require_base () in
+  let arg =
+    spending_arg
+      "Constr 0 [Constr 0 [Constr 0 [], Constr 0 [List [I 7, I 7, I 7]]]]"
+  in
   let body =
     [ "EVALUATE MATCHING X OF H WHEN CONSTR 0 () ACCEPT WHEN OTHER \
        REJECT END-EVALUATE." ]
@@ -4951,10 +5129,13 @@ let test_r4_qualified_matching_table _ =
     build ~id:"MX-R4-QMATCHT" ~ws:[ "01 N PIC 9." ]
       ~linkage:linkage_qual_matching_table ~body
   in
-  let base_rc, _ = cli_compile_o1 base_exe source in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 qmatcht base compiles" 0 base_rc;
-  let new_rc, _ = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r4 qmatcht new compiles" 0 new_rc
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r4 qmatcht new compiles" 0 new_rc;
+  check_accept ~label:"mx-r4-qmatcht" ~uplc:new_out ~arg;
+  let base_eval, _ = eval_uplc base_out arg in
+  assert_equal ~msg:"r4 qmatcht pluc rc" 0 base_eval
 
 (* R4 finding 2, table-first: the qualifier-dropping scrutinee reads
    the bare scalar — compiles and ACCEPTs on both. *)
@@ -5753,6 +5934,777 @@ let test_groupmove_member_exempt _ =
   assert_equal ~msg:"mx-groupmove-member-exempt eval parity" base_eval
     new_eval
 
+(* ---------- R11 invariant: multiply-bound names lower exactly as base ----------
+
+   Mechanical parity matrix over every multiply-bound form (controller
+   decision 4): duplicate declarations in WS/LINKAGE/copybook
+   (including a table column), 88 names, REDEFINES members,
+   pattern/SELECT/SEARCH/MAP binders, explicit USING params, qualified
+   and unqualified reads, reads inside loops, writes, MOVE
+   source/destination, STRING/UNSTRING operands — plus single-binding
+   positive controls. Each cell asserts compile AND pluc evaluation
+   identical to the base exe at -O1 and default; base outcomes are
+   pinned as data below, measured with the base exe:
+
+     /private/tmp/claude-501/-Users-angerman-Projects-zw3rk-cabol/bbcabe46-94cd-43d2-81e9-ce97af61ae02/scratchpad/takeover/cost-run/baseline-r12-wt/_build/default/src/cabol.exe
+
+   (0a2b269ac, the merge-base compiler). When CABOL_MATRIX_BASE names
+   an exe, the runner additionally cross-checks the live base against
+   the pins, so stale pins fail loudly. pluc runs through direnv
+   (fixed 0.2.0): eval 0 is ACCEPT, nonzero is REJECT/fault. *)
+
+type inv_head =
+  | Par (* HEAD compiles and evaluates exactly the pinned base outcome *)
+  | Ref of string (* HEAD must refuse; diagnostic carries this substring *)
+
+type inv_cell = {
+  iname : string;
+  iws : string list;
+  ilinkage : string list;
+  iselect : string list;
+  iusing : string option;
+  icopy : (string * string) option;
+  iparas : (string * string list) list option;
+  ibody : string list;
+  idatum : string;
+  ipin_o1 : int * int;
+  ipin_dflt : int * int;
+  ihead : inv_head;
+  izero : bool;
+      (** Also exercise the forced-function budget
+          (CABOL_DEBUG_PERFORM_CALL_BUDGET=0): positives refuse there
+          too, exempt cells compile and evaluate as base. *)
+}
+
+let default_datum = "Constr 0 [Constr 0 [I 0]]"
+
+let build_inv_source c =
+  let id = "MX-INV-" ^ c.iname in
+  match c.iparas with
+  | Some paras ->
+      build_paras ~id ~ws:c.iws ~linkage:c.ilinkage ~select:c.iselect
+        ~paras
+  | None -> (
+      match c.iusing with
+      | Some using ->
+          build_using ~id ~ws:c.iws ~linkage:c.ilinkage
+            ~select:c.iselect ~using ~body:c.ibody
+      | None ->
+          let source, _ =
+            build_select ~id ~ws:c.iws ~linkage:c.ilinkage
+              ~select:c.iselect ~body:c.ibody
+          in
+          source)
+
+let eval_inv uplc_text datum_data =
+  eval_uplc uplc_text (spending_arg datum_data)
+
+let run_inv_cell c _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let source = build_inv_source c in
+  let check_head ~tag ~cli ~pin =
+    let pin_c, pin_e = pin in
+    let label = Printf.sprintf "inv-%s-%s" c.iname tag in
+    let compile =
+      match c.icopy with
+      | None -> cli new_exe source
+      | Some (copy_name, copy_content) ->
+          let opt =
+            if tag = "o1" then [ "-O"; "1" ] else []
+          in
+          cli_compile_opt_copybook new_exe ~opt source ~copy_name
+            ~copy_content
+    in
+    let rc, out = compile in
+    (match c.ihead with
+    | Par ->
+        assert_equal ~msg:(label ^ " head compiles") pin_c rc;
+        if rc = 0 then (
+          let status, _ = eval_inv out c.idatum in
+          assert_equal ~msg:(label ^ " head eval") pin_e status)
+    | Ref needle ->
+        assert_bool (label ^ " head refuses") (rc <> 0);
+        assert_bool
+          (label ^ " head diagnostic carries " ^ needle)
+          (str_contains out needle))
+  in
+  check_head ~tag:"o1" ~cli:cli_compile_o1 ~pin:c.ipin_o1;
+  check_head ~tag:"dflt" ~cli:cli_compile_default ~pin:c.ipin_dflt;
+  (match c.ihead, c.izero with
+  | Ref needle, true ->
+      let rc, out = cli_compile_o1_zero_budget new_exe source in
+      let label = "inv-" ^ c.iname ^ "-zero" in
+      assert_equal ~msg:(label ^ " zero-budget refuses") 1 rc;
+      assert_bool
+        (label ^ " zero-budget diagnostic carries " ^ needle)
+        (str_contains out needle)
+  | Par, true ->
+      let rc, out = cli_compile_o1_zero_budget new_exe source in
+      let label = "inv-" ^ c.iname ^ "-zero" in
+      let pin_c, pin_e = c.ipin_o1 in
+      assert_equal ~msg:(label ^ " zero-budget compiles") pin_c rc;
+      if rc = 0 then (
+        let status, _ = eval_inv out c.idatum in
+        assert_equal ~msg:(label ^ " zero-budget eval") pin_e status)
+  | _, false -> ());
+  (* Live base cross-check: pins never go stale silently. *)
+  (match Sys.getenv_opt "CABOL_MATRIX_BASE" with
+  | None -> ()
+  | Some base_exe ->
+      let check_base ~tag ~cli ~pin =
+        let pin_c, pin_e = pin in
+        let label = Printf.sprintf "inv-%s-%s-base" c.iname tag in
+        let rc, out =
+          match c.icopy with
+          | None -> cli base_exe source
+          | Some (copy_name, copy_content) ->
+              let opt = if tag = "o1" then [ "-O"; "1" ] else [] in
+              cli_compile_opt_copybook base_exe ~opt source ~copy_name
+                ~copy_content
+        in
+        assert_equal ~msg:(label ^ " base compiles = pin") pin_c rc;
+        if rc = 0 then (
+          let status, _ = eval_inv out c.idatum in
+          assert_equal ~msg:(label ^ " base eval = pin") pin_e status)
+        else ignore out
+      in
+      check_base ~tag:"o1" ~cli:cli_compile_o1 ~pin:c.ipin_o1;
+      check_base ~tag:"dflt" ~cli:cli_compile_default ~pin:c.ipin_dflt)
+
+(* Presence witness: every multiply-bound form the pre-pass counts is
+   named here (WS/LINKAGE/copybook duplicates incl. table columns, 88
+   names, REDEFINES members, pattern/SELECT/SEARCH/MAP binders,
+   explicit USING params; qualified/unqualified reads, loop reads,
+   writes, MOVE source/destination, STRING/UNSTRING operands), plus
+   single-binding positives. *)
+let inv_cells =
+  [
+    {
+      iname = "qual-ambiguous";
+      iws =
+        [
+          "01 G.";
+          "05 X PIC 9 VALUE 8.";
+          "05 T OCCURS 3 TIMES.";
+          "10 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF X OF G = 7 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "dup-top-subordinate";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 X PIC 9 VALUE 8.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF X OF G = 7 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "dup-cols-bare";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF X = 7 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "qual-table-missed";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF X OF H = 8 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "copybook-dup";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9.";
+          "COPY dup.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = Some ("dup", "       01 H.\n       05 x PIC 9 VALUE 8.\n");
+      iparas = None;
+      ibody = [ "IF X OF G = 7 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "cond88";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 FLAG PIC 9.";
+          "88 X VALUE 1.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [ "COMPUTE N = X + 1."; "IF N = 8 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "pattern-elsewhere";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+        ];
+      ilinkage = linkage_with_D;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [
+          "IF X = 7 CONTINUE ELSE REJECT END-IF.";
+          "EVALUATE MATCHING D";
+          "WHEN CONSTR 0 (X) CONTINUE";
+          "WHEN OTHER REJECT END-EVALUATE.";
+          "ACCEPT.";
+        ];
+      idatum = "Constr 0 [Constr 0 [I 8]]";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "search-elsewhere";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [
+          "IF X = 7 CONTINUE ELSE REJECT END-IF.";
+          "SEARCH A VARYING X WHEN A(X) = 7 CONTINUE END-SEARCH.";
+          "ACCEPT.";
+        ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "map-elsewhere";
+      iws =
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 K PIC X(28)." ];
+      ilinkage =
+        [
+          "LINKAGE SECTION.";
+          "01 SCRIPT-CONTEXT.";
+          "05 FILLER PIC X(1).";
+          "05 FILLER PIC X(1).";
+          "05 SCRIPT-INFO.";
+          "10 INPUT-DATA.";
+          "15 M MAP-OF BYTESTRING TO INTEGER.";
+        ];
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [
+          "IF X = 7 CONTINUE ELSE REJECT END-IF.";
+          "PERFORM VARYING K, X IN M CONTINUE END-PERFORM.";
+          "ACCEPT.";
+        ];
+      idatum = "Constr 0 [Map []]";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "redefines-member";
+      iws =
+        [
+          "01 G.";
+          "05 X PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 X PIC 9 VALUE 1.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF X = 1 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "loop-exempt";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 I PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [
+          "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+          "IF X OF G = 7 CONTINUE ELSE REJECT END-IF";
+          "END-PERFORM.";
+          "ACCEPT.";
+        ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "write-bare";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "MOVE 5 TO X."; "IF X = 5 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "move-src";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [ "MOVE X OF G TO N."; "IF N = 7 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "linkage-dup";
+      iws = [ "01 N PIC 9." ];
+      ilinkage = linkage_qual_matching_table;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [
+          "EVALUATE MATCHING X OF H WHEN CONSTR 0 () ACCEPT WHEN OTHER \
+           REJECT END-EVALUATE.";
+        ];
+      idatum = "Constr 0 [Constr 0 [Constr 0 [], Constr 0 [List [I 7, I 7, I 7]]]]";
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "func-dup";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 X PIC 9 VALUE 7.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas =
+        Some
+          [
+            ( "MAIN-LOGIC",
+              [
+                "PERFORM HELPER.";
+                "PERFORM HELPER.";
+                "IF N = 8 ACCEPT ELSE REJECT END-IF.";
+              ] );
+            ("HELPER", [ "COMPUTE N = X + 1." ]);
+          ];
+      ibody = [];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Par;
+      izero = true;
+    };
+    {
+      iname = "string-fault";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 X PIC 9 VALUE 1.";
+          "01 WS-T PIC X(6).";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [ "STRING \"AB\" DELIMITED BY SIZE INTO X END-STRING."; "ACCEPT." ];
+      idatum = default_datum;
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      ihead = Ref "[CBL-63] STRING INTO target X";
+      izero = false;
+    };
+    {
+      iname = "unstring-fault";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 X PIC 9 VALUE 1.";
+          "01 WS-S PIC X(2) VALUE \"AB\".";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [ "UNSTRING WS-S DELIMITED BY \"A\" INTO X END-UNSTRING."; "ACCEPT." ];
+      idatum = default_datum;
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      ihead = Ref "[CBL-63] UNSTRING receiver X";
+      izero = false;
+    };
+    {
+      iname = "qual-write-unsupported";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 H.";
+          "05 X PIC 9 VALUE 8.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [
+          "MOVE 5 TO X OF H.";
+          "IF X OF H = 5 ACCEPT ELSE REJECT END-IF.";
+        ];
+      idatum = default_datum;
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      ihead = Ref "Qualified field assignment in MOVE not yet implemented";
+      izero = false;
+    };
+    {
+      iname = "linkage-clash";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 WS-LIMIT PIC 9 VALUE 3.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF WS-LIMIT OF G = 3 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (1, -1);
+      ipin_dflt = (1, -1);
+      ihead = Ref "[CBL-61] WS-LIMIT is declared in both WORKING-STORAGE";
+      izero = false;
+    };
+    {
+      iname = "qdrop-rev-reject";
+      iws =
+        [
+          "01 G.";
+          "05 X PIC 9 VALUE 8.";
+          "01 H OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9 VALUE 0.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF X OF G = 7 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 6);
+      ipin_dflt = (0, 6);
+      ihead = Par;
+      izero = false;
+    };
+    {
+      iname = "proc-using-positive";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = Some "SCRIPT-CONTEXT";
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF X = 7 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
+      izero = false;
+    };
+    {
+      iname = "single-read";
+      iws = [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7." ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody = [ "IF X = 7 ACCEPT ELSE REJECT END-IF." ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
+      izero = false;
+    };
+    {
+      iname = "single-loop";
+      iws =
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 7.";
+          "01 I PIC 9.";
+        ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas = None;
+      ibody =
+        [
+          "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+          "IF X = 7 CONTINUE ELSE REJECT END-IF";
+          "END-PERFORM.";
+          "ACCEPT.";
+        ];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
+      izero = false;
+    };
+    {
+      iname = "helper-halts";
+      iws =
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas =
+        Some
+          [
+            ( "MAIN-LOGIC",
+              [ "PERFORM HELPER."; "PERFORM HELPER."; "ACCEPT." ] );
+            ("HELPER", [ "IF X = 7 ACCEPT ELSE REJECT END-IF." ]);
+          ];
+      ibody = [];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
+      izero = true;
+    };
+    {
+      iname = "helper-small";
+      iws =
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas =
+        Some
+          [
+            ( "MAIN-LOGIC",
+              [
+                "PERFORM HELPER.";
+                "PERFORM HELPER.";
+                "IF N = 8 ACCEPT ELSE REJECT END-IF.";
+              ] );
+            ("HELPER", [ "COMPUTE N = X + 1." ]);
+          ];
+      ibody = [];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
+      izero = true;
+    };
+    {
+      iname = "helper-two-hop";
+      iws =
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 N PIC 9." ];
+      ilinkage = linkage_unused;
+      iselect = [];
+      iusing = None;
+      icopy = None;
+      iparas =
+        Some
+          [
+            ( "MAIN-LOGIC",
+              [
+                "PERFORM AA.";
+                "PERFORM AA.";
+                "IF N = 8 ACCEPT ELSE REJECT END-IF.";
+              ] );
+            ("AA", [ "PERFORM BB." ]);
+            ("BB", [ "PERFORM CC." ]);
+            ("CC", [ "COMPUTE N = X + 1." ]);
+          ];
+      ibody = [];
+      idatum = default_datum;
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
+      ihead = Ref "[CBL-62] X is a table field (G OCCURS 3)";
+      izero = true;
+    };
+  ]
+
+let inv_class c =
+  match c.ihead, c.ipin_o1 with
+  | Par, _ -> "parity";
+  | Ref _, (1, _) -> "fault";
+  | Ref _, _ -> "positive"
+
+let inv_suite =
+  List.map
+    (fun c -> ("matrix invariant " ^ c.iname) >:: run_inv_cell c)
+    inv_cells
+
+let test_inv_stats _ =
+  let count cls =
+    List.length (List.filter (fun c -> inv_class c = cls) inv_cells)
+  in
+  Printf.printf "invariant: %d cells (%d parity, %d fault, %d positive)\n"
+    (List.length inv_cells)
+    (count "parity") (count "fault") (count "positive")
+
 (* ---------- suite ---------- *)
 
 let all_templates = all_r_templates @ w_templates
@@ -5821,6 +6773,7 @@ let fixed_suite =
       "matrix r10 search binder duplicate" >:: test_r10_search_duplicate;
       "matrix r10 map binder variants" >:: test_r10_map_binder_variants;
       "matrix r10 function param forced" >:: test_r10_function_param_forced;
+      "matrix r10 function two hop" >:: test_r10_function_two_hop;
       "matrix r10 function param loop" >:: test_r10_function_param_loop;
       "matrix r10 function param duplicate"
       >:: test_r10_function_param_duplicate;
@@ -5948,7 +6901,8 @@ let test_stats _ =
 let suite =
   "reg_CBL62_operand_matrix"
   >::: a_cells @ b_cells @ compare_tests @ whole_suite @ fixed_suite
-       @ [ "matrix-stats" >:: test_stats ]
+       @ inv_suite
+       @ [ "matrix-stats" >:: test_stats; "matrix-invariant-stats" >:: test_inv_stats ]
 
 
 let () = run_test_tt_main suite
