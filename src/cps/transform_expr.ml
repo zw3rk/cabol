@@ -1539,10 +1539,13 @@ let table_field_under_group ctx group_name leaf_name =
     [Some (field_name, occurs_name, count)] for the first table-field
     item in pre-order under the named group — the group itself when it
     is a table field (flat OCCURS leaf or OCCURS group), else the first
-    contained table field. [None] when the group neither is nor contains
-    a table field. Used for group-MOVE operands, which move table fields
-    without subscripts: the diagnostic names the field and its nearest
-    OCCURS item. *)
+    contained table field. Multiply-bound names are skipped (they never
+    refuse under the single-binding rule), so the scan continues past
+    them — below an exempt item and on to later siblings — for a
+    single-binding table field. [None] when the group neither is nor
+    contains a non-exempt table field. Used for group-MOVE operands,
+    which move table fields without subscripts: the diagnostic names
+    the field and its nearest OCCURS item. *)
 let first_table_field_in_group ctx group_name =
   match find_group_desc ctx group_name with
   | None -> None
@@ -1567,16 +1570,19 @@ let first_table_field_in_group ctx group_name =
         | None -> nearest
       in
       let rec first desc nearest =
+        let below nearest =
+          let nearest' = nearest_below desc nearest in
+          List.find_map
+            (fun entry ->
+              match entry.node with
+              | DataDescription sub -> first sub nearest'
+              | ConditionName _ -> None)
+            desc.subordinates
+        in
         match classify desc nearest with
-        | Some _ as found -> found
-        | None ->
-            let nearest' = nearest_below desc nearest in
-            List.find_map
-              (fun entry ->
-                match entry.node with
-                | DataDescription sub -> first sub nearest'
-                | ConditionName _ -> None)
-              desc.subordinates
+        | Some (name, _, _) when is_cbl62_exempt ctx name -> below nearest
+        | (Some _ as found) -> found
+        | None -> below nearest
       in
       first group None
 

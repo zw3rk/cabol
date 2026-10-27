@@ -5723,6 +5723,36 @@ let test_movecorr_dest_exempt _ =
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"mx-movecorr-dest-exempt eval parity" base_eval new_eval
 
+(* Plain group-MOVE member exemption: the group G is declared once but
+   its table member X is declared twice (05 under G, 01 at top level),
+   so X is multiply-bound and CBL-62 never fires for it — the group
+   scan skips the exempt member and the statement compiles exactly as
+   base, with the same evaluation result. *)
+let test_groupmove_member_exempt _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-GROUPMOVE-MEMBER-EXEMPT"
+      ~ws:
+        [
+          "01 G.";
+          "05 X PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 X PIC 9 VALUE 1.";
+          "01 H PIC X(9) VALUE SPACES.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "MOVE G TO H."; "ACCEPT." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"mx-groupmove-member-exempt base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"mx-groupmove-member-exempt head compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"mx-groupmove-member-exempt eval parity" base_eval
+    new_eval
+
 (* ---------- suite ---------- *)
 
 let all_templates = all_r_templates @ w_templates
@@ -5858,6 +5888,7 @@ let fixed_suite =
       >:: test_string_delim_numeric_divergence;
       "matrix movecorr no-match" >:: test_movecorr_nomatch;
       "matrix movecorr dest exempt" >:: test_movecorr_dest_exempt;
+      "matrix groupmove member exempt" >:: test_groupmove_member_exempt;
       "matrix arm bind binder reads" >:: test_arm_bind_binder_reads;
       "matrix r4 pattern write" >:: test_r4_pattern_write;
       "matrix r4 pattern shadow" >:: test_r4_pattern_shadow;
