@@ -2723,7 +2723,21 @@ and string_digits_of_int n = string_of_int (abs n)
 and ws_read_binds_integer ctx seen rd =
   match rd with
   | Transform_expr.WsBare (Some d) | Transform_expr.WsQualified (_, d) ->
-      Transform_expr.ws_desc_binds_integer d
+      (* Round 6 (controller decision 2): a write-tainted item may
+         hold bytes — answer "unknown" (base behavior). *)
+      (not (Transform_expr.lane37_tainted ctx d.name))
+      && Transform_expr.ws_desc_binds_integer d
+  | Transform_expr.WsAlias { alias = Some d; base_name; _ } ->
+      (not (Transform_expr.lane37_tainted ctx d.name))
+      && (if
+            List.exists
+              (fun s ->
+                String.uppercase_ascii s = String.uppercase_ascii base_name)
+              seen
+          then false
+          else
+            ws_read_binds_integer ctx (base_name :: seen)
+              (Transform_expr.resolve_ws_name ctx base_name))
   | Transform_expr.WsAlias { base_name; _ } ->
       if
         List.exists
@@ -2804,7 +2818,7 @@ and classify_string_source ctx op =
   match op with
   | OpInteger n -> SIntLit (string_digits_of_int n)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      let rd = Transform_expr.resolve_ws_operand ctx op in
+      let rd = Transform_expr.resolve_ws_operand_for_classify ctx op in
       let name = ws_operand_display_name op in
       match rd with
       | Transform_expr.WsBare (Some d)
@@ -2855,7 +2869,7 @@ and string_delim_numeric_detail ctx op =
   | OpInteger n ->
       Some (Printf.sprintf "it is the numeric literal %d" n)
   | OpIdentifier id -> (
-      let rd = Transform_expr.resolve_ws_operand ctx op in
+      let rd = Transform_expr.resolve_ws_operand_for_classify ctx op in
       match ws_resolved_detail (ws_operand_display_name op) rd with
       | Some _ as detail -> detail
       | None -> (
@@ -2876,7 +2890,7 @@ and string_delim_numeric_detail ctx op =
               | _ -> None)))
   | OpQualified _ | OpQualifiedMulti _ ->
       ws_resolved_detail (ws_operand_display_name op)
-        (Transform_expr.resolve_ws_operand ctx op)
+        (Transform_expr.resolve_ws_operand_for_classify ctx op)
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
       match Transform_expr.find_pic ctx arr with
       | Some pic
@@ -2962,7 +2976,7 @@ and unstring_source_numeric_detail ctx op =
   in
   match op with
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      let rd = Transform_expr.resolve_ws_operand ctx op in
+      let rd = Transform_expr.resolve_ws_operand_for_classify ctx op in
       match rd with
       | Transform_expr.WsBare (Some d)
       | Transform_expr.WsQualified (_, d) ->
@@ -2987,7 +3001,7 @@ and unstring_source_numeric_detail ctx op =
 and string_source_no_pic_detail ctx op =
   match op with
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      let rd = Transform_expr.resolve_ws_operand ctx op in
+      let rd = Transform_expr.resolve_ws_operand_for_classify ctx op in
       let desc_of =
         match rd with
         | Transform_expr.WsBare (Some d)
@@ -8648,6 +8662,27 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      any lane-37 statement refusal), right after the CBL-61 clash
      check. *)
   Transform_expr.check_cbl76_numeric_values ctx;
+
+  (* Lane 37 round 6 (controller decision 2): the write-path census
+     pre-pass — one flow-insensitive walk over every paragraph and
+     entry-point body (post-desugar, the trees lowering sees),
+     collecting the WS items a procedure store may leave bytes in.
+     The lane-37 classifiers answer "unknown" (base behavior) for
+     reads of those names. Target-independent representation fact;
+     each refusal site keeps its own Cardano gating, so Midnight is
+     unchanged. *)
+  let ctx =
+    {
+      ctx with
+      lane37_tainted =
+        Transform_expr.collect_lane37_taint ctx
+          prog.procedure.node.paragraphs
+          (List.map
+             (fun (e : Cabol_common.Ast.entry_point Cabol_common.Ast.node) ->
+               e.node.entry_sentences)
+             prog.procedure.node.entry_points);
+    }
+  in
 
 
   (* A parameter is a compile-time constant (SUB-PARAM-1): refuse every

@@ -235,6 +235,17 @@ type context = {
       program-level record; [Transform] binds the helper around the
       lowered body only when set, so programs without a numeric
       source keep byte-identical output. *)
+  lane37_tainted : string list;
+  (** Lane 37 round 6 (controller decision 2): uppercased names of
+      WORKING-STORAGE items (and OCCURS tables) that a procedure
+      statement may store bytes into ([MOVE] of a byte-capable
+      source, single-operand [COMPUTE] of one, [CALL]/[FUNCTION]
+      results, [UNSTRING]/[STRING] receivers and targets, [SET]
+      index values, [PERFORM VARYING] counters from byte-capable
+      [FROM]s, [MOVE CORRESPONDING] leaves). Set once by the
+      write-path pre-pass before lowering; the lane-37 classifiers
+      answer "unknown" (base behavior) for reads of these names.
+      Plain list (not a ref): computed once per program. *)
 }
 
 (** Empty context for initialization *)
@@ -278,6 +289,7 @@ let empty_context =
     cbl57_span_stmts = [];
     iteration_binders = [];
     string_digits_use = ref None;
+    lane37_tainted = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

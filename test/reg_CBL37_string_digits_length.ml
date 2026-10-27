@@ -1570,6 +1570,223 @@ let test_f2_shadow_delimiter _ =
     ~arg:unused_datum_arg
     ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
 
+(* Round 6 F3 (reviewer probes F3-loop-string/length, controller
+   decision 4): a PERFORM VARYING/UNTIL accumulator carries the
+   item's value, so reads classify as the item's own declaration —
+   STRING formats the PIC 9(3) digits "042" and LENGTH OF N is the
+   constant 3. The round-5 head exited 6 ("Expected bytestring
+   constant" / "Expected list constant") here. *)
+let f3_ws =
+  "       01 N PIC 9(3) VALUE 0.\n"
+  ^ "       01 J PIC 9 VALUE 0.\n"
+  ^ "       01 L PIC 9(3).\n"
+  ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n"
+
+let test_f3_loop_string _ =
+  check_value_both ~label:"f3-loop-string"
+    ~ws:f3_ws ~linkage:no_linkage
+    ~stmts:
+      {|           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1
+               ADD 42 TO N
+           END-PERFORM.
+           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+let test_f3_loop_length _ =
+  check_value_both ~label:"f3-loop-length"
+    ~ws:f3_ws ~linkage:no_linkage
+    ~stmts:
+      {|           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1
+               ADD 42 TO N
+           END-PERFORM.
+           COMPUTE L = LENGTH OF N.
+           GOBACK RETURNING L.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+
+(* Round 6 F3 (controller decision 4): LENGTH OF a PIC X accumulator
+   is the run-time byte length — the loop MOVEs 6 bytes into A, so
+   6. Base faults "Expected list constant" here (no base success
+   changes). *)
+let test_f3_picx_acc_length _ =
+  check_value_both ~label:"f3-picx-acc-length"
+    ~ws:
+      ("       01 A PIC X(3) VALUE \"abc\".\n"
+      ^ "       01 J PIC 9 VALUE 0.\n"
+      ^ "       01 L PIC 9(3).\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1
+               MOVE "abcdef" TO A
+           END-PERFORM.
+           COMPUTE L = LENGTH OF A.
+           GOBACK RETURNING L.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 6)"
+
+(* Compile with CABOL_DEBUG_PERFORM_CALL_BUDGET=0 in a forked child
+   (OUnit forbids mutating our own environment); the parent reads
+   the UPLC back. Mirrors the reg_D9 isolated-compile pattern. *)
+let compile_isolated_budget0 ~label ~source level =
+  let out_path = Filename.temp_file "reg_cbl37_uplc_" ".uplc" in
+  let err_path = Filename.temp_file "reg_cbl37_err_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET" "0";
+         let uplc = compile_source ~label ~source level in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc uplc);
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ());
+         exit 1))
+  | pid ->
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg =
+            try read_file err_path with Sys_error _ -> "child failed"
+          in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure
+            (Printf.sprintf "%s: isolated compile failed: %s" label msg));
+      let uplc = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      uplc
+
+(* Round 6 F3 (reviewer probe F3-function-param, controller decision
+   4): with every paragraph forced into a function, FORMAT-N's N is
+   a parameter carrying the item — STRING formats "042". The
+   round-5 head faulted "Expected bytestring constant" here. *)
+let test_f3_function_param_budget0 _ =
+  require_pluc ();
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 N PIC 9(3) VALUE 42.\n"
+        ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+      ~linkage:no_linkage
+      {|           PERFORM FORMAT-N.
+           PERFORM FORMAT-N.
+           GOBACK RETURNING OUT.
+       FORMAT-N.
+           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+|}
+  in
+  List.iter
+    (fun level ->
+      let uplc = compile_isolated_budget0 ~label:"f3-function-param" ~source level in
+      check_value ~label:"f3-function-param @O" ~uplc ~arg:unused_datum_arg
+        ~expect:
+          "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)")
+    [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
+
+(* Round 6 pre-pass (controller decision 2): a direct alphanumeric
+   MOVE into a numeric never reaches lowering (the OX-D03 seam guard
+   refuses TYPE003, like the CLI) — bytes enter numeric-typed
+   storage through unchecked positions (here SET, then a
+   numeric-to-numeric MOVE the declared-type checker waves
+   through). The fixpoint taints I then N, so the later STRING
+   keeps base behavior ("A,B" plus padding) instead of formatting
+   an integer that is not there. *)
+let test_pp_tainted_move_string _ =
+  check_value_both ~label:"pp-tainted-move-string"
+    ~ws:
+      ("       01 N PIC 9(3) VALUE 42.\n"
+      ^ "       01 I PIC 9(3) VALUE 0.\n"
+      ^ "       01 SRC PIC X(3) VALUE \"A,B\".\n"
+      ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           SET I TO SRC.
+           MOVE I TO N.
+           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+(* Round 6 pre-pass: LENGTH OF a tainted PIC 9 is the run-time byte
+   length ("A,B" is 3 bytes), not the digit-width constant. *)
+let test_pp_tainted_move_length _ =
+  check_value_both ~label:"pp-tainted-move-length"
+    ~ws:
+      ("       01 N PIC 9(3) VALUE 42.\n"
+      ^ "       01 I PIC 9(3) VALUE 0.\n"
+      ^ "       01 SRC PIC X(3) VALUE \"A,B\".\n"
+      ^ "       01 L PIC 9(3).\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           SET I TO SRC.
+           MOVE I TO N.
+           COMPUTE L = LENGTH OF N.
+           GOBACK RETURNING L.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+
+(* Round 6 pre-pass: SET index TO a byte-capable value taints the
+   index — STRING keeps base behavior. *)
+let test_pp_tainted_set_string _ =
+  check_value_both ~label:"pp-tainted-set-string"
+    ~ws:
+      ("       01 I PIC 9(3) VALUE 0.\n"
+      ^ "       01 X PIC X(3) VALUE \"A,B\".\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           SET I TO X.
+           STRING I DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #412c422d2d2d)"
+
+(* Round 6 pre-pass near-miss: SET index TO an integer is not a
+   byte store — the digits rule still applies ("005"). *)
+let test_pp_untainted_set_digits _ =
+  check_value_both ~label:"pp-untainted-set-digits"
+    ~ws:("       01 I PIC 9(3) VALUE 0.\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           SET I TO 5.
+           STRING I DELIMITED BY SIZE INTO WS-OUT END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #3030352d2d2d)"
+
+(* Round 6 pre-pass: COMPUTE of a single tainted-numeric operand
+   stores it verbatim (a direct alphanumeric COMPUTE source never
+   reaches lowering — OX-D03 refuses TYPE001) — N is tainted,
+   STRING keeps base behavior. *)
+let test_pp_tainted_compute_string _ =
+  check_value_both ~label:"pp-tainted-compute-string"
+    ~ws:
+      ("       01 N PIC 9(3) VALUE 0.\n"
+      ^ "       01 I PIC 9(3) VALUE 0.\n"
+      ^ "       01 X PIC X(3) VALUE \"A,B\".\n"
+      ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           SET I TO X.
+           COMPUTE N = I.
+           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
 let suite =
   "lane37_string_digits_length"
   >::: [
@@ -1650,6 +1867,15 @@ let suite =
          "f2-shadow-string" >:: test_f2_shadow_string;
          "f2-shadow-unstring" >:: test_f2_shadow_unstring;
          "f2-shadow-delimiter" >:: test_f2_shadow_delimiter;
+         "f3-loop-string" >:: test_f3_loop_string;
+         "f3-loop-length" >:: test_f3_loop_length;
+         "f3-picx-acc-length" >:: test_f3_picx_acc_length;
+         "f3-function-param-budget0" >:: test_f3_function_param_budget0;
+         "pp-tainted-move-string" >:: test_pp_tainted_move_string;
+         "pp-tainted-move-length" >:: test_pp_tainted_move_length;
+         "pp-tainted-set-string" >:: test_pp_tainted_set_string;
+         "pp-untainted-set-digits" >:: test_pp_untainted_set_digits;
+         "pp-tainted-compute-string" >:: test_pp_tainted_compute_string;
          "no-formatter-when-unused" >:: test_no_formatter_when_unused;
          "formatter-shared" >:: test_formatter_shared;
        ]
