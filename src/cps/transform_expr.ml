@@ -318,226 +318,6 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
-(** Lane 37 round 6 (R3 F2, controller decision 3): the declaration
-    that owns the winning [<record>_q_<field>] binding — the LAST
-    same-named descendant in pre-order, at any depth, or [None].
-    [Transform_perf.build_var_init_list] emits the qualified binding
-    for EVERY nested same-named subordinate (the qualifier stays the
-    outermost record) and the last emission shadows, so a nested
-    [10 N] under [05 MID] beats the direct [05 N]; the read sees the
-    nested declaration. (COBOL would reject the ambiguous reference;
-    the controller keeps that error on the backlog — here we keep
-    base behavior by describing what the lowering reads.) *)
-let find_winning_qualified_member group_desc field =
-  let rec scan entries best =
-    List.fold_left
-      (fun best entry ->
-        match entry.node with
-        | DataDescription s ->
-            let best =
-              if same_ident s.name field then Some s else best
-            in
-            scan s.subordinates best
-        | ConditionName _ -> best)
-      best entries
-  in
-  scan group_desc.subordinates None
-
-(** Lane 37 round 5 (controller decision, ONE resolution): the single
-    WORKING-STORAGE read resolution shared by the lowering
-    ([transform_identifier]/[transform_operand]) and the lane-37
-    classifiers, so the two can no longer drift apart. Each case says
-    WHICH binding a read uses, in exactly the order
-    [transform_identifier] consults:
-
-    - [WsLocal v]: bound by a flow-local override
-      ([ctx.local_overrides], same case-sensitive assoc); the read is
-      [v].
-    - [WsAlias]: [id] is in [ctx.redefines] — direct REDEFINES
-      clauses AND subordinates of REDEFINES groups (the same
-      [build_full_redefines_map] assoc [transform_identifier]
-      consults). The read extracts from the base with [info]'s
-      window ([generate_numeric_extraction]): [alias] is the alias's
-      own declaration (the last WS description with that name, for
-      width/usage rules), [base_name]/[info] the window. A whole
-      window ([whole]) reads the base binding itself; a partial
-      window computes over it — an integer over an integer base, the
-      base fault over a byte base (never a new refusal).
-    - [WsScriptParam name]: a SCRIPT-PARAMETERS binder (the parse
-      refuses collisions with WS/LINKAGE names).
-    - [WsLinkage result]: a LINKAGE field access built from [result].
-    - [WsBare desc]: the bare WS variable. [desc] is the LAST WS
-      description with that name in document (pre-order) order — the
-      same order [Transform_perf.build_var_init_list] binds, whose
-      last binding shadows: the read sees the last declaration.
-      [None] when no WS item carries the name.
-    - [WsQualified (record, desc)]: the [record_q_field] binding for
-      single-level [field OF record] when a TOP-LEVEL WS entry
-      [record] has a subordinate [field] — exactly the binding
-      [transform_operand] reads with NO redefines extraction.
-      [desc] is the declaration that owns the winning binding (round
-      6: the pre-order-last same-named descendant at any depth, since
-      every such declaration emits the binding and the last emission
-      shadows). [record] is the last top-level entry with such a
-      subordinate.
-    - [WsFaultFieldNotFound]/[WsFaultUnresolved]: the DEF-B-12 / C-1
-      located faults [transform_operand] raises when the record names
-      linkage storage without the field.
-    - [WsUndeclared]: denoted nowhere; the lowering binds the bare
-      spelling and reads it back identically.
-
-    Multi-level qualification ([field OF a OF b]) has no qualified
-    binding: the lowering reads the bare name (pre-existing defect,
-    controller backlog), so the resolver answers the bare
-    resolution — the classifier then classifies what the lowering
-    reads. *)
-type ws_read =
-  | WsLocal of var
-  | WsScriptParam of string
-  | WsLinkage of Field_resolver.resolution_result
-  | WsBare of data_description option
-  | WsQualified of string * data_description
-  | WsAlias of {
-      alias : data_description option;
-      base_name : string;
-      info : Redefines_types.redefines_info;
-      whole : bool;
-    }
-  | WsFaultFieldNotFound of string
-  | WsFaultUnresolved of string
-  | WsUndeclared
-
-(** True iff a REDEFINES window covers its whole base — the same
-    condition [generate_numeric_extraction] uses to return the base
-    term itself. *)
-let redefines_window_is_whole (info : Redefines_types.redefines_info) =
-  let total = redefines_base_total_len info in
-  info.offset <= 0 && total - info.offset - info.length <= 0
-
-(** The LAST WS description named [name] in document (pre-order)
-    order: the declaration whose binding [build_var_init_list]'s
-    shadowing leaves visible to a bare read. *)
-let last_ws_desc ctx name =
-  let rec scan entries best =
-    List.fold_left
-      (fun best entry ->
-        match entry.node with
-        | DataDescription d ->
-            let best =
-              if same_ident d.name name then Some d else best
-            in
-            scan d.subordinates best
-        | ConditionName _ -> best)
-      best entries
-  in
-  scan ctx.working_storage_entries None
-
-(** ONE resolution for bare names, in [transform_identifier]'s
-    order: value overrides, [ctx.redefines] (direct aliases and
-    REDEFINES-group subordinates alike), SCRIPT-PARAMETERS binders,
-    LINKAGE fields, WS bindings. *)
-let resolve_ws_name ctx id =
-  match List.assoc_opt id ctx.local_overrides with
-  | Some v -> WsLocal v
-  | None -> (
-      match List.assoc_opt id ctx.redefines with
-      | Some (_base_field, info) ->
-          WsAlias
-            {
-              alias = last_ws_desc ctx id;
-              base_name = info.Redefines_types.base_field;
-              info;
-              whole = redefines_window_is_whole info;
-            }
-      | None -> (
-          match
-            List.find_opt
-              (fun (name, _) -> same_ident name id)
-              ctx.script_params
-          with
-          | Some (name, _loc) -> WsScriptParam name
-          | None -> (
-              match
-                Field_resolver.find_field_hierarchical
-                  ctx.linkage_records
-                  ctx.linkage_param_names id
-              with
-              | Some result -> WsLinkage result
-              | None -> (
-                  match last_ws_desc ctx id with
-                  | Some _ as desc -> WsBare desc
-                  | None -> WsUndeclared))))
-
-(** ONE resolution for single-level [field OF record]: LINKAGE first,
-    then the qualified binding exactly when a top-level WS [record]
-    has a subordinate [field] (the binding the lowering reads —
-    [desc] is the winning declaration, round 6), then the DEF-B-12 /
-    C-1 faults, else the bare fallback ([transform_identifier
-    field]). *)
-let resolve_ws_qualified ctx field record =
-  match
-    Field_resolver.resolve_qualified_field ctx.linkage_records
-      ctx.linkage_param_names field [ record ]
-  with
-  | Some result -> WsLinkage result
-  | None -> (
-      let hit =
-        List.fold_left
-          (fun best entry ->
-            match entry.node with
-            | DataDescription d when same_ident d.name record -> (
-                match find_winning_qualified_member d field with
-                | Some _ as member -> Some (d.name, member)
-                | None -> best)
-            | _ -> best)
-          None ctx.working_storage_entries
-      in
-      match hit with
-      | Some (record_name, Some member) ->
-          WsQualified (record_name, member)
-      | Some (_, None) | None -> (
-          if
-            Field_resolver.base_record_exists ctx.linkage_records
-              ctx.linkage_param_names record
-          then WsFaultFieldNotFound (field ^ " OF " ^ record)
-          else if
-            Field_resolver.linkage_name_exists ctx.linkage_records
-              ctx.linkage_param_names record
-          then WsFaultUnresolved (field ^ " OF " ^ record)
-          else resolve_ws_name ctx field))
-
-(** ONE resolution for [field OF r1 OF ...]: LINKAGE first, then the
-    linkage-guard fault, else the bare fallback — the lowering emits
-    no qualified binding for multi-level qualification, so neither
-    does the resolver. *)
-let resolve_ws_multi ctx field records =
-  match
-    Field_resolver.resolve_qualified_field ctx.linkage_records
-      ctx.linkage_param_names field records
-  with
-  | Some result -> WsLinkage result
-  | None ->
-      if
-        List.exists
-          (Field_resolver.linkage_name_exists ctx.linkage_records
-             ctx.linkage_param_names)
-          records
-        && Field_resolver.linkage_name_exists ctx.linkage_records
-             ctx.linkage_param_names field
-      then WsFaultUnresolved (field ^ " OF " ^ String.concat " OF " records)
-      else resolve_ws_name ctx field
-
-(** ONE resolution for a STRING/UNSTRING/LENGTH OF operand:
-    [resolve_ws_name] for bare names, the qualified resolvers above
-    otherwise. Non-identifier operands keep today's path
-    ([WsUndeclared]). *)
-let resolve_ws_operand ctx op =
-  match op with
-  | OpIdentifier id -> resolve_ws_name ctx id
-  | OpQualified (field, record) -> resolve_ws_qualified ctx field record
-  | OpQualifiedMulti (field, records) -> resolve_ws_multi ctx field records
-  | _ -> WsUndeclared
-
 (** Lane 37 round 4 (controller decision 3): true iff [desc]'s bound
     value is a UPLC integer — an exact mirror of
     [Transform_perf.scalar_default]'s integer-vs-bytes decision
@@ -1096,6 +876,35 @@ let pattern_reads_scalar_shadow ctx name =
       true
   | R_linkage _ | R_override _ -> false)
 
+(** True when a REDEFINES window covers its whole base — the same
+    [offset <= 0 && right_digits <= 0] test
+    [generate_numeric_extraction] uses to return [base_term]
+    unchanged, so the kind follows the term: a full-width alias
+    carries the base's kind (a table alias reads the table),
+    anything narrower reads a scalar extraction. *)
+let redefines_window_is_whole (info : Redefines_types.redefines_info) =
+  let total_len = redefines_base_total_len info in
+  info.offset <= 0 && total_len - info.offset - info.length <= 0
+
+(** The LAST WS description named [name] in document (pre-order)
+    order: the declaration whose binding [build_var_init_list]'s
+    shadowing leaves visible to a bare read — and the alias's own
+    declaration for a REDEFINES window. *)
+let last_ws_desc ctx name =
+  let rec scan entries best =
+    List.fold_left
+      (fun best entry ->
+        match entry.node with
+        | DataDescription d ->
+            let best =
+              if same_ident d.name name then Some d else best
+            in
+            scan d.subordinates best
+        | ConditionName _ -> best)
+      best entries
+  in
+  scan ctx.working_storage_entries None
+
 (** The kind of a WORKING-STORAGE chain read: a pattern-bound name
     reads the arm TLet's scalar shadow (the TLet binds the spelling,
     inside the WS scope), never the declared item; otherwise the
@@ -1176,39 +985,80 @@ let rec bare_decl_chain ctx id =
       if pattern_reads_scalar_shadow ctx id then None else Some chain
   | R_unknown -> None
 
-(** ONE SEAM for threaded WS items (R8 F3): the WORKING-STORAGE item
-    chain an [R_override] holds the value of. A hybrid PERFORM
+(** ONE override-to-item rule (round 9, controller decision 2):
+    what an [R_override] layer holds the value of. A hybrid PERFORM
     function parameter or a loop accumulator installed for a WS item
     holds that item's own value (the call-site / initializer term of
-    the same spelling), so every representation decision sees the
-    ITEM, not the override: binding kind (recorded at install from
-    the item, as accumulators do), list-ness
-    ([whole_read_is_ws_list], routed here), PIC ([find_pic] reads
-    declarations by the same spelling) and element unwrap
-    ([array_elem_unwrap_primop] likewise). Only WS-item layers
-    resolve: iteration binders hold loop integers, pattern shadows
-    hold the arm TLet's scalar, REDEFINES names read scalar
-    extractions, and LINKAGE caches hold Data chains — none of them
-    is the item's WS list, so all yield [None] (the base scalar
-    treatment). Recursion terminates: every step strictly shrinks
-    [local_overrides]. *)
-let rec override_ws_item_chain ctx name =
+    the same spelling); a LINKAGE-leaf read cache holds the linkage
+    datum (a Data chain); a REDEFINES-alias layer holds the alias's
+    own extraction window over its base. Iteration binders hold loop
+    integers, pattern shadows the arm TLet's scalar — neither is an
+    item. Lane 29's binding-kind classification consumes the
+    recorded kind directly; this rule serves the representation
+    questions (lane 29's list-ness, lane 37's run-time kind): it
+    peels override layers exactly like the lowering's own shadowing
+    and names the shadowed item. Recursion terminates: every
+    [R_override] step strictly shrinks [local_overrides]. *)
+type override_holding =
+  | H_ws_item of data_description list
+      (** A WS item's own value: the declaration chain (outermost
+          group first, the item itself last). *)
+  | H_linkage_item of string
+      (** A LINKAGE datum: the overridden name, whose linkage
+          declaration the consumer resolves (a read cache holds the
+          field chain; an identity accumulator over a LINKAGE name
+          threads the same datum). *)
+  | H_alias of {
+      alias : data_description option;
+      base_name : string;
+      info : Redefines_types.redefines_info;
+      whole : bool;
+    }
+      (** A REDEFINES-alias layer: the alias's own declaration with
+          the extraction window over [base_name] — the same window
+          the read term computes over. *)
+  | H_other
+      (** No item: iteration binders, pattern shadows,
+          SCRIPT-PARAMETERS/SELECT/unknown layers. *)
+
+let rec override_holding_of ctx name =
   match resolve_bare_decl ctx name with
   | R_override _ ->
-      if is_iteration_binder ctx name then None
+      if is_iteration_binder ctx name then H_other
       else
         let peeled = strip_override_layer ctx name in
         (match resolve_bare_decl peeled name with
         | R_ws chain ->
-            if pattern_reads_scalar_shadow peeled name then None
-            else Some chain
-        | R_override _ -> override_ws_item_chain peeled name
-        | R_linkage _ | R_redefines _ | R_script_param _ | R_select _
-        | R_unknown ->
-            None)
+            if pattern_reads_scalar_shadow peeled name then H_other
+            else H_ws_item chain
+        | R_override _ -> override_holding_of peeled name
+        | R_linkage _ -> H_linkage_item name
+        | R_redefines info ->
+            H_alias
+              {
+                alias = last_ws_desc peeled name;
+                base_name = info.Redefines_types.base_field;
+                info;
+                whole = redefines_window_is_whole info;
+              }
+        | R_script_param _ | R_select _ | R_unknown -> H_other)
   | R_linkage _ | R_redefines _ | R_script_param _ | R_select _
   | R_ws _ | R_unknown ->
-      None
+      H_other
+
+(** The WORKING-STORAGE projection of the one override rule: the
+    item chain an [R_override] holds the value of, or [None]. Every
+    representation decision sees the ITEM, not the override:
+    list-ness ([whole_read_is_ws_list], routed here), PIC
+    ([find_pic] reads declarations by the same spelling) and element
+    unwrap ([array_elem_unwrap_primop] likewise). Only WS-item
+    layers resolve (a table accumulator still denotes table
+    storage); every other holding yields [None] (the base scalar
+    treatment). *)
+let override_ws_item_chain ctx name =
+  match override_holding_of ctx name with
+  | H_ws_item chain -> Some chain
+  | H_linkage_item _ | H_alias _ | H_other -> None
 
 (** The kind of a WORKING-STORAGE qualified reference [field OF
     record]: the declaration the read's qualified binding holds
@@ -1879,9 +1729,85 @@ let reject_r1_ledger_fallback ctx id =
           read the ledger (transaction, redeemer or script info)."
          id)
 
+(** ONE WS read resolution (round 9, controller decision 2): the
+    declaration an operand read binds, built by extending lane 29's
+    [resolve_bare_decl] (which the landed lowering already uses) to
+    qualified operands. The lowering ([transform_identifier],
+    [transform_operand]'s [OpQualified]/[OpQualifiedMulti] arms),
+    lane 29's binding-kind/CBL-62 classification and lane 37's
+    [operand_runtime_kind] all call this — never a second resolver —
+    so the term, the kind and the classifier describe the same
+    binding by construction:
+
+    - [D_bare rd]: the bare declaration ([resolve_bare_decl]:
+      overrides, REDEFINES, SCRIPT-PARAMETERS, LINKAGE, SELECT, WS,
+      unknown).
+    - [D_linkage_qual result]: a LINKAGE qualified access
+      ([Field_resolver.resolve_qualified_field]).
+    - [D_ws_qual chain]: the declaration chain the qualified
+      binding holds ([ws_qualified_chain]: the last same-named
+      descendant in pre-order under the last top-level [record]
+      with a direct subordinate — exactly the binding the read
+      uses, per [ws_qualifier_gate]).
+    - [D_fault_field_not_found]/[D_fault_unresolved]: the DEF-B-12 /
+      C-1 located faults the lowering raises when the record names
+      linkage storage without the field (the classifier answers
+      [Unknown] there, as before).
+    - A qualifier-dropping read falls back to the bare identifier,
+      exactly like the lowering ([D_bare] of the field). *)
+type operand_decl =
+  | D_bare of resolved_decl
+  | D_linkage_qual of Field_resolver.resolution_result
+  | D_ws_qual of data_description list
+  | D_fault_field_not_found of string
+  | D_fault_unresolved of string
+
+let resolve_operand_decl ctx op =
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> D_bare (resolve_bare_decl ctx id)
+  | Cabol_common.Ast.OpQualified (field, record) -> (
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field [ record ]
+      with
+      | Some result -> D_linkage_qual result
+      | None -> (
+          match ws_qualified_chain ctx record field with
+          | Some chain -> D_ws_qual chain
+          | None ->
+              if
+                Field_resolver.base_record_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then D_fault_field_not_found (field ^ " OF " ^ record)
+              else if
+                Field_resolver.linkage_name_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then D_fault_unresolved (field ^ " OF " ^ record)
+              else D_bare (resolve_bare_decl ctx field)))
+  | Cabol_common.Ast.OpQualifiedMulti (field, records) -> (
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some result -> D_linkage_qual result
+      | None ->
+          if
+            List.exists
+              (Field_resolver.linkage_name_exists ctx.linkage_records
+                 ctx.linkage_param_names)
+              records
+            && Field_resolver.linkage_name_exists ctx.linkage_records
+                 ctx.linkage_param_names field
+          then
+            D_fault_unresolved
+              (field ^ " OF " ^ String.concat " OF " records)
+          else D_bare (resolve_bare_decl ctx field))
+  | _ -> D_bare R_unknown
+
 (** Transform an identifier to its CPS term AND the kind of the
-    binding the read uses — ONE DERIVATION (R5 round-5): a single
-    match on the same [resolve_bare_decl] value, and every branch
+    binding the read uses — ONE DERIVATION (R5 round-5, round 9: the
+    match is on the shared [resolve_operand_decl] value, which is
+    [D_bare] of [resolve_bare_decl] for identifiers): every branch
     computes the kind from the same resolution value it builds the
     term from. Element-position callers
     ([transform_operand]'s [OpIdentifier]/[OpQualified]/
@@ -1906,44 +1832,54 @@ let reject_r1_ledger_fallback ctx id =
 let rec transform_identifier ctx id =
   require_scriptinfo_name_purpose ctx id;
   let term, kind =
-    match resolve_bare_decl ctx id with
-  | R_override (local, kind) -> (mk_var local, kind)
-  | R_redefines redef_info ->
-      let base_term, base_kind =
-        transform_identifier ctx redef_info.base_field
-      in
-      if redefines_window_is_whole redef_info then
-        (base_term, base_kind)
-      else
-        ( generate_numeric_extraction base_term
-            (redefines_base_total_len redef_info)
-            redef_info.offset redef_info.length,
-          K_element )
-  | R_script_param name ->
-      (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
-         leading lambda binder — its raw Plutus Data value was applied
-         at compile time from the deployment sidecar (SUB-PARAM-1), so
-         there is no ctx path to select. Resolution is case-insensitive
-         to the declared binder name; the parse refuses any collision
-         with LINKAGE/WS names, so this branch cannot shadow field
-         resolution of an existing form. *)
-      (mk_var name, K_unknown)
-  | R_linkage result ->
-      r1_reject_linkage_read ctx id;
-      ( field_access_from_result ctx result,
-        kind_of_linkage_result ctx id result )
-  | R_select _ ->
-      (* SELECT wrappers sit inside the WS TLets, so the read binds
-         the scalar the SELECT clause bound — [lookup_var] is the
-         identity fallback through the lowering, hence the spelling
-         the read carries. Same term the old WS fallthrough built. *)
-      (mk_var (lookup_var ctx id), K_element)
-  | R_ws chain ->
-      reject_r1_ledger_fallback ctx id;
-      (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
-  | R_unknown ->
-      reject_r1_ledger_fallback ctx id;
-      (mk_var (lookup_var ctx id), K_unknown)
+    match
+      resolve_operand_decl ctx (Cabol_common.Ast.OpIdentifier id)
+    with
+    | D_bare rd -> (
+        match rd with
+          | R_override (local, kind) -> (mk_var local, kind)
+          | R_redefines redef_info ->
+              let base_term, base_kind =
+                transform_identifier ctx redef_info.base_field
+              in
+              if redefines_window_is_whole redef_info then
+                (base_term, base_kind)
+              else
+                ( generate_numeric_extraction base_term
+                    (redefines_base_total_len redef_info)
+                    redef_info.offset redef_info.length,
+                  K_element )
+          | R_script_param name ->
+              (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
+                 leading lambda binder — its raw Plutus Data value was applied
+                 at compile time from the deployment sidecar (SUB-PARAM-1), so
+                 there is no ctx path to select. Resolution is case-insensitive
+                 to the declared binder name; the parse refuses any collision
+                 with LINKAGE/WS names, so this branch cannot shadow field
+                 resolution of an existing form. *)
+              (mk_var name, K_unknown)
+          | R_linkage result ->
+              r1_reject_linkage_read ctx id;
+              ( field_access_from_result ctx result,
+                kind_of_linkage_result ctx id result )
+          | R_select _ ->
+              (* SELECT wrappers sit inside the WS TLets, so the read binds
+                 the scalar the SELECT clause bound — [lookup_var] is the
+                 identity fallback through the lowering, hence the spelling
+                 the read carries. Same term the old WS fallthrough built. *)
+              (mk_var (lookup_var ctx id), K_element)
+          | R_ws chain ->
+              reject_r1_ledger_fallback ctx id;
+              (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
+          | R_unknown ->
+              reject_r1_ledger_fallback ctx id;
+              (mk_var (lookup_var ctx id), K_unknown)
+      )
+    | D_linkage_qual _ | D_ws_qual _ | D_fault_field_not_found _
+    | D_fault_unresolved _ ->
+        (* Impossible: [OpIdentifier] always resolves [D_bare]. *)
+        reject_r1_ledger_fallback ctx id;
+        (mk_var (lookup_var ctx id), K_unknown)
   in
   (term, filter_cbl62_kind ctx id kind)
 
@@ -2472,14 +2408,11 @@ and transform_operand ?(whole = None) ?loc ctx op =
               List.fold_left
                 (fun acc_term idx -> generate_list_access acc_term idx)
                 arr_term indices)
-  | OpQualified (field, record) ->
-      (* Lane 37 round 5: the binding comes from the ONE shared WS
-         resolution ([resolve_ws_qualified]) — the qualified binding
-         when a top-level WS [record] has the direct subordinate
-         (read with no redefines extraction), the DEF-B-12 / C-1
-         faults, else the bare fallback. *)
-      (match resolve_ws_qualified ctx field record with
-      | WsLinkage result ->
+  | OpQualified (field, record) -> (
+      (* The shared operand resolution: the term, the CBL-62 kind
+         and the classifiers all see the same declaration. *)
+      match resolve_operand_decl ctx op with
+      | D_linkage_qual result ->
           r1_reject_linkage_read ctx (field ^ " OF " ^ record);
           (* CBL-62: an unsubscripted LINKAGE table-field read is
              refused here too, decided from the kind of the same
@@ -2489,55 +2422,48 @@ and transform_operand ?(whole = None) ?loc ctx op =
             refuse_returned_kind ctx ?loc field
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
-       | None ->
-           (* Not a LINKAGE field. CBL-62: an unsubscripted table-field
-              reference is refused here too ([X OF G] with [X] under an
-              OCCURS group reads one element without a subscript),
-              decided from the kind of the same declaration the read
-              below binds rather than the bare field name — so
-              [X OF G] (table) refuses while [X OF H] (scalar)
-              compiles — unless this is a whole-value read. *)
-           let term, kind =
-             if ws_qualifier_gate ctx record field then
-               (* [ws_qualifier_gate]: [record] is a WS level-01 group
-                  whose subordinates include [field]; resolve via the
-                  qualified binding emitted by
-                  [Transform_perf.build_var_init_list], which
-                  distinguishes same-named subordinates across distinct
-                  groups. The kind comes from the same chain the read
-                  binds ([ws_qualified_chain]). *)
-               ( mk_var (Transform_perf.qualified_field_name record field),
-                 kind_of_qualified_ws ctx record field )
-             else if Field_resolver.base_record_exists
-                          ctx.linkage_records ctx.linkage_param_names record then
-               (* DEF-B-12: the record exists but has no such field — a
-                  located diagnostic instead of a confusing downstream
-                  free-variable failure. *)
-               (field_not_found_located (field ^ " OF " ^ record),
-                K_unknown)
-             else if Field_resolver.linkage_name_exists
-                       ctx.linkage_records ctx.linkage_param_names record then
-               (* C-1: [record] is a LINKAGE item below the 01 level and
-                  no declaration of [field] sits under it. Falling back
-                  to the bare name would read some other declaration. *)
-               (qualification_unresolved (field ^ " OF " ^ record),
-                K_unknown)
-             else
-               (* Otherwise fall back to the bare identifier: the gate
-                  fails for the term and the kind alike
-                  ([kind_of_qualified_ws]). *)
-               transform_identifier ctx field
-           in
-           (if whole = None then
-             refuse_returned_kind ctx ?loc field kind);
-           term)
+      | D_ws_qual _ ->
+          (* [D_ws_qual]: [record] is a WS level-01 group whose
+             subordinates include [field]; resolve via the qualified
+             binding emitted by [Transform_perf.build_var_init_list],
+             which distinguishes same-named subordinates across
+             distinct groups. The kind comes from the same chain the
+             read binds ([kind_of_qualified_ws]). *)
+          let term, kind =
+            ( mk_var (Transform_perf.qualified_field_name record field),
+              kind_of_qualified_ws ctx record field )
+          in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
+      | D_fault_field_not_found what ->
+          (* DEF-B-12: the record exists but has no such field — a
+             located diagnostic instead of a confusing downstream
+             free-variable failure. *)
+          let term, kind = (field_not_found_located what, K_unknown) in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
+      | D_fault_unresolved what ->
+          (* C-1: [record] is a LINKAGE item below the 01 level and
+             no declaration of [field] sits under it. Falling back
+             to the bare name would read some other declaration. *)
+          let term, kind = (qualification_unresolved what, K_unknown) in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
+      | D_bare _ ->
+          (* Otherwise fall back to the bare identifier: the
+             qualifier-dropping read binds the bare declaration. *)
+          let term, kind = transform_identifier ctx field in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term)
   | OpQualifiedMulti (field, records) -> (
-      (* Lane 37 round 5: the binding comes from the ONE shared WS
-         resolution ([resolve_ws_multi]) — LINKAGE, the
-         linkage-guard fault, else the bare fallback (multi-level
-         qualification emits no qualified binding). *)
-      match resolve_ws_multi ctx field records with
-      | WsLinkage result ->
+      (* The shared operand resolution: the term, the CBL-62 kind
+         and the classifiers all see the same declaration. *)
+      match resolve_operand_decl ctx op with
+      | D_linkage_qual result ->
           r1_reject_linkage_read ctx
             (field ^ " OF " ^ String.concat " OF " records);
           (* CBL-62: decided from the kind of the same RESOLVED LINKAGE
@@ -2547,24 +2473,20 @@ and transform_operand ?(whole = None) ?loc ctx op =
             refuse_returned_kind ctx ?loc field
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
-      | None ->
+      | D_fault_unresolved what ->
+          (* The read falls back to the bare identifier for a
+             non-LINKAGE multi-qualification only when no linkage
+             guard fires; the guard fault raises here. *)
+          qualification_unresolved what
+      | D_ws_qual _ | D_fault_field_not_found _ | D_bare _ ->
           (* CBL-62: the read below falls back to the bare identifier
-             for a non-LINKAGE multi-qualification, so the term call
-             returns the kind the check consumes. *)
-          if List.exists
-               (Field_resolver.linkage_name_exists
-                  ctx.linkage_records ctx.linkage_param_names)
-               records
-             && Field_resolver.linkage_name_exists
-                  ctx.linkage_records ctx.linkage_param_names field
-          then
-            qualification_unresolved
-              (field ^ " OF " ^ String.concat " OF " records)
-          else
-            let term, kind = transform_identifier ctx field in
-            (if whole = None then
-              refuse_returned_kind ctx ?loc field kind);
-            term)
+             for a non-LINKAGE multi-qualification (multi-level
+             qualification emits no qualified binding), so the term
+             call returns the kind the check consumes. *)
+          let term, kind = transform_identifier ctx field in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term)
   | OpQualifiedArray (field, record, indices) -> (
       (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
          idx], fresh_cont "array") with the continuation never bound —
@@ -5125,28 +5047,71 @@ let lane37_bool_function fname =
   | "DATA-EQUALS" | "DATA_EQUALS" -> true
   | _ -> false
 
-(** The storage key a [ws_read] resolution reads, or [None]
-    when the read is not a WS scalar storage (linkage /
+(** The storage key the shared operand resolution reads, or
+    [None] when the read is not a WS scalar storage (linkage /
     script-param / local / element / fault reads never prove).
-    REDEFINES aliases resolve to their ultimate base key, so an
-    alias read classifies by the storage; same-named items in
-    different records keep distinct keys (R6 F2). *)
-let lane37_key_of_rd ctx rd =
-  match rd with
-  | WsBare (Some d) -> Some (lane37_key_of_desc ctx None d)
-  | WsQualified (record_name, d) ->
-      Some (lane37_key_of_desc ctx (Some record_name) d)
-  | WsAlias { base_name; _ } ->
-      let base = follow_redefines ctx base_name in
-      let base_record =
-        match lane37_record_of_name ctx base with
-        | Some record -> record
-        | None -> ""
-      in
-      Some
-        (lane37_key_join base_record (String.uppercase_ascii base))
-  | WsLocal _ | WsScriptParam _ | WsLinkage _ | WsBare None
-  | WsFaultFieldNotFound _ | WsFaultUnresolved _ | WsUndeclared ->
+    Overrides resolve through the one override rule (an identity
+    layer over a WS item reads the item's key; any other holding
+    proves nothing). REDEFINES aliases resolve to their ultimate
+    base key, so an alias read classifies by the storage;
+    same-named items in different records keep distinct keys
+    (R6 F2). *)
+let lane37_alias_key ctx base_name =
+  let base = follow_redefines ctx base_name in
+  let base_record =
+    match lane37_record_of_name ctx base with
+    | Some record -> record
+    | None -> ""
+  in
+  lane37_key_join base_record (String.uppercase_ascii base)
+
+(** The item a WS declaration chain read binds: the last
+    declaration in pre-order (outermost group first, the item
+    itself last) — the declaration that owns the binding the
+    lowering reads. *)
+let ws_chain_last chain =
+  match List.rev chain with
+  | last :: _ -> Some last
+  | [] -> None
+
+(** The bare spelling an operand reads ([None] for non-identifier
+    operands). Shared by the override-holding lookups, which are
+    keyed by the overridden spelling. *)
+let operand_field_name op =
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> Some id
+  | Cabol_common.Ast.OpQualified (field, _)
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
+      Some field
+  | _ -> None
+
+let lane37_key_of_decl ctx op decl =
+  let ws_key record_opt d = lane37_key_of_desc ctx record_opt d in
+  match decl with
+  | D_bare (R_ws chain) -> (
+      match ws_chain_last chain with
+      | Some last -> Some (ws_key None last)
+      | None -> None)
+  | D_ws_qual chain -> (
+      match (ws_chain_last chain, chain) with
+      | Some last, top :: _ -> Some (ws_key (Some top.name) last)
+      | _ -> None)
+  | D_bare (R_redefines info) ->
+      Some (lane37_alias_key ctx info.Redefines_types.base_field)
+  | D_bare (R_override _) -> (
+      match operand_field_name op with
+      | None -> None
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_ws_item chain -> (
+              match ws_chain_last chain with
+              | Some last -> Some (ws_key None last)
+              | None -> None)
+          | H_alias { base_name; _ } ->
+              Some (lane37_alias_key ctx base_name)
+          | H_linkage_item _ | H_other -> None))
+  | D_bare (R_linkage _ | R_script_param _ | R_select _ | R_unknown)
+  | D_linkage_qual _ | D_fault_field_not_found _ | D_fault_unresolved _ ->
       None
 
 (** All storage keys a write to the bare spelling [name] may
@@ -5174,30 +5139,32 @@ let lane37_write_keys ctx name =
   List.sort_uniq String.compare
     (scan "" ctx.working_storage_entries [])
 
-(** The storage key the operand [op] reads under the plain shared
+(** The storage key the operand [op] reads under the shared
     resolution (the pre-pass context carries no overrides, so this
     is the resolution the lowering starts from). [None] for
     non-storage reads. *)
 let lane37_storage_key_of_operand ctx op =
-  lane37_key_of_rd ctx (resolve_ws_operand ctx op)
+  lane37_key_of_decl ctx op (resolve_operand_decl ctx op)
 
 (** Names bound by iteration/binder statements in the current walk
     scope, with the proofs a read through the binding carries. Every
     entry mirrors the lowering's own binding mechanism EXACTLY — the
     same case rule (binders are case-sensitive: [k] is not [K],
-    because [resolve_ws_name] consults [local_overrides] with the
-    case-sensitive assoc and [lookup_var] is the identity) and the
+    because the shared resolution consults [local_overrides] with
+    the case-sensitive assoc and [lookup_var] is the identity) and
+    the
     same qualification rule ([K OF SRCG] reads the qualified
-    binding, never the index, through [resolve_ws_qualified]) — so a
-    read resolves to the binder in the proof walk iff the lowering
-    reads the binder there:
+    binding, never the index, through the shared qualified
+    resolution) — so a read resolves to the binder in the proof
+    walk iff the lowering reads the binder there:
 
     - [ScopeSearch v]: [SEARCH T VARYING v] installs the identity
-      override [(v, v)] ([transform_search_unrolled]). A bare read
-      spelling [v] EXACTLY resolves [WsLocal v] and observes the
-      position's [VInt] literal ([Int]); any other spelling misses
-      the override and resolves on; a qualified read resolves
-      through [resolve_ws_qualified] (never the binder).
+      override [(v, (v, K_element))] ([transform_search_unrolled]).
+      A bare read spelling [v] EXACTLY resolves [D_bare (R_override)]
+      and observes the position's [VInt] literal ([Int]); any other
+      spelling misses the override and resolves on; a qualified
+      read resolves through the shared qualified resolution (never
+      the binder).
     - [ScopeMap (k, vv)]: [PERFORM VARYING k, vv IN map] installs
       [(k, k); (vv, vv)] ([transform_perform_varying_map]); the
       bindings hold raw Data, so reads through them prove nothing.
@@ -5205,11 +5172,11 @@ let lane37_storage_key_of_operand ctx op =
       installs NO override — the counter binds [v] itself as the
       fix-combinator parameter. A bare read of the exact spelling
       [v] that otherwise resolves to a plain value binding
-      ([WsBare]/[WsUndeclared], or a same-spelled script parameter
-      the counter shadows) observes the counter: [Int] iff the FROM
-      and BY operands both carry [Int] (evaluated in the ENCLOSING
-      scope — FROM/BY run before the binding, exactly like the
-      counter's [W_copy2] write).
+      ([D_bare] of a WS chain or unknown, or a same-spelled script
+      parameter the counter shadows) observes the counter: [Int]
+      iff the FROM and BY operands both carry [Int] (evaluated in
+      the ENCLOSING scope — FROM/BY run before the binding,
+      exactly like the counter's [W_copy2] write).
     - [ScopeMatch (b, proof)]: an [EVALUATE MATCHING] arm bind of
       spelling [b] installs NO override — the arm body binds the
       exact spelling ([transform_evaluate_matching]'s
@@ -5267,12 +5234,13 @@ let lane37_innermost_plain scope t =
 
 (** The identity overrides the scope's binders install in the
     lowering, innermost first (SEARCH/MAP only — counters and
-    MATCHING binds install none). *)
+    MATCHING binds install none). The kind mirrors the lowering's
+    own installs (SEARCH index and MAP key/value both [K_element]). *)
 let lane37_scope_overrides scope =
   List.concat_map
     (function
-      | ScopeSearch v -> [ (v, v) ]
-      | ScopeMap (k, vv) -> [ (k, k); (vv, vv) ]
+      | ScopeSearch v -> [ (v, (v, K_element)) ]
+      | ScopeMap (k, vv) -> [ (k, (k, K_element)); (vv, (vv, K_element)) ]
       | ScopeCounter _ | ScopeMatch _ -> [])
     scope
 
@@ -5333,8 +5301,8 @@ let rec lane37_operand_proofs proofs_of writes ctx scope op =
             lane37_scope_overrides scope @ ctx.local_overrides;
         }
       in
-      match resolve_ws_operand ctx' op with
-      | WsLocal v -> (
+      match resolve_operand_decl ctx' op with
+      | D_bare (R_override (v, _)) -> (
           match lane37_innermost_owner scope v with
           | Some (ScopeSearch _ as e)
             when lane37_entry_live writes scope e ->
@@ -5343,8 +5311,8 @@ let rec lane37_operand_proofs proofs_of writes ctx scope op =
             when lane37_entry_live writes scope e ->
               [ p ]
           | _ -> [])
-      | rd -> (
-          match lane37_plain_binder proofs_of writes ctx scope rd op with
+      | decl -> (
+          match lane37_plain_binder proofs_of writes ctx scope decl op with
           | Some ps -> ps
           | None -> (
               match lane37_storage_key_of_operand ctx op with
@@ -5357,20 +5325,20 @@ let rec lane37_operand_proofs proofs_of writes ctx scope op =
 
 (** The binder a non-override read observes: a counter or MATCHING
     entry whose exact spelling the lowering's produced variable
-    carries. [WsBare]/[WsUndeclared] reads produce the read spelling
+    carries. [D_bare] WS/unknown reads produce the read spelling
     itself ([lookup_var] is the identity); a same-spelled script
     parameter is shadowed by the binder's TLet. Anything else (a
     qualified binding, an alias extraction, a LINKAGE field, a fault)
     never observes a binder. *)
-and lane37_plain_binder proofs_of writes ctx scope rd op =
+and lane37_plain_binder proofs_of writes ctx scope decl op =
   let produced =
-    match (rd, op) with
-    | ( (WsBare _ | WsUndeclared),
+    match (decl, op) with
+    | ( D_bare (R_ws _ | R_unknown),
         ( OpIdentifier id
         | OpQualified (id, _)
         | OpQualifiedMulti (id, _) ) ) ->
         Some id
-    | WsScriptParam name, _ -> Some name
+    | D_bare (R_script_param name), _ -> Some name
     | _ -> None
   in
   match produced with
@@ -5494,28 +5462,21 @@ let lane37_match_bind_proof ctx name =
 (** Storage keys a write to the destination operand [dest]
     lands on. Element destinations ([OpArrayAccess]/
     [OpQualifiedArray]) write Data-list machinery, not a scalar
-    storage: no keys. A qualified destination marks its winning
-    member's key (alias-aware); if the member cannot be found, the
-    bare fan-out. *)
+    storage: no keys. A qualified destination marks the key of the
+    same declaration chain the read binds ([ws_qualified_chain] —
+    the write lands on the winning binding the lowering writes);
+    if the gate fails, the bare fan-out (the lowering writes the
+    bare name there too). *)
 let lane37_dest_keys ctx dest =
   match dest with
   | OpIdentifier id -> lane37_write_keys ctx id
   | OpQualified (field, record) -> (
-      match
-        List.find_map
-          (fun entry ->
-            match entry.node with
-            | DataDescription d when same_ident d.name record ->
-                Some d
-            | _ -> None)
-          ctx.working_storage_entries
-      with
+      match ws_qualified_chain ctx record field with
       | None -> lane37_write_keys ctx field
-      | Some record_desc -> (
-          match find_winning_qualified_member record_desc field with
-          | None -> lane37_write_keys ctx field
-          | Some member ->
-              [ lane37_key_of_desc ctx (Some record) member ]))
+      | Some chain -> (
+          match List.rev chain with
+          | last :: _ -> [ lane37_key_of_desc ctx (Some record) last ]
+          | [] -> lane37_write_keys ctx field))
   | OpQualifiedMulti (field, _) -> lane37_write_keys ctx field
   | OpLiteral _ | OpInteger _ | OpBool _ | OpArrayAccess _
   | OpQualifiedArray _ | OpFunctionCall _ ->
@@ -5839,31 +5800,6 @@ and lane37_writes_of_opt_list ctx (scope : lane37_scope) = function
   | Some bodies -> lane37_writes_of_stmts ctx scope bodies
   | None -> []
 
-(** Lane 37 round 6 (R3 F3, controller decision 4): the resolution
-    lane-37 classifiers use for an operand. A carrying override —
-    an identity ([is_value_override]) local that is not a genuine
-    iteration binder — holds the SAME item's value (PERFORM
-    VARYING/UNTIL accumulator, LINKAGE leaf native, or
-    function-paragraph parameter), so it classifies as the item's
-    own declaration: the name re-resolved with an empty override
-    table. Every other resolution (including genuine iteration
-    binders, which hold fresh index/key values, and non-identity
-    DATA caches) is today's shared answer. The lowering is
-    untouched — it keeps reading the override variable. *)
-let resolve_ws_operand_for_classify ctx op =
-  let field_name =
-    match op with
-    | OpIdentifier id -> Some id
-    | OpQualified (field, _) | OpQualifiedMulti (field, _) -> Some field
-    | _ -> None
-  in
-  match resolve_ws_operand ctx op, field_name with
-  | WsLocal _, Some id when List.assoc_opt id ctx.local_overrides <> None
-      && is_value_override ctx id
-      && not (is_iteration_binder ctx id) ->
-      resolve_ws_operand { ctx with local_overrides = [] } op
-  | rd, _ -> rd
-
 (** All WS scalar descriptions merged by storage key (every
     nesting level; LINKAGE lives outside this table — LINKAGE
     leaves never prove through writes). *)
@@ -5886,12 +5822,52 @@ let lane37_collect_storages ctx =
     friends keep today's lowering). *)
 let lane37_proofs_of kinds key = List.assoc_opt key kinds
 
-(** True iff the resolution [rd] reads a storage whose fixpoint
-    proofs include [Int] (the PIC gate is the caller's: the [Int]
-    answer needs a numeric picture, the CBL-73 / delimiter tier-2
-    rules need a missing one). *)
-let lane37_storage_holds_int ctx rd =
-  match lane37_key_of_rd ctx rd with
+(** The declaration that built the read binding ([None] for
+    linkage, script-parameter, SELECT, fault and undeclared reads,
+    and for holdings without a WS declaration): the item of a WS
+    chain, the winning member of a qualified chain, the alias's own
+    declaration for a REDEFINES window — or, through a carrying
+    override, the shadowed item's own declaration. *)
+let ws_desc_of_decl ctx op decl =
+  match decl with
+  | D_bare (R_ws chain) | D_ws_qual chain -> ws_chain_last chain
+  | D_bare (R_redefines _) -> (
+      match operand_field_name op with
+      | None -> None
+      | Some id -> last_ws_desc ctx id)
+  | D_bare (R_override _) -> (
+      match operand_field_name op with
+      | None -> None
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_ws_item chain -> ws_chain_last chain
+          | H_alias { alias; _ } -> alias
+          | H_linkage_item _ | H_other -> None))
+  | _ -> None
+
+(** True iff the read binds through a REDEFINES window (the
+    usage-clause rule is bypassed: the extraction computes over the
+    base, so the alias's own usage does not decide the
+    representation). Through a carrying override, the shadowed
+    holding decides. *)
+let decl_is_redefines_alias ctx op decl =
+  match decl with
+  | D_bare (R_redefines _) -> true
+  | D_bare (R_override _) -> (
+      match operand_field_name op with
+      | None -> false
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_alias _ -> true
+          | H_ws_item _ | H_linkage_item _ | H_other -> false))
+  | _ -> false
+
+(** True iff the shared resolution [decl] of operand [op] reads a
+    storage whose fixpoint proofs include [Int] (the PIC gate is the
+    caller's: the [Int] answer needs a numeric picture, the CBL-73 /
+    delimiter tier-2 rules need a missing one). *)
+let lane37_storage_holds_int ctx op decl =
+  match lane37_key_of_decl ctx op decl with
   | None -> false
   | Some key -> (
       match lane37_proofs_of ctx.lane37_kinds key with
@@ -5955,7 +5931,7 @@ let lane37_is_linkage_cache_var v =
     (uncached, or shadowed by a non-cache local). *)
 let lane37_cached_linkage_base ctx name =
   match List.assoc_opt name ctx.local_overrides with
-  | Some v
+  | Some (v, _)
     when v <> name && lane37_is_linkage_cache_var v ->
       linkage_base_of ctx name
   | _ -> None
@@ -5964,8 +5940,8 @@ let lane37_cached_linkage_base ctx name =
     a LINKAGE scalar leaf read, or [None]. [Some w] iff [name]
     denotes LINKAGE and its LINKAGE description proves [Int]
     (PIC 9/S9 scalar, read-only datum): the STRING SIntWidth
-    width for cached ([WsLocal] DATA cache) and direct
-    ([WsLinkage]) reads alike. A non-cache shadowing local (an
+    width for cached (DATA-cache holding) and direct (LINKAGE
+    resolution) reads alike. A non-cache shadowing local (an
     accumulator, binder or parameter of the same name) proves
     nothing — the read sees the local, not the datum. *)
 let lane37_linkage_int_width ctx name =
@@ -6166,12 +6142,12 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
   in
   lane37_fixpoint ctx kinds writes
 
-(** Lane 37 round 7 (controller decision 1 + addendum B): ONE
-    entry point to the run-time representation classifier for
-    lanes 36/38 (and lane 37 itself). Built on the shared resolver
-    ([resolve_ws_operand_for_classify], hence F3-aware) and the
-    write-path fixpoint ([collect_lane37_storage_kinds], keyed by
-    storage).
+(** Lane 37 round 7 (controller decision 1 + addendum B), round 9
+    (controller decision 2): ONE entry point to the run-time
+    representation classifier for lanes 36/38 (and lane 37
+    itself). Built on the shared resolution ([resolve_operand_decl]
+    with the one override rule, hence F3-aware) and the write-path
+    fixpoint ([collect_lane37_storage_kinds], keyed by storage).
 
     The answer contract is the TYPED USE-SITE KIND below.
     Target-independent (a representation truth, not a refusal);
@@ -6422,6 +6398,35 @@ let lane37_debug_operand_of_name name =
         Cabol_common.Ast.OpQualifiedMulti
           (field, List.map String.trim records)
 
+(** The kind answer for a REDEFINES-alias read: the alias's own
+    declaration [d] ([None] proves nothing) with the extraction
+    window over [base_name] — the storage's fixpoint proofs, gated
+    by the alias's own picture (a proven integer base read through
+    a numeric alias is [Int]; a proven bytes base through an
+    alphanumeric alias is [Bytes]). *)
+let lane37_alias_kind ctx alias base_name =
+  match alias with
+  | None -> `Unknown
+  | Some d -> (
+      match
+        lane37_proofs_of ctx.lane37_kinds (lane37_alias_key ctx base_name)
+      with
+      | None -> `Unknown
+      | Some proofs ->
+          if
+            List.mem `Int proofs
+            && (match d.picture with
+               | Some pic -> cbl76_numeric_pic pic
+               | None -> false)
+          then `Int
+          else if
+            List.mem `Bytes proofs
+            && (match d.picture with
+               | Some pic -> lane37_pic_is_alpha pic
+               | None -> true)
+          then `Bytes
+          else `Unknown)
+
 let operand_runtime_kind ctx op =
   let kind =
     match op with
@@ -6431,64 +6436,51 @@ let operand_runtime_kind ctx op =
     | OpFunctionCall (fname, _) ->
         if lane37_bool_function fname then `Bool else `Unknown
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      let rd = resolve_ws_operand_for_classify ctx op in
-      match rd with
-      | WsBare (Some d) -> lane37_kind_of_ws_desc ctx None d
-      | WsQualified (record_name, d) ->
-          lane37_kind_of_ws_desc ctx (Some record_name) d
-      | WsAlias { alias = Some d; base_name; _ } -> (
-          let base = follow_redefines ctx base_name in
-          let base_record =
-            match lane37_record_of_name ctx base with
-            | Some record -> record
-            | None -> ""
-          in
-          match
-            lane37_proofs_of ctx.lane37_kinds
-              (lane37_key_join base_record (String.uppercase_ascii base))
-          with
+      let decl = resolve_operand_decl ctx op in
+      let ws_desc_kind record_opt d = lane37_kind_of_ws_desc ctx record_opt d in
+      let chain_kind record_opt chain =
+        match ws_chain_last chain with
+        | Some last -> ws_desc_kind record_opt last
+        | None -> `Unknown
+      in
+      let linkage_kind_of_op () =
+        match operand_field_name op with
+        | Some field -> lane37_linkage_kind ctx field
+        | None -> `Unknown
+      in
+      match decl with
+      | D_bare (R_ws chain) -> chain_kind None chain
+      | D_ws_qual chain -> (
+          match chain with
+          | top :: _ -> chain_kind (Some top.name) chain
+          | [] -> `Unknown)
+      | D_bare (R_redefines info) -> (
+          match operand_field_name op with
           | None -> `Unknown
-          | Some proofs ->
-              if
-                List.mem `Int proofs
-                && (match d.picture with
-                   | Some pic -> cbl76_numeric_pic pic
-                   | None -> false)
-              then `Int
-              else if
-                List.mem `Bytes proofs
-                && (match d.picture with
-                   | Some pic -> lane37_pic_is_alpha pic
-                   | None -> true)
-              then `Bytes
-              else `Unknown)
-      | WsAlias { alias = None; _ } -> `Unknown
-      | WsLocal _ -> (
-          let id =
-            match op with
-            | OpIdentifier i -> Some i
-            | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
-                Some field
-            | _ -> None
-          in
-          match id with
+          | Some id ->
+              lane37_alias_kind ctx (last_ws_desc ctx id)
+                info.Redefines_types.base_field)
+      | D_bare (R_override _) -> (
+          match operand_field_name op with
           | None -> `Unknown
           | Some name -> (
-              (* Only the DATA cache proves: every other local
-                 (accumulators, binders, parameters) reads the
-                 local, not the datum. *)
-              match lane37_cached_linkage_base ctx name with
-              | Some base -> lane37_linkage_kind ctx base
-              | None -> `Unknown))
-      | WsLinkage _ -> (
-          let field =
-            match op with
-            | OpIdentifier i -> i
-            | OpQualified (f, _) | OpQualifiedMulti (f, _) -> f
-            | _ -> ""
-          in
-          lane37_linkage_kind ctx field)
-      | _ -> `Unknown)
+              match override_holding_of ctx name with
+              | H_ws_item chain -> chain_kind None chain
+              | H_alias { alias; base_name; _ } ->
+                  lane37_alias_kind ctx alias base_name
+              | H_linkage_item _ -> (
+                  (* A DATA cache proves its linkage datum; an
+                     identity layer over a LINKAGE name threads the
+                     same datum — otherwise the local proves
+                     nothing. *)
+                  match lane37_cached_linkage_base ctx name with
+                  | Some base -> lane37_linkage_kind ctx base
+                  | None -> lane37_linkage_kind ctx name)
+              | H_other -> `Unknown))
+      | D_bare (R_linkage _) | D_linkage_qual _ -> linkage_kind_of_op ()
+      | D_bare (R_script_param _ | R_select _ | R_unknown)
+      | D_fault_field_not_found _ | D_fault_unresolved _ ->
+          `Unknown)
   | OpArrayAccess _ | OpQualifiedArray _ -> `Unknown
   in
   lane37_debug_emit op kind;
@@ -6517,29 +6509,25 @@ let lane37_debug_emit_prepass ctx =
 (** Lane 37 round 7 (controller decision 5): true iff binding the
     operand [op] as a numeric STRING source must [PUnIData]-unwrap
     the read term first. The read term is Data (not a native
-    integer) exactly for direct LINKAGE reads ([WsLinkage]) and
-    non-identity locals (the linkage-leaf read caches); identity
-    locals (accumulators, carrying the unwrapped native — the F3
-    rule) and WS bindings need no unwrap. Gated by the single kind
-    answer: only an [Int]-classified read unwraps. *)
+    integer) exactly for LINKAGE reads and the linkage-leaf read
+    caches; identity locals over WS items (accumulators, carrying
+    the unwrapped native — the F3 rule) and WS bindings need no
+    unwrap. Gated by the single kind answer: only an [Int]-classified
+    read unwraps. *)
 let lane37_source_needs_unwrap ctx op =
   if operand_runtime_kind ctx op <> `Int then false
   else
-    let id =
-      match op with
-      | OpIdentifier i -> Some i
-      | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
-          Some field
-      | _ -> None
-    in
-    match id with
-    | None -> false
-    | Some name -> (
-        match resolve_ws_name ctx name with
-        | WsLinkage _ -> true
-        | WsLocal _ ->
-            Option.is_some (lane37_cached_linkage_base ctx name)
-        | _ -> false)
+    match resolve_operand_decl ctx op with
+    | D_bare (R_linkage _) | D_linkage_qual _ -> true
+    | D_bare (R_override _) -> (
+        match operand_field_name op with
+        | None -> false
+        | Some name -> (
+            match override_holding_of ctx name with
+            | H_linkage_item _ ->
+                Option.is_some (lane37_cached_linkage_base ctx name)
+            | H_ws_item _ | H_alias _ | H_other -> false))
+    | _ -> false
 
 (** Lane 37 LENGTH OF lowering for [AELengthOf] (rounds 4+7).
     [ws_desc] is the resolved WS description ([None] keeps today's
@@ -6693,25 +6681,30 @@ and transform_arith_expr_body ctx expr =
          path met a linkage name). Anything else linkage keeps
          today's lowering. Midnight keeps its own AELengthOf
          lowering and is untouched. *)
-      let rd = resolve_ws_operand_for_classify ctx (OpIdentifier id) in
+      let decl = resolve_operand_decl ctx (OpIdentifier id) in
       let linkage_width =
-        match rd with
-        | WsLinkage _ | WsLocal _ -> lane37_linkage_int_width ctx id
+        match decl with
+        | D_bare (R_linkage _) -> lane37_linkage_int_width ctx id
+        | D_bare (R_override _) -> (
+            match override_holding_of ctx id with
+            | H_linkage_item _ -> lane37_linkage_int_width ctx id
+            | H_ws_item _ | H_alias _ | H_other -> None)
         | _ -> None
       in
       (match linkage_width with
       | Some width -> mk_value (VInt width)
       | None ->
           let ws_desc =
-            match rd with
-            | WsBare (Some d) | WsQualified (_, d) -> Some d
-            | WsLocal _ | WsScriptParam _ | WsLinkage _ | WsBare None
-            | WsAlias _ | WsFaultFieldNotFound _ | WsFaultUnresolved _
-            | WsUndeclared ->
-                None
+            match decl with
+            | D_bare (R_ws chain) -> ws_chain_last chain
+            | D_bare (R_override _) -> (
+                match override_holding_of ctx id with
+                | H_ws_item chain -> ws_chain_last chain
+                | H_linkage_item _ | H_alias _ | H_other -> None)
+            | _ -> None
           in
           lower_length_of ctx expr ws_desc
-            (fun () -> transform_identifier ctx id)
+            (fun () -> fst (transform_identifier ctx id))
             id)
 
 (** Transform condition.

@@ -108,7 +108,19 @@ let ws_dummy = "       01 DUMMY PIC X(1) VALUE \"-\".\n"
 let ws_n42 = "       01 N PIC 9(3) VALUE 42.\n"
 let no_linkage = ""
 
-type answer = Int | Bytes | Bool | List | Unknown | NotInt | Fault
+(** Round 9: no case observes [List] anymore — unsubscripted
+    single-binding table reads refuse CBL-62 (lane 29), so the hook
+    can no longer bind one. [List] is kept for the vocabulary. *)
+type answer =
+  | Int
+  | Bytes
+  | Bool
+  | List
+  | Unknown
+  | NotInt
+  | Fault
+  | Refused of string
+[@@warning "-37"]
 
 let string_of_answer = function
   | Int -> "Int"
@@ -118,6 +130,7 @@ let string_of_answer = function
   | Unknown -> "Unknown"
   | NotInt -> "NotInt"
   | Fault -> "Fault"
+  | Refused code -> "Refused " ^ code
 
 type api_case = {
   name : string;
@@ -299,6 +312,9 @@ let agree expect (status, out) =
   | Unknown -> true
   | NotInt -> not (status = 0 && has "(con integer" out)
   | Fault -> status <> 0
+  | Refused _ ->
+      (* Unreachable: refused cases return from test_one before eval. *)
+      false
 
 let agree_desc expect =
   match expect with
@@ -309,6 +325,7 @@ let agree_desc expect =
   | Unknown -> "anything"
   | NotInt -> "NOT an integer constant"
   | Fault -> "a run-time fault"
+  | Refused code -> "a compile refusal [" ^ code ^ "]"
 
 let int_cases =
   [
@@ -672,7 +689,9 @@ let list_cases =
       hook_op = "N";
       hook_src = hook_use "N";
       datum = unused_datum_arg;
-      expect = List;
+      (* Round 9: the hook's observing bare read of the single-binding
+         table refuses — lane 29 CBL-62 (user decision 2026-10-27). *)
+      expect = Refused "CBL-62";
     };
     {
       name = "list-tablex";
@@ -683,7 +702,9 @@ let list_cases =
       hook_op = "N";
       hook_src = hook_use "N";
       datum = unused_datum_arg;
-      expect = List;
+      (* Round 9: the hook's observing bare read of the single-binding
+         table refuses — lane 29 CBL-62 (user decision 2026-10-27). *)
+      expect = Refused "CBL-62";
     };
     {
       name = "table-scalar-42";
@@ -693,7 +714,9 @@ let list_cases =
       hook_op = "N";
       hook_src = hook_use "N";
       datum = unused_datum_arg;
-      expect = Unknown;
+      (* Round 9: MOVE TO an unsubscripted single-binding table is an
+         element write — lane 29 CBL-62 (user decision 2026-10-27). *)
+      expect = Refused "CBL-62";
     };
     {
       name = "table-scalar-true";
@@ -703,7 +726,9 @@ let list_cases =
       hook_op = "N";
       hook_src = hook_use "N";
       datum = unused_datum_arg;
-      expect = Unknown;
+      (* Round 9: MOVE TO an unsubscripted single-binding table is an
+         element write — lane 29 CBL-62 (user decision 2026-10-27). *)
+      expect = Refused "CBL-62";
     };
     {
       name = "table-scalar-abc";
@@ -714,7 +739,9 @@ let list_cases =
       hook_op = "X";
       hook_src = hook_use "X";
       datum = unused_datum_arg;
-      expect = Unknown;
+      (* Round 9: MOVE TO an unsubscripted single-binding table is an
+         element write — lane 29 CBL-62 (user decision 2026-10-27). *)
+      expect = Refused "CBL-62";
     };
     {
       name = "matching-table";
@@ -948,17 +975,21 @@ let fault_cases =
     };
   ]
 
-let test_one (c : api_case) _ =
+(** Assert a refused case: the program must fail to compile with
+    the pinned refusal code. Round 9: unsubscripted single-binding
+    table reads/writes refuse CBL-62 (user decision 2026-10-27) —
+    including the hook paragraph's own observing read. *)
+let test_refused_assert c code rc combined =
+  assert_bool
+    (c.name ^ ": expected a refusal, but compiled clean")
+    (rc <> 0);
+  assert_bool
+    (Printf.sprintf "%s: expected a [%s] refusal, got: %s" c.name code
+       (String.trim combined))
+    (has ("[" ^ code ^ "]") combined)
+
+let test_one_compiled c combined uplc hook_lines =
   require_pluc ();
-  let source =
-    prog ~id:"APICONF" ~ws:c.ws ~linkage:c.linkage ~hook_src:c.hook_src
-      c.body
-  in
-  let rc, combined, uplc, hook_lines =
-    compile_head ~label:c.name ~source ~hook_op:c.hook_op
-  in
-  assert_equal ~msg:(c.name ^ ": HEAD compile rc") ~printer:string_of_int
-    0 rc;
   assert_bool
     (Printf.sprintf "%s: no hook line for %s (output: %s)" c.name c.hook_op
        (String.trim combined))
@@ -992,7 +1023,7 @@ let test_one (c : api_case) _ =
   | Bool -> incr n_bool
   | List -> incr n_list
   | Unknown -> incr n_unknown
-  | NotInt | Fault -> ());
+  | NotInt | Fault | Refused _ -> ());
   match uplc with
   | None -> assert_failure (c.name ^ ": HEAD compile produced no UPLC")
   | Some uplc_text ->
@@ -1004,18 +1035,38 @@ let test_one (c : api_case) _ =
            (snd outcome |> String.trim))
         (agree (eval_want c) outcome)
 
+let test_one (c : api_case) _ =
+  require_pluc ();
+  let source =
+    prog ~id:"APICONF" ~ws:c.ws ~linkage:c.linkage ~hook_src:c.hook_src
+      c.body
+  in
+  let rc, combined, uplc, hook_lines =
+    compile_head ~label:c.name ~source ~hook_op:c.hook_op
+  in
+  match c.expect with
+  | Refused code -> test_refused_assert c code rc combined
+  | _ ->
+      assert_equal ~msg:(c.name ^ ": HEAD compile rc")
+        ~printer:string_of_int 0 rc;
+      test_one_compiled c combined uplc hook_lines
+
 (** Pinned hook-answer totals: 17 Int + 10 Bytes + 2 Bool + 2 List
     + 16 Unknown case answers, plus the 5 hook observations whose
     programs fault or go raw after the classifier has answered
     (link-int-wrong-bytes/list, match-int-wrong-shape,
     link-bytes-wrong-int, match-bytes-wrong-shape, and the
-    linkage-raw-canary): Int 17+4 = 21, Bytes 10+2 = 12. *)
+    linkage-raw-canary): Int 17+4 = 21, Bytes 10+2 = 12.
+    Round 9: the 2 List cases (list-table9/tablex) and 3 Unknown
+    cases (table-scalar-42/true/abc) now refuse CBL-62 (lane 29,
+    user decision 2026-10-27) instead of observing — List 2-2 = 0,
+    Unknown 16-3 = 13. *)
 let test_counts _ =
   assert_equal ~msg:"Int count" ~printer:string_of_int 21 !n_int;
   assert_equal ~msg:"Bytes count" ~printer:string_of_int 12 !n_bytes;
   assert_equal ~msg:"Bool count" ~printer:string_of_int 2 !n_bool;
-  assert_equal ~msg:"List count" ~printer:string_of_int 2 !n_list;
-  assert_equal ~msg:"Unknown count" ~printer:string_of_int 16 !n_unknown
+  assert_equal ~msg:"List count" ~printer:string_of_int 0 !n_list;
+  assert_equal ~msg:"Unknown count" ~printer:string_of_int 13 !n_unknown
 
 let suite =
   "lane37_api_conformance"

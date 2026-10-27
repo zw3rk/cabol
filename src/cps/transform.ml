@@ -2851,19 +2851,18 @@ and string_digits_of_int n = string_of_int (abs n)
     single kind answer (round 7: an unproven alias or item keeps
     today's path, a proven integer binding follows the numeric
     rules with the declaration's own width). *)
-and ws_string_desc_shape ctx name rd d op =
+and ws_string_desc_shape ctx name is_alias d op =
   if Transform_expr.has_data_children d || d.occurs <> None
      || d.occurs_dynamic || d.map_of <> None || d.optional_item then
     SBytes
   else
     let kind_is_int = Transform_expr.operand_runtime_kind ctx op = `Int in
     let usage_ok =
-      match rd with
-      | Transform_expr.WsAlias _ -> true
-      | _ -> (
-          match d.usage with
-          | Some (Binary | Data) -> false
-          | _ -> true)
+      if is_alias then true
+      else
+        match d.usage with
+        | Some (Binary | Data) -> false
+        | _ -> true
     in
     if not usage_ok then SBytes
     else (
@@ -2891,38 +2890,48 @@ and array_elem_string_shape ctx arr =
 
 (** Classify a STRING source operand (round 5: the operand takes
     the ONE shared WS resolution, and the shape rules apply to the
-    declaration that built the read binding). Pure (never raises):
-    the CBL-69 refusal is raised by the statement checks. *)
+    declaration that built the read binding; round 9: the shared
+    [resolve_operand_decl] with the one override rule). Pure (never
+    raises): the CBL-69 refusal is raised by the statement checks. *)
 and classify_string_source ctx op =
+  (* CBL-62 first (round 9, controller decision 3): an unsubscripted
+     single-binding table read refuses CBL-62 here — lane 29's order
+     CBL-61 > CBL-57 > CBL-62 comes before lane 37's CBL-69..73 for
+     the same operand. Check-only (no term, no fresh variables). *)
+  Transform_expr.refuse_operand_element ctx op;
   match op with
   | OpInteger n -> SIntLit (string_digits_of_int n)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      let rd = Transform_expr.resolve_ws_operand_for_classify ctx op in
+      let decl = Transform_expr.resolve_operand_decl ctx op in
       let name = ws_operand_display_name op in
-      match rd with
-      | Transform_expr.WsBare (Some d)
-      | Transform_expr.WsQualified (_, d) ->
-          ws_string_desc_shape ctx name rd d op
-      | Transform_expr.WsAlias { alias = Some d; _ } ->
-          ws_string_desc_shape ctx name rd d op
-      | Transform_expr.WsLocal _ | Transform_expr.WsLinkage _ -> (
-          (* Round 7 (controller decision 5): a linkage-denoting
-             leaf read with a proven [Int] LINKAGE description
-             formats digits (the DATA term is unwrapped at bind
-             time); anything else keeps today's path. *)
-          let field =
-            match op with
-            | OpIdentifier id -> Some id
-            | OpQualified (f, _) | OpQualifiedMulti (f, _) -> Some f
-            | _ -> None
-          in
-          (match field with
-          | None -> SBytes
-          | Some id -> (
-              match Transform_expr.lane37_linkage_int_width ctx id with
-              | Some width -> SIntWidth (width, name)
-              | None -> SBytes)))
-      | _ -> SBytes)
+      match Transform_expr.ws_desc_of_decl ctx op decl with
+      | Some d ->
+          ws_string_desc_shape ctx name
+            (Transform_expr.decl_is_redefines_alias ctx op decl)
+            d op
+      | None -> (
+          match decl with
+          | Transform_expr.D_bare
+              ( Transform_expr.R_override _
+              | Transform_expr.R_linkage _ )
+          | Transform_expr.D_linkage_qual _ -> (
+              (* Round 7 (controller decision 5): a linkage-denoting
+                 leaf read with a proven [Int] LINKAGE description
+                 formats digits (the DATA term is unwrapped at bind
+                 time); anything else keeps today's path. *)
+              let field =
+                match op with
+                | OpIdentifier id -> Some id
+                | OpQualified (f, _) | OpQualifiedMulti (f, _) -> Some f
+                | _ -> None
+              in
+              (match field with
+              | None -> SBytes
+              | Some id -> (
+                  match Transform_expr.lane37_linkage_int_width ctx id with
+                  | Some width -> SIntWidth (width, name)
+                  | None -> SBytes)))
+          | _ -> SBytes))
   | OpArrayAccess (arr, _) -> array_elem_string_shape ctx arr
   | OpQualifiedArray (field, _, _) -> array_elem_string_shape ctx field
   | _ -> SBytes
@@ -2932,6 +2941,9 @@ and classify_string_source ctx op =
     numeric (signed counts: it is not alphanumeric either). [None]
     keeps today's binding (plus the OCCURS-element unwrap fix). *)
 and string_delim_numeric_detail ctx op =
+  (* CBL-62 first (round 9, controller decision 3): see
+     [classify_string_source]. *)
+  Transform_expr.refuse_operand_element ctx op;
   let pic_detail name pic =
     Some (Printf.sprintf "%s is declared as PIC %s" name pic)
   in
@@ -2944,7 +2956,7 @@ and string_delim_numeric_detail ctx op =
      "holds an integer value" detail (tier-2: the CBL-70 error is
      about the missing PIC, while the representation claim still
      comes from the fixpoint). *)
-  let ws_detail name op rd d =
+  let ws_detail name op decl d =
     match d.picture with
     | Some pic when string_pic_is_alpha pic -> None
     | Some pic when String.contains pic '9' ->
@@ -2954,52 +2966,48 @@ and string_delim_numeric_detail ctx op =
     | _ ->
         if
           d.picture = None
-          && Transform_expr.lane37_storage_holds_int ctx rd
+          && Transform_expr.lane37_storage_holds_int ctx op decl
         then
           Some
             (Printf.sprintf "%s holds an integer value, not bytes" name)
         else None
   in
-  let ws_resolved_detail name op rd =
-    match rd with
-    | Transform_expr.WsBare (Some d)
-    | Transform_expr.WsQualified (_, d) ->
-        ws_detail name op rd d
-    | Transform_expr.WsAlias { alias = Some d; _ } ->
-        ws_detail name op rd d
-    | _ -> None
+  let ws_resolved_detail name op =
+    (* The picture comes from the declaration that built the read
+       binding. A WS-resolved operand that is not numeric is final
+       ([None]); anything else falls back to the historical linkage
+       rule at the call site. *)
+    let decl = Transform_expr.resolve_operand_decl ctx op in
+    match Transform_expr.ws_desc_of_decl ctx op decl with
+    | Some d -> (ws_detail name op decl d, true)
+    | None -> (None, false)
+  in
+  let linkage_fallback id =
+    (* Linkage, undeclared, or a linkage alias (no WS
+       declaration): the historical linkage fallback,
+       gated by the single kind answer — a LINKAGE PIC 9
+       scalar leaf proves [Int] (read-only datum). *)
+    if Transform_expr.operand_runtime_kind ctx op <> `Int then None
+    else
+      match Transform_expr.find_data_desc ctx id with
+      | Some { picture = Some pic; _ }
+        when (not (string_pic_is_alpha pic)) && String.contains pic '9' ->
+          pic_detail id pic
+      | _ -> None
   in
   match op with
   | OpInteger n ->
       Some (Printf.sprintf "it is the numeric literal %d" n)
   | OpIdentifier id -> (
-      let rd = Transform_expr.resolve_ws_operand_for_classify ctx op in
-      match ws_resolved_detail (ws_operand_display_name op) op rd with
-      | Some _ as detail -> detail
-      | None -> (
-          match rd with
-          | Transform_expr.WsBare (Some _)
-          | Transform_expr.WsQualified _
-          | Transform_expr.WsAlias { alias = Some _; _ } ->
-              (* WS-resolved and not numeric: the WS answer is final. *)
-              None
-          | _ -> (
-              (* Linkage, undeclared, or a linkage alias (no WS
-                 declaration): the historical linkage fallback,
-                 gated by the single kind answer — a LINKAGE PIC 9
-                 scalar leaf proves [Int] (read-only datum). *)
-              if Transform_expr.operand_runtime_kind ctx op <> `Int then
-                None
-              else
-                match Transform_expr.find_data_desc ctx id with
-                | Some { picture = Some pic; _ }
-                  when (not (string_pic_is_alpha pic))
-                       && String.contains pic '9' ->
-                    pic_detail id pic
-                | _ -> None)))
-  | OpQualified _ | OpQualifiedMulti _ ->
-      ws_resolved_detail (ws_operand_display_name op) op
-        (Transform_expr.resolve_ws_operand_for_classify ctx op)
+      match ws_resolved_detail (ws_operand_display_name op) op with
+      | Some _ as detail, _ -> detail
+      | None, true ->
+          (* WS-resolved and not numeric: the WS answer is final. *)
+          None
+      | None, false -> linkage_fallback id)
+  | OpQualified _ | OpQualifiedMulti _ -> (
+      match ws_resolved_detail (ws_operand_display_name op) op with
+      | detail, _ -> detail)
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
       match Transform_expr.find_pic ctx arr with
       | Some pic
@@ -3055,6 +3063,9 @@ and raise_string_no_pic_source name =
     (signed counts). PIC-less items keep today's behavior (Q3 names a
     PIC); literals are bytes. *)
 and unstring_source_numeric_detail ctx op =
+  (* CBL-62 first (round 9, controller decision 3): see
+     [classify_string_source]. *)
+  Transform_expr.refuse_operand_element ctx op;
   let is_numeric_pic pic =
     (not (string_pic_is_alpha pic)) && String.contains pic '9'
   in
@@ -3085,14 +3096,10 @@ and unstring_source_numeric_detail ctx op =
   in
   match op with
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      let rd = Transform_expr.resolve_ws_operand_for_classify ctx op in
-      match rd with
-      | Transform_expr.WsBare (Some d)
-      | Transform_expr.WsQualified (_, d) ->
-          ws_source_detail (ws_operand_display_name op) op d
-      | Transform_expr.WsAlias { alias = Some d; _ } ->
-          ws_source_detail (ws_operand_display_name op) op d
-      | _ -> linkage_fallback ())
+      let decl = Transform_expr.resolve_operand_decl ctx op in
+      match Transform_expr.ws_desc_of_decl ctx op decl with
+      | Some d -> ws_source_detail (ws_operand_display_name op) op d
+      | None -> linkage_fallback ())
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
       match Transform_expr.find_pic ctx arr with
       | Some pic when is_numeric_pic pic -> Some (arr, pic)
@@ -3108,21 +3115,17 @@ and unstring_source_numeric_detail ctx op =
     integer fixpoint — so the rule is the missing picture plus the
     single fixpoint answer; linkage names keep today's path. *)
 and string_source_no_pic_detail ctx op =
+  (* CBL-62 first (round 9, controller decision 3): see
+     [classify_string_source]. A table never reaches the rule (its
+     storage never proves Int), but the order holds uniformly. *)
+  Transform_expr.refuse_operand_element ctx op;
   match op with
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      let rd = Transform_expr.resolve_ws_operand_for_classify ctx op in
-      let desc_of =
-        match rd with
-        | Transform_expr.WsBare (Some d)
-        | Transform_expr.WsQualified (_, d) ->
-            Some d
-        | Transform_expr.WsAlias { alias = Some d; _ } -> Some d
-        | _ -> None
-      in
-      match desc_of with
+      let decl = Transform_expr.resolve_operand_decl ctx op in
+      match Transform_expr.ws_desc_of_decl ctx op decl with
       | Some d
         when d.picture = None
-             && Transform_expr.lane37_storage_holds_int ctx rd ->
+             && Transform_expr.lane37_storage_holds_int ctx op decl ->
           Some (ws_operand_display_name op)
       | _ -> None)
   | _ -> None

@@ -97,6 +97,16 @@ let to_string = function
   | Internal_invariant msg ->
       Printf.sprintf "Internal invariant violated (compiler bug): %s" msg
 
+let located_refusal_code msg =
+  let prefix = "error: [" in
+  let n = String.length msg and p = String.length prefix in
+  if n > p + 1 && String.sub msg 0 p = prefix then
+    match String.index_from_opt msg p ']' with
+    | Some close when close > p ->
+        Some (String.sub msg p (close - p))
+    | _ -> None
+  else None
+
 let raise err = raise (Error err)
 
 let raise_located loc msg = raise (Located (loc, msg))

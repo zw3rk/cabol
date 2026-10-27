@@ -160,71 +160,64 @@ val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option
 
-(** Lane 37 round 5 (controller decision, ONE resolution): the single
-    WORKING-STORAGE read resolution shared by the lowering and the
-    lane-37 classifiers. See the implementation for the case-by-case
-    contract; in short: [WsLocal]/[WsScriptParam]/[WsLinkage] are
-    non-WS bindings, [WsBare]/[WsQualified] carry the declaration
-    that built the read binding, [WsAlias] carries the alias's own
-    declaration with the extraction window over [base_name], and the
-    [WsFault]/[WsUndeclared] cases keep today's lowering. *)
-type ws_read =
-  | WsLocal of Cps_ast.var
-  | WsScriptParam of string
-  | WsLinkage of Field_resolver.resolution_result
-  | WsBare of Cabol_common.Ast.data_description option
-  | WsQualified of string * Cabol_common.Ast.data_description
-  | WsAlias of {
-      alias : Cabol_common.Ast.data_description option;
-      base_name : string;
-      info : Redefines_types.redefines_info;
-      whole : bool;
-    }
-  | WsFaultFieldNotFound of string
-  | WsFaultUnresolved of string
-  | WsUndeclared
+(** Round 9 (controller decision 2): ONE WS read resolution — the
+    declaration an operand read binds. [D_bare] wraps lane 29's
+    [resolve_bare_decl] (overrides, REDEFINES, SCRIPT-PARAMETERS,
+    LINKAGE, SELECT, WORKING-STORAGE chain, unknown); [D_linkage_qual]
+    a LINKAGE qualified access; [D_ws_qual] the qualified-binding
+    chain; the [D_fault] cases the DEF-B-12 / C-1 faults the lowering
+    raises. Qualifier-dropping reads fall back to [D_bare] of the
+    field, exactly like the lowering. *)
+type resolved_decl =
+  | R_override of (string * Transform_context.binding_kind)
+  | R_redefines of Redefines_types.redefines_info
+  | R_script_param of string
+  | R_linkage of Field_resolver.resolution_result
+  | R_select of string
+  | R_ws of Cabol_common.Ast.data_description list
+  | R_unknown
 
-(** ONE resolution for a bare name, in [transform_identifier]'s
-    order (overrides, REDEFINES, binders, LINKAGE, WS). *)
-val resolve_ws_name :
-  Transform_context.context -> Cabol_common.Ast.identifier -> ws_read
+type operand_decl =
+  | D_bare of resolved_decl
+  | D_linkage_qual of Field_resolver.resolution_result
+  | D_ws_qual of Cabol_common.Ast.data_description list
+  | D_fault_field_not_found of string
+  | D_fault_unresolved of string
 
-(** ONE resolution for single-level [field OF record]. *)
-val resolve_ws_qualified :
+(** The shared operand resolution: the lowering
+    ([transform_identifier], [transform_operand]'s qualified arms),
+    lane 29's binding-kind/CBL-62 classification and lane 37's
+    [operand_runtime_kind] all call this — never a second resolver. *)
+val resolve_operand_decl :
+  Transform_context.context -> Cabol_common.Ast.operand -> operand_decl
+
+(** The declaration that built the read binding ([None] for
+    linkage, script-parameter, SELECT, fault and undeclared reads,
+    and for holdings without a WS declaration). *)
+val ws_desc_of_decl :
   Transform_context.context ->
-  Cabol_common.Ast.identifier ->
-  Cabol_common.Ast.identifier ->
-  ws_read
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  Cabol_common.Ast.data_description option
 
-(** ONE resolution for [field OF r1 OF ...] (the bare fallback —
-    multi-level qualification emits no qualified binding). *)
-val resolve_ws_multi :
+(** True iff the read binds through a REDEFINES window (through a
+    carrying override, the shadowed holding decides). *)
+val decl_is_redefines_alias :
   Transform_context.context ->
-  Cabol_common.Ast.identifier ->
-  Cabol_common.Ast.identifier list ->
-  ws_read
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  bool
 
-(** ONE resolution for a STRING/UNSTRING/LENGTH OF operand. *)
-val resolve_ws_operand :
-  Transform_context.context -> Cabol_common.Ast.operand -> ws_read
-
-(** Lane 37 round 6 (R3 F3, controller decision 4): the resolution
-    lane-37 classifiers use for an operand — the shared
-    [resolve_ws_operand] answer, except a carrying override (an
-    identity local that is not a genuine iteration binder, holding
-    the SAME item's value) re-resolves to the item's own
-    declaration. The lowering is untouched: it keeps reading the
-    override variable. *)
-val resolve_ws_operand_for_classify :
-  Transform_context.context -> Cabol_common.Ast.operand -> ws_read
-
-(** Lane 37 round 7 (controller decision 1): true iff the
-    resolution [rd] reads a storage whose write-path fixpoint proofs
-    include [Int]. The PIC gate is the caller's: the [Int] kind
-    answer needs a numeric picture, the CBL-73 / delimiter tier-2
-    rules need a missing one. *)
+(** Lane 37 round 7 (controller decision 1): true iff the shared
+    resolution [decl] of operand [op] reads a storage whose
+    write-path fixpoint proofs include [Int]. The PIC gate is the
+    caller's: the [Int] kind answer needs a numeric picture, the
+    CBL-73 / delimiter tier-2 rules need a missing one. *)
 val lane37_storage_holds_int :
-  Transform_context.context -> ws_read -> bool
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  bool
 
 (** Lane 37 round 7 (controller decision 5): the digit width of a
     LINKAGE scalar leaf read ([Some w] iff [name] denotes LINKAGE,
@@ -247,12 +240,12 @@ val lane37_source_needs_unwrap :
     [Transform.transform_program]; stderr only, never the term. *)
 val lane37_debug_emit_prepass : Transform_context.context -> unit
 
-(** Lane 37 round 8 (controller decision 2): ONE entry point to
-    the run-time classifier for lanes 36/38 (and lane 37 itself).
-    Built on the shared resolver
-    ([resolve_ws_operand_for_classify]) and the write-path
-    greatest fixpoint ([collect_lane37_storage_kinds], keyed by
-    storage).
+(** Lane 37 round 8 (controller decision 2), round 9 (controller
+    decision 2): ONE entry point to the run-time classifier for
+    lanes 36/38 (and lane 37 itself). Built on the shared
+    resolution ([resolve_operand_decl] with the one override
+    rule) and the write-path greatest fixpoint
+    ([collect_lane37_storage_kinds], keyed by storage).
 
     Contract — the TYPED USE-SITE KIND (round 8, controller
     decision 2): what each answer guarantees about the value that
@@ -311,6 +304,7 @@ val ws_desc_binds_integer : Cabol_common.Ast.data_description -> bool
     the description has subordinate DATA items — a level-88
     condition-name child never makes an item a group. *)
 val has_data_children : Cabol_common.Ast.data_description -> bool
+
 (** A table reference mark: the nearest OCCURS item and its
     repetition count — [None] for OCCURS DYNAMIC, a variable-length
     Data list with no static count. *)

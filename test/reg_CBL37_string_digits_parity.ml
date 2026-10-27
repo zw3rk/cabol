@@ -242,9 +242,16 @@ let lower_string_rule_opt source =
          with Cabol_cps.Transform_error.Error
                 (Cabol_cps.Transform_error.StringRule (loc, code, message)) ->
            Some (loc, code, message)
+        | Cabol_cps.Transform_error.Error
+                (Cabol_cps.Transform_error.Located (Some loc, msg)) -> (
+            match Cabol_cps.Transform_error.located_refusal_code msg with
+            | Some code -> Some (loc, code, msg)
+            | None ->
+                assert_failure
+                  (Printf.sprintf "expected lane-37/62 refusal, got: %s" msg))
         | Cabol_cps.Transform_error.Error err ->
             assert_failure
-              (Printf.sprintf "expected lane-37 refusal, got: %s"
+              (Printf.sprintf "expected lane-37/62 refusal, got: %s"
                  (Cabol_cps.Transform_error.to_string err)))
       with
       | None -> None
@@ -1689,20 +1696,30 @@ let row_t_flat_name_len =
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseValue "integer 2";
     head = Value "(con integer 2)" }
-(* base: BaseFault Type mismatch: Expected bytestring constant *)
+(* base: BaseFault Type mismatch: Expected bytestring constant.
+   Round 9: single-binding unsubscripted table source — lane 29 CBL-62
+   (user decision 2026-10-27) fires first; lane 37 CBL-69..73 never run. *)
 let row_t_flat_name_ssrc =
   { name = "t-flat-name-ssrc";
     ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
-(* base: BaseFault Type mismatch: Expected list constant *)
+    head =
+      Cbl
+        ( "CBL-62",
+          13,
+          18,
+          "error: [CBL-62] N is a table field (N OCCURS 2); use N(n)" ) }
+(* base: BaseFault Type mismatch: Expected list constant.
+   Round 9: single-binding group-table element read — lane 29 G1-G4
+   (user decision 2026-10-27) plus lane 37 digits: the element now
+   unwraps to 42 and formats ("042" + padding). *)
 let row_t_grp_elem_ssrc =
   { name = "t-grp-elem-ssrc";
     ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N(1) DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseValue integer 2 *)
 let row_t_grp_name_len =
   { name = "t-grp-name-len";
@@ -1717,13 +1734,20 @@ let row_t_grp_qual_sdel =
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF G INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
     head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N OF G is declared as PIC 9(3).") }
-(* base: BaseFault Type mismatch: Expected bytestring constant *)
+(* base: BaseFault Type mismatch: Expected bytestring constant.
+   Round 9: single-binding qualified table source — lane 29 CBL-62
+   (user decision 2026-10-27) fires first; lane 37 CBL-69..73 never run. *)
 let row_t_grp_qual_ssrc =
   { name = "t-grp-qual-ssrc";
     ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF G DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head =
+      Cbl
+        ( "CBL-62",
+          14,
+          18,
+          "error: [CBL-62] N is a table field (G OCCURS 2); use N(n)" ) }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_t_grp_qual_usrc =
   { name = "t-grp-qual-usrc";
@@ -2188,21 +2212,35 @@ let row_d7_r4_api_alias =
     base = BaseValue "bytestring #412c42";
     head = Value "(con bytestring #412c42)" }
 
-(* base: BaseValue (list data) [I 42, I 42]. *)
+(* base: BaseValue (list data) [I 42, I 42].
+   Round 9: GOBACK RETURNING an unsubscripted single-binding table is
+   an element read — lane 29 CBL-62 (user decision 2026-10-27). *)
 let row_d7_r4_api_table =
   { name = "d7-r4-api-table";
     ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n";
     stmts = "           GOBACK RETURNING N.";
     base = BaseValue "(list data) [I 42, I 42]";
-    head = Value "(con (list data) [I 42, I 42])" }
+    head =
+      Cbl
+        ( "CBL-62",
+          12,
+          28,
+          "error: [CBL-62] N is a table field (N OCCURS 2); use N(n)" ) }
 
-(* base: BaseValue (list data) [B #412c42, B #412c42]. *)
+(* base: BaseValue (list data) [B #412c42, B #412c42].
+   Round 9: GOBACK RETURNING an unsubscripted single-binding table is
+   an element read — lane 29 CBL-62 (user decision 2026-10-27). *)
 let row_d7_r4_api_alpha_table =
   { name = "d7-r4-api-alpha-table";
     ws = "       01 N PIC X(3) OCCURS 2 TIMES VALUE \"A,B\".\n";
     stmts = "           GOBACK RETURNING N.";
     base = BaseValue "(list data) [B #412c42, B #412c42]";
-    head = Value "(con (list data) [B #412c42, B #412c42])" }
+    head =
+      Cbl
+        ( "CBL-62",
+          12,
+          28,
+          "error: [CBL-62] N is a table field (N OCCURS 2); use N(n)" ) }
 
 (* An unproven FUNCTION result copied into N: both sides fault on
    the error term (never digits from Data).
@@ -2462,7 +2500,9 @@ let row_r8_search_zero_return =
     head = Value "(con integer 0)" }
 
 (* Round-8 D5 r5 reviewer input table-9-42.cabol.
-   base: BaseValue "integer 42". *)
+   base: BaseValue "integer 42".
+   Round 9: MOVE TO an unsubscripted single-binding table is an
+   element write — lane 29 CBL-62 (user decision 2026-10-27). *)
 let row_r8_table_9_42 =
   { name = "r8-table-9-42";
     ws =
@@ -2470,10 +2510,17 @@ let row_r8_table_9_42 =
     stmts =
       "           MOVE 42 TO N.\n           GOBACK RETURNING N.\n";
     base = BaseValue "integer 42";
-    head = Value "(con integer 42)" }
+    head =
+      Cbl
+        ( "CBL-62",
+          12,
+          22,
+          "error: [CBL-62] N is a table field (N OCCURS 2); use N(n)" ) }
 
 (* Round-8 D5 r5 reviewer input table-9-TRUE.cabol.
-   base: BaseValue "bool True". *)
+   base: BaseValue "bool True".
+   Round 9: MOVE TO an unsubscripted single-binding table is an
+   element write — lane 29 CBL-62 (user decision 2026-10-27). *)
 let row_r8_table_9_TRUE =
   { name = "r8-table-9-TRUE";
     ws =
@@ -2481,10 +2528,17 @@ let row_r8_table_9_TRUE =
     stmts =
       "           MOVE TRUE TO N.\n           GOBACK RETURNING N.\n";
     base = BaseValue "bool True";
-    head = Value "(con bool True)" }
+    head =
+      Cbl
+        ( "CBL-62",
+          12,
+          24,
+          "error: [CBL-62] N is a table field (N OCCURS 2); use N(n)" ) }
 
 (* Round-8 D5 r5 reviewer input table-X-ABC.cabol.
-   base: BaseValue "bytestring #414243". *)
+   base: BaseValue "bytestring #414243".
+   Round 9: MOVE TO an unsubscripted single-binding table is an
+   element write — lane 29 CBL-62 (user decision 2026-10-27). *)
 let row_r8_table_X_ABC =
   { name = "r8-table-X-ABC";
     ws =
@@ -2492,7 +2546,12 @@ let row_r8_table_X_ABC =
     stmts =
       "           MOVE \"ABC\" TO N.\n           GOBACK RETURNING N.\n";
     base = BaseValue "bytestring #414243";
-    head = Value "(con bytestring #414243)" }
+    head =
+      Cbl
+        ( "CBL-62",
+          12,
+          25,
+          "error: [CBL-62] N is a table field (N OCCURS 2); use N(n)" ) }
 
 (* Round-8 D5 r5 reviewer input varying-by.cabol.
    base: BaseFault "Type mismatch: Expected integer constant". *)
@@ -3519,10 +3578,14 @@ let test_matrix_cells _ =
 (** Round-6 invariant over the pinned pairs: HEAD never changes a
     successful base result, except programs that declare a numeric
     item with a non-numeric VALUE (base success -> CBL-76, user
-    decision 2026-10-27). A BaseFault cell pins its exact HEAD
-    outcome: decided digits, a decided CBL code with file line:col,
-    or the identical base fault message (enforced below for
-    EvalFault; check_row pins every cell exactly). *)
+    decision 2026-10-27) and, since round 9, the intended
+    single-binding lane-29 rules (base success -> CBL-62 for an
+    unsubscripted table element read/write, or a G1-G4
+    representation value change; user decision 2026-10-27). A
+    BaseFault cell pins its exact HEAD outcome: decided digits, a
+    decided CBL code with file line:col, or the identical base
+    fault message (enforced below for EvalFault; check_row pins
+    every cell exactly). *)
 let test_matrix_invariant _ =
   List.iter
     (fun row ->
@@ -3531,6 +3594,7 @@ let test_matrix_invariant _ =
           assert_equal ~msg:(row.name ^ ": base success forces identical HEAD")
             ("(con " ^ v ^ ")") h
       | BaseValue _, Cbl ("CBL-76", _, _, _) -> ()
+      | BaseValue _, Cbl ("CBL-62", _, _, _) -> ()
       | BaseValue v, head ->
           assert_failure
             (Printf.sprintf "%s: base returned %s but HEAD is %s"
