@@ -118,22 +118,53 @@ val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option
 
-(** Lane 37 round 4: resolve a STRING/UNSTRING/LENGTH OF operand to
-    its WORKING-STORAGE declaration — one classifier for bare and
-    qualified operands. Returns the display name ([field OF record
-    ...]) with the description, or [None] when the operand keeps
-    today's path (linkage, undeclared, non-identifier). *)
-val resolve_ws_operand_desc :
-  Transform_context.context ->
-  Cabol_common.Ast.operand ->
-  (string * Cabol_common.Ast.data_description) option
+(** Lane 37 round 5 (controller decision, ONE resolution): the single
+    WORKING-STORAGE read resolution shared by the lowering and the
+    lane-37 classifiers. See the implementation for the case-by-case
+    contract; in short: [WsLocal]/[WsScriptParam]/[WsLinkage] are
+    non-WS bindings, [WsBare]/[WsQualified] carry the declaration
+    that built the read binding, [WsAlias] carries the alias's own
+    declaration with the extraction window over [base_name], and the
+    [WsFault]/[WsUndeclared] cases keep today's lowering. *)
+type ws_read =
+  | WsLocal of Cps_ast.var
+  | WsScriptParam of string
+  | WsLinkage of Field_resolver.resolution_result
+  | WsBare of Cabol_common.Ast.data_description option
+  | WsQualified of string * Cabol_common.Ast.data_description
+  | WsAlias of {
+      alias : Cabol_common.Ast.data_description option;
+      base_name : string;
+      info : Redefines_types.redefines_info;
+      whole : bool;
+    }
+  | WsFaultFieldNotFound of string
+  | WsFaultUnresolved of string
+  | WsUndeclared
 
-(** Lane 37 round 4: follow a REDEFINES chain to the ultimate base
-    description ([None] for non-aliases and dangling bases). *)
-val redefines_ultimate_base_desc :
+(** ONE resolution for a bare name, in [transform_identifier]'s
+    order (overrides, REDEFINES, binders, LINKAGE, WS). *)
+val resolve_ws_name :
+  Transform_context.context -> Cabol_common.Ast.identifier -> ws_read
+
+(** ONE resolution for single-level [field OF record]. *)
+val resolve_ws_qualified :
   Transform_context.context ->
-  Cabol_common.Ast.data_description ->
-  Cabol_common.Ast.data_description option
+  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier ->
+  ws_read
+
+(** ONE resolution for [field OF r1 OF ...] (the bare fallback —
+    multi-level qualification emits no qualified binding). *)
+val resolve_ws_multi :
+  Transform_context.context ->
+  Cabol_common.Ast.identifier ->
+  Cabol_common.Ast.identifier list ->
+  ws_read
+
+(** ONE resolution for a STRING/UNSTRING/LENGTH OF operand. *)
+val resolve_ws_operand :
+  Transform_context.context -> Cabol_common.Ast.operand -> ws_read
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)

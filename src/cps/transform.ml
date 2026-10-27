@@ -2695,89 +2695,93 @@ and check_string_tally ctx ~target name =
 and string_pic_is_signed pic =
   String.contains (String.uppercase_ascii pic) 'S'
 
-(** The VALUE-kind half of [Transform_perf.scalar_default]'s
-    integer-vs-bytes decision (the usage and picture halves are
-    checked by callers): [true] iff the VALUE clause binds an
-    integer. *)
-and ws_desc_value_binds_integer d =
-  match d.value with
-  | Some (OpInteger _) | Some (OpBool _) -> true
-  | Some (OpLiteral _) -> false
-  | Some (OpIdentifier id) -> (
-      match String.uppercase_ascii id with
-      | "LOW-VALUE" | "LOW-VALUES" -> false
-      | _ -> true)
-  | Some _ -> true
-  | None -> (
-      match d.picture with
-      | Some pic when String.contains pic '9' -> true
-      | _ -> false)
+(** Display spelling of a bare/qualified operand for diagnostics —
+    the authored spelling, not the resolution. *)
+and ws_operand_display_name op =
+  match op with
+  | OpIdentifier id -> id
+  | OpQualified (field, record) -> field ^ " OF " ^ record
+  | OpQualifiedMulti (field, records) ->
+      field ^ " OF " ^ String.concat " OF " records
+  | _ -> ""
 
 (** Static decimal digits of an integer literal (the sign is dropped,
     like an unsigned PIC 9). A literal source's value is static, so
     no run-time formatter is needed for it. *)
 and string_digits_of_int n = string_of_int (abs n)
 
-(** Round 4 (controller decision 3): the integer-vs-bytes answer for
-    an operand description — from the ultimate REDEFINES base for
-    aliases (a read extracts from base storage, so the alias's
-    compiled value IS the base's bound value), from the description
-    itself otherwise. For non-aliases this is exactly
-    [ws_desc_value_binds_integer]. *)
-and operand_value_binds_integer ctx d =
-  match Transform_expr.redefines_ultimate_base_desc ctx d with
-  | Some base -> Transform_expr.ws_desc_binds_integer base
-  | None -> ws_desc_value_binds_integer d
+(** Round 5 (controller decision, ONE resolution): the
+    integer-vs-bytes answer for a shared [Transform_expr.ws_read]
+    resolution — from the ultimate REDEFINES base for aliases (a
+    read extracts from base storage, so the alias's compiled value
+    IS the base's bound value: a whole window reads the base binding
+    itself, a partial window computes over it — integer over an
+    integer base, the base fault over a byte base, which the bytes
+    path preserves), from the binding's own declaration otherwise
+    ([Transform_expr.ws_desc_binds_integer] mirrors
+    [Transform_perf.scalar_default] exactly). Cycle-guarded. *)
+and ws_read_binds_integer ctx seen rd =
+  match rd with
+  | Transform_expr.WsBare (Some d) | Transform_expr.WsQualified (_, d) ->
+      Transform_expr.ws_desc_binds_integer d
+  | Transform_expr.WsAlias { base_name; _ } ->
+      if
+        List.exists
+          (fun s ->
+            String.uppercase_ascii s = String.uppercase_ascii base_name)
+          seen
+      then false
+      else
+        ws_read_binds_integer ctx (base_name :: seen)
+          (Transform_expr.resolve_ws_name ctx base_name)
+  | _ -> false
 
-(** Round 4: true iff [d] is a REDEFINES alias over byte-backed
-    storage. Its compiled value IS those bytes (whole-window
-    extraction is the base term itself), so it keeps today's
-    alphanumeric path and is never a numeric delimiter or source. *)
-and alias_is_byte_backed ctx (d : data_description) =
-  d.redefines <> None && not (operand_value_binds_integer ctx d)
+(** Round 5: true iff [rd] is a REDEFINES window over byte-backed
+    storage (or over a byte base it faults on). Its compiled value
+    IS those bytes (or the base fault, which the bytes path
+    preserves), so it keeps today's alphanumeric path and is never a
+    numeric delimiter or source. *)
+and alias_is_byte_backed ctx rd =
+  match rd with
+  | Transform_expr.WsAlias _ -> not (ws_read_binds_integer ctx [] rd)
+  | _ -> false
 
-(** Classify a WS description as a STRING source operand: groups,
+(** Classify a WS declaration as a STRING source operand: groups,
     whole tables and non-DISPLAY usages keep today's path, as do
     PIC-less items (S1's n-digit rule needs a declared width) and
-    pictures with no numeric positions. REDEFINES aliases classify by
-    what their compiled value IS at run time (round 4, controller
-    decision 3): an alias over byte-backed storage keeps today's
-    path; an alias over integer-bound storage follows the numeric
-    rules with the alias's own declared width (the extraction window
-    the read materializes, whose usage clause the extraction
-    ignores). *)
-and ws_string_desc_shape ctx name d =
+    pictures with no numeric positions. [d] is the declaration that
+    built the read binding (the binding's own for bare/qualified
+    reads — so a qualified alias answers from its own VALUE, not its
+    base's; the alias's own for windows, whose usage clause the
+    extraction ignores); [rd] is the full shared resolution, which
+    answers the integer-vs-bytes representation (round 5: an alias
+    over byte-backed storage keeps today's path, over integer-bound
+    storage follows the numeric rules with the alias's own declared
+    width). *)
+and ws_string_desc_shape ctx name rd d =
   if d.subordinates <> [] || d.occurs <> None || d.occurs_dynamic
      || d.map_of <> None || d.optional_item then
     SBytes
-  else (
-    match Transform_expr.redefines_ultimate_base_desc ctx d with
-    | Some base when not (Transform_expr.ws_desc_binds_integer base) ->
-        SBytes
-    | alias_base ->
-        let value_is_int =
-          match alias_base with
-          | Some base -> Transform_expr.ws_desc_binds_integer base
-          | None -> ws_desc_value_binds_integer d
-        in
-        let usage_ok =
-          match d.redefines with
-          | Some _ -> true
-          | None -> (
-              match d.usage with
-              | Some (Binary | Data) -> false
-              | _ -> true)
-        in
-        if not usage_ok then SBytes
-        else (
-          match d.picture with
-          | Some pic when string_pic_is_alpha pic -> SBytes
-          | Some pic when string_pic_is_signed pic -> SSigned (name, pic)
-          | Some pic when String.contains pic '9' ->
-              if value_is_int then
-                SIntWidth (Redefines_utils.pic_length pic, name)
-              else SBytes
-          | _ -> SBytes))
+  else
+    let value_is_int = ws_read_binds_integer ctx [] rd in
+    let usage_ok =
+      match rd with
+      | Transform_expr.WsAlias _ -> true
+      | _ -> (
+          match d.usage with
+          | Some (Binary | Data) -> false
+          | _ -> true)
+    in
+    if not usage_ok then SBytes
+    else (
+      match d.picture with
+      | Some pic when string_pic_is_alpha pic -> SBytes
+      | Some pic when string_pic_is_signed pic -> SSigned (name, pic)
+      | Some pic when String.contains pic '9' ->
+          if value_is_int then
+            SIntWidth (Redefines_utils.pic_length pic, name)
+          else SBytes
+      | _ -> SBytes)
 
 (** Classify a WS OCCURS element read as a STRING operand by the
     array's declared element picture (the same picture
@@ -2792,17 +2796,23 @@ and array_elem_string_shape ctx arr =
       SIntElemWidth (Redefines_utils.pic_length pic, arr)
   | _ -> SBytes
 
-(** Classify a STRING source operand (round 4: one classifier for
-    bare and qualified operands — the operand resolves to its
-    declaration and the same shape rules apply). Pure (never raises):
+(** Classify a STRING source operand (round 5: the operand takes
+    the ONE shared WS resolution, and the shape rules apply to the
+    declaration that built the read binding). Pure (never raises):
     the CBL-69 refusal is raised by the statement checks. *)
 and classify_string_source ctx op =
   match op with
   | OpInteger n -> SIntLit (string_digits_of_int n)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      match Transform_expr.resolve_ws_operand_desc ctx op with
-      | None -> SBytes
-      | Some (name, d) -> ws_string_desc_shape ctx name d)
+      let rd = Transform_expr.resolve_ws_operand ctx op in
+      let name = ws_operand_display_name op in
+      match rd with
+      | Transform_expr.WsBare (Some d)
+      | Transform_expr.WsQualified (_, d) ->
+          ws_string_desc_shape ctx name rd d
+      | Transform_expr.WsAlias { alias = Some d; _ } ->
+          ws_string_desc_shape ctx name rd d
+      | _ -> SBytes)
   | OpArrayAccess (arr, _) -> array_elem_string_shape ctx arr
   | OpQualifiedArray (field, _, _) -> array_elem_string_shape ctx field
   | _ -> SBytes
@@ -2815,38 +2825,58 @@ and string_delim_numeric_detail ctx op =
   let pic_detail name pic =
     Some (Printf.sprintf "%s is declared as PIC %s" name pic)
   in
-  let ws_detail name d =
-    match d.picture with
-    | Some pic when string_pic_is_alpha pic -> None
-    | Some pic when String.contains pic '9' -> pic_detail name pic
-    | _ when operand_value_binds_integer ctx d ->
-        Some (Printf.sprintf "%s holds an integer value, not bytes" name)
-    | _ -> None
+  (* Round 5: the picture comes from the declaration that built the
+     read binding, while byte-backed REDEFINES windows (and windows
+     faulting on a byte base) are never numeric delimiters — the
+     shared resolution answers both. A numeric picture whose binding
+     holds bytes (B4: an alphanumeric VALUE) is not numeric either. *)
+  let ws_detail name rd d =
+    if alias_is_byte_backed ctx rd then None
+    else
+      match d.picture with
+      | Some pic when string_pic_is_alpha pic -> None
+      | Some pic when String.contains pic '9' ->
+          if ws_read_binds_integer ctx [] rd then pic_detail name pic
+          else None
+      | _ when ws_read_binds_integer ctx [] rd ->
+          Some (Printf.sprintf "%s holds an integer value, not bytes" name)
+      | _ -> None
   in
-  (* Round 4: one classifier for bare and qualified operands, and
-     byte-backed REDEFINES storage is never a numeric delimiter
-     (its compiled value IS those bytes). *)
-  let ws_operand_detail () =
-    match Transform_expr.resolve_ws_operand_desc ctx op with
-    | Some (_, d) when alias_is_byte_backed ctx d -> None
-    | Some (name, d) -> ws_detail name d
-    | None -> None
+  let ws_resolved_detail name rd =
+    match rd with
+    | Transform_expr.WsBare (Some d)
+    | Transform_expr.WsQualified (_, d) ->
+        ws_detail name rd d
+    | Transform_expr.WsAlias { alias = Some d; _ } ->
+        ws_detail name rd d
+    | _ -> None
   in
   match op with
   | OpInteger n ->
       Some (Printf.sprintf "it is the numeric literal %d" n)
   | OpIdentifier id -> (
-      match Transform_expr.resolve_ws_operand_desc ctx op with
-      | Some (_, d) when alias_is_byte_backed ctx d -> None
-      | Some (name, d) -> ws_detail name d
+      let rd = Transform_expr.resolve_ws_operand ctx op in
+      match ws_resolved_detail (ws_operand_display_name op) rd with
+      | Some _ as detail -> detail
       | None -> (
-          match Transform_expr.find_data_desc ctx id with
-          | Some { picture = Some pic; _ }
-            when (not (string_pic_is_alpha pic))
-                 && String.contains pic '9' ->
-              pic_detail id pic
-          | _ -> None))
-  | OpQualified _ | OpQualifiedMulti _ -> ws_operand_detail ()
+          match rd with
+          | Transform_expr.WsBare (Some _)
+          | Transform_expr.WsQualified _
+          | Transform_expr.WsAlias { alias = Some _; _ } ->
+              (* WS-resolved and not numeric: the WS answer is final. *)
+              None
+          | _ -> (
+              (* Linkage, undeclared, or a linkage alias (no WS
+                 declaration): the historical linkage fallback. *)
+              match Transform_expr.find_data_desc ctx id with
+              | Some { picture = Some pic; _ }
+                when (not (string_pic_is_alpha pic))
+                     && String.contains pic '9' ->
+                  pic_detail id pic
+              | _ -> None)))
+  | OpQualified _ | OpQualifiedMulti _ ->
+      ws_resolved_detail (ws_operand_display_name op)
+        (Transform_expr.resolve_ws_operand ctx op)
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
       match Transform_expr.find_pic ctx arr with
       | Some pic
@@ -2905,27 +2935,41 @@ and unstring_source_numeric_detail ctx op =
   let is_numeric_pic pic =
     (not (string_pic_is_alpha pic)) && String.contains pic '9'
   in
-  (* Round 4: one classifier for bare and qualified operands, and a
-     byte-backed REDEFINES alias is never a numeric source (its
-     compiled value IS those bytes). *)
-  let ws_source_detail () =
-    let linkage_fallback () =
-      match op with
-      | OpIdentifier id -> (
-          match Transform_expr.find_data_desc ctx id with
-          | Some { picture = Some pic; _ } when is_numeric_pic pic ->
-              Some (id, pic)
-          | _ -> None)
+  (* Round 5: the picture comes from the declaration that built the
+     read binding, and the shared resolution answers whether the
+     binding holds an integer. A numeric picture whose binding holds
+     bytes (B4: an alphanumeric VALUE, or a window over byte
+     storage) is not a numeric source; byte-backed windows keep
+     today's path. Non-WS resolutions take the historical linkage
+     fallback for bare names. *)
+  let ws_source_detail name rd d =
+    if alias_is_byte_backed ctx rd then None
+    else
+      match d.picture with
+      | Some pic when is_numeric_pic pic ->
+          if ws_read_binds_integer ctx [] rd then Some (name, pic)
+          else None
       | _ -> None
-    in
-    match Transform_expr.resolve_ws_operand_desc ctx op with
-    | Some (_, d) when alias_is_byte_backed ctx d -> None
-    | Some (name, { picture = Some pic; _ }) when is_numeric_pic pic ->
-        Some (name, pic)
-    | _ -> linkage_fallback ()
+  in
+  let linkage_fallback () =
+    match op with
+    | OpIdentifier id -> (
+        match Transform_expr.find_data_desc ctx id with
+        | Some { picture = Some pic; _ } when is_numeric_pic pic ->
+            Some (id, pic)
+        | _ -> None)
+    | _ -> None
   in
   match op with
-  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> ws_source_detail ()
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
+      let rd = Transform_expr.resolve_ws_operand ctx op in
+      match rd with
+      | Transform_expr.WsBare (Some d)
+      | Transform_expr.WsQualified (_, d) ->
+          ws_source_detail (ws_operand_display_name op) rd d
+      | Transform_expr.WsAlias { alias = Some d; _ } ->
+          ws_source_detail (ws_operand_display_name op) rd d
+      | _ -> linkage_fallback ())
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
       match Transform_expr.find_pic ctx arr with
       | Some pic when is_numeric_pic pic -> Some (arr, pic)
@@ -2936,23 +2980,32 @@ and unstring_source_numeric_detail ctx op =
     a STRING source (Q4, CBL-73): `01 N VALUE 42` holds an integer
     but declares no digit width, so S1's n-digit rule cannot apply.
     Literals keep the static-digits path; BINARY/DATA usages and
-    groups/tables keep today's path (round 4: the old
-    [d.redefines = None] guard is subsumed — non-aliases never carry
-    REDEFINES, while an integer-bound alias answers from its base —
-    and linkage names keep today's path). *)
+    groups/tables keep today's path. [d] is the declaration that
+    built the read binding and [rd] the shared resolution that
+    answers integer-bound (round 5: an integer-bound window answers
+    from its base); linkage names keep today's path. *)
 and string_source_no_pic_detail ctx op =
   match op with
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      match Transform_expr.resolve_ws_operand_desc ctx op with
-      | Some (name, d)
+      let rd = Transform_expr.resolve_ws_operand ctx op in
+      let desc_of =
+        match rd with
+        | Transform_expr.WsBare (Some d)
+        | Transform_expr.WsQualified (_, d) ->
+            Some d
+        | Transform_expr.WsAlias { alias = Some d; _ } -> Some d
+        | _ -> None
+      in
+      match desc_of with
+      | Some d
         when d.picture = None && d.subordinates = [] && d.occurs = None
              && (not d.occurs_dynamic) && d.map_of = None
              && (not d.optional_item)
              && (match d.usage with
                  | None | Some Display -> true
                  | _ -> false)
-             && operand_value_binds_integer ctx d ->
-          Some name
+             && ws_read_binds_integer ctx [] rd ->
+          Some (ws_operand_display_name op)
       | _ -> None)
   | _ -> None
 
