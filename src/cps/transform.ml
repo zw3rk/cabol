@@ -2073,13 +2073,23 @@ and transform_stmt_body ctx stmt =
            element PIC's primop — the same shared decision the typed
            builtins use — instead of the integer fallthrough. A PIC
            X/A element unwraps with [PUnBData]; a missing PIC keeps
-           the integer fallback. Multiply-bound array names keep the
-           base integer fallthrough via the shared helper's
-           single-binding rule. *)
+           the integer fallback. G2 single-binding rule (R8 F1
+           audit): this site is NEW, so a multiply-bound array name
+           takes the BASE code of this site, verbatim — the integer
+           fallthrough (base [src_unwrap_primop]'s [| _ -> PUnIData])
+           — while a single-binding name takes the new PIC rule. *)
         | (OpArrayAccess _ | OpQualifiedArray _) as arr_op -> (
-            match Transform_expr.array_elem_unwrap_primop ctx arr_op with
-            | Some p -> p
-            | None -> PUnIData)
+            let arr_name =
+              match arr_op with
+              | OpArrayAccess (arr, _) -> arr
+              | OpQualifiedArray (field, _, _) -> field
+              | _ -> ""
+            in
+            if Transform_expr.is_cbl62_exempt ctx arr_name then PUnIData
+            else
+              match Transform_expr.array_elem_unwrap_primop ctx arr_op with
+              | Some p -> p
+              | None -> PUnIData)
         | _ -> PUnIData
       in
       let bind_scalar id value =

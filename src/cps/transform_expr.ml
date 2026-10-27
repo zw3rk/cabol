@@ -223,6 +223,23 @@ let find_pic ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** CBL-62 single-binding rule (user decision 2026-10-27, "Only
+    single-binding names"): CBL-62 fires only when the referenced name
+    has exactly ONE binding in the program. A name declared more than
+    once (any DATA DIVISION section, REDEFINES members and group
+    subordinates included, copybooks expanded) or also bound by a
+    pattern binder, SELECT, MAP key/value, SEARCH binder, or
+    procedure/entry USING parameter is never refused anywhere in that
+    program — it compiles exactly as base. Overrides carrying the SAME
+    item's value (PERFORM VARYING/UNTIL accumulators, LINKAGE leaf
+    caches, hybrid function parameters) are not second bindings and
+    are not collected here. The pre-pass collects the multiply-bound
+    names (case-insensitive); the kind returned with the term becomes
+    [K_unknown] for any of them. Defined ahead of the element
+    helpers so NEW representation code gates on it at its own site. *)
+let is_cbl62_exempt ctx name =
+  List.mem (String.uppercase_ascii name) ctx.cbl62_multiply_bound
+
 (** Shared array-element unwrap decision for typed builtin positions
     (R3: DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS). Returns [Some primop]
     exactly when [op] reads an OCCURS element
@@ -235,21 +252,13 @@ let find_pic ctx name =
     must be unwrapped, and [None] PIC falls back to integer — exactly
     [prepare_native_args]' decision. Both [prepare_native_args] and
     [unwrap_array_arg_by_pic] call this so they cannot drift apart.
-    CBL-62 single-binding rule (R7 F1): a multiply-bound array name
-    takes the BASE lowering, so this returns [None] for it (callers
-    already fall back to the base integer [PUnIData]/[PIData]) — the
-    one place where the G2/G3 element representation is chosen. *)
+    BASE behavior for every name (R8 F1 audit): this helper already
+    exists at base, verbatim, serving the typed builtins — it is never
+    gated by the exempt predicate. New element-representation code
+    gates at its own site: the G2 MOVE unwrap
+    ([transform_stmt_body]'s [src_unwrap_primop]) and the G3 wrap side
+    ([array_elem_wrap_primop]) below. *)
 let array_elem_unwrap_primop ctx op =
-  let exempt =
-    match op with
-    | OpArrayAccess (arr, _) ->
-        List.mem (String.uppercase_ascii arr) ctx.cbl62_multiply_bound
-    | OpQualifiedArray (field, _, _) ->
-        List.mem (String.uppercase_ascii field) ctx.cbl62_multiply_bound
-    | _ -> false
-  in
-  if exempt then None
-  else
   let elem_pic =
     match op with
     | OpArrayAccess (arr, _) -> Some (find_pic ctx arr)
@@ -273,12 +282,24 @@ let array_elem_unwrap_primop ctx op =
     rule — mapping the unwrap primop to its dual wrap constructor,
     the same bytes→B / else→I convention as
     [Transform_perf.wrap_as_data]. [None] for anything that is not an
-    array element. *)
+    array element. G3 single-binding rule (R8 F1 audit): this helper
+    is NEW in this lane, so a multiply-bound array name takes the
+    BASE code of the write site — [None], whose caller keeps the base
+    [PIData] default (base [ListUpdate.update_at_index] wraps
+    [iData]); a single-binding name takes the new PIC rule. *)
 let array_elem_wrap_primop ctx op =
-  match array_elem_unwrap_primop ctx op with
-  | Some PUnBData -> Some PBData
-  | Some _ -> Some PIData
-  | None -> None
+  let exempt =
+    match op with
+    | OpArrayAccess (arr, _) -> is_cbl62_exempt ctx arr
+    | OpQualifiedArray (field, _, _) -> is_cbl62_exempt ctx field
+    | _ -> false
+  in
+  if exempt then None
+  else
+    match array_elem_unwrap_primop ctx op with
+    | Some PUnBData -> Some PBData
+    | Some _ -> Some PIData
+    | None -> None
 
 (** M2: full description lookup, working-storage first (MOVE
     destinations usually live there). *)
@@ -388,21 +409,6 @@ let is_iteration_binder ctx name =
   match List.assoc_opt name ctx.local_overrides with
   | Some _ -> List.mem name ctx.iteration_binders
   | None -> false
-
-(** CBL-62 single-binding rule (user decision 2026-10-27, "Only
-    single-binding names"): CBL-62 fires only when the referenced name
-    has exactly ONE binding in the program. A name declared more than
-    once (any DATA DIVISION section, REDEFINES members and group
-    subordinates included, copybooks expanded) or also bound by a
-    pattern binder, SELECT, MAP key/value, SEARCH binder, or
-    procedure/entry USING parameter is never refused anywhere in that
-    program — it compiles exactly as base. Overrides carrying the SAME
-    item's value (PERFORM VARYING/UNTIL accumulators, LINKAGE leaf
-    caches) are not second bindings and are not collected here. The
-    pre-pass collects the multiply-bound names (case-insensitive); the
-    kind returned with the term becomes [K_unknown] for any of them. *)
-let is_cbl62_exempt ctx name =
-  List.mem (String.uppercase_ascii name) ctx.cbl62_multiply_bound
 
 let filter_cbl62_kind ctx name kind =
   if is_cbl62_exempt ctx name then K_unknown else kind
@@ -922,6 +928,40 @@ let rec bare_decl_chain ctx id =
       if pattern_reads_scalar_shadow ctx id then None else Some chain
   | R_unknown -> None
 
+(** ONE SEAM for threaded WS items (R8 F3): the WORKING-STORAGE item
+    chain an [R_override] holds the value of. A hybrid PERFORM
+    function parameter or a loop accumulator installed for a WS item
+    holds that item's own value (the call-site / initializer term of
+    the same spelling), so every representation decision sees the
+    ITEM, not the override: binding kind (recorded at install from
+    the item, as accumulators do), list-ness
+    ([whole_read_is_ws_list], routed here), PIC ([find_pic] reads
+    declarations by the same spelling) and element unwrap
+    ([array_elem_unwrap_primop] likewise). Only WS-item layers
+    resolve: iteration binders hold loop integers, pattern shadows
+    hold the arm TLet's scalar, REDEFINES names read scalar
+    extractions, and LINKAGE caches hold Data chains — none of them
+    is the item's WS list, so all yield [None] (the base scalar
+    treatment). Recursion terminates: every step strictly shrinks
+    [local_overrides]. *)
+let rec override_ws_item_chain ctx name =
+  match resolve_bare_decl ctx name with
+  | R_override _ ->
+      if is_iteration_binder ctx name then None
+      else
+        let peeled = strip_override_layer ctx name in
+        (match resolve_bare_decl peeled name with
+        | R_ws chain ->
+            if pattern_reads_scalar_shadow peeled name then None
+            else Some chain
+        | R_override _ -> override_ws_item_chain peeled name
+        | R_linkage _ | R_redefines _ | R_script_param _ | R_select _
+        | R_unknown ->
+            None)
+  | R_linkage _ | R_redefines _ | R_script_param _ | R_select _
+  | R_ws _ | R_unknown ->
+      None
+
 (** The kind of a WORKING-STORAGE qualified reference [field OF
     record]: the declaration the read's qualified binding holds
     ([ws_qualified_chain]); the bare-name kind when the gate fails
@@ -1085,31 +1125,26 @@ let rec refuse_operand_element ctx ?loc op =
     existing [already_data] arms; scalars, overrides, accumulators,
     REDEFINES aliases, script parameters and unknown names keep the
     base lift exactly. Nested FUNCTION calls keep the base wrapping
-    (their Data results wrap exactly as at base). Multiply-bound names
-    without an OCCURS item of their own bind as base scalars, so they
-    take the scalar lift here too. *)
+    (their Data results wrap exactly as at base). This function is NEW
+    in this lane (G1): a multiply-bound name takes the BASE code of
+    the lift — the scalar lift, own OCCURS included (base has no
+    [listData] wrap anywhere) — while a single-binding name takes the
+    new list lift. *)
 let whole_read_is_ws_list ctx op =
-  (* True when the chain's own item carries OCCURS (a flat table or a
-     nested OCCURS item): its binding is a list with or without the
-     lane, so whole reads wrap it with [listData] exactly as at base.
-     Otherwise the list comes from G1 inheritance, which multiply-bound
-     names skip (base scalar binding) — their whole reads take the
-     scalar lift, exactly as at base. *)
-  let own_table chain =
-    match List.rev chain with
-    | item :: _ -> (
-        match item.occurs with
-        | Some (n, _) when n > 0 -> true
-        | _ -> item.occurs_dynamic)
-    | [] -> false
-  in
   let ws_table name chain =
-    if is_cbl62_exempt ctx name && not (own_table chain) then false
+    if is_cbl62_exempt ctx name then false
     else classify_chain chain <> None
   in
   let bare_ws_table name =
     match resolve_bare_decl ctx name with
     | R_ws chain -> ws_table name chain
+    | R_override _ -> (
+        (* A hybrid PERFORM parameter or loop accumulator holds its
+           WS item's own value: list-ness follows the item
+           ([override_ws_item_chain], R8 F3). *)
+        match override_ws_item_chain ctx name with
+        | Some chain -> ws_table name chain
+        | None -> false)
     | _ -> false
   in
   match op with
