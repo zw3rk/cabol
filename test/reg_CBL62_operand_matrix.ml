@@ -172,7 +172,16 @@ let read_file path =
       really_input ic buf 0 n;
       Bytes.to_string buf)
 
-let eval_uplc uplc_text arg =
+let str_contains s sub =
+  let ns = String.length s and nsub = String.length sub in
+  let rec go i =
+    i + nsub <= ns && (String.sub s i nsub = sub || go (i + 1))
+  in
+  go 0
+
+(* Runs pluc once; callers use [eval_uplc], which rejects setup
+   failures. *)
+let eval_uplc_raw uplc_text arg =
   let uplc_path = Filename.temp_file "reg_cbl62mx_" ".uplc" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
@@ -199,6 +208,23 @@ let eval_uplc uplc_text arg =
             try read_file stderr_path with Sys_error _ -> ""
           in
           (status, read_file stdout_path ^ "\n[stderr]\n" ^ err)))
+
+(* A pluc argument/program parsing failure (exit 2, "Error parsing",
+   "Parse error") is harness or fixture breakage, never run-time
+   evidence: fail loudly instead of letting an equal or pinned exit
+   code sanctify it (R9 F2, R10). Every runner in this file evaluates
+   through here, so a setup failure can pass as evidence for neither
+   the base nor the HEAD compiler. *)
+let eval_uplc uplc_text arg =
+  let status, out = eval_uplc_raw uplc_text arg in
+  if status = 2 || str_contains out "Error parsing" then
+    assert_failure
+      (Printf.sprintf
+         "pluc setup failure (status %d), not run-time evidence, for \
+          arg %s: %s"
+         status arg
+         (String.sub out 0 (min 300 (String.length out))));
+  (status, out)
 
 let txinfo =
   "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
@@ -481,13 +507,6 @@ let scalar_alias_shape sname =
 (* The staging baseline's refusal, pinned from the CLI seat: the
    base must refuse (nonzero exit) and its diagnostic must carry the
    lane-31 rule code and the key phrase. *)
-let str_contains s sub =
-  let ns = String.length s and nsub = String.length sub in
-  let rec go i =
-    i + nsub <= ns && (String.sub s i nsub = sub || go (i + 1))
-  in
-  go 0
-
 let check_base_shape ~label ~code ~needle base_rc base_out =
   assert_bool (label ^ " base refuses") (base_rc <> 0);
   assert_bool (label ^ " base code " ^ code) (str_contains base_out code);
@@ -6054,21 +6073,10 @@ let build_inv_source c =
           in
           source)
 
+(* Invariant cells evaluate through [eval_uplc], which rejects pluc
+   setup failures for every runner. *)
 let eval_inv uplc_text datum_data =
-  let status, out = eval_uplc uplc_text (spending_arg datum_data) in
-  (* A pluc argument/program parsing failure (exit 2, "Error parsing")
-     is harness or fixture breakage, never run-time evidence: fail the
-     cell loudly instead of letting a pin sanctify it (R9 F2). This
-     choke point serves HEAD and base checks at both levels, so a
-     setup failure can pass as evidence for neither compiler. *)
-  if status = 2 || str_contains out "Error parsing" then
-    assert_failure
-      (Printf.sprintf
-         "pluc setup failure (status %d), not run-time evidence, for \
-          datum %s: %s"
-         status datum_data
-         (String.sub out 0 (min 300 (String.length out))));
-  (status, out)
+  eval_uplc uplc_text (spending_arg datum_data)
 
 let run_inv_cell c _ =
   require_pluc ();
