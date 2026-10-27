@@ -1,29 +1,39 @@
-(** Lane 37 round 5 (controller decision, ONE resolution): base-vs-HEAD
-    parity matrix over operand form {bare, OF record, OF a OF b, same
-    subordinate name in two groups} x declaration {PIC 9(n) VALUE int,
-    PIC 9(n) VALUE "text", PIC 9(n) no VALUE, PIC S9, PIC-less VALUE
-    int, PIC X, direct REDEFINES over PIC X / over PIC 9 (whole and
-    partial window), subordinate of a REDEFINES group over PIC X /
-    PIC 9 (whole and partial), BINARY/DATA usage, table element} x use
-    {STRING source, STRING delimiter, UNSTRING source, UNSTRING
-    delimiter, LENGTH OF where it parses}.
+(** Lane 37 round 6 (controller decisions 1/5 + NB): base-vs-HEAD
+    parity matrix over the round-5 operand-form x declaration x use
+    grid (kept) PLUS reviewer F1-F4 inputs, PERFORM accumulator /
+    function-parameter override forms, CBL-76 positives per
+    non-numeric VALUE kind, near-misses, and write-path taint
+    chains.
 
     GENERATED — do not hand-edit. Generator:
-    scratchpad/takeover/strdigits/r5/gen_matrix.py (cell templates) +
-    scratchpad/takeover/strdigits/r5/emit_test.py (this file). Base
+    scratchpad/takeover/strdigits/r6/gen_matrix_r6.py (cells, base +
+    HEAD outcomes at -O1 and default with pluc 0.2.0) +
+    scratchpad/takeover/strdigits/r6/emit_r6.py (this file). Base
     outcomes were recorded with the base compiler exe
     (cost-run/baseline-r12-wt/_build/default/src/cabol.exe, 0a2b269ac;
-    path recorded here, never executed by this test) at -O1 and
-    default with pluc 0.2.0; -O1 and default agreed on every cell.
-    HEAD outcomes below are asserted at O1 and default (O3) through
-    the in-process pipeline with the real pluc on PATH.
+    path recorded here, never executed by this test); -O1 and
+    default agreed on every cell after path/position
+    normalization. HEAD outcomes below are asserted at O1 and
+    default (O3) through the in-process pipeline with the real
+    pluc on PATH.
 
-    Invariant (checked by test_matrix_invariant over the pinned
-    pairs): base success -> HEAD identical; base fault -> HEAD
-    decided digits, a decided CBL code, or the identical base fault
-    (partial windows over byte bases and the other keep-today-path
-    shapes preserve the base fault by design, controller decision
-    1). *)
+    Outcome classes and counts over the pinned pairs (checked by
+    test_matrix_invariant):
+    - base-fault -> CBL-69: 3
+    - base-fault -> CBL-70: 51
+    - base-fault -> CBL-72: 25
+    - base-fault -> CBL-73: 3
+    - base-fault -> CBL-76: 3
+    - base-fault -> evalfault-identical: 29
+    - base-fault -> value: 36
+    - base-ok -> CBL-76: 25
+    - base-ok -> identical: 53
+    The invariant is: HEAD never changes a successful base result,
+    except programs that declare a numeric item with a non-numeric
+    VALUE (base success -> CBL-76, user decision 2026-10-27). A
+    BaseFault cell pins its exact HEAD outcome: decided digits, a
+    decided CBL code with file line:col, or the identical base
+    fault message. *)
 
 open OUnit2
 
@@ -117,6 +127,33 @@ let eval_uplc uplc_text arg =
           in
           (status, read_file stdout_path ^ read_file stderr_path)))
 
+(** Drop a leading "<path>.uplc:<line>:<col>: " prefix from pluc
+    fault output (temp paths and layout positions differ per run
+    and per level); pinned needles are recorded stripped the same
+    way by the generator. *)
+let strip_uplc_pos out =
+  let n = String.length out in
+  let marker = ".uplc:" in
+  let m = String.length marker in
+  let rec find i =
+    if i + m > n then None
+    else if String.sub out i m = marker then Some (i + m)
+    else find (i + 1)
+  in
+  match find 0 with
+  | None -> String.trim out
+  | Some j -> (
+      let rec skip_colon k seen =
+        if k >= n then None
+        else if out.[k] = ':' then
+          if seen then Some (k + 1) else skip_colon (k + 1) true
+        else if out.[k] >= '0' && out.[k] <= '9' then skip_colon (k + 1) seen
+        else None
+      in
+      (match skip_colon j false with
+       | Some k -> String.trim (String.sub out k (n - k))
+       | None -> String.trim out))
+
 let count_sub needle haystack =
   let n = String.length needle in
   let h = String.length haystack in
@@ -156,39 +193,54 @@ let prog ~ws ~stmts =
     ws stmts
 
 (** Lower [source] for a lane-37 refusal, returning [None] when the
-    program lowers cleanly. Validation must be clean first. *)
+    program lowers cleanly. File-backed (temp .cabol + parse_file)
+    so source-slice locators (CBL-76) read the literal exactly as
+    the CLI-recorded pins did; validation must be clean first. *)
 let lower_string_rule_opt source =
-  let program =
-    match Parse.parse_string ~filename:"m37parity.cabol" source with
-    | Error err ->
-        assert_failure
-          (Printf.sprintf "parity matrix program must parse: %s"
-             (Parse.format_error err))
-    | Ok program -> program
-  in
-  (match Validator.validate_program program with
-   | Validator.Valid -> ()
-   | Validator.Invalid errors ->
-       assert_failure
-         (Printf.sprintf "expected clean validation before lowering, got: %s"
-            (String.concat "; "
-               (List.map Validator.format_validation_error errors))));
-  match
-    (try
-       let _ = Transform.transform_program program in
-       None
-     with Cabol_cps.Transform_error.Error
-            (Cabol_cps.Transform_error.StringRule (loc, code, message)) ->
-       Some (loc, code, message)
-    | Cabol_cps.Transform_error.Error err ->
-        assert_failure
-          (Printf.sprintf "expected lane-37 refusal, got: %s"
-             (Cabol_cps.Transform_error.to_string err)))
-  with
-  | None -> None
-  | Some (_loc, code, message) -> Some (code, message)
+  let path = Filename.temp_file "m37parity_" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      let program =
+        match Parse.parse_file path with
+        | Error err ->
+            assert_failure
+              (Printf.sprintf "parity matrix program must parse: %s"
+                 (Parse.format_error err))
+        | Ok program -> program
+      in
+      (match Validator.validate_program program with
+       | Validator.Valid -> ()
+       | Validator.Invalid errors ->
+           assert_failure
+             (Printf.sprintf "expected clean validation before lowering, got: %s"
+                (String.concat "; "
+                   (List.map Validator.format_validation_error errors))));
+      match
+        (try
+           let _ = Transform.transform_program program in
+           None
+         with Cabol_cps.Transform_error.Error
+                (Cabol_cps.Transform_error.StringRule (loc, code, message)) ->
+           Some (loc, code, message)
+        | Cabol_cps.Transform_error.Error err ->
+            assert_failure
+              (Printf.sprintf "expected lane-37 refusal, got: %s"
+                 (Cabol_cps.Transform_error.to_string err)))
+      with
+      | None -> None
+      | Some (loc, code, message) ->
+          Some (code, loc.Cabol_common.Ast.line_start,
+                loc.Cabol_common.Ast.col_start, message))
 
-type head_expect = Value of string | Cbl of string * string | EvalFault of string
+type head_expect =
+  | Value of string
+  | Cbl of string * int * int * string
+  | EvalFault of string
 type base_pinned = BaseValue of string | BaseFault of string
 type row = {
   name : string;
@@ -198,1583 +250,1831 @@ type row = {
   head : head_expect;
 }
 
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_bare_ssrc =
-  { name = "g-pic9-int-bare-ssrc";
-    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_bare_sdel =
-  { name = "g-pic9-int-bare-sdel";
-    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_bare_usrc =
-  { name = "g-pic9-int-bare-usrc";
-    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_bare_udel =
-  { name = "g-pic9-int-bare-udel";
-    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_bare_len =
-  { name = "g-pic9-int-bare-len";
-    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con integer 3)" }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_qual_ssrc =
-  { name = "g-pic9-int-qual-ssrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_qual_sdel =
-  { name = "g-pic9-int-qual-sdel";
-    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_qual_usrc =
-  { name = "g-pic9-int-qual-usrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_int_qual_udel =
-  { name = "g-pic9-int-qual-udel";
-    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_pic9_text_bare_ssrc =
-  { name = "g-pic9-text-bare-ssrc";
-    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_pic9_text_bare_sdel =
-  { name = "g-pic9-text-bare-sdel";
-    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_g_pic9_text_bare_usrc =
-  { name = "g-pic9-text-bare-usrc";
-    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
-(* base: BaseValue bytestring #58 *)
-let row_g_pic9_text_bare_udel =
-  { name = "g-pic9-text-bare-udel";
-    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #58";
-    head = Value "(con bytestring #58)" }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_text_bare_len =
-  { name = "g-pic9-text-bare-len";
-    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con integer 3)" }
-(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_pic9_text_qual_ssrc =
-  { name = "g-pic9-text-qual-ssrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_pic9_text_qual_sdel =
-  { name = "g-pic9-text-qual-sdel";
-    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_g_pic9_text_qual_usrc =
-  { name = "g-pic9-text-qual-usrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
-(* base: BaseValue bytestring #58 *)
-let row_g_pic9_text_qual_udel =
-  { name = "g-pic9-text-qual-udel";
-    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #58";
-    head = Value "(con bytestring #58)" }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_bare_ssrc =
-  { name = "g-pic9-noval-bare-ssrc";
-    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_bare_sdel =
-  { name = "g-pic9-noval-bare-sdel";
-    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_bare_usrc =
-  { name = "g-pic9-noval-bare-usrc";
-    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_bare_udel =
-  { name = "g-pic9-noval-bare-udel";
-    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_bare_len =
-  { name = "g-pic9-noval-bare-len";
-    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con integer 3)" }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_qual_ssrc =
-  { name = "g-pic9-noval-qual-ssrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_qual_sdel =
-  { name = "g-pic9-noval-qual-sdel";
-    ws = "       01 GRP.\n          05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_qual_usrc =
-  { name = "g-pic9-noval-qual-usrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_g_pic9_noval_qual_udel =
-  { name = "g-pic9-noval-qual-udel";
-    ws = "       01 GRP.\n          05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_bare_ssrc =
-  { name = "g-pics9-bare-ssrc";
-    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-69", "STRING source N is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_bare_sdel =
-  { name = "g-pics9-bare-sdel";
-    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC S9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_bare_usrc =
-  { name = "g-pics9-bare-usrc";
-    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC S9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_bare_udel =
-  { name = "g-pics9-bare-udel";
-    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC S9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_bare_len =
-  { name = "g-pics9-bare-len";
-    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con integer 3)" }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_qual_ssrc =
-  { name = "g-pics9-qual-ssrc";
-    ws = "       01 GRP.\n          05 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-69", "STRING source N OF GRP is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_qual_sdel =
-  { name = "g-pics9-qual-sdel";
-    ws = "       01 GRP.\n          05 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC S9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_qual_usrc =
-  { name = "g-pics9-qual-usrc";
-    ws = "       01 GRP.\n          05 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC S9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_g_pics9_qual_udel =
-  { name = "g-pics9-qual-udel";
-    ws = "       01 GRP.\n          05 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC S9(3).") }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_bare_ssrc =
-  { name = "g-nopic-int-bare-ssrc";
-    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-73", "STRING source N has no PIC; declare PIC 9(n) to give its digit width.") }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_bare_sdel =
-  { name = "g-nopic-int-bare-sdel";
-    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N holds an integer value, not bytes.") }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_bare_usrc =
-  { name = "g-nopic-int-bare-usrc";
-    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_bare_udel =
-  { name = "g-nopic-int-bare-udel";
-    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N holds an integer value, not bytes.") }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_bare_len =
-  { name = "g-nopic-int-bare-len";
-    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_a_alias9_partial_bare_len =
+  { name = "a-alias9-partial-bare-len";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
     head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_qual_ssrc =
-  { name = "g-nopic-int-qual-ssrc";
-    ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-73", "STRING source N OF GRP has no PIC; declare PIC 9(n) to give its digit width.") }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_qual_sdel =
-  { name = "g-nopic-int-qual-sdel";
-    ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP holds an integer value, not bytes.") }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_qual_usrc =
-  { name = "g-nopic-int-qual-usrc";
-    ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
-(* base: BaseFault eval-fault *)
-let row_g_nopic_int_qual_udel =
-  { name = "g-nopic-int-qual-udel";
-    ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP holds an integer value, not bytes.") }
-(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_picx_bare_ssrc =
-  { name = "g-picx-bare-ssrc";
-    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_picx_bare_sdel =
-  { name = "g-picx-bare-sdel";
-    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_g_picx_bare_usrc =
-  { name = "g-picx-bare-usrc";
-    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
-(* base: BaseValue bytestring #58 *)
-let row_g_picx_bare_udel =
-  { name = "g-picx-bare-udel";
-    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #58";
-    head = Value "(con bytestring #58)" }
-(* base: BaseFault eval-fault *)
-let row_g_picx_bare_len =
-  { name = "g-picx-bare-len";
-    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con integer 3)" }
-(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_picx_qual_ssrc =
-  { name = "g-picx-qual-ssrc";
-    ws = "       01 GRP.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_picx_qual_sdel =
-  { name = "g-picx-qual-sdel";
-    ws = "       01 GRP.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_g_picx_qual_usrc =
-  { name = "g-picx-qual-usrc";
-    ws = "       01 GRP.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
-(* base: BaseValue bytestring #58 *)
-let row_g_picx_qual_udel =
-  { name = "g-picx-qual-udel";
-    ws = "       01 GRP.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #58";
-    head = Value "(con bytestring #58)" }
-(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_binary_bare_ssrc =
-  { name = "g-binary-bare-ssrc";
-    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_binary_bare_sdel =
-  { name = "g-binary-bare-sdel";
-    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_g_binary_bare_usrc =
-  { name = "g-binary-bare-usrc";
-    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Evaluation error" }
-(* base: BaseValue bytestring # *)
-let row_g_binary_bare_udel =
-  { name = "g-binary-bare-udel";
-    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #";
-    head = Value "(con bytestring #)" }
-(* base: BaseFault eval-fault *)
-let row_g_binary_bare_len =
-  { name = "g-binary-bare-len";
-    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_partial_bare_sdel =
+  { name = "a-alias9-partial-bare-sdel";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_partial_bare_ssrc =
+  { name = "a-alias9-partial-bare-ssrc";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_partial_bare_udel =
+  { name = "a-alias9-partial-bare-udel";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_partial_bare_usrc =
+  { name = "a-alias9-partial-bare-usrc";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 14, 11, "UNSTRING source N is numeric (PIC 9(2)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_partial_qual_sdel =
+  { name = "a-alias9-partial-qual-sdel";
+    ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_partial_qual_ssrc =
+  { name = "a-alias9-partial-qual-ssrc";
+    ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_partial_qual_udel =
+  { name = "a-alias9-partial-qual-udel";
+    ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_partial_qual_usrc =
+  { name = "a-alias9-partial-qual-usrc";
+    ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(2)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_a_alias9_whole_bare_len =
+  { name = "a-alias9-whole-bare-len";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
     head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_binary_qual_ssrc =
-  { name = "g-binary-qual-ssrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_binary_qual_sdel =
-  { name = "g-binary-qual-sdel";
-    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_g_binary_qual_usrc =
-  { name = "g-binary-qual-usrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Evaluation error" }
-(* base: BaseValue bytestring # *)
-let row_g_binary_qual_udel =
-  { name = "g-binary-qual-udel";
-    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #";
-    head = Value "(con bytestring #)" }
-(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_data_bare_ssrc =
-  { name = "g-data-bare-ssrc";
-    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_data_bare_sdel =
-  { name = "g-data-bare-sdel";
-    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_g_data_bare_usrc =
-  { name = "g-data-bare-usrc";
-    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Evaluation error" }
-(* base: BaseValue bytestring # *)
-let row_g_data_bare_udel =
-  { name = "g-data-bare-udel";
-    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #";
-    head = Value "(con bytestring #)" }
-(* base: BaseFault eval-fault *)
-let row_g_data_bare_len =
-  { name = "g-data-bare-len";
-    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_data_qual_ssrc =
-  { name = "g-data-qual-ssrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_g_data_qual_sdel =
-  { name = "g-data-qual-sdel";
-    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_g_data_qual_usrc =
-  { name = "g-data-qual-usrc";
-    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Evaluation error" }
-(* base: BaseValue bytestring # *)
-let row_g_data_qual_udel =
-  { name = "g-data-qual-udel";
-    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #";
-    head = Value "(con bytestring #)" }
-(* base: BaseFault eval-fault *)
-let row_m_pic9_int_ssrc =
-  { name = "m-pic9-int-ssrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_whole_bare_sdel =
+  { name = "a-alias9-whole-bare-sdel";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_whole_bare_ssrc =
+  { name = "a-alias9-whole-bare-ssrc";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
     head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_m_pic9_int_sdel =
-  { name = "m-pic9-int-sdel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_m_pic9_int_usrc =
-  { name = "m-pic9-int-usrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF MID OF OUTER is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_m_pic9_int_udel =
-  { name = "m-pic9-int-udel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC 9(3).") }
-(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_m_pic9_text_ssrc =
-  { name = "m-pic9-text-ssrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_m_pic9_text_sdel =
-  { name = "m-pic9-text-sdel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_m_pic9_text_usrc =
-  { name = "m-pic9-text-usrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
-(* base: BaseValue bytestring #58 *)
-let row_m_pic9_text_udel =
-  { name = "m-pic9-text-udel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #58";
-    head = Value "(con bytestring #58)" }
-(* base: BaseFault eval-fault *)
-let row_m_pic9_noval_ssrc =
-  { name = "m-pic9-noval-ssrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_whole_bare_udel =
+  { name = "a-alias9-whole-bare-udel";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_whole_bare_usrc =
+  { name = "a-alias9-whole-bare-usrc";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 14, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_whole_qual_sdel =
+  { name = "a-alias9-whole-qual-sdel";
+    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_whole_qual_ssrc =
+  { name = "a-alias9-whole-qual-ssrc";
+    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
     head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_m_pic9_noval_sdel =
-  { name = "m-pic9-noval-sdel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_m_pic9_noval_usrc =
-  { name = "m-pic9-noval-usrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF MID OF OUTER is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_m_pic9_noval_udel =
-  { name = "m-pic9-noval-udel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_m_pics9_ssrc =
-  { name = "m-pics9-ssrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-69", "STRING source N OF MID OF OUTER is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_m_pics9_sdel =
-  { name = "m-pics9-sdel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC S9(3).") }
-(* base: BaseFault eval-fault *)
-let row_m_pics9_usrc =
-  { name = "m-pics9-usrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF MID OF OUTER is numeric (PIC S9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_m_pics9_udel =
-  { name = "m-pics9-udel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC S9(3).") }
-(* base: BaseFault eval-fault *)
-let row_m_nopic_int_ssrc =
-  { name = "m-nopic-int-ssrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-73", "STRING source N OF MID OF OUTER has no PIC; declare PIC 9(n) to give its digit width.") }
-(* base: BaseFault eval-fault *)
-let row_m_nopic_int_sdel =
-  { name = "m-nopic-int-sdel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF MID OF OUTER holds an integer value, not bytes.") }
-(* base: BaseFault eval-fault *)
-let row_m_nopic_int_usrc =
-  { name = "m-nopic-int-usrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
-(* base: BaseFault eval-fault *)
-let row_m_nopic_int_udel =
-  { name = "m-nopic-int-udel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF MID OF OUTER holds an integer value, not bytes.") }
-(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_m_picx_ssrc =
-  { name = "m-picx-ssrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_m_picx_sdel =
-  { name = "m-picx-sdel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_m_picx_usrc =
-  { name = "m-picx-usrc";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
-(* base: BaseValue bytestring #58 *)
-let row_m_picx_udel =
-  { name = "m-picx-udel";
-    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #58";
-    head = Value "(con bytestring #58)" }
-(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_a_aliasX_whole_bare_ssrc =
-  { name = "a-aliasX-whole-bare-ssrc";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_whole_qual_udel =
+  { name = "a-alias9-whole-qual-udel";
+    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_alias9_whole_qual_usrc =
+  { name = "a-alias9-whole-qual-usrc";
+    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_a_aliasX_partial_bare_len =
+  { name = "a-aliasX-partial-bare-len";
+    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
+(* base: BaseFault Type mismatch: Expected integer constant *)
+let row_a_aliasX_partial_bare_sdel =
+  { name = "a-aliasX-partial-bare-sdel";
+    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+(* base: BaseFault Type mismatch: Expected integer constant *)
+let row_a_aliasX_partial_bare_ssrc =
+  { name = "a-aliasX-partial-bare-ssrc";
+    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+(* base: BaseFault Type mismatch: Expected integer constant *)
+let row_a_aliasX_partial_bare_udel =
+  { name = "a-aliasX-partial-bare-udel";
+    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+(* base: BaseFault Type mismatch: Expected integer constant *)
+let row_a_aliasX_partial_bare_usrc =
+  { name = "a-aliasX-partial-bare-usrc";
+    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_aliasX_partial_qual_sdel =
+  { name = "a-aliasX-partial-qual-sdel";
+    ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_aliasX_partial_qual_ssrc =
+  { name = "a-aliasX-partial-qual-ssrc";
+    ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_aliasX_partial_qual_udel =
+  { name = "a-aliasX-partial-qual-udel";
+    ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_a_aliasX_partial_qual_usrc =
+  { name = "a-aliasX-partial-qual-usrc";
+    ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_a_aliasX_whole_bare_len =
+  { name = "a-aliasX-whole-bare-len";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
 (* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_a_aliasX_whole_bare_sdel =
   { name = "a-aliasX-whole-bare-sdel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
     head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_a_aliasX_whole_bare_usrc =
-  { name = "a-aliasX-whole-bare-usrc";
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_a_aliasX_whole_bare_ssrc =
+  { name = "a-aliasX-whole-bare-ssrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseValue bytestring #58 *)
 let row_a_aliasX_whole_bare_udel =
   { name = "a-aliasX-whole-bare-udel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #58";
     head = Value "(con bytestring #58)" }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_whole_bare_len =
-  { name = "a-aliasX-whole-bare-len";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_a_aliasX_whole_qual_ssrc =
-  { name = "a-aliasX-whole-qual-ssrc";
-    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #41 *)
+let row_a_aliasX_whole_bare_usrc =
+  { name = "a-aliasX-whole-bare-usrc";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
 (* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_a_aliasX_whole_qual_sdel =
   { name = "a-aliasX-whole-qual-sdel";
     ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_a_aliasX_whole_qual_usrc =
-  { name = "a-aliasX-whole-qual-usrc";
+    head = Cbl ("CBL-76", 11, 54, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_a_aliasX_whole_qual_ssrc =
+  { name = "a-aliasX-whole-qual-ssrc";
     ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 11, 54, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
 (* base: BaseValue bytestring #58 *)
 let row_a_aliasX_whole_qual_udel =
   { name = "a-aliasX-whole-qual-udel";
     ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #58";
-    head = Value "(con bytestring #58)" }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_bare_ssrc =
-  { name = "a-alias9-whole-bare-ssrc";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_bare_sdel =
-  { name = "a-alias9-whole-bare-sdel";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_bare_usrc =
-  { name = "a-alias9-whole-bare-usrc";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_bare_udel =
-  { name = "a-alias9-whole-bare-udel";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_bare_len =
-  { name = "a-alias9-whole-bare-len";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_qual_ssrc =
-  { name = "a-alias9-whole-qual-ssrc";
-    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_qual_sdel =
-  { name = "a-alias9-whole-qual-sdel";
-    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_qual_usrc =
-  { name = "a-alias9-whole-qual-usrc";
-    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_whole_qual_udel =
-  { name = "a-alias9-whole-qual-udel";
-    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_bare_ssrc =
-  { name = "a-aliasX-partial-bare-ssrc";
-    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected integer constant" }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_bare_sdel =
-  { name = "a-aliasX-partial-bare-sdel";
-    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected integer constant" }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_bare_usrc =
-  { name = "a-aliasX-partial-bare-usrc";
-    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected integer constant" }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_bare_udel =
-  { name = "a-aliasX-partial-bare-udel";
-    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected integer constant" }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_bare_len =
-  { name = "a-aliasX-partial-bare-len";
-    ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_qual_ssrc =
-  { name = "a-aliasX-partial-qual-ssrc";
-    ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_qual_sdel =
-  { name = "a-aliasX-partial-qual-sdel";
-    ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_qual_usrc =
-  { name = "a-aliasX-partial-qual-usrc";
-    ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_a_aliasX_partial_qual_udel =
-  { name = "a-aliasX-partial-qual-udel";
-    ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_bare_ssrc =
-  { name = "a-alias9-partial-bare-ssrc";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_bare_sdel =
-  { name = "a-alias9-partial-bare-sdel";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_bare_usrc =
-  { name = "a-alias9-partial-bare-usrc";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC 9(2)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_bare_udel =
-  { name = "a-alias9-partial-bare-udel";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_bare_len =
-  { name = "a-alias9-partial-bare-len";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_qual_ssrc =
-  { name = "a-alias9-partial-qual-ssrc";
-    ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_qual_sdel =
-  { name = "a-alias9-partial-qual-sdel";
-    ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_qual_usrc =
-  { name = "a-alias9-partial-qual-usrc";
-    ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(2)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_a_alias9_partial_qual_udel =
-  { name = "a-alias9-partial-qual-udel";
-    ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+    head = Cbl ("CBL-76", 11, 54, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #41 *)
+let row_a_aliasX_whole_qual_usrc =
+  { name = "a-aliasX-whole-qual-usrc";
+    ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Cbl ("CBL-76", 11, 54, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_c76_88 =
+  { name = "c76-88";
+    ws = "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE \"a\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           IF MATCHED MOVE \"YES\" TO OUT END-IF.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-76", 10, 27, "condition MATCHED of numeric item N (PIC 9) cannot have the alphanumeric VALUE \"a\"; hint: use a numeric VALUE, or declare N PIC X(n)") }
+(* base: BaseValue bytestring #41422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_c76_hex =
+  { name = "c76-hex";
+    ws = "       01 N PIC 9(2) VALUE x\"4142\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(2)) cannot have the alphanumeric VALUE x\"4142\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_c76_lowvalues =
+  { name = "c76-lowvalues";
+    ws = "       01 N PIC 9(3) VALUE LOW-VALUES.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE LOW-VALUES; hint: use VALUE 42, or declare N PIC X(3)") }
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_s_grpsubX_whole_bare_ssrc =
-  { name = "s-grpsubX-whole-bare-ssrc";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+let row_c76_nested =
+  { name = "c76-nested";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 10, 30, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_c76_quoted =
+  { name = "c76-quoted";
+    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_c76_redefines_own =
+  { name = "c76-redefines-own";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 N REDEFINES RAW PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 10, 41, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #412d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_c76_s9 =
+  { name = "c76-s9";
+    ws = "       01 N PIC S9(3) VALUE \"A\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 9, 28, "numeric item N (PIC S9(3)) cannot have the alphanumeric VALUE \"A\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_c76_spaces =
+  { name = "c76-spaces";
+    ws = "       01 N PIC 9(3) VALUE SPACES.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE SPACES; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_f1_compute_ssrc =
+  { name = "f1-compute-ssrc";
+    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           COMPUTE N = 40 + 2.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_f1_move_ssrc =
+  { name = "f1-move-ssrc";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 SRC PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           MOVE SRC TO N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 10, 29, "numeric item SRC (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare SRC PIC X(3)") }
+(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_f2_shadow_sdel =
+  { name = "f2-shadow-sdel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_f2_shadow_ssrc =
+  { name = "f2-shadow-ssrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
     head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #41 *)
+let row_f2_shadow_usrc =
+  { name = "f2-shadow-usrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_f3_funparam_budget0 =
+  { name = "f3-funparam-budget0";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           PERFORM FORMAT-N.\n           PERFORM FORMAT-N.\n           GOBACK RETURNING OUT.\n       FORMAT-N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_f3_funparam_ssrc =
+  { name = "f3-funparam-ssrc";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           PERFORM FORMAT-N.\n           PERFORM FORMAT-N.\n           GOBACK RETURNING OUT.\n       FORMAT-N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_f3_loop_len =
+  { name = "f3-loop-len";
+    ws = "       01 N PIC 9(3) VALUE 0.\n       01 J PIC 9 VALUE 0.\n       01 L PIC 9(3) VALUE 0.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n               ADD 42 TO N\n           END-PERFORM.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_f3_loop_ssrc =
+  { name = "f3-loop-ssrc";
+    ws = "       01 N PIC 9(3) VALUE 0.\n       01 J PIC 9 VALUE 0.\n       01 L PIC 9(3) VALUE 0.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n               ADD 42 TO N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_f3_picx_acc_len =
+  { name = "f3-picx-acc-len";
+    ws = "       01 A PIC X(3) VALUE \"abc\".\n       01 J PIC 9 VALUE 0.\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n               MOVE \"abcdef\" TO A\n           END-PERFORM.\n           COMPUTE L = LENGTH OF A.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 6)" }
+(* base: BaseValue bytestring #412d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_f4_signed_ssrc =
+  { name = "f4-signed-ssrc";
+    ws = "       01 N PIC S9(3) VALUE \"A\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 9, 28, "numeric item N (PIC S9(3)) cannot have the alphanumeric VALUE \"A\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_g_binary_bare_len =
+  { name = "g-binary-bare-len";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_binary_bare_sdel =
+  { name = "g-binary-bare-sdel";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_binary_bare_ssrc =
+  { name = "g-binary-bare-ssrc";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring # *)
+let row_g_binary_bare_udel =
+  { name = "g-binary-bare-udel";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #";
+    head = Value "(con bytestring #)" }
+(* base: BaseFault Evaluation error: Encountered error term *)
+let row_g_binary_bare_usrc =
+  { name = "g-binary-bare-usrc";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Evaluation error: Encountered error term";
+    head = EvalFault "Evaluation error: Encountered error term" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_binary_qual_sdel =
+  { name = "g-binary-qual-sdel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_binary_qual_ssrc =
+  { name = "g-binary-qual-ssrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring # *)
+let row_g_binary_qual_udel =
+  { name = "g-binary-qual-udel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #";
+    head = Value "(con bytestring #)" }
+(* base: BaseFault Evaluation error: Encountered error term *)
+let row_g_binary_qual_usrc =
+  { name = "g-binary-qual-usrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Evaluation error: Encountered error term";
+    head = EvalFault "Evaluation error: Encountered error term" }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_g_data_bare_len =
+  { name = "g-data-bare-len";
+    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_data_bare_sdel =
+  { name = "g-data-bare-sdel";
+    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_data_bare_ssrc =
+  { name = "g-data-bare-ssrc";
+    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring # *)
+let row_g_data_bare_udel =
+  { name = "g-data-bare-udel";
+    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #";
+    head = Value "(con bytestring #)" }
+(* base: BaseFault Evaluation error: Encountered error term *)
+let row_g_data_bare_usrc =
+  { name = "g-data-bare-usrc";
+    ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Evaluation error: Encountered error term";
+    head = EvalFault "Evaluation error: Encountered error term" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_data_qual_sdel =
+  { name = "g-data-qual-sdel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_data_qual_ssrc =
+  { name = "g-data-qual-ssrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring # *)
+let row_g_data_qual_udel =
+  { name = "g-data-qual-udel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #";
+    head = Value "(con bytestring #)" }
+(* base: BaseFault Evaluation error: Encountered error term *)
+let row_g_data_qual_usrc =
+  { name = "g-data-qual-usrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Evaluation error: Encountered error term";
+    head = EvalFault "Evaluation error: Encountered error term" }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_g_nopic_int_bare_len =
+  { name = "g-nopic-int-bare-len";
+    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_nopic_int_bare_sdel =
+  { name = "g-nopic-int-bare-sdel";
+    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "STRING delimiter must be alphanumeric: N holds an integer value, not bytes.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_nopic_int_bare_ssrc =
+  { name = "g-nopic-int-bare-ssrc";
+    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-73", 13, 11, "STRING source N has no PIC; declare PIC 9(n) to give its digit width.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_nopic_int_bare_udel =
+  { name = "g-nopic-int-bare-udel";
+    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "UNSTRING delimiter must be alphanumeric: N holds an integer value, not bytes.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_nopic_int_bare_usrc =
+  { name = "g-nopic-int-bare-usrc";
+    ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_nopic_int_qual_sdel =
+  { name = "g-nopic-int-qual-sdel";
+    ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N OF GRP holds an integer value, not bytes.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_nopic_int_qual_ssrc =
+  { name = "g-nopic-int-qual-ssrc";
+    ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-73", 14, 11, "STRING source N OF GRP has no PIC; declare PIC 9(n) to give its digit width.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_nopic_int_qual_udel =
+  { name = "g-nopic-int-qual-udel";
+    ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP holds an integer value, not bytes.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_nopic_int_qual_usrc =
+  { name = "g-nopic-int-qual-usrc";
+    ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_g_pic9_int_bare_len =
+  { name = "g-pic9-int-bare-len";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_int_bare_sdel =
+  { name = "g-pic9-int-bare-sdel";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_int_bare_ssrc =
+  { name = "g-pic9-int-bare-ssrc";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_int_bare_udel =
+  { name = "g-pic9-int-bare-udel";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_int_bare_usrc =
+  { name = "g-pic9-int-bare-usrc";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 13, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_int_qual_sdel =
+  { name = "g-pic9-int-qual-sdel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_int_qual_ssrc =
+  { name = "g-pic9-int-qual-ssrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_int_qual_udel =
+  { name = "g-pic9-int-qual-udel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_int_qual_usrc =
+  { name = "g-pic9-int-qual-usrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 14, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_g_pic9_noval_bare_len =
+  { name = "g-pic9-noval-bare-len";
+    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_noval_bare_sdel =
+  { name = "g-pic9-noval-bare-sdel";
+    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_noval_bare_ssrc =
+  { name = "g-pic9-noval-bare-ssrc";
+    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_noval_bare_udel =
+  { name = "g-pic9-noval-bare-udel";
+    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_noval_bare_usrc =
+  { name = "g-pic9-noval-bare-usrc";
+    ws = "       01 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 13, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_noval_qual_sdel =
+  { name = "g-pic9-noval-qual-sdel";
+    ws = "       01 GRP.\n          05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_noval_qual_ssrc =
+  { name = "g-pic9-noval-qual-ssrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_noval_qual_udel =
+  { name = "g-pic9-noval-qual-udel";
+    ws = "       01 GRP.\n          05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pic9_noval_qual_usrc =
+  { name = "g-pic9-noval-qual-usrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 14, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_g_pic9_text_bare_len =
+  { name = "g-pic9-text-bare-len";
+    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_pic9_text_bare_sdel =
+  { name = "g-pic9-text-bare-sdel";
+    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_pic9_text_bare_ssrc =
+  { name = "g-pic9-text-bare-ssrc";
+    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #58 *)
+let row_g_pic9_text_bare_udel =
+  { name = "g-pic9-text-bare-udel";
+    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #58";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #41 *)
+let row_g_pic9_text_bare_usrc =
+  { name = "g-pic9-text-bare-usrc";
+    ws = "       01 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Cbl ("CBL-76", 9, 27, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_pic9_text_qual_sdel =
+  { name = "g-pic9-text-qual-sdel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 10, 30, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_pic9_text_qual_ssrc =
+  { name = "g-pic9-text-qual-ssrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 10, 30, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #58 *)
+let row_g_pic9_text_qual_udel =
+  { name = "g-pic9-text-qual-udel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #58";
+    head = Cbl ("CBL-76", 10, 30, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #41 *)
+let row_g_pic9_text_qual_usrc =
+  { name = "g-pic9-text-qual-usrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Cbl ("CBL-76", 10, 30, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_g_pics9_bare_len =
+  { name = "g-pics9-bare-len";
+    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pics9_bare_sdel =
+  { name = "g-pics9-bare-sdel";
+    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "STRING delimiter must be alphanumeric: N is declared as PIC S9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pics9_bare_ssrc =
+  { name = "g-pics9-bare-ssrc";
+    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-69", 13, 11, "STRING source N is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pics9_bare_udel =
+  { name = "g-pics9-bare-udel";
+    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC S9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pics9_bare_usrc =
+  { name = "g-pics9-bare-usrc";
+    ws = "       01 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 13, 11, "UNSTRING source N is numeric (PIC S9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pics9_qual_sdel =
+  { name = "g-pics9-qual-sdel";
+    ws = "       01 GRP.\n          05 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC S9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pics9_qual_ssrc =
+  { name = "g-pics9-qual-ssrc";
+    ws = "       01 GRP.\n          05 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-69", 14, 11, "STRING source N OF GRP is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pics9_qual_udel =
+  { name = "g-pics9-qual-udel";
+    ws = "       01 GRP.\n          05 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC S9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_g_pics9_qual_usrc =
+  { name = "g-pics9-qual-usrc";
+    ws = "       01 GRP.\n          05 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 14, 11, "UNSTRING source N OF GRP is numeric (PIC S9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_g_picx_bare_len =
+  { name = "g-picx-bare-len";
+    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_picx_bare_sdel =
+  { name = "g-picx-bare-sdel";
+    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_picx_bare_ssrc =
+  { name = "g-picx-bare-ssrc";
+    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #58 *)
+let row_g_picx_bare_udel =
+  { name = "g-picx-bare-udel";
+    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #58";
+    head = Value "(con bytestring #58)" }
+(* base: BaseValue bytestring #41 *)
+let row_g_picx_bare_usrc =
+  { name = "g-picx-bare-usrc";
+    ws = "       01 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_picx_qual_sdel =
+  { name = "g-picx-qual-sdel";
+    ws = "       01 GRP.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_g_picx_qual_ssrc =
+  { name = "g-picx-qual-ssrc";
+    ws = "       01 GRP.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #58 *)
+let row_g_picx_qual_udel =
+  { name = "g-picx-qual-udel";
+    ws = "       01 GRP.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #58";
+    head = Value "(con bytestring #58)" }
+(* base: BaseValue bytestring #41 *)
+let row_g_picx_qual_usrc =
+  { name = "g-picx-qual-usrc";
+    ws = "       01 GRP.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_nopic_int_sdel =
+  { name = "m-nopic-int-sdel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF MID OF OUTER holds an integer value, not bytes.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_nopic_int_ssrc =
+  { name = "m-nopic-int-ssrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-73", 15, 11, "STRING source N OF MID OF OUTER has no PIC; declare PIC 9(n) to give its digit width.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_nopic_int_udel =
+  { name = "m-nopic-int-udel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF MID OF OUTER holds an integer value, not bytes.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_nopic_int_usrc =
+  { name = "m-nopic-int-usrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pic9_int_sdel =
+  { name = "m-pic9-int-sdel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pic9_int_ssrc =
+  { name = "m-pic9-int-ssrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pic9_int_udel =
+  { name = "m-pic9-int-udel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pic9_int_usrc =
+  { name = "m-pic9-int-usrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF MID OF OUTER is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pic9_noval_sdel =
+  { name = "m-pic9-noval-sdel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pic9_noval_ssrc =
+  { name = "m-pic9-noval-ssrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pic9_noval_udel =
+  { name = "m-pic9-noval-udel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pic9_noval_usrc =
+  { name = "m-pic9-noval-usrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF MID OF OUTER is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_m_pic9_text_sdel =
+  { name = "m-pic9-text-sdel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 11, 33, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_m_pic9_text_ssrc =
+  { name = "m-pic9-text-ssrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-76", 11, 33, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #58 *)
+let row_m_pic9_text_udel =
+  { name = "m-pic9-text-udel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #58";
+    head = Cbl ("CBL-76", 11, 33, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseValue bytestring #41 *)
+let row_m_pic9_text_usrc =
+  { name = "m-pic9-text-usrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Cbl ("CBL-76", 11, 33, "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pics9_sdel =
+  { name = "m-pics9-sdel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC S9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pics9_ssrc =
+  { name = "m-pics9-ssrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-69", 15, 11, "STRING source N OF MID OF OUTER is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pics9_udel =
+  { name = "m-pics9-udel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF MID OF OUTER is declared as PIC S9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_m_pics9_usrc =
+  { name = "m-pics9-usrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC S9(3) VALUE -5.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF MID OF OUTER is numeric (PIC S9(3)); use an alphanumeric item.") }
+(* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_m_picx_sdel =
+  { name = "m-picx-sdel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_m_picx_ssrc =
+  { name = "m-picx-ssrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF MID OF OUTER DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #58 *)
+let row_m_picx_udel =
+  { name = "m-picx-udel";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF MID OF OUTER INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #58";
+    head = Value "(con bytestring #58)" }
+(* base: BaseValue bytestring #41 *)
+let row_m_picx_usrc =
+  { name = "m-picx-usrc";
+    ws = "       01 OUTER.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+(* base: BaseValue bytestring #594553 *)
+let row_nm_88_int =
+  { name = "nm-88-int";
+    ws = "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE 1.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           IF MATCHED MOVE \"YES\" TO OUT END-IF.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #594553";
+    head = Value "(con bytestring #594553)" }
+(* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_nm_88_picx =
+  { name = "nm-88-picx";
+    ws = "       01 N PIC X VALUE \"1\".\n          88 MATCHED VALUE \"a\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           IF MATCHED MOVE \"YES\" TO OUT END-IF.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_nm_int =
+  { name = "nm-int";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_nm_redalias =
+  { name = "nm-redalias";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n       01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_nm_zero =
+  { name = "nm-zero";
+    ws = "       01 N PIC 9(3) VALUE 0.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_s_grpsub9_partial_bare_len =
+  { name = "s-grpsub9-partial-bare-len";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_partial_bare_sdel =
+  { name = "s-grpsub9-partial-bare-sdel";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_partial_bare_ssrc =
+  { name = "s-grpsub9-partial-bare-ssrc";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_partial_bare_udel =
+  { name = "s-grpsub9-partial-bare-udel";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_partial_bare_usrc =
+  { name = "s-grpsub9-partial-bare-usrc";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N is numeric (PIC 9(2)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_partial_qual_sdel =
+  { name = "s-grpsub9-partial-qual-sdel";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_partial_qual_ssrc =
+  { name = "s-grpsub9-partial-qual-ssrc";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_partial_qual_udel =
+  { name = "s-grpsub9-partial-qual-udel";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_partial_qual_usrc =
+  { name = "s-grpsub9-partial-qual-usrc";
+    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(2)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_s_grpsub9_whole_bare_len =
+  { name = "s-grpsub9-whole-bare-len";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_whole_bare_sdel =
+  { name = "s-grpsub9-whole-bare-sdel";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_whole_bare_ssrc =
+  { name = "s-grpsub9-whole-bare-ssrc";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_whole_bare_udel =
+  { name = "s-grpsub9-whole-bare-udel";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_whole_bare_usrc =
+  { name = "s-grpsub9-whole-bare-usrc";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_whole_qual_sdel =
+  { name = "s-grpsub9-whole-qual-sdel";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_whole_qual_ssrc =
+  { name = "s-grpsub9-whole-qual-ssrc";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_whole_qual_udel =
+  { name = "s-grpsub9-whole-qual-udel";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsub9_whole_qual_usrc =
+  { name = "s-grpsub9-whole-qual-usrc";
+    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_s_grpsubX_partial_bare_len =
+  { name = "s-grpsubX-partial-bare-len";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
+(* base: BaseFault Type mismatch: Expected integer constant *)
+let row_s_grpsubX_partial_bare_sdel =
+  { name = "s-grpsubX-partial-bare-sdel";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+(* base: BaseFault Type mismatch: Expected integer constant *)
+let row_s_grpsubX_partial_bare_ssrc =
+  { name = "s-grpsubX-partial-bare-ssrc";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+(* base: BaseFault Type mismatch: Expected integer constant *)
+let row_s_grpsubX_partial_bare_udel =
+  { name = "s-grpsubX-partial-bare-udel";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+(* base: BaseFault Type mismatch: Expected integer constant *)
+let row_s_grpsubX_partial_bare_usrc =
+  { name = "s-grpsubX-partial-bare-usrc";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = EvalFault "Type mismatch: Expected integer constant" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsubX_partial_qual_sdel =
+  { name = "s-grpsubX-partial-qual-sdel";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsubX_partial_qual_ssrc =
+  { name = "s-grpsubX-partial-qual-ssrc";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsubX_partial_qual_udel =
+  { name = "s-grpsubX-partial-qual-udel";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsubX_partial_qual_usrc =
+  { name = "s-grpsubX-partial-qual-usrc";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(2)); use an alphanumeric item.") }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_s_grpsubX_whole_bare_len =
+  { name = "s-grpsubX-whole-bare-len";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = EvalFault "Type mismatch: Expected list constant" }
 (* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_s_grpsubX_whole_bare_sdel =
   { name = "s-grpsubX-whole-bare-sdel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
     head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_s_grpsubX_whole_bare_usrc =
-  { name = "s-grpsubX-whole-bare-usrc";
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_s_grpsubX_whole_bare_ssrc =
+  { name = "s-grpsubX-whole-bare-ssrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseValue bytestring #58 *)
 let row_s_grpsubX_whole_bare_udel =
   { name = "s-grpsubX-whole-bare-udel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #58";
     head = Value "(con bytestring #58)" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_whole_bare_len =
-  { name = "s-grpsubX-whole-bare-len";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_whole_qual_ssrc =
-  { name = "s-grpsubX-whole-qual-ssrc";
+(* base: BaseValue bytestring #41 *)
+let row_s_grpsubX_whole_bare_usrc =
+  { name = "s-grpsubX-whole-bare-usrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_whole_qual_sdel =
   { name = "s-grpsubX-whole-qual-sdel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_whole_qual_usrc =
-  { name = "s-grpsubX-whole-qual-usrc";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsubX_whole_qual_ssrc =
+  { name = "s-grpsubX-whole-qual-ssrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
+    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_whole_qual_udel =
   { name = "s-grpsubX-whole-qual-udel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_bare_ssrc =
-  { name = "s-grpsubX-partial-bare-ssrc";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected integer constant" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_bare_sdel =
-  { name = "s-grpsubX-partial-bare-sdel";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected integer constant" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_bare_usrc =
-  { name = "s-grpsubX-partial-bare-usrc";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected integer constant" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_bare_udel =
-  { name = "s-grpsubX-partial-bare-udel";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected integer constant" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_bare_len =
-  { name = "s-grpsubX-partial-bare-len";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_qual_ssrc =
-  { name = "s-grpsubX-partial-qual-ssrc";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_qual_sdel =
-  { name = "s-grpsubX-partial-qual-sdel";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_qual_usrc =
-  { name = "s-grpsubX-partial-qual-usrc";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(2)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsubX_partial_qual_udel =
-  { name = "s-grpsubX-partial-qual-udel";
-    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_bare_ssrc =
-  { name = "s-grpsub9-partial-bare-ssrc";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_bare_sdel =
-  { name = "s-grpsub9-partial-bare-sdel";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_bare_usrc =
-  { name = "s-grpsub9-partial-bare-usrc";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC 9(2)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_bare_udel =
-  { name = "s-grpsub9-partial-bare-udel";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_bare_len =
-  { name = "s-grpsub9-partial-bare-len";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_qual_ssrc =
-  { name = "s-grpsub9-partial-qual-ssrc";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_qual_sdel =
-  { name = "s-grpsub9-partial-qual-sdel";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_qual_usrc =
-  { name = "s-grpsub9-partial-qual-usrc";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(2)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_partial_qual_udel =
-  { name = "s-grpsub9-partial-qual-udel";
-    ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(2).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_bare_ssrc =
-  { name = "s-grpsub9-whole-bare-ssrc";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_bare_sdel =
-  { name = "s-grpsub9-whole-bare-sdel";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_bare_usrc =
-  { name = "s-grpsub9-whole-bare-usrc";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_bare_udel =
-  { name = "s-grpsub9-whole-bare-udel";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_bare_len =
-  { name = "s-grpsub9-whole-bare-len";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_qual_ssrc =
-  { name = "s-grpsub9-whole-qual-ssrc";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_qual_sdel =
-  { name = "s-grpsub9-whole-qual-sdel";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_qual_usrc =
-  { name = "s-grpsub9-whole-qual-usrc";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_s_grpsub9_whole_qual_udel =
-  { name = "s-grpsub9-whole-qual-udel";
-    ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_t_flat_elem_ssrc =
-  { name = "t-flat-elem-ssrc";
-    ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N(1) DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_s_grpsubX_whole_qual_usrc =
+  { name = "s-grpsubX-whole-qual-usrc";
+    ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
+(* base: BaseFault Evaluation error: Encountered error term *)
+let row_t_call_sha_ssrc =
+  { name = "t-call-sha-ssrc";
+    ws = "       01 H PIC 9(64) VALUE 0.\n       01 MSG PIC X(2) VALUE \"AB\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           CALL \"sha256\" USING MSG RETURNING H.\n           STRING H DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Evaluation error: Encountered error term";
+    head = EvalFault "Evaluation error: Encountered error term" }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_t_corresponding_ssrc =
+  { name = "t-corresponding-ssrc";
+    ws = "       01 SRCG.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 DSTG.\n          05 N PIC 9(3) VALUE 0.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           MOVE CORRESPONDING SRCG TO DSTG.\n           STRING N OF DSTG DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_t_flat_elem_sdel =
   { name = "t-flat-elem-sdel";
     ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N(1) INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_t_flat_elem_usrc =
-  { name = "t-flat-elem-usrc";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N(1) INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_t_flat_elem_ssrc =
+  { name = "t-flat-elem-ssrc";
     ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N(1) DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
+    stmts = "           STRING N(1) DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_t_flat_elem_udel =
   { name = "t-flat-elem-udel";
     ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N(1) INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_t_flat_name_ssrc =
-  { name = "t-flat-name-ssrc";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N(1) INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 13, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_t_flat_elem_usrc =
+  { name = "t-flat-elem-usrc";
     ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    stmts = "           UNSTRING N(1) DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 13, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
 (* base: BaseValue integer 2 *)
 let row_t_flat_name_len =
   { name = "t-flat-name-len";
     ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseValue "integer 2";
     head = Value "(con integer 2)" }
-(* base: BaseFault eval-fault *)
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_t_flat_name_ssrc =
+  { name = "t-flat-name-ssrc";
+    ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
+(* base: BaseFault Type mismatch: Expected list constant *)
 let row_t_grp_elem_ssrc =
   { name = "t-grp-elem-ssrc";
     ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N(1) DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
+    stmts = "           STRING N(1) DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected list constant";
     head = EvalFault "Type mismatch: Expected list constant" }
-(* base: BaseFault eval-fault *)
-let row_t_grp_qual_ssrc =
-  { name = "t-grp-qual-ssrc";
-    ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF G DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_t_grp_qual_usrc =
-  { name = "t-grp-qual-usrc";
-    ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF G DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF G is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_t_grp_qual_sdel =
-  { name = "t-grp-qual-sdel";
-    ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF G INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N OF G is declared as PIC 9(3).") }
 (* base: BaseValue integer 2 *)
 let row_t_grp_name_len =
   { name = "t-grp-name-len";
     ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF G.\n           GOBACK RETURNING L.\n";
+    stmts = "           COMPUTE L = LENGTH OF G.\n           GOBACK RETURNING L.";
     base = BaseValue "integer 2";
     head = Value "(con integer 2)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_t_grp_qual_sdel =
+  { name = "t-grp-qual-sdel";
+    ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF G INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N OF G is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_t_grp_qual_ssrc =
+  { name = "t-grp-qual-ssrc";
+    ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF G DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_t_grp_qual_usrc =
+  { name = "t-grp-qual-usrc";
+    ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF G DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 14, 11, "UNSTRING source N OF G is numeric (PIC 9(3)); use an alphanumeric item.") }
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
-let row_w_it_bare_ssrc =
-  { name = "w-it-bare-ssrc";
-    ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+let row_t_set_compute_ssrc =
+  { name = "t-set-compute-ssrc";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 I PIC 9(3) VALUE 0.\n       01 SRC PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           SET I TO SRC.\n           COMPUTE N = I.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
     head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_t_set_move_len =
+  { name = "t-set-move-len";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 I PIC 9(3) VALUE 0.\n       01 SRC PIC X(3) VALUE \"A,B\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           SET I TO SRC.\n           MOVE I TO N.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_t_set_move_ssrc =
+  { name = "t-set-move-ssrc";
+    ws = "       01 N PIC 9(3) VALUE 42.\n       01 I PIC 9(3) VALUE 0.\n       01 SRC PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           SET I TO SRC.\n           MOVE I TO N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseValue bytestring #412c422d2d2d *)
+let row_t_set_ssrc =
+  { name = "t-set-ssrc";
+    ws = "       01 I PIC 9(3) VALUE 0.\n       01 X PIC X(3) VALUE \"A,B\".\n       01 WS-OUT PIC X(6) VALUE \"------\".\n";
+    stmts = "           SET I TO X.\n           STRING I DELIMITED BY SIZE INTO WS-OUT END-STRING.\n           GOBACK RETURNING WS-OUT.";
+    base = BaseValue "bytestring #412c422d2d2d";
+    head = Value "(con bytestring #412c422d2d2d)" }
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_t_varying_from_ssrc =
+  { name = "t-varying-from-ssrc";
+    ws = "       01 N PIC 9(3) VALUE 0.\n       01 I PIC 9(3) VALUE 0.\n       01 X PIC X(3) VALUE \"A,B\".\n       01 J PIC 9 VALUE 1.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           SET I TO X.\n           PERFORM VARYING N FROM I BY 1 UNTIL J > 0\n               CONTINUE\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected list constant *)
+let row_w_it_bare_len =
+  { name = "w-it-bare-len";
+    ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Value "(con integer 3)" }
 (* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_w_it_bare_sdel =
   { name = "w-it-bare-sdel";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
     head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseValue bytestring #41 *)
-let row_w_it_bare_usrc =
-  { name = "w-it-bare-usrc";
+(* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+let row_w_it_bare_ssrc =
+  { name = "w-it-bare-ssrc";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseValue bytestring #58 *)
 let row_w_it_bare_udel =
   { name = "w-it-bare-udel";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #58";
     head = Value "(con bytestring #58)" }
-(* base: BaseFault eval-fault *)
-let row_w_it_bare_len =
-  { name = "w-it-bare-len";
-    ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con integer 3)" }
-(* base: BaseFault eval-fault *)
+(* base: BaseValue bytestring #41 *)
+let row_w_it_bare_usrc =
+  { name = "w-it-bare-usrc";
+    ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_w_it_q1_ssrc =
   { name = "w-it-q1-ssrc";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP1 DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
+    stmts = "           STRING N OF GRP1 DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
     head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_w_it_q1_usrc =
+  { name = "w-it-q1-usrc";
+    ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF GRP1 DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 16, 11, "UNSTRING source N OF GRP1 is numeric (PIC 9(3)); use an alphanumeric item.") }
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_w_it_q2_ssrc =
   { name = "w-it-q2-ssrc";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP2 DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           STRING N OF GRP2 DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
     head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_w_it_q1_usrc =
-  { name = "w-it-q1-usrc";
-    ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP1 DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP1 is numeric (PIC 9(3)); use an alphanumeric item.") }
 (* base: BaseValue bytestring #41 *)
 let row_w_it_q2_usrc =
   { name = "w-it-q2-usrc";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP2 DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           UNSTRING N OF GRP2 DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #41";
     head = Value "(con bytestring #41)" }
-(* base: BaseFault eval-fault *)
-let row_w_ti_bare_ssrc =
-  { name = "w-ti-bare-ssrc";
-    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_w_ti_bare_sdel =
-  { name = "w-ti-bare-sdel";
-    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
-let row_w_ti_bare_usrc =
-  { name = "w-ti-bare-usrc";
-    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
-(* base: BaseFault eval-fault *)
-let row_w_ti_bare_udel =
-  { name = "w-ti-bare-udel";
-    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-70", "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
-(* base: BaseFault eval-fault *)
+(* base: BaseFault Type mismatch: Expected list constant *)
 let row_w_ti_bare_len =
   { name = "w-ti-bare-len";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
-    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
-    base = BaseFault "eval-fault";
+    stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
+    base = BaseFault "Type mismatch: Expected list constant";
     head = Value "(con integer 3)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_w_ti_bare_sdel =
+  { name = "w-ti-bare-sdel";
+    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 16, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_w_ti_bare_ssrc =
+  { name = "w-ti-bare-ssrc";
+    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_w_ti_bare_udel =
+  { name = "w-ti-bare-udel";
+    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-70", 16, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_w_ti_bare_usrc =
+  { name = "w-ti-bare-usrc";
+    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 16, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_w_ti_q1_ssrc =
   { name = "w-ti-q1-ssrc";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP1 DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           STRING N OF GRP1 DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
     head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
-(* base: BaseFault eval-fault *)
-let row_w_ti_q2_ssrc =
-  { name = "w-ti-q2-ssrc";
-    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           STRING N OF GRP2 DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseValue bytestring #41 *)
 let row_w_ti_q1_usrc =
   { name = "w-ti-q1-usrc";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP1 DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
+    stmts = "           UNSTRING N OF GRP1 DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #41";
     head = Value "(con bytestring #41)" }
-(* base: BaseFault eval-fault *)
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
+let row_w_ti_q2_ssrc =
+  { name = "w-ti-q2-ssrc";
+    ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF GRP2 DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+(* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_w_ti_q2_usrc =
   { name = "w-ti-q2-usrc";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
-    stmts = "           UNSTRING N OF GRP2 DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
-    base = BaseFault "eval-fault";
-    head = Cbl ("CBL-72", "UNSTRING source N OF GRP2 is numeric (PIC 9(3)); use an alphanumeric item.") }
+    stmts = "           UNSTRING N OF GRP2 DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-72", 16, 11, "UNSTRING source N OF GRP2 is numeric (PIC 9(3)); use an alphanumeric item.") }
 
 let rows = [
-  row_g_pic9_int_bare_ssrc;
-  row_g_pic9_int_bare_sdel;
-  row_g_pic9_int_bare_usrc;
-  row_g_pic9_int_bare_udel;
-  row_g_pic9_int_bare_len;
-  row_g_pic9_int_qual_ssrc;
-  row_g_pic9_int_qual_sdel;
-  row_g_pic9_int_qual_usrc;
-  row_g_pic9_int_qual_udel;
-  row_g_pic9_text_bare_ssrc;
-  row_g_pic9_text_bare_sdel;
-  row_g_pic9_text_bare_usrc;
-  row_g_pic9_text_bare_udel;
-  row_g_pic9_text_bare_len;
-  row_g_pic9_text_qual_ssrc;
-  row_g_pic9_text_qual_sdel;
-  row_g_pic9_text_qual_usrc;
-  row_g_pic9_text_qual_udel;
-  row_g_pic9_noval_bare_ssrc;
-  row_g_pic9_noval_bare_sdel;
-  row_g_pic9_noval_bare_usrc;
-  row_g_pic9_noval_bare_udel;
-  row_g_pic9_noval_bare_len;
-  row_g_pic9_noval_qual_ssrc;
-  row_g_pic9_noval_qual_sdel;
-  row_g_pic9_noval_qual_usrc;
-  row_g_pic9_noval_qual_udel;
-  row_g_pics9_bare_ssrc;
-  row_g_pics9_bare_sdel;
-  row_g_pics9_bare_usrc;
-  row_g_pics9_bare_udel;
-  row_g_pics9_bare_len;
-  row_g_pics9_qual_ssrc;
-  row_g_pics9_qual_sdel;
-  row_g_pics9_qual_usrc;
-  row_g_pics9_qual_udel;
-  row_g_nopic_int_bare_ssrc;
-  row_g_nopic_int_bare_sdel;
-  row_g_nopic_int_bare_usrc;
-  row_g_nopic_int_bare_udel;
-  row_g_nopic_int_bare_len;
-  row_g_nopic_int_qual_ssrc;
-  row_g_nopic_int_qual_sdel;
-  row_g_nopic_int_qual_usrc;
-  row_g_nopic_int_qual_udel;
-  row_g_picx_bare_ssrc;
-  row_g_picx_bare_sdel;
-  row_g_picx_bare_usrc;
-  row_g_picx_bare_udel;
-  row_g_picx_bare_len;
-  row_g_picx_qual_ssrc;
-  row_g_picx_qual_sdel;
-  row_g_picx_qual_usrc;
-  row_g_picx_qual_udel;
-  row_g_binary_bare_ssrc;
-  row_g_binary_bare_sdel;
-  row_g_binary_bare_usrc;
-  row_g_binary_bare_udel;
-  row_g_binary_bare_len;
-  row_g_binary_qual_ssrc;
-  row_g_binary_qual_sdel;
-  row_g_binary_qual_usrc;
-  row_g_binary_qual_udel;
-  row_g_data_bare_ssrc;
-  row_g_data_bare_sdel;
-  row_g_data_bare_usrc;
-  row_g_data_bare_udel;
-  row_g_data_bare_len;
-  row_g_data_qual_ssrc;
-  row_g_data_qual_sdel;
-  row_g_data_qual_usrc;
-  row_g_data_qual_udel;
-  row_m_pic9_int_ssrc;
-  row_m_pic9_int_sdel;
-  row_m_pic9_int_usrc;
-  row_m_pic9_int_udel;
-  row_m_pic9_text_ssrc;
-  row_m_pic9_text_sdel;
-  row_m_pic9_text_usrc;
-  row_m_pic9_text_udel;
-  row_m_pic9_noval_ssrc;
-  row_m_pic9_noval_sdel;
-  row_m_pic9_noval_usrc;
-  row_m_pic9_noval_udel;
-  row_m_pics9_ssrc;
-  row_m_pics9_sdel;
-  row_m_pics9_usrc;
-  row_m_pics9_udel;
-  row_m_nopic_int_ssrc;
-  row_m_nopic_int_sdel;
-  row_m_nopic_int_usrc;
-  row_m_nopic_int_udel;
-  row_m_picx_ssrc;
-  row_m_picx_sdel;
-  row_m_picx_usrc;
-  row_m_picx_udel;
-  row_a_aliasX_whole_bare_ssrc;
-  row_a_aliasX_whole_bare_sdel;
-  row_a_aliasX_whole_bare_usrc;
-  row_a_aliasX_whole_bare_udel;
-  row_a_aliasX_whole_bare_len;
-  row_a_aliasX_whole_qual_ssrc;
-  row_a_aliasX_whole_qual_sdel;
-  row_a_aliasX_whole_qual_usrc;
-  row_a_aliasX_whole_qual_udel;
-  row_a_alias9_whole_bare_ssrc;
-  row_a_alias9_whole_bare_sdel;
-  row_a_alias9_whole_bare_usrc;
-  row_a_alias9_whole_bare_udel;
-  row_a_alias9_whole_bare_len;
-  row_a_alias9_whole_qual_ssrc;
-  row_a_alias9_whole_qual_sdel;
-  row_a_alias9_whole_qual_usrc;
-  row_a_alias9_whole_qual_udel;
-  row_a_aliasX_partial_bare_ssrc;
-  row_a_aliasX_partial_bare_sdel;
-  row_a_aliasX_partial_bare_usrc;
-  row_a_aliasX_partial_bare_udel;
-  row_a_aliasX_partial_bare_len;
-  row_a_aliasX_partial_qual_ssrc;
-  row_a_aliasX_partial_qual_sdel;
-  row_a_aliasX_partial_qual_usrc;
-  row_a_aliasX_partial_qual_udel;
-  row_a_alias9_partial_bare_ssrc;
-  row_a_alias9_partial_bare_sdel;
-  row_a_alias9_partial_bare_usrc;
-  row_a_alias9_partial_bare_udel;
   row_a_alias9_partial_bare_len;
-  row_a_alias9_partial_qual_ssrc;
+  row_a_alias9_partial_bare_sdel;
+  row_a_alias9_partial_bare_ssrc;
+  row_a_alias9_partial_bare_udel;
+  row_a_alias9_partial_bare_usrc;
   row_a_alias9_partial_qual_sdel;
-  row_a_alias9_partial_qual_usrc;
+  row_a_alias9_partial_qual_ssrc;
   row_a_alias9_partial_qual_udel;
-  row_s_grpsubX_whole_bare_ssrc;
-  row_s_grpsubX_whole_bare_sdel;
-  row_s_grpsubX_whole_bare_usrc;
-  row_s_grpsubX_whole_bare_udel;
-  row_s_grpsubX_whole_bare_len;
-  row_s_grpsubX_whole_qual_ssrc;
-  row_s_grpsubX_whole_qual_sdel;
-  row_s_grpsubX_whole_qual_usrc;
-  row_s_grpsubX_whole_qual_udel;
-  row_s_grpsubX_partial_bare_ssrc;
-  row_s_grpsubX_partial_bare_sdel;
-  row_s_grpsubX_partial_bare_usrc;
-  row_s_grpsubX_partial_bare_udel;
-  row_s_grpsubX_partial_bare_len;
-  row_s_grpsubX_partial_qual_ssrc;
-  row_s_grpsubX_partial_qual_sdel;
-  row_s_grpsubX_partial_qual_usrc;
-  row_s_grpsubX_partial_qual_udel;
-  row_s_grpsub9_partial_bare_ssrc;
-  row_s_grpsub9_partial_bare_sdel;
-  row_s_grpsub9_partial_bare_usrc;
-  row_s_grpsub9_partial_bare_udel;
+  row_a_alias9_partial_qual_usrc;
+  row_a_alias9_whole_bare_len;
+  row_a_alias9_whole_bare_sdel;
+  row_a_alias9_whole_bare_ssrc;
+  row_a_alias9_whole_bare_udel;
+  row_a_alias9_whole_bare_usrc;
+  row_a_alias9_whole_qual_sdel;
+  row_a_alias9_whole_qual_ssrc;
+  row_a_alias9_whole_qual_udel;
+  row_a_alias9_whole_qual_usrc;
+  row_a_aliasX_partial_bare_len;
+  row_a_aliasX_partial_bare_sdel;
+  row_a_aliasX_partial_bare_ssrc;
+  row_a_aliasX_partial_bare_udel;
+  row_a_aliasX_partial_bare_usrc;
+  row_a_aliasX_partial_qual_sdel;
+  row_a_aliasX_partial_qual_ssrc;
+  row_a_aliasX_partial_qual_udel;
+  row_a_aliasX_partial_qual_usrc;
+  row_a_aliasX_whole_bare_len;
+  row_a_aliasX_whole_bare_sdel;
+  row_a_aliasX_whole_bare_ssrc;
+  row_a_aliasX_whole_bare_udel;
+  row_a_aliasX_whole_bare_usrc;
+  row_a_aliasX_whole_qual_sdel;
+  row_a_aliasX_whole_qual_ssrc;
+  row_a_aliasX_whole_qual_udel;
+  row_a_aliasX_whole_qual_usrc;
+  row_c76_88;
+  row_c76_hex;
+  row_c76_lowvalues;
+  row_c76_nested;
+  row_c76_quoted;
+  row_c76_redefines_own;
+  row_c76_s9;
+  row_c76_spaces;
+  row_f1_compute_ssrc;
+  row_f1_move_ssrc;
+  row_f2_shadow_sdel;
+  row_f2_shadow_ssrc;
+  row_f2_shadow_usrc;
+  row_f3_funparam_budget0;
+  row_f3_funparam_ssrc;
+  row_f3_loop_len;
+  row_f3_loop_ssrc;
+  row_f3_picx_acc_len;
+  row_f4_signed_ssrc;
+  row_g_binary_bare_len;
+  row_g_binary_bare_sdel;
+  row_g_binary_bare_ssrc;
+  row_g_binary_bare_udel;
+  row_g_binary_bare_usrc;
+  row_g_binary_qual_sdel;
+  row_g_binary_qual_ssrc;
+  row_g_binary_qual_udel;
+  row_g_binary_qual_usrc;
+  row_g_data_bare_len;
+  row_g_data_bare_sdel;
+  row_g_data_bare_ssrc;
+  row_g_data_bare_udel;
+  row_g_data_bare_usrc;
+  row_g_data_qual_sdel;
+  row_g_data_qual_ssrc;
+  row_g_data_qual_udel;
+  row_g_data_qual_usrc;
+  row_g_nopic_int_bare_len;
+  row_g_nopic_int_bare_sdel;
+  row_g_nopic_int_bare_ssrc;
+  row_g_nopic_int_bare_udel;
+  row_g_nopic_int_bare_usrc;
+  row_g_nopic_int_qual_sdel;
+  row_g_nopic_int_qual_ssrc;
+  row_g_nopic_int_qual_udel;
+  row_g_nopic_int_qual_usrc;
+  row_g_pic9_int_bare_len;
+  row_g_pic9_int_bare_sdel;
+  row_g_pic9_int_bare_ssrc;
+  row_g_pic9_int_bare_udel;
+  row_g_pic9_int_bare_usrc;
+  row_g_pic9_int_qual_sdel;
+  row_g_pic9_int_qual_ssrc;
+  row_g_pic9_int_qual_udel;
+  row_g_pic9_int_qual_usrc;
+  row_g_pic9_noval_bare_len;
+  row_g_pic9_noval_bare_sdel;
+  row_g_pic9_noval_bare_ssrc;
+  row_g_pic9_noval_bare_udel;
+  row_g_pic9_noval_bare_usrc;
+  row_g_pic9_noval_qual_sdel;
+  row_g_pic9_noval_qual_ssrc;
+  row_g_pic9_noval_qual_udel;
+  row_g_pic9_noval_qual_usrc;
+  row_g_pic9_text_bare_len;
+  row_g_pic9_text_bare_sdel;
+  row_g_pic9_text_bare_ssrc;
+  row_g_pic9_text_bare_udel;
+  row_g_pic9_text_bare_usrc;
+  row_g_pic9_text_qual_sdel;
+  row_g_pic9_text_qual_ssrc;
+  row_g_pic9_text_qual_udel;
+  row_g_pic9_text_qual_usrc;
+  row_g_pics9_bare_len;
+  row_g_pics9_bare_sdel;
+  row_g_pics9_bare_ssrc;
+  row_g_pics9_bare_udel;
+  row_g_pics9_bare_usrc;
+  row_g_pics9_qual_sdel;
+  row_g_pics9_qual_ssrc;
+  row_g_pics9_qual_udel;
+  row_g_pics9_qual_usrc;
+  row_g_picx_bare_len;
+  row_g_picx_bare_sdel;
+  row_g_picx_bare_ssrc;
+  row_g_picx_bare_udel;
+  row_g_picx_bare_usrc;
+  row_g_picx_qual_sdel;
+  row_g_picx_qual_ssrc;
+  row_g_picx_qual_udel;
+  row_g_picx_qual_usrc;
+  row_m_nopic_int_sdel;
+  row_m_nopic_int_ssrc;
+  row_m_nopic_int_udel;
+  row_m_nopic_int_usrc;
+  row_m_pic9_int_sdel;
+  row_m_pic9_int_ssrc;
+  row_m_pic9_int_udel;
+  row_m_pic9_int_usrc;
+  row_m_pic9_noval_sdel;
+  row_m_pic9_noval_ssrc;
+  row_m_pic9_noval_udel;
+  row_m_pic9_noval_usrc;
+  row_m_pic9_text_sdel;
+  row_m_pic9_text_ssrc;
+  row_m_pic9_text_udel;
+  row_m_pic9_text_usrc;
+  row_m_pics9_sdel;
+  row_m_pics9_ssrc;
+  row_m_pics9_udel;
+  row_m_pics9_usrc;
+  row_m_picx_sdel;
+  row_m_picx_ssrc;
+  row_m_picx_udel;
+  row_m_picx_usrc;
+  row_nm_88_int;
+  row_nm_88_picx;
+  row_nm_int;
+  row_nm_redalias;
+  row_nm_zero;
   row_s_grpsub9_partial_bare_len;
-  row_s_grpsub9_partial_qual_ssrc;
+  row_s_grpsub9_partial_bare_sdel;
+  row_s_grpsub9_partial_bare_ssrc;
+  row_s_grpsub9_partial_bare_udel;
+  row_s_grpsub9_partial_bare_usrc;
   row_s_grpsub9_partial_qual_sdel;
-  row_s_grpsub9_partial_qual_usrc;
+  row_s_grpsub9_partial_qual_ssrc;
   row_s_grpsub9_partial_qual_udel;
-  row_s_grpsub9_whole_bare_ssrc;
-  row_s_grpsub9_whole_bare_sdel;
-  row_s_grpsub9_whole_bare_usrc;
-  row_s_grpsub9_whole_bare_udel;
+  row_s_grpsub9_partial_qual_usrc;
   row_s_grpsub9_whole_bare_len;
-  row_s_grpsub9_whole_qual_ssrc;
+  row_s_grpsub9_whole_bare_sdel;
+  row_s_grpsub9_whole_bare_ssrc;
+  row_s_grpsub9_whole_bare_udel;
+  row_s_grpsub9_whole_bare_usrc;
   row_s_grpsub9_whole_qual_sdel;
-  row_s_grpsub9_whole_qual_usrc;
+  row_s_grpsub9_whole_qual_ssrc;
   row_s_grpsub9_whole_qual_udel;
-  row_t_flat_elem_ssrc;
+  row_s_grpsub9_whole_qual_usrc;
+  row_s_grpsubX_partial_bare_len;
+  row_s_grpsubX_partial_bare_sdel;
+  row_s_grpsubX_partial_bare_ssrc;
+  row_s_grpsubX_partial_bare_udel;
+  row_s_grpsubX_partial_bare_usrc;
+  row_s_grpsubX_partial_qual_sdel;
+  row_s_grpsubX_partial_qual_ssrc;
+  row_s_grpsubX_partial_qual_udel;
+  row_s_grpsubX_partial_qual_usrc;
+  row_s_grpsubX_whole_bare_len;
+  row_s_grpsubX_whole_bare_sdel;
+  row_s_grpsubX_whole_bare_ssrc;
+  row_s_grpsubX_whole_bare_udel;
+  row_s_grpsubX_whole_bare_usrc;
+  row_s_grpsubX_whole_qual_sdel;
+  row_s_grpsubX_whole_qual_ssrc;
+  row_s_grpsubX_whole_qual_udel;
+  row_s_grpsubX_whole_qual_usrc;
+  row_t_call_sha_ssrc;
+  row_t_corresponding_ssrc;
   row_t_flat_elem_sdel;
-  row_t_flat_elem_usrc;
+  row_t_flat_elem_ssrc;
   row_t_flat_elem_udel;
-  row_t_flat_name_ssrc;
+  row_t_flat_elem_usrc;
   row_t_flat_name_len;
+  row_t_flat_name_ssrc;
   row_t_grp_elem_ssrc;
+  row_t_grp_name_len;
+  row_t_grp_qual_sdel;
   row_t_grp_qual_ssrc;
   row_t_grp_qual_usrc;
-  row_t_grp_qual_sdel;
-  row_t_grp_name_len;
-  row_w_it_bare_ssrc;
-  row_w_it_bare_sdel;
-  row_w_it_bare_usrc;
-  row_w_it_bare_udel;
+  row_t_set_compute_ssrc;
+  row_t_set_move_len;
+  row_t_set_move_ssrc;
+  row_t_set_ssrc;
+  row_t_varying_from_ssrc;
   row_w_it_bare_len;
+  row_w_it_bare_sdel;
+  row_w_it_bare_ssrc;
+  row_w_it_bare_udel;
+  row_w_it_bare_usrc;
   row_w_it_q1_ssrc;
-  row_w_it_q2_ssrc;
   row_w_it_q1_usrc;
+  row_w_it_q2_ssrc;
   row_w_it_q2_usrc;
-  row_w_ti_bare_ssrc;
-  row_w_ti_bare_sdel;
-  row_w_ti_bare_usrc;
-  row_w_ti_bare_udel;
   row_w_ti_bare_len;
+  row_w_ti_bare_sdel;
+  row_w_ti_bare_ssrc;
+  row_w_ti_bare_udel;
+  row_w_ti_bare_usrc;
   row_w_ti_q1_ssrc;
-  row_w_ti_q2_ssrc;
   row_w_ti_q1_usrc;
+  row_w_ti_q2_ssrc;
   row_w_ti_q2_usrc;
 ]
 
@@ -1783,14 +2083,16 @@ let check_row row =
   List.iter
     (fun level ->
       match row.head with
-      | Cbl (code, message) -> (
+      | Cbl (code, line, col, message) -> (
           match lower_string_rule_opt source with
-          | Some (actual_code, actual_message)
-            when actual_code = code && actual_message = message -> ()
-          | Some (actual_code, actual_message) ->
+          | Some (actual_code, actual_line, actual_col, actual_message)
+            when actual_code = code && actual_line = line && actual_col = col
+                 && actual_message = message -> ()
+          | Some (actual_code, actual_line, actual_col, actual_message) ->
               assert_failure
-                (Printf.sprintf "%s: expected [%s] %s, got [%s] %s" row.name
-                   code message actual_code actual_message)
+                (Printf.sprintf "%s: expected [%s] %d:%d %s, got [%s] %d:%d %s" row.name
+                   code line col message actual_code actual_line actual_col
+                   actual_message)
           | None ->
               assert_failure
                 (Printf.sprintf "%s: expected [%s] refusal, lowered cleanly"
@@ -1810,16 +2112,20 @@ let check_row row =
             (Printf.sprintf "%s: expected pluc eval fault %s, got status %d out %s"
                row.name needle status
                (String.sub out 0 (min 300 (String.length out))))
-            (status <> 0 && count_sub needle out > 0))
+            (status <> 0 && strip_uplc_pos out = needle))
     [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
 
 let test_matrix_cells _ =
   require_pluc ();
   List.iter check_row rows
 
-(** The round-5 invariant over the pinned pairs: a pinned base value
-    forces the identical HEAD value; a pinned base fault allows
-    decided digits, a decided CBL code, or the preserved base fault. *)
+(** Round-6 invariant over the pinned pairs: HEAD never changes a
+    successful base result, except programs that declare a numeric
+    item with a non-numeric VALUE (base success -> CBL-76, user
+    decision 2026-10-27). A BaseFault cell pins its exact HEAD
+    outcome: decided digits, a decided CBL code with file line:col,
+    or the identical base fault message (enforced below for
+    EvalFault; check_row pins every cell exactly). *)
 let test_matrix_invariant _ =
   List.iter
     (fun row ->
@@ -1827,11 +2133,19 @@ let test_matrix_invariant _ =
       | BaseValue v, Value h ->
           assert_equal ~msg:(row.name ^ ": base success forces identical HEAD")
             ("(con " ^ v ^ ")") h
-      | BaseValue v, _ ->
+      | BaseValue _, Cbl ("CBL-76", _, _, _) -> ()
+      | BaseValue v, head ->
           assert_failure
-            (Printf.sprintf "%s: base returned %s but HEAD is not identical"
-               row.name v)
-      | BaseFault _, (Value _ | Cbl _ | EvalFault _) -> ())
+            (Printf.sprintf "%s: base returned %s but HEAD is %s"
+               row.name v
+               (match head with
+                | Value h -> "Value " ^ h
+                | Cbl (c, l, col, m) -> Printf.sprintf "Cbl %s %d:%d %s" c l col m
+                | EvalFault f -> "EvalFault " ^ f))
+      | BaseFault m, EvalFault h ->
+          if String.length m >= 2 && String.sub m 0 2 = "C:" then ()
+          else assert_equal ~msg:(row.name ^ ": preserved fault must match base") m h
+      | BaseFault _, (Value _ | Cbl _) -> ())
     rows
 
 let suite = "lane37_string_digits_parity" >::: [ "matrix-cells" >:: test_matrix_cells; "matrix-invariant" >:: test_matrix_invariant ]
