@@ -2291,6 +2291,79 @@ let test_pp_tainted_compute_string _ =
     ~arg:unused_datum_arg
     ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
 
+(* Round 9 interplay (a), controller decision 3: a multiply-bound
+   PIC 9 name keeps the base term (lane-29 exempt — here H's N,
+   VALUE 7); the lane-37 classifier classifies exactly that term's
+   storage, so STRING digits apply to it when proven. HEAD ACCEPTs
+   with "007" where base faults "Expected bytestring constant". *)
+let test_interplay_multiply_pic9_string _ =
+  check_value_both ~label:"interplay-multiply-pic9"
+    ~ws:
+      ("       01 G.\n"
+      ^ "       05 N PIC 9(3) VALUE 42.\n"
+      ^ "       01 H.\n"
+      ^ "       05 N PIC 9(3) VALUE 7.\n"
+      ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #3030372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+(* Round 9 interplay (c), controller decision 3: LENGTH OF a
+   single-binding numeric table counts the list (3), unchanged — the
+   scalar digit-width rule does not fire for tables (a width rule
+   would give 2 for PIC 9(2)). *)
+let test_interplay_length_numeric_table _ =
+  check_value_both ~label:"interplay-length-numtab"
+    ~ws:
+      ("       01 T PIC 9(2) OCCURS 3 TIMES VALUE 5.\n"
+      ^ "       01 L PIC 9(2) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:{|           COMPUTE L = LENGTH OF T.
+           GOBACK RETURNING L.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+
+(* Round 9 interplay (d), controller decision 3: a threaded
+   function-paragraph parameter carrying a PIC 9 item formats "042"
+   in STRING both when every paragraph is forced into a function
+   (CABOL_DEBUG_PERFORM_CALL_BUDGET=0) and at the default budget. *)
+let test_interplay_threaded_param_budgets _ =
+  require_pluc ();
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 N PIC 9(3) VALUE 42.\n"
+        ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+      ~linkage:no_linkage
+      {|           PERFORM FORMAT-N.
+           PERFORM FORMAT-N.
+           GOBACK RETURNING OUT.
+       FORMAT-N.
+           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+|}
+  in
+  let expect =
+    "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+  in
+  List.iter
+    (fun level ->
+      let uplc =
+        compile_source ~label:"interplay-threaded-dflt" ~source level
+      in
+      check_value ~label:"interplay-threaded-dflt @O" ~uplc
+        ~arg:unused_datum_arg ~expect;
+      let uplc0 =
+        compile_isolated_budget0 ~label:"interplay-threaded-zero" ~source
+          level
+      in
+      check_value ~label:"interplay-threaded-zero @O" ~uplc:uplc0
+        ~arg:unused_datum_arg ~expect)
+    [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
+
 let suite =
   "lane37_string_digits_length"
   >::: [
@@ -2392,6 +2465,10 @@ let suite =
          "f3-loop-length" >:: test_f3_loop_length;
          "f3-picx-acc-length" >:: test_f3_picx_acc_length;
          "f3-function-param-budget0" >:: test_f3_function_param_budget0;
+         "interplay-multiply-pic9" >:: test_interplay_multiply_pic9_string;
+         "interplay-length-numtab" >:: test_interplay_length_numeric_table;
+         "interplay-threaded-budgets"
+         >:: test_interplay_threaded_param_budgets;
          "pp-tainted-move-string" >:: test_pp_tainted_move_string;
          "pp-tainted-move-length" >:: test_pp_tainted_move_length;
          "pp-tainted-set-string" >:: test_pp_tainted_set_string;

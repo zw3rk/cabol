@@ -6123,6 +6123,24 @@ let test_string_delim_numeric_divergence _ =
       "STRING delimiter must be alphanumeric: AA is declared as PIC 9(4)."
     ~line:(body_start + off) ~col source
 
+(* Round 9 interplay (controller decision 3): a single-binding
+   unsubscripted table field read as a STRING source refuses CBL-62 —
+   lane-29's rule order CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 puts
+   CBL-62 before lane-37's CBL-69..73 for the same operand, so no
+   numeric-source rule fires here. *)
+let test_interplay_single_table_string_cbl62 _ =
+  let body =
+    [ "STRING T DELIMITED BY SIZE INTO OUT END-STRING."; "ACCEPT." ]
+  in
+  let source, body_start =
+    build ~id:"MX-INTERPLAY-TBL"
+      ~ws:[ "01 T PIC 9(3) OCCURS 3 TIMES."; "01 OUT PIC X(6)." ]
+      ~linkage:linkage_unused ~body
+  in
+  let off, col = find_slot body "T" in
+  check_cbl62 ~label:"mx-interplay-tbl" ~field:"T" ~occurs:"T" ~count:3
+    ~line:(body_start + off) ~col source
+
 (* Reviewer corresponding-no-match: X is declared under both G and H,
    so the corresponding-table source leaf is multiply-bound and never
    refused — the statement compiles exactly as base (single-binding
@@ -17638,6 +17656,8 @@ let fixed_suite =
       "matrix element string-target" >:: test_element_string_target;
       "matrix string-delim numeric divergence"
       >:: test_string_delim_numeric_divergence;
+      "matrix interplay single-table-string-cbl62"
+      >:: test_interplay_single_table_string_cbl62;
       "matrix movecorr no-match" >:: test_movecorr_nomatch;
       "matrix movecorr dest exempt" >:: test_movecorr_dest_exempt;
       "matrix groupmove member exempt" >:: test_groupmove_member_exempt;
