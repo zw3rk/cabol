@@ -324,11 +324,12 @@ let t_cli _ =
   assert_bool "CLI must exit non-zero" (status <> 0);
   let idx = index_after source 0 "\"5\"" + 2 in
   let line, col = line_col_of source idx in
+  (* D4 (user decision 2026-10-27): the CLI prints 1-based columns. *)
   let expected =
     Printf.sprintf
       "%s:%d:%d: error: [CBL-67] cannot compare numeric WS-N (PIC 9) with \
        alphanumeric literal \"5\""
-      path line col
+      path line (col + 1)
   in
   let found =
     try

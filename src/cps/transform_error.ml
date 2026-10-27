@@ -72,9 +72,12 @@ let to_string = function
   | InvalidCallUsage msg ->
       Printf.sprintf "Invalid CALL usage: %s" msg
   | LinkageWrite (loc, msg) ->
+      (* D4 (user decision 2026-10-27): printed columns are 1-based
+         everywhere; the stored loc stays 0-based (LSP ranges read the
+         loc, not this text). *)
       Printf.sprintf "%s:%d:%d: error: [CBL-57] %s"
         loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
-        loc.Cabol_common.Ast.col_start msg
+        (loc.Cabol_common.Ast.col_start + 1) msg
   | DuplicateWsLinkage pairs ->
       (* One located line per clashing name, in the order the transform
          collected them (WORKING-STORAGE source order). *)
@@ -83,16 +86,16 @@ let to_string = function
            (fun (loc, msg) ->
              Printf.sprintf "%s:%d:%d: error: [CBL-61] %s"
                loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
-               loc.Cabol_common.Ast.col_start msg)
+               (loc.Cabol_common.Ast.col_start + 1) msg)
            pairs)
   | StringRule (loc, code, msg) ->
       Printf.sprintf "%s:%d:%d: error: [%s] %s"
         loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
-        loc.Cabol_common.Ast.col_start code msg
+        (loc.Cabol_common.Ast.col_start + 1) code msg
   | Located (Some loc, msg) ->
       Printf.sprintf "%s:%d:%d: %s"
         loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
-        loc.Cabol_common.Ast.col_start msg
+        (loc.Cabol_common.Ast.col_start + 1) msg
   | Located (None, msg) -> msg
   | Internal_invariant msg ->
       Printf.sprintf "Internal invariant violated (compiler bug): %s" msg

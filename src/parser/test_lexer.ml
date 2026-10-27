@@ -43,9 +43,10 @@ let test_lexer filename =
         | token ->
             let pos = lexbuf.Lexing.lex_curr_p in
             check_pos filename prev pos;
+            (* D4: printed columns are 1-based. *)
             Printf.printf "%s:%d:%d: %s\n" pos.Lexing.pos_fname
               pos.Lexing.pos_lnum
-              (pos.Lexing.pos_cnum - pos.Lexing.pos_bol)
+              (pos.Lexing.pos_cnum - pos.Lexing.pos_bol + 1)
               (Lexer.string_of_token token);
             loop ()
       in
@@ -53,7 +54,7 @@ let test_lexer filename =
       with Lexer.LexError (msg, pos) ->
         Printf.eprintf "%s:%d:%d: Lexical error: %s\n" pos.Lexing.pos_fname
           pos.Lexing.pos_lnum
-          (pos.Lexing.pos_cnum - pos.Lexing.pos_bol)
+          (pos.Lexing.pos_cnum - pos.Lexing.pos_bol + 1)
           msg;
         raise Lex_check_failed)
 

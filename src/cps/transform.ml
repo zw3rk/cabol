@@ -6074,6 +6074,8 @@ let check_pic_value_mismatch =
                 if w <> n then
                   Error.raise (UnsupportedPattern
                     (Printf.sprintf
+                       (* D4 (user decision 2026-10-27): printed column
+                          is 1-based; the stored loc stays 0-based. *)
                        "%s:%d:%d: %s declared as PIC %s (%d bytes) \
                         but VALUE literal is %d bytes — UPLC will \
                         store %d bytes regardless of the PIC width. \
@@ -6081,7 +6083,7 @@ let check_pic_value_mismatch =
                         (PIC X(%d)) or use VALUE SPACES / VALUE \"\" \
                         to defer initialization."
                        entry.loc.filename entry.loc.line_start
-                       entry.loc.col_start
+                       (entry.loc.col_start + 1)
                        d.name pic w n n n))
             | _ -> ());
            check d.subordinates

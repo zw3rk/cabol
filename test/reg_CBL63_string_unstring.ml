@@ -282,9 +282,12 @@ let assert_string_refused ~needle ~name ~code ~message source =
     line_col_of source (index_after source stmt_idx name)
   in
   let loc, actual_code, actual_message = lower_string_rule ~needle source in
+  (* D4 (user decision 2026-10-27): Transform_error.to_string prints
+     1-based columns. *)
   let expected_full =
     Printf.sprintf "lane31.cabol:%d:%d: error: [%s] %s" expected_line
-      expected_col code message
+      (expected_col + 1)
+      code message
   in
   let actual_full =
     Cabol_cps.Transform_error.to_string

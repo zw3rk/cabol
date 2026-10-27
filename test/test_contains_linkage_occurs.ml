@@ -333,7 +333,8 @@ let test_guard_refusal ~label ~source ~body level _ =
   let tag = Opt.to_string level in
   let label_tag = label ^ "-" ^ tag in
   let filename = label_tag ^ ".cabol" in
-  let expected = filename ^ ":16:16: error: [CBL-61] " ^ body in
+  (* D4 (user decision 2026-10-27): printed columns are 1-based. *)
+  let expected = filename ^ ":16:17: error: [CBL-61] " ^ body in
   (match Parse.parse_string ~filename source with
   | Error err ->
       assert_failure
@@ -365,12 +366,12 @@ let test_guard_refusal ~label ~source ~body level _ =
 let levels = [ Opt.O0; Opt.O1; Opt.O2; Opt.O3 ]
 
 let collision_body =
-  "SIGNATORY is declared in both WORKING-STORAGE (10:10) and LINKAGE \
-   (16:16, 24:16); rename one (an unqualified SIGNATORY is ambiguous)."
+  "SIGNATORY is declared in both WORKING-STORAGE (10:11) and LINKAGE \
+   (16:17, 24:17); rename one (an unqualified SIGNATORY is ambiguous)."
 
 let control_body =
-  "SIGNATORY is declared in both WORKING-STORAGE (10:10) and LINKAGE \
-   (16:16); rename one (an unqualified SIGNATORY is ambiguous)."
+  "SIGNATORY is declared in both WORKING-STORAGE (10:11) and LINKAGE \
+   (16:17); rename one (an unqualified SIGNATORY is ambiguous)."
 
 let suite =
   "contains-linkage-occurs"

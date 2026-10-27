@@ -147,8 +147,10 @@ let assert_transform_refuses case =
   | _ -> assert_failure (case.name ^ ": CPS transform accepted unsafe source")
   | exception Cabol_cps.Transform_error.Error error ->
       let rendered = Cabol_cps.Transform_error.to_string error in
+      (* D4 (user decision 2026-10-27): printed columns are 1-based;
+         the loc assertion above stays 0-based. *)
       let expected =
-        Printf.sprintf "%s:%d:4: error: [%s] %s" filename
+        Printf.sprintf "%s:%d:5: error: [%s] %s" filename
           (statement_line text case.statement) case.code case.message
       in
       assert_equal ~printer:(fun value -> value) expected rendered
@@ -247,9 +249,10 @@ let public_cli_boundaries _ =
             source ~contract:(String.uppercase_ascii case.name) case.statement
           in
           write_file input source_text;
+          (* D4: the CLI prints 1-based columns. *)
           assert_failed_with_type_error ~label:("compile/" ^ case.name)
             ~expected_location:
-              (Printf.sprintf "%s:%d:4" input
+              (Printf.sprintf "%s:%d:5" input
                  (statement_line source_text case.statement))
             ~expected_code:case.code ~expected_message:case.message
             (run_cli [ "compile"; input; "-o"; compile_out ]);
@@ -262,8 +265,9 @@ let public_cli_boundaries _ =
       let batch_out = Filename.concat root "batch" in
       let source_text = source ~contract:"OX-D03-BOUNDARY" case.statement in
       write_file input source_text;
+      (* D4: CLI/CPS/run/blueprint/batch all print 1-based columns. *)
       let expected_location =
-        Printf.sprintf "%s:%d:4" input
+        Printf.sprintf "%s:%d:5" input
           (statement_line source_text case.statement)
       in
       let expected code =
@@ -310,8 +314,10 @@ let lsp_boundaries _ =
                (List.length diagnostics)));
       match Cabol_lsp.Compile_helper.compile_to_uplc ~filename text with
       | Error (Cabol_lsp.Compile_helper.Cps_error message) ->
+          (* D4: Transform_error.to_string prints 1-based columns; the
+             LSP range assert above stays 0-based. *)
           assert_bool ("LSP compile missing exact location: " ^ message)
-            (contains message (Printf.sprintf "%s:%d:4" filename line));
+            (contains message (Printf.sprintf "%s:%d:5" filename line));
           assert_bool ("LSP compile missing stable code: " ^ message)
             (contains message ("error: [" ^ case.code ^ "]"));
           assert_bool ("LSP compile missing stable message: " ^ message)

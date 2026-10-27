@@ -751,9 +751,11 @@ let t_cli_exact _ =
   let expected_line, expected_col =
     line_col_of cli_source (index_after cli_source stmt_idx "INPUT-N")
   in
+  (* D4 (user decision 2026-10-27): the CLI prints 1-based columns. *)
   let expected =
     Printf.sprintf "%s:%d:%d: error: [CBL-57] %s" path expected_line
-      expected_col (refusal_msg "INPUT-N")
+      (expected_col + 1)
+      (refusal_msg "INPUT-N")
   in
   let found =
     try

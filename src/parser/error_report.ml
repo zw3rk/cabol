@@ -65,12 +65,13 @@ let get_error_help error_msg =
 
 (** Render the caret line pointing at a 0-based [column] of the source
     line: the ["     | "] gutter plus exactly [column] spaces, so the
-    caret sits under the reported column. Columns are 0-based throughout
-    the parser ([Parse.position_info]: the first character is column 0),
-    and a negative column clamps to 0. This is the single place caret
-    layout lives (CORRECTNESS-1/SOLID-1/DRY-1/BOUNDS-1: the syntax helper
-    no longer renders its own caret block, and [Parse] no longer stores
-    a pre-rendered diagnostic as the error message). *)
+    caret sits under the (column+1)-th character — the same character
+    the 1-based header column names (D4). Stored columns are 0-based
+    throughout the parser ([Parse.position_info]: the first character
+    is column 0), and a negative column clamps to 0. This is the single
+    place caret layout lives (CORRECTNESS-1/SOLID-1/DRY-1/BOUNDS-1: the
+    syntax helper no longer renders its own caret block, and [Parse] no
+    longer stores a pre-rendered diagnostic as the error message). *)
 let render_caret column =
   "     | " ^ spaces (max 0 column) ^ "^\n"
 
@@ -95,7 +96,11 @@ let split_first_line message =
 let format_error_with_context ?source_line err =
   let first_line, details = split_first_line err.message in
   let basic_msg =
-    Printf.sprintf "%s:%d:%d: %s" err.filename err.line err.column first_line
+    (* D4 (user decision 2026-10-27): the header column is 1-based;
+     the caret below still uses the 0-based column, which addresses
+     the same character. *)
+  Printf.sprintf "%s:%d:%d: %s" err.filename err.line (err.column + 1)
+    first_line
   in
 
   let shown_line =

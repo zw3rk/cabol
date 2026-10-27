@@ -47,11 +47,13 @@ let line_col_of source idx =
   in
   (line, idx - bol)
 
+(* D4 (user decision 2026-10-27): printed columns are 1-based; callers
+   pass 0-based loc columns. *)
 let cbl61_msg name (ws_line, ws_col) (lk_line, lk_col) =
   Printf.sprintf
     "%s is declared in both WORKING-STORAGE (%d:%d) and LINKAGE (%d:%d); \
      rename one (an unqualified %s is ambiguous)."
-    name ws_line ws_col lk_line lk_col name
+    name ws_line (ws_col + 1) lk_line (lk_col + 1) name
 
 let linkage_block entries =
   "01 SCRIPT-CONTEXT.\n05 FILLER PIC X(1).\n05 FILLER PIC X(1).\n05 \
@@ -570,7 +572,7 @@ let t_cbl61_cli _ =
   let ws_line, ws_col = line_col_of source ws_idx in
   let lk_line, lk_col = line_col_of source lk_idx in
   assert_cli_fails_with ~label:"cbl61-cli" source (fun path ->
-      Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line lk_col
+      Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line (lk_col + 1)
         (cbl61_msg "N" (ws_line, ws_col) (lk_line, lk_col)))
 
 let t_vary_cli shape label =
@@ -582,7 +584,8 @@ let t_vary_cli shape label =
     line_col_of shape counter_idx
   in
   assert_cli_fails_with ~label shape (fun path ->
-      Printf.sprintf "%s:%d:%d: error: [CBL-57] %s" path loc_line loc_col
+      Printf.sprintf "%s:%d:%d: error: [CBL-57] %s" path loc_line
+        (loc_col + 1)
         (linkage_refusal_msg "N"))
 
 let t_vary_followed_cli _ = t_vary_cli varying_followed "cbl61-vary-followed-cli"
@@ -666,7 +669,8 @@ let t_linkage_copybook _ =
     (Printf.sprintf
        "N is declared in both WORKING-STORAGE (%s:%d:%d) and LINKAGE \
         (%d:%d); rename one (an unqualified N is ambiguous)."
-       path ws_line ws_col lk_line lk_col)
+       (* D4: printed columns are 1-based. *)
+       path ws_line (ws_col + 1) lk_line (lk_col + 1))
     actual_message ~msg:"error message names both declarations"
 
 (* Finding 5: two inclusions of one copybook line with different
@@ -786,7 +790,8 @@ let t_copy_later _ =
     (Printf.sprintf
        "N is declared in both WORKING-STORAGE (%s:%d:%d) and LINKAGE (%d:%d); \
         rename one (an unqualified N is ambiguous)."
-       path ws_line ws_col lk_line lk_col)
+       (* D4: printed columns are 1-based. *)
+       path ws_line (ws_col + 1) lk_line (lk_col + 1))
     actual_message ~msg:"error message names both declarations"
 
 (* Finding R4-1, reviewer copy_earlier (converse): WORKING-STORAGE
@@ -839,7 +844,8 @@ let t_copy_earlier _ =
     (Printf.sprintf
        "N is declared in both WORKING-STORAGE (%s:%d:%d) and LINKAGE (%d:%d); \
         rename one (an unqualified N is ambiguous)."
-       cpy_path ws_line ws_col lk_line lk_col)
+       (* D4: printed columns are 1-based. *)
+       cpy_path ws_line (ws_col + 1) lk_line (lk_col + 1))
     actual_message ~msg:"error message names both declarations"
 
 (* Finding R4-3: two clashing names (reviewer two_clashes). One
@@ -907,7 +913,7 @@ let t_three_clashes _ =
   assert_refusals ~label:"cbl61-three" (three_clash_positions source) program
 
 let cli_cbl61_line (name, (ws_line, ws_col), (lk_line, lk_col)) path =
-  Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line lk_col
+  Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line (lk_col + 1)
     (cbl61_msg name (ws_line, ws_col) (lk_line, lk_col))
 
 (* CLI with several clashing names: compile fails (rc 1) and prints
@@ -1097,10 +1103,11 @@ let t_copy_vary_body_not _ =
    do not change. *)
 
 let render_positions positions =
+  (* D4: printed columns are 1-based; callers pass 0-based loc columns. *)
   "("
   ^ String.concat ", "
       (List.map
-         (fun (line, col) -> Printf.sprintf "%d:%d" line col)
+         (fun (line, col) -> Printf.sprintf "%d:%d" line (col + 1))
          positions)
   ^ ")"
 
@@ -1297,7 +1304,8 @@ let assert_cli_multi_cbl61 ~label source argv_of_path expected =
     (fun (name, ws_poss, lk_poss) ->
       let lk_line, lk_col = List.hd lk_poss in
       let expected_line =
-        Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line lk_col
+        Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line
+          (lk_col + 1)
           (cbl61_msg_multi name ws_poss lk_poss)
       in
       let found =
@@ -1346,7 +1354,8 @@ let t_two_names_one_dup_cli _ =
     List.map
       (fun (name, ws_poss, lk_poss) ->
         let lk_line, lk_col = List.hd lk_poss in
-        Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line lk_col
+        Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line
+          (lk_col + 1)
           (cbl61_msg_multi name ws_poss lk_poss))
       (two_names_one_dup_expected source)
   in

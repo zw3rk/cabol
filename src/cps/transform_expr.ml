@@ -446,8 +446,9 @@ let field_not_found_located what =
   let where =
     match !Utils.current_stmt_loc with
     | Some (loc : Cabol_common.Ast.loc) ->
+        (* D4 (user decision 2026-10-27): printed column is 1-based. *)
         Printf.sprintf " (at %s:%d:%d)" loc.filename loc.line_start
-          loc.col_start
+          (loc.col_start + 1)
     | None -> ""
   in
   Error.raise (FieldNotFound (what ^ where))
@@ -2956,11 +2957,14 @@ let check_ws_linkage_clashes ctx =
       ^ String.concat ", "
           (List.map
              (fun loc ->
+               (* D4 (user decision 2026-10-27): printed columns are
+                  1-based; stored locs stay 0-based. *)
                if String.equal loc.filename here then
-                 Printf.sprintf "%d:%d" loc.line_start loc.col_start
+                 Printf.sprintf "%d:%d" loc.line_start
+                   (loc.col_start + 1)
                else
                  Printf.sprintf "%s:%d:%d" loc.filename loc.line_start
-                   loc.col_start)
+                   (loc.col_start + 1))
              locs)
       ^ ")"
     in

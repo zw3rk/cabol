@@ -296,11 +296,12 @@ let t_cli _ =
   assert_bool "CLI must exit non-zero" (status <> 0);
   let idx = index_after source 0 "FUNCTION LENGTH-BYTESTRING" in
   let line, col = line_col_of source idx in
+  (* D4 (user decision 2026-10-27): the CLI prints 1-based columns. *)
   let expected =
     Printf.sprintf
       "%s:%d:%d: error: [CBL-66] IF condition must be a condition \
        (comparison, condition name, Bool function); got an integer expression"
-      path line col
+      path line (col + 1)
   in
   let found =
     try
