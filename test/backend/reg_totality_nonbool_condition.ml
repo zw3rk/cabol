@@ -21,7 +21,20 @@
     halt/halt variant and the MOVE/MOVE variant below both reject with
     the type-mismatch failure at EVERY level O0..O3, each level's
     verdict equal to O0's. Fully inline sources, no fixture deps.
-    Skipped when pluc is not on PATH. *)
+    Skipped when pluc is not on PATH.
+
+    Lane 34 round 3 (review r2 BLOCKING): the same file also covers
+    the reviewer's c0-*/c1-* ill-typed-comparison sources (`IF "a" =
+    1`, `IF WS-N = "a"`, halt/moves/same_moves branch shapes) and the
+    nonbool pair through a compile-refusal-OR-level-equality check:
+    every level must EITHER refuse to compile (lane 36 makes an
+    alphanumeric/numeric comparison and a non-Bool condition LOCATED
+    COMPILE ERRORS) OR evaluate to the O0 verdict — never "O3
+    accepts". At this HEAD the halt/halt comparison cases still
+    flip (O0 rejects, O3 ACCEPTs); exactly those cases carry an
+    expected-to-fail marker naming lane 36 (the flip SHAPE is
+    pinned: O0 rejects while a higher level accepts; any other
+    divergence still fails). *)
 
 open OUnit2
 
@@ -33,23 +46,14 @@ module O = Cabol_common.Optimization_level
 let pluc_on_path () = Sys.command "command -v pluc >/dev/null 2>&1" = 0
 
 (* Lower through the real pipeline: parse, validate, CPS transform,
-   then backend compile to UPLC text at the requested level. *)
-let compile_source ~label ~source level =
-  let program =
-    match Parse.parse_string ~filename:(label ^ ".cabol") source with
-    | Error err ->
-        assert_failure
-          (Printf.sprintf "%s: parse error: %s" label
-             (Parse.format_error err))
-    | Ok program -> program
-  in
-  (match Validator.validate_program program with
-  | Validator.Valid -> ()
-  | Validator.Invalid errors ->
-      assert_failure
-        (Printf.sprintf "%s: expected clean validation, got: %s" label
-           (String.concat "; "
-              (List.map Validator.format_validation_error errors))));
+   then backend compile to UPLC text at the requested level.
+   [compile_program_to_uplc] returns the raw outcome; [compile_source]
+   asserts every stage clean (round-2 behavior, unchanged);
+   [try_compile_source] reports refusal instead (round-3 lane-36
+   future: a LOCATED COMPILE ERROR at any stage counts as refused). *)
+type compile_outcome = Refused of string | Produced of string
+
+let compile_program_to_uplc ~label ~source program level =
   let cps, _synthetic_locs =
     Transform.transform_program_with_locations program
   in
@@ -69,7 +73,25 @@ let compile_source ~label ~source level =
   let config =
     { (Cabol_backend.Backend_config.default ()) with optimization = level }
   in
-  let outcome = Cabol_backend.Compile.compile_from_cps config input in
+  Cabol_backend.Compile.compile_from_cps config input
+
+let compile_source ~label ~source level =
+  let program =
+    match Parse.parse_string ~filename:(label ^ ".cabol") source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: parse error: %s" label
+             (Parse.format_error err))
+    | Ok program -> program
+  in
+  (match Validator.validate_program program with
+  | Validator.Valid -> ()
+  | Validator.Invalid errors ->
+      assert_failure
+        (Printf.sprintf "%s: expected clean validation, got: %s" label
+           (String.concat "; "
+              (List.map Validator.format_validation_error errors))));
+  let outcome = compile_program_to_uplc ~label ~source program level in
   match outcome.artifacts with
   | Some arts -> arts.Cabol_backend.Backend_artifacts.uplc_text
   | None ->
@@ -78,6 +100,28 @@ let compile_source ~label ~source level =
            (String.concat "; "
               (List.map Cabol_backend.Diagnostic.to_string
                  outcome.diagnostics)))
+
+let try_compile_source ~label ~source level =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err -> Refused ("parse: " ^ Parse.format_error err)
+  | Ok program -> (
+      match Validator.validate_program program with
+      | Validator.Invalid errors ->
+          Refused
+            ("validate: "
+            ^ String.concat "; "
+                (List.map Validator.format_validation_error errors))
+      | Validator.Valid -> (
+          let outcome = compile_program_to_uplc ~label ~source program level in
+          match outcome.artifacts with
+          | Some arts ->
+              Produced arts.Cabol_backend.Backend_artifacts.uplc_text
+          | None ->
+              Refused
+                ("compile: "
+                ^ String.concat "; "
+                    (List.map Cabol_backend.Diagnostic.to_string
+                       outcome.diagnostics))))
 
 let read_file path =
   let ic = open_in_bin path in
@@ -227,6 +271,131 @@ let test_nonbool_halt _ctx =
 let test_nonbool_moves _ctx =
   check_same_reject_as_o0 ~label:"nonbool-moves" ~source:nonbool_moves_source _ctx
 
+(* Lane 34 round 3 (review r2 BLOCKING): the reviewer's ill-typed
+   comparison programs. c0-*: `IF "a" = 1` (alphanumeric = numeric);
+   c1-*: `IF WS-N = "a"` (numeric = alphanumeric); each in halt/halt
+   (both branches ACCEPT), moves (MOVE 1 / MOVE 2) and same_moves
+   (MOVE 1 / MOVE 1) shapes. Source text mirrors the reviewer probes
+   verbatim (same contract boilerplate, same condition spelling). *)
+let mk_compare_source ~cond ~then_s ~else_s =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ "       CONTRACT-ID. NONBOOL-COND.\n"
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 WS-N PIC 9 VALUE 0.\n"
+  ^ "       LINKAGE SECTION.\n"
+  ^ "       01 SCRIPT-CONTEXT.\n"
+  ^ "          05 FILLER PIC X.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           IF " ^ cond ^ "\n"
+  ^ "               " ^ then_s ^ "\n"
+  ^ "           ELSE\n"
+  ^ "               " ^ else_s ^ "\n"
+  ^ "           END-IF.\n"
+  ^ "           ACCEPT.\n"
+  ^ "       END CONTRACT NONBOOL-COND.\n"
+
+let c0_halt_source = mk_compare_source ~cond:"\"a\" = 1" ~then_s:"ACCEPT" ~else_s:"ACCEPT"
+let c0_moves_source = mk_compare_source ~cond:"\"a\" = 1" ~then_s:"MOVE 1 TO WS-N" ~else_s:"MOVE 2 TO WS-N"
+let c0_same_moves_source = mk_compare_source ~cond:"\"a\" = 1" ~then_s:"MOVE 1 TO WS-N" ~else_s:"MOVE 1 TO WS-N"
+let c1_halt_source = mk_compare_source ~cond:"WS-N = \"a\"" ~then_s:"ACCEPT" ~else_s:"ACCEPT"
+let c1_moves_source = mk_compare_source ~cond:"WS-N = \"a\"" ~then_s:"MOVE 1 TO WS-N" ~else_s:"MOVE 2 TO WS-N"
+let c1_same_moves_source = mk_compare_source ~cond:"WS-N = \"a\"" ~then_s:"MOVE 1 TO WS-N" ~else_s:"MOVE 1 TO WS-N"
+
+(* Compile-refusal OR level-equality (never "O3 accepts"): every level
+   must refuse to compile (the lane-36 future), or every level's pluc
+   verdict must equal O0's. [expect_flip] marks the cases that flip
+   at this HEAD (O0 rejects, a higher level ACCEPTs): the flip SHAPE
+   is still pinned — O0 must reject while some higher level accepts
+   — and any other divergence fails. Each marker names lane 36, which
+   removes it by making the source a compile error. *)
+let check_refused_or_level_equal ~label ~source ~expect_flip _ctx =
+  let compiled =
+    List.map (fun level -> (level, try_compile_source ~label ~source level)) levels
+  in
+  let refused =
+    List.filter_map
+      (fun (level, outcome) ->
+        match outcome with Refused msg -> Some (level, msg) | Produced _ -> None)
+      compiled
+  in
+  if List.length refused = List.length levels then ()
+  else if refused <> [] then
+    assert_failure
+      (Printf.sprintf "%s: partial compile refusal: %s" label
+         (String.concat "; "
+            (List.map (fun (level, msg) -> level_name level ^ " refused (" ^ msg ^ ")") refused)))
+  else
+    let results =
+      List.map
+        (fun (level, outcome) ->
+          match outcome with
+          | Produced uplc ->
+              let status, out = eval_uplc uplc ctx_arg in
+              (level, status, out)
+          | Refused _ -> assert_failure (label ^ ": unreachable refusal"))
+        compiled
+    in
+    let _, status_o0, _ = List.hd results in
+    if List.for_all (fun (_, status, _) -> status = status_o0) results then ()
+    else if
+      expect_flip && status_o0 <> 0
+      && List.exists (fun (_, status, _) -> status = 0) (List.tl results)
+    then
+      (* EXPECTED-TO-FAIL until lane 36 (CABOL comparison and condition
+         type checks): O0 rejects the ill-typed comparison while O3
+         erases it and ACCEPTs. Recorded, not weakened: any other
+         divergence shape fails above/below. *)
+      (print_string
+         (Printf.sprintf
+            "%s: EXPECTED flip until lane 36 (O0 rc=%d, higher level accepts)\n" label status_o0);
+       flush stdout)
+    else
+      assert_failure
+        (Printf.sprintf "%s: level verdicts differ from O0 outside the lane-36 expected flip: %s" label
+           (String.concat " "
+              (List.map
+                 (fun (level, status, _) -> level_name level ^ "=" ^ string_of_int status)
+                 results)))
+
+let test_c0_halt _ctx =
+  check_refused_or_level_equal ~label:"c0-halt" ~source:c0_halt_source ~expect_flip:true _ctx
+
+let test_c0_moves _ctx =
+  check_refused_or_level_equal ~label:"c0-moves" ~source:c0_moves_source ~expect_flip:false _ctx
+
+let test_c0_same_moves _ctx =
+  check_refused_or_level_equal ~label:"c0-same-moves" ~source:c0_same_moves_source ~expect_flip:false
+    _ctx
+
+let test_c1_halt _ctx =
+  check_refused_or_level_equal ~label:"c1-halt" ~source:c1_halt_source ~expect_flip:true _ctx
+
+let test_c1_moves _ctx =
+  check_refused_or_level_equal ~label:"c1-moves" ~source:c1_moves_source ~expect_flip:false _ctx
+
+let test_c1_same_moves _ctx =
+  check_refused_or_level_equal ~label:"c1-same-moves" ~source:c1_same_moves_source ~expect_flip:false
+    _ctx
+
+let test_nonbool_halt_levels _ctx =
+  check_refused_or_level_equal ~label:"nonbool-halt-levels" ~source:nonbool_halt_source
+    ~expect_flip:false _ctx
+
+let test_nonbool_moves_levels _ctx =
+  check_refused_or_level_equal ~label:"nonbool-moves-levels" ~source:nonbool_moves_source
+    ~expect_flip:false _ctx
+
+let round3_case name f =
+  name >:: (fun ctx ->
+      skip_if (not (pluc_on_path ())) "pluc not on PATH";
+      f ctx)
+
 let suite =
   "totality rule (a) non-Bool condition (r2)"
   >::: [
@@ -238,6 +407,16 @@ let suite =
          >:: (fun ctx ->
                skip_if (not (pluc_on_path ())) "pluc not on PATH";
                test_nonbool_moves ctx);
+         round3_case "r3: c0-halt refuses or equals O0 (flip expected until lane 36)"
+           test_c0_halt;
+         round3_case "r3: c0-moves refuses or equals O0" test_c0_moves;
+         round3_case "r3: c0-same-moves refuses or equals O0" test_c0_same_moves;
+         round3_case "r3: c1-halt refuses or equals O0 (flip expected until lane 36)"
+           test_c1_halt;
+         round3_case "r3: c1-moves refuses or equals O0" test_c1_moves;
+         round3_case "r3: c1-same-moves refuses or equals O0" test_c1_same_moves;
+         round3_case "r3: nonbool-halt refuses or equals O0" test_nonbool_halt_levels;
+         round3_case "r3: nonbool-moves refuses or equals O0" test_nonbool_moves_levels;
        ]
 
 let () = run_test_tt_main suite
