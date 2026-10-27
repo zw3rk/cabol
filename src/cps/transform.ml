@@ -6399,7 +6399,7 @@ let check_pic_value_mismatch =
     binders of the compiled entry (see [transform_program_unlocked]);
     each is data-bound so references resolve and lift as raw Plutus
     Data. *)
-let transform_data_division ?(script_params = []) data_div =
+let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div =
   let process_entries_with_positions entries =
     Transform_perf.assign_field_positions entries
   in
@@ -6420,8 +6420,13 @@ let transform_data_division ?(script_params = []) data_div =
     Redefines_utils.build_full_redefines_map entries
   in
 
-  (* Process working storage entries to get variable names and initial values *)
-  let ws_vars = Transform_perf.build_var_init_list data_div.node.working_storage in
+  (* Process working storage entries to get variable names and initial values.
+     Multiply-bound names bind as at base (CBL-62 single-binding rule:
+     no G1 inherited subordinate list). *)
+  let ws_vars =
+    Transform_perf.build_var_init_list ~exempt:cbl62_exempt
+      data_div.node.working_storage
+  in
 
   (* Process linkage records *)
   let linkage_fields =
@@ -8376,9 +8381,15 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      cabol.ml stays valid. *)
   let prog = Desugar.desugar_program prog in
 
+  (* CBL-62 single-binding rule (user decision 2026-10-27): the
+     multiply-bound names, collected once per program (case-insensitive,
+     after copybook expansion). The DATA DIVISION bindings (G1 base
+     lowering for exempt names) and every CBL-62 site consume it. *)
+  let cbl62_exempt = Transform_expr.compute_cbl62_multiply_bound prog in
   (* Build initial context from data division and get working storage vars *)
   let ctx, ws_vars =
-    transform_data_division ~script_params:prog.script_parameters prog.data
+    transform_data_division ~script_params:prog.script_parameters
+      ~cbl62_exempt prog.data
   in
 
   (* CBL-57 (user decision 2026-10-24): a procedure write to a LINKAGE
@@ -8542,13 +8553,9 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
           exploded;
     }
   in
-  (* CBL-62 single-binding rule (user decision 2026-10-27): collect the
-     multiply-bound names once per program (case-insensitive, after
-     copybook expansion — [prog] carries the expanded DATA DIVISION);
-     every CBL-62 site consumes the filtered kind. *)
-  let ctx =
-    { ctx with cbl62_multiply_bound = Transform_expr.compute_cbl62_multiply_bound prog }
-  in
+  (* The DATA DIVISION step above already collected the multiply-bound
+     names; install them so every CBL-62 site consumes the filtered kind. *)
+  let ctx = { ctx with cbl62_multiply_bound = cbl62_exempt } in
 
   (* Transform procedure division. WORKING-STORAGE and SELECT constant
      bindings are wrapped outside the V3 preamble below so synthesized

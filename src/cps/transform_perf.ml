@@ -139,7 +139,10 @@ let qualified_field_name record field = record ^ "_q_" ^ field
     gets — where N is the nearest enclosing OCCURS count
     (DEBT-CBL-DATA-ARRAY-REMAINDER G1). Indexed reads and writes over
     the subordinate name then walk a list, as they already assume. *)
-let build_var_init_list entries =
+let build_var_init_list ?(exempt : string list = []) entries =
+  let is_exempt name =
+    List.mem (String.uppercase_ascii name) exempt
+  in
   let rec collect ?qualifier ?(occurs_n : int option = None) acc entries =
     List.fold_left
       (fun acc entry ->
@@ -151,16 +154,23 @@ let build_var_init_list entries =
                programs that do not use the new list representation
                keep byte-identical output (no renumbering churn in
                their pins). Sharing one term would be semantically
-               identical but renumbers every nested-OCCURS program. *)
+               identical but renumbers every nested-OCCURS program.
+               Multiply-bound names (CBL-62 single-binding rule) bind
+               as at base: the G1 inherited subordinate list is
+               skipped, while the entry's own OCCURS still lists
+               (flat OCCURS support predates the lane). *)
+            let own_occurs_n =
+              if is_exempt desc.name then None else occurs_n
+            in
             let acc =
-              (desc.name, default_value_of_desc ~inherited_occurs:occurs_n desc)
+              (desc.name, default_value_of_desc ~inherited_occurs:own_occurs_n desc)
               :: acc
             in
             let acc =
               match qualifier with
               | Some q ->
                   ( qualified_field_name q desc.name,
-                    default_value_of_desc ~inherited_occurs:occurs_n desc )
+                    default_value_of_desc ~inherited_occurs:own_occurs_n desc )
                   :: acc
               | None -> acc
             in
@@ -175,7 +185,11 @@ let build_var_init_list entries =
             in
             (* A subordinate inherits the nearest enclosing OCCURS
                count (G1): the entry's own OCCURS wins, otherwise the
-               count already in force stays in force. *)
+               count already in force stays in force — including
+               through a multiply-bound group (the single-binding
+               rule is per name: a single-binding subordinate keeps
+               the G1 list even under an exempt group, so its kind
+               and its binding agree). *)
             let sub_occurs =
               match desc.Cabol_common.Ast.occurs with
               | Some (n, _idx) when n > 0 -> Some n

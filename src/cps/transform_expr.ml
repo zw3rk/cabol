@@ -1071,12 +1071,31 @@ let rec refuse_operand_element ctx ?loc op =
     existing [already_data] arms; scalars, overrides, accumulators,
     REDEFINES aliases, script parameters and unknown names keep the
     base lift exactly. Nested FUNCTION calls keep the base wrapping
-    (their Data results wrap exactly as at base). *)
+    (their Data results wrap exactly as at base). Multiply-bound names
+    without an OCCURS item of their own bind as base scalars, so they
+    take the scalar lift here too. *)
 let whole_read_is_ws_list ctx op =
-  let ws_table chain = classify_chain chain <> None in
+  (* True when the chain's own item carries OCCURS (a flat table or a
+     nested OCCURS item): its binding is a list with or without the
+     lane, so whole reads wrap it with [listData] exactly as at base.
+     Otherwise the list comes from G1 inheritance, which multiply-bound
+     names skip (base scalar binding) — their whole reads take the
+     scalar lift, exactly as at base. *)
+  let own_table chain =
+    match List.rev chain with
+    | item :: _ -> (
+        match item.occurs with
+        | Some (n, _) when n > 0 -> true
+        | _ -> item.occurs_dynamic)
+    | [] -> false
+  in
+  let ws_table name chain =
+    if is_cbl62_exempt ctx name && not (own_table chain) then false
+    else classify_chain chain <> None
+  in
   let bare_ws_table name =
     match resolve_bare_decl ctx name with
-    | R_ws chain -> ws_table chain
+    | R_ws chain -> ws_table name chain
     | _ -> false
   in
   match op with
@@ -1089,7 +1108,7 @@ let whole_read_is_ws_list ctx op =
       | Some _ -> false
       | None -> (
           match ws_qualified_chain ctx record field with
-          | Some chain -> ws_table chain
+          | Some chain -> ws_table field chain
           | None -> bare_ws_table field))
   | OpQualifiedMulti (field, records) -> (
       match
