@@ -349,14 +349,32 @@ compile. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
-## MOVE literal widths (CBL-68 — STOPPED)
+## MOVE literals must match the PIC width (CBL-68)
 
-Decided 2026-10-27 but STOPPED the same day (lane 36 BLOCKED): the
-rule as decided refuses four working lane-31 value/reject programs
-(`test/reg_CBL63_string_unstring.ml`: `unstring-short-source-rejects`,
-`unstring-long-source-value`, `string-large-gap-pointer`,
-`string-large-gap-bytes`). It is not enforced. Code CBL-68 stays
-reserved; see the lane-36 report for the controller decision.
+On the Cardano target, a `MOVE` of a literal whose byte length
+differs from the receiving item's `PIC X` width is a compile error —
+the same exemptions the `VALUE` clause already enforces (an empty
+literal and `SPACES` pass; hex literals count decoded bytes). Only
+alphanumeric destinations are checked; a numeric destination with an
+alphanumeric literal is already refused by the semantic check
+(`TYPE003`):
+
+```cobol
+       01 WS-NAME PIC X(5).
+           MOVE "ab" TO WS-NAME.
+```
+
+fails with, for example
+
+```
+prog.cabol:12:17: error: [CBL-68] literal is 2 bytes but WS-NAME is PIC X(5); use a 5-byte literal or PIC X(2)
+```
+
+instead. The diagnostic is located at the `MOVE` literal's span.
+`MOVE` of a variable is unchanged — only literal sources are
+checked. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
+apply. Register entry: CBL-68 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Subcommands
 

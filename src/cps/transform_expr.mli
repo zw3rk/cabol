@@ -161,3 +161,18 @@ val transform_condition :
   ?position:string ->
   Transform_context.context ->
   Cabol_common.Ast.condition Cabol_common.Ast.node -> Cps_ast.term
+
+(** CBL-68 (user decision 2026-10-27): declared PIC width in bytes,
+    shared by the VALUE rule and the MOVE-literal rule. *)
+val pic_display_width : string -> string -> Cabol_common.Ast.loc -> int
+
+(** CBL-68 (user decision 2026-10-27, enforced lane 36 R2): refuse a
+    MOVE literal whose length differs from the destination PIC X
+    width, located at the MOVE literal's span. Only literal sources
+    onto alphanumeric destinations are checked; MOVE of a variable is
+    unchanged. No-op when CBL-57 is inactive (non-Cardano
+    target). *)
+val check_move_literal_width :
+  Transform_context.context ->
+  Cabol_common.Ast.operand Cabol_common.Ast.node ->
+  Cabol_common.Ast.operand -> unit
