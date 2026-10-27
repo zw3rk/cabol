@@ -2111,6 +2111,31 @@ hole; PasCard scalar `IF` is gate-refused on every CLI route
 (PASC-P5-E012/E010); AdaBasic is Boolean-typed-gated (ABAS-E2208);
 Karda require is Typed-gated (KRD-07) or route-refused (E2213);
 VALIDATE/EP/CardaLog conditions are compiler-generated Bools.
+Round 3 (2026-10-27, lane 34 round 3, review r2 REVISE n2): the
+round-2 soundness text was still false where it said "an ill-typed
+argument fails first, so the rule declines" — `is_total` does not
+see that failure (r2: hand-built forced-ifThenElse/Case probes with
+`equalsInteger #78 1` / `nullList 1` are classed total and change
+failure into `9` when unused). Restated exactly: the known-Bool
+shape gives the result KIND only when the condition/scrutinee
+builtin SUCCEEDS; SUCCESS rests on the well-typed-argument
+precondition, the same one base `check_arity` uses for any
+saturated builtin. This lane therefore WIDENS what the assumption
+guards: base erased only the unused ill-typed builtin application
+itself (`eqbs` class), while rules (a)/(b') erase the enclosing
+conditional around it — either rule alone flips r2 probes c0-halt
+(`IF "a" = 1`) and c1-halt (`IF WS-N = "a"`) from O0/O3 reject
+(`Type mismatch`) to head-O3 ACCEPT (disabling both restores the
+failure). The front-end checks are now load-bearing for the
+assumption: CABOL comparison and condition type checks (lane 36 —
+comparing alphanumeric with numeric, and a non-Bool condition, are
+LOCATED COMPILE ERRORS per the 2026-10-27 user decision; lane 34
+lands only after lane 36); other front ends already typed-gate
+their comparisons/conditions (PasCard PASC-P5-E012/E010, AdaBasic
+ABAS-E2208/E2206, Karda KRD-07/E2213/KARD-E2304, CardaLog no
+surface conditionals, CABOL VALIDATE/EP compiler-generated Bools).
+Evidence: r2 probes c0-*–c5-* (halt/moves/same_moves over `=`,
+`<`, LENGTH-BYTESTRING, NULL-LIST) in the review probe directory.
 
 ### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (var-arg leftovers closed 2026-10-26; map-floor + non-var-arg residuals stay open)
 

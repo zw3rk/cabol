@@ -14,13 +14,21 @@ val is_total : term -> bool
     not ill-typed ones: e.g. a 7-argument chooseData over an integer
     scrutinee with total lambda branches is classed total although it
     fails with "non-Data scrutinee" (round-3 review probe
-    choose7_wrong_scrut). The CONDITION kind of rule (a) and the
-    SCRUTINEE kind of rule (b') do NOT rest on this precondition:
-    they are established by shape (a Bool constant, or a saturated
-    bool-returning-builtin application), so an ill-typed condition or
-    scrutinee (e.g. an integer where a Bool is expected) is never
-    classed total. See DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION
-    in lode/DEBT.md. *)
+    choose7_wrong_scrut). The known-Bool shape of rule (a)'s
+    CONDITION and rule (b')'s SCRUTINEE gives the result KIND only
+    when the condition/scrutinee builtin SUCCEEDS; SUCCESS rests on
+    this same precondition — exactly as base [check_arity] for any
+    saturated builtin — because [is_total] does not see an
+    ill-typed-argument failure (r2 probes c0-halt [IF "a" = 1] and
+    c1-halt [IF WS-N = "a"]: this lane widens the assumption's
+    effect to the enclosing conditional). The precondition is made
+    true by the front ends: CABOL comparison and condition type
+    checks (lane 36); PasCard scalar IF/CASE gates (PASC-P5-E012/
+    E010); AdaBasic typed conditions/comparisons (ABAS-E2208/
+    E2206); Karda typed guards (KRD-07, E2213, KARD-E2304);
+    CardaLog has no surface conditionals; CABOL VALIDATE/EP
+    conditions are compiler-generated Bools. See
+    DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION in lode/DEBT.md. *)
 
 val bool_returning_builtin : Uplc_ast.default_fun -> bool
 (** Builtins statically known to return Bool. Single definition shared

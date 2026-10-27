@@ -160,27 +160,36 @@ and is_total_force t =
 
     SOUNDNESS (against [Eval_reference]): the head is exactly one
     [Force] over the [ifThenElse] builtin (its single ∀-binder)
-    applied to exactly three value arguments. The condition KIND no
-    longer rests on any well-typedness assumption: a Bool constant
-    evaluates to itself, and a saturated bool-returning-builtin
-    application — every argument total (gated by [is_total] inside
-    [is_total_known_bool]), exact forces, exact static arity —
-    evaluates to a Bool constant whenever its builtin ARGUMENTS are
-    well typed (an ill-typed argument fails first, so the condition
-    is then non-total and the rule declines). Hence whenever the
-    rule fires, the condition evaluates to a Bool constant —
+    applied to exactly three value arguments. The known-Bool shape
+    gives the result KIND only when the condition builtin SUCCEEDS:
+    a Bool constant evaluates to itself, and a saturated
+    bool-returning-builtin application — every argument total
+    (gated by [is_total] inside [is_total_known_bool]), exact
+    forces, exact static arity — evaluates to a Bool constant IF it
+    evaluates successfully. SUCCESS of the condition builtin rests
+    on the well-typed-builtin-argument precondition: [is_total] does
+    not see an ill-typed-argument failure (e.g. r2 probe c0-halt
+    [IF "a" = 1]: [equalsByteString] on a bytestring and an
+    integer), so under ill-typed arguments the rule still fires and
+    the optimizer may erase the failing condition — exactly as the
+    base [check_arity] does for any saturated non-may-fail builtin.
+    SUCCESS is therefore load-bearing on the front ends: CABOL
+    comparison and condition type checks (lane 36); PasCard scalar
+    IF/CASE gates (PASC-P5-E012/E010); AdaBasic typed
+    conditions/comparisons (ABAS-E2208/E2206); Karda typed guards
+    (KRD-07, E2213, KARD-E2304); CardaLog has no surface
+    conditionals; CABOL VALIDATE/EP conditions are
+    compiler-generated Bools. Whenever the precondition holds and
+    the rule fires, the condition evaluates to a Bool constant —
     established by shape and verified in pluc, never assumed — and
     the reference evaluator returns the selected branch UNEVALUATED
     (a [VDelay]; it returns [th]/[el] as-is). The outer [Force] then
-    evaluates that delay body — total by hypothesis. What still rests
-    on the well-typed-builtin-argument precondition (exactly as the
-    base [check_arity] does): the ARGUMENT types of the condition's
-    builtin (e.g. [lessThanInteger] on two integers) and of the
-    branch bodies. Anything else (non-total condition, a total but
-    non-Bool-shaped condition such as an integer constant, a
-    variable, or [lengthOfByteString], a non-[Delay] branch, a
-    [Delay] of a non-total term, wrong force/argument counts, any
-    other head) still declines. *)
+    evaluates that delay body — total by hypothesis. Anything else
+    (non-total condition, a total but non-Bool-shaped condition
+    such as an integer constant, a variable, or
+    [lengthOfByteString], a non-[Delay] branch, a [Delay] of a
+    non-total term, wrong force/argument counts, any other head)
+    still declines. *)
 and is_total_forced_ifthenelse t =
   let head, args = apply_spine t in
   match args with
@@ -193,10 +202,12 @@ and is_total_forced_ifthenelse t =
       && (match snd (strip_loc else_br) with Delay u -> is_total u | _ -> false))
   | _ -> false
 
-(** A total term of statically known Bool type: total (so it evaluates
-    without failure) AND known-Bool by shape (a Bool constant, or a
-    saturated bool-returning-builtin application — so it evaluates to
-    a Bool constant whenever its builtin arguments are well typed).
+(** A total term of statically known Bool type: total AND known-Bool
+    by shape (a Bool constant, or a saturated bool-returning-builtin
+    application — which gives the Bool KIND only when the builtin
+    SUCCEEDS; SUCCESS rests on the well-typed-builtin-argument
+    precondition, exactly as base [check_arity], since [is_total]
+    does not see ill-typed-argument failures).
     Shared by rule (a)'s condition; rule (b') reaches the same shape
     check through [saturated_bool_app] on its already-total-gated
     scrutinee. *)
@@ -325,17 +336,25 @@ and is_total_case scrutinee branches =
 
     SOUNDNESS (against [Eval_reference], which evaluates only the
     chosen branch): the scrutinee is total (gated in
-    [is_total_case]), so it evaluates without failure. Kind
-    knowledge comes only from a saturated application of a
-    [bool_returning_builtin] — exactly its ∀-binders forced, exactly
-    its static arity applied (anything else fails in pluc or returns
-    a non-Bool) — which evaluates to a Bool constant whenever its
-    builtin ARGUMENTS are well typed (an ill-typed argument fails
-    first, making the scrutinee non-total, so the rule declines).
-    The scrutinee KIND (Bool) is therefore established by shape, not
-    assumed; what still rests on the well-typed-builtin-argument
-    precondition — exactly as the base [check_arity] — is the
-    ARGUMENT types of the scrutinee's builtin. Bool accepts exactly
+    [is_total_case]), so it evaluates without failure — subject to
+    the precondition below. Kind knowledge comes only from a
+    saturated application of a [bool_returning_builtin] — exactly
+    its ∀-binders forced, exactly its static arity applied
+    (anything else fails in pluc or returns a non-Bool) — which
+    gives the result KIND (Bool) only when the scrutinee builtin
+    SUCCEEDS. SUCCESS rests on the well-typed-builtin-argument
+    precondition: [is_total] does not see an ill-typed-argument
+    failure (e.g. r2 probe c1-halt [IF WS-N = "a"]: [equalsInteger]
+    on an integer and a bytestring), so under ill-typed arguments
+    the rule still fires and the optimizer may erase the failing
+    scrutinee — exactly as the base [check_arity] does for any
+    saturated non-may-fail builtin. SUCCESS is therefore
+    load-bearing on the front ends: CABOL comparison and condition
+    type checks (lane 36); PasCard scalar IF/CASE gates
+    (PASC-P5-E012/E010); AdaBasic typed conditions/comparisons
+    (ABAS-E2208/E2206); Karda typed guards (KRD-07, E2213,
+    KARD-E2304); CardaLog has no surface conditionals; CABOL
+    VALIDATE/EP conditions are compiler-generated Bools. Bool accepts exactly
     the 2-branch shape on both values (False: 1 or 2, True: exactly
     2), and arity-0 branches take no fields, so no application can
     fail. Constants keep their value-known rows; a 1-branch case on
