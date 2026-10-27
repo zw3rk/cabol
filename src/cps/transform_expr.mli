@@ -188,8 +188,9 @@ val filter_cbl62_kind :
 
 (** CBL-62 single-binding pre-pass: uppercase names bound more than
     once in the program (declarations after copybook expansion plus
-    pattern/SELECT/SEARCH/MAP/USING binders; same-value accumulators
-    and leaf caches excluded). *)
+    pattern/SELECT/SEARCH/MAP/USING binders plus potential
+    function-paragraph parameters; same-value accumulators and leaf
+    caches excluded). *)
 val compute_cbl62_multiply_bound : Cabol_common.Ast.program -> string list
 
 (** CBL-62: refuse an unsubscripted table-field reference at an
