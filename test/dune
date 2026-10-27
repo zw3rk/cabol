@@ -638,6 +638,20 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 37 round 7 D3 (controller decision 3): API conformance for
+; operand_runtime_kind — every operand form gets the API answer on
+; the parsed program plus a GOBACK compile-and-eval agreement check
+; at O1 with the real pluc on PATH, and the counts per answer pin
+; the allow-list's price.
+(test
+ (name reg_CBL37_api_conformance)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend ounit2 unix)
+ (modules reg_CBL37_api_conformance)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).
 ; Same value-level route (in-process compile, real pluc on PATH),

@@ -3791,15 +3791,51 @@ let lane37_write_keys ctx name =
 let lane37_storage_key_of_operand ctx op =
   lane37_key_of_rd ctx (resolve_ws_operand ctx op)
 
+(** Names bound by iteration/binder statements in the current walk
+    scope, with the proofs a read through the binding carries (used
+    by the fixpoint walk, which runs pre-lowering with empty
+    override tables and so cannot see the lowering's locals):
+    - [ScopeStatic ps]: MAP key/value binders prove [ps] (always []
+      — they bind raw Data; decision-1 Unknown), as does a SEARCH
+      index ([`Int] — the unrolled lowering binds it to [VInt]
+      literals, integer by construction like a VARYING counter).
+    - [ScopeCounter (from_op, by_op)]: a PERFORM VARYING counter
+      proves [Int] iff the FROM and BY operands both carry [Int]
+      (evaluated in the ENCLOSING scope, exactly like the
+      counter's [W_copy2] write — FROM/BY run before the binding).
+    A MATCHING arm bind is deliberately NOT scoped: the bind writes
+    the WS homonym ([W_always] at its keys, the PIC-directed rule),
+    so reads through the homonym stay consistent. *)
+type lane37_scope_proof =
+  | ScopeStatic of [ `Int | `Bytes | `Bool ] list
+  | ScopeCounter of Cabol_common.Ast.operand * Cabol_common.Ast.operand
+
+(** Uppercase binder name to scope proofs, innermost first. *)
+type lane37_scope = (string * lane37_scope_proof) list
+
+(** Drop the innermost entry for [key] (FROM/BY evaluate before the
+    binding, so a self-reference sees the enclosing scope — and the
+    recursion terminates, the scope strictly shrinking). *)
+let lane37_scope_pop key scope =
+  let rec go = function
+    | [] -> []
+    | (k, _) :: rest when String.equal k key -> rest
+    | entry :: rest -> entry :: go rest
+  in
+  go scope
+
 (** The proofs the operand [op] carries under the current
-    fixpoint state [proofs_of] (storage key to proven proofs):
-    literals and proven builtins directly; WS scalar reads from
+    fixpoint state [proofs_of] (storage key to proven proofs) and
+    binder [scope]: literals and proven builtins directly;
+    scope-bound names from their scope proofs (never the WS
+    homonym — the binding shadows it); other WS scalar reads from
     their storage's current proofs; everything else (LINKAGE and
     DATA leaves, table elements, unproven FUNCTION results,
-    iteration binders, undeclared names) proves nothing. This is
-    the ONE provenance function: the fixpoint ([W_copy] checks)
-    and [operand_runtime_kind] (the final answer) share it. *)
-let lane37_operand_proofs proofs_of ctx op =
+    undeclared names) proves nothing. This is the ONE provenance
+    function for the fixpoint ([W_copy] checks); the final answer
+    ([operand_runtime_kind]) resolves through the lowering's own
+    locals instead. *)
+let rec lane37_operand_proofs proofs_of ctx scope op =
   match op with
   | OpInteger _ -> [ `Int ]
   | OpLiteral _ -> [ `Bytes ]
@@ -3807,12 +3843,35 @@ let lane37_operand_proofs proofs_of ctx op =
   | OpFunctionCall (fname, _) ->
       if lane37_bool_function fname then [ `Bool ] else []
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      match lane37_storage_key_of_operand ctx op with
-      | None -> []
-      | Some key -> (
-          match List.assoc_opt key proofs_of with
+      let field_name =
+        match op with
+        | OpIdentifier id -> Some id
+        | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+            Some field
+        | _ -> None
+      in
+      match
+        Option.bind field_name (fun name ->
+            List.assoc_opt (String.uppercase_ascii name) scope)
+      with
+      | Some (ScopeStatic ps) -> ps
+      | Some (ScopeCounter (a, b)) ->
+          let scope' =
+            match field_name with
+            | None -> scope
+            | Some name ->
+                lane37_scope_pop (String.uppercase_ascii name) scope
+          in
+          let pa = lane37_operand_proofs proofs_of ctx scope' a in
+          let pb = lane37_operand_proofs proofs_of ctx scope' b in
+          if List.mem `Int pa && List.mem `Int pb then [ `Int ] else []
+      | None -> (
+          match lane37_storage_key_of_operand ctx op with
           | None -> []
-          | Some proofs -> proofs))
+          | Some key -> (
+              match List.assoc_opt key proofs_of with
+              | None -> []
+              | Some proofs -> proofs)))
   | OpArrayAccess _ | OpQualifiedArray _ -> []
 
 (** A write to a storage, in fixpoint terms: [W_copy] is proven
@@ -3941,18 +4000,23 @@ let lane37_dest_keys ctx dest =
   | OpQualifiedArray _ | OpFunctionCall _ ->
       []
 
-(** [(key, write)] pairs from one statement. Nested statement
-    lists recurse; conditions hold no stores and are not walked.
-    Binder shadowing (SEARCH indexes, MAP keys/values, MATCHING
-    binds, VARYING accumulators, the linkage-leaf cache) resolves
-    under the pre-pass context's empty override table, so a write
-    to a shadowed name marks the same-named storage: over-marking,
-    hence proof-dropping, hence safe. *)
-let rec lane37_writes_of_stmt ctx st =
+(** [(scope, key, write)] triples from one statement: [scope] is
+    the binder scope at the write (innermost first), so a [W_copy]
+    operand naming a bound identifier resolves through the binding
+    (never the WS homonym it shadows) when the fixpoint checks it.
+    Nested statement lists recurse; conditions hold no stores and
+    are not walked. Writes to a shadowed name still mark the
+    same-named storage: over-marking, hence proof-dropping, hence
+    safe (a spurious write can only remove proofs, never add
+    one). *)
+let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
   let at_keys keys write = List.map (fun k -> (k, write)) keys in
+  let at_here keys write =
+    List.map (fun (k, w) -> (scope, k, w)) (at_keys keys write)
+  in
   match st.node with
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
-      at_keys (lane37_dest_keys ctx dest) (W_copy src.node)
+      at_here (lane37_dest_keys ctx dest) (W_copy src.node)
   | MoveCorresponding (src_rec, dst_rec, _) ->
       (* Mirror the lowering's per-leaf moves exactly (see
          [Transform.transform_move_corresponding]): the source leaf
@@ -3968,16 +4032,16 @@ let rec lane37_writes_of_stmt ctx st =
             List.find_opt (fun sname -> same_ident sname dname) src_leaves
           with
           | Some sname ->
-              at_keys
+              at_here
                 (lane37_dest_keys ctx (OpQualified (dname, dst_rec)))
                 (W_copy (OpQualified (sname, src_rec)))
           | None -> [])
         dst_leaves
   | AddStmt { dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
-      at_keys (lane37_dest_keys ctx dest) (W_always `Int)
-      @ lane37_writes_of_opt_list ctx on_size_error
-      @ lane37_writes_of_opt_list ctx not_on_size_error
+      at_here (lane37_dest_keys ctx dest) (W_always `Int)
+      @ lane37_writes_of_opt_list ctx scope on_size_error
+      @ lane37_writes_of_opt_list ctx scope not_on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       let write =
         match expr.node with
@@ -3986,12 +4050,12 @@ let rec lane37_writes_of_stmt ctx st =
         | AELengthOf _ -> W_always `Int
       in
       List.concat_map
-        (fun id -> at_keys (lane37_write_keys ctx id) write)
+        (fun id -> at_here (lane37_write_keys ctx id) write)
         (dest :: extra_dests)
-      @ lane37_writes_of_opt_list ctx on_size_error
-      @ lane37_writes_of_opt_list ctx not_on_size_error
+      @ lane37_writes_of_opt_list ctx scope on_size_error
+      @ lane37_writes_of_opt_list ctx scope not_on_size_error
   | SetStmt (SetIndex (id, value)) ->
-      at_keys (lane37_write_keys ctx id) (W_copy value)
+      at_here (lane37_write_keys ctx id) (W_copy value)
   | SetStmt (SetCondition (cn_name, _)) -> (
       (* The parent flag takes the 88's VALUE: proven [Int] iff it
          parses as an integer, [Bytes] otherwise (CBL-76 keeps
@@ -4015,54 +4079,80 @@ let rec lane37_writes_of_stmt ctx st =
                 | Some _ -> `Int
                 | None -> `Bytes
               in
-              at_keys [ lane37_key_of_desc ctx None parent ] (W_always proof)))
+              at_here [ lane37_key_of_desc ctx None parent ]
+                (W_always proof)))
   | StringStmt s ->
-      at_keys (lane37_write_keys ctx s.target) (W_always `Bytes)
+      at_here (lane37_write_keys ctx s.target) (W_always `Bytes)
       @ (match s.string_pointer with
         | None -> []
-        | Some p -> at_keys (lane37_write_keys ctx p) (W_always `Int))
+        | Some p -> at_here (lane37_write_keys ctx p) (W_always `Int))
   | UnstringStmt u ->
       List.concat_map
-        (fun t -> at_keys (lane37_write_keys ctx t) W_never)
+        (fun t -> at_here (lane37_write_keys ctx t) W_never)
         u.targets
       @ (match u.unstring_pointer with
         | None -> []
-        | Some p -> at_keys (lane37_write_keys ctx p) (W_always `Int))
+        | Some p -> at_here (lane37_write_keys ctx p) (W_always `Int))
       @ (match u.tallying with
         | None -> []
-        | Some t -> at_keys (lane37_write_keys ctx t) (W_always `Int))
-  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
-      lane37_writes_of_stmts ctx at_end
+        | Some t -> at_here (lane37_write_keys ctx t) (W_always `Int))
+  | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
+      (* The SEARCH index is bound to a literal integer at each
+         unrolled position ([transform_search_unrolled] ([TLet]
+         with [VInt])), so it proves [Int] exactly like a VARYING
+         counter — shadowing any WS homonym there. (MAP key/value
+         binders, which hold raw Data, stay [ScopeStatic []].) *)
+      let scope' =
+        match varying with
+        | None -> scope
+        | Some v ->
+            (String.uppercase_ascii v, ScopeStatic [ `Int ]) :: scope
+      in
+      lane37_writes_of_stmts ctx scope' at_end
       @ List.concat_map
-          (fun (_, body) -> lane37_writes_of_stmts ctx body)
+          (fun (_, body) -> lane37_writes_of_stmts ctx scope' body)
           when_clauses
   | SearchStmt (SearchAll { at_end; when_clause = (_, body); _ }) ->
-      lane37_writes_of_stmts ctx at_end
-      @ lane37_writes_of_stmts ctx body
+      lane37_writes_of_stmts ctx scope at_end
+      @ lane37_writes_of_stmts ctx scope body
   | CallStmt c -> (
       match c.returning with
-      | Some r -> at_keys (lane37_write_keys ctx r) W_never
+      | Some r -> at_here (lane37_write_keys ctx r) W_never
       | None -> [])
   | PerformStmt (PerformVarying { varying; from; by; body; _ }) ->
-      at_keys (lane37_write_keys ctx varying)
+      (* The counter write stays at the homonym's keys (the
+         top-level read after the loop needs it); reads through the
+         counter inside the body resolve through the scope entry
+         (FROM/BY run before the binding), never the homonym. *)
+      at_here (lane37_write_keys ctx varying)
         (W_copy2 (from.node, by.node))
-      @ lane37_writes_of_stmts ctx body
+      @ lane37_writes_of_stmts ctx
+          ((String.uppercase_ascii varying,
+            ScopeCounter (from.node, by.node))
+          :: scope)
+          body
   | PerformStmt (PerformUntil { body; _ }) ->
-      lane37_writes_of_stmts ctx body
-  | PerformStmt (PerformVaryingMap { body; _ }) ->
-      lane37_writes_of_stmts ctx body
+      lane37_writes_of_stmts ctx scope body
+  | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
+      (* MAP key/value bind raw Data (decision-1 Unknown),
+         shadowing any WS homonym in the body. *)
+      lane37_writes_of_stmts ctx
+        ((String.uppercase_ascii key_var, ScopeStatic [])
+        :: (String.uppercase_ascii value_var, ScopeStatic [])
+        :: scope)
+        body
   | PerformStmt (PerformParagraph _ | PerformThru _) -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
-      lane37_writes_of_stmts ctx then_stmts
+      lane37_writes_of_stmts ctx scope then_stmts
       @ (match else_stmts with
-        | Some bodies -> lane37_writes_of_stmts ctx bodies
+        | Some bodies -> lane37_writes_of_stmts ctx scope bodies
         | None -> [])
   | EvaluateStmt { when_clauses; when_other; _ } ->
       List.concat_map
-        (fun (_, body) -> lane37_writes_of_stmts ctx body)
+        (fun (_, body) -> lane37_writes_of_stmts ctx scope body)
         when_clauses
       @ (match when_other with
-        | Some bodies -> lane37_writes_of_stmts ctx bodies
+        | Some bodies -> lane37_writes_of_stmts ctx scope bodies
         | None -> [])
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       List.concat_map
@@ -4074,31 +4164,31 @@ let rec lane37_writes_of_stmt ctx st =
                   match find_data_desc ctx bind with
                   | None -> []
                   | Some _ ->
-                      at_keys (lane37_write_keys ctx bind) W_never)
+                      at_here (lane37_write_keys ctx bind) W_never)
               | Some proof ->
-                  at_keys (lane37_write_keys ctx bind)
+                  at_here (lane37_write_keys ctx bind)
                     (W_always proof))
             arm.arm_binds
-          @ lane37_writes_of_stmts ctx arm.arm_stmts)
+          @ lane37_writes_of_stmts ctx scope arm.arm_stmts)
         arms
       @ (match when_other with
-        | Some bodies -> lane37_writes_of_stmts ctx bodies
+        | Some bodies -> lane37_writes_of_stmts ctx scope bodies
         | None -> [])
   | InspectStmt { target; tallying; _ } ->
-      at_keys (lane37_write_keys ctx target) W_never
-      @ at_keys (lane37_write_keys ctx tallying) (W_always `Int)
+      at_here (lane37_write_keys ctx target) W_never
+      @ at_here (lane37_write_keys ctx tallying) (W_always `Int)
   | InspectReplacingStmt { target; _ } ->
-      at_keys (lane37_write_keys ctx target) W_never
+      at_here (lane37_write_keys ctx target) W_never
   | ValidateStmt _ | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
   | GobackStmt _ | AcceptStmt | DisplayStmt _ | ExitCircuitStmt
   | ExitPerformStmt | ContinueStmt ->
       []
 
-and lane37_writes_of_stmts ctx stmts =
-  List.concat_map (lane37_writes_of_stmt ctx) stmts
+and lane37_writes_of_stmts ctx (scope : lane37_scope) stmts =
+  List.concat_map (lane37_writes_of_stmt ctx scope) stmts
 
-and lane37_writes_of_opt_list ctx = function
-  | Some bodies -> lane37_writes_of_stmts ctx bodies
+and lane37_writes_of_opt_list ctx (scope : lane37_scope) = function
+  | Some bodies -> lane37_writes_of_stmts ctx scope bodies
   | None -> []
 
 (** Lane 37 round 6 (R3 F3, controller decision 4): the resolution
@@ -4293,23 +4383,29 @@ let lane37_kind_of_ws_desc ctx record_opt (d : data_description) =
     terminates. *)
 let lane37_fixpoint ctx stored_kinds writes =
   (* Per-key, per-proof check: a proof survives iff every write to
-     the key proves it. *)
+     the key proves it. Each write carries the binder scope at its
+     site, so a copy through a shadowed name resolves through the
+     binding, never the WS homonym. *)
   let check_key proofs_of (key, proofs) =
     let relevant =
       List.filter_map
-        (fun (k, w) -> if String.equal k key then Some w else None)
+        (fun (scope, k, w) ->
+          if String.equal k key then Some (scope, w) else None)
         writes
     in
     List.filter
       (fun (p : [ `Int | `Bytes | `Bool ]) ->
         List.for_all
-          (fun w ->
+          (fun (scope, w) ->
             match w with
             | W_copy op ->
-                List.mem p (lane37_operand_proofs proofs_of ctx op)
+                List.mem p
+                  (lane37_operand_proofs proofs_of ctx scope op)
             | W_copy2 (a, b) ->
-                List.mem p (lane37_operand_proofs proofs_of ctx a)
-                && List.mem p (lane37_operand_proofs proofs_of ctx b)
+                List.mem p
+                  (lane37_operand_proofs proofs_of ctx scope a)
+                && List.mem p
+                     (lane37_operand_proofs proofs_of ctx scope b)
             | W_always q -> p = q
             | W_never -> false)
           relevant)
@@ -4349,7 +4445,7 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
       paragraphs
     @ List.concat_map List.concat entry_sentence_lists
   in
-  let writes = lane37_writes_of_stmts ctx all in
+  let writes = lane37_writes_of_stmts ctx [] all in
   let merged = lane37_collect_storages ctx in
   let by_key =
     List.fold_left
