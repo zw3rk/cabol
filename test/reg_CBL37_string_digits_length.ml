@@ -6,7 +6,13 @@
     scalar is the compile-time constant n (CBL-free value rule),
     LENGTH OF a group is refused (CBL-71), a numeric UNSTRING source
     is refused (CBL-72), and a PIC-less integer STRING source is
-    refused (CBL-73).
+    refused (CBL-73). Round 4 (controller decisions 2026-10-27):
+    LENGTH OF checks OCCURS first (group tables keep the list
+    count); qualified STRING/UNSTRING operands resolve to their
+    declaration and follow the bare rules; every operand classifies
+    by its compiled run-time value (REDEFINES aliases over byte
+    storage keep base behavior). `LENGTH OF N OF GRP` stays a parse
+    error (pinned).
 
     Representation: an unsigned WS PIC 9 item holds a UPLC integer, so
     at the base commit 0a2b269ac every program below that uses one as
@@ -716,6 +722,283 @@ let test_cbl73_no_pic _ =
        width."
     source
 
+(* Round 4 fix 1 (reviewer probe length-group-table): LENGTH OF a
+   group WITH OCCURS keeps the base table count (3), not CBL-71.
+   Table-first order in [lower_length_of]: the group refusal applies
+   only without OCCURS. Passes at the base and here (regression
+   pin); the CBL-71 test above pins the still-refused shape. *)
+let test_r4_length_group_table _ =
+  check_value_both ~label:"r4-length-group-table"
+    ~ws:
+      ("       01 G OCCURS 3 TIMES.\n"
+     ^ "           05 A PIC X(2) VALUE \"AB\".\n"
+     ^ "       01 L PIC 9(3) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           COMPUTE L = LENGTH OF G.
+           GOBACK RETURNING L.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+
+(* Round 4 fix 2 (reviewer probe qualified-string-unsigned): a
+   qualified numeric source formats exactly like the bare one: N OF
+   GRP with VALUE 42 contributes "042". At the base this compiles
+   and then faults in pluc ("Expected bytestring constant"); here it
+   returns "042" plus the 21 untouched dashes. *)
+let test_r4_qualified_string_unsigned _ =
+  check_value_both ~label:"r4-qualified-string-unsigned"
+    ~ws:
+      ("       01 GRP.\n"
+     ^ "           05 N PIC 9(3) VALUE 42.\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:
+      "(con bytestring \
+       #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+(* Round 4 fix 2, multi-level: F OF MID OF OUTER resolves down the
+   qualifier chain to the same declaration the bare read binds (the
+   names are unique), so the value formats the same way: 7 is
+   "007". *)
+let test_r4_qualified_multi_string _ =
+  check_value_both ~label:"r4-qualified-multi-string"
+    ~ws:
+      ("       01 OUTER.\n"
+     ^ "           05 MID.\n"
+     ^ "               10 F PIC 9(3) VALUE 7.\n"
+     ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING F OF MID OF OUTER DELIMITED BY SIZE INTO WS-OUT
+           END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #3030372d2d2d)"
+
+(* Round 4 fix 3 (reviewer probe bytes-unstring-alias): a REDEFINES
+   alias over byte storage keeps base behavior as an UNSTRING
+   source — no CBL-72. N IS the bytes "A,B", so UNSTRING yields "A".
+   The base returns (con bytestring #41) here; the round-3 head
+   refused CBL-72. *)
+let test_r4_alias_unstring_bytes _ =
+  check_value_both ~label:"r4-alias-unstring-bytes"
+    ~ws:
+      ("       01 RAW PIC X(3) VALUE \"A,B\".\n"
+     ^ "       01 N REDEFINES RAW PIC 9(3).\n"
+     ^ "       01 SRC PIC X(3) VALUE \"A,B\".\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           UNSTRING N DELIMITED BY "," INTO OUT
+           END-UNSTRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
+
+(* Round 4 fix 3 (reviewer probe delimiter-alias): a REDEFINES alias
+   over byte storage keeps base behavior as a delimiter — no
+   CBL-70. "A,B" delimited by the alias (whose value IS "A,B")
+   transfers the empty head, so OUT keeps its 24 dashes. The base
+   returns 24 dashes here; the round-3 head refused CBL-70. *)
+let test_r4_alias_delimiter_bytes _ =
+  check_value_both ~label:"r4-alias-delimiter-bytes"
+    ~ws:
+      ("       01 RAW PIC X(3) VALUE \"A,B\".\n"
+     ^ "       01 N REDEFINES RAW PIC 9(3).\n"
+     ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n"
+     ^ "       01 L PIC 9(3) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING "A,B" DELIMITED BY N INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:
+      "(con bytestring \
+       #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+(* Round 4 fix 2, qualified CBL-69: a signed source stays refused
+   through qualification, with the qualified display name. *)
+let test_r4_qualified_cbl69_signed _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 N PIC S9(3) VALUE -5.\n"
+       ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING "N=" DELIMITED BY SIZE N OF GRP DELIMITED BY SIZE INTO WS-OUT
+           END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  assert_lane37_refused ~needle:"N OF GRP" ~keyword:"STRING" ~code:"CBL-69"
+    ~message:
+      "STRING source N OF GRP is signed (PIC S9(3)); use an unsigned \
+       PIC 9 or alphanumeric item."
+    source
+
+(* Round 4 fix 2, qualified CBL-70 (STRING delimiter). *)
+let test_r4_qualified_cbl70_string_delimiter _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 D PIC 9(1) VALUE 1.\n"
+       ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING "A1B" DELIMITED BY D OF GRP INTO WS-OUT
+           END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  assert_lane37_refused ~needle:"D OF GRP" ~keyword:"STRING"
+    ~code:"CBL-70"
+    ~message:
+      "STRING delimiter must be alphanumeric: D OF GRP is declared as \
+       PIC 9(1)."
+    source
+
+(* Round 4 fix 2, qualified CBL-70 (UNSTRING delimiter). *)
+let test_r4_qualified_cbl70_unstring_delimiter _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 D PIC 9(1) VALUE 1.\n"
+       ^ "       01 X PIC X(5) VALUE \"XXXXX\".\n"
+       ^ "       01 Y PIC X(5) VALUE \"YYYYY\".\n")
+      ~linkage:no_linkage
+      {|           UNSTRING "A1B" DELIMITED BY D OF GRP INTO X Y
+           END-UNSTRING.
+           GOBACK RETURNING X.
+|}
+  in
+  assert_lane37_refused ~needle:"D OF GRP" ~keyword:"UNSTRING"
+    ~code:"CBL-70"
+    ~message:
+      "UNSTRING delimiter must be alphanumeric: D OF GRP is declared \
+       as PIC 9(1)."
+    source
+
+(* Round 4 fix 2, qualified CBL-72. *)
+let test_r4_qualified_cbl72_unstring_source _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 N PIC 9(3) VALUE 42.\n"
+       ^ "       01 X PIC X(5) VALUE \"XXXXX\".\n"
+       ^ "       01 Y PIC X(5) VALUE \"YYYYY\".\n")
+      ~linkage:no_linkage
+      {|           UNSTRING N OF GRP DELIMITED BY "," INTO X Y
+           END-UNSTRING.
+           GOBACK RETURNING X.
+|}
+  in
+  assert_lane37_refused ~needle:"N OF GRP" ~keyword:"UNSTRING"
+    ~code:"CBL-72"
+    ~message:
+      "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an \
+       alphanumeric item."
+    source
+
+(* Round 4 fix 2, qualified CBL-73: a PIC-less qualified source is
+   refused with the qualified display name (an integer literal keeps
+   the static-digits path). *)
+let test_r4_qualified_cbl73_no_pic _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 N VALUE 42.\n"
+       ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING "N=" DELIMITED BY SIZE N OF GRP DELIMITED BY SIZE INTO WS-OUT
+           END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  assert_lane37_refused ~needle:"N OF GRP" ~keyword:"STRING"
+    ~code:"CBL-73"
+    ~message:
+      "STRING source N OF GRP has no PIC; declare PIC 9(n) to give \
+       its digit width."
+    source
+
+(* Round 4 fix 3, integer-bound alias as delimiter: the alias's
+   compiled value IS the base integer, so CBL-70 still applies (the
+   round-3 head refused this shape too — preservation pin). *)
+let test_r4_alias_delimiter_numeric _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 N PIC 9(3) VALUE 42.\n"
+       ^ "       01 M REDEFINES N PIC 9(3).\n"
+       ^ ws_out6)
+      ~linkage:no_linkage
+      {|           STRING "A1B" DELIMITED BY M INTO WS-OUT
+           END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  assert_lane37_refused ~needle:"M" ~keyword:"STRING" ~code:"CBL-70"
+    ~message:
+      "STRING delimiter must be alphanumeric: M is declared as PIC \
+       9(3)."
+    source
+
+(* Round 4 fix 3, integer-bound alias as UNSTRING source: CBL-72
+   still applies (round-3 head refused this shape too). *)
+let test_r4_alias_unstring_numeric _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 N PIC 9(3) VALUE 42.\n"
+       ^ "       01 M REDEFINES N PIC 9(3).\n"
+       ^ "       01 X PIC X(5) VALUE \"XXXXX\".\n"
+       ^ "       01 Y PIC X(5) VALUE \"YYYYY\".\n")
+      ~linkage:no_linkage
+      {|           UNSTRING M DELIMITED BY "," INTO X Y
+           END-UNSTRING.
+           GOBACK RETURNING X.
+|}
+  in
+  assert_lane37_refused ~needle:"M" ~keyword:"UNSTRING" ~code:"CBL-72"
+    ~message:
+      "UNSTRING source M is numeric (PIC 9(3)); use an alphanumeric \
+       item."
+    source
+
+(* Controller correction 2026-10-27: `LENGTH OF N OF GRP` is a parse
+   error today (the grammar takes a bare IDENTIFIER). Pin the parse
+   failure so a later grammar change is visible: if this starts
+   parsing, qualified LENGTH OF moves to the controller backlog for
+   its lowering. *)
+let test_r4_lengthof_qualified_parse_error _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 N PIC 9(3) VALUE 42.\n"
+       ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+      ~linkage:no_linkage
+      {|           COMPUTE WS-LEN = LENGTH OF N OF GRP.
+           GOBACK RETURNING WS-LEN.
+|}
+  in
+  match Parse.parse_string ~filename:"lane37.cabol" source with
+  | Error _ -> ()
+  | Ok _ ->
+      assert_failure
+        "LENGTH OF N OF GRP now parses: the parse-error pin broke, so \
+         qualified LENGTH OF needs its lowering (controller backlog)"
+
 (* Round 3 near-miss: UNSTRING of a PIC X source still compiles and
    runs (only numeric sources are refused). *)
 let test_unstring_picx_source _ =
@@ -765,6 +1048,23 @@ let suite =
          "cbl72-unstring-numeric" >:: test_cbl72_unstring_numeric;
          "cbl73-no-pic" >:: test_cbl73_no_pic;
          "unstring-picx-source" >:: test_unstring_picx_source;
+         "r4-length-group-table" >:: test_r4_length_group_table;
+         "r4-qualified-string-unsigned" >:: test_r4_qualified_string_unsigned;
+         "r4-qualified-multi-string" >:: test_r4_qualified_multi_string;
+         "r4-alias-unstring-bytes" >:: test_r4_alias_unstring_bytes;
+         "r4-alias-delimiter-bytes" >:: test_r4_alias_delimiter_bytes;
+         "r4-qualified-cbl69-signed" >:: test_r4_qualified_cbl69_signed;
+         "r4-qualified-cbl70-string-delimiter"
+         >:: test_r4_qualified_cbl70_string_delimiter;
+         "r4-qualified-cbl70-unstring-delimiter"
+         >:: test_r4_qualified_cbl70_unstring_delimiter;
+         "r4-qualified-cbl72-unstring-source"
+         >:: test_r4_qualified_cbl72_unstring_source;
+         "r4-qualified-cbl73-no-pic" >:: test_r4_qualified_cbl73_no_pic;
+         "r4-alias-delimiter-numeric" >:: test_r4_alias_delimiter_numeric;
+         "r4-alias-unstring-numeric" >:: test_r4_alias_unstring_numeric;
+         "r4-lengthof-qualified-parse-error"
+         >:: test_r4_lengthof_qualified_parse_error;
          "no-formatter-when-unused" >:: test_no_formatter_when_unused;
          "formatter-shared" >:: test_formatter_shared;
        ]
