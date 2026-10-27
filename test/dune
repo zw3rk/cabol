@@ -623,6 +623,21 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 37 (user decision 2026-10-27): COBOL STRING numeric sources
+; (S1 digits, CBL-66 signed-source refusal), numeric-delimiter
+; refusals (S2, CBL-67), LENGTH OF on a PIC X scalar (S3). Value-level
+; through the real compile route and the real pluc on PATH (fail
+; closed when absent), at O1 and default (O3). Fully inline sources,
+; no fixture deps.
+(test
+ (name reg_CBL37_string_digits_length)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend ounit2 unix)
+ (modules reg_CBL37_string_digits_length)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; DEF-C-12: PIC sanity check aligned with the lexer's pic_string class.
 (test
  (name reg_C12_pic_sanity)
