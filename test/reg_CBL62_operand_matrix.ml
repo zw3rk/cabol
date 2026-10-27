@@ -229,16 +229,22 @@ let check_accept ~label ~uplc ~arg =
 
 (* Body lines are indented 7 spaces; body index [i] lives on
    [body_start + i]. *)
-let build ~id ~ws ~linkage ~body =
+(* [build_select] carries ON-CHAIN-IO SECTION lines (SELECT ...
+   ASSIGN TO ...) between CONFIGURATION SECTION and DATA DIVISION
+   for the SELECT-shadowed shapes (R5): the SELECT wrapper binds the
+   shadow name inside the WORKING-STORAGE TLets. Every other cell
+   goes through [build] (empty SELECT), so existing line numbers
+   never move. *)
+let build_select ~id ~ws ~linkage ~select ~body =
   let header =
     [ "IDENTIFICATION DIVISION.";
       "CONTRACT-ID. " ^ id ^ ".";
       "SCRIPT-PURPOSE. SPENDING.";
       "ENVIRONMENT DIVISION.";
       "CONFIGURATION SECTION.";
-      "COMPILER-TARGET. CARDANO-UPLC-V3.";
-      "DATA DIVISION.";
-      "WORKING-STORAGE SECTION." ]
+      "COMPILER-TARGET. CARDANO-UPLC-V3." ]
+    @ select
+    @ [ "DATA DIVISION."; "WORKING-STORAGE SECTION." ]
   in
   let middle = [ "PROCEDURE DIVISION."; "MAIN-LOGIC." ] in
   let trailer = [ "END CONTRACT " ^ id ^ "." ] in
@@ -252,6 +258,9 @@ let build ~id ~ws ~linkage ~body =
     + List.length middle + 1
   in
   (String.concat "\n" lines ^ "\n", body_start)
+
+let build ~id ~ws ~linkage ~body =
+  build_select ~id ~ws ~linkage ~select:[] ~body
 
 let linkage_unused =
   [ "LINKAGE SECTION.";
@@ -414,6 +423,21 @@ let check_cbl62_dyn ~label ~field ~occurs ~line ~col source =
 let scalar_alias_shape sname =
   sname = "redefines" || sname = "redefines-group"
 
+(* The staging baseline's refusal, pinned from the CLI seat: the
+   base must refuse (nonzero exit) and its diagnostic must carry the
+   lane-31 rule code and the key phrase. *)
+let str_contains s sub =
+  let ns = String.length s and nsub = String.length sub in
+  let rec go i =
+    i + nsub <= ns && (String.sub s i nsub = sub || go (i + 1))
+  in
+  go 0
+
+let check_base_shape ~label ~code ~needle base_rc base_out =
+  assert_bool (label ^ " base refuses") (base_rc <> 0);
+  assert_bool (label ^ " base code " ^ code) (str_contains base_out code);
+  assert_bool (label ^ " base phrase") (str_contains base_out needle)
+
 (* Lane-31 shape rules (CBL-63/64/65) ride the StringRule constructor
    with the written operand's location and the rule code. *)
 let check_cbl_shape ~label ~code ~message ~line ~col source =
@@ -482,6 +506,7 @@ type shape = {
   sname : string;
   ws : string list;
   linkage : string list;
+  select : string list;
   read : string;
   sub : string;
   write : string;
@@ -514,6 +539,7 @@ let shape_flat =
     ws =
       [ "01 AA PIC 9(4) OCCURS 3 TIMES VALUE 7."; "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "AA";
     sub = "AA(2)";
     write = "AA";
@@ -531,6 +557,7 @@ let shape_group =
         "05 X PIC 9(4) VALUE 7.";
         "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "X";
     sub = "X(2)";
     write = "X";
@@ -552,6 +579,7 @@ let shape_qual =
         "05 X PIC 9 VALUE 8.";
         "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "X OF G";
     sub = "X OF G(2)";
     write = "X OF G";
@@ -566,6 +594,7 @@ let shape_linkage =
     sname = "linkage";
     ws = [ "01 N PIC 9." ];
     linkage = linkage_lk_table;
+    select = [];
     read = "LK-I";
     sub = "LK-I(2)";
     write = "LK-I";
@@ -580,6 +609,7 @@ let shape_lkroot =
     sname = "lkroot";
     ws = [ "01 N PIC 9." ];
     linkage = linkage_exploded_root;
+    select = [];
     read = "X";
     sub = "X(2)";
     write = "X";
@@ -601,6 +631,7 @@ let shape_ambiguous =
         "10 X PIC 9 VALUE 7.";
         "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "X";
     sub = "X(2)";
     write = "X";
@@ -622,6 +653,7 @@ let shape_redefines =
         "05 X PIC 9 VALUE 7.";
         "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "X";
     sub = "X(2)";
     write = "X";
@@ -643,6 +675,7 @@ let shape_cond88 =
         "88 READY VALUE 7.";
         "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "READY";
     sub = "X(2)";
     write = "READY";
@@ -667,6 +700,7 @@ let shape_redefines_group =
         "05 X PIC 9 VALUE 7.";
         "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "X";
     sub = "X(2)";
     write = "X";
@@ -691,6 +725,7 @@ let shape_qdrop_rev =
         "05 X PIC 9 VALUE 7.";
         "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "X OF G";
     sub = "X OF G(2)";
     write = "X OF G";
@@ -710,6 +745,7 @@ let shape_lkroot_bare =
     sname = "lkroot-bare";
     ws = [ "01 N PIC 9." ];
     linkage = linkage_exploded_root;
+    select = [];
     read = "INPUT-DATA";
     sub = "INPUT-DATA(2)";
     write = "INPUT-DATA";
@@ -739,6 +775,7 @@ let shape_dynlink =
     sname = "dynlink";
     ws = [ "01 N PIC 9." ];
     linkage = linkage_dynamic;
+    select = [];
     read = "DY";
     sub = "DY(2)";
     write = "DY";
@@ -759,11 +796,295 @@ let shape_dynws =
     sname = "dynws";
     ws = [ "01 X PIC 9 OCCURS DYNAMIC."; "01 N PIC 9 VALUE 0." ];
     linkage = linkage_unused;
+    select = [];
     read = "X";
     sub = "X(2)";
     write = "X";
     exp_read = R62D ("X", "X");
     exp_write = R62D ("X", "X");
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+(* R5 SELECT-shadowed tables: one shape per SELECT form. The SELECT
+   clause binds SLX to a scalar inside the WORKING-STORAGE TLets, so
+   the same-named WS table declaration is shadowed: every element
+   position compiles (no CBL-62) and writes bind the scalar, on every
+   template where the slot reaches the seam. PIC 9 so the arithmetic
+   templates' numeric-operand rule lets the seam run (as for [dynws]).
+   The lane-31 STRING/UNSTRING shape rules still judge the declared
+   OCCURS table (see [select_write_exp]). Compile-only (eval_ok
+   false): the SELECT value, not the WS VALUE, flows at run time;
+   ACCEPT behavior for shadows is pinned by the fixed cases below. *)
+let sel_ws =
+  [
+    "01 SLX PIC 9 OCCURS 3 TIMES VALUE 7.";
+    "01 N PIC 9 VALUE 0.";
+  ]
+
+let shape_sel_keyhash =
+  {
+    sname = "sel-keyhash";
+    ws = sel_ws;
+    linkage = linkage_unused;
+    select =
+      [
+        "ON-CHAIN-IO SECTION.";
+        "REFERENCE-SCRIPT-CONTROL.";
+        "SELECT SLX ASSIGN TO KEY-HASH \"4142\".";
+      ];
+    read = "SLX";
+    sub = "SLX(2)";
+    write = "SLX";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+let shape_sel_scripthash =
+  {
+    sname = "sel-scripthash";
+    ws = sel_ws;
+    linkage = linkage_unused;
+    select =
+      [
+        "ON-CHAIN-IO SECTION.";
+        "REFERENCE-SCRIPT-CONTROL.";
+        "SELECT SLX ASSIGN TO SCRIPT-HASH \""
+        ^ String.make 56 '0'
+        ^ "\".";
+      ];
+    read = "SLX";
+    sub = "SLX(2)";
+    write = "SLX";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+let shape_sel_assetname =
+  {
+    sname = "sel-assetname";
+    ws = sel_ws;
+    linkage = linkage_unused;
+    select =
+      [
+        "ON-CHAIN-IO SECTION.";
+        "REFERENCE-SCRIPT-CONTROL.";
+        "SELECT SLX ASSIGN TO ASSET-NAME \"POOL\".";
+      ];
+    read = "SLX";
+    sub = "SLX(2)";
+    write = "SLX";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+let shape_sel_policyid =
+  {
+    sname = "sel-policyid";
+    ws = sel_ws;
+    linkage = linkage_unused;
+    select =
+      [
+        "ON-CHAIN-IO SECTION.";
+        "REFERENCE-SCRIPT-CONTROL.";
+        "SELECT SLX ASSIGN TO POLICY-ID \"abcd\".";
+      ];
+    read = "SLX";
+    sub = "SLX(2)";
+    write = "SLX";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+let shape_sel_datumhash =
+  {
+    sname = "sel-datumhash";
+    ws = sel_ws;
+    linkage = linkage_unused;
+    select =
+      [
+        "ON-CHAIN-IO SECTION.";
+        "REFERENCE-SCRIPT-CONTROL.";
+        "SELECT SLX ASSIGN TO DATUM-HASH \"abcd\".";
+      ];
+    read = "SLX";
+    sub = "SLX(2)";
+    write = "SLX";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+let shape_sel_data =
+  {
+    sname = "sel-data";
+    ws = sel_ws;
+    linkage = linkage_unused;
+    select =
+      [
+        "ON-CHAIN-IO SECTION.";
+        "REFERENCE-SCRIPT-CONTROL.";
+        "SELECT SLX ASSIGN TO DATUM \"payload\".";
+      ];
+    read = "SLX";
+    sub = "SLX(2)";
+    write = "SLX";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+let shape_sel_utxo =
+  {
+    sname = "sel-utxo";
+    ws = sel_ws;
+    linkage = linkage_unused;
+    select =
+      [
+        "ON-CHAIN-IO SECTION.";
+        "REFERENCE-INPUT-CONTROL.";
+        "SELECT SLX ASSIGN TO UTXO-REFERENCE \""
+        ^ String.make 64 '0'
+        ^ "#2\".";
+      ];
+    read = "SLX";
+    sub = "SLX(2)";
+    write = "SLX";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+let shape_sel_refinput =
+  {
+    sname = "sel-refinput";
+    ws = sel_ws;
+    linkage = linkage_unused;
+    select =
+      [
+        "ON-CHAIN-IO SECTION.";
+        "REFERENCE-INPUT-CONTROL.";
+        "SELECT SLX ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH \""
+        ^ String.make 56 '0'
+        ^ "\".";
+      ];
+    read = "SLX";
+    sub = "SLX(2)";
+    write = "SLX";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+(* R5 full-width REDEFINES of a table: the alias reads the base list
+   (the term IS the base term), so element positions refuse CBL-62
+   naming the base OCCURS item; whole positions (DISPLAY, whole-list
+   FUNCTION params) pass — pinned by the fixed whole cases below.
+   Compile-only here (eval_ok false); the subscripted read and the
+   element refusal are pinned by fixed cases too. *)
+let shape_redefines_table =
+  {
+    sname = "redefines-table";
+    ws =
+      [
+        "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+        "01 X REDEFINES A PIC 9.";
+        "01 N PIC 9 VALUE 0.";
+      ];
+    linkage = linkage_unused;
+    select = [];
+    read = "X";
+    sub = "X(2)";
+    write = "X";
+    exp_read = R62 ("X", "A", 3);
+    exp_write = R62 ("X", "A", 3);
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+(* R5 full-width REDEFINES of a full-width REDEFINES of a table: the
+   recursion carries the base table's kind through both aliases, so
+   element positions refuse CBL-62 naming the base OCCURS item. *)
+let shape_redefines_chaintable =
+  {
+    sname = "redefines-chaintable";
+    ws =
+      [
+        "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+        "01 X REDEFINES A PIC 9.";
+        "01 Y REDEFINES X PIC 9.";
+        "01 N PIC 9 VALUE 0.";
+      ];
+    linkage = linkage_unused;
+    select = [];
+    read = "Y";
+    sub = "Y(2)";
+    write = "Y";
+    exp_read = R62 ("Y", "A", 3);
+    exp_write = R62 ("Y", "A", 3);
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+(* R5 partial-width REDEFINES of a table element group: the window
+   narrows the value, so the alias is a scalar extraction and element
+   positions compile, as base does. Compile-only: the extraction over
+   the group subordinate faults at run time on both compilers
+   (parity pinned by the fixed case below). *)
+let shape_redefines_partial =
+  {
+    sname = "redefines-partial";
+    ws =
+      [
+        "01 G OCCURS 3 TIMES.";
+        "05 F PIC 9(4) VALUE 7.";
+        "01 R REDEFINES F PIC 9(2).";
+        "01 N PIC 9(4) VALUE 0.";
+      ];
+    linkage = linkage_unused;
+    select = [];
+    read = "R";
+    sub = "R(2)";
+    write = "R";
+    exp_read = Compiles;
+    exp_write = Compiles;
+    slot_value = 7;
+    eval_ok = false;
+  }
+
+(* R5 REDEFINES of a REDEFINES (scalar chain): each window covers the
+   whole of its base, so the read is the base value and element
+   positions compile, as base does. Compile-only here; the
+   narrowing-chain parity is pinned by the fixed case below. *)
+let shape_redefines_chain =
+  {
+    sname = "redefines-chain";
+    ws =
+      [
+        "01 A PIC 9(3) VALUE 123.";
+        "01 X REDEFINES A PIC 9(3).";
+        "01 Y REDEFINES X PIC 9(3).";
+        "01 N PIC 9 VALUE 0.";
+      ];
+    linkage = linkage_unused;
+    select = [];
+    read = "Y";
+    sub = "Y(2)";
+    write = "Y";
+    exp_read = Compiles;
+    exp_write = Compiles;
     slot_value = 7;
     eval_ok = false;
   }
@@ -791,6 +1112,28 @@ type template = {
   sub_kind : sub_kind;
 }
 
+(* R5 shapes shared by the operand templates: the SELECT shadows
+   and the REDEFINES alias/table shapes. Appended at the end so
+   [List.hd]-based compare tests keep their historic first shape. *)
+let r5_r_shapes =
+  [
+    shape_sel_keyhash;
+    shape_sel_scripthash;
+    shape_sel_assetname;
+    shape_sel_policyid;
+    shape_sel_datumhash;
+    shape_sel_data;
+    shape_sel_utxo;
+    shape_sel_refinput;
+    shape_redefines_table;
+    shape_redefines_chaintable;
+    shape_redefines_partial;
+    shape_redefines_chain;
+  ]
+
+let is_select_sname sname =
+  String.length sname >= 4 && String.sub sname 0 4 = "sel-"
+
 let default_r_shapes =
   [
     shape_flat;
@@ -805,6 +1148,7 @@ let default_r_shapes =
     shape_dynlink;
     shape_dynws;
   ]
+  @ r5_r_shapes
 
 (* Bare-IDENTIFIER productions admit no qualified spelling
    (csv items, ASSERT/VALIDATE bare ids, SET/COMPUTE/STRING/UNSTRING/
@@ -813,9 +1157,17 @@ let default_r_shapes =
    except qual; operand-position templates additionally cover qual.
    VALIDATE SIGNATURE/TIME-RANGE and EVALUATE MATCHING drop their
    qualifiers before reading and classify the bare name the read
-   binds ([refuse_flattened_qualified]), in both declaration orders:
-   val-sig, val-time-after, val-time-before and matching use
-   [dropping_r_shapes] instead. *)
+   binds (the kind the term call returns, via [binding_kind_of]),
+   in both declaration orders: val-sig, val-time-after,
+   val-time-before and matching use [dropping_r_shapes] instead. *)
+(* UTXO-REFERENCE SELECT values only support equality comparisons in
+   procedure conditions (a pre-existing validation: CURRENT-SPENDING-
+   UTXO and UTXO-REFERENCE operands reject THRU ranges and UNTIL
+   magnitude comparisons). The THRU-range and UNTIL templates therefore
+   skip the sel-utxo shape; every other SELECT form applies there. *)
+let r_shapes_no_utxo =
+  List.filter (fun sh -> sh.sname <> "sel-utxo") default_r_shapes
+
 let r_shapes_noqual =
   [
     shape_flat;
@@ -829,6 +1181,7 @@ let r_shapes_noqual =
     shape_dynlink;
     shape_dynws;
   ]
+  @ r5_r_shapes
 
 (* Qualifier-dropping templates keep the table-first qual shape (the
    bare read resolves to the scalar, so it compiles — see [exp_of])
@@ -851,6 +1204,7 @@ let default_w_shapes =
     shape_dynlink;
     shape_dynws;
   ]
+  @ r5_r_shapes
 
 (* Arithmetic templates (ADD/SUBTRACT/COMPUTE, plain and scoped)
    reject a GROUP operand with their own shape rule (TYPE002: operand
@@ -1008,7 +1362,7 @@ let r_templates =
       prod = "value_or_condition RangeCond low";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = r_shapes_no_utxo;
       mk =
         (fun ~slot ~valu:_ ->
           [
@@ -1026,7 +1380,7 @@ let r_templates =
       prod = "value_or_condition RangeCond high";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = r_shapes_no_utxo;
       mk =
         (fun ~slot ~valu:_ ->
           [
@@ -1477,6 +1831,16 @@ let r_templates2 =
           shape_lkroot_bare;
           shape_dynlink;
           shape_dynws;
+          shape_sel_keyhash;
+          shape_sel_scripthash;
+          shape_sel_assetname;
+          shape_sel_policyid;
+          shape_sel_datumhash;
+          shape_sel_data;
+          shape_sel_utxo;
+          shape_sel_refinput;
+          shape_redefines_partial;
+          shape_redefines_chain;
         ];
       mk =
         (fun ~slot ~valu:_ ->
@@ -1650,7 +2014,7 @@ let r_templates2 =
       prod = "PerformUntil until";
       kind = R;
       comps = [];
-      shapes = default_r_shapes;
+      shapes = r_shapes_no_utxo;
       mk =
         (fun ~slot ~valu ->
           [
@@ -2115,33 +2479,92 @@ let is_dropping_tid tid =
   | "matching" | "val-sig" | "val-time-after" | "val-time-before" -> true
   | _ -> false
 
-let exp_of t sh =
-  match t.kind with
-  | R when is_dropping_tid t.tid && sh.sname = "qual" ->
-      (* The shared qual shape declares the table first: the dropping
-         production flattens `X OF G` to the bare name, which resolves
-         to the scalar H.X — compiles (the table-last order is
-         [shape_qdrop_rev]). *)
-      Compiles
-  | R when t.tid = "display"
-           && (sh.sname = "lkroot-bare" || sh.sname = "dynlink"
-              || sh.sname = "dynws") ->
-      (* DISPLAY traces one UPLC value: the exploded root's whole list,
-         the dynamic list, or the bound dynamic scalar — legal in all
-         three cases (like an OCCURS item itself). *)
-      Compiles
-  | R -> sh.exp_read
-  | W -> (
-      match sh.sname with
-      | "redefines" -> (
-          match string_write_redefines t.tid with
-          | Some exp -> exp
-          | None -> sh.exp_write)
-      | "redefines-group" -> (
-          match string_write_redefines_group t.tid with
-          | Some exp -> exp
-          | None -> sh.exp_write)
-      | _ -> sh.exp_write)
+(* R5: the SELECT-shadowed names resolve to scalars, so the lane-31
+   STRING/UNSTRING shape rules judge the declared OCCURS table where
+   they apply (the CBL-62 check passes first, as for scalars). *)
+let select_write_exp tid =
+  match tid with
+  | "string-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             "STRING INTO target SLX must be an elementary alphanumeric \
+              (PIC X) item: it is an OCCURS table." ))
+  | "string-pointer" ->
+      Some
+        (RShape
+           ( "CBL-64",
+             "STRING pointer SLX must be an integer item large enough \
+              to hold 33 (target size 32 + 1): it is an OCCURS table." ))
+  | "unstring-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             "UNSTRING receiver SLX must be an elementary alphanumeric \
+              (PIC X) item: it is an OCCURS table." ))
+  | "unstring-pointer" ->
+      Some
+        (RShape
+           ( "CBL-64",
+             "UNSTRING pointer SLX must be an integer item large enough \
+              to hold 7 (source size 6 + 1): it is an OCCURS table." ))
+  | "unstring-tally" ->
+      Some
+        (RShape
+           ( "CBL-65",
+             "UNSTRING TALLYING IN counter SLX must be an integer item: \
+              it is an OCCURS table." ))
+  | _ -> None
+
+(* R5: the partial/chain REDEFINES aliases read as PIC 9 scalars
+   (the CBL-62 check passes), but the lane-31 STRING/UNSTRING shape
+   rules resolve through the alias and judge the base: a table
+   subordinate or another alias is not a plain item, so all five
+   write slots refuse with the alias tail. Every other position
+   compiles. *)
+let alias_string_write_exp tid slot =
+  let tail = "it is a REDEFINES alias." in
+  match tid with
+  | "string-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             Printf.sprintf
+               "STRING INTO target %s must be an elementary alphanumeric \
+                (PIC X) item: %s"
+               slot tail ))
+  | "string-pointer" ->
+      Some
+        (RShape
+           ( "CBL-64",
+             Printf.sprintf
+               "STRING pointer %s must be an integer item large enough \
+                to hold 33 (target size 32 + 1): %s"
+               slot tail ))
+  | "unstring-target" ->
+      Some
+        (RShape
+           ( "CBL-63",
+             Printf.sprintf
+               "UNSTRING receiver %s must be an elementary alphanumeric \
+                (PIC X) item: %s"
+               slot tail ))
+  | "unstring-pointer" ->
+      Some
+        (RShape
+           ( "CBL-64",
+             Printf.sprintf
+               "UNSTRING pointer %s must be an integer item large enough \
+                to hold 7 (source size 6 + 1): %s"
+               slot tail ))
+  | "unstring-tally" ->
+      Some
+        (RShape
+           ( "CBL-65",
+             Printf.sprintf
+               "UNSTRING TALLYING IN counter %s must be an integer item: %s"
+               slot tail ))
+  | _ -> None
 
 (* Lane-31 lowering reads STRING/UNSTRING sources and delimiters as
    byte strings (length/slice primops on the bound operand). A numeric
@@ -2264,11 +2687,47 @@ let id_of tid sname = Printf.sprintf "MX-%s-%s" tid sname
 
 (* (a) cell: unsubscripted refuses (or compiles for the redefines
    positive control). *)
+let exp_of t sh =
+  match t.kind with
+  | R when is_dropping_tid t.tid && sh.sname = "qual" ->
+      (* The shared qual shape declares the table first: the dropping
+         production flattens `X OF G` to the bare name, which resolves
+         to the scalar H.X — compiles (the table-last order is
+         [shape_qdrop_rev]). *)
+      Compiles
+  | R when t.tid = "display"
+           && (sh.sname = "lkroot-bare" || sh.sname = "dynlink"
+              || sh.sname = "dynws") ->
+      (* DISPLAY traces one UPLC value: the exploded root's whole list,
+         the dynamic list, or the bound dynamic scalar — legal in all
+         three cases (like an OCCURS item itself). *)
+      Compiles
+  | R -> sh.exp_read
+  | W -> (
+      match sh.sname with
+      | "redefines" -> (
+          match string_write_redefines t.tid with
+          | Some exp -> exp
+          | None -> sh.exp_write)
+      | "redefines-group" -> (
+          match string_write_redefines_group t.tid with
+          | Some exp -> exp
+          | None -> sh.exp_write)
+      | s when is_select_sname s -> (
+          match select_write_exp t.tid with
+          | Some exp -> exp
+          | None -> sh.exp_write)
+      | "redefines-partial" | "redefines-chain" -> (
+          match alias_string_write_exp t.tid sh.write with
+          | Some exp -> exp
+          | None -> sh.exp_write)
+      | _ -> sh.exp_write)
+
 let test_a t sh _ =
   let slot = slot_of t sh in
   let body = t.mk ~slot ~valu:sh.slot_value in
   let source, body_start =
-    build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~linkage:sh.linkage
+    build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select ~linkage:sh.linkage
       ~body
   in
   let label = Printf.sprintf "mx-a-%s-%s" t.tid sh.sname in
@@ -2319,7 +2778,7 @@ let test_b t sh _ =
   | SubNone -> (
       let body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
       let source, _ =
-        build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select
           ~linkage:sh.linkage ~body
       in
       match try_compile_uplc ~label ~source with
@@ -2330,7 +2789,7 @@ let test_b t sh _ =
   | SubOperand when is_linkage_write -> (
       let body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
       let source, body_start =
-        build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select
           ~linkage:sh.linkage ~body
       in
       let off, col = find_slot body sh.sub in
@@ -2344,7 +2803,7 @@ let test_b t sh _ =
       let base_exe = require_base () in
       let body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
       let source, _ =
-        build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select
           ~linkage:sh.linkage ~body
       in
       let base_rc, base_out = cli_compile_o1 base_exe source in
@@ -2361,7 +2820,7 @@ let test_b t sh _ =
       in
       let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
       let source, _ =
-        build ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select
           ~linkage:sh.linkage ~body
       in
       match try_compile_uplc ~label ~source with
@@ -2402,15 +2861,28 @@ let test_form_compare t _ =
     build ~id:("MXA-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
       ~body:a_body
   in
-  (* Base (cb47f3f91) compiles every unsubscripted cell, including
-     numeric-table write positions: the old lowering binds the table
+  (* Base (cb47f3f91) compiled every unsubscripted cell, including
+     numeric-table write positions: the old lowering bound the table
      name raw (delimiters ignored, pointer ignored) instead of
-     refusing. New refuses tables first (CBL-62, one diagnostic). The
-     lane-31 staging line refuses the four shape-rule write slots with
-     CBL-63/CBL-64 instead; that contrast is covered by the survey vs
-     the staging head, not by this base pin. *)
-  let base_a_rc, _ = cli_compile_o1 base_exe a_source in
-  assert_equal ~msg:(label ^ " base accepts unsubscripted") 0 base_a_rc;
+     refusing. New refuses tables first (CBL-62, one diagnostic).
+     Against the staging baseline (lane-31, no CBL-62) the five
+     STRING/UNSTRING shape-rule slots are refused with CBL-63/64/65
+     instead — pinned here with the staging diagnostic; every other
+     template keeps the base-ACCEPTS pin. *)
+  let base_a_rc, base_a_out = cli_compile_o1 base_exe a_source in
+  (match t.tid with
+   | "string-target" ->
+       check_base_shape ~label ~code:"[CBL-63]" ~needle:"must be an elementary alphanumeric" base_a_rc base_a_out
+   | "string-pointer" ->
+       check_base_shape ~label ~code:"[CBL-64]" ~needle:"must be an integer item large enough" base_a_rc base_a_out
+   | "unstring-target" ->
+       check_base_shape ~label ~code:"[CBL-63]" ~needle:"must be an elementary alphanumeric" base_a_rc base_a_out
+   | "unstring-pointer" ->
+       check_base_shape ~label ~code:"[CBL-64]" ~needle:"must be an integer item large enough" base_a_rc base_a_out
+   | "unstring-tally" ->
+       check_base_shape ~label ~code:"[CBL-65]" ~needle:"must be an integer item" base_a_rc base_a_out
+   | _ ->
+       assert_equal ~msg:(label ^ " base accepts unsubscripted") 0 base_a_rc);
   (match t.sub_kind with
   | SubNA -> ()
   | SubNone -> (
@@ -3152,11 +3624,19 @@ let test_amb_fp _ =
    storage; both compilers fault the comparison the same way (R3
    evidence: base/head eval rc=6 "Type mismatch"), so this pins rc
    parity, not ACCEPT. *)
+(* R5 finding 2 (REVISE-1): a full-width REDEFINES alias of a table
+   carries the table — the old base-compiles-plus-runtime-fault parity
+   pin becomes the decided CBL-62 refusal, naming the base OCCURS
+   item. The staging baseline still compiles and faults at run time
+   (evaluate 6), proving the contrast the rule order decides: a
+   working program without an unsubscripted table reference keeps its
+   output; an unsubscripted table read is a located compile error. *)
 let test_redefines_table _ =
   require_pluc ();
   let new_exe = require_cli () in
   let base_exe = require_base () in
-  let source, _ =
+  let body = [ "IF X IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ] in
+  let source, body_start =
     build ~id:"MX-REDEF-TABLE"
       ~ws:
         [
@@ -3164,16 +3644,330 @@ let test_redefines_table _ =
           "01 X REDEFINES A PIC 9.";
           "01 N PIC 9 VALUE 0.";
         ]
-      ~linkage:linkage_unused
-      ~body:[ "IF X IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+      ~linkage:linkage_unused ~body
   in
-  let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"redefines-table new compiles" 0 new_rc;
+  let off, col = find_slot body "X" in
+  check_cbl62 ~label:"mx-redefines-table" ~field:"X" ~occurs:"A" ~count:3
+    ~line:(body_start + off) ~col source;
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"redefines-table base compiles" 0 base_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"redefines-table pluc rc" base_eval new_eval
+  assert_equal ~msg:"redefines-table base faults at run time" 6 base_eval;
+  (* The new CLI refuses from its own seat as well (in addition to
+     the in-process pin above). *)
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_bool "redefines-table new refuses" (new_rc <> 0);
+  assert_bool "redefines-table new CBL-62" (str_contains new_out "[CBL-62]")
+
+(* R5 finding 1 (REVISE-0): the SELECT wrapper binds SLX around the
+   body, shadowing the same-named WS table — the read uses the SELECT
+   scalar, so no CBL-62 fires on either compiler, and both ACCEPT
+   with byte-identical UPLC. *)
+let test_r5_select_shadow _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build_select ~id:"MX-R5-SELSHADOW"
+      ~ws:
+        [
+          "01 SLX PIC X(2) OCCURS 3 TIMES VALUE \"ZZ\".";
+          "01 B PIC X(2).";
+        ]
+      ~select:
+        [
+          "ON-CHAIN-IO SECTION.";
+          "REFERENCE-SCRIPT-CONTROL.";
+          "SELECT SLX ASSIGN TO KEY-HASH \"4142\".";
+        ]
+      ~linkage:linkage_unused
+      ~body:
+        [
+          "MOVE FUNCTION UN-B-DATA(SLX) TO B.";
+          "IF FUNCTION EQUALS-BYTES(B, \"AB\") ACCEPT ELSE REJECT END-IF.";
+        ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r5 selshadow base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r5 selshadow base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r5 selshadow new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r5 selshadow new ACCEPTs" 0 new_eval;
+  assert_equal ~msg:"r5 selshadow byte-identical" base_out new_out
+
+(* R5 finding 1, whole positions: a SELECT-shadowed table at DISPLAY
+   and whole-list FUNCTION positions reads the SELECT scalar on both
+   compilers — ACCEPT with byte-identical UPLC. *)
+let test_r5_select_whole _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build_select ~id:"MX-R5-SELWHOLE"
+      ~ws:
+        [
+          "01 SLX PIC X(2) OCCURS 3 TIMES VALUE \"ZZ\".";
+          "01 B PIC X(2).";
+          "01 D USAGE DATA.";
+        ]
+      ~select:
+        [
+          "ON-CHAIN-IO SECTION.";
+          "REFERENCE-SCRIPT-CONTROL.";
+          "SELECT SLX ASSIGN TO KEY-HASH \"4142\".";
+        ]
+      ~linkage:linkage_unused
+      ~body:
+        [
+          "DISPLAY SLX.";
+          "MOVE FUNCTION SERIALISE-DATA(SLX) TO D.";
+          "ACCEPT.";
+        ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r5 selwhole base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r5 selwhole base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r5 selwhole new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r5 selwhole new ACCEPTs" 0 new_eval;
+  assert_equal ~msg:"r5 selwhole byte-identical" base_out new_out
+
+(* R5 finding 2, wide alias (new.py alias-table-wide): the 3-digit
+   window covers the whole 1-digit base field, so the term is the
+   base list and the element read carries the table — CBL-62 naming
+   the base OCCURS item. Staging still compiles and faults (evaluate
+   6). *)
+let test_r5_alias_wide _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let body = [ "COMPUTE N = FUNCTION ADD-INTEGER(X, 1)."; "IF N = 8 ACCEPT ELSE REJECT END-IF." ] in
+  let source, body_start =
+    build ~id:"MX-R5-ALIASWIDE"
+      ~ws:
+        [
+          "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 X REDEFINES A PIC 9(3).";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused ~body
+  in
+  let off, col = find_slot body "X" in
+  check_cbl62 ~label:"mx-r5-aliaswide" ~field:"X" ~occurs:"A" ~count:3
+    ~line:(body_start + off) ~col source;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r5 aliaswide base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r5 aliaswide base faults at run time" 6 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_bool "r5 aliaswide new refuses" (new_rc <> 0);
+  assert_bool "r5 aliaswide new CBL-62" (str_contains new_out "[CBL-62]")
+
+(* R5 finding 2, identity alias (new.py alias-table-identity): the
+   1-digit window is the whole base field — same decided refusal,
+   same staging fault. *)
+let test_r5_alias_identity _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let body = [ "COMPUTE N = FUNCTION ADD-INTEGER(X, 1)."; "IF N = 8 ACCEPT ELSE REJECT END-IF." ] in
+  let source, body_start =
+    build ~id:"MX-R5-ALIASIDENT"
+      ~ws:
+        [
+          "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 X REDEFINES A PIC 9.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused ~body
+  in
+  let off, col = find_slot body "X" in
+  check_cbl62 ~label:"mx-r5-aliasident" ~field:"X" ~occurs:"A" ~count:3
+    ~line:(body_start + off) ~col source;
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r5 aliasident base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r5 aliasident base faults at run time" 6 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_bool "r5 aliasident new refuses" (new_rc <> 0);
+  assert_bool "r5 aliasident new CBL-62" (str_contains new_out "[CBL-62]")
+
+(* R5 new.py pattern-in-loop: a working program whose loop threads an
+   arm-bound table name — both compilers compile and ACCEPT (no new
+   refusal); UPLC bytes differ across the lane generations, so only
+   compile and evaluate parity is pinned here. *)
+let test_r5_pattern_in_loop _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  (* The reviewer's linkage/datum: D is a USAGE DATA ScriptInfo
+     field and the datum carries Constr 0 [Constr 0 [I 8]]. *)
+  let linkage_d =
+    [
+      "LINKAGE SECTION.";
+      "01 SCRIPT-CONTEXT.";
+      "05 FILLER PIC X(1).";
+      "05 FILLER PIC X(1).";
+      "05 SCRIPT-INFO.";
+      "10 INPUT-DATA.";
+      "15 D USAGE DATA.";
+    ]
+  in
+  let arg = spending_arg "Constr 0 [Constr 0 [I 8]]" in
+  let source, _ =
+    build ~id:"MX-R5-PATLOOP"
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7."; "01 I PIC 9." ]
+      ~linkage:linkage_d
+      ~body:
+        [
+          "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+          "EVALUATE MATCHING D";
+          "WHEN CONSTR 0 (X)";
+          "IF X = 8 ACCEPT ELSE REJECT END-IF";
+          "WHEN OTHER REJECT END-EVALUATE";
+          "END-PERFORM.";
+          "ACCEPT.";
+        ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r5 patloop base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out arg in
+  assert_equal ~msg:"r5 patloop base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r5 patloop new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out arg in
+  assert_equal ~msg:"r5 patloop new ACCEPTs" 0 new_eval
+
+(* R5 whole positions of a full-width table alias: DISPLAY traces the
+   whole base list (ACCEPT, byte-identical); a whole-list FUNCTION
+   argument faults identically on both compilers (parity) — the alias
+   is the base term, so whole positions pass exactly as base does. *)
+let test_r5_fw_whole _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let ws =
+    [
+      "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+      "01 X REDEFINES A PIC 9.";
+      "01 N PIC 9 VALUE 0.";
+      "01 B PIC X.";
+    ]
+  in
+  let disp, _ =
+    build ~id:"MX-R5-FWDISP" ~ws ~linkage:linkage_unused
+      ~body:[ "DISPLAY X."; "ACCEPT." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe disp in
+  assert_equal ~msg:"r5 fwdisplay base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r5 fwdisplay base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe disp in
+  assert_equal ~msg:"r5 fwdisplay new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r5 fwdisplay new ACCEPTs" 0 new_eval;
+  assert_equal ~msg:"r5 fwdisplay byte-identical" base_out new_out;
+  let ser, _ =
+    build ~id:"MX-R5-FWSER" ~ws ~linkage:linkage_unused
+      ~body:
+        [
+          "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
+          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+        ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe ser in
+  assert_equal ~msg:"r5 fwser base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_bool "r5 fwser base faults" (base_eval <> 0);
+  let new_rc, new_out = cli_compile_o1 new_exe ser in
+  assert_equal ~msg:"r5 fwser new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r5 fwser fault parity" base_eval new_eval
+
+(* R5 subscripted read through a full-width table alias: the alias
+   reads the base list, so X(2) is the second element on both
+   compilers — ACCEPT with byte-identical UPLC. *)
+let test_r5_table_sub _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R5-TABLESUB"
+      ~ws:
+        [
+          "01 A PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 X REDEFINES A PIC 9.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "IF X(2) IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r5 tablesub base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"r5 tablesub base ACCEPTs" 0 base_eval;
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r5 tablesub new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r5 tablesub new ACCEPTs" 0 new_eval;
+  assert_equal ~msg:"r5 tablesub byte-identical" base_out new_out
+
+(* R5 partial-width REDEFINES of a table element group, and the
+   narrowing REDEFINES chain: both compilers compile (the alias is a
+   scalar extraction) and agree at run time — compile and evaluate
+   parity, as base does. *)
+let test_r5_partial_parity _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R5-PARTIAL"
+      ~ws:
+        [
+          "01 G OCCURS 3 TIMES.";
+          "05 F PIC 9(4) VALUE 7.";
+          "01 R REDEFINES F PIC 9(2).";
+          "01 N PIC 9(4) VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "IF R IS EQUAL TO 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r5 partial base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r5 partial new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r5 partial eval parity" base_eval new_eval
+
+let test_r5_narrow_chain_parity _ =
+  require_pluc ();
+  let new_exe = require_cli () in
+  let base_exe = require_base () in
+  let source, _ =
+    build ~id:"MX-R5-NARROWCHAIN"
+      ~ws:
+        [
+          "01 A PIC 9(3) VALUE 123.";
+          "01 X REDEFINES A PIC 9(2).";
+          "01 Y REDEFINES X PIC 9.";
+          "01 N PIC 9 VALUE 0.";
+        ]
+      ~linkage:linkage_unused
+      ~body:[ "IF Y IS EQUAL TO 12 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_equal ~msg:"r5 narrowchain base compiles" 0 base_rc;
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  let new_rc, new_out = cli_compile_o1 new_exe source in
+  assert_equal ~msg:"r5 narrowchain new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_equal ~msg:"r5 narrowchain eval parity" base_eval new_eval
 
 (* Reviewer qualified-ambiguous-missed: `X OF G` on the
    scalar-first declarations resolves last-in-preorder, the table
@@ -3706,8 +4500,13 @@ let test_r4_dynamic_string_target _ =
   let off, col = find_slot body "X" in
   check_cbl62_dyn ~label:"mx-r4-dynstr" ~field:"X" ~occurs:"X"
     ~line:(body_start + off) ~col source;
-  let base_rc, _ = cli_compile_o1 base_exe source in
-  assert_equal ~msg:"r4 dynstr base compiles" 0 base_rc
+  (* Against the staging baseline (lane-31, no CBL-62) the STRING
+     target rule refuses CBL-63 instead: the old base-compiles pin
+     (old cabol-base bound the list raw) becomes a staging-refuses
+     pin. New's CBL-62 (rule order CBL-62 > CBL-63/64/65) is unchanged. *)
+  let base_rc, base_out = cli_compile_o1 base_exe source in
+  check_base_shape ~label:"mx-r4-dynstr" ~code:"[CBL-63]"
+    ~needle:"must be an elementary alphanumeric" base_rc base_out
 
 (* Ordered consequence: WS-dynamic scalars newly refuse at element
    positions (the declaration is a variable-length table). Base
@@ -4217,8 +5016,11 @@ let test_string_delim_numeric_divergence _ =
   assert_equal ~msg:"delimdiv base compiles" 0 base_rc;
   let new_rc, new_out = cli_compile_o1 new_exe source in
   assert_equal ~msg:"delimdiv new compiles" 0 new_rc;
+  (* The staging baseline shares the lane-31 lowering, so it REJECTs
+     the numeric delimiter exactly like new (the old base-ACCEPTs pin
+     held only against the old cabol-base). *)
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"delimdiv base ACCEPTs" 0 base_eval;
+  assert_bool "delimdiv base REJECTs numeric delimiter" (base_eval <> 0);
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_bool "delimdiv new REJECTs numeric delimiter" (new_eval <> 0)
 
@@ -4288,6 +5090,15 @@ let fixed_suite =
       "matrix ambiguous qualified refuses" >:: test_amb_qual_missed;
       "matrix qualifier-dropping base premise" >:: test_qual_flatten_base;
       "matrix redefines table parity" >:: test_redefines_table;
+      "matrix r5 select shadow" >:: test_r5_select_shadow;
+      "matrix r5 select whole" >:: test_r5_select_whole;
+      "matrix r5 alias wide" >:: test_r5_alias_wide;
+      "matrix r5 alias identity" >:: test_r5_alias_identity;
+      "matrix r5 pattern in loop" >:: test_r5_pattern_in_loop;
+      "matrix r5 fullwidth whole" >:: test_r5_fw_whole;
+      "matrix r5 table subscript" >:: test_r5_table_sub;
+      "matrix r5 partial parity" >:: test_r5_partial_parity;
+      "matrix r5 narrow chain parity" >:: test_r5_narrow_chain_parity;
       "matrix scalar dynamic call target" >:: test_call_scalar_target;
       "matrix multilevel fallback" >:: test_multilevel;
       "matrix search varying binder" >:: test_search_varying_binder;
