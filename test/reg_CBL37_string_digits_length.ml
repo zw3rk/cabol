@@ -1,7 +1,12 @@
 (** Lane 37 (user decision 2026-10-27): COBOL STRING numeric sources
     (S1: CBL-69 for signed sources, digits for unsigned PIC 9 and
     integer literals), numeric-delimiter refusals (S2: CBL-70), and
-    LENGTH OF on a PIC X scalar (S3: run-time byte length).
+    LENGTH OF on a PIC X scalar (S3: run-time byte length). Round 3
+    (Q1-Q4, user decision 2026-10-27): LENGTH OF a PIC 9(n)/S9(n)
+    scalar is the compile-time constant n (CBL-free value rule),
+    LENGTH OF a group is refused (CBL-71), a numeric UNSTRING source
+    is refused (CBL-72), and a PIC-less integer STRING source is
+    refused (CBL-73).
 
     Representation: an unsigned WS PIC 9 item holds a UPLC integer, so
     at the base commit 0a2b269ac every program below that uses one as
@@ -231,7 +236,10 @@ let lower_lane37_rule ~needle source =
 (* The program must be refused with [code] at the STRING/UNSTRING
    statement ([keyword] occurrence) with exactly [message]. Lane 37
    anchors source/delimiter refusals at the statement (operands carry
-   no spans and the lane adds no parser edits). *)
+   no spans and the lane adds no parser edits). Round 3: LENGTH OF
+   group refusals (CBL-71) anchor at the LENGTH OF expression
+   (the operand span the parser records for the arithmetic node),
+   so they use [keyword] "LENGTH OF" the same way. *)
 let assert_lane37_refused ~needle ~keyword ~code ~message source =
   let expected_line, expected_col =
     line_col_of source (index_after source 0 keyword)
@@ -599,6 +607,131 @@ let test_formatter_shared _ =
         ~expect:"(con bytestring #30373431)")
     [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
 
+(* Round 3 Q1 (user decision 2026-10-27): LENGTH OF a PIC 9(n)
+   scalar is n, the digit width (COBOL DISPLAY size). At the base
+   commit each of these compiles and then faults in pluc with
+   "Type mismatch: Expected list constant" (r3probes Q1a/Q1b/Q1c in
+   the lane scratch); here each stores the constant. *)
+let test_length_pic9_3 _ =
+  check_value_both ~label:"length-pic9-3"
+    ~ws:
+      ("       01 WS-N PIC 9(3) VALUE 42.\n"
+     ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           COMPUTE WS-LEN = LENGTH OF WS-N.
+           GOBACK RETURNING WS-LEN.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+
+(* Round 3 Q1: PIC 9 (no repeat) is width 1. *)
+let test_length_pic9_1 _ =
+  check_value_both ~label:"length-pic9-1"
+    ~ws:
+      ("       01 WS-N PIC 9 VALUE 5.\n"
+     ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           COMPUTE WS-LEN = LENGTH OF WS-N.
+           GOBACK RETURNING WS-LEN.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 1)"
+
+(* Round 3 Q1: signed PIC S9(4) is 4 as well (the sign does not
+   change the digit width). *)
+let test_length_pics9_4 _ =
+  check_value_both ~label:"length-pics9-4"
+    ~ws:
+      ("       01 WS-S PIC S9(4) VALUE -12.\n"
+     ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           COMPUTE WS-LEN = LENGTH OF WS-S.
+           GOBACK RETURNING WS-LEN.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 4)"
+
+(* Round 3 Q2/CBL-71: LENGTH OF a group item is a located compile
+   error naming the first members. Anchored at the LENGTH OF
+   operand (15:23-style); compiles cleanly at the base (r3probes
+   Q2) and faults there only at run time. *)
+let test_cbl71_group _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 GRP.\n"
+       ^ "           05 A PIC X(2) VALUE \"AB\".\n"
+       ^ "           05 B PIC X(3) VALUE \"CDE\".\n"
+       ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+      ~linkage:no_linkage
+              {|           COMPUTE WS-LEN = LENGTH OF GRP.
+           GOBACK RETURNING WS-LEN.
+|}
+  in
+  assert_lane37_refused ~needle:"GRP" ~keyword:"LENGTH OF" ~code:"CBL-71"
+    ~message:
+      "LENGTH OF a group item is not defined in CABOL (members are \
+       separate values); use LENGTH OF A, B."
+    source
+
+(* Round 3 Q3/CBL-72: a numeric UNSTRING source is a located
+   compile error. Compiles cleanly at the base (r3probes Q3). *)
+let test_cbl72_unstring_numeric _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 WS-N PIC 9(3) VALUE 42.\n"
+       ^ "       01 X PIC X(5) VALUE \"XXXXX\".\n"
+       ^ "       01 Y PIC X(5) VALUE \"YYYYY\".\n")
+      ~linkage:no_linkage
+              {|           UNSTRING WS-N DELIMITED BY "," INTO X Y
+           END-UNSTRING.
+           GOBACK RETURNING X.
+|}
+  in
+  assert_lane37_refused ~needle:"WS-N" ~keyword:"UNSTRING" ~code:"CBL-72"
+    ~message:
+      "UNSTRING source WS-N is numeric (PIC 9(3)); use an alphanumeric \
+       item."
+    source
+
+(* Round 3 Q4/CBL-73: a numeric STRING source with no PIC is a
+   located compile error. Compiles cleanly at the base (r3probes
+   Q4). An integer literal source keeps the static-digits path
+   (digits-literal above); only the PIC-less identifier is
+   refused. *)
+let test_cbl73_no_pic _ =
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 N VALUE 42.\n" ^ ws_out6)
+      ~linkage:no_linkage
+              {|           STRING "N=" DELIMITED BY SIZE N DELIMITED BY SIZE INTO WS-OUT
+           END-STRING.
+           GOBACK RETURNING WS-OUT.
+|}
+  in
+  assert_lane37_refused ~needle:"N" ~keyword:"STRING" ~code:"CBL-73"
+    ~message:
+      "STRING source N has no PIC; declare PIC 9(n) to give its digit \
+       width."
+    source
+
+(* Round 3 near-miss: UNSTRING of a PIC X source still compiles and
+   runs (only numeric sources are refused). *)
+let test_unstring_picx_source _ =
+  check_value_both ~label:"unstring-picx-source"
+    ~ws:
+      ("       01 WS-SRC PIC X(3) VALUE \"A,B\".\n"
+     ^ "       01 X PIC X(5) VALUE \"XXXXX\".\n"
+     ^ "       01 Y PIC X(5) VALUE \"YYYYY\".\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           UNSTRING WS-SRC DELIMITED BY "," INTO X Y
+           END-UNSTRING.
+           GOBACK RETURNING X.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
+
 let suite =
   "lane37_string_digits_length"
   >::: [
@@ -625,6 +758,13 @@ let suite =
          "length-picx-scalar" >:: test_length_picx_scalar;
          "length-picx-after-move" >:: test_length_picx_after_move;
          "length-list-unchanged" >:: test_length_list_unchanged;
+         "length-pic9-3" >:: test_length_pic9_3;
+         "length-pic9-1" >:: test_length_pic9_1;
+         "length-pics9-4" >:: test_length_pics9_4;
+         "cbl71-group" >:: test_cbl71_group;
+         "cbl72-unstring-numeric" >:: test_cbl72_unstring_numeric;
+         "cbl73-no-pic" >:: test_cbl73_no_pic;
+         "unstring-picx-source" >:: test_unstring_picx_source;
          "no-formatter-when-unused" >:: test_no_formatter_when_unused;
          "formatter-shared" >:: test_formatter_shared;
        ]
