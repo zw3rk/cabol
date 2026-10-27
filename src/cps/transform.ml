@@ -6282,22 +6282,27 @@ and transform_move_corresponding ctx src_record dest_record =
        so the source-leaf refusal points at it. *)
     List.iter
       (fun (src_name, dest_name) ->
-        match
-          Transform_expr.table_field_under_group ctx src_record src_name
-        with
-        | Some (occurs_name, count) ->
-            Transform_expr.raise_cbl62 ctx
-              ?loc:(Transform_expr.resolve_id_loc ctx src_record)
-              src_name occurs_name count
-        | None -> (
-            match
-              Transform_expr.table_field_under_group ctx dest_record dest_name
-            with
-            | Some (occurs_name, count) ->
-                Transform_expr.raise_cbl62 ctx
-                  ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-                  dest_name occurs_name count
-            | None -> ()))
+        if Transform_expr.is_cbl62_exempt ctx src_name then ()
+        else
+          match
+            Transform_expr.table_field_under_group ctx src_record src_name
+          with
+          | Some (occurs_name, count) ->
+              Transform_expr.raise_cbl62 ctx
+                ?loc:(Transform_expr.resolve_id_loc ctx src_record)
+                src_name occurs_name count
+          | None -> (
+              if Transform_expr.is_cbl62_exempt ctx dest_name then ()
+              else
+                match
+                  Transform_expr.table_field_under_group ctx dest_record
+                    dest_name
+                with
+                | Some (occurs_name, count) ->
+                    Transform_expr.raise_cbl62 ctx
+                      ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+                      dest_name occurs_name count
+                | None -> ()))
       matching_fields;
     let moves = List.map (fun (src_name, dest_name) ->
       (* Read source via its qualified WS binding so we don't
