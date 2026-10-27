@@ -2746,26 +2746,20 @@ and transform_operand ?(whole = None) ?loc ctx op =
         | Cabol_common.Ast.OpQualifiedArray _ ->
             unwrap_array_arg_by_pic op raw
         | _ ->
-            (* Multiply-bound LINKAGE names keep the base raw lowering
-               (single-binding rule): the G4 unwrap applies to
-               single-binding names only. *)
             let needs_unwrap =
               match op with
               | Cabol_common.Ast.OpIdentifier id ->
                   Field_resolver.find_field_hierarchical
                     ctx.linkage_records ctx.linkage_param_names id <> None
                   && not (is_value_override ctx id)
-                  && not (is_cbl62_exempt ctx id)
               | Cabol_common.Ast.OpQualified (field, record) ->
                   Field_resolver.resolve_qualified_field
                     ctx.linkage_records ctx.linkage_param_names field [record]
                   <> None
-                  && not (is_cbl62_exempt ctx field)
               | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
                   Field_resolver.resolve_qualified_field
                     ctx.linkage_records ctx.linkage_param_names field records
                   <> None
-                  && not (is_cbl62_exempt ctx field)
               | _ -> false
             in
             if not needs_unwrap then raw
@@ -3089,6 +3083,29 @@ and transform_operand ?(whole = None) ?loc ctx op =
                  let k_unlist = fresh_cont "constr_data_unlist" in
                  let k_constr = fresh_cont "constr_data" in
                  let r = fresh_var "constr_data_result" in
+                 (* G4 single-binding rule (R9 F1 audit): the tag
+                    unwrap is NEW in this lane — base used
+                    [unwrap_array_arg_by_pic] here — so a
+                    multiply-bound tag name takes the BASE code of
+                    this site, verbatim, while a single-binding name
+                    takes the new integer rule. *)
+                 let tag_unwrap =
+                   let exempt =
+                     match tag_op with
+                     | Cabol_common.Ast.OpIdentifier id ->
+                         is_cbl62_exempt ctx id
+                     | Cabol_common.Ast.OpQualified (field, _)
+                     | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
+                         is_cbl62_exempt ctx field
+                     | Cabol_common.Ast.OpArrayAccess (arr, _) ->
+                         is_cbl62_exempt ctx arr
+                     | Cabol_common.Ast.OpQualifiedArray (field, _, _) ->
+                         is_cbl62_exempt ctx field
+                     | _ -> false
+                   in
+                   if exempt then unwrap_array_arg_by_pic
+                   else unwrap_integer_arg_if_linkage
+                 in
                  TLet (fields_data,
                    lift_data_arg ~whole:(Some (List_param "CONSTR-DATA"))
                      fields_op,
@@ -3098,12 +3115,14 @@ and transform_operand ?(whole = None) ?loc ctx op =
                           helper (DEBT-CBL-DATA-ARRAY-REMAINDER G4):
                           array tags unwrap with the element PIC's
                           primop (the same [unwrap_array_arg_by_pic]
-                          rule as before), and a LINKAGE scalar tag —
-                          raw Data [I n] from the script context —
-                          unwraps with [PUnIData]. WS scalars and
-                          literals stay raw (native). *)
+                          rule as before), and a single-binding
+                          LINKAGE scalar tag — raw Data [I n] from
+                          the script context — unwraps with
+                          [PUnIData]. A multiply-bound tag keeps the
+                          base raw lowering ([tag_unwrap] above). WS
+                          scalars and literals stay raw (native). *)
                        TPrimApp (PConstrData,
-                         [unwrap_integer_arg_if_linkage tag_op
+                         [tag_unwrap tag_op
                             (transform_operand ctx tag_op);
                           TVar fields],
                          k_constr),
