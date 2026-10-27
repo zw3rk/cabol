@@ -658,6 +658,75 @@ let test_fix3_preprocessed_parse004_at_typo _ =
        "01 KEY-TABLE.\n   05 SLOT OCTET-ECTOR LENGTH 32.")
     "OCTET-ECTOR" "PARSE-004"
 
+(* ---- D4 lane 36 R3 (independent review round 1, F4): the lexer
+   catch-all reports the offending character's own position ----
+   [lex_start_p] carries the 0-based column of the character itself
+   (the old [lex_curr_p] sat PAST it, so printing +1 overshot: `@` as
+   the 12th character printed 15:13 instead of 15:12). Several
+   offending characters at several columns, including column 1 and one
+   after a tab (here on line 14, so the 12th character pins stored
+   column 11 and header 14:12). The lexer counts a tab as ONE column
+   (positions are character counts, not display columns). Both the
+   stored 0-based column and the printed 1-based header are pinned. *)
+let lexcol_program at_line =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. LEXCOL.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 X PIC X(3) VALUE "ABC".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+%s
+           ACCEPT.
+END CONTRACT LEXCOL.
+|}
+    at_line
+
+let assert_lex_error_column ~label at_line ~stored_col =
+  let source = lexcol_program at_line in
+  match
+    Cabol_parser.Parse.parse_string ~filename:"lexcol.cabol" source
+  with
+  | Ok _ -> assert_failure (label ^ ": expected a lexical error")
+  | Error err ->
+      assert_equal ~printer:string_of_int 14 err.line
+        ~msg:(label ^ ": error line");
+      assert_equal ~printer:string_of_int stored_col err.column
+        ~msg:(label ^ ": stored column is the 0-based character column");
+      assert_equal
+        ~printer:(function Some c -> c | None -> "<none>")
+        (Some "CABOL-LEXICAL-ERROR") err.diagnostic_code
+        ~msg:(label ^ ": code");
+      let header =
+        Printf.sprintf "lexcol.cabol:14:%d:" (stored_col + 1)
+      in
+      assert_bool
+        (label ^ ": printed header must be 1-based " ^ header)
+        (contains (Cabol_parser.Parse.format_error err) header)
+
+let test_lex_error_at_column_1 _ =
+  assert_lex_error_column ~label:"lex-col-1" "@" ~stored_col:0
+
+let test_lex_error_at_column_12 _ =
+  (* The reviewer's probe: `@` as the 12th character. Base printed
+     15:12; the lane's D4 re-pin overshot to 15:13 ([lex_curr_p] sits
+     past the character); this pins the restored character column. *)
+  assert_lex_error_column ~label:"lex-col-12" "           @" ~stored_col:11
+
+let test_lex_error_after_tab _ =
+  assert_lex_error_column ~label:"lex-col-tab" "\t@" ~stored_col:1
+
+let test_lex_error_at_column_20 _ =
+  assert_lex_error_column ~label:"lex-col-20"
+    ("                   $") ~stored_col:19
+
 let () =
   run_test_tt_main
     ("reg-c07-lexer-columns"
@@ -696,4 +765,12 @@ let () =
            >:: test_fix3_preprocessed_parse038_at_occurs;
            "FIX3: preprocessed PARSE-004 points at typo token"
            >:: test_fix3_preprocessed_parse004_at_typo;
+           "D4: lexer error at column 1"
+           >:: test_lex_error_at_column_1;
+           "D4: lexer error at column 12 (reviewer probe)"
+           >:: test_lex_error_at_column_12;
+           "D4: lexer error after a tab (tab is one column)"
+           >:: test_lex_error_after_tab;
+           "D4: lexer error at column 20"
+           >:: test_lex_error_at_column_20;
          ])

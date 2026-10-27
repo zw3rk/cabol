@@ -542,9 +542,14 @@ rule raw_token = parse
   (* End of file *)
   | eof           { EOF }
   
-  (* Catch-all for errors *)
-  | _ as c        { 
-      raise (LexError (Printf.sprintf "Unexpected character: %c" c, lexbuf.lex_curr_p))
+  (* Catch-all for errors. D4 (user decision 2026-10-27; lane 36 R3):
+     report the offending character's own position ([lex_start_p], a
+     0-based column like every other stored position) — [lex_curr_p]
+     already sits PAST the character, so storing it made the printed
+     1-based column overshoot by one (`@` as the 12th character
+     printed 15:13 instead of 15:12). *)
+  | _ as c        {
+      raise (LexError (Printf.sprintf "Unexpected character: %c" c, lexbuf.lex_start_p))
     }
 
 (* Special rule for after PIC/PICTURE keyword *)
