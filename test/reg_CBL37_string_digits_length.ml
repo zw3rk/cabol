@@ -1721,13 +1721,15 @@ let test_pp_tainted_move_string _ =
     ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
 
 (* Round 6 pre-pass: LENGTH OF a tainted PIC 9 is the run-time byte
-   length ("A,B" is 3 bytes), not the digit-width constant. *)
+   length — the source is 5 bytes ("A,BCD") while the digit width is
+   3, so only the run-time answer 5 discriminates (an untainted N
+   answers the constant 3). *)
 let test_pp_tainted_move_length _ =
   check_value_both ~label:"pp-tainted-move-length"
     ~ws:
       ("       01 N PIC 9(3) VALUE 42.\n"
-      ^ "       01 I PIC 9(3) VALUE 0.\n"
-      ^ "       01 SRC PIC X(3) VALUE \"A,B\".\n"
+      ^ "       01 I PIC 9(5) VALUE 0.\n"
+      ^ "       01 SRC PIC X(5) VALUE \"A,BCD\".\n"
       ^ "       01 L PIC 9(3).\n")
     ~linkage:no_linkage
     ~stmts:
@@ -1736,7 +1738,7 @@ let test_pp_tainted_move_length _ =
            COMPUTE L = LENGTH OF N.
            GOBACK RETURNING L.
 |}
-    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+    ~arg:unused_datum_arg ~expect:"(con integer 5)"
 
 (* Round 6 pre-pass: SET index TO a byte-capable value taints the
    index — STRING keeps base behavior. *)
