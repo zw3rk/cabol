@@ -2271,6 +2271,222 @@ let is_txoutref_data_expr ctx expr =
       id = "CURRENT-SPENDING-UTXO" || List.mem id ctx.select_utxo_names
   | _ -> false
 
+(** CBL-66/67 (user decision 2026-10-27): definite scalar kind of a
+    condition or comparison operand on the Cardano target.
+
+    The classes mirror the lowering itself: literals lower to a fixed
+    UPLC scalar ([OpLiteral] to a bytestring, [OpInteger] to an
+    integer, [OpBool] to a Boolean); a data item takes its picture's
+    class (X/A is alphanumeric, 9 is numeric); a FUNCTION call takes
+    the CBL-58 definite result kind. Anything else — an undeclared
+    name, a txoutref operand, a non-scalar call result — is [KUnknown]
+    and stays lenient, exactly like the CBL-58 UNKNOWN rule, so the
+    checks below only fire on definite mismatches. *)
+type cbl66_operand_kind = KBytes | KInt | KBool | KUnknown
+
+let pic_operand_kind pic =
+  if String.contains pic 'X' || String.contains pic 'A' then KBytes
+  else if String.contains pic '9' then KInt
+  else KUnknown
+
+let classify_named_operand ctx name =
+  match find_pic ctx name with Some pic -> pic_operand_kind pic | None -> KUnknown
+
+let rec classify_condition_operand ctx expr =
+  if is_txoutref_data_expr ctx expr then KUnknown
+  else
+    match expr.node with
+    | AEOperand op -> classify_condition_operand_op ctx op
+    | AEBinary _ -> KInt
+    | AELengthOf _ -> KInt
+
+and classify_condition_operand_op ctx op =
+  match op with
+  | OpLiteral _ -> KBytes
+  | OpInteger _ -> KInt
+  | OpBool _ -> KBool
+  | OpIdentifier "CURRENT-POLICY-ID" -> KBytes
+  | OpIdentifier id when is_minting_payload_symbol ctx id -> KBytes
+  | OpIdentifier id -> classify_named_operand ctx id
+  | OpQualified (field, _) -> classify_named_operand ctx field
+  | OpQualifiedMulti (field, _) -> classify_named_operand ctx field
+  | OpArrayAccess (arr, _) -> classify_named_operand ctx arr
+  | OpQualifiedArray (arr, _, _) -> classify_named_operand ctx arr
+  | OpFunctionCall (fname, _) -> (
+      match
+        Cabol_validation.Type_checker.function_result_kind
+          (Cabol_validation.Type_checker.normalise_function_name fname)
+      with
+      | Cabol_validation.Type_checker.RBool -> KBool
+      | Cabol_validation.Type_checker.RInt -> KInt
+      | Cabol_validation.Type_checker.RBytes -> KBytes
+      | Cabol_validation.Type_checker.RG1
+      | Cabol_validation.Type_checker.RG2
+      | Cabol_validation.Type_checker.RMlResult
+      | Cabol_validation.Type_checker.RData
+      | Cabol_validation.Type_checker.RUnknown -> KUnknown)
+
+(** CBL-67 (user decision 2026-10-27): comparing alphanumeric with
+    numeric is a compile error on the Cardano target. Both sides must
+    classify definite ([KUnknown] stays lenient) and disagree; the
+    diagnostic is located at the alphanumeric side when it is on the
+    left, else at the right operand. No-op when CBL-57 is inactive
+    (non-Cardano target). *)
+let describe_cbl67_operand ctx op kind =
+  let num_or_alpha = match kind with KBytes -> "alphanumeric" | _ -> "numeric" in
+  let named name =
+    match find_pic ctx name with
+    | Some pic -> Printf.sprintf "%s %s (PIC %s)" num_or_alpha name pic
+    | None -> name
+  in
+  match op with
+  | OpIdentifier id -> named id
+  | OpQualified (field, _) -> named field
+  | OpQualifiedMulti (field, _) -> named field
+  | OpArrayAccess (arr, _) -> named arr
+  | OpQualifiedArray (arr, _, _) -> named arr
+  | OpLiteral s -> Printf.sprintf "alphanumeric literal \"%s\"" s
+  | OpInteger n -> Printf.sprintf "numeric literal %d" n
+  | OpFunctionCall (fname, args) ->
+      Printf.sprintf "%s result of FUNCTION %s(%s)" num_or_alpha fname
+        (String.concat ", "
+           (List.map Cabol_common.Ast_pp.show_operand args))
+  | OpBool b -> Printf.sprintf "Boolean literal %s" (if b then "TRUE" else "FALSE")
+
+let describe_cbl67_side ctx expr kind =
+  match expr.node with
+  | AEOperand op -> describe_cbl67_operand ctx op kind
+  | _ -> (
+      match kind with
+      | KBytes -> "an alphanumeric expression"
+      | _ -> "an integer expression")
+
+let cbl67_hint left right =
+  let numeric_looking s = int_of_string_opt s <> None in
+  match left.node, right.node with
+  | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
+  | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
+    when numeric_looking s ->
+      Printf.sprintf "hint: compare with %s, or use a PIC X item" s
+  | _ -> "hint: compare two numerics or two alphanumerics"
+
+let check_cbl67_comparison ctx left right =
+  if ctx.cbl57_active then
+    let lk = classify_condition_operand ctx left
+    and rk = classify_condition_operand ctx right in
+    match (lk, rk) with
+    | (KBytes, KInt) | (KInt, KBytes) ->
+        let loc = if lk = KBytes then left.loc else right.loc in
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-67",
+               Printf.sprintf "cannot compare %s with %s\n%s"
+                 (describe_cbl67_side ctx left lk)
+                 (describe_cbl67_side ctx right rk)
+                 (cbl67_hint left right) ))
+    | _ -> ()
+
+(** CBL-66 (user decision 2026-10-27): the `= TRUE` / `= FALSE`
+    short-circuit (including the parser's bare-FUNCTION desugar to
+    `fn = TRUE`) is only sound for a Bool operand: the term is used
+    directly as the branch test. A definite non-Bool operand used to
+    compile and reject every transaction at run time ("Type mismatch:
+    Expected bool constant"). Unclassifiable operands stay lenient
+    (same UNKNOWN rule as CBL-58). No-op when CBL-57 is inactive
+    (non-Cardano target). *)
+let check_cbl66_condition_operand ctx ~position expr =
+  if ctx.cbl57_active then
+    match classify_condition_operand ctx expr with
+    | KBool | KUnknown -> ()
+    | (KInt | KBytes) as kind ->
+        let got =
+          match kind with
+          | KBytes -> "an alphanumeric expression"
+          | _ -> "an integer expression"
+        in
+        Error.raise
+          (Error.StringRule
+             ( expr.loc,
+               "CBL-66",
+               Printf.sprintf
+                 "%s condition must be a condition (comparison, condition \
+                  name, Bool function); got %s\nhint: write %s %s > 0"
+                 position got position
+                 (Cabol_common.Ast_pp.show_arithmetic_expr expr.node) ))
+
+(** CBL-68 (user decision 2026-10-27): declared PIC width in bytes.
+    Moved verbatim from [check_pic_value_mismatch] in Transform (only
+    the location argument changed shape: the entry's loc is passed
+    directly) so the VALUE rule and the MOVE-literal rule share one
+    implementation. *)
+let pic_display_width name pic loc =
+  let re = Str.regexp "^\\([X9]\\)(\\([0-9]+\\))$" in
+  if Str.string_match re pic 0 then
+    (* CU-130 same-class guard (residual-closure R1, 2026-10-07): the
+       picture repetition count is an integer spelled in the source,
+       and a run beyond the 63-bit bound used to die in an uncaught
+       [int_of_string] Failure — the same defect class as the CU-130
+       literal crash. Located refusal instead, on the same symmetric
+       +/- (2^62-1) bound the lexer enforces for integer literals
+       (src/parser/lexer.mll). *)
+    match int_of_string_opt (Str.matched_group 2 pic) with
+    | Some w -> w
+    | None ->
+        Error.raise_located (Some loc)
+          (Printf.sprintf
+             "%s declared as PIC %s: picture repetition count is out \
+              of range (integer literals are bounded by \
+              +/- (2^62-1) = 4611686018427387903 on the 63-bit \
+              integer path); use a count inside that range"
+             name pic)
+  else
+    let n =
+      String.fold_left
+        (fun acc c -> if c = 'X' || c = '9' then acc + 1 else acc)
+        0 pic
+    in
+    max 1 n
+
+(** CBL-68 (user decision 2026-10-27): a MOVE literal whose length
+    differs from the destination PIC X width is a compile error on the
+    Cardano target. Mirrors the VALUE-width rule's exemptions (an empty
+    literal and SPACES pass — SPACES parses to the empty literal; hex
+    literals count decoded bytes since [literal] is already decoded).
+    Only alphanumeric (PIC X/A) destinations are checked: a numeric
+    destination with an alphanumeric literal is already refused by the
+    semantic check (TYPE003), so there is no accepted program the
+    width rule would additionally guard there. Only literal sources
+    are checked; MOVE of a variable is unchanged. Located at the MOVE
+    literal's span. No-op when CBL-57 is inactive (non-Cardano target). *)
+let check_move_literal_width ctx src dest =
+  if ctx.cbl57_active then
+    match src.node, dest with
+    | ( OpLiteral s,
+        ( OpIdentifier name | OpQualified (name, _)
+        | OpQualifiedMulti (name, _) | OpArrayAccess (name, _)
+        | OpQualifiedArray (name, _, _) ) )
+      when String.length s > 0 -> (
+        match find_pic ctx name with
+        | None -> ()
+        | Some pic
+          when not
+                 (String.contains pic 'X' || String.contains pic 'A') ->
+            ()
+        | Some pic ->
+            let w = pic_display_width name pic src.loc in
+            let n = String.length s in
+            if w <> n then
+              Error.raise
+                (Error.StringRule
+                   ( src.loc,
+                     "CBL-68",
+                     Printf.sprintf
+                       "literal is %d bytes but %s is PIC %s; use a \
+                        %d-byte literal or PIC X(%d)"
+                       n name pic n n )))
+    | _ -> ()
+
 (** Optionally wrap a variable with UnIData if it holds a Data value *)
 let maybe_unwrap_int needs_unwrap var_name body =
   if needs_unwrap then
@@ -2986,10 +3202,10 @@ let find_datum_description linkage_records name =
     (fun (_record_name, _loc, entries) -> scan entries)
     linkage_records
 
-let rec transform_condition ctx cond =
-  TLocated (cond.loc, transform_condition_body ctx cond)
+let rec transform_condition ?(position = "IF") ctx cond =
+  TLocated (cond.loc, transform_condition_body ~position ctx cond)
 
-and transform_condition_body ctx cond =
+and transform_condition_body ~position ctx cond =
   match cond.node with
   | CondCompare (left, op, right)
        when (* "X = TRUE/FALSE" or "TRUE/FALSE = X" with op ∈ {=, ≠}
@@ -3032,6 +3248,11 @@ and transform_condition_body ctx cond =
               "boolean-literal condition rewrite: operator/literal shape \
                mismatch after Equal/NotEqual guard")
       in
+      (* CBL-66 (user decision 2026-10-27): the short-circuit is only
+         sound for a Bool operand — it uses the term directly as the
+         branch test (this arm also serves the parser's bare-FUNCTION
+         desugar to `fn = TRUE`). *)
+      check_cbl66_condition_operand ctx ~position other;
       let bool_term = transform_arith_expr ctx other in
       if not negate then bool_term
       else
@@ -3056,6 +3277,10 @@ and transform_condition_body ctx cond =
              Error.raise (UnsupportedPattern
                "CURRENT-SPENDING-UTXO and UTXO-REFERENCE operands only \
                 support equality comparisons in procedure conditions"));
+      (* CBL-67 (user decision 2026-10-27): refuse an
+         alphanumeric-with-numeric comparison before the type dispatch
+         below (which would otherwise emit an ill-typed builtin). *)
+      check_cbl67_comparison ctx left right;
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
       let wrap_operands body_fn =
@@ -3163,19 +3388,19 @@ and transform_condition_body ctx cond =
       let item_term = lift_operand_to_data ctx item_op in
       cond_contains_walker ctx arr_id item_term
   | CondNot cond ->
-      let inner = transform_condition ctx cond in
+      let inner = transform_condition ~position ctx cond in
       let result = fresh_var "not_result" in
       TLet (result, inner,
         TIf (TVar result, mk_value (VBool false), mk_value (VBool true)))
   | CondAnd (c1, c2) ->
-      let left = transform_condition ctx c1 in
-      let right = transform_condition ctx c2 in
+      let left = transform_condition ~position ctx c1 in
+      let right = transform_condition ~position ctx c2 in
       let left_result = fresh_var "and_left" in
       TLet (left_result, left,
         TIf (TVar left_result, right, mk_value (VBool false)))
   | CondOr (c1, c2) ->
-      let left = transform_condition ctx c1 in
-      let right = transform_condition ctx c2 in
+      let left = transform_condition ~position ctx c1 in
+      let right = transform_condition ~position ctx c2 in
       let left_result = fresh_var "or_left" in
       TLet (left_result, left,
         TIf (TVar left_result, mk_value (VBool true), right))

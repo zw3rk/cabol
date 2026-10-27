@@ -640,7 +640,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
   let body_ctx = { body_ctx_pre with current_loop_exit_flag = exit_flag_opt } in
-  let until_cond = Transform_expr.transform_condition body_ctx until in
+  let until_cond =
+    Transform_expr.transform_condition ~position:"PERFORM UNTIL" body_ctx
+      until
+  in
   let body_term = transform_stmts body_ctx body in
 
   let recursive_call =
@@ -731,7 +734,10 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
   let body_ctx = { body_ctx_pre with current_loop_exit_flag = exit_flag_opt } in
-  let until_cond = Transform_expr.transform_condition body_ctx until in
+  let until_cond =
+    Transform_expr.transform_condition ~position:"PERFORM UNTIL" body_ctx
+      until
+  in
   let body_term = transform_stmts body_ctx body in
 
   if all_accumulators = [] then begin
