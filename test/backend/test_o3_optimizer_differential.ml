@@ -23,7 +23,10 @@
     data) plus the near-misses that must not group (a different
     free-variable structure, a lazy position, same-text binders): the
     factored helper must be equal at every call site on all four
-    sides.
+    sides. Round 3 adds a slot-named prelude binding
+    ([("factor_free", 0)]): the two occurrences place the prelude
+    reference and the parameter in opposite positions, so a key that
+    conflates slots with literal names diverges.
 
     Fixed seeds pin every blocking reviewer witness from rounds 1-2
     (the r1 division and [Force] witnesses, the r2 [late_choose7],
@@ -270,7 +273,7 @@ let gen_shared rng =
   let a = fresh "sa" in
   let b = fresh "sb" in
   let closed body = U.Lambda (a, U.Lambda (b, body)) in
-  match Random.State.int rng 7 with
+  match Random.State.int rng 8 with
   | 0 -> closed (add (big_add (var a)) (big_add (var b)))
   | 1 ->
       closed (add (big_add2 (var a) (var b)) (big_add2 (var b) (var a)))
@@ -296,6 +299,41 @@ let gen_shared rng =
          value ([S 5 9 - S 9 5 = -16]), so a positional mix-up
          diverges. *)
       closed (sub (big_sub2 (var a) (var b)) (big_sub2 (var b) (var a)))
+  | 7 ->
+      (* Slot-named prelude binding (round-3 review B1): the forced
+         [headList] prelude binding is named [("factor_free", 0)] and
+         sits outermost, so the factor pass splits it into the prelude
+         set. Under the old name-based slot markers the first free
+         variable's slot equaled that literal prelude reference. The
+         two occurrences put the prelude reference and the parameter
+         in opposite positions ([H (p x)] vs [H (y p)]); conflating
+         them feeds [headList] a function. Every bound value is used
+         often enough that beta keeps the redexes (single-use would
+         inline the differing arguments before factoring and hide the
+         conflation): [p] 6x, [x] 2x over a weight-6 list, [y] 4x over
+         a weight-2 lambda. [2 * H 7 + 4 * H 1000 = 76 + 16040
+         = 16116] on every side. *)
+      let p = U.Name ("factor_free", 0) in
+      let x = fresh "sx" in
+      let y = fresh "sy" in
+      let k = fresh "sk" in
+      let occ1 = big_add (app (var p) (var x)) in
+      let occ2 = big_add (app (var y) (var p)) in
+      let inner =
+        U.Lambda
+          ( x,
+            U.Lambda
+              ( y,
+                add (add occ1 occ1)
+                  (add (add occ2 occ2) (add occ2 occ2)) ) )
+      in
+      app
+        (U.Lambda
+           ( p,
+             app
+               (app inner (cons_int (int 7) nil_int))
+               (U.Lambda (k, int 1000)) ))
+        (force1 U.HeadList)
   | _ ->
       (* The compiler's chooseData emission shape over different free
          data: one helper, the scrutinee passed as an argument (probes

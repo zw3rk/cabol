@@ -2378,6 +2378,33 @@ let test_r8_lazy_different_vars _ =
   assert_same_value ~label:"lazy different vars" term rw;
   assert_no_flop ~label:"lazy different vars" term rw
 
+(* B1 (round-3 review): parameter slots are a separate key
+   constructor, never a program name. The forced [headList] prelude
+   binding is named [("factor_free", 0)]; under the old name-based
+   slot markers the first free variable's slot equaled that literal
+   prelude reference, so [H (p x)] and [H (h p)] shared one key with
+   one slot each and the rewrite fed [headList] a function (reference
+   [Failure], pluc exit 6) instead of [1998056]. [H 7 = 70],
+   [H 1000 = 1997986]: total 1998056. *)
+let test_slot_prelude_no_collision _ =
+  let p = varn "factor_free" 0 in
+  let x = varn "x" 1 in
+  let occ1 = big_open (app p x) in
+  let occ2 = big_open (app (varn "y" 2) p) in
+  let body =
+    app
+      (app
+         (lamn "x" 1 (lamn "y" 2 (add_int occ1 occ2)))
+         (cons_int (int 7) nil_int))
+      (lamn "h" 3 (int 1000))
+  in
+  let term = app (lamn "factor_free" 0 body) (force1 U.HeadList) in
+  let rw = Opt.factor_repeated_subtrees term in
+  assert_succeeds_int ~label:"slot/prelude collision: raw" 1998056 term;
+  assert_succeeds_int ~label:"slot/prelude collision: factored" 1998056 rw;
+  assert_same_value ~label:"slot/prelude collision" term rw;
+  assert_no_flop ~label:"slot/prelude collision" term rw
+
 let suite =
   "reg-factor-code-sharing"
   >::: [
@@ -2526,6 +2553,8 @@ let suite =
          >:: test_r8_same_text_no_capture;
          "R8 delay-headed duplicates over different vars stay lazy"
          >:: test_r8_lazy_different_vars;
+         "B1 slot-named prelude binding never equals a parameter slot"
+         >:: test_slot_prelude_no_collision;
        ]
 
 let () = run_test_tt_main suite

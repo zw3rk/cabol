@@ -2542,28 +2542,118 @@ let is_factor_trivial term =
 let is_factor_lazy_head term =
   match view term with Delay _ | Lambda _ -> true | _ -> false
 
-(** Free-variable slot marker text for factoring keys. The key maps each
-    distinct free non-prelude name to [Name (factor_free_prefix, slot)]
-    in order of first appearance, so alpha-equivalent subtrees that
-    differ only in which free variables they use share one key (one
-    helper, the variables passed as arguments positionally). The text
-    is arbitrary: grouping stays sound under any collision because the
-    replacement passes each occurrence's own variables positionally —
-    a conflated key only groups shapes the positional call still
-    implements exactly. *)
-let factor_free_prefix = "factor_free"
+(** Grouping key for the factoring pass. Bound variables canonicalize
+    per root exactly like [Cse.normalize_term] (one counter per call,
+    so sibling scopes never collide); free [DeBruijn] indices stay
+    literal (position-dependent: refused as parameters downstream);
+    prelude names stay literal (visible at the shared definition
+    site); every other free name becomes a first-appearance slot. Two
+    roots share a key exactly when they have the same shape over the
+    same free-variable structure ([g x x] vs [g x y] differ;
+    [g x y] vs [g y x] share, soundly, by positional call arguments).
+    [TLocated] wrappers are absent from keys.
 
-(** Shape key plus free-variable slots of a candidate root: bound
-    variables canonicalize per root exactly like [Cse.normalize_term]
-    (one counter per call, so sibling scopes never collide), free
-    [DeBruijn] indices stay literal (position-dependent: refused as
-    parameters downstream), prelude names stay literal (visible at the
-    shared definition site), and every other free name becomes its
-    first-appearance slot. Two roots share a key exactly when they
-    have the same shape over the same free-variable structure
-    ([g x x] vs [g x y] differ; [g x y] vs [g y x] share, soundly, by
-    positional call arguments). [TLocated] wrappers are transparent to
-    comparison ([Cse.compare_term] strips them). *)
+    Slots are a separate constructor ([FKSlot]), never a [Name]: the
+    old term keys mapped a slot to [Name ("factor_free", slot)], which
+    collides with a literal program name whenever the prelude (or any
+    binder) uses that name. Concretely, a forced [headList] prelude
+    binding named [Name ("factor_free", 0)] stays literal while
+    another occurrence's first free variable maps to slot 0, so two
+    different shapes share one key and the rewrite feeds the wrong
+    value to the prelude call (round-3 review B1). Constructor
+    separation makes that conflation unrepresentable: no program name,
+    present or future, inhabits [FKSlot]. *)
+type factor_key =
+  | FKBound of int  (** canonicalized bound variable *)
+  | FKPrelude of name  (** literal prelude reference *)
+  | FKSlot of int  (** free-variable parameter slot (first-appearance) *)
+  | FKFreeDb of int  (** literal free de Bruijn index *)
+  | FKConst of constant
+  | FKBuiltin of default_fun
+  | FKError
+  | FKLambda of int * factor_key
+  | FKApply of factor_key * factor_key
+  | FKDelay of factor_key
+  | FKForce of factor_key
+  | FKCase of factor_key * factor_key list
+
+(** Structural comparison for grouping keys, mirroring
+    [Cse.compare_term]'s constructor order (the order itself is
+    arbitrary; only totality matters). *)
+let compare_factor_name a b =
+  match (a, b) with
+  | DeBruijn i, DeBruijn j -> Int.compare i j
+  | Name (s1, u1), Name (s2, u2) ->
+      let by_text = String.compare s1 s2 in
+      if by_text <> 0 then by_text else Int.compare u1 u2
+  | Name _, DeBruijn _ -> -1
+  | DeBruijn _, Name _ -> 1
+
+let rec compare_factor_key a b =
+  match (a, b) with
+  | FKBound x, FKBound y -> Int.compare x y
+  | FKBound _, _ -> -1 | _, FKBound _ -> 1
+  | FKPrelude x, FKPrelude y -> compare_factor_name x y
+  | FKPrelude _, _ -> -1 | _, FKPrelude _ -> 1
+  | FKSlot x, FKSlot y -> Int.compare x y
+  | FKSlot _, _ -> -1 | _, FKSlot _ -> 1
+  | FKFreeDb x, FKFreeDb y -> Int.compare x y
+  | FKFreeDb _, _ -> -1 | _, FKFreeDb _ -> 1
+  | FKConst x, FKConst y -> Stdlib.compare x y
+  | FKConst _, _ -> -1 | _, FKConst _ -> 1
+  | FKBuiltin x, FKBuiltin y -> Stdlib.compare x y
+  | FKBuiltin _, _ -> -1 | _, FKBuiltin _ -> 1
+  | FKError, FKError -> 0
+  | FKError, _ -> -1 | _, FKError -> 1
+  | FKLambda (i1, b1), FKLambda (i2, b2) ->
+      let c = Int.compare i1 i2 in
+      if c <> 0 then c else compare_factor_key b1 b2
+  | FKLambda _, _ -> -1 | _, FKLambda _ -> 1
+  | FKApply (f1, x1), FKApply (f2, x2) ->
+      let c = compare_factor_key f1 f2 in
+      if c <> 0 then c else compare_factor_key x1 x2
+  | FKApply _, _ -> -1 | _, FKApply _ -> 1
+  | FKDelay t1, FKDelay t2 -> compare_factor_key t1 t2
+  | FKDelay _, _ -> -1 | _, FKDelay _ -> 1
+  | FKForce t1, FKForce t2 -> compare_factor_key t1 t2
+  | FKForce _, _ -> -1 | _, FKForce _ -> 1
+  | FKCase (c1, bs1), FKCase (c2, bs2) ->
+      let c = compare_factor_key c1 c2 in
+      if c <> 0 then c else compare_factor_key_list bs1 bs2
+
+and compare_factor_key_list a b =
+  match (a, b) with
+  | [], [] -> 0
+  | [], _ -> -1
+  | _, [] -> 1
+  | x1 :: rest1, x2 :: rest2 ->
+      let c = compare_factor_key x1 x2 in
+      if c <> 0 then c else compare_factor_key_list rest1 rest2
+
+(** Grouping key uniting both factoring modes: exact free-name
+    identity (the [factorfree] fallback, i.e. the pre-round-2 key) or
+    the free-variable-parameterized shape key. One map serves both;
+    only one variant occurs per run. *)
+type factor_group_key =
+  | GExact of term
+  | GParam of factor_key
+
+let compare_factor_group_key a b =
+  match (a, b) with
+  | GExact x, GExact y -> Cse.compare_term x y
+  | GParam x, GParam y -> compare_factor_key x y
+  | GExact _, GParam _ -> -1
+  | GParam _, GExact _ -> 1
+
+module FactorGroupMap = Map.Make (struct
+  type t = factor_group_key
+
+  let compare = compare_factor_group_key
+end)
+
+(** Shape key plus free-variable slots of a candidate root (see
+    [factor_key] for the atom mapping). [TLocated] wrappers are
+    transparent to the key and carry no slot-ordering effect. *)
 let factor_shape prelude_names term =
   let counter = ref 0 in
   let slots = ref [] in
@@ -2580,19 +2670,19 @@ let factor_shape prelude_names term =
         List.length !slots - 1
   in
   let rec go bound_env = function
-    | TLocated (loc, t) -> TLocated (loc, go bound_env t)
+    | TLocated (_, t) -> go bound_env t
     | Var (Name _ as name) -> (
         match List.assoc_opt name bound_env with
-        | Some canonical -> Var (DeBruijn canonical)
+        | Some canonical -> FKBound canonical
         | None ->
-            if ExactNameSet.mem name prelude_names then Var name
-            else Var (Name (factor_free_prefix, slot_of name)))
-    | Var (DeBruijn _ as db) -> Var db
+            if ExactNameSet.mem name prelude_names then FKPrelude name
+            else FKSlot (slot_of name))
+    | Var (DeBruijn i) -> FKFreeDb i
     | Lambda ((Name _ as name), body) ->
         let canonical = !counter in
         incr counter;
-        Lambda (DeBruijn canonical, go ((name, canonical) :: bound_env) body)
-    | Lambda (db, body) -> Lambda (db, go bound_env body)
+        FKLambda (canonical, go ((name, canonical) :: bound_env) body)
+    | Lambda (DeBruijn i, body) -> FKLambda (i, go bound_env body)
     (* Sequenced explicitly (never tuple components): slot assignment
        order must match [factor_occurrence_slots] exactly (function
        before argument, scrutinee before branches), or calls would pass
@@ -2600,14 +2690,16 @@ let factor_shape prelude_names term =
     | Apply (f, x) ->
         let f' = go bound_env f in
         let x' = go bound_env x in
-        Apply (f', x')
-    | Delay t -> Delay (go bound_env t)
-    | Force t -> Force (go bound_env t)
+        FKApply (f', x')
+    | Delay t -> FKDelay (go bound_env t)
+    | Force t -> FKForce (go bound_env t)
     | Case (scrutinee, branches) ->
         let scrutinee' = go bound_env scrutinee in
         let branches' = List.map (go bound_env) branches in
-        Case (scrutinee', branches')
-    | t -> t
+        FKCase (scrutinee', branches')
+    | Constant c -> FKConst c
+    | Builtin b -> FKBuiltin b
+    | Error -> FKError
   in
   (* Sequenced explicitly: tuple components evaluate in unspecified
      order, so reading [!slots] in the same tuple as [go] runs can
@@ -2654,7 +2746,9 @@ let factor_occurrence_slots prelude_names term =
     ([factor_shape]) or falls back to exact free-name identity (the
     pre-round-2 key). The feature is on unless [factorfree] is listed in
     [CABOL_DEBUG_UPLC_DISABLE] (read on every query, like the pass gates
-    above). *)
+    above). The two round-2 multiplicity-analysis fixes ([factor_apply_flow]
+    owner preservation, [fwd_value] [None] flow-through) follow the same
+    gate, so a disabled run reproduces the r11 analysis exactly. *)
 let factor_param_free () = pass_enabled "factorfree"
 
 (** Binders occurring anywhere in a term (complete names). *)
@@ -3175,9 +3269,15 @@ and factor_apply_flow facts fuel flow args =
   | FlowFun (src_outer, owner_outer, p, b, s), actual :: rest ->
       let s' = (p, actual) :: List.remove_assoc p s in
       let resolved = factor_resolve_flow facts (fuel - 1) s' [] b in
+      (* Owner/source preservation is part of the round-2 grouping
+         change: under [CABOL_DEBUG_UPLC_DISABLE = factorfree] the r11
+         flow is kept (read per query, never cached, like the pass
+         gates), so a disabled run reproduces the old pins exactly. *)
       let resolved =
-        match resolved with
-        | FlowFun (src_inner, owner_inner, p', b', s'') -> (
+        if not (factor_param_free ()) then resolved
+        else
+          match resolved with
+          | FlowFun (src_inner, owner_inner, p', b', s'') -> (
             (* Curried partial application: the resulting closure still
                runs the applied lambda's body (specialized by the
                substitution), so the owner — and captured sources —
@@ -4733,10 +4833,17 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
      while its entry was [None], and the creation count scaled a body
      that really executes per application. *)
   let fwd_value cur a =
-    match entry_of_cur cur a with
-    | None -> None
-    | Some _ -> (
-        match get_rows a with [] -> Some 0 | _ -> use_sum cur a)
+    (* The [None] short-circuit is part of the round-2 grouping change:
+       under [CABOL_DEBUG_UPLC_DISABLE = factorfree] the r11 row-sum is
+       kept (read per query, never cached, like the pass gates), so a
+       disabled run reproduces the old pins exactly. *)
+    if not (factor_param_free ()) then
+      match get_rows a with [] -> Some 0 | _ -> use_sum cur a
+    else
+      match entry_of_cur cur a with
+      | None -> None
+      | Some _ -> (
+          match get_rows a with [] -> Some 0 | _ -> use_sum cur a)
   in
   let flows_into cur n =
     let acc = ref (Some 0) in
@@ -4935,7 +5042,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
         else Some (a * b)
     | _ -> None
   in
-  let counts = ref Cse.TermMap.empty in
+  let counts = ref FactorGroupMap.empty in
   (* [in_rec] tracks recursive/re-entered bodies; [mult] is the
      dynamic execution multiplicity at this point ([None] poisons).
      At a recursive lambda the path multiplicity times the policy
@@ -4948,11 +5055,11 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
       && factor_flat_bits term >= min_factor_bits
     then begin
       let key =
-        if param_free then fst (factor_shape prelude_names term)
-        else Cse.normalize_term term
+        if param_free then GParam (fst (factor_shape prelude_names term))
+        else GExact (Cse.normalize_term term)
       in
       let entry =
-        match Cse.TermMap.find_opt key !counts with
+        match FactorGroupMap.find_opt key !counts with
         | Some (n, first, rec_, total) ->
             let total' =
               match (total, mult) with
@@ -4963,7 +5070,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
             (n + 1, first, rec_ || in_rec, total')
         | None -> (1, term, in_rec, mult)
       in
-      counts := Cse.TermMap.add key entry !counts
+      counts := FactorGroupMap.add key entry !counts
     end;
     (match view term with
     | Apply (f, x) -> (
@@ -5084,7 +5191,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
     ExactNameSet.inter bound prelude_names
   in
   let best = ref None in
-  Cse.TermMap.iter
+  FactorGroupMap.iter
     (fun key (count, first, _any_rec, total_mult) ->
       if count >= 2 then begin
         collect (first, count, total_mult);
@@ -5231,8 +5338,8 @@ let occurrence_var_locs params term =
 let replace_factor_occurrences ~param_free prelude_names key f loc_params
     call_args term =
   let key_of sub =
-    if param_free then fst (factor_shape prelude_names sub)
-    else Cse.normalize_term sub
+    if param_free then GParam (fst (factor_shape prelude_names sub))
+    else GExact (Cse.normalize_term sub)
   in
   (* Each call keeps the occurrence's outermost location on its head
      and each argument's occurrence-site span on the argument, so no
@@ -5274,7 +5381,7 @@ let replace_factor_occurrences ~param_free prelude_names key f loc_params
     with_outer_loc outer_loc applied
   in
   let rec go term =
-    if Cse.compare_term (key_of term) key = 0 then (
+    if compare_factor_group_key (key_of term) key = 0 then (
       match call term with
       | rewritten -> rewritten
       | exception Not_found -> term)
