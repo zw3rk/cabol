@@ -6285,12 +6285,13 @@ type inv_cell = {
       (** Exempt-only cells: the HEAD UPLC must be byte-identical to
           the base-exe UPLC at -O1 and default (evaluation then
           matches by construction). No UPLC exists for refusals.
-          Round 9: false where a decided post-base change moves the
-          bytes — lane-29 G1-G4 representations (618f03406,
-          HEAD==MAIN, evaluation unchanged) or lane-37 S1 digit
-          unwraps on STRING sources (evaluation either still faults
-          as base or takes the decided ACCEPT); every cell listed in
-          the round-9 report. *)
+          The base for byte identity is main before lane 29,
+          02e6dc552 (it includes lane 35's O3 factor sharing).
+          Round 10: false on exactly the 18 decided lane-37 cells —
+          S1 digit/unBData unwraps on STRING sources (evaluation
+          either still faults as base or takes the decided ACCEPT)
+          and S3 width on r12-ex-redefines-length; every cell listed
+          in the round-10 report. *)
   ibase : bool;
       (** Live-check the base exe against the pins. False for cells
           whose HEAD behavior intentionally differs from base: the
@@ -6465,7 +6466,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6488,7 +6489,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6512,7 +6513,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6536,7 +6537,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6559,7 +6560,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6584,7 +6585,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6613,7 +6614,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6640,7 +6641,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6672,7 +6673,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6695,7 +6696,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6725,7 +6726,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6748,7 +6749,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6773,7 +6774,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6794,7 +6795,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6827,7 +6828,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -6948,7 +6949,7 @@ let inv_cells =
       ipin_dflt = (0, 6);
       ihead = Par;
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7158,7 +7159,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7187,7 +7188,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7216,7 +7217,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7245,7 +7246,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7274,7 +7275,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7302,7 +7303,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7340,7 +7341,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7369,7 +7370,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7398,7 +7399,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7427,7 +7428,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7516,7 +7517,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7551,7 +7552,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7658,7 +7659,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7685,7 +7686,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7711,7 +7712,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7747,7 +7748,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7774,7 +7775,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7801,7 +7802,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7911,7 +7912,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -7976,7 +7977,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8009,7 +8010,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8042,7 +8043,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8075,7 +8076,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8108,7 +8109,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8140,7 +8141,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8182,7 +8183,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8215,7 +8216,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8248,7 +8249,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8281,7 +8282,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8347,7 +8348,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8382,7 +8383,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8421,7 +8422,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8869,7 +8870,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8897,7 +8898,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8925,7 +8926,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8953,7 +8954,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -8981,7 +8982,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9008,7 +9009,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9045,7 +9046,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9073,7 +9074,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9101,7 +9102,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9129,7 +9130,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9215,7 +9216,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9249,7 +9250,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9356,7 +9357,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9383,7 +9384,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9409,7 +9410,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9445,7 +9446,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9472,7 +9473,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9499,7 +9500,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9609,7 +9610,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9674,7 +9675,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9707,7 +9708,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9740,7 +9741,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9773,7 +9774,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9806,7 +9807,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9838,7 +9839,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9880,7 +9881,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9913,7 +9914,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9946,7 +9947,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -9979,7 +9980,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10045,7 +10046,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10080,7 +10081,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10119,7 +10120,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10604,7 +10605,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10641,7 +10642,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10678,7 +10679,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10752,7 +10753,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10788,7 +10789,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10834,7 +10835,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10871,7 +10872,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10908,7 +10909,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10945,7 +10946,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11058,7 +11059,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11101,7 +11102,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11581,7 +11582,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11613,7 +11614,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11645,7 +11646,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11677,7 +11678,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11709,7 +11710,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11740,7 +11741,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11772,7 +11773,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11804,7 +11805,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11836,7 +11837,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11934,7 +11935,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -11971,7 +11972,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12098,7 +12099,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12130,7 +12131,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12161,7 +12162,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12193,7 +12194,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12225,7 +12226,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12359,7 +12360,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12427,7 +12428,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12459,7 +12460,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12491,7 +12492,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12523,7 +12524,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12555,7 +12556,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12586,7 +12587,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12627,7 +12628,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12659,7 +12660,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12691,7 +12692,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12723,7 +12724,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12821,7 +12822,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12859,7 +12860,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -12986,7 +12987,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13018,7 +13019,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13049,7 +13050,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13090,7 +13091,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13122,7 +13123,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13154,7 +13155,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13284,7 +13285,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13352,7 +13353,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13383,7 +13384,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13414,7 +13415,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13445,7 +13446,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13476,7 +13477,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13506,7 +13507,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13546,7 +13547,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13577,7 +13578,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13608,7 +13609,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13639,7 +13640,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13734,7 +13735,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13771,7 +13772,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13894,7 +13895,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13925,7 +13926,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13955,7 +13956,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -13995,7 +13996,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14026,7 +14027,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14057,7 +14058,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14183,7 +14184,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14252,7 +14253,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14285,7 +14286,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14318,7 +14319,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14351,7 +14352,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14384,7 +14385,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14416,7 +14417,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14458,7 +14459,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14491,7 +14492,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14524,7 +14525,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14557,7 +14558,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14658,7 +14659,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14697,7 +14698,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14828,7 +14829,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14861,7 +14862,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14893,7 +14894,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14935,7 +14936,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -14968,7 +14969,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15001,7 +15002,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15135,7 +15136,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15675,7 +15676,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15702,7 +15703,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15728,7 +15729,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15765,7 +15766,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15792,7 +15793,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15819,7 +15820,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -15929,7 +15930,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -16533,7 +16534,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -16560,7 +16561,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -16586,7 +16587,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -16622,7 +16623,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -16649,7 +16650,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -16676,7 +16677,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -16786,7 +16787,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -16851,7 +16852,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     (* r12-mx-dupsub-serial-b: byte twin of the mixed serialise cell *)
@@ -16883,7 +16884,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     (* r12-mx-dupws-single-read: decided CBL-62 on the single read; exempt twins untouched *)
@@ -16974,7 +16975,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     (* r12-r8-dup-byte-special: R8 LENGTH-BYTES variant over an exempt array *)
@@ -17009,7 +17010,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     (* r12-r8-dup-whole-serialise: R8 F2 probe: exempt own-OCCURS whole read takes the base scalar lift (fault 6) *)
@@ -17045,7 +17046,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     (* r12-r8-dup-num-cons-bytes: numeric CONS-BYTES probe over an exempt array *)
@@ -17080,7 +17081,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     (* r12-r8-dup-num-constr-tag: R8 F1 CONSTR-tag probe: exempt numeric array unwraps per PIC exactly as base *)
@@ -17116,7 +17117,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     (* r12-r8-dup-linkage-tag: exempt array under a linkage tag group: base fault identical, bytes identical *)
@@ -17151,7 +17152,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     (* r12-r8-dup-alias-single: mixed (A single): identical fault to base; bytes differ by the intended G1 list *)
@@ -17435,7 +17436,7 @@ let inv_cells_r13 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -17457,7 +17458,7 @@ let inv_cells_r13 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
@@ -17479,7 +17480,7 @@ let inv_cells_r13 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = false;
+      ibytes = true;
       ibase = true;
     };
     {
