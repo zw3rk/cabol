@@ -1526,6 +1526,50 @@ let test_cbl76_copybook _ =
       assert_equal ~msg:"cbl76-copybook: located CBL-76 refusal" expected_full
         actual_full)
 
+(* Round 6 F2 (reviewer probes F2-shadow-string/unstring/delimiter,
+   controller decision 3): the qualified read sees the winning
+   GRP_q_N binding — the nested PIC X "A,B", not the direct
+   subordinate's PIC 9 — so every use keeps base behavior (byte-
+   identical UPLC at -O1): STRING "A,B" plus padding, UNSTRING "A",
+   delimiter "X". The round-5 head exited 6 / refused CBL-72 /
+   CBL-70 here. *)
+let f2_ws =
+  "       01 GRP.\n"
+  ^ "          05 N PIC 9(3) VALUE 42.\n"
+  ^ "          05 MID.\n"
+  ^ "             10 N PIC X(3) VALUE \"A,B\".\n"
+  ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n"
+
+let test_f2_shadow_string _ =
+  check_value_both ~label:"f2-shadow-string"
+    ~ws:f2_ws ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+let test_f2_shadow_unstring _ =
+  check_value_both ~label:"f2-shadow-unstring"
+    ~ws:f2_ws ~linkage:no_linkage
+    ~stmts:
+      {|           UNSTRING N OF GRP DELIMITED BY "," INTO OUT
+           END-UNSTRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
+
+let test_f2_shadow_delimiter _ =
+  check_value_both ~label:"f2-shadow-delimiter"
+    ~ws:f2_ws ~linkage:no_linkage
+    ~stmts:
+      {|           STRING "XA,BY" DELIMITED BY N OF GRP INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
 let suite =
   "lane37_string_digits_length"
   >::: [
@@ -1603,6 +1647,9 @@ let suite =
          "cbl76-88-picx-near-miss" >:: test_cbl76_88_picx_value;
          "cbl76-continuation-line" >:: test_cbl76_continuation_line;
          "cbl76-copybook" >:: test_cbl76_copybook;
+         "f2-shadow-string" >:: test_f2_shadow_string;
+         "f2-shadow-unstring" >:: test_f2_shadow_unstring;
+         "f2-shadow-delimiter" >:: test_f2_shadow_delimiter;
          "no-formatter-when-unused" >:: test_no_formatter_when_unused;
          "formatter-shared" >:: test_formatter_shared;
        ]

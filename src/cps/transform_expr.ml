@@ -266,16 +266,30 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
-(** Lane 37 round 4: the direct subordinate [field] of a WS group
-    description, if any. *)
-let find_ws_group_member group_desc field =
-  List.find_map
-    (fun (entry : data_entry node) ->
-      match entry.node with
-      | DataDescription s ->
-          if same_ident s.name field then Some s else None
-      | ConditionName _ -> None)
-    group_desc.subordinates
+(** Lane 37 round 6 (R3 F2, controller decision 3): the declaration
+    that owns the winning [<record>_q_<field>] binding — the LAST
+    same-named descendant in pre-order, at any depth, or [None].
+    [Transform_perf.build_var_init_list] emits the qualified binding
+    for EVERY nested same-named subordinate (the qualifier stays the
+    outermost record) and the last emission shadows, so a nested
+    [10 N] under [05 MID] beats the direct [05 N]; the read sees the
+    nested declaration. (COBOL would reject the ambiguous reference;
+    the controller keeps that error on the backlog — here we keep
+    base behavior by describing what the lowering reads.) *)
+let find_winning_qualified_member group_desc field =
+  let rec scan entries best =
+    List.fold_left
+      (fun best entry ->
+        match entry.node with
+        | DataDescription s ->
+            let best =
+              if same_ident s.name field then Some s else best
+            in
+            scan s.subordinates best
+        | ConditionName _ -> best)
+      best entries
+  in
+  scan group_desc.subordinates None
 
 (** Lane 37 round 5 (controller decision, ONE resolution): the single
     WORKING-STORAGE read resolution shared by the lowering
@@ -307,11 +321,13 @@ let find_ws_group_member group_desc field =
       [None] when no WS item carries the name.
     - [WsQualified (record, desc)]: the [record_q_field] binding for
       single-level [field OF record] when a TOP-LEVEL WS entry
-      [record] has a DIRECT subordinate [field] — exactly the
-      [record_has_field] condition whose binding [transform_operand]
-      reads with NO redefines extraction, so the binding is the
-      subordinate's own declaration. [record] is the last top-level
-      entry with such a subordinate (the winning binding).
+      [record] has a subordinate [field] — exactly the binding
+      [transform_operand] reads with NO redefines extraction.
+      [desc] is the declaration that owns the winning binding (round
+      6: the pre-order-last same-named descendant at any depth, since
+      every such declaration emits the binding and the last emission
+      shadows). [record] is the last top-level entry with such a
+      subordinate.
     - [WsFaultFieldNotFound]/[WsFaultUnresolved]: the DEF-B-12 / C-1
       located faults [transform_operand] raises when the record names
       linkage storage without the field.
@@ -402,9 +418,10 @@ let resolve_ws_name ctx id =
 
 (** ONE resolution for single-level [field OF record]: LINKAGE first,
     then the qualified binding exactly when a top-level WS [record]
-    has the direct subordinate (the [record_has_field] condition the
-    lowering reads), then the DEF-B-12 / C-1 faults, else the bare
-    fallback ([transform_identifier field]). *)
+    has a subordinate [field] (the binding the lowering reads —
+    [desc] is the winning declaration, round 6), then the DEF-B-12 /
+    C-1 faults, else the bare fallback ([transform_identifier
+    field]). *)
 let resolve_ws_qualified ctx field record =
   match
     Field_resolver.resolve_qualified_field ctx.linkage_records
@@ -417,7 +434,7 @@ let resolve_ws_qualified ctx field record =
           (fun best entry ->
             match entry.node with
             | DataDescription d when same_ident d.name record -> (
-                match find_ws_group_member d field with
+                match find_winning_qualified_member d field with
                 | Some _ as member -> Some (d.name, member)
                 | None -> best)
             | _ -> best)
