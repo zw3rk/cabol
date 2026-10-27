@@ -2758,7 +2758,21 @@ let alias_string_write_exp tid slot =
    base/new parity. *)
 let string_value_rejects tid sname =
   match tid with
-  | "string-src" | "unstring-src" | "unstring-delim" -> (
+  | "string-src" -> (
+      match sname with
+      | "ambiguous" | "redefines" | "redefines-group" | "qual" ->
+          (* Round 9: these now ACCEPT (lane-37 digits on the
+             proven-Int scalar/element read, where base faulted) — no
+             longer rejects; the ACCEPT is pinned by the callers'
+             accept path. *)
+          false
+      | "flat" | "group" ->
+          (* Round 9: subscripted elements of a proven-Int PIC 9
+             table now digit-format (lane-37 digits, base faulted) —
+             ACCEPT instead of REJECT. *)
+          false
+      | _ -> false)
+  | "unstring-src" | "unstring-delim" -> (
       match sname with
       | "flat" | "group" | "ambiguous" | "redefines" | "redefines-group"
       | "qual" ->
@@ -2895,10 +2909,128 @@ let ambiguous_write_exp tid =
               (PIC X) item: it is declared as PIC 9." ))
   | _ -> None
 
+(* Round 9 decided pins. Lane-37 refuses these (tid, shape) cells where
+   base compiled and faulted at run time: CBL-70 (numeric STRING /
+   UNSTRING delimiter) and CBL-72 (numeric UNSTRING source) come after
+   CBL-61 > CBL-57 > CBL-62 for the same operand, and multiply-bound
+   exempt names are classified exactly as base binds them
+   (redefines/redefines-group/ambiguous/qual read the base scalar, so
+   the numeric-operand rule still fires). Each pins the exact
+   diagnostic the compiler emits. *)
+let string_delim_pin what sname =
+  let f field pic =
+    Some
+      (RShape
+         ( "CBL-70",
+           Printf.sprintf "%s must be alphanumeric: %s is declared as %s."
+             what field pic ))
+  in
+  match sname with
+  | "flat" -> f "AA" "PIC 9(4)"
+  | "group" -> f "X" "PIC 9(4)"
+  | "linkage" -> f "LK-I" "PIC 9(4)"
+  | "lkroot" -> f "X" "PIC 9"
+  | "dynlink" -> f "DY" "PIC 9"
+  | "dynws" -> f "X" "PIC 9"
+  | s when is_select_sname s -> f "SLX" "PIC 9"
+  | "redefines" -> f "X" "PIC 9"
+  | "redefines-table" -> f "X" "PIC 9"
+  | "redefines-group" -> f "X" "PIC 9"
+  | "redefines-partial" -> f "R" "PIC 9(2)"
+  | "redefines-chain" -> f "Y" "PIC 9(3)"
+  | "redefines-chaintable" -> f "Y" "PIC 9"
+  | "ambiguous" -> f "X" "PIC 9"
+  | _ -> None
+
+let unstring_src_pin sname =
+  let f field pic =
+    Some
+      (RShape
+         ( "CBL-72",
+           Printf.sprintf
+             "UNSTRING source %s is numeric (%s); use an alphanumeric item."
+             field pic ))
+  in
+  match sname with
+  | "flat" -> f "AA" "PIC 9(4)"
+  | "group" -> f "X" "PIC 9(4)"
+  | "linkage" -> f "LK-I" "PIC 9(4)"
+  | "lkroot" -> f "X" "PIC 9"
+  | "dynlink" -> f "DY" "PIC 9"
+  | "dynws" -> f "X" "PIC 9"
+  | s when is_select_sname s -> f "SLX" "PIC 9"
+  | "redefines" -> f "X" "PIC 9"
+  | "redefines-table" -> f "X" "PIC 9"
+  | "redefines-group" -> f "X" "PIC 9"
+  | "redefines-partial" -> f "R" "PIC 9(2)"
+  | "redefines-chain" -> f "Y" "PIC 9(3)"
+  | "redefines-chaintable" -> f "Y" "PIC 9"
+  | "ambiguous" -> f "X" "PIC 9"
+  | "qual" -> f "X OF G" "PIC 9"
+  | _ -> None
+
+(* (a)-only refusing allowlist: exactly the cells where lane-37
+   refuses the unsubscripted numeric operand. Whole-table shapes
+   (flat, group, linkage, lkroot, dynlink, dynws, and the select
+   shapes) stay on their R62/R57 pins — CBL-62 fires first for the
+   same operand — and (a) redefines-table cells still compile and
+   REJECT at run time (their read resolves through the table
+   binding), so neither is pinned here. Only the exempt-scalar
+   shapes (ambiguous, redefines, redefines-group, redefines-partial,
+   redefines-chain) and qual reach CBL-70/72 unsubscripted. *)
+let string_a_lane37 t sh =
+  if t.kind <> R then None
+  else
+    match (t.tid, sh.sname) with
+    | "string-delim", ("ambiguous" | "redefines" | "redefines-group") ->
+        string_delim_pin "STRING delimiter" sh.sname
+    | "string-delim", "redefines-partial" ->
+        string_delim_pin "STRING delimiter" sh.sname
+    | "string-delim", "redefines-chain" ->
+        string_delim_pin "STRING delimiter" sh.sname
+    | "unstring-delim", ("ambiguous" | "redefines" | "redefines-group") ->
+        string_delim_pin "UNSTRING delimiter" sh.sname
+    | "unstring-delim", "redefines-partial" ->
+        string_delim_pin "UNSTRING delimiter" sh.sname
+    | "unstring-delim", "redefines-chain" ->
+        string_delim_pin "UNSTRING delimiter" sh.sname
+    | "unstring-delim", "qual" ->
+        Some
+          (RShape
+             ( "CBL-70",
+               "UNSTRING delimiter must be alphanumeric: X OF G is \
+                declared as PIC 9." ))
+    | "unstring-src", ("ambiguous" | "redefines" | "redefines-group") ->
+        unstring_src_pin sh.sname
+    | "unstring-src", "redefines-partial" -> unstring_src_pin sh.sname
+    | "unstring-src", "redefines-chain" -> unstring_src_pin sh.sname
+    | "unstring-src", "qual" -> unstring_src_pin sh.sname
+    | _ -> None
+
+(* (b)/cmp refusing set: every subscripted numeric-operand shape
+   except the qual arm's shape and the non-numeric shapes (cond88,
+   lkroot-bare). The ambiguous arm calls this too (it runs before the
+   general arm), so ambiguous is included: the subscript forces a
+   scalar numeric read, which CBL-70/72 reject. The exempt
+   redefines/redefines-group snames refuse for the same reason. *)
+let string_b_decided t sh =
+  if t.kind <> R then None
+  else
+    match sh.sname with
+    | "qual" | "cond88" | "lkroot-bare" -> None
+    | _ -> (
+        match t.tid with
+        | "string-delim" -> string_delim_pin "STRING delimiter" sh.sname
+        | "unstring-delim" -> string_delim_pin "UNSTRING delimiter" sh.sname
+        | "unstring-src" -> unstring_src_pin sh.sname
+        | _ -> None)
+
 (* (a) cell: unsubscripted refuses (or compiles for the redefines
    positive control). *)
 let exp_of t sh =
-  match t.kind with
+  match string_a_lane37 t sh with
+  | Some exp -> exp
+  | None -> ( match t.kind with
   | R when is_dropping_tid t.tid && sh.sname = "qual" ->
       (* The shared qual shape declares the table first: the dropping
          production flattens `X OF G` to the bare name, which resolves
@@ -2935,7 +3067,7 @@ let exp_of t sh =
           match ambiguous_write_exp t.tid with
           | Some exp -> exp
           | None -> sh.exp_write)
-      | _ -> sh.exp_write)
+      | _ -> sh.exp_write))
 
 let test_a t sh _ =
   let slot = slot_of t sh in
@@ -2945,7 +3077,18 @@ let test_a t sh _ =
       ~body
   in
   let label = Printf.sprintf "mx-a-%s-%s" t.tid sh.sname in
-  match exp_of t sh with
+  (* Round 9: lane-37 CBL-70/72 pins locate at the statement start
+     (source/delimiter operands carry no spans — the parser records
+     spans for written operands only), while CBL-62/57/63/64/65 pin
+     the operand slot. *)
+  match string_a_lane37 t sh with
+  | Some (RShape (code, message)) ->
+      let off, col = find_slot body t.stmt in
+      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+        ~col source
+  | Some _ ->
+      assert_failure (label ^ ": lane-37 pin is never non-RShape")
+  | None -> ( match exp_of t sh with
   | R62 (field, occurs, count) ->
       let off, col = find_slot body slot in
       check_cbl62 ~label ~field ~occurs ~count ~line:(body_start + off)
@@ -2969,7 +3112,7 @@ let test_a t sh _ =
             check_rejects ~label ~uplc ~arg:unused_datum_arg
           else if t.accept && sh.eval_ok && sh.eval_ok_bare then
             check_accept ~label ~uplc ~arg:unused_datum_arg
-          else ())
+          else ()))
 
 (* (b) cell: subscripted compiles (+ ACCEPT for element positions).
    LINKAGE writes refuse CBL-57 whether or not they are subscripted
@@ -3031,28 +3174,65 @@ let test_b t sh _ =
         assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
       else ())
   | SubOperand when sh.sname = "ambiguous" -> (
-      (* R11: the exempt bare binding is the base scalar, so a
-         subscripted read denotes a list access over an integer and
-         faults exactly as base does — parity, not ACCEPT. *)
-      require_pluc ();
-      let new_exe = require_cli () in
-      let base_exe = require_base () in
+      match string_b_decided t sh with
+      | Some (RShape (code, message)) ->
+          (* Round 9: the subscript forces a scalar numeric read, so
+             lane-37 refuses (CBL-70/72) where base compiled+faulted.
+             The refusal locates at the statement start (operands
+             carry no spans). *)
+          let mk_sub =
+            match t.mk_sub with None -> t.mk | Some f -> f
+          in
+          let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
+          let source, body_start =
+            build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+              ~select:sh.select ~linkage:sh.linkage ~body
+          in
+          let off, col = find_slot body t.stmt in
+          check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+            ~col source
+      | _ ->
+          (* R11: the exempt bare binding is the base scalar, so a
+             subscripted read denotes a list access over an integer and
+             faults exactly as base does — parity, not ACCEPT. *)
+          require_pluc ();
+          let new_exe = require_cli () in
+          let base_exe = require_base () in
+          let mk_sub =
+            match t.mk_sub with None -> t.mk | Some f -> f
+          in
+          let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
+          let source, _ =
+            build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+              ~select:sh.select ~linkage:sh.linkage ~body
+          in
+          let base_rc, base_out = cli_compile_o1 base_exe source in
+          let new_rc, new_out = cli_compile_o1 new_exe source in
+          assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+          if base_rc = 0 then (
+            let base_eval, _ = eval_uplc base_out unused_datum_arg in
+            let new_eval, _ = eval_uplc new_out unused_datum_arg in
+            assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
+          else ())
+  | SubOperand when string_b_decided t sh <> None -> (
+      (* Round 9: lane-37 refuses the subscripted numeric operand
+         (CBL-70/72 after CBL-62-first) where base compiled+faulted. *)
       let mk_sub =
         match t.mk_sub with None -> t.mk | Some f -> f
       in
       let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
-      let source, _ =
-        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select
-          ~linkage:sh.linkage ~body
+      let source, body_start =
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+          ~select:sh.select ~linkage:sh.linkage ~body
       in
-      let base_rc, base_out = cli_compile_o1 base_exe source in
-      let new_rc, new_out = cli_compile_o1 new_exe source in
-      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
-      if base_rc = 0 then (
-        let base_eval, _ = eval_uplc base_out unused_datum_arg in
-        let new_eval, _ = eval_uplc new_out unused_datum_arg in
-        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
-      else ())
+      let code, message =
+        match string_b_decided t sh with
+        | Some (RShape (code, message)) -> (code, message)
+        | _ -> assert_failure (label ^ ": decided pin vanished")
+      in
+      let off, col = find_slot body t.stmt in
+      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+        ~col source)
   | SubOperand -> (
       let mk_sub =
         match t.mk_sub with None -> t.mk | Some f -> f
@@ -3135,6 +3315,25 @@ let test_form_compare t _ =
       let new_rc, _ = cli_compile_o1 new_exe b_source in
       assert_bool (label ^ " base refuses subscripted") (base_rc <> 0);
       assert_bool (label ^ " new refuses subscripted") (new_rc <> 0))
+  | SubOperand when string_b_decided t sh <> None -> (
+      (* Round 9: lane-37 refuses the subscripted numeric operand
+         where base compiled+faulted — pin base compiles and the new
+         CBL-70/72 diagnostic. *)
+      let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let b_source, body_start =
+        build ~id:("MXB-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
+          ~body:b_body
+      in
+      let code, message =
+        match string_b_decided t sh with
+        | Some (RShape (code, message)) -> (code, message)
+        | _ -> assert_failure (label ^ ": decided pin vanished")
+      in
+      let base_rc, _ = cli_compile_o1 base_exe b_source in
+      assert_equal ~msg:(label ^ " base compiles subscripted") 0 base_rc;
+      let off, col = find_slot b_body t.stmt in
+      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+        ~col b_source)
   | SubOperand -> (
       let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
       let b_source, _ =
@@ -5843,9 +6042,10 @@ let test_order62_string_pointer_linkage _ =
 
 (* Subscripted elements keep lane-31 behavior: no rule is widened to
    table elements. An element source compiles (CBL-62 does not fire
-   for elements; CBL-63 never applied to reads) but the lane-31 byte
-   lowering faults on the non-bytes list element, where base bound it
-   raw and ACCEPTED; a group-subordinate PIC X INTO target still
+   for elements; CBL-63 never applied to reads). A proper-bytes
+   element ACCEPTs: lane-29 G1-G4 stores X(4) elements as SBytes where
+   base bound them raw and REJECTED, and lane-37 digits reads the
+   proven-string element; a group-subordinate PIC X INTO target still
    passes CBL-63 and ACCEPTs. INTO admits no subscript spelling in the
    grammar. *)
 let test_element_string_source _ =
@@ -5867,7 +6067,10 @@ let test_element_string_source _ =
   in
   let rc, uplc = cli_compile_o1 new_exe source in
   assert_equal ~msg:"elem-src new compiles" 0 rc;
-  check_rejects ~label:"mx-elem-src" ~uplc ~arg:unused_datum_arg
+  (* Round 9: X(4) elements hold a proper SBytes under lane-29 G1-G4,
+     so lane-37 digits ACCEPT the element read where base REJECTED
+     ("Expected list constant"). *)
+  check_accept ~label:"mx-elem-src" ~uplc ~arg:unused_datum_arg
 
 let test_element_string_target _ =
   require_pluc ();
@@ -5886,15 +6089,18 @@ let test_element_string_target _ =
   assert_equal ~msg:"elem-tgt new compiles" 0 rc;
   check_accept ~label:"mx-elem-tgt" ~uplc ~arg:unused_datum_arg
 
-(* Numeric delimiters: base ignores every STRING delimiter (ACCEPTs);
-   the lane-31 lowering faults at run time (REJECTs). Both compile —
-   the intentional D1-D3 semantic change; string-delim (b) cells stay
-   compile-only for this reason. *)
+(* Numeric delimiters: base compiles the subscripted numeric
+   delimiter and REJECTs it at run time; the merged compiler refuses
+   it at compile time (Round 9: lane-37 S2 CBL-70 covers subscripted
+   numeric delimiters — the pre-merge lane-37 check matches
+   OpArrayAccess by declared picture — where base faulted). *)
 let test_string_delim_numeric_divergence _ =
   require_pluc ();
   let base_exe = require_base () in
-  let new_exe = require_cli () in
-  let source, _ =
+  let body =
+    [ "STRING \"A\" DELIMITED BY AA(2) INTO WS-T END-STRING."; "ACCEPT." ]
+  in
+  let source, body_start =
     build ~id:"MX-DELIMDIV"
       ~ws:
         [
@@ -5902,24 +6108,20 @@ let test_string_delim_numeric_divergence _ =
           "01 N PIC 9 VALUE 0.";
           "01 WS-T PIC X(6).";
         ]
-      ~linkage:linkage_unused
-      ~body:
-        [
-          "STRING \"A\" DELIMITED BY AA(2) INTO WS-T END-STRING.";
-          "ACCEPT.";
-        ]
+      ~linkage:linkage_unused ~body
   in
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"delimdiv base compiles" 0 base_rc;
-  let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"delimdiv new compiles" 0 new_rc;
   (* The staging baseline shares the lane-31 lowering, so it REJECTs
-     the numeric delimiter exactly like new (the old base-ACCEPTs pin
+     the numeric delimiter at run time (the old base-ACCEPTs pin
      held only against the old cabol-base). *)
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_bool "delimdiv base REJECTs numeric delimiter" (base_eval <> 0);
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  assert_bool "delimdiv new REJECTs numeric delimiter" (new_eval <> 0)
+  let off, col = find_slot body "STRING" in
+  check_cbl_shape ~label:"mx-delimdiv" ~code:"CBL-70"
+    ~message:
+      "STRING delimiter must be alphanumeric: AA is declared as PIC 9(4)."
+    ~line:(body_start + off) ~col source
 
 (* Reviewer corresponding-no-match: X is declared under both G and H,
    so the corresponding-table source leaf is multiply-bound and never
@@ -6052,12 +6254,20 @@ type inv_cell = {
   ibytes : bool;
       (** Exempt-only cells: the HEAD UPLC must be byte-identical to
           the base-exe UPLC at -O1 and default (evaluation then
-          matches by construction). No UPLC exists for refusals. *)
+          matches by construction). No UPLC exists for refusals.
+          Round 9: false where a decided post-base change moves the
+          bytes — lane-29 G1-G4 representations (618f03406,
+          HEAD==MAIN, evaluation unchanged) or lane-37 S1 digit
+          unwraps on STRING sources (evaluation either still faults
+          as base or takes the decided ACCEPT); every cell listed in
+          the round-9 report. *)
   ibase : bool;
-      (** Live-check the base exe against the pins. False only for
-          single-binding cells whose HEAD behavior intentionally
-          differs from base (the decided G1-G4 value); their pins are
-          HEAD behavior justified in the report. *)
+      (** Live-check the base exe against the pins. False for cells
+          whose HEAD behavior intentionally differs from base: the
+          decided G1-G4 value on single-binding cells, and the
+          decided lane-37 S1 digits ACCEPT (round 9, base faulted)
+          on STRING-source cells single or exempt (decision 3);
+          their pins are HEAD behavior justified in the report. *)
 }
 
 let default_datum = "Constr 0 [Constr 0 [I 0]]"
@@ -6225,7 +6435,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6248,7 +6458,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6272,7 +6482,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6296,7 +6506,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6319,7 +6529,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6344,7 +6554,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6373,7 +6583,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6400,7 +6610,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6432,7 +6642,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6455,7 +6665,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6485,7 +6695,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6508,7 +6718,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6533,7 +6743,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6554,7 +6764,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6587,7 +6797,7 @@ let inv_cells =
       ipin_dflt = (0, 0);
       ihead = Par;
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6708,7 +6918,7 @@ let inv_cells =
       ipin_dflt = (0, 6);
       ihead = Par;
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6918,7 +7128,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6947,7 +7157,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6976,7 +7186,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7005,7 +7215,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7034,7 +7244,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7062,7 +7272,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7100,7 +7310,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7129,7 +7339,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7158,7 +7368,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7187,7 +7397,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7213,11 +7423,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-ex-dup-ws-unstring-tgt";
@@ -7276,7 +7486,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7311,7 +7521,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7418,7 +7628,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7445,7 +7655,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7471,7 +7681,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7507,7 +7717,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7534,7 +7744,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7561,7 +7771,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7612,11 +7822,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-dup-ws-unstring-tgt";
@@ -7671,7 +7881,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7736,7 +7946,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7769,7 +7979,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7802,7 +8012,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7835,7 +8045,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7868,7 +8078,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7900,7 +8110,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7942,7 +8152,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7975,7 +8185,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8008,7 +8218,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8041,7 +8251,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8074,7 +8284,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8107,7 +8317,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8142,7 +8352,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8181,7 +8391,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8504,11 +8714,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
       ibytes = false;
-      ibase = true;
+      ibase = false;
     };
     {
       iname = "r12-sg-dup-sub-unstring-tgt";
@@ -8629,7 +8839,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8657,7 +8867,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8685,7 +8895,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8713,7 +8923,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8741,7 +8951,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8768,7 +8978,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8805,7 +9015,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8833,7 +9043,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8861,7 +9071,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8889,7 +9099,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8914,11 +9124,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-ex-copy-unstring-tgt";
@@ -8975,7 +9185,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9009,7 +9219,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9116,7 +9326,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9143,7 +9353,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9169,7 +9379,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9205,7 +9415,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9232,7 +9442,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9259,7 +9469,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9310,11 +9520,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-copy-unstring-tgt";
@@ -9369,7 +9579,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9434,7 +9644,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9467,7 +9677,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9500,7 +9710,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9533,7 +9743,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9566,7 +9776,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9598,7 +9808,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9640,7 +9850,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9673,7 +9883,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9706,7 +9916,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9739,7 +9949,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9772,7 +9982,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9805,7 +10015,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9840,7 +10050,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9879,7 +10089,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10224,11 +10434,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
       ibytes = false;
-      ibase = true;
+      ibase = false;
     };
     {
       iname = "r12-sg-cond88-unstring-tgt";
@@ -10364,7 +10574,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10401,7 +10611,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10438,7 +10648,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10475,7 +10685,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10512,7 +10722,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10548,7 +10758,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10594,7 +10804,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10631,7 +10841,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10668,7 +10878,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10705,7 +10915,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10742,7 +10952,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10818,7 +11028,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10861,7 +11071,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11341,7 +11551,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11373,7 +11583,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11405,7 +11615,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11437,7 +11647,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11469,7 +11679,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11500,7 +11710,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11532,7 +11742,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11564,7 +11774,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11596,7 +11806,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11628,7 +11838,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11694,7 +11904,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11731,7 +11941,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11858,7 +12068,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11890,7 +12100,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11921,7 +12131,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11953,7 +12163,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11985,7 +12195,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12050,11 +12260,11 @@ let inv_cells_r12 = [
      ];
       idatum = r12_datum_matchb;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-match-unstring-tgt";
@@ -12119,7 +12329,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12187,7 +12397,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12219,7 +12429,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12251,7 +12461,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12283,7 +12493,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12315,7 +12525,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12346,7 +12556,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12387,7 +12597,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12419,7 +12629,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12451,7 +12661,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12483,7 +12693,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12515,7 +12725,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12581,7 +12791,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12619,7 +12829,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12746,7 +12956,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12778,7 +12988,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12809,7 +13019,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12850,7 +13060,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12882,7 +13092,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12914,7 +13124,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12975,11 +13185,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-select-unstring-tgt";
@@ -13044,7 +13254,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13112,7 +13322,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13143,7 +13353,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13174,7 +13384,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13205,7 +13415,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13236,7 +13446,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13266,7 +13476,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13306,7 +13516,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13337,7 +13547,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13368,7 +13578,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13399,7 +13609,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13430,7 +13640,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13494,7 +13704,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13531,7 +13741,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13654,7 +13864,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13685,7 +13895,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13715,7 +13925,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13755,7 +13965,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13786,7 +13996,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13817,7 +14027,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13879,7 +14089,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13943,7 +14153,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14012,7 +14222,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14045,7 +14255,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14078,7 +14288,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14111,7 +14321,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14144,7 +14354,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14176,7 +14386,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14218,7 +14428,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14251,7 +14461,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14284,7 +14494,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14317,7 +14527,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14350,7 +14560,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14418,7 +14628,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14457,7 +14667,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14588,7 +14798,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14621,7 +14831,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14653,7 +14863,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14695,7 +14905,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14728,7 +14938,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14761,7 +14971,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14824,11 +15034,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-search-unstring-tgt";
@@ -14895,7 +15105,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15435,7 +15645,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15462,7 +15672,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15488,7 +15698,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15525,7 +15735,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15552,7 +15762,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15579,7 +15789,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15630,11 +15840,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-using-unstring-tgt";
@@ -15689,7 +15899,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16293,7 +16503,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16320,7 +16530,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16346,7 +16556,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16382,7 +16592,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16409,7 +16619,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16436,7 +16646,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16487,11 +16697,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-single-unstring-tgt";
@@ -16546,7 +16756,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16611,7 +16821,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-mx-dupsub-serial-b: byte twin of the mixed serialise cell *)
@@ -16643,7 +16853,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-mx-dupws-single-read: decided CBL-62 on the single read; exempt twins untouched *)
@@ -16734,7 +16944,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-byte-special: R8 LENGTH-BYTES variant over an exempt array *)
@@ -16769,7 +16979,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-whole-serialise: R8 F2 probe: exempt own-OCCURS whole read takes the base scalar lift (fault 6) *)
@@ -16805,7 +17015,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-num-cons-bytes: numeric CONS-BYTES probe over an exempt array *)
@@ -16840,7 +17050,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-num-constr-tag: R8 F1 CONSTR-tag probe: exempt numeric array unwraps per PIC exactly as base *)
@@ -16876,7 +17086,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-linkage-tag: exempt array under a linkage tag group: base fault identical, bytes identical *)
@@ -16911,7 +17121,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-alias-single: mixed (A single): identical fault to base; bytes differ by the intended G1 list *)
@@ -17195,7 +17405,7 @@ let inv_cells_r13 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -17217,7 +17427,7 @@ let inv_cells_r13 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -17239,7 +17449,7 @@ let inv_cells_r13 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {

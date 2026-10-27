@@ -5074,6 +5074,23 @@ let ws_chain_last chain =
   | last :: _ -> Some last
   | [] -> None
 
+(** The table a WS declaration chain LENGTH measures: the nearest
+    OCCURS (or OCCURS DYNAMIC) ancestor-or-self from the item
+    upward, else the item itself. A table column has no OCCURS of
+    its own, but its storage is its owning table's list — round 4
+    keeps the base list count for any OCCURS item (lane-29 r12
+    pins N=3 for columns where the scalar width rule would give
+    1). Used only by the AELengthOf site. *)
+let ws_chain_length_table chain =
+  let rec go = function
+    | [] -> None
+    | d :: rest ->
+        if d.occurs <> None || d.occurs_dynamic then Some d else go rest
+  in
+  match go (List.rev chain) with
+  | Some _ as t -> t
+  | None -> ws_chain_last chain
+
 (** The bare spelling an operand reads ([None] for non-identifier
     operands). Shared by the override-holding lookups, which are
     keyed by the overridden spelling. *)
@@ -6696,10 +6713,10 @@ and transform_arith_expr_body ctx expr =
       | None ->
           let ws_desc =
             match decl with
-            | D_bare (R_ws chain) -> ws_chain_last chain
+            | D_bare (R_ws chain) -> ws_chain_length_table chain
             | D_bare (R_override _) -> (
                 match override_holding_of ctx id with
-                | H_ws_item chain -> ws_chain_last chain
+                | H_ws_item chain -> ws_chain_length_table chain
                 | H_linkage_item _ | H_alias _ | H_other -> None)
             | _ -> None
           in
