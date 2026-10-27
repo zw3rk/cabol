@@ -268,7 +268,23 @@ statement operands fall back to the statement span)
 prog.cabol:22:17: error: [CBL-62] X is a table field (G OCCURS 3); use X(n)
 ```
 
-instead. Whole-table positions stay legal (the `SEARCH` table name,
+instead. Only single-binding names refuse (user decision 2026-10-27):
+CBL-62 fires only when the referenced name has exactly one binding in
+the program. A name declared more than once (any section, REDEFINES
+members and group subordinates included, copybooks expanded), or also
+bound by an `EVALUATE MATCHING` pattern binder, a `SELECT`, a `MAP`
+key/value or `SEARCH` binder, a function-paragraph parameter, or any
+other construct that introduces the name with its own value, is never
+refused by CBL-62 anywhere in that program — it compiles exactly as
+base. Overrides carrying the same item's value (`PERFORM VARYING` /
+`UNTIL` accumulators of the item, `LINKAGE` leaf caches of the item)
+are not second bindings. For example, `01 T PIC 9 OCCURS 3 TIMES VALUE
+7.` with `COMPUTE N = T + 1.` refuses (`use T(n)`), while `01 G OCCURS
+3 TIMES. 05 X PIC 9.` with `WHEN CONSTR 0 (X)` anywhere in the program
+never refuses for `X`. A full-width `REDEFINES` alias declared once
+(`01 X REDEFINES A PIC 9.`) still carries the table and still refuses.
+
+Whole-table positions stay legal (the `SEARCH` table name,
 `LENGTH OF`, `CONTAINS`, the `DISPLAY` trace of a table itself, the
 `INSPECT` tallying target, and FUNCTION parameters that take a whole
 table: `NULL-LIST`/`HEAD-LIST`/`TAIL-LIST`, `CONSTR-DATA` fields, the
