@@ -657,17 +657,11 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
-(test
- (name reg_CBL68_move_literal_width)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
-   cabol.lsp lsp ounit2 str unix)
- (modules reg_CBL68_move_literal_width)
- (deps ../src/cabol.exe)
- (action
-  (chdir %{workspace_root}
-   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+; CBL-68 (MOVE literal widths) STOPPED — lane 36 BLOCKED 2026-10-27:
+; the rule refuses four working lane-31 value/reject programs
+; (reg_CBL63_string_unstring: unstring-short-source-rejects,
+; unstring-long-source-value, string-large-gap-pointer,
+; string-large-gap-bytes). Code CBL-68 stays reserved; no test.
 
 ; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
 ; raises; dotted copybook names expand cleanly.

@@ -2038,11 +2038,6 @@ and transform_stmt_body ctx stmt =
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
-      (* CBL-68 (user decision 2026-10-27): a MOVE literal whose
-         length differs from the destination PIC width is a compile
-         error on the Cardano target. Runs after CBL-57 so a LINKAGE
-         destination still reports CBL-57. *)
-      Transform_expr.check_move_literal_width ctx src dest;
       let src_term = Transform_expr.transform_operand ctx src.node in
       (* If the source is a Plutus Data integer / bytestring (array
          element / LINKAGE field) and the destination is an ordinary
@@ -6041,10 +6036,31 @@ and transform_move_corresponding ctx src_record dest_record =
     PIC to match the literal (PIC X(N) where N == literal length)
     or use VALUE SPACES / VALUE "" to defer initialization. *)
 let check_pic_value_mismatch =
-  (* CBL-68 (lane 36): the width rule lives in Transform_expr
-     (shared with the MOVE-literal check); the VALUE path calls it. *)
-  let pic_width entry name pic =
-    Transform_expr.pic_display_width name pic entry.loc
+  let pic_width (entry : data_entry node) name pic =
+    let re = Str.regexp "^\\([X9]\\)(\\([0-9]+\\))$" in
+    if Str.string_match re pic 0 then
+      (* CU-130 same-class guard (residual-closure R1, 2026-10-07): the
+         picture repetition count is an integer spelled in the source,
+         and a run beyond the 63-bit bound used to die in an uncaught
+         [int_of_string] Failure — the same defect class as the CU-130
+         literal crash. Located refusal instead, on the same symmetric
+         +/- (2^62-1) bound the lexer enforces for integer literals
+         (src/parser/lexer.mll). *)
+      match int_of_string_opt (Str.matched_group 2 pic) with
+      | Some w -> w
+      | None ->
+          Error.raise_located (Some entry.loc)
+            (Printf.sprintf
+               "%s declared as PIC %s: picture repetition count is out \
+                of range (integer literals are bounded by \
+                +/- (2^62-1) = 4611686018427387903 on the 63-bit \
+                integer path); use a count inside that range"
+               name pic)
+    else
+      let n = String.fold_left
+        (fun acc c -> if c = 'X' || c = '9' then acc + 1 else acc)
+        0 pic
+      in max 1 n
   in
   let rec check entries =
     List.iter (fun (entry : data_entry node) ->
