@@ -134,6 +134,46 @@ let check_accept ~label ~uplc ~arg =
        (String.sub out 0 (min 200 (String.length out))))
     (status = 0)
 
+(* ---------- CLI + base helpers (used by CLI-based parity tests below) ---------- *)
+
+let require_cli () =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      assert_failure
+        "reg_CBL62_table_field CLI tests require CABOL_REVIEW_CLI; \
+         refusing to silently skip"
+
+let require_base () =
+  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      assert_failure
+        "reg_CBL62_table_field base-compare tests require \
+         CABOL_MATRIX_BASE (read-only base cabol.exe); refusing to \
+         silently skip"
+
+let write_temp_cabol ~label source =
+  let path = Filename.temp_file label ".cabol" in
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc source);
+  path
+
+let run_cli exe args =
+  let out_path = Filename.temp_file "reg_cbl62_cli_" ".out" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
+    (fun () ->
+      let cmd =
+        String.concat " "
+          (Filename.quote exe :: List.map Filename.quote args
+         @ [ ">"; Filename.quote out_path; "2>&1" ])
+      in
+      let status = Sys.command cmd in
+      (status, read_file out_path))
+
 (* ---------- fixtures: line-list programs with computed body lines ---------- *)
 
 (* Every body line is indented 7 spaces, so a single-line statement on
@@ -260,19 +300,51 @@ let test_88_under_x _ =
 
 (* Reviewer shape 4: MOVE CORRESPONDING moves the leaves X without
    subscripts; the diagnostic names the first table-field leaf. *)
+(* Single-binding rule (user decision 2026-10-27): X is declared under
+   both G and H, so the corresponding-table source leaf is multiply-bound
+   and never refused — the statement compiles exactly as base (compile +
+   eval parity). A corresponding pair always names a leaf declared in
+   both records, so this CBL-62 path only fires for multiply-bound
+   names. *)
 let test_move_corresponding _ =
+  require_pluc ();
+  let head = require_cli () in
+  let base = require_base () in
   let ws =
     [ "01 G OCCURS 3 TIMES.";
       "05 X PIC 9 VALUE 7.";
       "01 H.";
       "05 X PIC 9 VALUE 8." ]
   in
-  let source, body_start =
+  let source, _ =
     build ~id:"CBL62-MOVECORR" ~ws ~linkage:linkage_unused
       ~body:[ "MOVE CORRESPONDING G TO H." ]
   in
-  check_cbl62 ~label:"cbl62-movecorr" ~field:"X" ~occurs:"G" ~count:3
-    ~line:body_start ~col:26 source
+  let compile exe tag path =
+    let out = Filename.temp_file "reg_cbl62_movecorr_" ".uplc" in
+    let status, cli_out =
+      run_cli exe [ "compile"; path; "-O"; "1"; "-o"; out ]
+    in
+    assert_bool
+      (Printf.sprintf "cbl62 movecorr %s: expected exit 0, got %d: %s" tag
+         status cli_out)
+      (status = 0);
+    out
+  in
+  let path = write_temp_cabol ~label:"cbl62_movecorr" source in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let base_uplc = compile base "staging" path in
+      let head_uplc = compile head "HEAD" path in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove base_uplc with Sys_error _ -> ());
+          (try Sys.remove head_uplc with Sys_error _ -> ()))
+        (fun () ->
+          let base_eval, _ = eval_uplc (read_file base_uplc) unused_datum_arg in
+          let head_eval, _ = eval_uplc (read_file head_uplc) unused_datum_arg in
+          assert_equal ~msg:"cbl62 movecorr eval parity" base_eval head_eval))
 
 (* Controller control: flat OCCURS leaf. *)
 let test_flat_leaf _ =
@@ -570,45 +642,6 @@ let test_perform_body_accumulator _ =
 (* Finding 2a: a qualified reference classifies the RESOLVED
    declaration — X OF G (table) refuses. Base compiles and faults;
    HEAD refuses. *)
-(* ---------- CLI + base helpers (used by qualified-table test above) ---------- *)
-
-let require_cli () =
-  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
-  | Some exe when exe <> "" -> exe
-  | _ ->
-      assert_failure
-        "reg_CBL62_table_field CLI tests require CABOL_REVIEW_CLI; \
-         refusing to silently skip"
-
-let require_base () =
-  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
-  | Some exe when exe <> "" -> exe
-  | _ ->
-      assert_failure
-        "reg_CBL62_table_field base-compare tests require \
-         CABOL_MATRIX_BASE (read-only base cabol.exe); refusing to \
-         silently skip"
-
-let write_temp_cabol ~label source =
-  let path = Filename.temp_file label ".cabol" in
-  let oc = open_out_bin path in
-  Fun.protect
-    ~finally:(fun () -> close_out_noerr oc)
-    (fun () -> output_string oc source);
-  path
-
-let run_cli exe args =
-  let out_path = Filename.temp_file "reg_cbl62_cli_" ".out" in
-  Fun.protect
-    ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
-    (fun () ->
-      let cmd =
-        String.concat " "
-          (Filename.quote exe :: List.map Filename.quote args
-         @ [ ">"; Filename.quote out_path; "2>&1" ])
-      in
-      let status = Sys.command cmd in
-      (status, read_file out_path))
 
 (* Single-binding rule (user decision 2026-10-27): X is declared twice
    (G.X and H.X), so X is multiply-bound and CBL-62 never fires for it in
@@ -1431,7 +1464,8 @@ let suite =
   >::: [ "unindexed X is CBL-62" >:: test_unindexed_x;
          "X OF G is CBL-62" >:: test_qualified_x_of_g;
          "88 under X is CBL-62" >:: test_88_under_x;
-         "MOVE CORRESPONDING is CBL-62" >:: test_move_corresponding;
+         "MOVE CORRESPONDING with duplicate X compiles as base"
+         >:: test_move_corresponding;
          "flat OCCURS leaf is CBL-62" >:: test_flat_leaf;
          "PIC X subordinate is CBL-62" >:: test_picx_subordinate;
          "nested tables name nearest OCCURS" >:: test_nested_nearest;
