@@ -500,7 +500,7 @@ let string_has_prefix prefix value =
 let operand_data_var ctx = function
   | OpIdentifier id -> (
       match List.assoc_opt id ctx.local_overrides with
-      | Some var when string_has_prefix "link_cached_" var -> Some var
+      | Some (var, _) when string_has_prefix "link_cached_" var -> Some var
       | Some _ -> None
       | None when List.mem id ctx.select_script_names -> Some id
       | _ -> None)
@@ -2174,9 +2174,14 @@ and transform_stmt_body ctx stmt =
               or contains a table field moves table fields without
               subscripts. Both are located compile errors at the
               written operand (write_spans order: [dest]). *)
-           Transform_expr.refuse_table_field_element ctx
+           (* CBL-62 decided from the term-free kind over the same
+              resolution (no term-producing call at this
+              destination site; [binding_kind_of] shares every leaf
+              with the seam). *)
+           Transform_expr.refuse_returned_kind ctx
              ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-             id;
+             id
+             (Transform_expr.binding_kind_of ctx id);
            Transform_expr.refuse_group_operand ctx
              ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
              id;
@@ -2196,7 +2201,9 @@ and transform_stmt_body ctx stmt =
            in
            (match indices with
             | [idx] ->
-                let arr_term = Transform_expr.transform_identifier ctx arr in
+                let arr_term =
+                  fst (Transform_expr.transform_identifier ctx arr)
+                in
                 let idx_term = Transform_expr.transform_operand ctx idx in
                 (match idx with
                  | OpInteger n ->
@@ -2238,15 +2245,21 @@ and transform_stmt_body ctx stmt =
            [dest]). *)
         (match dest with
          | OpIdentifier id ->
-             Transform_expr.refuse_table_field_element ctx
+             (* CBL-62 decided from the term-free kind over the same
+                resolution (destination site; [binding_kind_of]
+                shares every leaf with the seam). *)
+             Transform_expr.refuse_returned_kind ctx
                ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
                id
+               (Transform_expr.binding_kind_of ctx id)
          | _ -> ());
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: ADD into a REDEFINES field splices the sum into
                the base field's digits. *)
-            let current = Transform_expr.transform_identifier ctx id in
+            let current =
+              fst (Transform_expr.transform_identifier ctx id)
+            in
             let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "add" in
             let sum = fresh_var "add_result" in
@@ -2257,13 +2270,15 @@ and transform_stmt_body ctx stmt =
                  Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
         | OpIdentifier id ->
             Utils.CpsPatterns.binary_op_assign PAdd
-              (Transform_expr.transform_identifier ctx id)
+              (fst (Transform_expr.transform_identifier ctx id))
               (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
               id "add"
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
-                 let arr_term = Transform_expr.transform_identifier ctx arr in
+                 let arr_term =
+                   fst (Transform_expr.transform_identifier ctx arr)
+                 in
                  let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_add = fresh_cont "add_arr" in
                  let sum = fresh_var "sum" in
@@ -2302,15 +2317,21 @@ and transform_stmt_body ctx stmt =
            [dest]). *)
         (match dest with
          | OpIdentifier id ->
-             Transform_expr.refuse_table_field_element ctx
+             (* CBL-62 decided from the term-free kind over the same
+                resolution (destination site; [binding_kind_of]
+                shares every leaf with the seam). *)
+             Transform_expr.refuse_returned_kind ctx
                ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
                id
+               (Transform_expr.binding_kind_of ctx id)
          | _ -> ());
         match dest with
         | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
             (* DEF-B-03: SUBTRACT from a REDEFINES field splices the
                difference into the base field's digits. *)
-            let current = Transform_expr.transform_identifier ctx id in
+            let current =
+              fst (Transform_expr.transform_identifier ctx id)
+            in
             let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "sub" in
             let diff = fresh_var "sub_result" in
@@ -2321,13 +2342,15 @@ and transform_stmt_body ctx stmt =
                  Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
         | OpIdentifier id ->
             Utils.CpsPatterns.binary_op_assign PSub
-              (Transform_expr.transform_identifier ctx id)
+              (fst (Transform_expr.transform_identifier ctx id))
               (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
               id "sub"
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
-                 let arr_term = Transform_expr.transform_identifier ctx arr in
+                 let arr_term =
+                   fst (Transform_expr.transform_identifier ctx arr)
+                 in
                  let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_sub = fresh_cont "sub_arr" in
                  let diff = fresh_var "diff" in
@@ -2367,14 +2390,16 @@ and transform_stmt_body ctx stmt =
       (* CBL-62: COMPUTE into an unsubscripted table field writes one
          element without a subscript (write_spans order:
          [dest; extra_dests...]). *)
-      Transform_expr.refuse_table_field_element ctx
+      Transform_expr.refuse_returned_kind ctx
         ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-        dest;
+        dest
+        (Transform_expr.binding_kind_of ctx dest);
       List.iteri
         (fun i extra ->
-          Transform_expr.refuse_table_field_element ctx
+          Transform_expr.refuse_returned_kind ctx
             ~loc:(Transform_expr.write_operand_loc ctx ~target:(i + 1))
-            extra)
+            extra
+            (Transform_expr.binding_kind_of ctx extra))
         extra_dests;
       let raw_term = Transform_expr.transform_arith_expr ctx expr in
       (* When the COMPUTE expression is a single-leaf AEOperand
@@ -2833,16 +2858,18 @@ and transform_string_stmt ctx s =
      [target; pointer?]. Sources and DELIMITED BY operands resolve
      through [transform_operand] and refuse there. *)
   Transform_expr.check_plain_write_target ctx ~target:0 s.target;
-  Transform_expr.refuse_table_field_element ctx
+  Transform_expr.refuse_returned_kind ctx
     ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-    s.target;
+    s.target
+    (Transform_expr.binding_kind_of ctx s.target);
   (match s.string_pointer with
    | None -> ()
    | Some pointer ->
        Transform_expr.check_plain_write_target ctx ~target:1 pointer;
-       Transform_expr.refuse_table_field_element ctx
+       Transform_expr.refuse_returned_kind ctx
          ~loc:(Transform_expr.write_operand_loc ctx ~target:1)
-         pointer);
+         pointer
+         (Transform_expr.binding_kind_of ctx pointer));
   (* Lane 31 (CBL-63/64): static shape rules, after CBL-57/CBL-62 so a
      LINKAGE item still reports CBL-57 and an unsubscripted table field
      still reports CBL-62. No-ops on Midnight. *)
@@ -2946,7 +2973,9 @@ and transform_string_stmt ctx s =
          go (mk_value (VInt 0)) lens
        in
        bind_total
-         (let old_term = Transform_expr.transform_identifier ctx s.target in
+         (let old_term =
+            fst (Transform_expr.transform_identifier ctx s.target)
+          in
           let old_len = fresh_var "str_oldlen" in
           bind_primop PLengthOfByteString [ old_term ] old_len
             (let p_term =
@@ -3156,9 +3185,10 @@ and transform_unstring_stmt ctx u =
   List.iteri
     (fun i target ->
       Transform_expr.check_plain_write_target ctx ~target:i target;
-      Transform_expr.refuse_table_field_element ctx
+      Transform_expr.refuse_returned_kind ctx
         ~loc:(Transform_expr.write_operand_loc ctx ~target:i)
-        target)
+        target
+        (Transform_expr.binding_kind_of ctx target))
     u.targets;
   let after_targets = List.length u.targets in
   let after_pointer =
@@ -3166,18 +3196,20 @@ and transform_unstring_stmt ctx u =
     | None -> after_targets
     | Some pointer ->
         Transform_expr.check_plain_write_target ctx ~target:after_targets pointer;
-        Transform_expr.refuse_table_field_element ctx
+        Transform_expr.refuse_returned_kind ctx
           ~loc:(Transform_expr.write_operand_loc ctx ~target:after_targets)
-          pointer;
+          pointer
+          (Transform_expr.binding_kind_of ctx pointer);
         after_targets + 1
   in
   (match u.tallying with
    | None -> ()
    | Some tally ->
        Transform_expr.check_plain_write_target ctx ~target:after_pointer tally;
-       Transform_expr.refuse_table_field_element ctx
+       Transform_expr.refuse_returned_kind ctx
          ~loc:(Transform_expr.write_operand_loc ctx ~target:after_pointer)
-         tally);
+         tally
+         (Transform_expr.binding_kind_of ctx tally));
   (* Lane 31 (CBL-63/64/65): static shape rules, after CBL-57/CBL-62 so a
      LINKAGE item still reports CBL-57 and an unsubscripted table field
      still reports CBL-62. No-ops on Midnight. *)
@@ -3500,7 +3532,7 @@ and transform_unstring_stmt ctx u =
                 | None -> mk_value VUnit
                 | Some tally ->
                     let tally_old =
-                      Transform_expr.transform_identifier ctx tally
+                      fst (Transform_expr.transform_identifier ctx tally)
                     in
                     TLetCont (knew, [t_new],
                       TLet (tally, TVar t_new, mk_value VUnit),
@@ -3523,9 +3555,10 @@ and transform_set_stmt ctx = function
          CBL-62 second: SET into an unsubscripted table field writes
          one element without a subscript, at the written operand. *)
       Transform_expr.check_plain_write_target ctx ~target:0 id;
-      Transform_expr.refuse_table_field_element ctx
+      Transform_expr.refuse_returned_kind ctx
         ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-        id;
+        id
+        (Transform_expr.binding_kind_of ctx id);
       let value_term = Transform_expr.transform_operand ctx value in
       TLet (id, value_term, mk_value VUnit)
   | SetCondition (id, bool_val) ->
@@ -3546,9 +3579,10 @@ and transform_set_stmt ctx = function
              that field without a subscript (located at the SET
              operand, the offending reference). *)
           Transform_expr.check_set_parent_write ctx ~target:0 id var_name;
-          Transform_expr.refuse_table_field_element ctx
+          Transform_expr.refuse_returned_kind ctx
             ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-            var_name;
+            var_name
+            (Transform_expr.binding_kind_of ctx var_name);
           let value_term =
             if bool_val then
               try mk_value (VInt (int_of_string true_val))
@@ -3593,7 +3627,10 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
   let occurs_count = find_occurs_count ctx table_name in
   let inner_ctx =
     { ctx with
-      local_overrides = (index_var, index_var) :: ctx.local_overrides;
+      (* The SEARCH index is a genuine iteration binder: the unrolled
+         TLets hold scalar integers (R5 round-5 ONE DERIVATION). *)
+      local_overrides =
+        (index_var, (index_var, K_element)) :: ctx.local_overrides;
       iteration_binders = index_var :: ctx.iteration_binders }
   in
   let not_found_branch = transform_stmts inner_ctx at_end in
@@ -5396,9 +5433,10 @@ and transform_call_stmt ctx call =
    | None -> ()
    | Some result ->
        Transform_expr.check_plain_write_target ctx ~target:0 result;
-       Transform_expr.refuse_table_field_element ctx
+       Transform_expr.refuse_returned_kind ctx
          ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-         result);
+         result
+         (Transform_expr.binding_kind_of ctx result));
   (* CBL-62 (checked by default): every USING operand is an element
      position unless the static CALL target names a builtin whose
      parameter accepts a whole table there — the same classification
@@ -5649,10 +5687,11 @@ and transform_call_stmt ctx call =
          CBL-62 (checked by default): the target is one bytestring
          value — an unsubscripted table field reads a list where one
          value is expected. *)
-      Transform_expr.refuse_table_field_element ctx
+      (* CBL-62 decided from the kind the term call returns. *)
+      let id_term, id_kind = Transform_expr.transform_identifier ctx id in
+      Transform_expr.refuse_returned_kind ctx
         ?loc:(Transform_expr.resolve_id_loc ctx id)
-        id;
-      let id_term = Transform_expr.transform_identifier ctx id in
+        id id_kind;
       List.fold_right (fun (name, builder) fallback ->
         let k_eq = fresh_cont "call_eq" in
         let eq_result = fresh_var "call_match" in
@@ -5932,7 +5971,16 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   local_overrides =
                     List.fold_left
                       (fun acc (id, cache_var, _) ->
-                         (id, cache_var) :: acc)
+                         (* The cache TLet holds the linkage field
+                            chain's value, so it records the shadowed
+                            binding's kind in the installing (parent)
+                            context — exactly what peeling the layer
+                            would classify (R5 round-5 ONE
+                            DERIVATION). *)
+                         ( id,
+                           ( cache_var,
+                             Transform_expr.binding_kind_of ctx id ) )
+                         :: acc)
                       ctx.local_overrides
                       bindings;
                 }
@@ -6028,8 +6076,13 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
      quals` to the bare name before reading, so classify the
      qualified reference first (same refusal as the operand spelling);
      the read below is unchanged. *)
-  Transform_expr.refuse_flattened_qualified ctx ~field:scrutinee;
-  let scrutinee_term = Transform_expr.transform_identifier ctx scrutinee in
+  (* CBL-62 decided from the kind the term call returns. *)
+  let scrutinee_term, scrutinee_kind =
+    Transform_expr.transform_identifier ctx scrutinee
+  in
+  Transform_expr.refuse_returned_kind ctx
+    ?loc:(Transform_expr.resolve_id_loc ctx scrutinee)
+    scrutinee scrutinee_kind;
   let pair_var   = fresh_var "em_pair"  in
   let tag_var    = fresh_var "em_tag"   in
   let fields_var = fresh_var "em_flds"  in
@@ -6627,7 +6680,17 @@ let transform_procedure ctx proc_div =
                 let fn_ctx =
                   { ctx_ext with
                     local_overrides =
-                      List.map (fun v -> (v, v)) spec.overrides
+                      List.map
+                        (fun v ->
+                          (* Function parameters hold their argument
+                             values: the shadowed binding's kind in the
+                             installing context (R5 round-5 ONE
+                             DERIVATION). *)
+                          ( v,
+                            ( v,
+                              Transform_expr.binding_kind_of ctx_ext
+                                v ) ))
+                        spec.overrides
                       @ ctx_ext.local_overrides }
                 in
                 let kapp =

@@ -40,6 +40,17 @@ type proven_output_script_hash = {
 type proven_output_script_count_one = {
   proven_count_one_script_hash : Cabol_common.Ast.identifier;
 }
+type binding_kind =
+  | K_table of string * int option
+  | K_element
+  | K_unknown
+(** The kind of value a name binding denotes (R5 round-5 ONE
+    DERIVATION): [K_table (occurs_name, count)] for a table (a
+    list-valued binding: OCCURS, OCCURS DYNAMIC, G1 subordinate lists,
+    LINKAGE tables and exploded OCCURS roots — [count] is [None] for
+    OCCURS DYNAMIC), [K_element] for a scalar read, [K_unknown] when
+    the binding denotes no declared item. [K_unknown] never refuses. *)
+
 type context = {
   vars : (Cabol_common.Ast.identifier * Cps_ast.var) list;
   linkage_fields : (string * (Cabol_common.Ast.identifier * int) list) list;
@@ -70,7 +81,7 @@ type context = {
   select_utxo_names : string list;
   select_script_names : string list;
   local_overrides :
-    (Cabol_common.Ast.identifier * Cps_ast.var) list;
+    (Cabol_common.Ast.identifier * (Cps_ast.var * binding_kind)) list;
   paragraph_bodies :
     (Cabol_common.Ast.identifier * Cps_ast.term) list;
   paragraph_function_writes :

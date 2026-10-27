@@ -37,7 +37,7 @@ let is_value_override ctx id =
       (fun (name, _) -> same_ident name id)
       ctx.local_overrides
   with
-  | Some (_, v) -> same_ident v id
+  | Some (_, (v, _)) -> same_ident v id
   | None -> false
 
 (** Bind a primop result to a variable via a fresh continuation *)
@@ -307,40 +307,49 @@ let find_data_desc ctx name =
     resolve the array/group name directly through [transform_identifier],
     bypassing the operand seam below).
 
-    The check classifies the KIND of the binding the read or write
-    actually uses — table (a list-valued binding: OCCURS, OCCURS
-    DYNAMIC, G1 subordinate lists, LINKAGE tables and exploded OCCURS
-    roots) vs element/scalar — never a second name lookup (round-4
-    CLASSIFY BY BINDING KIND): bare names through [resolve_bare_decl]
-    (the same resolution [transform_identifier] binds through —
-    overrides, REDEFINES, SCRIPT-PARAMETERS, LINKAGE,
-    WORKING-STORAGE, in that order), where each branch yields its
-    kind: flow-local pattern binders ([pattern_binders]) and iteration
-    binders read the loop/arm scalar ([None]); a flow-local override
-    (loop accumulator, linkage-leaf read cache, function value
-    parameter) holds its initializer's value, so peeling the layer
-    ([strip_override_layer]) classifies the shadowed binding — a
-    table accumulator still denotes table storage, a REDEFINES-alias
-    accumulator the scalar extraction; REDEFINES aliases
-    (own-clause and group-REDEFINES subordinates alike) read a scalar
-    extraction over the base ([None]); SCRIPT-PARAMETERS binders are
-    never table fields ([None]); LINKAGE resolutions classify the
-    resolved chain including an enclosing OCCURS ([linkage_result_chain]
-    matched against [Field_resolver.linkage_declarations], plus the
-    record's own chain for an exploded OCCURS root); WORKING-STORAGE
-    chains classify with OCCURS and OCCURS DYNAMIC alike. Shadowing
-    follows the real binding by construction. WORKING-STORAGE qualified
-    references go through [ws_qualified_chain] (the declaration the
-    shared [ws_qualifier_gate]'s [record_q_field] binding holds: last
-    in pre-order, both directions). Qualifier-dropping reads (VALIDATE
-    SIGNATURE/TIME, EVALUATE MATCHING scrutinee) are checked on the
-    bare name the production reads, in both declaration orders. There
-    are no parallel resolvers. Element-position call sites
-    ([transform_operand]'s [OpIdentifier]/[OpQualified]/
-    [OpQualifiedMulti] arms, plus the statement-destination sites that
-    bind a bare name without going through an operand) call
-    [refuse_table_field_element] and friends; whole-table positions opt
-    out explicitly (see [transform_operand]'s [~whole]). *)
+    The check consumes the KIND of the binding the read actually
+    uses — table (a list-valued binding: OCCURS, OCCURS DYNAMIC, G1
+    subordinate lists, LINKAGE tables and exploded OCCURS roots) vs
+    element/scalar vs unknown — returned by the same call that
+    produced the term (R5 round-5 ONE DERIVATION): [transform_operand]'s
+    [OpIdentifier]/[OpQualified]/[OpQualifiedMulti] arms decide CBL-62
+    from the kind [transform_identifier] (or the qualified-resolution
+    twin) returns for the same resolution value it builds the term
+    from — never a second name lookup. Bare names resolve through
+    [resolve_bare_decl] (overrides, REDEFINES, SCRIPT-PARAMETERS,
+    LINKAGE, SELECT, WORKING-STORAGE, in that order — the real scope
+    order of the read), where each branch yields its kind: genuine
+    iteration binders (SEARCH index, MAP key/value) hold [K_element] as
+    recorded when installed; a flow-local override (loop accumulator,
+    linkage-leaf read cache, function parameter) holds the kind
+    recorded when it was installed — the shadowed binding's kind in
+    the installing context — so a table accumulator still denotes
+    table storage and a REDEFINES-alias accumulator the scalar
+    extraction; a full-width REDEFINES alias carries the base's kind
+    (the term IS the base term — a table alias reads the table) while
+    a narrower window reads a scalar extraction ([K_element]);
+    SCRIPT-PARAMETERS binders are [K_unknown] (never refuse);
+    LINKAGE resolutions classify the resolved chain including an
+    enclosing OCCURS ([linkage_result_chain] matched against
+    [Field_resolver.linkage_declarations], plus the record's own
+    chain for an exploded OCCURS root); SELECT bindings ([R_select])
+    are scalars ([K_element]) shadowing any same-named WS table;
+    WORKING-STORAGE chains classify with OCCURS and OCCURS DYNAMIC
+    alike, exempting the arm TLet's scalar shadow exactly when the
+    read uses it; unknown names are [K_unknown] (never refuse).
+    Shadowing follows the real binding by construction.
+    WORKING-STORAGE qualified references go through
+    [ws_qualified_chain] (the declaration the shared
+    [ws_qualifier_gate]'s [record_q_field] binding holds: last in
+    pre-order, both directions). Qualifier-dropping reads (VALIDATE
+    SIGNATURE/TIME, EVALUATE MATCHING scrutinee) consume the kind of
+    the bare name the production reads, in both declaration orders.
+    There are no parallel resolvers. The check-only pre-pass
+    ([refuse_operand_element]) and the statement-destination sites
+    that bind a bare name without a term-producing call consume the
+    term-free twin ([binding_kind_of]) over the same resolution,
+    sharing every leaf helper; whole-table positions opt out
+    explicitly (see [transform_operand]'s [~whole]). *)
 
 (** True when [name] is bound as a genuine iteration variable by an
     enclosing SEARCH VARYING index / PERFORM VARYING MAP key+value
@@ -366,20 +375,24 @@ let is_iteration_binder ctx name =
   | Some _ -> List.mem name ctx.iteration_binders
   | None -> false
 
-(** ONE SEAM for CBL-62 reads (round-3 restructure): the declaration
-    a read actually resolves to. [resolve_bare_decl] follows
-    [transform_identifier]'s branches in order — flow-local overrides
-    (case-sensitive assoc), REDEFINES (case-sensitive assoc),
-    SCRIPT-PARAMETERS binders, LINKAGE hierarchical resolution, else
-    the WORKING-STORAGE declaration the preamble binding holds — so
-    the check classifies exactly what the read binds. The read itself
-    ([transform_identifier] below) routes through it, with
-    byte-identical terms. *)
+(** ONE SEAM for CBL-62 reads (round-3 restructure, round-5 one
+    derivation): the declaration a read actually resolves to.
+    [resolve_bare_decl] follows [transform_identifier]'s branches in
+    order — flow-local overrides (case-sensitive assoc, carrying the
+    recorded kind), REDEFINES (case-sensitive assoc),
+    SCRIPT-PARAMETERS binders, LINKAGE hierarchical resolution, SELECT
+    scalars, else the WORKING-STORAGE declaration the preamble
+    binding holds — so the check consumes exactly what the read
+    binds. The read itself ([transform_identifier] below) routes
+    through it, with byte-identical terms. *)
 type resolved_decl =
-  | R_override of string  (** flow-local binder ([ctx.local_overrides] value) *)
+  | R_override of (string * binding_kind)
+      (** flow-local binder ([ctx.local_overrides] value and the kind
+          recorded when it was installed) *)
   | R_redefines of Redefines_types.redefines_info
   | R_script_param of string  (** bound binder spelling *)
   | R_linkage of Field_resolver.resolution_result
+  | R_select of string  (** SELECT-bound scalar (authored spelling) *)
   | R_ws of data_description list  (** chain, outermost group first *)
   | R_unknown
 
@@ -404,6 +417,22 @@ let ws_last_match_chain ctx name =
   in
   scan_ws ctx.working_storage_entries [] None
 
+(** True when [id] names a SELECT-bound scalar: a KEY-HASH,
+    SCRIPT-HASH, ASSET-NAME, POLICY-ID, DATUM-HASH, DATA,
+    UTXO-REFERENCE, ADDRESS or REFERENCE-INPUT binding. SELECT wrappers
+    sit inside the WORKING-STORAGE TLets and outside the V3 preamble,
+    so they shadow a same-named WS declaration while a same-named
+    LINKAGE (preamble) binding shadows them — hence this check runs
+    after LINKAGE and before WS, the real scope order of the read. *)
+let select_binding ctx id =
+  let same = same_ident in
+  let in_list names = List.exists (fun n -> same n id) names in
+  if
+    in_list ctx.select_script_names || in_list ctx.select_utxo_names
+    || in_list ctx.reference_input_names
+  then Some id
+  else None
+
 (** Resolve a bare name to the declaration the read binds, following
     [transform_identifier] branch for branch. *)
 let resolve_bare_decl ctx id =
@@ -426,9 +455,12 @@ let resolve_bare_decl ctx id =
               with
               | Some result -> R_linkage result
               | None -> (
-                  match ws_last_match_chain ctx id with
-                  | Some chain -> R_ws chain
-                  | None -> R_unknown))))
+                  match select_binding ctx id with
+                  | Some name -> R_select name
+                  | None -> (
+                      match ws_last_match_chain ctx id with
+                      | Some chain -> R_ws chain
+                      | None -> R_unknown)))))
 
 (** A table reference mark: the nearest OCCURS item and its repetition
     count — [None] for OCCURS DYNAMIC, a variable-length Data list
@@ -610,6 +642,20 @@ let classify_linkage_result ctx field result =
   | None -> None
   | Some chain -> classify_chain chain
 
+(** Lift an OCCURS mark to a binding kind: a table with its mark, else
+    a scalar read. Shared by the term-building
+    [transform_identifier] and the term-free [binding_kind_of], so the
+    two agree on every resolution by construction. *)
+let kind_of_mark = function
+  | Some (occurs_name, count) -> K_table (occurs_name, count)
+  | None -> K_element
+
+(** The kind of a LINKAGE resolution (the same resolution the read
+    uses): a table when the resolved declaration sits at or under an
+    OCCURS item, else a scalar read. *)
+let kind_of_linkage_result ctx field result =
+  kind_of_mark (classify_linkage_result ctx field result)
+
 (** True when [name] is an EVALUATE MATCHING arm bind in scope
     (exact spelling, like the arm TLet's binder): reads and writes of
     that spelling in the arm body use the TLet's Constr-field scalar,
@@ -620,17 +666,61 @@ let is_pattern_bound ctx name = List.mem name ctx.pattern_binders
     scalar shadow rather than declared storage. The read
     ([transform_identifier]) uses the shadow for WORKING-STORAGE
     (the fallback variable IS the shadow), REDEFINES (a scalar
-    extraction over the base), SCRIPT-PARAMETERS and unknown names.
-    A LINKAGE resolution still reads the field chain — the TLet does
-    not shadow it — so that case classifies as declared. An outer
-    flow-local override still interposes its own binding, so that
-    case keeps the override's classification too. *)
+    extraction over the base), SCRIPT-PARAMETERS, SELECT scalars and
+    unknown names. A LINKAGE resolution still reads the field chain —
+    the TLet does not shadow it — so that case classifies as
+    declared. An outer flow-local override still interposes its own
+    binding, so that case keeps the override's classification too. *)
 let pattern_reads_scalar_shadow ctx name =
   is_pattern_bound ctx name
   &&
   (match resolve_bare_decl ctx name with
-  | R_ws _ | R_redefines _ | R_script_param _ | R_unknown -> true
+  | R_ws _ | R_redefines _ | R_script_param _ | R_select _ | R_unknown ->
+      true
   | R_linkage _ | R_override _ -> false)
+
+(** The kind of a WORKING-STORAGE chain read: a pattern-bound name
+    reads the arm TLet's scalar shadow (the TLet binds the spelling,
+    inside the WS scope), never the declared item; otherwise the
+    chain's own mark. Shared by [transform_identifier] and
+    [binding_kind_of]. *)
+let kind_of_ws_chain ctx id chain =
+  if is_pattern_bound ctx id then K_element
+  else kind_of_mark (classify_chain chain)
+
+(** True when the REDEFINES window covers the whole base field — the
+    same [offset <= 0 && right_digits <= 0] test
+    [generate_numeric_extraction] uses to return [base_term]
+    unchanged, so the kind follows the term: a full-width alias
+    carries the base's kind (a table alias reads the table),
+    anything narrower reads a scalar extraction. *)
+let redefines_window_is_whole
+    (info : Redefines_types.redefines_info) =
+  let total_len = redefines_base_total_len info in
+  info.offset <= 0 && total_len - info.offset - info.length <= 0
+
+(** The kind of a bare-name read, WITHOUT building a term (no fresh
+    variables, so check-only pre-passes never renumber later UPLC).
+    Matches [transform_identifier] branch for branch over the same
+    [resolve_bare_decl] value, sharing every leaf helper, so the
+    check-only kind and the seam-returned kind cannot drift apart;
+    OCaml exhaustiveness keeps them in lockstep when a resolution is
+    added. Flow-local overrides contribute the kind recorded when
+    installed; patterns contribute [K_element] through
+    [kind_of_ws_chain]; SELECT scalars are [K_element]; SCRIPT-PARAMETERS
+    and unknown names are [K_unknown], which never refuses. *)
+let rec binding_kind_of ctx id =
+  match resolve_bare_decl ctx id with
+  | R_override (_, kind) -> kind
+  | R_redefines info ->
+      if redefines_window_is_whole info then
+        binding_kind_of ctx info.base_field
+      else K_element
+  | R_script_param _ -> K_unknown
+  | R_linkage result -> kind_of_linkage_result ctx id result
+  | R_select _ -> K_element
+  | R_ws chain -> kind_of_ws_chain ctx id chain
+  | R_unknown -> K_unknown
 
 (** Drop the innermost flow-local override layer for [name]
     (case-sensitive, like the assoc [transform_identifier] resolves
@@ -667,40 +757,21 @@ let rec bare_decl_chain ctx id =
   | R_redefines _ -> None
   | R_script_param _ -> None
   | R_linkage result -> linkage_result_chain ctx id result
+  | R_select _ -> None
   | R_ws chain ->
       if pattern_reads_scalar_shadow ctx id then None else Some chain
   | R_unknown -> None
 
-(** [table_field_occurs ctx name]: [Some (occurs_name, count)] when
-    the bare name [name] reads a table field — the kind of the binding
-    the read uses ([bare_decl_chain]): the item itself described with
-    OCCURS or OCCURS DYNAMIC ([count] is [None] for DYNAMIC), or
-    subordinate to one at any depth. [None] otherwise (genuine
-    iteration binders, which read the loop binder; REDEFINES aliases,
-    which read a scalar extraction; pattern-bound names, which read
-    the arm TLet's scalar shadow — all scalars, never table storage).
-    A LINKAGE resolution underneath a pattern bind still reads the
-    field chain, so that case classifies as declared. *)
-let table_field_occurs ctx name =
-  if is_iteration_binder ctx name then None
-  else
-    match bare_decl_chain ctx name with
-    | None -> None
-    | Some chain -> classify_chain chain
-
-(** Classify a WORKING-STORAGE qualified reference [field OF record]:
-    the declaration the read's qualified binding holds
-    ([ws_qualified_chain]); the bare-name chain when the gate fails
-    (the read falls back to the bare identifier there too). *)
-let ws_qualified_table_field ctx record field =
+(** The kind of a WORKING-STORAGE qualified reference [field OF
+    record]: the declaration the read's qualified binding holds
+    ([ws_qualified_chain]); the bare-name kind when the gate fails
+    (the read falls back to the bare identifier there too). A
+    qualified read never uses the arm TLet's bare-spelling shadow, so
+    — unlike the bare path — there is no pattern exemption here. *)
+let kind_of_qualified_ws ctx record field =
   match ws_qualified_chain ctx record field with
-  | Some chain -> classify_chain chain
-  | None -> table_field_occurs ctx field
-
-(** Classify a LINKAGE qualified reference from the read's own
-    resolution [result] (the same resolution the read uses). *)
-let linkage_qualified_table_field ctx field result =
-  classify_linkage_result ctx field result
+  | Some chain -> kind_of_mark (classify_chain chain)
+  | None -> binding_kind_of ctx field
 
 (** Raise the located CBL-62 diagnostic for [field] (nearest OCCURS
     item [occurs_name] with [count] repetitions, [None] for OCCURS
@@ -768,43 +839,27 @@ let resolve_operand_loc ctx op =
 let resolve_id_loc ctx id = resolve_operand_loc ctx (OpIdentifier id)
 
 (** Refuse an unsubscripted table-field reference at an element-value
-    position. No-op when [name] is not a table field; otherwise raises
-    the located CBL-62 diagnostic at the reference ([~loc]) or,
-    failing that, at the enclosing statement. *)
-let refuse_table_field_element ctx ?loc name =
-  match table_field_occurs ctx name with
-  | None -> ()
-  | Some (occurs_name, count) -> raise_cbl62 ctx ?loc name occurs_name count
+    position, consuming a RETURNED kind (never a re-derived one): the
+    kind the call that produced the term returned. No-op unless the
+    kind is a table; otherwise raises the located CBL-62 diagnostic at
+    the reference ([~loc]) or, failing that, at the enclosing
+    statement. [K_unknown] never refuses. *)
+let refuse_returned_kind ctx ?loc name = function
+  | K_table (occurs_name, count) ->
+      raise_cbl62 ctx ?loc name occurs_name count
+  | K_element | K_unknown -> ()
 
-(** Refuse a WORKING-STORAGE qualified reference at an element-value
-    position, classifying the RESOLVED declaration (the same
-    declaration the read uses) rather than the bare field name. *)
-let refuse_ws_qualified_element ctx ?loc field record =
-  match ws_qualified_table_field ctx record field with
-  | None -> ()
-  | Some (occurs_name, count) ->
-      raise_cbl62 ctx ?loc field occurs_name count
-
-(** Refuse a LINKAGE qualified reference at an element-value position,
-    classifying the RESOLVED declaration on every branch including
-    LINKAGE (an unsubscripted LINKAGE table read is CBL-62; CBL-57
-    covers writes only). *)
-let refuse_linkage_qualified_element ctx ?loc result field =
-  match linkage_qualified_table_field ctx field result with
-  | None -> ()
-  | Some (occurs_name, count) ->
-      raise_cbl62 ctx ?loc field occurs_name count
-
-(** Check-only CBL-62 classification of one operand: the same checks
-    [transform_operand]'s element arms run, without building any term
-    (no fresh variables, so a pre-pass never renumbers later UPLC).
-    Used where operands are classified once, before the lowering that
-    also classifies them — the CALL USING pre-pass
-    ([Transform.transform_call_stmt]), whose dynamic dispatch chain
-    must not swallow the refusal. Nested FUNCTION arguments take the
-    same whole-list classification as the FUNCTION surface
-    ([function_list_positions]); subscripted reads check their indices
-    only (the array/group name reads whole). *)
+(** Check-only CBL-62 classification of one operand: the same kinds
+    [transform_operand]'s element arms consume, without building any
+    term (no fresh variables, so a pre-pass never renumbers later
+    UPLC) — via the term-free [binding_kind_of] over the same
+    resolution, sharing every leaf helper. Used where operands are
+    classified once, before the lowering that also classifies them —
+    the CALL USING pre-pass ([Transform.transform_call_stmt]), whose
+    dynamic dispatch chain must not swallow the refusal. Nested
+    FUNCTION arguments take the same whole-list classification as the
+    FUNCTION surface ([function_list_positions]); subscripted reads
+    check their indices only (the array/group name reads whole). *)
 let rec refuse_operand_element ctx ?loc op =
   let loc =
     match loc with
@@ -812,21 +867,29 @@ let rec refuse_operand_element ctx ?loc op =
     | None -> resolve_operand_loc ctx op
   in
   match op with
-  | OpIdentifier id -> refuse_table_field_element ctx ?loc id
+  | OpIdentifier id ->
+      refuse_returned_kind ctx ?loc id (binding_kind_of ctx id)
   | OpQualified (field, record) -> (
       match
         Field_resolver.resolve_qualified_field ctx.linkage_records
           ctx.linkage_param_names field [ record ]
       with
-      | Some result -> refuse_linkage_qualified_element ctx ?loc result field
-      | None -> refuse_ws_qualified_element ctx ?loc field record)
+      | Some result ->
+          refuse_returned_kind ctx ?loc field
+            (kind_of_linkage_result ctx field result)
+      | None ->
+          refuse_returned_kind ctx ?loc field
+            (kind_of_qualified_ws ctx record field))
   | OpQualifiedMulti (field, records) -> (
       match
         Field_resolver.resolve_qualified_field ctx.linkage_records
           ctx.linkage_param_names field records
       with
-      | Some result -> refuse_linkage_qualified_element ctx ?loc result field
-      | None -> refuse_table_field_element ctx ?loc field)
+      | Some result ->
+          refuse_returned_kind ctx ?loc field
+            (kind_of_linkage_result ctx field result)
+      | None ->
+          refuse_returned_kind ctx ?loc field (binding_kind_of ctx field))
   | OpFunctionCall (fname, args) -> (
       let whole =
         match
@@ -884,18 +947,6 @@ let whole_read_is_ws_list ctx op =
       | Some _ -> false
       | None -> bare_ws_table field)
   | _ -> false
-
-(** Classify a qualifier-dropping read site (VALIDATE SIGNATURE
-    key, VALIDATE TIME-RANGE AFTER/BEFORE field, EVALUATE MATCHING
-    scrutinee): the qualifier-dropping productions flatten [field OF
-    quals] to the bare name before reading, so the check classifies
-    exactly what the read binds — the bare name — in both declaration
-    orders (a qualified table spelling whose bare read resolves to a
-    scalar compiles; a qualified scalar spelling whose bare read
-    resolves to a table refuses). Checked at the field's own recorded
-    span. No-op off the Cardano target, like every refusal. *)
-let refuse_flattened_qualified ctx ~field =
-  refuse_table_field_element ctx ?loc:(resolve_id_loc ctx field) field
 
 (** Find a group declaration by name: WORKING-STORAGE last match in
     pre-order (the bare-name binding semantics above), else LINKAGE
@@ -1044,10 +1095,14 @@ let refuse_group_operand ctx ?loc group_name =
   if is_iteration_binder ctx group_name then ()
   else if pattern_reads_scalar_shadow ctx group_name then ()
   else
-    match first_table_field_in_group ctx group_name with
-    | None -> ()
-    | Some (field, occurs_name, count) ->
-        raise_cbl62 ctx ?loc field occurs_name count
+    match resolve_bare_decl ctx group_name with
+    | R_select _ -> ()
+    | R_override _ | R_redefines _ | R_script_param _ | R_linkage _
+    | R_ws _ | R_unknown -> (
+        match first_table_field_in_group ctx group_name with
+        | None -> ()
+        | Some (field, occurs_name, count) ->
+            raise_cbl62 ctx ?loc field occurs_name count)
 
 (** [(field, occurs_name, count)] when [chain] resolves to a
     subordinate table field — an element read. [None] for an OCCURS
@@ -1139,13 +1194,20 @@ type whole_reason =
 
 (** Transform an identifier that might be a field access or REDEFINES.
 
-    Resolution order:
+    Resolution order (the real scope order of the read, innermost
+    first):
     1. {!Transform_context.context.local_overrides} — loop accumulators
        and other transform-local bindings that must shadow LINKAGE
-       fields with the same COBOL name.
-    2. REDEFINES — generate a substring/extraction over the base field.
-    3. LINKAGE hierarchical field resolution.
-    4. [ctx.vars] / raw identifier fallback. *)
+       fields with the same COBOL name (each carrying the kind
+       recorded when installed).
+    2. REDEFINES — a narrowing extraction over the base field, or the
+       base's own term and kind when the window covers the whole field.
+    3. SCRIPT-PARAMETERS binders.
+    4. LINKAGE hierarchical field resolution.
+    5. SELECT-bound scalars (inside the WS TLets, outside the
+       preamble).
+    6. WORKING-STORAGE declaration, else the [lookup_var] / raw
+       identifier fallback. *)
 (** {2 MC per-purpose gate on the ScriptInfo identity names (R3 minting wave)}
 
     The V3 preamble binds each purpose's ScriptInfo identity name —
@@ -1323,18 +1385,58 @@ let field_not_found_located what =
   in
   Error.raise (FieldNotFound (what ^ where))
 
-(** Bare-identifier read: binds the declaration [resolve_bare_decl]
-    resolves to (the ONE SEAM the CBL-62 check classifies). Term
-    construction is unchanged. *)
+(** R1 closed-world gate for names that fall through to [lookup_var]:
+    a ledger-shaped name no declaration owns is a located error, never
+    a backend free variable. Shared by the [R_ws] and [R_unknown]
+    arms below. *)
+let reject_r1_ledger_fallback ctx id =
+  if is_r1 ctx && r1_ledger_shaped_name id
+     && not (Hashtbl.mem (r1_known_names ctx) (String.uppercase_ascii id))
+  then
+    Error.raise_located !Utils.current_stmt_loc
+      (Printf.sprintf
+         "%s is not declared, and this program declares no \
+          SCRIPT-PURPOSE and no LINKAGE context (R1), so it cannot \
+          read the ledger (transaction, redeemer or script info)."
+         id)
+
+(** Transform an identifier to its CPS term AND the kind of the
+    binding the read uses — ONE DERIVATION (R5 round-5): a single
+    match on the same [resolve_bare_decl] value, and every branch
+    computes the kind from the same resolution value it builds the
+    term from. Element-position callers
+    ([transform_operand]'s [OpIdentifier]/[OpQualified]/
+    [OpQualifiedMulti] arms) decide CBL-62 from the returned kind, so
+    no second classification pass can miss a binding form:
+    - [R_override]: the kind recorded with the override when installed
+      (iteration binders hold [K_element]; accumulators, caches and
+      function parameters hold the shadowed binding's kind).
+    - [R_redefines]: the base's kind when the window covers the whole
+      field (the term IS the base term — a full-width alias of a
+      table reads the table); [K_element] when
+      [generate_numeric_extraction] narrows the value.
+    - [R_script_param]: [K_unknown] (never refuses).
+    - [R_linkage]: the kind of the resolved chain (exploded roots are
+      tables).
+    - [R_select]: [K_element] — every SELECT form binds one scalar.
+    - [R_ws]: the kind of the binding [lookup_var] returns, exempting
+      the arm TLet's scalar shadow exactly when the read uses it.
+    - [R_unknown]: [K_unknown] (never refuses). *)
 let rec transform_identifier ctx id =
   require_scriptinfo_name_purpose ctx id;
   match resolve_bare_decl ctx id with
-  | R_override local -> mk_var local
+  | R_override (local, kind) -> (mk_var local, kind)
   | R_redefines redef_info ->
-      let base_term = transform_identifier ctx redef_info.base_field in
-      generate_numeric_extraction base_term
-        (redefines_base_total_len redef_info)
-        redef_info.offset redef_info.length
+      let base_term, base_kind =
+        transform_identifier ctx redef_info.base_field
+      in
+      if redefines_window_is_whole redef_info then
+        (base_term, base_kind)
+      else
+        ( generate_numeric_extraction base_term
+            (redefines_base_total_len redef_info)
+            redef_info.offset redef_info.length,
+          K_element )
   | R_script_param name ->
       (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
          leading lambda binder — its raw Plutus Data value was applied
@@ -1343,21 +1445,23 @@ let rec transform_identifier ctx id =
          to the declared binder name; the parse refuses any collision
          with LINKAGE/WS names, so this branch cannot shadow field
          resolution of an existing form. *)
-      mk_var name
+      (mk_var name, K_unknown)
   | R_linkage result ->
       r1_reject_linkage_read ctx id;
-      field_access_from_result ctx result
-  | R_ws _ | R_unknown ->
-      if is_r1 ctx && r1_ledger_shaped_name id
-         && not (Hashtbl.mem (r1_known_names ctx) (String.uppercase_ascii id))
-      then
-        Error.raise_located !Utils.current_stmt_loc
-          (Printf.sprintf
-             "%s is not declared, and this program declares no \
-              SCRIPT-PURPOSE and no LINKAGE context (R1), so it cannot \
-              read the ledger (transaction, redeemer or script info)."
-             id);
-      mk_var (lookup_var ctx id)
+      ( field_access_from_result ctx result,
+        kind_of_linkage_result ctx id result )
+  | R_select _ ->
+      (* SELECT wrappers sit inside the WS TLets, so the read binds
+         the scalar the SELECT clause bound — [lookup_var] is the
+         identity fallback through the lowering, hence the spelling
+         the read carries. Same term the old WS fallthrough built. *)
+      (mk_var (lookup_var ctx id), K_element)
+  | R_ws chain ->
+      reject_r1_ledger_fallback ctx id;
+      (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
+  | R_unknown ->
+      reject_r1_ledger_fallback ctx id;
+      (mk_var (lookup_var ctx id), K_unknown)
 
 
 (** Transform operand to CPS term.
@@ -1382,11 +1486,13 @@ and transform_operand ?(whole = None) ?loc ctx op =
   match op with
   | OpIdentifier id ->
       (* CBL-62: an unsubscripted table-field reference at an element-value
-         position is a located compile error. Subscripted reads
+         position is a located compile error, decided from the kind
+         the call that produced the term returns. Subscripted reads
          ([OpArrayAccess]/[OpQualifiedArray]) and the bespoke
          whole-table positions above never pass through this arm. *)
-      (if whole = None then refuse_table_field_element ctx ?loc id);
-      transform_identifier ctx id
+      let term, kind = transform_identifier ctx id in
+      (if whole = None then refuse_returned_kind ctx ?loc id kind);
+      term
   | OpLiteral s ->
       (* CABOL alphanumeric literals ("hello", etc.) map to UPLC
          bytestrings. STRING / UNSTRING and other byte-oriented
@@ -1413,7 +1519,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                   "MAP-OF lookup currently requires exactly one \
                    key argument")
           in
-          let map_term = transform_identifier ctx arr in
+          let map_term = fst (transform_identifier ctx arr) in
           let raw_key  = transform_operand ctx key_op in
           (* Lift the key operand to Data. Skip the lift if the
              operand is already-Data (LINKAGE field, CURRENT-*,
@@ -1758,7 +1864,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
              lists, not on Data, so wrap with UnListData first. WS
              arrays are already UPLC List Data via build_data_list_init,
              so the fallback uses the bare term. *)
-          let arr_raw = transform_identifier ctx arr in
+          let arr_raw = fst (transform_identifier ctx arr) in
           let arr_is_linkage =
             Field_resolver.find_field_hierarchical
               ctx.linkage_records ctx.linkage_param_names arr <> None
@@ -1887,58 +1993,71 @@ and transform_operand ?(whole = None) ?loc ctx op =
       | Some result ->
           r1_reject_linkage_read ctx (field ^ " OF " ^ record);
           (* CBL-62: an unsubscripted LINKAGE table-field read is
-             refused here too, classifying the RESOLVED declaration
-             (the same resolution the read uses) on every branch
-             including LINKAGE. *)
-          (if whole = None then refuse_linkage_qualified_element ctx ?loc result field);
+             refused here too, decided from the kind of the same
+             resolution the read uses (an unsubscripted LINKAGE table
+             read is CBL-62; CBL-57 covers writes only). *)
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field
+              (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
        | None ->
            (* Not a LINKAGE field. CBL-62: an unsubscripted table-field
               reference is refused here too ([X OF G] with [X] under an
               OCCURS group reads one element without a subscript),
-              classifying the RESOLVED declaration (the same one the
-              read below binds) rather than the bare field name —
-              so [X OF G] (table) refuses while [X OF H] (scalar)
+              decided from the kind of the same declaration the read
+              below binds rather than the bare field name — so
+              [X OF G] (table) refuses while [X OF H] (scalar)
               compiles — unless this is a whole-value read. *)
-           (if whole = None then refuse_ws_qualified_element ctx ?loc field record);
-           (* [ws_qualifier_gate]: [record] is a WS level-01 group
-              whose subordinates include [field]; resolve via the
-              qualified binding emitted by
-              [Transform_perf.build_var_init_list], which distinguishes
-              same-named subordinates across distinct groups. Otherwise
-              fall back to the bare identifier. The CBL-62 check shares
-              this gate ([ws_qualified_chain]). *)
-           if ws_qualifier_gate ctx record field then
-             mk_var (Transform_perf.qualified_field_name record field)
-           else if Field_resolver.base_record_exists
-                        ctx.linkage_records ctx.linkage_param_names record then
-             (* DEF-B-12: the record exists but has no such field — a
-                located diagnostic instead of a confusing downstream
-                free-variable failure. *)
-             field_not_found_located (field ^ " OF " ^ record)
-           else if Field_resolver.linkage_name_exists
-                     ctx.linkage_records ctx.linkage_param_names record then
-             (* C-1: [record] is a LINKAGE item below the 01 level and
-                no declaration of [field] sits under it. Falling back
-                to the bare name would read some other declaration. *)
-             qualification_unresolved (field ^ " OF " ^ record)
-           else
-             transform_identifier ctx field)
+           let term, kind =
+             if ws_qualifier_gate ctx record field then
+               (* [ws_qualifier_gate]: [record] is a WS level-01 group
+                  whose subordinates include [field]; resolve via the
+                  qualified binding emitted by
+                  [Transform_perf.build_var_init_list], which
+                  distinguishes same-named subordinates across distinct
+                  groups. The kind comes from the same chain the read
+                  binds ([ws_qualified_chain]). *)
+               ( mk_var (Transform_perf.qualified_field_name record field),
+                 kind_of_qualified_ws ctx record field )
+             else if Field_resolver.base_record_exists
+                          ctx.linkage_records ctx.linkage_param_names record then
+               (* DEF-B-12: the record exists but has no such field — a
+                  located diagnostic instead of a confusing downstream
+                  free-variable failure. *)
+               (field_not_found_located (field ^ " OF " ^ record),
+                K_unknown)
+             else if Field_resolver.linkage_name_exists
+                       ctx.linkage_records ctx.linkage_param_names record then
+               (* C-1: [record] is a LINKAGE item below the 01 level and
+                  no declaration of [field] sits under it. Falling back
+                  to the bare name would read some other declaration. *)
+               (qualification_unresolved (field ^ " OF " ^ record),
+                K_unknown)
+             else
+               (* Otherwise fall back to the bare identifier: the gate
+                  fails for the term and the kind alike
+                  ([kind_of_qualified_ws]). *)
+               transform_identifier ctx field
+           in
+           (if whole = None then
+             refuse_returned_kind ctx ?loc field kind);
+           term)
   | OpQualifiedMulti (field, records) -> (
       match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
       | Some result ->
           r1_reject_linkage_read ctx
             (field ^ " OF " ^ String.concat " OF " records);
-          (* CBL-62: classify the RESOLVED LINKAGE declaration (the
-             same resolution the read uses), on every branch including
+          (* CBL-62: decided from the kind of the same RESOLVED LINKAGE
+             declaration the read uses, on every branch including
              LINKAGE. *)
-          (if whole = None then refuse_linkage_qualified_element ctx ?loc result field);
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field
+              (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
       | None ->
           (* CBL-62: the read below falls back to the bare identifier
-             for a non-LINKAGE multi-qualification, so the bare name
-             is the resolved declaration here. *)
-          (if whole = None then refuse_table_field_element ctx ?loc field);
+             for a non-LINKAGE multi-qualification, so the term call
+             returns the kind the check consumes. *)
           if List.exists
                (Field_resolver.linkage_name_exists
                   ctx.linkage_records ctx.linkage_param_names)
@@ -1948,7 +2067,11 @@ and transform_operand ?(whole = None) ?loc ctx op =
           then
             qualification_unresolved
               (field ^ " OF " ^ String.concat " OF " records)
-          else transform_identifier ctx field)
+          else
+            let term, kind = transform_identifier ctx field in
+            (if whole = None then
+              refuse_returned_kind ctx ?loc field kind);
+            term)
   | OpQualifiedArray (field, record, indices) -> (
       (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
          idx], fresh_cont "array") with the continuation never bound —
@@ -1958,7 +2081,9 @@ and transform_operand ?(whole = None) ?loc ctx op =
          the O2 array-access pass into unbounded [generate_access
          (idx-1)] recursion). Mirror the flat-array read path instead:
          1-based literal/dynamic indexing over the unwrapped list. *)
-      let arr_raw = TSelect (transform_identifier ctx record, field) in
+      let arr_raw =
+        TSelect (fst (transform_identifier ctx record), field)
+      in
       let arr_is_linkage =
         Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names record <> None
@@ -3379,7 +3504,7 @@ let redefines_splice_write ctx id value_term =
         let k = fresh_cont "rw" in
         TLetCont (k, [var], body, TPrimApp (op, args, k))
       in
-      let base = transform_identifier ctx base_field in
+      let base = fst (transform_identifier ctx base_field) in
       let base_var = fresh_var "rw_base" in
       let bind_base body =
         TLet (base_var, base, body)
@@ -4160,7 +4285,9 @@ and transform_condition_body ctx cond =
      because the condition TYPE admits the constructor and the match
      must stay exhaustive. *)
   | CondQualified (cond_name, field, record) ->
-      let field_term = TSelect (transform_identifier ctx record, field) in
+      let field_term =
+        TSelect (fst (transform_identifier ctx record), field)
+      in
       TApp (mk_value (VBuiltin "hasCondition"),
         [field_term; mk_value (VString cond_name)])
 
@@ -4170,27 +4297,24 @@ and transform_condition_body ctx cond =
     the [cond_name = "OMITTED"] spelling with a non-empty target. *)
 and transform_condition_identifier ctx ?loc cond_name var_name =
       (* CBL-62: an 88-level condition name defined under a table field
-         reads one element of that field without a subscript. *)
-      (if var_name = "" then
-         (try
-            let var, _ = List.find (fun (_v, conds) ->
-              List.exists (fun (c, _) -> c = cond_name) conds
-            ) ctx.condition_values in
-            refuse_table_field_element ctx ?loc var
-          with Not_found -> ())
-       else
-         refuse_table_field_element ctx ?loc var_name);
+         reads one element of that field without a subscript — decided
+         from the kind the term call returns. *)
+      let checked_term var =
+        let term, kind = transform_identifier ctx var in
+        refuse_returned_kind ctx ?loc var kind;
+        term
+      in
       let resolved_var_term =
         if var_name = "" then
           (try
              let var, _ = List.find (fun (_v, conds) ->
                List.exists (fun (c, _) -> c = cond_name) conds
              ) ctx.condition_values in
-             transform_identifier ctx var
+             checked_term var
            with Not_found ->
              Error.raise (UndefinedCondition ("<unknown>", cond_name)))
         else
-          transform_identifier ctx var_name
+          checked_term var_name
       in
       let var_for_conditions =
         if var_name = "" then
@@ -4424,4 +4548,4 @@ and transform_omitted_probe ctx var_name =
                   "IS [NOT] OMITTED requires a USAGE DATA (optional \
                    datum) field; '%s' declares a different usage" var_name)
            else
-             probe (transform_identifier ctx var_name))
+             probe (fst (transform_identifier ctx var_name)))

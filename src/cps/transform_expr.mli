@@ -141,17 +141,28 @@ val find_data_desc :
     Data list with no static count. *)
 type table_mark = string * int option
 
-(** CBL-62: [Some (occurs_name, count)] when the bare name reads a
-    table field (the item itself described with OCCURS or OCCURS
-    DYNAMIC, or subordinate to one at any depth, in WORKING-STORAGE
-    or LINKAGE); [None] otherwise (including genuine iteration
-    binders, which read the loop binder rather than table storage,
-    REDEFINES aliases, which read a scalar extraction, and
-    pattern-bound names, which read the arm TLet's scalar shadow).
-    Classifies the binding the read actually uses — one seam with the
-    read itself; see the implementation. *)
-val table_field_occurs :
-  Transform_context.context -> string -> table_mark option
+(** CBL-62 (R5 round-5 ONE DERIVATION): the kind of a bare-name
+    read, WITHOUT building a term — the term-free twin of the kind
+    [transform_identifier] returns, over the same resolution and
+    sharing every leaf helper. For check-only pre-passes (notably
+    CALL USING) that classify operands once, before the lowering
+    classifies them again. *)
+val binding_kind_of :
+  Transform_context.context -> string -> Transform_context.binding_kind
+
+(** The kind of a LINKAGE resolution — the same resolution the read
+    uses (exploded roots classify as tables). *)
+val kind_of_linkage_result :
+  Transform_context.context ->
+  string -> Field_resolver.resolution_result -> Transform_context.binding_kind
+
+(** The kind of a WORKING-STORAGE qualified reference [field OF
+    record]: the declaration the read's qualified binding holds; the
+    bare-name kind when the qualifier gate fails (the read falls back
+    to the bare identifier there too). *)
+val kind_of_qualified_ws :
+  Transform_context.context ->
+  string -> string -> Transform_context.binding_kind
 
 (** True when [name] is an EVALUATE MATCHING arm bind in scope:
     reads and writes of that spelling in the arm body use the TLet's
@@ -165,25 +176,16 @@ val is_pattern_bound : Transform_context.context -> string -> bool
 val is_iteration_binder : Transform_context.context -> string -> bool
 
 (** CBL-62: refuse an unsubscripted table-field reference at an
-    element-value position with the located [CBL-62] diagnostic;
-    no-op when the name is not a table field. [~loc] carries the
+    element-value position, consuming a RETURNED kind (never a
+    re-derived one): the kind the call that produced the term
+    returned. No-op unless the kind is a table, in which case the
+    located [CBL-62] diagnostic is raised. [~loc] carries the
     reference's own span when the caller has one, else the enclosing
     statement span is used. *)
-val refuse_table_field_element :
-  Transform_context.context -> ?loc:Cabol_common.Ast.loc -> string -> unit
-
-(** CBL-62: refuse a WORKING-STORAGE qualified reference, classifying
-    the RESOLVED declaration rather than the bare field name. *)
-val refuse_ws_qualified_element :
-  Transform_context.context ->
-  ?loc:Cabol_common.Ast.loc -> string -> string -> unit
-
-(** CBL-62: refuse a LINKAGE qualified reference, classifying the
-    RESOLVED declaration on every branch including LINKAGE. *)
-val refuse_linkage_qualified_element :
+val refuse_returned_kind :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc ->
-  Field_resolver.resolution_result -> string -> unit
+  string -> Transform_context.binding_kind -> unit
 
 (** CBL-62: check-only classification of one operand — the same checks
     [transform_operand]'s element arms run, without building any term.
@@ -199,16 +201,6 @@ val refuse_operand_element :
 val resolve_operand_loc :
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cabol_common.Ast.loc option
-
-(** CBL-62: classify a qualifier-dropping read site (VALIDATE
-    SIGNATURE key, VALIDATE TIME-RANGE IS AFTER/BEFORE field,
-    EVALUATE MATCHING scrutinee). The qualifier-dropping productions
-    flatten [field OF quals] to the bare name before reading, so this
-    classifies exactly what the read binds — the bare name — at the
-    field's recorded span, in both declaration orders. No-op off the
-    Cardano target, like every refusal. *)
-val refuse_flattened_qualified :
-  Transform_context.context -> field:string -> unit
 
 val resolve_id_loc :
   Transform_context.context -> string -> Cabol_common.Ast.loc option
@@ -255,7 +247,8 @@ val find_datum_description :
   string -> Cabol_common.Ast.data_description option
 val transform_identifier :
   Transform_context.context ->
-  Cabol_common.Ast.identifier -> Cps_ast.term
+  Cabol_common.Ast.identifier ->
+  Cps_ast.term * Transform_context.binding_kind
 
 (** A whole-table position opting out of the CBL-62 element check
     (checked by default); each constructor names the reason at the

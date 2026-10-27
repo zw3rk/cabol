@@ -56,6 +56,17 @@ type proven_output_script_count_one = {
   proven_count_one_script_hash : identifier;
 }
 
+type binding_kind =
+  | K_table of string * int option
+  | K_element
+  | K_unknown
+(** The kind of value a name binding denotes (R5 round-5 ONE
+    DERIVATION): [K_table (occurs_name, count)] for a table (a
+    list-valued binding: OCCURS, OCCURS DYNAMIC, G1 subordinate lists,
+    LINKAGE tables and exploded OCCURS roots — [count] is [None] for
+    OCCURS DYNAMIC), [K_element] for a scalar read, [K_unknown] when
+    the binding denotes no declared item. [K_unknown] never refuses. *)
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -107,12 +118,21 @@ type context = {
       [lift_identifier_to_data] consults this set to skip the
       re-lift that would otherwise crash pluc with a type
       mismatch when comparing an already-Data binding. *)
-  local_overrides : (identifier * var) list;
+  local_overrides : (identifier * (var * binding_kind)) list;
   (** Highest-priority name bindings, checked BEFORE LINKAGE field
       resolution. Used by PERFORM VARYING / UNTIL to shadow a
       LINKAGE-bound accumulator with the loop's lambda parameter, so
       [ADD I TO TOTAL] inside the body reads/writes the threaded local
-      rather than the immutable LINKAGE field. *)
+      rather than the immutable LINKAGE field.
+
+      Each entry records the kind its binder holds (R5 round-5 ONE
+      DERIVATION): the CBL-62 element check consumes the kind stored
+      with the override when it was installed, so no second
+      classification pass can miss a binding form. Genuine iteration
+      binders (SEARCH index, MAP key/value) record [K_element]; loop
+      accumulators, linkage-leaf caches and function parameters record
+      the kind the shadowed binding has in the installing (parent)
+      context — exactly what peeling the layer would classify. *)
   paragraph_bodies : (identifier * Cps_ast.term) list;
   (** Pre-transformed CPS bodies of named paragraphs, indexed by name.
       [PERFORM] and [PERFORM ... THRU] retrieve these and splice them
