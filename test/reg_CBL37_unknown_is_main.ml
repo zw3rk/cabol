@@ -322,6 +322,136 @@ let log_eval tag who = function
   | Some (rc, first, _) ->
       Printf.printf "%s %s eval rc=%d %s\n" tag who rc first
 
+(** Lane-36 D4 re-pins (controller decision fecheck-r5 C3): these
+    cells refuse identically on HEAD and MAIN except for the decided
+    1-based printed column (+1 on HEAD, same line/code/message —
+    verified cell by cell against both compilers). The text relation
+    below pins exactly that; anything else still fails. *)
+let d4_plus1_cells =
+  [
+    "s09-elem-unproven";
+    "s10-g1col-9";
+    "s11-owntable-9";
+    "s16-missingqual";
+    "d06-elem-unproven";
+    "d10-missingqual";
+    "d11-g1col";
+    "d12-owntable";
+    "u05-elem-unproven";
+    "u08-missingqual";
+    "u09-g1col";
+    "u10-owntable";
+    "v07-missingqual";
+    "c03-g1col";
+    "c04-owntable";
+    "p02-link-write";
+    "x01-syntax";
+  ]
+
+(** Refusal-text relation for D4 re-pinned cells: the normalized texts
+    are identical but for the printed column, which is exactly one
+    higher on HEAD. Parses the leading line:col of both texts; equal
+    texts, missing columns, a line/message difference, or any other
+    gap all fail — so a mis-marked cell cannot pass silently. *)
+let assert_refusal_d4 tag h_ref m_ref =
+  (* Leading line:col of a normalized refusal text ("14:19: error:
+     ...", "12:24", "22:12)"): leading digit run, colon, digit run;
+     the rest is compared verbatim. *)
+  let split_col s =
+    let s = String.trim s in
+    let n = String.length s in
+    let is_digit c = c >= '0' && c <= '9' in
+    let rec digits i = if i < n && is_digit s.[i] then digits (i + 1) else i in
+    let e1 = digits 0 in
+    if e1 = 0 || e1 >= n || s.[e1] <> ':' then None
+    else
+      let s2 = e1 + 1 in
+      let e2 = digits s2 in
+      if e2 = s2 then None
+      else
+        let line = String.sub s 0 e1 in
+        let col = int_of_string_opt (String.sub s s2 (e2 - s2)) in
+        let rest = String.sub s e2 (n - e2) in
+        Some (line, col, rest)
+  in
+  match (split_col h_ref, split_col m_ref) with
+  | Some (hl, Some hc, hrest), Some (ml, Some mc, mrest) ->
+      assert_equal ~msg:(tag ^ " D4 line") ml hl;
+      assert_equal ~msg:(tag ^ " D4 col") (mc + 1) hc;
+      assert_equal ~msg:(tag ^ " D4 rest") mrest hrest
+  | _ ->
+      assert_failure
+        (Printf.sprintf "%s: D4 re-pin needs line:col texts, got HEAD %s MAIN %s"
+           tag h_ref m_ref)
+
+(** Same refusal on both compilers, modulo the decided D4 column: an
+    unlisted cell compares exactly (lane 37's invariant); a listed
+    cell uses the +1 relation above. *)
+let assert_refusal_same tag c h_ref m_ref =
+  if List.mem c.cname d4_plus1_cells then assert_refusal_d4 tag h_ref m_ref
+  else assert_equal ~msg:(tag ^ " refusal") m_ref h_ref
+
+(** Frozen lane-37 round-11 exe (lane 37 without lane 36,
+    src-identical to the merged round-11 head): the reference for the
+    lane-36 Unknown-leniency step below. Unset skips only that step;
+    every other assertion still runs. *)
+let lane37r11_exe = Sys.getenv_opt "CABOL_LANE37_R11"
+
+(** Lane-36 Unknown-leniency assertion (controller decision fecheck-r5
+    C3): for every cell whose pinned hook answer is Unknown (the pin
+    itself is proved by the hook step of the same test), CBL-66 and
+    CBL-67 never refuse it, and the outcome is identical to lane 37
+    alone at -O1 and default — same rc, same diagnostic code when
+    refusing (printed columns may differ by the decided D4),
+    byte-identical UPLC when compiling. Any lane-36 difference on an
+    Unknown operand fails here. Budget axis is fixed at None: budgets
+    only gate PERFORM CALL unrolling, never condition checks. *)
+let check_unknown_lenient (c : cell) =
+  if c.ckind <> KUnknown then ()
+  else
+    match lane37r11_exe with
+    | None -> ()
+    | Some lane_exe ->
+        List.iter
+          (fun opt ->
+            let tag =
+              Printf.sprintf "%s@%s[lane36-unknown]" c.cname opt
+            in
+            let source =
+              prog ~id:"UIM" ~ws:c.cws ~linkage:c.clinkage ~body:c.cbody
+            in
+            let h_rc, h_out, h_uplc, _ =
+              compile_with head_exe ~label:c.cname ~source ~hook:None
+                ~budget:None ~opt
+            in
+            let l_rc, l_out, l_uplc, _ =
+              compile_with lane_exe ~label:c.cname ~source ~hook:None
+                ~budget:None ~opt
+            in
+            let h_ref = refusal_text h_out and l_ref = refusal_text l_out in
+            (if h_rc <> 0 then
+               let code = diag_code h_ref in
+               assert_bool
+                 (Printf.sprintf "%s: HEAD refuses %s" tag code)
+                 (code <> "[CBL-66]" && code <> "[CBL-67]"));
+            assert_equal ~msg:(tag ^ " rc") l_rc h_rc;
+            if h_rc = 0 then (
+              let eq = uplc_equal h_uplc l_uplc in
+              unlink_quiet h_uplc;
+              unlink_quiet l_uplc;
+              assert_bool (tag ^ ": UPLC differs from L37R11") eq)
+            else (
+              unlink_quiet h_uplc;
+              unlink_quiet l_uplc;
+              if diag_code l_ref <> diag_code h_ref then
+                (* Codeless refusals (syntax errors, linkage faults)
+                   carry the printed column where a code would be:
+                   the decided D4 +1 applies here too, pinned
+                   exactly — a different code or message still
+                   fails. *)
+                assert_refusal_d4 tag h_ref l_ref))
+          [ "o1"; "default" ]
+
 let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
   match c.cout with
   | Identical ->
@@ -334,8 +464,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
       else (
         unlink_quiet h_uplc;
         unlink_quiet m_uplc;
-        assert_equal ~msg:(tag ^ " refusal") (refusal_text m_out)
-          (refusal_text h_out))
+        assert_refusal_same tag c (refusal_text h_out) (refusal_text m_out))
   | Accept ->
       assert_equal ~msg:(tag ^ " HEAD compiles") 0 h_rc;
       let h_eval =
@@ -419,7 +548,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
         (m_rc <> 0);
       assert_equal ~msg:(Printf.sprintf "%s: HEAD code" tag)
         ("[" ^ code ^ "]") (diag_code h_ref);
-      assert_equal ~msg:(tag ^ " refusal") m_ref h_ref
+      assert_refusal_same tag c h_ref m_ref
   | Excluded ->
       unlink_quiet h_uplc;
       unlink_quiet m_uplc;
@@ -427,8 +556,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
         (h_rc <> 0);
       assert_bool (tag ^ ": MAIN compiles, want pre-lowering refusal")
         (m_rc <> 0);
-      assert_equal ~msg:(tag ^ " refusal") (refusal_text m_out)
-        (refusal_text h_out)
+      assert_refusal_same tag c (refusal_text h_out) (refusal_text m_out)
 
 let run_cell (c : cell) _ =
   require_pluc ();
@@ -472,7 +600,11 @@ let run_cell (c : cell) _ =
           in
           check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc)
         c.cbudgets)
-    levels
+    levels;
+  (* (3) Lane-36 Unknown-leniency step (C3): no CBL-66/67 refusal on
+     Unknown operands; same outcome as lane 37 alone. No-op for
+     known-kind cells and when CABOL_LANE37_R11 is unset. *)
+  check_unknown_lenient c
 
 (* ---------- cell builders ---------- *)
 
@@ -872,6 +1004,7 @@ let test_counts _ =
     List.length (List.filter (fun c -> c.cout = Excluded) cells)
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
+  Printf.printf "lane36-unknown-step=%b\n" (lane37r11_exe <> None);
   assert_equal ~msg:"cell count" 74 n;
   assert_equal ~msg:"exclusion count" 1 n_excl
 
