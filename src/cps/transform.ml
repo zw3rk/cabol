@@ -3421,35 +3421,19 @@ and build_string_digits_fmt () =
     for a PIC-less elementary item (CBL-63 lets those through; the
     runtime length is the only extent known). *)
 and string_target_size ctx name =
-  (* F3: the width of the declaration the write binds (last-match WS
-     binding / override holding), never a first-match scan. *)
-  match
-    Transform_expr.ws_desc_of_decl ctx
-      (Cabol_common.Ast.OpIdentifier name)
-      (Transform_expr.resolve_operand_decl ctx
-         (Cabol_common.Ast.OpIdentifier name))
-  with
+  match Transform_expr.find_data_desc ctx name with
   | Some { picture = Some pic; _ } -> Some (Redefines_utils.pic_length pic)
   | _ -> None
 
 (** Declared byte width of an UNSTRING source operand: the PIC width
     for identifiers, the literal byte length for literals, [None]
     when only the runtime length is known. *)
-and unstring_source_size ctx op =
-  (* F3: the width of the declaration the read binds — the WS
-     last-match/qualified leaf, the resolved linkage leaf, or the
-     override holding's item/datum — never a first-match scan. *)
-  match op with
-  | OpIdentifier _ as idop -> (
-      let decl = Transform_expr.resolve_operand_decl ctx idop in
-      match Transform_expr.ws_desc_of_decl ctx idop decl with
+and unstring_source_size ctx = function
+  | OpIdentifier id -> (
+      match Transform_expr.find_data_desc ctx id with
       | Some { picture = Some pic; _ } ->
           Some (Redefines_utils.pic_length pic)
-      | _ -> (
-          match Transform_expr.lane37_linkage_leaf_of_decl ctx idop decl with
-          | Some { picture = Some pic; _ } ->
-              Some (Redefines_utils.pic_length pic)
-          | _ -> None))
+      | _ -> None)
   | OpLiteral s -> Some (String.length s)
   | _ -> None
 
@@ -6827,15 +6811,14 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
 
   (* Pick the right unwrap op for a bind based on its declared PIC,
      or default to no-unwrap (raw Data) + mark_data_bound when the
-     name is declared MAP-OF / unrecognised. The PIC is the shared
-     bind picture (F3) — the same declaration the proof consumes. *)
+     name is declared MAP-OF / unrecognised. *)
   let unwrap_for_bind name =
     match List.assoc_opt name ctx.map_fields with
     | Some _ ->
         Utils.mark_data_bound name;
         None
     | None ->
-      match Transform_expr.lane37_bind_pic ctx name with
+      match Transform_expr.find_pic ctx name with
       | Some pic
         when String.contains pic 'X' || String.contains pic 'A' ->
           Some PUnBData
