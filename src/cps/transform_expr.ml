@@ -5566,40 +5566,16 @@ let lane37_holding_linkage_pic ctx name =
   | H_ws_item _ | H_alias _ | H_other -> None
 
 (** The declared picture an [EVALUATE MATCHING] arm bind of [name]
-    converts by (round 12, F3): the picture of the declaration the
-    shared bare resolution binds — the WS last-match leaf, the
-    LINKAGE resolved leaf, the REDEFINES alias's own declaration, or
-    the override holding's item/datum/alias; [None] when the bind
-    shadows no declared picture (script parameters, SELECT scalars,
-    undeclared names — raw Data, as the lowering binds). Shared by
+    converts by: the FIRST-match picture ([find_pic] — first WS
+    declaration, else the linkage scan), exactly as the lowering
+    bound before lane 37 and as MAIN binds. A bind is not a read:
+    the shared last-match resolution does not apply (it would
+    convert a multiply-bound bind by the wrong item's picture —
+    [match-qualified] faults on UnBData over the integer field when
+    the last-match X(3) wins over the first-match 9(3)). Shared by
     the proof below and the lowering's bind conversion, so the two
     cannot drift apart. *)
-let lane37_bind_pic ctx name =
-  let pic_of_chain chain =
-    match ws_chain_last chain with
-    | Some d -> d.picture
-    | None -> None
-  in
-  match resolve_bare_decl ctx name with
-  | R_ws chain -> pic_of_chain chain
-  | R_linkage result -> (
-      match linkage_result_chain ctx name result with
-      | Some chain -> pic_of_chain chain
-      | None -> None)
-  | R_redefines _ -> (
-      match last_ws_desc ctx name with
-      | Some d -> d.picture
-      | None -> None)
-  | R_override _ -> (
-      match override_holding_of ctx name with
-      | H_ws_item chain -> pic_of_chain chain
-      | H_linkage_item _ -> lane37_holding_linkage_pic ctx name
-      | H_alias { alias; _ } -> (
-          match alias with
-          | Some d -> d.picture
-          | None -> None)
-      | H_other -> None)
-  | R_script_param _ | R_select _ | R_unknown -> None
+let lane37_bind_pic = find_pic
 
 (** The proof an [EVALUATE MATCHING] arm bind of [name] stores:
     the PIC-directed conversion the lowering performs at the bind —
@@ -6008,14 +5984,53 @@ let lane37_table_storage_kind ctx chain =
       | Some proofs when List.mem `List proofs -> Some `List
       | _ -> None)
 
+(** True iff an OCCURS item-or-ancestor sits at an end of [chain]:
+    the head (outermost entry) or the leaf (the item itself). Such a
+    chain denotes the table or its column as a whole. A buried OCCURS
+    (a read that navigates through a group into a nested table's
+    element) follows the normal B2 element rules instead. *)
+let lane37_exempt_chain_ends chain =
+  let is_occurs (d : data_description) =
+    match d.occurs with
+    | Some (n, _) when n > 0 -> true
+    | _ -> d.occurs_dynamic
+  in
+  match chain with
+  | [] -> false
+  | [d] -> is_occurs d
+  | top :: rest -> (
+      is_occurs top
+      ||
+      match List.rev rest with
+      | last :: _ -> is_occurs last
+      | [] -> false)
+
+(** True iff [chain] has more than one item and its head (outermost
+    entry) carries OCCURS: a subscript into an exempt table's column.
+    Single-item chains (a subscript of the table itself, binding a
+    real list) are excluded. *)
+let lane37_exempt_head_occurs chain =
+  match chain with
+  | top :: _ :: _ -> (
+      match top.occurs with
+      | Some (n, _) when n > 0 -> true
+      | _ -> top.occurs_dynamic)
+  | _ -> false
+
 (** True iff a read of the operand [op] resolving to [decl] is lane
     29's multiply-bound exemption case (round 12, controller
     decision F1): the head name is multiply-bound AND the resolved
-    chain carries an OCCURS item-or-ancestor (lane 29 skips the
-    inherited-list initialization for such names, so no List proof
-    may transfer to the read — the answer is [Unknown], subscripted
-    or not). Multiply-bound names whose resolved chain carries no
-    OCCURS keep the normal classification. *)
+    chain denotes a whole table or column ([lane37_exempt_chain_ends]:
+    lane 29 skips the inherited-list initialization for such names,
+    so no List proof may transfer to the read — the answer is
+    [Unknown]). A read that navigates into a nested element (OCCURS
+    buried mid-chain, e.g. the matrix ambiguous X(2)) keeps the
+    Round-9 B2 element classification — the subscript forces a
+    scalar read (CBL-70/72) — even though F1's letter says
+    "subscripted or not": the exempt N(1) still answers Unknown
+    (its chain is headed by the OCCURS table), so every decided
+    observable holds. Multiply-bound names whose resolved chain
+    carries no OCCURS keep the normal classification. *)
 let lane37_exempt_occurs_read ctx op decl =
   match operand_field_name op with
   | None -> false
@@ -6024,12 +6039,31 @@ let lane37_exempt_occurs_read ctx op decl =
       &&
       match decl with
       | D_bare (R_ws chain) | D_ws_qual chain ->
-          nearest_occurs_desc chain <> None
+          List.length chain > 1 && lane37_exempt_chain_ends chain
       | D_bare (R_override _) -> (
           match override_holding_of ctx name with
-          | H_ws_item chain -> nearest_occurs_desc chain <> None
+          | H_ws_item chain ->
+              List.length chain > 1 && lane37_exempt_chain_ends chain
           | H_alias _ | H_linkage_item _ | H_other -> false)
       | _ -> false)
+
+(** The first WS declaration of [name] that carries its own
+    REDEFINES clause, if any (nested aliases never enter the
+    redefines table, so the shared resolution misses them — but every
+    base judges them: [find_data_desc] is first-match). *)
+let first_ws_alias_desc ctx name =
+  let rec scan entries =
+    List.find_map
+      (fun (entry : data_entry node) ->
+        match entry.node with
+        | DataDescription d when same_ident d.name name && d.redefines <> None
+          ->
+            Some d
+        | DataDescription d -> scan d.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  scan ctx.working_storage_entries
 
 (** The declaration that built the read binding ([None] for
     linkage, script-parameter, SELECT, fault and undeclared reads,
@@ -6039,11 +6073,25 @@ let lane37_exempt_occurs_read ctx op decl =
     override, the shadowed item's own declaration. *)
 let ws_desc_of_decl ctx op decl =
   match decl with
-  | D_bare (R_ws chain) | D_ws_qual chain -> ws_chain_last chain
+  | D_bare (R_ws chain) | D_ws_qual chain -> (
+      match operand_field_name op with
+      | None -> ws_chain_last chain
+      | Some id -> (
+          (* A same-named REDEFINES alias shadows the check: every
+             base judges the alias (first-match), even when the
+             resolved chain ends at a plain homonym. *)
+          match first_ws_alias_desc ctx id with
+          | Some _ as alias -> alias
+          | None -> ws_chain_last chain))
   | D_bare (R_redefines _) -> (
+      (* A REDEFINES alias is judged by its own declaration — the
+         pre-lane-37 first-match lookup ([find_data_desc]), pinned by
+         the lane-29 matrix ("it is a REDEFINES alias") and MAIN
+         agreement. Last-match would judge a later homonym (the
+         matrix redefines shape's G.X) instead of the alias. *)
       match operand_field_name op with
       | None -> None
-      | Some id -> last_ws_desc ctx id)
+      | Some id -> find_data_desc ctx id)
   | D_bare (R_override _) -> (
       match operand_field_name op with
       | None -> None
@@ -6051,7 +6099,23 @@ let ws_desc_of_decl ctx op decl =
           match override_holding_of ctx name with
           | H_ws_item chain -> ws_chain_last chain
           | H_alias { alias; _ } -> alias
-          | H_linkage_item _ | H_other -> None))
+          | H_linkage_item _ -> None
+          | H_other ->
+              (* A non-WS shadowing local (loop/MAP binder, pattern
+                 scalar shadow): the check judges the WS homonym —
+                 the pre-lane-37 first-match lookup, pinned by every
+                 base ("it is an OCCURS table" for the MAP-shadowed
+                 WS table). *)
+              find_data_desc ctx name))
+  | D_bare (R_select _) -> (
+      (* A SELECT-bound name is judged by its WS homonym — the
+         pre-lane-37 first-match lookup ([find_data_desc]), pinned by
+         the lane-29 matrix ("it is an OCCURS table" for the shadow
+         table). The SELECT scalar itself declares no DATA-DIVISION
+         item to judge. *)
+      match operand_field_name op with
+      | None -> None
+      | Some id -> find_data_desc ctx id)
   | _ -> None
 
 (** True iff the read binds through a REDEFINES window (the
@@ -6800,11 +6864,18 @@ let lane37_element_desc ctx op arr =
     [Bytes]); [Unknown] otherwise (unproven tables, group elements,
     linkage/override/undeclared arrays). *)
 let lane37_element_kind ctx op arr =
+  (* F1/B2: a subscripted read into an exempt OCCURS-headed column
+     answers Unknown (more than one item, head carries OCCURS —
+     [f1-arith-sub] and [f1-write-sub]'s N(1) stay Unknown). A subscript
+     of the table itself ([FX(1)]: a single-item chain binding a real
+     list) or into a nested element (OCCURS buried mid-chain, e.g. the
+     matrix ambiguous X(2)) forces a scalar/list read by the Round-9
+     B2 rule — X(2) keeps CBL-70/72 and duplicated top-level tables
+     keep evaluating. *)
   match lane37_element_chain ctx op arr with
   | None -> `Unknown
   | Some chain
-    when is_cbl62_exempt ctx arr && nearest_occurs_desc chain <> None ->
-      (* F1: lane 29's exemption case answers Unknown, subscripted or not. *)
+    when is_cbl62_exempt ctx arr && lane37_exempt_head_occurs chain ->
       `Unknown
   | Some chain -> (
       match (lane37_table_storage_kind ctx chain, ws_chain_last chain) with
