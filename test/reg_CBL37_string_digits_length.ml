@@ -251,9 +251,11 @@ let assert_lane37_refused ~needle ~keyword ~code ~message source =
     line_col_of source (index_after source 0 keyword)
   in
   let loc, actual_code, actual_message = lower_lane37_rule ~needle source in
+  (* Lane 36 round 4 (D4): printed columns are 1-based; the stored
+     [line_col_of] column stays 0-based. *)
   let expected_full =
     Printf.sprintf "lane37.cabol:%d:%d: error: [%s] %s" expected_line
-      expected_col code message
+      (expected_col + 1) code message
   in
   let actual_full =
     Cabol_cps.Transform_error.to_string
@@ -551,12 +553,13 @@ let test_length_picx_scalar _ =
 |}
     ~arg:unused_datum_arg ~expect:"(con integer 5)"
 
-(* S3: the length tracks the value the item holds now (verbatim MOVE
-   of a shorter value). *)
+(* S3: the length tracks the value the item holds now. Lane 36
+   round 4: the MOVE literal must be exact-width (lane-36 CBL-68), so
+   the item is X(2) holding "AB" and the tracked length stays 2. *)
 let test_length_picx_after_move _ =
   check_value_both ~label:"length-picx-move"
     ~ws:
-      ("       01 WS-NAME PIC X(5) VALUE \"ABCDE\".\n"
+      ("       01 WS-NAME PIC X(2) VALUE \"AB\".\n"
      ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
     ~linkage:no_linkage
     ~stmts:
@@ -1286,9 +1289,11 @@ let lower_cbl76_file ~needle ~literal ~message source =
           let expected_line, expected_col =
             line_col_of source (index_after source 0 literal)
           in
+          (* Lane 36 round 4 (D4): printed columns are 1-based; the
+             stored [line_col_of] column stays 0-based. *)
           let expected_full =
             Printf.sprintf "%s:%d:%d: error: [CBL-76] %s" path expected_line
-              expected_col message
+              (expected_col + 1) message
           in
           let actual_full =
             Cabol_cps.Transform_error.to_string
@@ -1561,12 +1566,15 @@ let test_cbl76_comment_before_illegal _ =
 (* Round 7 F2: a comment carrying a fake VALUE inside a legal 88
    entry is skipped exactly as the parser skips it — the entry
    stays legal and evaluates the base value (MATCHED is true). *)
+(* Lane 36 round 4: WS-OUT is X(3) so the "YES" MOVE is
+   exact-width (lane-36 CBL-68); the 88 under test is unchanged. *)
 let test_cbl76_comment_inside_legal _ =
   check_value_both ~label:"cbl76-comment-inside-legal"
     ~ws:
       ("       01 N PIC 9 VALUE 1.\n"
       ^ "          88 MATCHED VALUE 1\n"
-      ^ "      *> VALUE \"a\"\n" ^ "           .\n" ^ ws_out6)
+      ^ "      *> VALUE \"a\"\n" ^ "           .\n"
+      ^ "       01 WS-OUT PIC X(3) VALUE \"---\".\n")
     ~linkage:no_linkage
     ~stmts:
       {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
@@ -1653,10 +1661,12 @@ let test_cbl76_unreadable_88 _ =
 
 (* Round 7 F2: an unreadable source file keeps a legal 88 legal —
    the program lowers and evaluates the base value. *)
+(* Lane 36 round 4: WS-OUT is X(3) so the "YES" MOVE is
+   exact-width (lane-36 CBL-68); the 88 under test is unchanged. *)
 let test_cbl76_unreadable_88_legal _ =
   let ws_text =
     "       01 N PIC 9 VALUE 1.\n" ^ "          88 MATCHED VALUE 1.\n"
-    ^ ws_out6
+    ^ "       01 WS-OUT PIC X(3) VALUE \"---\".\n"
   in
   let source =
     prog ~id:"LANE37" ~ws:ws_text ~linkage:no_linkage
@@ -1747,11 +1757,14 @@ let test_cbl76_unreadable_item _ =
 
 (* Round 6 CBL-76 near-miss: an 88 with an integer VALUE under a
    numeric conditional stays legal and evaluates (MATCHED is true). *)
+(* Lane 36 round 4: WS-OUT is X(3) so the "YES" MOVE is
+   exact-width (lane-36 CBL-68); the 88 under test is unchanged. *)
 let test_cbl76_88_integer_value _ =
   check_value_both ~label:"cbl76-88-integer-near-miss"
     ~ws:
       ("       01 N PIC 9 VALUE 1.\n"
-      ^ "          88 MATCHED VALUE 1.\n" ^ ws_out6)
+      ^ "          88 MATCHED VALUE 1.\n"
+      ^ "       01 WS-OUT PIC X(3) VALUE \"---\".\n")
     ~linkage:no_linkage
     ~stmts:
       {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
@@ -1762,11 +1775,14 @@ let test_cbl76_88_integer_value _ =
 
 (* Round 6 CBL-76 near-miss: an 88 with a text VALUE under a PIC X
    conditional stays legal and evaluates. *)
+(* Lane 36 round 4: WS-OUT is X(3) so the "YES" MOVE is
+   exact-width (lane-36 CBL-68); the 88 under test is unchanged. *)
 let test_cbl76_88_picx_value _ =
   check_value_both ~label:"cbl76-88-picx-near-miss"
     ~ws:
       ("       01 N PIC X VALUE \"a\".\n"
-      ^ "          88 MATCHED VALUE \"a\".\n" ^ ws_out6)
+      ^ "          88 MATCHED VALUE \"a\".\n"
+      ^ "       01 WS-OUT PIC X(3) VALUE \"---\".\n")
     ~linkage:no_linkage
     ~stmts:
       {|           IF MATCHED MOVE "YES" TO WS-OUT END-IF.
@@ -1864,9 +1880,11 @@ let test_cbl76_copybook _ =
       let expected_line, expected_col =
         line_col_of book_content (index_after book_content 0 "\"A,B\"")
       in
+      (* Lane 36 round 4 (D4): printed columns are 1-based; the stored
+         [line_col_of] column stays 0-based. *)
       let expected_full =
         Printf.sprintf "%s:%d:%d: error: [CBL-76] %s" book_path
-          expected_line expected_col
+          expected_line (expected_col + 1)
           "numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE \
            \"A,B\"; hint: use VALUE 42, or declare N PIC X(3)"
       in
@@ -2111,10 +2129,13 @@ let test_f3_loop_length _ =
    is the run-time byte length — the loop MOVEs 6 bytes into A, so
    6. Base faults "Expected list constant" here (no base success
    changes). *)
+(* Lane 36 round 4: the looped MOVE literal must be exact-width
+   (lane-36 CBL-68), so A is X(6) holding "abcdef" and the tracked
+   length stays 6. *)
 let test_f3_picx_acc_length _ =
   check_value_both ~label:"f3-picx-acc-length"
     ~ws:
-      ("       01 A PIC X(3) VALUE \"abc\".\n"
+      ("       01 A PIC X(6) VALUE \"abcdef\".\n"
       ^ "       01 J PIC 9 VALUE 0.\n"
       ^ "       01 L PIC 9(3).\n")
     ~linkage:no_linkage

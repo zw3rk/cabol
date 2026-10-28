@@ -574,7 +574,13 @@ let bytes_cases =
       hook_op = "X";
       hook_src = hook_use "X";
       datum = unused_datum_arg;
-      expect = Bytes;
+      (* Lane 36 round 4: the 1-byte MOVE into PIC X(5) is refused —
+         lane 36 CBL-68 (user decision 2026-10-27, enforced R2; the
+         destination width comes from lane 37's shared resolution).
+         MAIN and lane 37 compile this; the proven-kind width rule
+         turns the MAIN success into a decided refusal (listed for
+         the controller in the round-4 report). *)
+      expect = Refused "CBL-68";
     };
     {
       name = "bytes-alias";
@@ -1060,10 +1066,12 @@ let test_one (c : api_case) _ =
     Round 9: the 2 List cases (list-table9/tablex) and 3 Unknown
     cases (table-scalar-42/true/abc) now refuse CBL-62 (lane 29,
     user decision 2026-10-27) instead of observing — List 2-2 = 0,
-    Unknown 16-3 = 13. *)
+    Unknown 16-3 = 13.
+    Lane 36 round 4: bytes-move now refuses lane-36 CBL-68 (1-byte
+    MOVE into PIC X(5)) instead of observing — Bytes 12-1 = 11. *)
 let test_counts _ =
   assert_equal ~msg:"Int count" ~printer:string_of_int 21 !n_int;
-  assert_equal ~msg:"Bytes count" ~printer:string_of_int 12 !n_bytes;
+  assert_equal ~msg:"Bytes count" ~printer:string_of_int 11 !n_bytes;
   assert_equal ~msg:"Bool count" ~printer:string_of_int 2 !n_bool;
   assert_equal ~msg:"List count" ~printer:string_of_int 0 !n_list;
   assert_equal ~msg:"Unknown count" ~printer:string_of_int 13 !n_unknown
