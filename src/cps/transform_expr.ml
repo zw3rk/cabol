@@ -7164,9 +7164,13 @@ and transform_condition_body ~position ctx cond =
       (* CBL-66 (user decision 2026-10-27): the short-circuit is only
          sound for a Bool operand — it uses the term directly as the
          branch test (this arm also serves the parser's bare-FUNCTION
-         desugar to `fn = TRUE`). *)
-      check_cbl66_condition_operand ctx ~position other;
+         desugar to `fn = TRUE`). The operand lowers first so a
+         CBL-62 (lane 29) or CBL-69..73 (lane 37) refusal on the same
+         operand reports its own code (controller decision
+         fecheck-r4 6: this check never preempts them); the kind
+         check below still guards the use of the term. *)
       let bool_term = transform_arith_expr ctx other in
+      check_cbl66_condition_operand ctx ~position other;
       if not negate then bool_term
       else
         let result = fresh_var "boolneg" in
@@ -7190,6 +7194,13 @@ and transform_condition_body ~position ctx cond =
              Error.raise (UnsupportedPattern
                "CURRENT-SPENDING-UTXO and UTXO-REFERENCE operands only \
                 support equality comparisons in procedure conditions"));
+      (* Operand terms lower here (their own CBL-62 / CBL-69..73
+         refusals surface first); the CBL-67 kind check runs after so
+         it never preempts an operand lane 29 or lane 37 already
+         refuses (controller decision fecheck-r4 6). It still runs
+         before the relop dispatch below emits any builtin. *)
+      let left_term = transform_arith_expr ctx left in
+      let right_term = transform_arith_expr ctx right in
       (* CBL-67 (user decision 2026-10-27): refuse an
          alphanumeric-with-numeric comparison before the type dispatch
          below (which would otherwise emit an ill-typed builtin). *)
@@ -7222,8 +7233,8 @@ and transform_condition_body ~position ctx cond =
          rule. Identical idiom to [transform_arith_expr] above. The
          identity Lambda inlines away at O1+ via UPLC beta_reduce. *)
       TLetCont (k, [cmp_result], TVar cmp_result,
-        TLet (x, transform_arith_expr ctx left,
-          TLet (y, transform_arith_expr ctx right,
+        TLet (x, left_term,
+          TLet (y, right_term,
             wrap_operands (fun x_ref y_ref ->
               let xv = TVar x_ref and yv = TVar y_ref in
               match op with
