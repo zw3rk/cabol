@@ -608,6 +608,23 @@ let ws_sh_tab =
    item-or-ancestor. *)
 let ws_f1 =
   "       01 N PIC 9(3) VALUE 0.\n       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n"
+(* Round 13 (controller decision G1): the buried-OCCURS case — the
+   OCCURS ancestor sits mid-chain (head G, leaf N). *)
+let ws_f1b =
+  "       01 N PIC 9(3) VALUE 0.\n       01 G.\n          05 T OCCURS 2 TIMES.\n             10 N PIC 9(3) VALUE 42.\n"
+(* Round 13 (controller decision N1/G2): same-kind SHADOW pairs with
+   different widths — first-match and last-match widths differ, so a
+   last-match width lookup changes the term. *)
+let ws_w_tgt83 =
+  "       01 G.\n          05 TGT PIC X(8) VALUE \"--------\".\n       01 H.\n          05 TGT PIC X(3) VALUE \"---\".\n"
+let ws_w_tgt38 =
+  "       01 G.\n          05 TGT PIC X(3) VALUE \"---\".\n       01 H.\n          05 TGT PIC X(8) VALUE \"--------\".\n"
+let ws_w_tgt312 =
+  "       01 G.\n          05 TGT PIC X(3) VALUE \"---\".\n       01 H.\n          05 TGT PIC X(12) VALUE \"------------\".\n"
+let ws_w_sptr312 =
+  "       01 G.\n          05 TGT PIC X(3) VALUE \"---\".\n       01 H.\n          05 TGT PIC X(12) VALUE \"------------\".\n       01 PT PIC 9 VALUE 1.\n"
+let ws_w_usrc =
+  "       01 G.\n          05 SRC PIC X(3) VALUE \"ABC\".\n       01 H.\n          05 SRC PIC X(12) VALUE \"ABCDEFGHIJKL\".\n       01 PT PIC 9 VALUE 1.\n"
 let linkage_datum_occ =
   "       LINKAGE SECTION.\n\
    \       01 SCRIPT-CONTEXT.\n\
@@ -1069,6 +1086,84 @@ let cells =
       cdatum = default_datum; chook = "G"; ckind = KUnknown;
       cout = Accept;
       crule = "F1 scalar write drops the table proof: Unknown, 0"; cbudgets = b1 };
+    (* Buried-OCCURS F1 cells (round 13, G1): the OCCURS ancestor
+       sits mid-chain. Every read answers Unknown and matches MAIN
+       byte-identically (Unknown = MAIN); the subscripted arithmetic
+       read covers the element-kind path. *)
+    { cname = "f1b-arith"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried arithmetic: Unknown, 42 as at MAIN"; cbudgets = b1 };
+    { cname = "f1b-arith-sub"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N(1)"; cdatum = default_datum; chook = "N(1)";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried subscripted arithmetic: Unknown, base behavior";
+      cbudgets = b1 };
+    { cname = "f1b-src"; cws = ws_f1b ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried STRING source: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1b-len"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried LENGTH: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1b-cmp"; cws = ws_f1b; clinkage = linkage_unused;
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried comparison: Unknown, base behavior"; cbudgets = b1 };
+    (* Same-kind SHADOW width cells (round 13, N1/G2): every cell
+       asserts HEAD == MAIN byte-identically at both levels. A
+       last-match width lookup (round 12) changes each w-tgt/w-sptr
+       term or refuses each pointer case with CBL-64, so all but the
+       w-urcv coverage pair fail on the round-12 exe. *)
+    { cname = "w-tgt-835"; cws = ws_w_tgt83; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical; crule = "G2 width 8-vs-3 target, 5 bytes";
+      cbudgets = b1 };
+    { cname = "w-tgt-385"; cws = ws_w_tgt38; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical; crule = "G2 width 3-vs-8 target, 5 bytes";
+      cbudgets = b1 };
+    { cname = "w-tgt-831"; cws = ws_w_tgt83; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"A\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical; crule = "G2 width 8-vs-3 target, 1 byte";
+      cbudgets = b1 };
+    { cname = "w-tgt-3125"; cws = ws_w_tgt312; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical; crule = "G2 width 3-vs-12 target, 5 bytes";
+      cbudgets = b1 };
+    { cname = "w-sptr-312"; cws = ws_w_sptr312; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT WITH POINTER PT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical;
+      crule = "G2 STRING pointer over 3-vs-12 target widths"; cbudgets = b1 };
+    { cname = "w-usrc-ptr"; cws = ws_w_usrc ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING SRC DELIMITED BY \",\" INTO OUT WITH POINTER PT END-UNSTRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "SRC"; ckind = KBytes;
+      cout = Identical;
+      crule = "G2 UNSTRING source 3-vs-12 with pointer"; cbudgets = b1 };
+    { cname = "w-urcv-83"; cws = ws_w_tgt83; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING \"AAAAA\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
+      cout = Identical; crule = "G2 UNSTRING INTO 8-vs-3 receiver";
+      cbudgets = b1 };
+    { cname = "w-urcv-312"; cws = ws_w_tgt312; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING \"AAAAA\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
+      cout = Identical; crule = "G2 UNSTRING INTO 3-vs-12 receiver";
+      cbudgets = b1 };
     (* F2 LINKAGE-leaf LENGTH cells. *)
     { cname = "f2-len-x"; cws = l_ws; clinkage = lk_n "X(3)";
       cbody = len_body "INPUT-N"; cdatum = datum_ab; chook = "INPUT-N";
@@ -1152,7 +1247,7 @@ let test_counts _ =
     List.length (List.filter (fun c -> c.cout = Excluded) cells)
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
-  assert_equal ~msg:"cell count" 121 n;
+  assert_equal ~msg:"cell count" 134 n;
   assert_equal ~msg:"exclusion count" 4 n_excl
 
 let suite =
