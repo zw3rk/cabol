@@ -16,14 +16,17 @@
     - Bytes: a bytes builtin ([FUNCTION LENGTH-BYTESTRING]) runs on
       op (and the bytestring is returned for WS items).
     - Bool: [IF op] lowers and evaluates.
-    - List: a subscripted element read with a comparison ([IF
-      N(1) = ...]) runs and the program returns 1/0. ([FUNCTION
-      NULL-LIST] takes Data, not a native OCCURS table: applied to
-      one it faults with "Expected integer constant" at base as at
-      HEAD (byte-identical UPLC), so the subscript read is the typed
-      site. A bare [GOBACK RETURNING N] of a table works at both
-      sides — it only returns the list, it does not prove the
-      classifier's List answer at a typed use.)
+    - List (round 11 B2 positives): a whole table where it is legal
+      at MAIN — [LENGTH OF] an own-OCCURS table or an inherited
+      OCCURS column returns the count, and [FUNCTION NULL-LIST] of
+      a whole table returns a boolean. The hook answers List at both
+      observation points (pre-pass + HOOK-PARA [LENGTH OF] use) and
+      the typed use proves the list value (the count, or the
+      successful builtin call). A bare table as a STRING source
+      refuses CBL-62 (lane 29), so List positives never observe
+      through a STRING use. A bare [GOBACK RETURNING N] of a table
+      works at both sides — it only returns the list, it does not
+      prove the classifier's List answer at a typed use.
     - Scalar WS items: [GOBACK RETURNING op] carries the same kind
       (WS bindings are native).
     A LINKAGE raw-position canary asserts the shared Int
@@ -151,7 +154,8 @@ type api_case = {
 let eval_want (c : api_case) =
   match c.name with
   | "bytes-lit" | "bytes-linkage" | "bytes-match-bind" | "bool-lit"
-  | "bool-function" | "list-table9" | "list-tablex" ->
+  | "bool-function" | "list-table9" | "list-tablex" | "list-length-table9"
+  | "list-length-tablex" | "list-length-g1col9" | "list-length-g1colx" ->
       Int
   | _ -> c.expect
 
@@ -175,6 +179,11 @@ let prog ~id ~ws ~linkage ~hook_src body =
 
 let hook_use op =
   Printf.sprintf "STRING %s DELIMITED BY SIZE INTO HD END-STRING." op
+
+(** Round 11 (B2): whole-table observation in HOOK-PARA. A bare
+    table as a STRING source refuses CBL-62, so List positives
+    observe through LENGTH OF (B1+B2: count of a proven List). *)
+let hook_len op = Printf.sprintf "COMPUTE L = LENGTH OF %s." op
 
 (** Compile with the HEAD exe with the debug hook set to [hook_op];
     return (rc, combined output, hook lines). *)
@@ -754,6 +763,62 @@ let list_cases =
       datum = datum_match_int42;
       expect = Unknown;
     };
+    (* Round 11 (B2 POSITIVES): whole tables are legal at MAIN in
+       LENGTH OF and Data-any FUNCTION positions, and the hook
+       answers List there. Each case pins the List answer twice
+       (pre-pass + HOOK-PARA use) and proves it at a typed use
+       (the count, or a successful NULL-LIST call). *)
+    {
+      name = "list-length-table9";
+      ws = "       01 T PIC 9(3) OCCURS 2 TIMES VALUE 7.\n" ^ ws_l;
+      linkage = no_linkage;
+      body = "           COMPUTE L = LENGTH OF T.\n           GOBACK RETURNING L.\n";
+      hook_op = "T";
+      hook_src = hook_len "T";
+      datum = unused_datum_arg;
+      expect = List;
+    };
+    {
+      name = "list-length-tablex";
+      ws = "       01 TX PIC X(2) OCCURS 2 TIMES VALUE \"AB\".\n" ^ ws_l;
+      linkage = no_linkage;
+      body = "           COMPUTE L = LENGTH OF TX.\n           GOBACK RETURNING L.\n";
+      hook_op = "TX";
+      hook_src = hook_len "TX";
+      datum = unused_datum_arg;
+      expect = List;
+    };
+    {
+      name = "list-length-g1col9";
+      ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n" ^ ws_l;
+      linkage = no_linkage;
+      body = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
+      hook_op = "N";
+      hook_src = hook_len "N";
+      datum = unused_datum_arg;
+      expect = List;
+    };
+    {
+      name = "list-length-g1colx";
+      ws = "       01 G OCCURS 2 TIMES.\n          05 N PIC X(3) VALUE \"ABC\".\n" ^ ws_l;
+      linkage = no_linkage;
+      body = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.\n";
+      hook_op = "N";
+      hook_src = hook_len "N";
+      datum = unused_datum_arg;
+      expect = List;
+    };
+    {
+      name = "list-nulllist-table9";
+      ws = "       01 T PIC 9(3) OCCURS 2 TIMES VALUE 7.\n";
+      linkage = no_linkage;
+      body = "           GOBACK RETURNING FUNCTION NULL-LIST(T).\n";
+      hook_op = "T";
+      hook_src =
+        "           IF FUNCTION NULL-LIST(T) GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+      datum = unused_datum_arg;
+      expect = List;
+    };
   ]
 
 let unknown_cases =
@@ -859,14 +924,18 @@ let unknown_cases =
       expect = Unknown;
     };
     {
-      name = "unknown-element";
-      ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n" ^ ws_hd;
+      (* Round 11 (B2): a literal in-bounds subscript proves the
+         element — N(1) of PIC 9(3) answers Int (was Unknown before
+         the subscripted-element rule). The typed use returns the
+         element integer. *)
+      name = "int-element-subscript";
+      ws = "       01 N PIC 9(3) OCCURS 2 TIMES VALUE 42.\n" ^ ws_l ^ ws_hd;
       linkage = no_linkage;
-      body = "           GOBACK RETURNING N(1).\n";
+      body = "           COMPUTE L = N(1) + 0.\n           GOBACK RETURNING L.\n";
       hook_op = "N(1)";
       hook_src = hook_use "N(1)";
       datum = unused_datum_arg;
-      expect = Unknown;
+      expect = Int;
     };
     {
       name = "unknown-corresponding-bytes";
@@ -1060,13 +1129,19 @@ let test_one (c : api_case) _ =
     Round 9: the 2 List cases (list-table9/tablex) and 3 Unknown
     cases (table-scalar-42/true/abc) now refuse CBL-62 (lane 29,
     user decision 2026-10-27) instead of observing — List 2-2 = 0,
-    Unknown 16-3 = 13. *)
+    Unknown 16-3 = 13.
+    Round 11 (B2): 5 List positives (list-length-table9/tablex,
+    list-length-g1col9/g1colx, list-nulllist-table9) observe whole
+    tables where they are legal at MAIN — List 0+5 = 5. The former
+    unknown-element (literal-subscript N(1)) now observes Int per
+    the B2 subscripted-element rule — Int 21+1 = 22,
+    Unknown 13-1 = 12. *)
 let test_counts _ =
-  assert_equal ~msg:"Int count" ~printer:string_of_int 21 !n_int;
+  assert_equal ~msg:"Int count" ~printer:string_of_int 22 !n_int;
   assert_equal ~msg:"Bytes count" ~printer:string_of_int 12 !n_bytes;
   assert_equal ~msg:"Bool count" ~printer:string_of_int 2 !n_bool;
-  assert_equal ~msg:"List count" ~printer:string_of_int 0 !n_list;
-  assert_equal ~msg:"Unknown count" ~printer:string_of_int 13 !n_unknown
+  assert_equal ~msg:"List count" ~printer:string_of_int 5 !n_list;
+  assert_equal ~msg:"Unknown count" ~printer:string_of_int 12 !n_unknown
 
 let suite =
   "lane37_api_conformance"
