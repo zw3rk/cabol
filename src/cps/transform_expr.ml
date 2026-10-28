@@ -1175,34 +1175,6 @@ let bare_decl_chain ctx id =
       if pattern_reads_scalar_shadow ctx id then None else Some chain
   | R_unknown -> None
 
-(** The WORKING-STORAGE projection of the one override rule: the
-    item chain an [R_override] holds the value of, or [None]. Every
-    representation decision sees the ITEM, not the override:
-    list-ness ([whole_read_is_ws_list], routed here), PIC
-    ([find_pic] reads declarations by the same spelling) and element
-    unwrap ([array_elem_unwrap_primop] likewise). Only WS-item
-    layers resolve (a table accumulator still denotes table
-    storage); every other holding yields [None] (the base scalar
-    treatment). *)
-let override_ws_item_chain ctx name =
-  match override_holding_of ctx name with
-  | H_ws_item chain -> Some chain
-  | H_linkage_item _ | H_alias _ | H_other -> None
-
-(** The kind of a WORKING-STORAGE qualified reference [field OF
-    record]: the declaration the read's qualified binding holds
-    ([ws_qualified_chain]); the bare-name kind when the gate fails
-    (the read falls back to the bare identifier there too). A
-    qualified read never uses the arm TLet's bare-spelling shadow, so
-    — unlike the bare path — there is no pattern exemption here.
-    Multiply-bound field names are [K_unknown]. *)
-let kind_of_qualified_ws ctx record field =
-  if is_cbl62_exempt ctx field then K_unknown
-  else
-    match ws_qualified_chain ctx record field with
-    | Some chain -> kind_of_mark (classify_chain chain)
-    | None -> binding_kind_of ctx field
-
 (** Raise the located CBL-62 diagnostic for [field] (nearest OCCURS
     item [occurs_name] with [count] repetitions, [None] for OCCURS
     DYNAMIC). [~loc] carries the offending reference's own span when
@@ -1358,9 +1330,20 @@ let rec refuse_operand_element ctx ?loc op =
       List.iter (refuse_operand_element ctx) indices
   | OpLiteral _ | OpInteger _ | OpBool _ -> ()
 
+(** The bare spelling an operand reads ([None] for non-identifier
+    operands). Shared by the override-holding lookups, which are
+    keyed by the overridden spelling. *)
+let operand_field_name op =
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> Some id
+  | Cabol_common.Ast.OpQualified (field, _)
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
+      Some field
+  | _ -> None
+
 (** Whether the operand is an unsubscripted WORKING-STORAGE table
     read at a whole-table position: the read resolves to a WS table
-    declaration ([resolve_bare_decl] / [ws_qualified_chain], same
+    declaration through the shared [resolve_operand_decl] (the same
     resolution the read itself uses), whose term is a UPLC [list data]
     ([build_var_init_list], G1). Such a read is not yet a Data value,
     so Data lifts ([lift_data_arg], [lift_operand_to_data]) wrap it
@@ -1375,41 +1358,34 @@ let rec refuse_operand_element ctx ?loc op =
     [listData] wrap anywhere) — while a single-binding name takes the
     new list lift. *)
 let whole_read_is_ws_list ctx op =
+  (* B4: whole-table list-ness consumes the shared resolution — the
+     same binding the read uses — never a second resolver. A hybrid
+     PERFORM parameter or loop accumulator holds its WS item's own
+     value: list-ness follows the item ([override_holding_of], R8
+     F3). Fault resolutions raise in the lowering before any lift
+     consults this, so they answer false here. *)
   let ws_table name chain =
     if is_cbl62_exempt ctx name then false
     else classify_chain chain <> None
   in
-  let bare_ws_table name =
-    match resolve_bare_decl ctx name with
-    | R_ws chain -> ws_table name chain
-    | R_override _ -> (
-        (* A hybrid PERFORM parameter or loop accumulator holds its
-           WS item's own value: list-ness follows the item
-           ([override_ws_item_chain], R8 F3). *)
-        match override_ws_item_chain ctx name with
-        | Some chain -> ws_table name chain
-        | None -> false)
-    | _ -> false
+  let holding_table name =
+    match override_holding_of ctx name with
+    | H_ws_item chain -> ws_table name chain
+    | H_linkage_item _ | H_alias _ | H_other -> false
   in
-  match op with
-  | OpIdentifier id -> bare_ws_table id
-  | OpQualified (field, record) -> (
-      match
-        Field_resolver.resolve_qualified_field ctx.linkage_records
-          ctx.linkage_param_names field [ record ]
-      with
-      | Some _ -> false
-      | None -> (
-          match ws_qualified_chain ctx record field with
-          | Some chain -> ws_table field chain
-          | None -> bare_ws_table field))
-  | OpQualifiedMulti (field, records) -> (
-      match
-        Field_resolver.resolve_qualified_field ctx.linkage_records
-          ctx.linkage_param_names field records
-      with
-      | Some _ -> false
-      | None -> bare_ws_table field)
+  match resolve_operand_decl ctx op with
+  | D_bare (R_ws chain) -> (
+      match operand_field_name op with
+      | Some name -> ws_table name chain
+      | None -> false)
+  | D_ws_qual chain -> (
+      match operand_field_name op with
+      | Some name -> ws_table name chain
+      | None -> false)
+  | D_bare (R_override _) -> (
+      match operand_field_name op with
+      | Some name -> holding_table name
+      | None -> false)
   | _ -> false
 
 (** Find a group declaration by name: WORKING-STORAGE last match in
@@ -2493,16 +2469,18 @@ and transform_operand ?(whole = None) ?loc ctx op =
             refuse_returned_kind ctx ?loc field
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
-      | D_ws_qual _ ->
+      | D_ws_qual chain ->
           (* [D_ws_qual]: [record] is a WS level-01 group whose
              subordinates include [field]; resolve via the qualified
              binding emitted by [Transform_perf.build_var_init_list],
              which distinguishes same-named subordinates across
              distinct groups. The kind comes from the same chain the
-             read binds ([kind_of_qualified_ws]). *)
+             read binds (B4: consumed from the shared resolution,
+             never re-derived). *)
           let term, kind =
             ( mk_var (Transform_perf.qualified_field_name record field),
-              kind_of_qualified_ws ctx record field )
+              (if is_cbl62_exempt ctx field then K_unknown
+               else kind_of_mark (classify_chain chain)) )
           in
           (if whole = None then
             refuse_returned_kind ctx ?loc field kind);
@@ -5162,17 +5140,6 @@ let ws_chain_length_table chain =
   | Some _ as t -> t
   | None -> ws_chain_last chain
 
-(** The bare spelling an operand reads ([None] for non-identifier
-    operands). Shared by the override-holding lookups, which are
-    keyed by the overridden spelling. *)
-let operand_field_name op =
-  match op with
-  | Cabol_common.Ast.OpIdentifier id -> Some id
-  | Cabol_common.Ast.OpQualified (field, _)
-  | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
-      Some field
-  | _ -> None
-
 let lane37_key_of_decl ctx op decl =
   let ws_key record_opt d = lane37_key_of_desc ctx record_opt d in
   (* A chain with an OCCURS item-or-ancestor reads the owning
@@ -6002,30 +5969,63 @@ let lane37_linkage_desc ctx name =
   in
   List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
-(** The proven kind of a LINKAGE leaf read: LINKAGE items are
-    read-only (procedure writes are CBL-57), so a PIC 9/S9 scalar
+(** The proven kind of a LINKAGE leaf description: LINKAGE items
+    are read-only (procedure writes are CBL-57), so a PIC 9/S9 scalar
     leaf always denotes an integer datum and a PIC X scalar leaf a
     byte string — the same PIC-directed assumption the arithmetic
     and comparison lowerings already make ([is_linkage_field_expr]
     unwraps by PIC). Anything else (groups, tables, PIC-less,
     non-DISPLAY) is [Unknown]. *)
+let lane37_linkage_desc_kind (d : data_description) =
+  if
+    (not (has_data_children d))
+    && d.occurs = None && (not d.occurs_dynamic)
+    && d.map_of = None && (not d.optional_item)
+    && (match d.usage with
+       | None | Some Display -> true
+       | _ -> false)
+  then
+    match d.picture with
+    | Some pic when cbl76_numeric_pic pic -> `Int
+    | Some pic when lane37_pic_is_alpha pic -> `Bytes
+    | _ -> `Unknown
+  else `Unknown
+
 let lane37_linkage_kind ctx name =
   match lane37_linkage_desc ctx name with
   | None -> `Unknown
-  | Some d ->
-      if
-        (not (has_data_children d))
-        && d.occurs = None && (not d.occurs_dynamic)
-        && d.map_of = None && (not d.optional_item)
-        && (match d.usage with
-           | None | Some Display -> true
-           | _ -> false)
-      then
-        match d.picture with
-        | Some pic when cbl76_numeric_pic pic -> `Int
-        | Some pic when lane37_pic_is_alpha pic -> `Bytes
-        | _ -> `Unknown
-      else `Unknown
+  | Some d -> lane37_linkage_desc_kind d
+
+(** The LINKAGE leaf description the read [op] binds, through the
+    shared resolution (round 11, controller decision B4): the last
+    declaration of the resolved LINKAGE chain for a linkage-shaped
+    [decl] — the read's own [resolution_result], never a second
+    scan. [None] for non-linkage resolutions, or when the declaration
+    no longer walks (the lowering raises its own diagnostic there;
+    callers keep the historical bare-name scan then). Override
+    holdings keep the historical scan: the shadowing layer, not the
+    datum, decides what the read sees. *)
+let lane37_linkage_leaf_of_decl ctx op decl =
+  let chain_last chain =
+    match List.rev chain with
+    | last :: _ -> Some last
+    | [] -> None
+  in
+  let of_result field result =
+    match linkage_result_chain ctx field result with
+    | Some chain -> chain_last chain
+    | None -> None
+  in
+  match decl with
+  | D_bare (R_linkage result) -> (
+      match operand_field_name op with
+      | Some field -> of_result field result
+      | None -> None)
+  | D_linkage_qual result -> (
+      match operand_field_name op with
+      | Some field -> of_result field result
+      | None -> None)
+  | _ -> None
 
 (** True iff the local [v] is a linkage-leaf read-cache
     variable: installed as a non-identity override by the
@@ -6377,19 +6377,68 @@ let lane37_debug_emit ?display op kind =
   match Lazy.force lane37_debug_names with
   | None -> ()
   | Some names ->
-      let spelling =
+      (* Which requested name a read answers: the same operand
+         form on the same head spelling — a bare request observes
+         bare reads, a qualified request qualified reads of its
+         field, an element request element reads of its array — so
+         pre-pass and use-site lines agree per operand form without
+         bare/qualified cross-talk between different bindings.
+         Element reads print with a [(..)] suffix so they never
+         collide with the bare name's own lines. *)
+      let is_qual_req n =
+        let u = String.uppercase_ascii n in
+        let m = String.length u in
+        let rec go i =
+          if i + 3 < m && String.sub u i 4 = " OF " then true
+          else if i < m then go (i + 1)
+          else false
+        in
+        go 0
+      in
+      let is_elem_req n = String.contains n '(' in
+      let head_of n =
+        let n = String.trim n in
+        let cut =
+          match String.index_opt n '(' with
+          | Some i -> String.sub n 0 i
+          | None -> n
+        in
+        let u = String.uppercase_ascii cut in
+        let m = String.length u in
+        let rec go i =
+          if i + 3 < m && String.sub u i 4 = " OF " then
+            Some (String.trim (String.sub cut 0 i))
+          else if i < m then go (i + 1)
+          else None
+        in
+        match go 0 with Some h -> h | None -> String.trim cut
+      in
+      let spelling, shown, want =
         match op with
-        | OpIdentifier id -> Some id
-        | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
-            Some field
-        | _ -> None
+        | OpIdentifier id -> (Some id, id, `Bare)
+        | OpQualified (field, record) ->
+            (Some field, field ^ " OF " ^ record, `Qual)
+        | OpQualifiedMulti (field, records) ->
+            (Some field, field ^ " OF " ^ String.concat " OF " records, `Qual)
+        | OpArrayAccess (arr, _) -> (Some arr, arr ^ "(..)", `Elem)
+        | OpQualifiedArray (field, record, _) ->
+            (Some field, field ^ " OF " ^ record ^ "(..)", `Elem)
+        | _ -> (None, "", `Bare)
       in
       (match spelling with
       | None -> ()
       | Some s ->
-          if List.exists (fun n -> same_ident n s) names then
+          let matches n =
+            same_ident (head_of n) s
+            &&
+            (match want with
+            | `Bare -> (not (is_qual_req n)) && not (is_elem_req n)
+            | `Qual -> is_qual_req n
+            | `Elem -> is_elem_req n)
+          in
+          if List.exists matches names then
             lane37_debug_print
-              (match display with Some d -> d | None -> s)
+              (match display with Some d -> d | None -> shown)
               kind)
 
 (** Parse a hook name back into an operand for the pre-pass
@@ -6545,23 +6594,48 @@ let lane37_alias_kind ctx alias base_name =
           then `Bytes
           else `Unknown)
 
+(** The WS declaration chain whose element an OCCURS element read
+    observes (round 11, controller decision B3): for a qualified
+    array the qualified chain the read binds (the lowering selects
+    the field from the record's binding); otherwise the bare array's
+    declaration, with override holdings resolved like the kind rule.
+    [None] for linkage/undeclared arrays and non-item holdings. *)
+let lane37_element_chain ctx op arr =
+  let bare_chain name =
+    match resolve_bare_decl ctx name with
+    | R_ws chain -> Some chain
+    | R_override _ -> (
+        match override_holding_of ctx name with
+        | H_ws_item chain -> Some chain
+        | _ -> None)
+    | _ -> None
+  in
+  match op with
+  | OpQualifiedArray (field, record, _) -> (
+      match ws_qualified_chain ctx record field with
+      | Some chain -> Some chain
+      | None -> bare_chain field)
+  | _ -> bare_chain arr
+
+(** The scalar-shaped element declaration an OCCURS element read
+    observes, if any (B3: the picture the checks report comes from
+    the declaration the read binds). *)
+let lane37_element_desc ctx op arr =
+  match lane37_element_chain ctx op arr with
+  | Some chain -> (
+      match ws_chain_last chain with
+      | Some elem when lane37_scalar_shape elem -> Some elem
+      | _ -> None)
+  | None -> None
+
 (** The kind of a subscripted element read [arr(idx)] (B2):
     the element kind when proven — the owning table's storage keeps
     the [List] proof and the element declaration is scalar-shaped
     with a kind-gating picture (numeric for [Int], alphanumeric for
     [Bytes]); [Unknown] otherwise (unproven tables, group elements,
     linkage/override/undeclared arrays). *)
-let lane37_element_kind ctx arr =
-  let chain_opt =
-    match resolve_bare_decl ctx arr with
-    | R_ws chain -> Some chain
-    | R_override _ -> (
-        match override_holding_of ctx arr with
-        | H_ws_item chain -> Some chain
-        | _ -> None)
-    | _ -> None
-  in
-  match chain_opt with
+let lane37_element_kind ctx op arr =
+  match lane37_element_chain ctx op arr with
   | None -> `Unknown
   | Some chain -> (
       match (lane37_table_storage_kind ctx chain, ws_chain_last chain) with
@@ -6632,12 +6706,18 @@ let operand_runtime_kind ctx op =
                   | Some base -> lane37_linkage_kind ctx base
                   | None -> lane37_linkage_kind ctx name)
               | H_other -> `Unknown))
-      | D_bare (R_linkage _) | D_linkage_qual _ -> linkage_kind_of_op ()
+      | D_bare (R_linkage _) | D_linkage_qual _ -> (
+          (* B4: the kind comes from the declaration the read binds
+             (the resolved linkage chain); the historical bare-name
+             scan remains only when the chain no longer walks. *)
+          match lane37_linkage_leaf_of_decl ctx op decl with
+          | Some d -> lane37_linkage_desc_kind d
+          | None -> linkage_kind_of_op ())
       | D_bare (R_script_param _ | R_select _ | R_unknown)
       | D_fault_field_not_found _ | D_fault_unresolved _ ->
           `Unknown)
-  | OpArrayAccess (arr, _) -> lane37_element_kind ctx arr
-  | OpQualifiedArray (field, _, _) -> lane37_element_kind ctx field
+  | OpArrayAccess (arr, _) -> lane37_element_kind ctx op arr
+  | OpQualifiedArray (field, _, _) -> lane37_element_kind ctx op field
   in
   lane37_debug_emit op kind;
   kind

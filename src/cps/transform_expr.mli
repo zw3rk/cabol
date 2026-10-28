@@ -156,6 +156,17 @@ val array_elem_unwrap_primop :
 val array_elem_wrap_primop :
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.primop option
+
+(** Round 11 (controller decision B3): the scalar-shaped element
+    declaration an OCCURS element read observes (the qualified chain
+    the read binds for a qualified array, else the bare array's
+    declaration); [None] for group elements and linkage/undeclared
+    arrays. *)
+val lane37_element_desc :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  string ->
+  Cabol_common.Ast.data_description option
 val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option
@@ -233,6 +244,23 @@ val lane37_linkage_int_width :
 val lane37_linkage_desc :
   Transform_context.context ->
   string ->
+  Cabol_common.Ast.data_description option
+
+(** Round 11 (controller decision B4): the proven kind of a LINKAGE
+    leaf description (PIC 9/S9 scalar is [Int], PIC X scalar is
+    [Bytes], anything else [Unknown]). *)
+val lane37_linkage_desc_kind :
+  Cabol_common.Ast.data_description ->
+  [ `Int | `Bytes | `Unknown ]
+
+(** Round 11 (controller decision B4): the LINKAGE leaf description
+    the read [op] binds through the shared resolution (the last
+    declaration of the resolved LINKAGE chain); [None] for
+    non-linkage resolutions or unwalkable declarations. *)
+val lane37_linkage_leaf_of_decl :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
   Cabol_common.Ast.data_description option
 
 (** Lane 37 round 7 (controller decision 5): true iff binding the
@@ -341,14 +369,6 @@ val binding_kind_of :
 val kind_of_linkage_result :
   Transform_context.context ->
   string -> Field_resolver.resolution_result -> Transform_context.binding_kind
-
-(** The kind of a WORKING-STORAGE qualified reference [field OF
-    record]: the declaration the read's qualified binding holds; the
-    bare-name kind when the qualifier gate fails (the read falls back
-    to the bare identifier there too). *)
-val kind_of_qualified_ws :
-  Transform_context.context ->
-  string -> string -> Transform_context.binding_kind
 
 (** True when [name] is an EVALUATE MATCHING arm bind in scope:
     reads and writes of that spelling in the arm body use the TLet's
