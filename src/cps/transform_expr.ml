@@ -6841,16 +6841,50 @@ let cbl67_hint left right =
 
 (** Source location of a LENGTH OF operand: the operand's own span when
     it carries a file, else the enclosing statement start (or
-    [dummy_loc] outside any statement). Hoisted from [lower_length_of]
-    so the check-only CBL-71 pre-pass reports the identical location. *)
+    [dummy_loc] outside any statement). The ONE location helper for
+    LENGTH OF (round 5, controller decision fecheck-r5 C2): lane 37's
+    [lower_length_of] and the check-only CBL-71 pre-pass below both
+    call this — never a second copy. *)
 let length_operand_loc expr () =
   if expr.loc.filename <> "" then expr.loc
   else (match !Utils.current_stmt_loc with
     | Some l -> l
     | None -> dummy_loc)
 
-(** Check-only CBL-71 group refusal for a LENGTH OF operand: the group
-    arm of [lower_length_of], without building any term (no fresh
+(** Lane 37's shared LENGTH OF target resolution for [AELengthOf id]
+    (round 5, controller decision fecheck-r5 C2): the linkage digit
+    width ([Some w] fast path) and the WS description the length
+    measures ([None] keeps today's lowering). One resolution, called
+    by the lowering arm ([transform_arith_expr_body]'s [AELengthOf]
+    site) and by the check-only CBL-71 pre-pass
+    ([refuse_length_of_group]) — never a second copy. Both queries
+    are pure, so both arms are computed unconditionally. *)
+let lane37_length_of_target ctx id =
+  let decl = resolve_operand_decl ctx (OpIdentifier id) in
+  let linkage_width =
+    match decl with
+    | D_bare (R_linkage _) -> lane37_linkage_int_width ctx id
+    | D_bare (R_override _) -> (
+        match override_holding_of ctx id with
+        | H_linkage_item _ -> lane37_linkage_int_width ctx id
+        | H_ws_item _ | H_alias _ | H_other -> None)
+    | _ -> None
+  in
+  let ws_desc =
+    match decl with
+    | D_bare (R_ws chain) -> ws_chain_length_table chain
+    | D_bare (R_override _) -> (
+        match override_holding_of ctx id with
+        | H_ws_item chain -> ws_chain_length_table chain
+        | H_linkage_item _ | H_alias _ | H_other -> None)
+    | _ -> None
+  in
+  (linkage_width, ws_desc)
+
+(** CBL-71 group refusal for a LENGTH OF operand: lane 37's shared
+    group arm (round 5, controller decision fecheck-r5 C2), called by
+    [lower_length_of] and by the check-only pre-pass
+    ([refuse_length_of_group]) — without building any term (no fresh
     variables, so a pre-pass never renumbers later UPLC). *)
 let refuse_group_length_of expr ws_desc =
   match ws_desc with
@@ -6890,43 +6924,26 @@ let refuse_group_length_of expr ws_desc =
                 (members are separate values); %s." hint))
   | _ -> ()
 
-(** Speculative CBL-71 pre-check for a LENGTH OF name: the WS/linkage
-    resolution of the [AELengthOf] lowering arm, ending in the
-    check-only group refusal above instead of the lowering. Same
-    declarations and same linkage fast path, so it fires exactly when
-    the lowering would. *)
+(** Speculative CBL-71 pre-check for a LENGTH OF name: lane 37's
+    shared target resolution ([lane37_length_of_target], the same
+    declarations and linkage fast path the lowering reads), ending in
+    the shared group refusal ([refuse_group_length_of]) instead of
+    the lowering — so it fires exactly when the lowering would. *)
 let refuse_length_of_group ctx expr id =
-  let decl = resolve_operand_decl ctx (OpIdentifier id) in
-  let linkage_width =
-    match decl with
-    | D_bare (R_linkage _) -> lane37_linkage_int_width ctx id
-    | D_bare (R_override _) -> (
-        match override_holding_of ctx id with
-        | H_linkage_item _ -> lane37_linkage_int_width ctx id
-        | H_ws_item _ | H_alias _ | H_other -> None)
-    | _ -> None
-  in
+  let linkage_width, ws_desc = lane37_length_of_target ctx id in
   (match linkage_width with
   | Some _ -> ()
-  | None ->
-      let ws_desc =
-        match decl with
-        | D_bare (R_ws chain) -> ws_chain_length_table chain
-        | D_bare (R_override _) -> (
-            match override_holding_of ctx id with
-            | H_ws_item chain -> ws_chain_length_table chain
-            | H_linkage_item _ | H_alias _ | H_other -> None)
-        | _ -> None
-      in
-      refuse_group_length_of expr ws_desc)
+  | None -> refuse_group_length_of expr ws_desc)
 
 (** Speculative earlier-lane pre-check for a condition operand
     (controller decision fecheck-r4 6): CBL-62 (lane 29, via its own
-    pre-pass helper [refuse_operand_element]) and CBL-71 (lane 37, via
-    [refuse_length_of_group]) fire here — before CBL-66/67/68 classify
-    — so an operand they already refuse reports its own code. Both
-    helpers are term-free queries over the same declarations the
-    lowering reads, so silence here builds exactly the UPLC of before. *)
+    shared pre-pass helper [refuse_operand_element]) and CBL-71
+    (lane 37, via the shared [lane37_length_of_target] resolution and
+    [refuse_group_length_of] arm) fire here — before CBL-66/67
+    classify — so an operand they already refuse reports its own
+    code. All three helpers are shared term-free queries over the
+    same declarations the lowering reads, so silence here builds
+    exactly the UPLC of before. *)
 let rec refuse_earlier_lane_operand ctx expr =
   match expr.node with
   | AEOperand op -> refuse_operand_element ctx ~loc:expr.loc op
@@ -7249,48 +7266,10 @@ let lane37_source_needs_unwrap ctx op =
     lowering). REDEFINES aliases keep today's list-count lowering
     exactly (base behavior, byte-identical). *)
 let lower_length_of ctx expr kind ws_desc read_scalar list_name =
-  let length_operand_loc () =
-    if expr.loc.filename <> "" then expr.loc
-    else (match !Utils.current_stmt_loc with
-      | Some l -> l
-      | None -> dummy_loc)
-  in
-  (match ws_desc with
-   | Some d when has_data_children d && d.occurs = None
-        && (not d.occurs_dynamic) ->
-       let member_names =
-         List.filter_map
-           (fun (entry : data_entry node) ->
-             match entry.node with
-             | DataDescription dd -> Some dd.name
-             | ConditionName _ -> None)
-           d.subordinates
-       in
-       let shown =
-         let rec take n acc = function
-           | [] -> List.rev acc
-           | _ when n <= 0 -> List.rev acc
-           | x :: xs -> take (n - 1) (x :: acc) xs
-         in
-         take 3 [] member_names
-       in
-       let hint =
-         match shown with
-         | [] -> "use LENGTH OF its members"
-         | names ->
-             let listed = "use LENGTH OF " ^ String.concat ", " names in
-             if List.length member_names > List.length shown then
-               listed ^ ", ..."
-             else listed
-       in
-       Error.raise
-         (Error.StringRule
-            ( length_operand_loc (),
-              "CBL-71",
-              Printf.sprintf
-                "LENGTH OF a group item is not defined in CABOL \
-                 (members are separate values); %s." hint))
-   | _ -> ());
+  (* The CBL-71 group arm is the shared [refuse_group_length_of]
+     (round 5, controller decision fecheck-r5 C2) — the pre-pass calls
+     the same arm, never a second copy. *)
+  refuse_group_length_of expr ws_desc;
   let ws_pic_x_scalar =
     match ws_desc with
     | Some d
@@ -7381,31 +7360,16 @@ and transform_arith_expr_body ctx expr =
          path met a linkage name). Anything else linkage keeps
          today's lowering. Midnight keeps its own AELengthOf
          lowering and is untouched. *)
-      let decl = resolve_operand_decl ctx (OpIdentifier id) in
       (* B1: LENGTH OF consults the classifier for the operand it
-         measures, through the shared resolution. *)
+         measures, through the shared resolution. The target
+         resolution is the shared [lane37_length_of_target] (round 5,
+         controller decision fecheck-r5 C2) — the pre-pass calls the
+         same resolution, never a second copy. *)
       let kind = operand_runtime_kind ctx (OpIdentifier id) in
-      let linkage_width =
-        match decl with
-        | D_bare (R_linkage _) -> lane37_linkage_int_width ctx id
-        | D_bare (R_override _) -> (
-            match override_holding_of ctx id with
-            | H_linkage_item _ -> lane37_linkage_int_width ctx id
-            | H_ws_item _ | H_alias _ | H_other -> None)
-        | _ -> None
-      in
+      let linkage_width, ws_desc = lane37_length_of_target ctx id in
       (match linkage_width with
       | Some width -> mk_value (VInt width)
       | None ->
-          let ws_desc =
-            match decl with
-            | D_bare (R_ws chain) -> ws_chain_length_table chain
-            | D_bare (R_override _) -> (
-                match override_holding_of ctx id with
-                | H_ws_item chain -> ws_chain_length_table chain
-                | H_linkage_item _ | H_alias _ | H_other -> None)
-            | _ -> None
-          in
           lower_length_of ctx expr kind ws_desc
             (fun () -> fst (transform_identifier ctx id))
             id)
