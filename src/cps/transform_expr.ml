@@ -6574,8 +6574,106 @@ let cbl67_hint left right =
       Printf.sprintf "hint: compare with %s, or use a PIC X item" s
   | _ -> "hint: compare two numerics or two alphanumerics"
 
+(** Source location of a LENGTH OF operand: the operand's own span when
+    it carries a file, else the enclosing statement start (or
+    [dummy_loc] outside any statement). Hoisted from [lower_length_of]
+    so the check-only CBL-71 pre-pass reports the identical location. *)
+let length_operand_loc expr () =
+  if expr.loc.filename <> "" then expr.loc
+  else (match !Utils.current_stmt_loc with
+    | Some l -> l
+    | None -> dummy_loc)
+
+(** Check-only CBL-71 group refusal for a LENGTH OF operand: the group
+    arm of [lower_length_of], without building any term (no fresh
+    variables, so a pre-pass never renumbers later UPLC). *)
+let refuse_group_length_of expr ws_desc =
+  match ws_desc with
+  | Some d when has_data_children d && d.occurs = None
+       && (not d.occurs_dynamic) ->
+      let member_names =
+        List.filter_map
+          (fun (entry : data_entry node) ->
+            match entry.node with
+            | DataDescription dd -> Some dd.name
+            | ConditionName _ -> None)
+          d.subordinates
+      in
+      let shown =
+        let rec take n acc = function
+          | [] -> List.rev acc
+          | _ when n <= 0 -> List.rev acc
+          | x :: xs -> take (n - 1) (x :: acc) xs
+        in
+        take 3 [] member_names
+      in
+      let hint =
+        match shown with
+        | [] -> "use LENGTH OF its members"
+        | names ->
+            let listed = "use LENGTH OF " ^ String.concat ", " names in
+            if List.length member_names > List.length shown then
+              listed ^ ", ..."
+            else listed
+      in
+      Error.raise
+        (Error.StringRule
+           ( length_operand_loc expr (),
+             "CBL-71",
+             Printf.sprintf
+               "LENGTH OF a group item is not defined in CABOL \
+                (members are separate values); %s." hint))
+  | _ -> ()
+
+(** Speculative CBL-71 pre-check for a LENGTH OF name: the WS/linkage
+    resolution of the [AELengthOf] lowering arm, ending in the
+    check-only group refusal above instead of the lowering. Same
+    declarations and same linkage fast path, so it fires exactly when
+    the lowering would. *)
+let refuse_length_of_group ctx expr id =
+  let decl = resolve_operand_decl ctx (OpIdentifier id) in
+  let linkage_width =
+    match decl with
+    | D_bare (R_linkage _) -> lane37_linkage_int_width ctx id
+    | D_bare (R_override _) -> (
+        match override_holding_of ctx id with
+        | H_linkage_item _ -> lane37_linkage_int_width ctx id
+        | H_ws_item _ | H_alias _ | H_other -> None)
+    | _ -> None
+  in
+  (match linkage_width with
+  | Some _ -> ()
+  | None ->
+      let ws_desc =
+        match decl with
+        | D_bare (R_ws chain) -> ws_chain_length_table chain
+        | D_bare (R_override _) -> (
+            match override_holding_of ctx id with
+            | H_ws_item chain -> ws_chain_length_table chain
+            | H_linkage_item _ | H_alias _ | H_other -> None)
+        | _ -> None
+      in
+      refuse_group_length_of expr ws_desc)
+
+(** Speculative earlier-lane pre-check for a condition operand
+    (controller decision fecheck-r4 6): CBL-62 (lane 29, via its own
+    pre-pass helper [refuse_operand_element]) and CBL-71 (lane 37, via
+    [refuse_length_of_group]) fire here — before CBL-66/67/68 classify
+    — so an operand they already refuse reports its own code. Both
+    helpers are term-free queries over the same declarations the
+    lowering reads, so silence here builds exactly the UPLC of before. *)
+let rec refuse_earlier_lane_operand ctx expr =
+  match expr.node with
+  | AEOperand op -> refuse_operand_element ctx ~loc:expr.loc op
+  | AEBinary (left, _, right) ->
+      refuse_earlier_lane_operand ctx left;
+      refuse_earlier_lane_operand ctx right
+  | AELengthOf id -> refuse_length_of_group ctx expr id
+
 let check_cbl67_comparison ctx left right =
-  if ctx.cbl57_active then
+  if ctx.cbl57_active then (
+    refuse_earlier_lane_operand ctx left;
+    refuse_earlier_lane_operand ctx right;
     let li = classify_condition_operand_info ctx left
     and ri = classify_condition_operand_info ctx right in
     match (li.kind, ri.kind) with
@@ -6589,7 +6687,7 @@ let check_cbl67_comparison ctx left right =
                  (describe_cbl67_side left li)
                  (describe_cbl67_side right ri)
                  (cbl67_hint left right) ))
-    | _ -> ()
+    | _ -> ())
 
 (** CBL-66 (user decision 2026-10-27; lane 36 R3): the `= TRUE` /
     `= FALSE` short-circuit (including the parser's bare-FUNCTION
@@ -6607,7 +6705,8 @@ let check_cbl67_comparison ctx left right =
     operands stay lenient (same UNKNOWN rule as CBL-58). No-op when
     CBL-57 is inactive (non-Cardano target). *)
 let check_cbl66_condition_operand ctx ~position expr =
-  if ctx.cbl57_active then
+  if ctx.cbl57_active then (
+    refuse_earlier_lane_operand ctx expr;
     let refuse got hint =
       Error.raise
         (Error.StringRule
@@ -6638,7 +6737,7 @@ let check_cbl66_condition_operand ctx ~position expr =
     | KData -> refuse "a Data expression" kind_hint
     | KG1 -> refuse "a G1 expression" kind_hint
     | KG2 -> refuse "a G2 expression" kind_hint
-    | KMlResult -> refuse "a Miller-loop-result expression" kind_hint
+    | KMlResult -> refuse "a Miller-loop-result expression" kind_hint)
 
 (** CBL-68 (user decision 2026-10-27): declared PIC width in bytes.
     Moved verbatim from [check_pic_value_mismatch] in Transform (only
@@ -6863,48 +6962,7 @@ let lane37_source_needs_unwrap ctx op =
     today's list-count lowering exactly (base behavior,
     byte-identical). *)
 let lower_length_of ctx expr ws_desc read_scalar list_name =
-  let length_operand_loc () =
-    if expr.loc.filename <> "" then expr.loc
-    else (match !Utils.current_stmt_loc with
-      | Some l -> l
-      | None -> dummy_loc)
-  in
-  (match ws_desc with
-   | Some d when has_data_children d && d.occurs = None
-        && (not d.occurs_dynamic) ->
-       let member_names =
-         List.filter_map
-           (fun (entry : data_entry node) ->
-             match entry.node with
-             | DataDescription dd -> Some dd.name
-             | ConditionName _ -> None)
-           d.subordinates
-       in
-       let shown =
-         let rec take n acc = function
-           | [] -> List.rev acc
-           | _ when n <= 0 -> List.rev acc
-           | x :: xs -> take (n - 1) (x :: acc) xs
-         in
-         take 3 [] member_names
-       in
-       let hint =
-         match shown with
-         | [] -> "use LENGTH OF its members"
-         | names ->
-             let listed = "use LENGTH OF " ^ String.concat ", " names in
-             if List.length member_names > List.length shown then
-               listed ^ ", ..."
-             else listed
-       in
-       Error.raise
-         (Error.StringRule
-            ( length_operand_loc (),
-              "CBL-71",
-              Printf.sprintf
-                "LENGTH OF a group item is not defined in CABOL \
-                 (members are separate values); %s." hint))
-   | _ -> ());
+  refuse_group_length_of expr ws_desc;
   let ws_pic_x_scalar =
     match ws_desc with
     | Some d
@@ -7164,13 +7222,11 @@ and transform_condition_body ~position ctx cond =
       (* CBL-66 (user decision 2026-10-27): the short-circuit is only
          sound for a Bool operand — it uses the term directly as the
          branch test (this arm also serves the parser's bare-FUNCTION
-         desugar to `fn = TRUE`). The operand lowers first so a
-         CBL-62 (lane 29) or CBL-69..73 (lane 37) refusal on the same
-         operand reports its own code (controller decision
-         fecheck-r4 6: this check never preempts them); the kind
-         check below still guards the use of the term. *)
-      let bool_term = transform_arith_expr ctx other in
+         desugar to `fn = TRUE`). Earlier-lane refusals on the operand
+         surface inside [check_cbl66_condition_operand] before the kind
+         verdict below. *)
       check_cbl66_condition_operand ctx ~position other;
+      let bool_term = transform_arith_expr ctx other in
       if not negate then bool_term
       else
         let result = fresh_var "boolneg" in
@@ -7194,13 +7250,6 @@ and transform_condition_body ~position ctx cond =
              Error.raise (UnsupportedPattern
                "CURRENT-SPENDING-UTXO and UTXO-REFERENCE operands only \
                 support equality comparisons in procedure conditions"));
-      (* Operand terms lower here (their own CBL-62 / CBL-69..73
-         refusals surface first); the CBL-67 kind check runs after so
-         it never preempts an operand lane 29 or lane 37 already
-         refuses (controller decision fecheck-r4 6). It still runs
-         before the relop dispatch below emits any builtin. *)
-      let left_term = transform_arith_expr ctx left in
-      let right_term = transform_arith_expr ctx right in
       (* CBL-67 (user decision 2026-10-27): refuse an
          alphanumeric-with-numeric comparison before the type dispatch
          below (which would otherwise emit an ill-typed builtin). *)
@@ -7233,8 +7282,8 @@ and transform_condition_body ~position ctx cond =
          rule. Identical idiom to [transform_arith_expr] above. The
          identity Lambda inlines away at O1+ via UPLC beta_reduce. *)
       TLetCont (k, [cmp_result], TVar cmp_result,
-        TLet (x, left_term,
-          TLet (y, right_term,
+        TLet (x, transform_arith_expr ctx left,
+          TLet (y, transform_arith_expr ctx right,
             wrap_operands (fun x_ref y_ref ->
               let xv = TVar x_ref and yv = TVar y_ref in
               match op with
