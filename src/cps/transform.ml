@@ -2918,7 +2918,10 @@ and classify_string_source ctx op =
               (* Round 7 (controller decision 5): a linkage-denoting
                  leaf read with a proven [Int] LINKAGE description
                  formats digits (the DATA term is unwrapped at bind
-                 time); anything else keeps today's path. *)
+                 time); anything else keeps today's path. Round 11
+                 (controller decision B3): a signed linkage leaf
+                 (PIC S9) is CBL-69 like its WS counterpart, through
+                 the same shared resolution — bare and qualified. *)
               let field =
                 match op with
                 | OpIdentifier id -> Some id
@@ -2928,9 +2931,16 @@ and classify_string_source ctx op =
               (match field with
               | None -> SBytes
               | Some id -> (
-                  match Transform_expr.lane37_linkage_int_width ctx id with
-                  | Some width -> SIntWidth (width, name)
-                  | None -> SBytes)))
+                  match Transform_expr.lane37_linkage_desc ctx id with
+                  | Some { picture = Some pic; _ }
+                    when string_pic_is_signed pic ->
+                      SSigned (name, pic)
+                  | _ -> (
+                      match
+                        Transform_expr.lane37_linkage_int_width ctx id
+                      with
+                      | Some width -> SIntWidth (width, name)
+                      | None -> SBytes))))
           | _ -> SBytes))
   | OpArrayAccess (arr, _) -> array_elem_string_shape ctx arr
   | OpQualifiedArray (field, _, _) -> array_elem_string_shape ctx field
@@ -3005,9 +3015,16 @@ and string_delim_numeric_detail ctx op =
           (* WS-resolved and not numeric: the WS answer is final. *)
           None
       | None, false -> linkage_fallback id)
-  | OpQualified _ | OpQualifiedMulti _ -> (
+  | OpQualified (f, _) | OpQualifiedMulti (f, _) -> (
+      (* Round 11 (controller decision B3): a qualified operand the
+         WS resolution does not own falls back to the same linkage
+         rule as the bare forms. *)
       match ws_resolved_detail (ws_operand_display_name op) op with
-      | detail, _ -> detail)
+      | Some _ as detail, _ -> detail
+      | None, true ->
+          (* WS-resolved and not numeric: the WS answer is final. *)
+          None
+      | None, false -> linkage_fallback f)
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
       match Transform_expr.find_pic ctx arr with
       | Some pic
@@ -3074,8 +3091,9 @@ and unstring_source_numeric_detail ctx op =
      single kind answer. A numeric picture with an unproven binding
      (a window over byte storage, a write-unproven item — the R4 F1
      class) is not a numeric source. Non-WS resolutions take the
-     historical linkage fallback for bare names, gated by the kind
-     answer. *)
+     historical linkage fallback, gated by the kind answer — round
+     11 (controller decision B3): every identifier-like form shares
+     it, bare and qualified. *)
   let ws_source_detail name op d =
     match d.picture with
     | Some pic when is_numeric_pic pic ->
@@ -3085,12 +3103,18 @@ and unstring_source_numeric_detail ctx op =
     | _ -> None
   in
   let linkage_fallback () =
-    match op with
-    | OpIdentifier id
+    let field =
+      match op with
+      | OpIdentifier id -> Some id
+      | OpQualified (f, _) | OpQualifiedMulti (f, _) -> Some f
+      | _ -> None
+    in
+    match field with
+    | Some id
       when Transform_expr.operand_runtime_kind ctx op = `Int -> (
         match Transform_expr.find_data_desc ctx id with
         | Some { picture = Some pic; _ } when is_numeric_pic pic ->
-            Some (id, pic)
+            Some (ws_operand_display_name op, pic)
         | _ -> None)
     | _ -> None
   in

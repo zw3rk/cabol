@@ -226,6 +226,15 @@ val lane37_storage_holds_int :
 val lane37_linkage_int_width :
   Transform_context.context -> string -> int option
 
+(** Round 11 (controller decision B3): the LINKAGE-only description
+    of [name] (a WS/LINKAGE collision is CBL-61, refused before any
+    lane-37 rule), so linkage-operand checks read the PIC of the
+    declaration the read binds. *)
+val lane37_linkage_desc :
+  Transform_context.context ->
+  string ->
+  Cabol_common.Ast.data_description option
+
 (** Lane 37 round 7 (controller decision 5): true iff binding the
     operand as a numeric STRING source must [PUnIData]-unwrap the
     read term first (direct LINKAGE reads and non-identity locals
@@ -270,13 +279,21 @@ val lane37_debug_emit_prepass : Transform_context.context -> unit
     - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal or an
       allow-listed Bool builtin.
     - [`List]: typed list uses receive a UPLC list: an
-      unsubscripted OCCURS table whose every write to the
-      unsubscripted name stores a proven list.
-    - [`Unknown]: no guarantee — write-unproven storages, table
-      elements (Plutus Data until the use site unwraps), LINKAGE
-      items without a proven PIC rule, SCRIPT-PARAMETERS/USAGE-DATA
-      reads (Data), unproven FUNCTION results, raw (unconverted)
-      binders, undeclared names, and refusal shapes.
+      unsubscripted OCCURS table — or a field with an OCCURS
+      ancestor or its own OCCURS, read unsubscripted — whose
+      owning table's every write stores a proven list. A
+      subscripted element read answers its element kind instead
+      (see below).
+    - [`Unknown]: no guarantee — write-unproven storages,
+      unproven table reads (never [Int]/[Bytes]/[Bool]), unproven
+      table elements (Plutus Data until the use site unwraps),
+      LINKAGE items without a proven PIC rule,
+      SCRIPT-PARAMETERS/USAGE-DATA reads (Data), unproven FUNCTION
+      results, raw (unconverted) binders, undeclared names, and
+      refusal shapes. A subscripted element read whose owning
+      table keeps the [List] proof answers the element
+      declaration's kind ([Int] for numeric, [Bytes] for
+      alphanumeric scalar shapes).
 
     WS bindings hold native values, so a WS answer also describes
     raw reads ([GOBACK RETURNING] and any other raw position
