@@ -785,10 +785,10 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
-; Lane 36 R3 (controller decision 2026-10-27): reviewer F1/F2/F3 inputs
-; deferred to lane 37's shared classifier (plus CBL-76). Every case is
-; skipped until lane 37 flips it; the bodies assert the desired end
-; state. Fully inline sources, no fixture deps.
+; Lane 36 R4 (controller decisions fecheck-r4 2/3/4): reviewer F1/F2/F3
+; inputs decided on the merged lane-37 classifier. Every case is
+; required and pins code+location (refusals) or lowering (base
+; behavior). Fully inline sources, no fixture deps.
 (test
  (name reg_CBL66_67_lane37_deferred)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps ounit2)

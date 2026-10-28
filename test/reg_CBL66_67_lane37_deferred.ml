@@ -1,20 +1,43 @@
-(** reg_CBL66_67_lane37_deferred — reviewer F1/F2/F3 inputs deferred to
-    lane 37 (controller decision 2026-10-27 R3).
+(** reg_CBL66_67_lane37_deferred — reviewer F1/F2/F3 inputs, decided in
+    lane 36 round 4 (controller decisions fecheck-r4 2/3/4).
 
-    Independent review round 1 found one design fault behind F1, F2 and
-    F3's PIC-less rows: CBL-66/67 classify by the item's declaration
-    instead of the binding the read uses. Lane 37 now owns ONE shared
-    WS-read resolution and run-time representation classifier; the next
-    round swaps this lane's [operand_runtime_kind] body for it. The F3
-    88-under-PIC-9 row is lane 37's new CBL-76 (numeric item with a
-    non-numeric VALUE), also not implemented here.
+    Round 3 left every test below skipped until lane 37 landed the
+    shared WS-read classifier. Round 4 merged lane 37 head 64f77b11d
+    and swapped this lane's seam onto it
+    ([operand_runtime_kind] + [resolve_operand_decl] in
+    src/cps/transform_expr.ml), so every test is now required and pins
+    the exact decided outcome at value level:
 
-    Every test below asserts the DESIRED end state and is skipped until
-    lane 37 lands: OUnit2 has no green expected-failure ([todo] counts
-    as failure), so [skip_if] with the blocker named is the honest
-    marker. The next round activates ("flips") them — including exact
-    messages and locations, which lane 37 owns. Refusal tests pin the
-    diagnostic CODE and the operand span only, never message text. *)
+    - refusal tests pin the diagnostic CODE and the operand span
+      (0-based stored column), never message text;
+    - base-behavior tests assert lowering succeeds; the matching pluc
+      evaluation equality with MAIN (main 618f03406) is evidenced in
+      the round-4 report (all six lowering cases are uplc
+      byte-identical with MAIN).
+
+    Decided rules behind each verdict:
+
+    - F1 redefines rows: lane 37 answers [`Unknown] for the REDEFINES
+      alias read, so CBL-67 stays lenient (KUnknown = base behavior).
+    - F1 bool-var: the COMPUTE of a Bool FUNCTION result rebinds N, so
+      the operand is not proven non-Bool and CBL-66 stays lenient; the
+      companion [t_f1_bool_var_plain] pins that the same read without
+      the COMPUTE is a proven-KInt CBL-66 refusal.
+    - F1 pic9-value: lane 37's CBL-76 (numeric item with an
+      alphanumeric VALUE) claims the input at the VALUE first, so this
+      lane never sees it (precedence: an already-refused operand is
+      not re-refused).
+    - F2 duplicate: the shared resolution selects G2's PIC X(3), both
+      sides agree, no refusal; the display PIC in the missed row below
+      (PIC 9(3)) proves the qualifier is honored.
+    - F2 missed: G2's N is proven KInt against a KBytes literal, so
+      CBL-67 fires (a MAIN run-time fault becomes a decided refusal;
+      listed for the controller in the round-4 report).
+    - F3 PIC-less rows: a PIC-less VALUE 1 proves nothing (KUnknown =
+      base behavior, run-time fault preserved); a PIC-less VALUE "a"
+      proves KBytes, so CBL-67 fires against the KInt literal.
+    - F3 condition-name-mixed: lane 37's CBL-76 owns the 88 VALUE
+      (code only; the site is lane 37's to choose). *)
 
 open OUnit2
 
@@ -78,11 +101,13 @@ let assert_lowers ~label program =
         (Printf.sprintf "%s: expected no refusal, got: %s" label err)
 
 (* Lower [program]; expect a refusal with diagnostic [code] located at
-   [needle] (plus [needle_offset]). The message text is lane 37's. *)
-let assert_refused_code_at ~label ~needle ?(needle_offset = 0) ~code source =
+   [needle] (plus [needle_offset]), searching at/after [from]. The
+   message text is lane 37's. *)
+let assert_refused_code_at ~label ~needle ?(needle_offset = 0) ?(from = 0)
+    ~code source =
   let program = parse_source ~filename:(label ^ ".cabol") source in
   assert_valid ~label program;
-  let idx = index_after source 0 needle + needle_offset in
+  let idx = index_after source from needle + needle_offset in
   let expected_line, expected_col = line_col_of source idx in
   match
     (try
@@ -121,20 +146,14 @@ let assert_refused_code ~label ~code source =
         (Printf.sprintf "%s: expected code %s, got: %s" label code
            (Cabol_cps.Transform_error.to_string err))
 
-let lane37_skip label =
-  skip_if true
-    (label
-   ^ ": expected-to-fail until lane 37 lands the shared WS-read \
-      classifier (controller decision 2026-10-27 R3); this test \
-      documents the desired end state")
-
 let if_else body =
   "           IF " ^ body ^ "\n               ACCEPT\n           ELSE\n               ACCEPT\n           END-IF.\n"
 
 (* F1: a PIC 9 REDEFINES alias over PIC X bytes compares against the
-   alphanumeric literal — the bytes read are "A,B" (base returns 7). *)
+   alphanumeric literal — the alias read is unproven (KUnknown), so
+   CBL-67 stays lenient and the program lowers (uplc byte-identical
+   with MAIN, pluc eval exit 0). *)
 let t_f1_pic9_redefines _ =
-  lane37_skip "f1-pic9-redefines";
   assert_lowers ~label:"f1-pic9-redefines"
     (parse_source ~filename:"f1-pic9-redefines.cabol"
        (cardano_program ~contract:"F1-REDEF"
@@ -143,9 +162,9 @@ let t_f1_pic9_redefines _ =
              9(3).\n"
           ~stmts:(if_else "N = \"A,B\"")))
 
-(* F1: a subordinate field of a REDEFINES group. *)
+(* F1: a subordinate field of a REDEFINES group — same unproven-alias
+   rule, lowers (uplc byte-identical with MAIN, pluc eval exit 0). *)
 let t_f1_group_redefines _ =
-  lane37_skip "f1-group-redefines";
   assert_lowers ~label:"f1-group-redefines"
     (parse_source ~filename:"f1-group-redefines.cabol"
        (cardano_program ~contract:"F1-GROUP"
@@ -155,9 +174,10 @@ let t_f1_group_redefines _ =
           ~stmts:(if_else "N = \"A,B\"")))
 
 (* F1: COMPUTE of a Bool FUNCTION result, then `IF N = TRUE` — the
-   binding the read uses holds a Bool (base returns 7). *)
+   COMPUTE rebinds N to a Bool, so the operand is not proven non-Bool
+   and CBL-66 stays lenient; lowers (uplc byte-identical with MAIN,
+   pluc eval exit 0). *)
 let t_f1_bool_var _ =
-  lane37_skip "f1-bool-var";
   let source =
     cardano_program ~contract:"F1-BOOLVAR"
       ~ws:"       01 N PIC 9 VALUE 0.\n"
@@ -169,22 +189,29 @@ let t_f1_bool_var _ =
   assert_valid ~label:"f1-bool-var" program;
   assert_lowers ~label:"f1-bool-var" program
 
-(* F1: a direct PIC 9(3) item holding "A,B". Base returns 7. NOTE: lane
-   37 also owns CBL-76 (a numeric item cannot have a non-numeric
-   VALUE), which may claim this input at the VALUE first — the next
-   round decides between the two end states. *)
+(* F1 companion: the same `IF N = TRUE` read with no COMPUTE — N is
+   proven KInt (PIC 9), so CBL-66 fires at N. This pins the
+   proven-kind leg that [t_f1_bool_var]'s leniency relies on. *)
+let t_f1_bool_var_plain _ =
+  assert_refused_code_at ~label:"f1-bool-var-plain" ~needle:"N = TRUE"
+    ~code:"CBL-66"
+    (cardano_program ~contract:"F1-BOOLPLAIN"
+       ~ws:"       01 N PIC 9 VALUE 0.\n" ~stmts:(if_else "N = TRUE"))
+
+(* F1: a direct PIC 9(3) item holding "A,B" — lane 37's CBL-76 claims
+   the alphanumeric VALUE first (precedence: an already-refused
+   operand is not re-refused), so this lane never sees the
+   comparison. *)
 let t_f1_pic9_value _ =
-  lane37_skip "f1-pic9-value";
-  assert_lowers ~label:"f1-pic9-value"
-    (parse_source ~filename:"f1-pic9-value.cabol"
-       (cardano_program ~contract:"F1-VALUE"
-          ~ws:"       01 N PIC 9(3) VALUE \"A,B\".\n"
-          ~stmts:(if_else "N = \"A,B\"")))
+  assert_refused_code ~label:"f1-pic9-value" ~code:"CBL-76"
+    (cardano_program ~contract:"F1-VALUE"
+       ~ws:"       01 N PIC 9(3) VALUE \"A,B\".\n"
+       ~stmts:(if_else "N = \"A,B\""))
 
 (* F2: `IF N OF G2 = "A,B"` with numeric G1.N and alphanumeric G2.N —
-   the qualifier selects G2's PIC (base returns 7). *)
+   the shared resolution selects G2's PIC X(3), both sides agree, no
+   refusal (uplc byte-identical with MAIN, pluc eval exit 0). *)
 let t_f2_qualified_duplicate _ =
-  lane37_skip "f2-qualified-duplicate";
   assert_lowers ~label:"f2-qualified-duplicate"
     (parse_source ~filename:"f2-qualified-duplicate.cabol"
        (cardano_program ~contract:"F2-DUP"
@@ -194,53 +221,61 @@ let t_f2_qualified_duplicate _ =
           ~stmts:(if_else "N OF G2 = \"A,B\"")))
 
 (* F2 reversed: `IF N OF G2 = "A,B"` with alphanumeric G1.N and numeric
-   G2.N — the qualifier selects G2's numeric PIC, so CBL-67 must fire
-   (base wrongly lowers and pluc exits 6). String-literal operand
-   spans start at the closing quote (see reg_CBL67), hence offset 2. *)
+   G2.N — the qualifier selects G2's numeric PIC, so CBL-67 fires at
+   the literal (string-literal spans anchor at the closing quote,
+   hence offset 4) naming G2's declaration. MAIN compiles this and
+   faults at run time (pluc exit 6); the proven-kind rule turns it
+   into a decided refusal. *)
 let t_f2_qualified_missed _ =
-  lane37_skip "f2-qualified-missed";
+  let source =
+    cardano_program ~contract:"F2-MISSED"
+      ~ws:
+        "       01 G1.\n       05 N PIC X(3) VALUE \"A,B\".\n       01 G2.\n  \
+         \     05 N PIC 9(3) VALUE 123.\n"
+      ~stmts:(if_else "N OF G2 = \"A,B\"")
+  in
+  (* G1.N's own VALUE holds an earlier "A,B"; anchor the needle in the
+     statement. *)
+  let from = index_after source 0 "MAIN-LOGIC.\n" in
   assert_refused_code_at ~label:"f2-qualified-missed" ~needle:"\"A,B\""
-    ~needle_offset:2 ~code:"CBL-67"
-    (cardano_program ~contract:"F2-MISSED"
-       ~ws:
-         "       01 G1.\n       05 N PIC X(3) VALUE \"A,B\".\n       01 G2.\n  \
-          \     05 N PIC 9(3) VALUE 123.\n"
-       ~stmts:(if_else "N OF G2 = \"A,B\""))
+    ~needle_offset:4 ~from ~code:"CBL-67" source
 
-(* F3 PIC-less: `01 N VALUE 1.` (no PIC) + `IF N = TRUE` — the binding
-   holds an integer, so CBL-66 must fire. *)
+(* F3 PIC-less: `01 N VALUE 1.` (no PIC) + `IF N = TRUE` — the VALUE 1
+   proves nothing (KUnknown), so CBL-66 stays lenient and the program
+   lowers with MAIN's run-time fault preserved (uplc byte-identical
+   with MAIN, pluc eval exit 6). *)
 let t_f3_unknown_bool _ =
-  lane37_skip "f3-unknown-bool";
-  assert_refused_code_at ~label:"f3-unknown-bool" ~needle:"N = TRUE"
-    ~code:"CBL-66"
-    (cardano_program ~contract:"F3-UBOOL" ~ws:"       01 N VALUE 1.\n"
-       ~stmts:(if_else "N = TRUE"))
+  assert_lowers ~label:"f3-unknown-bool"
+    (parse_source ~filename:"f3-unknown-bool.cabol"
+       (cardano_program ~contract:"F3-UBOOL" ~ws:"       01 N VALUE 1.\n"
+          ~stmts:(if_else "N = TRUE")))
 
-(* F3 PIC-less: `01 N VALUE 1.` + `IF N = "a"` — CBL-67 must fire. *)
+(* F3 PIC-less: `01 N VALUE 1.` + `IF N = "a"` — same unproven rule on
+   the CBL-67 side (KUnknown vs KBytes literal stays lenient); lowers
+   with MAIN's run-time fault preserved (uplc byte-identical with
+   MAIN, pluc eval exit 6). *)
 let t_f3_unknown_int _ =
-  lane37_skip "f3-unknown-int";
-  assert_refused_code_at ~label:"f3-unknown-int" ~needle:"\"a\""
-    ~needle_offset:2 ~code:"CBL-67"
-    (cardano_program ~contract:"F3-UINT" ~ws:"       01 N VALUE 1.\n"
-       ~stmts:(if_else "N = \"a\""))
+  assert_lowers ~label:"f3-unknown-int"
+    (parse_source ~filename:"f3-unknown-int.cabol"
+       (cardano_program ~contract:"F3-UINT" ~ws:"       01 N VALUE 1.\n"
+          ~stmts:(if_else "N = \"a\"")))
 
-(* F3 PIC-less: `01 X VALUE "a".` + `IF X = 1` — CBL-67 must fire at
-   the alphanumeric side (X, on the left). *)
+(* F3 PIC-less: `01 X VALUE "a".` + `IF X = 1` — the alphanumeric VALUE
+   proves KBytes while the literal is KInt, so CBL-67 fires at the
+   alphanumeric side (X, on the left). MAIN compiles this and faults
+   at run time (pluc exit 6); the proven-kind rule turns it into a
+   decided refusal. *)
 let t_f3_unknown_bytes _ =
-  lane37_skip "f3-unknown-bytes";
   assert_refused_code_at ~label:"f3-unknown-bytes" ~needle:"X = 1"
     ~code:"CBL-67"
     (cardano_program ~contract:"F3-UBYTES" ~ws:"       01 X VALUE \"a\".\n"
        ~stmts:(if_else "X = 1"))
 
 (* F3 88-under-PIC-9: `01 N PIC 9 VALUE 1. 88 MATCHED VALUE "a".` +
-   `IF MATCHED` — assigned to lane 37's new CBL-76 (user decision: a
-   numeric item cannot have a non-numeric VALUE). Code only: the
-   refusal site is lane 37's to choose. *)
+   `IF MATCHED` — lane 37's CBL-76 owns the non-numeric 88 VALUE
+   (user decision: a numeric item cannot have a non-numeric VALUE).
+   Code only: the refusal site is lane 37's to choose. *)
 let t_f3_condition_name_mixed _ =
-  skip_if true
-    "f3-condition-name-mixed: expected-to-fail until lane 37 lands CBL-76 \
-     (controller decision 2026-10-27 R3)";
   assert_refused_code ~label:"f3-condition-name-mixed" ~code:"CBL-76"
     (cardano_program ~contract:"F3-CONDMIX"
        ~ws:"       01 N PIC 9 VALUE 1.\n       88 MATCHED VALUE \"a\".\n"
@@ -253,11 +288,12 @@ let suite =
     "F1 PIC 9 REDEFINES alias lowers" >:: t_f1_pic9_redefines;
     "F1 REDEFINES group field lowers" >:: t_f1_group_redefines;
     "F1 COMPUTE Bool then = TRUE lowers" >:: t_f1_bool_var;
-    "F1 PIC 9 VALUE alphanumeric lowers" >:: t_f1_pic9_value;
+    "F1 plain PIC 9 = TRUE is CBL-66" >:: t_f1_bool_var_plain;
+    "F1 PIC 9 VALUE alphanumeric is CBL-76" >:: t_f1_pic9_value;
     "F2 qualified duplicate lowers" >:: t_f2_qualified_duplicate;
     "F2 qualified missed is CBL-67" >:: t_f2_qualified_missed;
-    "F3 PIC-less = TRUE is CBL-66" >:: t_f3_unknown_bool;
-    "F3 PIC-less = alphanumeric is CBL-67" >:: t_f3_unknown_int;
+    "F3 PIC-less = TRUE lowers" >:: t_f3_unknown_bool;
+    "F3 PIC-less = alphanumeric lowers" >:: t_f3_unknown_int;
     "F3 PIC-less alphanumeric = 1 is CBL-67" >:: t_f3_unknown_bytes;
     "F3 88 alphanumeric under PIC 9 is CBL-76" >:: t_f3_condition_name_mixed;
   ]
