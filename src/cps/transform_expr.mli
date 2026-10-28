@@ -90,6 +90,16 @@ val check_set_parent_write :
   Transform_context.context ->
   target:int -> string -> string -> unit
 
+(** The [target]-th written-operand location of the innermost
+    statement (recorded by the parser, looked up by statement-node
+    identity with the statement-location fallback): the exact span
+    CBL-57 reports, reused by the CBL-62 destination refusals and the
+    CBL-63/64/65 static checks so every rule points at the written
+    operand with no new span machinery. *)
+val write_operand_loc :
+  Transform_context.context ->
+  target:int -> Cabol_common.Ast.loc
+
 (** Raise the located CBL-57 error for a write the site already
     resolved to LINKAGE storage (MOVE CORRESPONDING into a matching
     LINKAGE group). No-op when CBL-57 is inactive. *)
@@ -102,29 +112,345 @@ val refuse_linkage_write_at :
     declaration and naming both. Runs on declarations, before
     lowering, so it fires before any CBL-57 refusal of that name.
     No-op when CBL-57 is inactive (non-Cardano target). *)
-val check_ws_linkage_clashes : Transform_context.context -> unit
+val check_ws_linkage_clashes :
+  cbl57_active:bool ->
+  Cabol_common.Ast.data_division Cabol_common.Ast.node ->
+  unit
 
-(** The [target]-th written-operand location of the innermost
-    statement (the same resolution the CBL-57 refusal uses): by
-    physical statement-node identity first, then the statement
-    location, then a dummy location. Lets lane-31 static checks report
-    at the operand with no new span machinery. *)
-val write_operand_loc :
-  Transform_context.context -> target:int -> Cabol_common.Ast.loc
+(** Lane 37 round 6 (controller decision 1 + user decision 2026-10-27):
+    CBL-76 — refuse a numeric item (PIC 9 / S9, any digits, any level,
+    WORKING-STORAGE and LINKAGE) with a non-numeric VALUE, located at
+    the VALUE literal. No-op when CBL-57 is inactive (non-Cardano
+    target). *)
+val check_cbl76_numeric_values :
+  cbl57_active:bool ->
+  Cabol_common.Ast.data_division Cabol_common.Ast.node ->
+  unit
+
+(** Lane 37 round 7 (controller decision 1): the write-path
+    greatest fixpoint over [paragraphs] and [entry_sentences]
+    (flow-insensitive). Returns storage key to proven
+    representation proofs. Pure: reads declarations from
+    [context], writes nothing. *)
+val collect_lane37_storage_kinds :
+  Transform_context.context ->
+  Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
+  Cabol_common.Ast.sentence list list ->
+  (string * [ `Int | `Bytes | `Bool | `List ] list) list
+
 val find_pic :
   Transform_context.context ->
   string -> Cabol_common.Ast.picture_string option
+
+(** Shared array-element unwrap decision (DEBT-CBL-DATA-ARRAY-
+    BUILTIN-ARGS R3): [Some primop] exactly when [op] is an OCCURS
+    element read, [None] otherwise. *)
+val array_elem_unwrap_primop :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cps_ast.primop option
+
+(** Wrap-side sibling of the item above (DEBT-CBL-DATA-ARRAY-
+    REMAINDER G3): [Some primop] exactly when [op] is an OCCURS
+    element, the [PIData]/[PBData] constructor for the array's
+    declared PIC. *)
+val array_elem_wrap_primop :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cps_ast.primop option
 val find_data_desc :
   Transform_context.context ->
   string -> Cabol_common.Ast.data_description option
+
+(** Round 9 (controller decision 2): ONE WS read resolution — the
+    declaration an operand read binds. [D_bare] wraps lane 29's
+    [resolve_bare_decl] (overrides, REDEFINES, SCRIPT-PARAMETERS,
+    LINKAGE, SELECT, WORKING-STORAGE chain, unknown); [D_linkage_qual]
+    a LINKAGE qualified access; [D_ws_qual] the qualified-binding
+    chain; the [D_fault] cases the DEF-B-12 / C-1 faults the lowering
+    raises. Qualifier-dropping reads fall back to [D_bare] of the
+    field, exactly like the lowering. *)
+type resolved_decl =
+  | R_override of (string * Transform_context.binding_kind)
+  | R_redefines of Redefines_types.redefines_info
+  | R_script_param of string
+  | R_linkage of Field_resolver.resolution_result
+  | R_select of string
+  | R_ws of Cabol_common.Ast.data_description list
+  | R_unknown
+
+type operand_decl =
+  | D_bare of resolved_decl
+  | D_linkage_qual of Field_resolver.resolution_result
+  | D_ws_qual of Cabol_common.Ast.data_description list
+  | D_fault_field_not_found of string
+  | D_fault_unresolved of string
+
+(** The shared operand resolution: the lowering
+    ([transform_identifier], [transform_operand]'s qualified arms),
+    lane 29's binding-kind/CBL-62 classification and lane 37's
+    [operand_runtime_kind] all call this — never a second resolver. *)
+val resolve_operand_decl :
+  Transform_context.context -> Cabol_common.Ast.operand -> operand_decl
+
+(** The declaration that built the read binding ([None] for
+    linkage, script-parameter, SELECT, fault and undeclared reads,
+    and for holdings without a WS declaration). *)
+val ws_desc_of_decl :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  Cabol_common.Ast.data_description option
+
+(** True iff the read binds through a REDEFINES window (through a
+    carrying override, the shadowed holding decides). *)
+val decl_is_redefines_alias :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  bool
+
+(** Lane 37 round 7 (controller decision 1): true iff the shared
+    resolution [decl] of operand [op] reads a storage whose
+    write-path fixpoint proofs include [Int]. The PIC gate is the
+    caller's: the [Int] kind answer needs a numeric picture, the
+    CBL-73 / delimiter tier-2 rules need a missing one. *)
+val lane37_storage_holds_int :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  bool
+
+(** Lane 37 round 7 (controller decision 5): the digit width of a
+    LINKAGE scalar leaf read ([Some w] iff [name] denotes LINKAGE,
+    is not an iteration binder, and its LINKAGE description proves
+    [Int]), or [None]. *)
+val lane37_linkage_int_width :
+  Transform_context.context -> string -> int option
+
+(** Lane 37 round 7 (controller decision 5): true iff binding the
+    operand as a numeric STRING source must [PUnIData]-unwrap the
+    read term first (direct LINKAGE reads and non-identity locals
+    holding DATA; never accumulators or WS bindings). *)
+val lane37_source_needs_unwrap :
+  Transform_context.context -> Cabol_common.Ast.operand -> bool
+
+(** Lane 37 round 8 (controller decision 2a): pre-pass observation
+    point for the private [CABOL_DEBUG_OPERAND_KIND] debug hook —
+    resolve each requested name with the real pre-pass context and
+    print to stderr. Called once per compilation from
+    [Transform.transform_program]; stderr only, never the term. *)
+val lane37_debug_emit_prepass : Transform_context.context -> unit
+
+(** Lane 37 round 8 (controller decision 2), round 9 (controller
+    decision 2): ONE entry point to the run-time classifier for
+    lanes 36/38 (and lane 37 itself). Built on the shared
+    resolution ([resolve_operand_decl] with the one override
+    rule) and the write-path greatest fixpoint
+    ([collect_lane37_storage_kinds], keyed by storage).
+
+    Contract — the TYPED USE-SITE KIND (round 8, controller
+    decision 2): what each answer guarantees about the value that
+    TYPED use sites receive after the lowering's own read
+    conversion. Typed use sites are: comparison and arithmetic
+    operands (unwrapped by PIC), STRING/UNSTRING operands and
+    delimiters, LENGTH OF operands, FUNCTION arguments prepared by
+    PIC, and MOVE destinations into typed WS items.
+    - [`Int]: typed use sites receive a UPLC Integer: an integer
+      literal; a scalar WS storage whose every declaration is
+      PIC 9/S9-shaped with an integer initial binding and whose
+      every procedure write stores a proven integer; a
+      PIC-converted binder (SEARCH index, integer PERFORM VARYING
+      counter, integer EVALUATE MATCHING bind); or a LINKAGE
+      PIC 9/S9 scalar leaf (a read-only datum the typed lowerings
+      unwrap by PIC).
+    - [`Bytes]: typed use sites receive a UPLC ByteString: an
+      alphanumeric literal, a scalar WS storage with an
+      alphanumeric-or-absent picture, bytes initial binding and
+      all-bytes writes, a PIC-converted alphanumeric MATCHING
+      bind, or a LINKAGE PIC X scalar leaf.
+    - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal or an
+      allow-listed Bool builtin.
+    - [`List]: typed list uses receive a UPLC list: an
+      unsubscripted OCCURS table whose every write to the
+      unsubscripted name stores a proven list.
+    - [`Unknown]: no guarantee — write-unproven storages, table
+      elements (Plutus Data until the use site unwraps), LINKAGE
+      items without a proven PIC rule, SCRIPT-PARAMETERS/USAGE-DATA
+      reads (Data), unproven FUNCTION results, raw (unconverted)
+      binders, undeclared names, and refusal shapes.
+
+    WS bindings hold native values, so a WS answer also describes
+    raw reads ([GOBACK RETURNING] and any other raw position
+    observes the same kind). LINKAGE leaves and PIC-converted
+    MATCHING binds read as Plutus Data: a datum violating the
+    declared PIC fails at the conversion at run time, at base as
+    at HEAD. Raw positions of such bindings ([GOBACK RETURNING],
+    Data-typed slots, CALL Data arguments) are OUTSIDE the
+    guarantee — they observe Data.
+
+    Target-independent (a representation truth, not a refusal);
+    callers keep their own target gating. See the implementation
+    for the [CABOL_DEBUG_OPERAND_KIND] debug hook, which prints
+    the answer resolved in the real lowering context. *)
+val operand_runtime_kind :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  [ `Int | `Bytes | `Bool | `List | `Unknown ]
+
+(** Lane 37 round 4: true iff the description's bound value is a
+    UPLC integer (mirror of [Transform_perf.scalar_default]). *)
+val ws_desc_binds_integer : Cabol_common.Ast.data_description -> bool
+
+(** Lane 37 round 7 (review R4 F4, controller decision 4): true iff
+    the description has subordinate DATA items — a level-88
+    condition-name child never makes an item a group. *)
+val has_data_children : Cabol_common.Ast.data_description -> bool
+
+(** A table reference mark: the nearest OCCURS item and its
+    repetition count — [None] for OCCURS DYNAMIC, a variable-length
+    Data list with no static count. *)
+type table_mark = string * int option
+
+(** CBL-62 (R5 round-5 ONE DERIVATION): the kind of a bare-name
+    read, WITHOUT building a term — the term-free twin of the kind
+    [transform_identifier] returns, over the same resolution and
+    sharing every leaf helper. For check-only pre-passes (notably
+    CALL USING) that classify operands once, before the lowering
+    classifies them again. *)
+val binding_kind_of :
+  Transform_context.context -> string -> Transform_context.binding_kind
+
+(** The kind of a LINKAGE resolution — the same resolution the read
+    uses (exploded roots classify as tables). *)
+val kind_of_linkage_result :
+  Transform_context.context ->
+  string -> Field_resolver.resolution_result -> Transform_context.binding_kind
+
+(** The kind of a WORKING-STORAGE qualified reference [field OF
+    record]: the declaration the read's qualified binding holds; the
+    bare-name kind when the qualifier gate fails (the read falls back
+    to the bare identifier there too). *)
+val kind_of_qualified_ws :
+  Transform_context.context ->
+  string -> string -> Transform_context.binding_kind
+
+(** True when [name] is an EVALUATE MATCHING arm bind in scope:
+    reads and writes of that spelling in the arm body use the TLet's
+    Constr-field scalar. *)
+val is_pattern_bound : Transform_context.context -> string -> bool
+
+(** CBL-62: true when [name] is bound as a genuine iteration variable
+    (SEARCH VARYING index / PERFORM VARYING MAP key+value) — reads and
+    writes through it are never refused. Loop accumulators are NOT
+    included: they still denote table storage. *)
+val is_iteration_binder : Transform_context.context -> string -> bool
+
+(** CBL-62 single-binding rule (user decision 2026-10-27): true when
+    [name] is multiply-bound in the program (case-insensitive); such
+    names never refuse. *)
+val is_cbl62_exempt : Transform_context.context -> string -> bool
+
+(** CBL-62 single-binding filter: [K_unknown] for multiply-bound
+    names, the input kind otherwise. *)
+val filter_cbl62_kind :
+  Transform_context.context ->
+  string -> Transform_context.binding_kind -> Transform_context.binding_kind
+
+(** CBL-62 single-binding pre-pass: uppercase names bound more than
+    once in the program (declarations after copybook expansion plus
+    88 names and pattern/SELECT/SEARCH/MAP/USING binders; threaded
+    function-paragraph parameters carry the same item's value and are
+    excluded, like accumulators and leaf caches). *)
+val compute_cbl62_multiply_bound : Cabol_common.Ast.program -> string list
+
+(** CBL-62: refuse an unsubscripted table-field reference at an
+    element-value position, consuming a RETURNED kind (never a
+    re-derived one): the kind the call that produced the term
+    returned. No-op unless the kind is a table, in which case the
+    located [CBL-62] diagnostic is raised. [~loc] carries the
+    reference's own span when the caller has one, else the enclosing
+    statement span is used. *)
+val refuse_returned_kind :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  string -> Transform_context.binding_kind -> unit
+
+(** CBL-62: check-only classification of one operand — the same checks
+    [transform_operand]'s element arms run, without building any term.
+    For pre-passes (notably CALL USING) that classify operands once,
+    before the lowering classifies them again. *)
+val refuse_operand_element :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
+
+(** CBL-62 locations: resolve an operand's own recorded span (or a
+    bare identifier's token span) from the parser's read-operand
+    table. [None] when absent. *)
+val resolve_operand_loc :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cabol_common.Ast.loc option
+
+val resolve_id_loc :
+  Transform_context.context -> string -> Cabol_common.Ast.loc option
+
+(** CBL-62: refuse a DISPLAY operand when it is an unsubscripted
+    subordinate table-field reference; an OCCURS item itself traces
+    the whole list and stays legal. *)
+val refuse_display_operand :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
+
+(** CBL-62: raise the located diagnostic for a known table field
+    ([count] is [None] for OCCURS DYNAMIC). Cardano target only
+    (same gate as CBL-57); no-op otherwise. *)
+val raise_cbl62 :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  string -> Cabol_common.Ast.identifier -> int option -> unit
+
+(** CBL-62: refuse a group operand that is or contains a table field
+    (group MOVE); no-op for plain groups. *)
+val refuse_group_operand :
+  Transform_context.context -> ?loc:Cabol_common.Ast.loc -> string -> unit
+
+(** CBL-62: [Some (occurs_name, count)] when [leaf_name] names a table
+    field under the [group_name] declaration ([count] is [None] for
+    OCCURS DYNAMIC). For MOVE CORRESPONDING pairs, whose leaves
+    resolve through qualified bindings. *)
+val table_field_under_group :
+  Transform_context.context -> string -> string -> table_mark option
+
+(** CBL-62: [Some (field_name, occurs_name, count)] for the first
+    table-field item in pre-order under the named group (the group
+    itself when it is a table field, else the first contained table
+    field). For group-MOVE operands. *)
+val first_table_field_in_group :
+  Transform_context.context ->
+  string
+  -> (Cabol_common.Ast.identifier * Cabol_common.Ast.identifier * int option)
+     option
 val find_datum_description :
   (Cabol_common.Ast.identifier * Cabol_common.Ast.loc
    * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
   string -> Cabol_common.Ast.data_description option
 val transform_identifier :
   Transform_context.context ->
-  Cabol_common.Ast.identifier -> Cps_ast.term
+  Cabol_common.Ast.identifier ->
+  Cps_ast.term * Transform_context.binding_kind
+
+(** A whole-table position opting out of the CBL-62 element check
+    (checked by default); each constructor names the reason at the
+    call site. *)
+type whole_reason =
+  | Display_occurs  (** DISPLAY trace of an OCCURS item itself *)
+  | List_param of string  (** whole-list FUNCTION parameter of builtin [string] *)
+  | Data_any of string
+      (** any-Data FUNCTION parameter of builtin [string]: the parameter
+          accepts ANY Data value (SERIALISE-DATA, EQ-DATA, LIST-DATA
+          items), so a whole table is one legal value there *)
+
 val transform_operand :
+  ?whole:whole_reason option ->
+  ?loc:Cabol_common.Ast.loc ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
 val transform_arith_op :
@@ -147,6 +473,7 @@ val maybe_unwrap_bs :
   Cps_ast.var ->
   (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
 val lift_operand_to_data :
+  ?whole:whole_reason option ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
 val transform_arith_expr :

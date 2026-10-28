@@ -6,8 +6,13 @@ open Cps_ast
 (** Merge condition lists efficiently using a map instead of repeated list operations *)
 val merge_condition_lists : (string * (string * string) list) list -> (string * (string * string) list) list
 
-(** Build variable initialization list efficiently *)
-val build_var_init_list : data_entry node list -> (string * term) list
+(** Build variable initialization list efficiently.
+    [~exempt] holds uppercase multiply-bound names (CBL-62
+    single-binding rule): they bind as at base (no G1 inherited
+    subordinate list; their own OCCURS still lists). Default keeps
+    the G1 lowering for every name. *)
+val build_var_init_list :
+  ?exempt:string list -> data_entry node list -> (string * term) list
 
 (** Internal qualified name for a WS subordinate:
     [qualified_field_name "WS-DST" "ALPHA" = "WS-DST_q_ALPHA"].

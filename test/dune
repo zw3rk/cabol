@@ -500,6 +500,56 @@
  (action
   (run %{test})))
 
+; DEBT-CBL-DATA-ARRAY-REMAINDER: WS OCCURS-group subordinates read and
+; written as lists (G1), MOVE from a PIC X array element unwraps with
+; unBData (G2), MOVE of bytes into an array element wraps with bData
+; (G3), LINKAGE scalar CONSTR-DATA tag unwraps (G4). Evaluated with the
+; real pluc on PATH (fail closed when absent).
+(test
+ (name reg_CBL_data_array_remainder)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL_data_array_remainder)
+ (action
+  (run %{test})))
+
+; CBL-62: unsubscripted table-field references refuse with the located
+; [CBL-62] diagnostic at every element position; whole-table positions
+; (SEARCH, LENGTH OF, CONTAINS, DISPLAY, INSPECT target) and subscripted
+; forms compile and evaluate as before. CLI routes share the text and
+; location (CABOL_REVIEW_CLI); evaluated with the real pluc on PATH
+; (fail closed when absent).
+(test
+ (name reg_CBL62_table_field)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL62_table_field)
+ (deps ../src/cabol.exe)
+ (package cabol)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; CBL-62 step 5: generated operand matrix. Every statement form in
+; src/parser/parser.mly that takes an identifier operand, crossed with
+; every table shape; unsubscripted refuses at the slot, subscripted
+; compiles/evaluates or holds base parity, whole positions are
+; byte-identical to base (CABOL_MATRIX_BASE, read-only base exe built
+; from 02e6dc552, main before lane 29). dune test has no base exe: the base-compare checks of this suite and
+; of reg_CBL62_table_field report SKIPPED; HEAD pins still run.
+(test
+ (name reg_CBL62_operand_matrix)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL62_operand_matrix)
+ (deps ../src/cabol.exe)
+ (package cabol)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 
 ; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
 ;   area measured at lex_start_p). C-10 revised 2026-10-02: '*' after any
@@ -619,6 +669,72 @@
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend ounit2 unix)
  (modules reg_CBL63_string_unstring)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Lane 37 (user decision 2026-10-27): COBOL STRING numeric sources
+; (S1 digits, CBL-69 signed-source refusal), numeric-delimiter
+; refusals (S2, CBL-70), LENGTH OF on a PIC X scalar (S3). Value-level
+; through the real compile route and the real pluc on PATH (fail
+; closed when absent), at O1 and default (O3). Fully inline sources,
+; no fixture deps.
+(test
+ (name reg_CBL37_string_digits_length)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend cabol.lsp lsp ounit2 unix)
+ (modules reg_CBL37_string_digits_length)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Lane 37 round 8 D2 (controller decision 2): API conformance for
+; operand_runtime_kind under the typed use-site kind contract —
+; every operand form gets the API answer observed in the REAL
+; compile through the CABOL_DEBUG_OPERAND_KIND hook (pre-pass point
+; plus a dead-code lane-37 use in HOOK-PARA), checked at a typed
+; use site in the same program with the real pluc on PATH (fail
+; closed when absent), at O1; the counts per answer pin the
+; allow-list's price. Shells to the HEAD exe passed as
+; CABOL_REVIEW_CLI.
+(test
+ (name reg_CBL37_api_conformance)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend ounit2 unix)
+ (modules reg_CBL37_api_conformance)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
+; Lane 37 round 8 D1 (controller decision 1): binder-scope
+; resolution uses exactly the lowering's name equality and
+; qualification — one test per binder kind (SEARCH VARYING, PERFORM
+; VARYING, MAP key/value, EVALUATE MATCHING) with lowercase and
+; uppercase spellings and a qualified read inside the scope, plus
+; the void rule and wrong-shape datum faults. Base-vs-HEAD
+; agreement or pinned HEAD value plus base outcome, at O1 and
+; default, through the real exes and the real pluc on PATH.
+(test
+ (name reg_CBL37_binder_scope)
+ (libraries ounit2 unix)
+ (modules reg_CBL37_binder_scope)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
+; Lane 37 round 5 (controller decision, ONE resolution): generated
+; base-vs-HEAD parity matrix (operand form x declaration x use).
+; Same value-level route (in-process compile, real pluc on PATH),
+; at O1 and default (O3). Generated — see the file header.
+(test
+ (name reg_CBL37_string_digits_parity)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend ounit2 unix)
+ (modules reg_CBL37_string_digits_parity)
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
