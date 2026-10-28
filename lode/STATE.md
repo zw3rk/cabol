@@ -183,8 +183,11 @@ current provider/SDK qualification, recovered-wallet readiness and a chain cycle
 The Kalxas–Midnight adapter spec received independent and Astra acceptance;
 implementation work continues separately in Kalxas. On return, check its current
 implementation/evidence before choosing the provider or restarting Docker.
-For the resumed offline compiler work, start at the
-[native product handoff](MIDNIGHT_NEXT.md#native-product-handoff-2026-10-16).
+For resumed work, start at the
+[current pickup](MIDNIGHT_NEXT.md#current-pickup-2026-10-28).
+The October 28 check retains the qualified compiler/runtime identities and
+passes all 35 installed source checks again; the current Kalxas funded wallet
+and reference-readiness failures still prevent the required live CABOL cycle.
 On October 15, C2 full-Uint64 accounting passed 65 real native contract proof
 verifications across all five frontends, including swapped-proof refusal.
 The SDK WASM strictness flag alone does not verify contract proofs in the

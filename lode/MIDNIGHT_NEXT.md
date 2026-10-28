@@ -1,6 +1,6 @@
 # Midnight native backend and language family plan
 
-**Updated:** 2026-10-16. CABOL’s native direct-ZKIR backend is the default.
+**Updated:** 2026-10-28. CABOL’s native direct-ZKIR backend is the default.
 The route is CABOL source → Midnight contract IR → execution IR plus native
 ZKIR → official serialization and key generation → CABOL executor → Midnight
 proving and transaction SDKs. Execution IR and native ZKIR are generated from
@@ -14,6 +14,81 @@ approved narrow C1 map forms also pass all five installed source/compile/package
 SDK routes and native proofs. CABOL's installed map completes the shared
 local-devnet deployment/readback vertical; the latest public-Preprod map cycle
 remains open. The existing Cardano CPS-to-UPLC route remains the Cardano route.
+
+## Current pickup (2026-10-28)
+
+Continue in
+`/Users/angerman/Projects/zw3rk/cabol-midnight-native-product-pickup-20261028`,
+branch `midnight/native-product-pickup-20261028`, based on preserved
+`e2e446050`. The October 16 integration checkout remains clean with that handoff
+as its last commit. The original CABOL checkout and Kalxas contain unrelated
+user changes; they were inspected read-only and left untouched. Session mode
+remains BUILD/ITERATE_FAST. No compiler/runtime behavior changed in this pickup.
+
+The required CABOL-through-Kalxas lifecycle is still unexecuted. The qualified
+offline scope below remains valid within its recorded boundaries: 205 native
+call verifications, 90 ledger readbacks and 135 guarded transaction
+verifications. Actual Luna rechecked all five immutable CLI wrapper/executable
+digests and the native verifier/proof-server digests against the recorded
+identities; the pinned runtime root and executable runner remain available.
+All four public coverage-fragment hashes and all 35 source
+fixture hashes match. The retained toolchain has no missing input identified by
+that check. This preserves earlier actual Astra acceptances; no new proof or
+senior-review result is claimed for this pickup.
+
+Luna also reran the existing installed source-only target in the preserved
+October 16 integration checkout:
+
+```sh
+MIDNIGHT_COMPILER_OUTPUT=/nix/store/zsqzmn8n410hv6x1b2x7if1vq236qi33-ocaml5.3.0-cabol-0.1.0-midnight-product \
+MIDNIGHT_RUNTIME_ROOT=/nix/store/fvb2w1ihl57jvb7x5n4qx2x1xfsw4mh5-cabol-midnight-runtime-1.0.0/share/cabol/midnight \
+MIDNIGHT_INSTALLED_PRIVATE_DIR=/tmp/cabol-midnight-pickup-20261028/source-check-logs \
+  nix develop -c make test-midnight-product-installed-sources
+```
+
+All 35 C2–C8/frontend source checks passed. The ignored report in that checkout,
+`build/midnight-product-installed-sources/results.json`, is complete for source
+admission and marks proof/chain outcomes `not-requested`. Logs are outside Git
+at the path above. This is not an additional proof campaign. Use a new log
+directory for replay.
+
+Actual Sol checked the current owner boundary at Kalxas `15e6a9b0a`, branch
+`midnight/review-repairs-20261017`, against our probe. Receipt fields, queried
+GraphQL fields and node/ledger source pins still agree; no CABOL-side schema or
+pin repair was identified. The current Kalxas handoff's Honest A/N matrix
+records no qualified acceptance lane. The old toolkit startup failure is no
+longer the immediate explanation: funded run `43202` reached API readiness,
+confinement and a passing official contract control, then the wallet facade
+failed at `shielded-real-proof-and-bind` with HTTP 500,
+`work-internal-error-reported`. Its underlying cause remains unproven. Reference
+run `87138` failed `CAUGHT_UP_READINESS_FAILED` before READY or HTTP/WS comparison.
+The diagnostic prover attempt `attempt-8d873d81701840f5bbd5438ce858fe93` is recorded
+FAILED, not live. Do not retry these unchanged owner inputs from this checkout.
+Some older `/private/tmp/kx26*` launchers named in the owner journal are now
+absent; revalidate exact receipts and paths rather than treating historical
+commands or “live” notes as current state.
+
+The remaining owner delivery is a current, bounded local stack with both
+contract and wallet-facade controls passed, an active hold and bound
+node/genesis/version receipts, plus an indexed native NIGHT transfer to CABOL's
+prepared public recipient. The current stack CLI still has no public funding
+request/recipient option. Our public request remains at
+`/Users/angerman/.local/share/cabol-midnight-native-product-20261016/kalxas-wallet-01/funding-request.json`.
+Only that public JSON was checked; no wallet secrets were read and no funding
+status was inferred. Keep its associated fresh wallet unchanged for pickup.
+
+When the owner delivers that stack and funding transaction hash, run the
+existing `scripts/test/midnight_kalxas_product_lifecycle.py` probe with its
+explicit installed CLI/runtime, bundle/profile, hold, endpoint and fresh private
+state/report arguments described below. It registers CABOL's own DUST receiver
+and then drives public CLI deploy, authorized transfer, inclusion and indexed
+readback, including rejection and reconnect controls. Do not accept a failed
+facade control, expired hold or a counter-fixture receipt as that result.
+
+No chain/proof service, Docker or retained Preprod stack was started. No owner
+process was signaled; no push, remote transaction or master change occurred.
+The last commit on this pickup branch records this handoff. The overall goal
+remains incomplete pending the actual Kalxas lifecycle.
 
 ## Native product handoff (2026-10-16)
 
