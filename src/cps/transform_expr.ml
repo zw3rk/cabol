@@ -318,19 +318,22 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
-(** Lane 37 round 15 (controller decision J1): the synthetic alias
-    description for a REDEFINES window — the lowering's own record
-    [info] (redef_pic, base_pic, offset, length, base_field), never a
-    name scan. [Some] with the alias's own picture when the record
-    carries one ([redef_pic]); [None] when it carries none (group
-    REDEFINES leaves, DEF-B-03: the record holds only offset/length,
-    so the picture is unknown and the operand answers Unknown — MAIN's
-    term and outcome). Usage, VALUE, OCCURS and children are not
-    carried by the record: any decided rule needing them answers
-    Unknown (never a scan). Deleted [ws_alias_own_desc] (round-14
-    name-scan helper): no MAIN outcome needs it — MAIN's pre-existing
-    checks (CBL-63/64/65, OCCURS/group messages) read [find_data_desc]
-    directly, never the alias helper. *)
+(** Lane 37 rounds 15-16 (controller decisions J1/K1): the synthetic
+    alias description for a REDEFINES window — the lowering's own
+    record [info] (redef_pic, base_pic, offset, length, base_field),
+    never a name scan. [Some] with the alias's own picture: the
+    REDEFINES clause's own picture, or — for a group-REDEFINES leaf
+    (DEF-B-03) — the leaf's own picture recorded by the group-leaf
+    walk ([build_group_redefines_map]: the walk holds each leaf's
+    [desc], so [redef_pic] is the leaf whose offset and length the
+    lowering extracts). [None] only when the record carries no picture
+    (a picture-less REDEFINES header); then the operand answers
+    Unknown — MAIN's term and outcome. Usage, VALUE, OCCURS and
+    children are not carried by the record: any decided rule needing
+    them answers Unknown (never a scan). Deleted [ws_alias_own_desc]
+    (round-14 name-scan helper): no MAIN outcome needs it — MAIN's
+    pre-existing checks (CBL-63/64/65, OCCURS/group messages) read
+    [find_data_desc] directly, never the alias helper. *)
 let lowered_alias_synth_desc name
     (info : Redefines_types.redefines_info) =
   match info.redef_pic with
@@ -6072,8 +6075,9 @@ let lane37_exempt_occurs_read ctx op decl =
     - R_redefines info: the lowering's own record [info] (redef_pic,
       base_pic, offset, length, base_field) — the alias the lowering
       reads, whichever declaration that is — via
-      [lowered_alias_synth_desc] (None when the record carries no
-      picture: group leaves answer Unknown). A decided rule needing a
+      [lowered_alias_synth_desc] (None only when the record carries no
+      picture: picture-less headers answer Unknown; group leaves carry
+      the leaf's own picture, K1). A decided rule needing a
       fact the record does not carry (VALUE, usage) answers Unknown
       (MAIN term and outcome), never a scan.
     - R_override: [override_holding_of]: H_ws_item chain leaf; H_alias
