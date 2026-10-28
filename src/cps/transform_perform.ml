@@ -492,7 +492,13 @@ let transform_perform_thru ctx ?site from_para to_para =
     body code expects. PIC type drives the unwrap choice; non-
     LINKAGE accumulators (WS variables) pass through unchanged. *)
 let make_accumulator_init ctx acc =
-  let raw = Transform_expr.transform_identifier ctx acc in
+  (* CBL-62: no check here — an accumulator always denotes a name the
+     loop body writes, and every body-write site already classifies
+     that name (checked by default), with the diagnostic located at
+     the write. Checking the plumbing read as well would only preempt
+     that located refusal with a statement-span one (the
+     cbl62-perfbody pin keeps the destination operand location). *)
+  let raw = fst (Transform_expr.transform_identifier ctx acc) in
   let is_local = List.mem_assoc acc ctx.local_overrides in
   let is_linkage =
     not is_local
@@ -584,9 +590,17 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      bindings and are never refused — the counter binds the resolved
      variable, so the check calls the same resolution. *)
   Transform_expr.check_write_target ctx ~target:0 varying;
+  (* CBL-62 second: the VARYING counter is an unsubscripted table-element
+     write when it names a table field (CBL-57 first if LINKAGE), at the
+     counter operand. FROM/BY carry their own operand spans, so an
+     unsubscripted table field there is located at the reference. *)
+  Transform_expr.refuse_returned_kind ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+    varying
+    (Transform_expr.binding_kind_of ctx varying);
   let counter_var = lookup_var ctx varying in
-  let from_term = Transform_expr.transform_operand ctx from.node in
-  let by_term = Transform_expr.transform_operand ctx by.node in
+  let from_term = Transform_expr.transform_operand ~loc:from.loc ctx from.node in
+  let by_term = Transform_expr.transform_operand ~loc:by.loc ctx by.node in
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values body
@@ -605,7 +619,15 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     List.filter (fun v -> same_name v <> same_name counter_var) mutated in
 
   let inner_overrides =
-    List.map (fun acc -> (acc, acc)) accumulators @ ctx.local_overrides
+    List.map
+      (fun acc ->
+        (* The accumulator lambda holds its initializer's value, so it
+           records the shadowed binding's kind in the installing
+           (parent) context — exactly what peeling the layer would
+           classify (R5 round-5 ONE DERIVATION). *)
+        (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
+      accumulators
+    @ ctx.local_overrides
   in
   let body_ctx_pre = {
     ctx with
@@ -703,7 +725,13 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       (mutated @ function_writes_in_body ctx body)
   in
   let inner_overrides =
-    List.map (fun acc -> (acc, acc)) mutated @ ctx.local_overrides
+    List.map
+      (fun acc ->
+        (* As above: the accumulator records the shadowed binding's
+           kind in the installing (parent) context. *)
+        (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
+      mutated
+    @ ctx.local_overrides
   in
   let body_ctx_pre = {
     ctx with
@@ -812,7 +840,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      install the local_overrides for key_var/value_var, otherwise
      a map_name colliding with a body-mutated accumulator would
      resolve to the lambda param. *)
-  let map_term = Transform_expr.transform_identifier ctx map_name in
+  let map_term = fst (Transform_expr.transform_identifier ctx map_name) in
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values body
@@ -831,9 +859,16 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
          && u <> String.uppercase_ascii value_var)
       mutated in
   let inner_overrides =
-    (key_var, key_var)
-    :: (value_var, value_var)
-    :: List.map (fun acc -> (acc, acc)) accumulators
+    (* Genuine iteration binders: the per-iteration TLets hold scalar
+       key/value values (R5 round-5 ONE DERIVATION). *)
+    (key_var, (key_var, K_element))
+    :: (value_var, (value_var, K_element))
+    :: List.map
+         (fun acc ->
+           (* Loop accumulators record the shadowed binding's kind in
+              the installing (parent) context, as above. *)
+           (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
+         accumulators
     @ ctx.local_overrides
   in
   (* Mark key_var / value_var as Data-bound when the declaration

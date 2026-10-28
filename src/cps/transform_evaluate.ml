@@ -69,6 +69,17 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
        every clause fall through to the next on no-match. *)
     let ae loc op = { node = AEOperand op; loc } in
     let subject = OpIdentifier expr in
+    (* The subject is one element value: classify it here, at its own
+       recorded span, before the chain below lowers it. The synthetic
+       test node still borrows the WHEN value/range span (the [ae]
+       below), so emitted term locations stay byte-for-byte (the
+       sourcemap goldens pin those); only the refusal moves, from the
+       first WHEN value to the offending subject reference, as the
+       operand-location rule requires. Check-only: no term is built,
+       so a clean subject lowers exactly as before. *)
+    Transform_expr.refuse_operand_element ctx
+      ?loc:(Transform_expr.resolve_id_loc ctx expr)
+      subject;
     let compare loc cmp value_op =
       { node = CondCompare (ae loc subject, cmp, ae loc value_op); loc }
     in
@@ -78,13 +89,22 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
        subject <= high`; an explicit condition passes through. *)
     let clause_condition (value_or_cond : value_or_condition node) =
       (* Operands inside a selection object have no separate AST spans.
-         Retain the authored WHEN value/range span on its synthetic tests. *)
+         Retain the authored WHEN value/range span on its synthetic tests,
+         except that each range bound keeps its own recorded operand span
+         (the parser hooks the operand rule): a CBL-62 refusal for the
+         high bound must point at the bound, not at the range start. *)
       let loc = value_or_cond.loc in
+      let bound_loc bound =
+        match Transform_expr.resolve_operand_loc ctx bound with
+        | Some l -> l
+        | None -> loc
+      in
       match value_or_cond.node with
       | ValueCond op -> compare loc Equal op
       | Condition cond -> cond
       | RangeCond (low, high) ->
-          { node = CondAnd (compare loc NotLessThan low, compare loc NotGreaterThan high);
+          { node = CondAnd (compare (bound_loc low) NotLessThan low,
+                            compare (bound_loc high) NotGreaterThan high);
             loc }
     in
     let default =

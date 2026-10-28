@@ -266,6 +266,55 @@ let cbl58_take_call_spans () =
   cbl58_call_spans := [];
   spans
 
+(* CBL-62 round 3 (review finding 7): source spans of read operands.
+   The [operand] rule reduces identifier operands to bare operands with
+   no [node], so the span would otherwise be lost and element-position
+   refusals could only reuse the enclosing statement span. Every
+   identifier-carrying [operand] action records its reduced operand
+   here, and every production binding a bare-identifier read position
+   (VALIDATE/ASSERT identifiers, the CALL target, 88 condition names,
+   the EVALUATE MATCHING scrutinee, MOVE CORRESPONDING group names)
+   records an [OpIdentifier]-wrapped entry for the token; the [program]
+   rule consumes the list into [program.read_operand_spans]. Lookup is
+   by physical identity ([==]): each reduction builds a fresh operand
+   value and each IDENTIFIER token carries a fresh string, so repeated
+   spellings never collide; desugared or synthesized operands miss and
+   fall back to the enclosing span. Same lifetime discipline as the
+   carriers above: [cbl62_reset_read_spans] runs at the
+   [identification_division] reduction, and the [program] rule clears
+   the table after consuming. Grammar actions run under
+   [Parse.parse_mutex], so no other locking is needed. *)
+let cbl62_read_spans : (operand * loc) list ref = ref []
+
+let cbl62_reset_read_spans () = cbl62_read_spans := []
+
+let cbl62_note_operand_span op startpos endpos =
+  cbl62_read_spans := (op, mk_loc startpos endpos) :: !cbl62_read_spans
+
+let cbl62_note_id_span id startpos endpos =
+  cbl62_read_spans :=
+    (OpIdentifier id, mk_loc startpos endpos) :: !cbl62_read_spans
+
+(* Qualifier lists of the qualifier-dropping read productions
+   (VALIDATE SIGNATURE base, VALIDATE TIME-RANGE IS AFTER/BEFORE
+   field, EVALUATE MATCHING scrutinee), keyed by physical identity of
+   the field token object, which the AST preserves into the lowering.
+   Same lifecycle as [cbl62_read_spans]. *)
+let cbl62_qual_chains : (string * string list) list ref = ref []
+
+let cbl62_note_qual_chain field quals =
+  cbl62_qual_chains := (field, quals) :: !cbl62_qual_chains
+
+let cbl62_take_qual_chains () =
+  let chains = List.rev !cbl62_qual_chains in
+  cbl62_qual_chains := [];
+  chains
+
+let cbl62_take_read_spans () =
+  let spans = List.rev !cbl62_read_spans in
+  cbl62_read_spans := [];
+  spans
+
 (* Record an entry's source integer level (the entry productions call
    this right after building the description; token-spelled levels
    pass None and stay absent — their ADT value is the source value). *)
@@ -753,7 +802,9 @@ program:
         script_parameters;
         write_spans = List.rev !cbl57_write_spans;
         write_span_stmts = List.rev !cbl57_stmt_spans;
-        function_call_spans = cbl58_take_call_spans () } }
+        function_call_spans = cbl58_take_call_spans ();
+        read_operand_spans = cbl62_take_read_spans ();
+        read_qual_chains = cbl62_take_qual_chains () } }
 
 /* IDENTIFICATION DIVISION */
 identification_division:
@@ -777,6 +828,8 @@ identification_division:
       r4p1c_reset_params ();
       cbl57_reset_write_spans ();
       cbl58_reset_call_spans ();
+      cbl62_reset_read_spans ();
+      cbl62_qual_chains := [];
       mk_node { contract_id; author; version; date_written;
                 contract_hash; minting_policy;
                 script_purpose = purpose;
@@ -2528,13 +2581,16 @@ evaluate_statement:
                                       when_other = other })
               $startpos $endpos in
       cbl57_record_write_span stmt (List.map snd bloc);
+      (* CBL-62: the scrutinee is one Data value. *)
+      cbl62_note_id_span scrutinee $startpos(scrutinee) $endpos(scrutinee);
+      cbl62_note_qual_chain scrutinee [];
       stmt }
   (* QR route landing: the corpus spells a qualified scrutinee
      (`EVALUATE MATCHING HIGHEST-BIDDER OF AUCTION-DATUM`, 6 rows);
-     flattens to the base name — the same hierarchical-by-name
-     resolution as the qualified VALIDATE forms. *)
+     flattens to the base name for the read, and the check classifies
+     that bare name — the same binding the read uses. *)
   | EVALUATE MATCHING scrutinee = IDENTIFIER
-      nonempty_list(of_identifier)
+      quals = nonempty_list(of_identifier)
     arms_pair = when_constr_arm_list
     END_EVALUATE
     (* CBL-57 write_spans order: flattened non-"_" arm binds, arm order. *)
@@ -2543,10 +2599,18 @@ evaluate_statement:
                                       when_other = other })
               $startpos $endpos in
       cbl57_record_write_span stmt (List.map snd bloc);
+      (* CBL-62: the scrutinee is one Data value. *)
+      cbl62_note_id_span scrutinee $startpos(scrutinee) $endpos(scrutinee);
+      cbl62_note_qual_chain scrutinee quals;
       stmt }
 
 evaluate_expr:
-  | id = IDENTIFIER { id }
+  | id = IDENTIFIER
+    { (* CBL-62: the EVALUATE subject is one value; its synthetic test
+         node reuses this token object, so the refusal can point at the
+         subject (the emitted term keeps borrowing the WHEN span). *)
+      cbl62_note_id_span id $startpos(id) $endpos(id);
+      id }
   | TRUE { "TRUE" }
   | FALSE { "FALSE" }
 
@@ -2662,6 +2726,10 @@ move_statement:
     (* CBL-57 write_spans order: [dest record]. *)
     { let stmt = mk_node (MoveCorresponding (src, dest, disclosure)) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(dest) $endpos(dest)];
+      (* CBL-62: the source group is read as a whole; a table field
+         under it refuses at the source group reference. *)
+      cbl62_note_id_span src $startpos(src) $endpos(src);
+      cbl62_note_id_span dest $startpos(dest) $endpos(dest);
       stmt }
   | MOVE src = operand TO dest = operand WITH_KW DISCLOSURE
     (* CBL-57 write_spans order: [dest]. *)
@@ -2813,9 +2881,16 @@ inspect_statement:
       stmt }
 
 inspect_for:
-  | id = IDENTIFIER { InspectIdentifier id }
-  | ANY ASSET OF id = IDENTIFIER { InspectAnyAsset id }
-  | ALL id = IDENTIFIER { InspectAll id }
+  | id = IDENTIFIER
+    { (* CBL-62: the FOR item holds one value. *)
+      cbl62_note_id_span id $startpos(id) $endpos(id);
+      InspectIdentifier id }
+  | ANY ASSET OF id = IDENTIFIER
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      InspectAnyAsset id }
+  | ALL id = IDENTIFIER
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      InspectAll id }
 
 inspect_replacing_mode:
   | ALL { ReplacingAll }
@@ -2824,7 +2899,8 @@ inspect_replacing_mode:
 
 validate_statement:
   | VALIDATE SIGNATURE OF id = IDENTIFIER
-    { mk_node (ValidateStmt (ValidateSignature id)) $startpos $endpos }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      mk_node (ValidateStmt (ValidateSignature id)) $startpos $endpos }
   | VALIDATE SIGNATURES OF signers = identifier_csv
       flags = option(signature_where_clause)
       AT LEAST threshold = operand
@@ -2836,9 +2912,11 @@ validate_statement:
       })) $startpos $endpos
     }
   | VALIDATE TIME_RANGE IS AFTER id = IDENTIFIER
-    { mk_node (ValidateStmt (ValidateTimeAfter id)) $startpos $endpos }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      mk_node (ValidateStmt (ValidateTimeAfter id)) $startpos $endpos }
   | VALIDATE TIME_RANGE IS BEFORE id = IDENTIFIER
-    { mk_node (ValidateStmt (ValidateTimeBefore id)) $startpos $endpos }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      mk_node (ValidateStmt (ValidateTimeBefore id)) $startpos $endpos }
   | VALIDATE TIME_RANGE IS AT OR BEFORE bound = operand
     {
       (* T-C gap-closure 2026-10-03: the inclusive upper-bound fence.
@@ -2859,6 +2937,7 @@ validate_statement:
   | VALIDATE validity_range = IDENTIFIER end_kw IS AFTER id = IDENTIFIER
     {
       expect_keyword ~startpos:$startpos ~endpos:$endpos "VALIDITY-RANGE" validity_range;
+      cbl62_note_id_span id $startpos(id) $endpos(id);
       mk_node (ValidateStmt (ValidateRangeEndAfter id)) $startpos $endpos
     }
   (* QR route landing 2026-10-03 — the locked qualified forms
@@ -2881,20 +2960,26 @@ validate_statement:
      inclusivity: the strict desugar target [ValidateTimeAfter] is
      reserved for the `IS AFTER` spellings. *)
   | VALIDATE SIGNATURE OF base = IDENTIFIER
-      nonempty_list(signature_qualifier)
+      quals = nonempty_list(signature_qualifier)
       option(signature_using_context_clause)
-    { mk_node (ValidateStmt (ValidateSignature base)) $startpos $endpos }
+    { cbl62_note_id_span base $startpos(base) $endpos(base);
+      cbl62_note_qual_chain base quals;
+      mk_node (ValidateStmt (ValidateSignature base)) $startpos $endpos }
   | VALIDATE SIGNATURE OF base = IDENTIFIER
       signature_using_context_clause
-    { mk_node (ValidateStmt (ValidateSignature base)) $startpos $endpos }
+    { cbl62_note_id_span base $startpos(base) $endpos(base);
+      cbl62_note_qual_chain base [];
+      mk_node (ValidateStmt (ValidateSignature base)) $startpos $endpos }
   | VALIDATE TIME_RANGE subject = time_range_subject_clause
       IS AFTER bound = operand
     { qr_expect_subject subject $startpos(subject) $endpos(subject);
       mk_node (qr_validate_time_after_desugar bound $startpos $endpos)
         $startpos $endpos }
   | VALIDATE TIME_RANGE IS AFTER field = IDENTIFIER
-      nonempty_list(of_identifier)
-    { mk_node (ValidateStmt (ValidateTimeAfter field)) $startpos $endpos }
+      quals = nonempty_list(of_identifier)
+    { cbl62_note_id_span field $startpos(field) $endpos(field);
+      cbl62_note_qual_chain field quals;
+      mk_node (ValidateStmt (ValidateTimeAfter field)) $startpos $endpos }
   (* the strict upper fence mirrors the strict lower one (CBL-52:
      `IS BEFORE` reads the effective inclusive upper endpoint < bound,
      the vodka valid_before strictness) — same operand/qualifier
@@ -2905,8 +2990,10 @@ validate_statement:
       mk_node (qr_validate_time_before_desugar bound $startpos $endpos)
         $startpos $endpos }
   | VALIDATE TIME_RANGE IS BEFORE field = IDENTIFIER
-      nonempty_list(of_identifier)
-    { mk_node (ValidateStmt (ValidateTimeBefore field)) $startpos $endpos }
+      quals = nonempty_list(of_identifier)
+    { cbl62_note_id_span field $startpos(field) $endpos(field);
+      cbl62_note_qual_chain field quals;
+      mk_node (ValidateStmt (ValidateTimeBefore field)) $startpos $endpos }
   | VALIDATE TIME_RANGE subject = time_range_subject_clause
       IS AT OR AFTER bound = operand
     { qr_expect_subject subject $startpos(subject) $endpos(subject);
@@ -2944,7 +3031,15 @@ signature_where_clause:
   | WHERE flags = identifier_csv { flags }
 
 identifier_csv:
-  | ids = separated_nonempty_list(COMMA_DELIM, IDENTIFIER) { ids }
+  | ids = separated_nonempty_list(COMMA_DELIM, csv_identifier) { ids }
+
+(* CBL-62: every comma-separated read identifier records its token
+   span (used by the VALIDATE SIGNATURES signers and WHERE
+   present-flags, both element reads). *)
+csv_identifier:
+  | id = IDENTIFIER
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      id }
 
 assert_statement:
   | ASSERT atype = assert_clause reason = option(because_clause)
@@ -2956,25 +3051,35 @@ assert_statement:
       mk_node (AssertStmt atype) $startpos $endpos
     }
 
+(* CBL-62: every bare-identifier ASSERT read position records its
+   token span (all are lifted as one Data value by the lowering). *)
 assert_clause:
   | CONTINUING OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
       clauses = list(continuing_assert_clause)
-    { AssertContinuingOutput (n, id, clauses) }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      AssertContinuingOutput (n, id, clauses) }
   | OUTPUT n = INTEGER_LITERAL HAS_VALUE id = IDENTIFIER
-    { AssertOutputHasValue (n, id) }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      AssertOutputHasValue (n, id) }
   | OUTPUT n = INTEGER_LITERAL HAS_DATUM id = IDENTIFIER
-    { AssertOutputHasDatum (n, id) }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      AssertOutputHasDatum (n, id) }
   | OUTPUT n = INTEGER_LITERAL HAS_DATUM FROM source = IDENTIFIER
       replacements = option(datum_replacement_clause)
-    { AssertOutputDatumFrom (n, source, opt_value replacements) }
+    { cbl62_note_id_span source $startpos(source) $endpos(source);
+      AssertOutputDatumFrom (n, source, opt_value replacements) }
   | OUTPUT n = INTEGER_LITERAL MATCHES id = IDENTIFIER
-    { AssertOutputMatches (n, id) }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      AssertOutputMatches (n, id) }
   | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
-    { AssertOutputAtScriptHash (n, id) }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      AssertOutputAtScriptHash (n, id) }
   | MINTED_VALUE IS id = IDENTIFIER
-    { AssertMintedValue id }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      AssertMintedValue id }
   | TX_INPUT AT SCRIPT_HASH id = IDENTIFIER
-    { AssertTxInputAtScriptHash id }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      AssertTxInputAtScriptHash id }
 
 continuing_assert_clause:
   | COUNT expected = blaster_int_expr
@@ -3149,7 +3254,10 @@ call_statement:
 
 call_target:
   | lit = STRING_LITERAL { CallLiteral lit }
-  | id = IDENTIFIER { CallIdentifier id }
+  | id = IDENTIFIER
+    { (* CBL-62: a dynamic CALL target is one bytestring value. *)
+      cbl62_note_id_span id $startpos(id) $endpos(id);
+      CallIdentifier id }
 
 call_using_clause:
   | USING params = nonempty_list(operand) { params }
@@ -3202,6 +3310,8 @@ condition_term:
          like `IF FOO REJECT` or `IF FUNCTION VERIFY-…(...) REJECT`
          silently start failing to parse. The condbool_surface_test
          regression contract guards against that drift. *)
+      (* CBL-62: an 88-level condition read is one element value. *)
+      cbl62_note_id_span id $startpos(id) $endpos(id);
       mk_node (CondIdentifier (id, "")) $startpos $endpos }
   | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
     { (* #123 — bare FUNCTION-call as condition. Syntactic sugar
@@ -3301,19 +3411,31 @@ arithmetic_expression:
 
 /* Operands */
 operand:
-  | id = IDENTIFIER { OpIdentifier id }
-  | field = IDENTIFIER OF rest = qualified_chain { 
-      match rest with
-      | [record] -> OpQualified (field, record)
-      | _ -> OpQualifiedMulti (field, rest)
+  | id = IDENTIFIER
+    { let op = OpIdentifier id in
+      cbl62_note_operand_span op $startpos $endpos;
+      op }
+  | field = IDENTIFIER OF rest = qualified_chain {
+      let op =
+        match rest with
+        | [record] -> OpQualified (field, record)
+        | _ -> OpQualifiedMulti (field, rest)
+      in
+      cbl62_note_operand_span op $startpos $endpos;
+      op
     }
-  | arr = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN 
-    { OpArrayAccess (arr, indices) }
+  | arr = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
+    { let op = OpArrayAccess (arr, indices) in
+      cbl62_note_operand_span op $startpos $endpos;
+      op }
   | field = IDENTIFIER OF record = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
-    { OpQualifiedArray (field, record, indices) }
+    { let op = OpQualifiedArray (field, record, indices) in
+      cbl62_note_operand_span op $startpos $endpos;
+      op }
   | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
     { let op = OpFunctionCall (fname, args) in
       cbl58_note_call_span op $startpos $endpos;
+      cbl62_note_operand_span op $startpos $endpos;
       op }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }

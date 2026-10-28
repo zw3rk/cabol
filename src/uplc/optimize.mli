@@ -154,10 +154,12 @@ val nulltest_to_list_case : Uplc_ast.term -> Uplc_ast.term
 val factor_repeated_subtrees : Uplc_ast.term -> Uplc_ast.term
 (** O3-only size-driven code factoring (last in the O3 pipeline, after
     CSE and [share_forced_builtins]): repeated alpha-equivalent
-    subtrees (bound variables up to renaming, free variables by
-    complete name identity, [TLocated] transparent) become one shared
+    subtrees (bound variables up to renaming, free variables up to
+    consistent renaming, [TLocated] transparent) become one shared
     definition bound just inside the forced-builtin prelude, applied
-    at each occurrence site. O0/O1/O2 output is unchanged. *)
+    at each occurrence site with the occurrence's own variables.
+    [CABOL_DEBUG_UPLC_DISABLE=factorfree] falls back to exact
+    free-name identity grouping. O0/O1/O2 output is unchanged. *)
 
 type factor_binder_facts = {
   lam_count : int;

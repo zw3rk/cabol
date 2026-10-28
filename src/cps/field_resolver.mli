@@ -41,6 +41,19 @@ val linkage_name_exists :
   string ->
   bool
 
+(** Every declaration of [field_name] in the LINKAGE records, in source
+    order, with its ancestor names (outermost first, the 01 record
+    included) and the path from the record's children. A record can be
+    an exploded root (a script-info child lifted to a record of its
+    own): its ancestors in the declared tree sit above it, in the 01
+    record that nests it. Shared by the qualified fallback and the
+    CBL-62 check so both classify the same declaration. *)
+val linkage_declarations :
+  (string * loc * data_entry node list) list ->
+  string list ->
+  string ->
+  (string * string list * string list) list
+
 (** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX").
     The exact chain from a 01 record resolves first; otherwise the
     qualifiers may name any ancestors of one declaration of the field,

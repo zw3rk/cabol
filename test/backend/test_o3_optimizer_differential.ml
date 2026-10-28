@@ -17,6 +17,19 @@
     choosedata differentials). Success values must be equal and
     success-vs-failure must agree (failure messages may differ).
 
+    Round 2 also generates repeated alpha-equivalent subtrees with
+    free variables (same shape over different binders, swapped
+    argument order, the compiler's chooseData emission over different
+    data) plus the near-misses that must not group (a different
+    free-variable structure, a lazy position, same-text binders): the
+    factored helper must be equal at every call site on all four
+    sides. Round 3 adds a slot-named prelude binding
+    ([("factor_free", 0)]): the two occurrences place the prelude
+    reference and the parameter in opposite positions, so a key that
+    conflates slots with literal names diverges. Round 4 adds a de
+    Bruijn reference across the prelude ([DB(2)] denoting it): helper
+    insertion would rebind the index, so the pass must refuse.
+
     Fixed seeds pin every blocking reviewer witness from rounds 1-2
     (the r1 division and [Force] witnesses, the r2 [late_choose7],
     [late_case_list] and [late_case_data] programs) plus a table of
@@ -80,6 +93,7 @@ let force1 b = U.Force (U.Builtin b)
 let case s bs = U.Case (s, bs)
 let divide x y = app (app (U.Builtin U.DivideInteger) x) y
 let add x y = app (app (U.Builtin U.AddInteger) x) y
+let sub x y = app (app (U.Builtin U.SubtractInteger) x) y
 let head_of t = app (force1 U.HeadList) t
 let tail_of t = app (force1 U.TailList) t
 let nil_int = U.Constant (U.List (U.TyInteger, []))
@@ -289,8 +303,151 @@ let pick_int_atom rng =
   if Random.State.bool rng then int_atoms_ok.(Random.State.int rng (Array.length int_atoms_ok))
   else int_atoms_fail.(Random.State.int rng (Array.length int_atoms_fail))
 
+(* A large open spine over [v] (well above the factoring floor, so two
+   same-shape instances are a profitable shared definition): integer
+   additions with distinct constants. *)
+let big_add v =
+  add
+    (add (add v (int 1)) (add v (int 2)))
+    (add (add v (int 3)) (add v (int 4)))
+
+(* A large two-variable spine (the positional-soundness shape). *)
+let big_add2 u v =
+  add
+    (add (add u (int 1)) (add v (int 2)))
+    (add (add u (int 3)) (add v (int 4)))
+
+(* An asymmetric two-variable spine: the two positions treat their
+   variables differently, so swapping the arguments changes the value
+   ([S 5 9 = -12], [S 9 5 = 4]). A positional mix-up is observable. *)
+let big_sub2 u v =
+  sub
+    (add (add u (int 1)) (add u (int 2)))
+    (add (add v (int 3)) (add v (int 4)))
+
+(* Closed shared-subtree programs: the same open shape repeated over
+   different free variables (one helper with positional arguments),
+   plus the near-misses that must not group (different free-variable
+   structure, a lazy position, same-text/different-unique binders) and
+   the compiler's chooseData emission shape over different data. Every
+   side must agree on the value. *)
+let gen_shared rng =
+  (* Bare two-parameter lambdas: the comparator probes closures with
+     5 and 9, while the parameters stay free variables through every
+     optimizer pass (an applied constant would be beta-inlined before
+     factoring and the shapes would never meet). *)
+  let a = fresh "sa" in
+  let b = fresh "sb" in
+  let closed body = U.Lambda (a, U.Lambda (b, body)) in
+  match Random.State.int rng 9 with
+  | 0 -> closed (add (big_add (var a)) (big_add (var b)))
+  | 1 ->
+      closed (add (big_add2 (var a) (var b)) (big_add2 (var b) (var a)))
+  | 2 ->
+      (* Near-miss: a different free-variable structure never groups. *)
+      closed (add (big_add2 (var a) (var a)) (big_add2 (var a) (var b)))
+  | 3 ->
+      (* Near-miss: a lazy position never groups at the top; the inner
+         bodies still share one helper. *)
+      closed
+        (force
+           (case tru
+              [ delay (big_add (var a)); delay (big_add (var b)) ]))
+  | 4 ->
+      (* Same text, different uniques: groups positionally, each call
+         keeps its own variable. *)
+      let x1 = fresh "x" in
+      let x2 = fresh "x" in
+      U.Lambda
+        (x1, U.Lambda (x2, add (big_add (var x1)) (big_add (var x2))))
+  | 5 ->
+      (* Asymmetric positions: swapping the arguments changes the
+         value ([S 5 9 - S 9 5 = -16]), so a positional mix-up
+         diverges. *)
+      closed (sub (big_sub2 (var a) (var b)) (big_sub2 (var b) (var a)))
+  | 7 ->
+      (* Slot-named prelude binding (round-3 review B1): the forced
+         [headList] prelude binding is named [("factor_free", 0)] and
+         sits outermost, so the factor pass splits it into the prelude
+         set. Under the old name-based slot markers the first free
+         variable's slot equaled that literal prelude reference. The
+         two occurrences put the prelude reference and the parameter
+         in opposite positions ([H (p x)] vs [H (y p)]); conflating
+         them feeds [headList] a function. Every bound value is used
+         often enough that beta keeps the redexes (single-use would
+         inline the differing arguments before factoring and hide the
+         conflation): [p] 6x, [x] 2x over a weight-6 list, [y] 4x over
+         a weight-2 lambda. [2 * H 7 + 4 * H 1000 = 76 + 16040
+         = 16116] on every side. *)
+      let p = U.Name ("factor_free", 0) in
+      let x = fresh "sx" in
+      let y = fresh "sy" in
+      let k = fresh "sk" in
+      let occ1 = big_add (app (var p) (var x)) in
+      let occ2 = big_add (app (var y) (var p)) in
+      let inner =
+        U.Lambda
+          ( x,
+            U.Lambda
+              ( y,
+                add (add occ1 occ1)
+                  (add (add occ2 occ2) (add occ2 occ2)) ) )
+      in
+      app
+        (U.Lambda
+           ( p,
+             app
+               (app inner (cons_int (int 7) nil_int))
+               (U.Lambda (k, int 1000)) ))
+        (force1 U.HeadList)
+  | 8 ->
+      (* De Bruijn reference across the prelude (round-4 review r2):
+         the arm-7 slot-named-prelude shape (two same-shape
+         occurrences in opposite positions) plus a [DB(2)] tail
+         denoting the prelude [p]. Unfixed factoring inserts the
+         helper between [p] and [x] and rebinds the index to the
+         helper; the pass must refuse, so every side agrees. [p] is
+         used by name throughout (as in arm 7), so dead-binding
+         elimination and beta keep the prelude binder: only the
+         factor insertion could move the index. The tail list is
+         [[8]], not [[7]], so CSE has no duplicate to merge. Closed:
+         [2 * H 7 + 4 * H 1000 + head [8] = 16116 + 8 = 16124]. *)
+      let p = U.Name ("factor_free", 0) in
+      let x = fresh "sx" in
+      let y = fresh "sy" in
+      let k = fresh "sk" in
+      let occ1 = big_add (app (var p) (var x)) in
+      let occ2 = big_add (app (var y) (var p)) in
+      let inner =
+        U.Lambda
+          ( x,
+            U.Lambda
+              ( y,
+                add
+                  (add (add occ1 occ1)
+                     (add (add occ2 occ2) (add occ2 occ2)))
+                  (app (U.Var (U.DeBruijn 2))
+                     (cons_int (int 8) nil_int)) ) )
+      in
+      app
+        (U.Lambda
+           ( p,
+             app
+               (app inner (cons_int (int 7) nil_int))
+               (U.Lambda (k, int 1000)) ))
+        (force1 U.HeadList)
+  | _ ->
+      (* The compiler's chooseData emission shape over different free
+         data: one helper, the scrutinee passed as an argument (probes
+         5 and 9 become integer Data). *)
+      closed
+        (add
+           (choose7_emission (app (U.Builtin U.IData) (var a)) (int 0))
+           (choose7_emission (app (U.Builtin U.IData) (var b)) (int 0)))
+
 let gen_term rng =
-  match Random.State.int rng 5 with
+  match Random.State.int rng 6 with
+  | 4 -> gen_shared rng
   | 0 ->
       (match Random.State.int rng 7 with
       | 6 -> w_strict (pick_int_atom rng)
@@ -400,6 +557,22 @@ let fixed_r4_ite_add_cond_dead = w_unused fail_ite_add_cond
 let fixed_r4_ite_add_cond_strict = w_strict fail_ite_add_cond
 let fixed_r4_case_bool = w_unused (case_bool_builtin (int 1) (int 2) (int 4) (int 5))
 let fixed_r4_case_bool_1branch = w_unused fail_case_bool_1branch
+(* Round-2 shared-subtree witnesses (bare lambdas: the comparator
+   probes closures with 5 and 9, and the parameters survive every pass
+   as free variables). Swap: [big_add2 5 9 = big_add2 9 5 = 38]: 76.
+   Asymmetric: swapping the arguments changes the value
+   ([S 5 9 - S 9 5 = -16]), so a positional mix-up diverges. *)
+let fixed_shared_swap =
+  let a = fresh "sa" in
+  let b = fresh "sb" in
+  U.Lambda
+    (a, U.Lambda (b, add (big_add2 (var a) (var b)) (big_add2 (var b) (var a))))
+
+let fixed_shared_asym =
+  let a = fresh "sa" in
+  let b = fresh "sb" in
+  U.Lambda
+    (a, U.Lambda (b, sub (big_sub2 (var a) (var b)) (big_sub2 (var b) (var a))))
 
 let fixed_seeds =
   [
@@ -416,6 +589,8 @@ let fixed_seeds =
     ("r4-ite-add-cond-strict", fixed_r4_ite_add_cond_strict);
     ("r4-case-bool", fixed_r4_case_bool);
     ("r4-case-bool-1branch", fixed_r4_case_bool_1branch);
+    ("r8-shared-swap", fixed_shared_swap);
+    ("r8-shared-asym", fixed_shared_asym);
   ]
 
 (* [is_total] unit pins for the new rules. *)
