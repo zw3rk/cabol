@@ -3258,7 +3258,10 @@ let drow_r8_link_S93_int_return =
     dhead = Value "(con data (I 42))" }
 
 (* Round-8 D5 r5 reviewer input link-S93-int-string.cabol.
-   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+   base: BaseFault "Type mismatch: Expected bytestring constant".
+   Round 11 (controller decision B3): a LINKAGE PIC S9 STRING source
+   is CBL-69, bare and qualified — the round-8 digits ACCEPT was the
+   R6 blocker-3 defect. *)
 let drow_r8_link_S93_int_string =
   { dname = "r8-link-S93-int-string";
     dws =
@@ -3268,7 +3271,11 @@ let drow_r8_link_S93_int_string =
       "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     ddatum = datum_input_n_42;
     dbase = BaseFault "Type mismatch: Expected bytestring constant";
-    dhead = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    dhead =
+      Cbl
+        ( "CBL-69", 22, 11,
+          "STRING source INPUT-N is signed (PIC S9(3)); use an unsigned \
+           PIC 9 or alphanumeric item." ) }
 
 (* Round-8 D5 r5 reviewer input link-S93-list-arith.cabol.
    base: BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)". *)
