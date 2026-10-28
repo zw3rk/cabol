@@ -419,9 +419,10 @@ let test_ruleorder_cbl61_first _ =
       ~body:[ "MOVE 7 TO DUP." ]
   in
   (* WS declaration line 9 (`01 DUP`, name at 0-based column 3);
-     LINKAGE declaration line 17 (`05 DUP`, name at column 3). *)
+     LINKAGE declaration line 17 (`05 DUP`, name at column 3). Lane 36
+     round 4 (D4): the message renders 1-based columns. *)
   let expected_msg =
-    "DUP is declared in both WORKING-STORAGE (9:3) and LINKAGE (17:3); \
+    "DUP is declared in both WORKING-STORAGE (9:4) and LINKAGE (17:4); \
      rename one (an unqualified DUP is ambiguous)."
   in
   match refuse_source ~label:"cbl62-ruleorder61" ~source with
@@ -1232,9 +1233,10 @@ let test_cli_routes _ =
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
     (fun () ->
       let base = Filename.basename path in
+      (* Lane 36 round 4 (D4): printed columns are 1-based. *)
       let expected =
         Printf.sprintf
-          "%s:%d:10: error: [CBL-62] X is a table field (G OCCURS 3); \
+          "%s:%d:11: error: [CBL-62] X is a table field (G OCCURS 3); \
            use X(n)"
           base line
       in

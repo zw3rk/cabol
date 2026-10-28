@@ -4647,9 +4647,12 @@ let test_r10_map_binder_variants _ =
       "01 I PIC 9."; "01 M MAP-OF BYTESTRING TO INTEGER." ]
     @ extra
   in
+  (* Lane 36 round 4: the setup MOVE literal is exact-width for
+     K (PIC X(28)) so lane-36 CBL-68 stays silent; the map-binder
+     loop both variants exercise is unchanged. *)
   let body =
     [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
-      "MOVE \"K\" TO K";
+      "MOVE \"K---------------------------\" TO K";
       "PERFORM VARYING K, V IN M CONTINUE END-PERFORM";
       "END-PERFORM.";
       "ACCEPT." ]
