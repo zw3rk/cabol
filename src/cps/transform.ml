@@ -2934,12 +2934,16 @@ and classify_string_source ctx op =
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
       let decl = Transform_expr.resolve_operand_decl ctx op in
       let name = ws_operand_display_name op in
-      match Transform_expr.ws_desc_of_decl ctx op decl with
+      match Transform_expr.lowered_desc_of_decl ctx op decl with
       | Some d ->
           ws_string_desc_shape ctx name
             (Transform_expr.decl_is_redefines_alias ctx op decl)
             d op
       | None -> (
+          (* J3: emit the hook even when the descriptor is Unknown, so
+             the check and the hook cannot disagree — the use-site line
+             is present for the invariant (Unknown => HEAD == MAIN). *)
+          let _hook_kind = Transform_expr.operand_runtime_kind ctx op in
           match decl with
           | Transform_expr.D_bare (Transform_expr.R_linkage _)
           | Transform_expr.D_linkage_qual _ -> (
@@ -3038,12 +3042,12 @@ and string_delim_numeric_detail ctx op =
         else None
   in
   let ws_resolved_detail name op =
-    (* The picture comes from the declaration that built the read
-       binding. A WS-resolved operand that is not numeric is final
-       ([None]); anything else falls back to the historical linkage
-       rule at the call site. *)
+    (* J1: the picture comes from the lowering's own descriptor
+       ([lowered_desc_of_decl]) — never a name scan. A WS-resolved
+       operand that is not numeric is final ([None]); anything else
+       falls back to the historical linkage rule at the call site. *)
     let decl = Transform_expr.resolve_operand_decl ctx op in
-    match Transform_expr.ws_desc_of_decl ctx op decl with
+    match Transform_expr.lowered_desc_of_decl ctx op decl with
     | Some d -> (ws_detail name op decl d, true)
     | None -> (None, false)
   in
@@ -3053,16 +3057,16 @@ and string_delim_numeric_detail ctx op =
      the chain no longer walks), the bound element declaration for
      subscripted reads. *)
   let decl = Transform_expr.resolve_operand_decl ctx op in
-  (* F3: the picture of the declaration the read binds — the
-     resolved linkage leaf, the WS last-match/qualified leaf
-     ([ws_desc_of_decl]), or the bound element declaration ([None]
-     when the read binds no declared element) — never a
+  (* J1: the picture of the declaration the read binds — the
+     resolved linkage leaf, the lowering's own WS descriptor
+     ([lowered_desc_of_decl]), or the bound element declaration
+     ([None] when the read binds no declared element) — never a
      first-match scan. *)
   let bound_pic () =
     match Transform_expr.lane37_linkage_leaf_of_decl ctx op decl with
     | Some { picture = Some pic; _ } -> Some pic
     | _ -> (
-        match Transform_expr.ws_desc_of_decl ctx op decl with
+        match Transform_expr.lowered_desc_of_decl ctx op decl with
         | Some { picture = Some pic; _ } -> Some pic
         | _ -> (
             match op with
@@ -3193,16 +3197,16 @@ and unstring_source_numeric_detail ctx op =
      the chain no longer walks), the bound element declaration for
      subscripted reads. *)
   let decl = Transform_expr.resolve_operand_decl ctx op in
-  (* F3: the picture of the declaration the read binds — the
-     resolved linkage leaf, the WS last-match/qualified leaf
-     ([ws_desc_of_decl]), or the bound element declaration ([None]
-     when the read binds no declared element) — never a
+  (* J1: the picture of the declaration the read binds — the
+     resolved linkage leaf, the lowering's own WS descriptor
+     ([lowered_desc_of_decl]), or the bound element declaration
+     ([None] when the read binds no declared element) — never a
      first-match scan. *)
   let bound_pic () =
     match Transform_expr.lane37_linkage_leaf_of_decl ctx op decl with
     | Some { picture = Some pic; _ } -> Some pic
     | _ -> (
-        match Transform_expr.ws_desc_of_decl ctx op decl with
+        match Transform_expr.lowered_desc_of_decl ctx op decl with
         | Some { picture = Some pic; _ } -> Some pic
         | _ -> (
             match op with
@@ -3222,7 +3226,7 @@ and unstring_source_numeric_detail ctx op =
   in
   match op with
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
-      match Transform_expr.ws_desc_of_decl ctx op decl with
+      match Transform_expr.lowered_desc_of_decl ctx op decl with
       | Some d -> ws_source_detail (ws_operand_display_name op) op d
       | None -> linkage_fallback ())
   | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
@@ -3252,7 +3256,7 @@ and string_source_no_pic_detail ctx op =
   match op with
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
       let decl = Transform_expr.resolve_operand_decl ctx op in
-      match Transform_expr.ws_desc_of_decl ctx op decl with
+      match Transform_expr.lowered_desc_of_decl ctx op decl with
       | Some d
         when d.picture = None
              && Transform_expr.lane37_storage_holds_int ctx op decl ->

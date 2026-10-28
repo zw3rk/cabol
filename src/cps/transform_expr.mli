@@ -209,9 +209,19 @@ val resolve_operand_decl :
 val lane37_bind_pic :
   Transform_context.context -> string -> string option
 
-(** The declaration that built the read binding ([None] for
-    linkage, script-parameter, SELECT, fault and undeclared reads,
-    and for holdings without a WS declaration). *)
+(** Lane 37 round 15 (controller decision J1): the ONE function
+    lane 37's decided checks and values read — only what the lowering
+    itself reads, never a name scan. Unknown means MAIN's term and
+    outcome. *)
+val lowered_desc_of_decl :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  Cabol_common.Ast.data_description option
+
+(** Main-side descriptor (controller decision J2): historical
+    first-match WS homonym for H_other/R_select and REDEFINES windows.
+    Lane 37 must not call this. *)
 val ws_desc_of_decl :
   Transform_context.context ->
   Cabol_common.Ast.operand ->

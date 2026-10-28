@@ -318,35 +318,41 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
-(** The alias's own WS declaration for the redefines-table name [id]
-    whose window is over [base] (round 14, controller decision H1):
-    the first same-named entry carrying its own REDEFINES clause for
-    [base] — the declaration the lowering's alias read binds. A plain
-    homonym a first/last-match scan would find first or last is never
-    the alias, so neither scan may stand in for it. Group-REDEFINES
-    leaves (DEF-B-03) carry no clause of their own: the historical
-    first-match lookup names the leaf in every sane layout, so it
-    stays the fallback. *)
-let ws_alias_own_desc ctx id base =
-  let rec scan entries =
-    List.find_map
-      (fun (entry : data_entry node) ->
-        match entry.node with
-        | DataDescription d
-          when same_ident d.name id && (match d.redefines with
-          | Some b -> same_ident b base
-          | None -> false) ->
-            Some d
-        | DataDescription d -> (
-            match scan d.subordinates with
-            | Some _ as found -> found
-            | None -> None)
-        | ConditionName _ -> None)
-      entries
-  in
-  match scan ctx.working_storage_entries with
-  | Some _ as own -> own
-  | None -> find_data_desc ctx id
+(** Lane 37 round 15 (controller decision J1): the synthetic alias
+    description for a REDEFINES window — the lowering's own record
+    [info] (redef_pic, base_pic, offset, length, base_field), never a
+    name scan. [Some] with the alias's own picture when the record
+    carries one ([redef_pic]); [None] when it carries none (group
+    REDEFINES leaves, DEF-B-03: the record holds only offset/length,
+    so the picture is unknown and the operand answers Unknown — MAIN's
+    term and outcome). Usage, VALUE, OCCURS and children are not
+    carried by the record: any decided rule needing them answers
+    Unknown (never a scan). Deleted [ws_alias_own_desc] (round-14
+    name-scan helper): no MAIN outcome needs it — MAIN's pre-existing
+    checks (CBL-63/64/65, OCCURS/group messages) read [find_data_desc]
+    directly, never the alias helper. *)
+let lowered_alias_synth_desc name
+    (info : Redefines_types.redefines_info) =
+  match info.redef_pic with
+  | None -> None
+  | Some pic ->
+      Some
+        {
+          level = Level05;
+          name;
+          picture = Some pic;
+          usage = None;
+          occurs = None;
+          value = None;
+          redefines = Some info.base_field;
+          field_index = None;
+          map_of = None;
+          tag = None;
+          optional_item = false;
+          declared_type = None;
+          occurs_dynamic = false;
+          subordinates = [];
+        }
 
 (** Lane 37 round 4 (controller decision 3): true iff [desc]'s bound
     value is a UPLC integer — an exact mirror of
@@ -1154,9 +1160,7 @@ let rec override_holding_of ctx name =
         | R_redefines info ->
             H_alias
               {
-                alias =
-                  ws_alias_own_desc peeled name
-                    info.Redefines_types.base_field;
+                alias = lowered_alias_synth_desc name info;
                 base_name = info.Redefines_types.base_field;
                 info;
                 whole = redefines_window_is_whole info;
@@ -6059,25 +6063,36 @@ let lane37_exempt_occurs_read ctx op decl =
           | H_alias _ | H_linkage_item _ | H_other -> false)
       | _ -> false)
 
-(** The declaration that built the read binding ([None] for
-    linkage, script-parameter, SELECT, fault and undeclared reads,
-    and for holdings without a WS declaration): the item of a WS
-    chain, the winning member of a qualified chain, the alias's own
-    declaration for a REDEFINES window — or, through a carrying
-    override, the shadowed item's own declaration. *)
-let ws_desc_of_decl ctx op decl =
+(** Lane 37 round 15 (controller decision J1): the ONE function
+    lane 37's own decided checks and values (CBL-69, CBL-70, CBL-71,
+    CBL-72, CBL-73, PIC 9 digit formatting, LENGTH OF) and the
+    classifier/hook read — only what the lowering itself reads, taken
+    from the resolution data, never from a name scan:
+    - R_ws / D_ws_qual: the resolved chain's leaf (as now).
+    - R_redefines info: the lowering's own record [info] (redef_pic,
+      base_pic, offset, length, base_field) — the alias the lowering
+      reads, whichever declaration that is — via
+      [lowered_alias_synth_desc] (None when the record carries no
+      picture: group leaves answer Unknown). A decided rule needing a
+      fact the record does not carry (VALUE, usage) answers Unknown
+      (MAIN term and outcome), never a scan.
+    - R_override: [override_holding_of]: H_ws_item chain leaf; H_alias
+      as for R_redefines (the lowering's alias record, no scan);
+      H_linkage_item as the linkage rules decide; H_other
+      (MAP/loop binders, pattern shadows) -> Unknown.
+    - R_select, R_script_param, R_unknown, faults -> Unknown.
+    Unknown means: no lane-37 refusal, no lane-37 value change;
+    MAIN's term and outcome. This function and everything it calls
+    (beyond the shared lowering resolution) contain no [find_data_desc],
+    [find_pic], first/last-match scan or [List.find] over
+    working_storage_entries. *)
+let lowered_desc_of_decl ctx op decl =
   match decl with
   | D_bare (R_ws chain) | D_ws_qual chain -> ws_chain_last chain
   | D_bare (R_redefines info) -> (
-      (* H1: a REDEFINES alias is judged by its own declaration
-         ([ws_alias_own_desc]: the entry carrying the clause for
-         the resolved base) — never a plain homonym a
-         first-match scan would find. The first-match fallback
-         names group leaves (no clause of their own) and every
-         sane single-alias layout, as before. *)
       match operand_field_name op with
       | None -> None
-      | Some id -> ws_alias_own_desc ctx id info.Redefines_types.base_field)
+      | Some id -> lowered_alias_synth_desc id info)
   | D_bare (R_override _) -> (
       match operand_field_name op with
       | None -> None
@@ -6086,19 +6101,33 @@ let ws_desc_of_decl ctx op decl =
           | H_ws_item chain -> ws_chain_last chain
           | H_alias { alias; _ } -> alias
           | H_linkage_item _ -> None
-          | H_other ->
-              (* A non-WS shadowing local (loop/MAP binder, pattern
-                 scalar shadow): the check judges the WS homonym —
-                 the pre-lane-37 first-match lookup, pinned by every
-                 base ("it is an OCCURS table" for the MAP-shadowed
-                 WS table). *)
-              find_data_desc ctx name))
+          | H_other -> None))
+  | _ -> None
+
+(** Main-side descriptor (controller decision J2, pre-existing
+    CBL-62..65, "it is an OCCURS table", "it is a group item" and
+    their messages): keeps the historical first-match WS homonym
+    ([find_data_desc]) for H_other and R_select, and for REDEFINES
+    windows, ONLY where that reproduces MAIN's outcome and message.
+    Lane 37's checks must not call this; MAIN's checks must not call
+    [lowered_desc_of_decl]. No lane-37 path calls this function. *)
+let ws_desc_of_decl ctx op decl =
+  match decl with
+  | D_bare (R_ws chain) | D_ws_qual chain -> ws_chain_last chain
+  | D_bare (R_redefines _) -> (
+      match operand_field_name op with
+      | None -> None
+      | Some id -> find_data_desc ctx id)
+  | D_bare (R_override _) -> (
+      match operand_field_name op with
+      | None -> None
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_ws_item chain -> ws_chain_last chain
+          | H_alias { alias; _ } -> alias
+          | H_linkage_item _ -> None
+          | H_other -> find_data_desc ctx name))
   | D_bare (R_select _) -> (
-      (* A SELECT-bound name is judged by its WS homonym — the
-         pre-lane-37 first-match lookup ([find_data_desc]), pinned by
-         the lane-29 matrix ("it is an OCCURS table" for the shadow
-         table). The SELECT scalar itself declares no DATA-DIVISION
-         item to judge. *)
       match operand_field_name op with
       | None -> None
       | Some id -> find_data_desc ctx id)
@@ -6911,12 +6940,14 @@ let operand_runtime_kind ctx op =
           | top :: _ -> chain_kind (Some top.name) chain
           | [] -> `Unknown)
       | D_bare (R_redefines info) -> (
+          (* J1: the hook judges the lowering's own alias record
+             ([lowered_alias_synth_desc]), never a name scan — the
+             same function the check reads, so they cannot disagree. *)
           match operand_field_name op with
           | None -> `Unknown
           | Some id ->
               lane37_alias_kind ctx
-                (ws_alias_own_desc ctx id
-                   info.Redefines_types.base_field)
+                (lowered_alias_synth_desc id info)
                 info.Redefines_types.base_field)
       | D_bare (R_override _) -> (
           match operand_field_name op with
