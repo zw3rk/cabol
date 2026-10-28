@@ -1128,40 +1128,41 @@ let test_cbl68_unstring_long_source _ =
        PIC X(6)"
     source
 
-(* Lane 36 round 4: lane 37's shared classifier proves no kind for
-   items wider than ~8192 (lane-37 property, verified on the frozen
-   L37 exe: `Unknown for X(9000)), so the swapped CBL-68 seam stays
-   lenient (KUnknown = base behavior, controller decision fecheck-r4
-   3) and these programs lower. The run-time values are identical to
-   the A1-variable siblings (a 1-byte MOVE stores 1 byte), so they
-   pin the same expects. *)
 let test_cbl68_string_large_gap_pointer _ =
-  check_value_both ~label:"cbl68-string-large-gap-p"
-    ~ws:(ws_out9000 ^ ws_p8500)
-    ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE31"
+      ~ws:(ws_out9000 ^ ws_p8500)
+      ~linkage:no_linkage
       {|           MOVE "A" TO OUT.
            STRING "B" DELIMITED BY SIZE INTO OUT WITH POINTER P
            END-STRING.
-           GOBACK RETURNING P.
+           ACCEPT.
 |}
-    ~arg:unused_datum_arg ~expect:"(con integer 8501)"
+  in
+  assert_cbl68_refused_at_literal ~label:"cbl68-string-large-gap-p"
+    ~literal:"\"A\""
+    ~message:
+      "literal is 1 bytes but OUT is PIC X(9000); use a 9000-byte literal \
+       or PIC X(1)"
+    source
 
 let test_cbl68_string_large_gap_bytes _ =
-  check_value_both ~label:"cbl68-string-large-gap-out"
-    ~ws:(ws_out9000 ^ ws_p8500)
-    ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE31"
+      ~ws:(ws_out9000 ^ ws_p8500)
+      ~linkage:no_linkage
       {|           MOVE "A" TO OUT.
            STRING "B" DELIMITED BY SIZE INTO OUT WITH POINTER P
            END-STRING.
            GOBACK RETURNING OUT.
 |}
-    ~arg:unused_datum_arg
-    ~expect:
-      ("(con bytestring #41"
-      ^ String.concat "" (List.init 8498 (fun _ -> "20"))
-      ^ "42)")
+  in
+  assert_cbl68_refused_at_literal ~label:"cbl68-string-large-gap-out"
+    ~literal:"\"A\""
+    ~message:
+      "literal is 1 bytes but OUT is PIC X(9000); use a 9000-byte literal \
+       or PIC X(1)"
+    source
 
 (* Lane 31 R2 finding 4 pin: the O3 scanner evaluates each length
    once per statement (source, delimiter, old target value). The
@@ -1267,9 +1268,9 @@ let suite =
          >:: test_cbl68_unstring_short_source;
          "cbl68-unstring-long-source-refuses"
          >:: test_cbl68_unstring_long_source;
-         "cbl68-string-large-gap-pointer-lowers"
+         "cbl68-string-large-gap-pointer-refuses"
          >:: test_cbl68_string_large_gap_pointer;
-         "cbl68-string-large-gap-bytes-lowers"
+         "cbl68-string-large-gap-bytes-refuses"
          >:: test_cbl68_string_large_gap_bytes;
          "string-picless-int-pointer" >:: test_string_picless_int_pointer;
          "unstring-picless-int-tally" >:: test_unstring_picless_int_tally;

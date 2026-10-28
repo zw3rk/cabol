@@ -6396,16 +6396,19 @@ let operand_runtime_kind ctx op =
   lane37_debug_emit op kind;
   kind
 
-(** CBL-66/67/68 (user decision 2026-10-27; lane 36 R4): the ONE
-    run-time-kind decision point for every CBL-66, CBL-67 and CBL-68
-    refusal check, and for the condition-name lowering's comparison
-    kind. Every check below goes through [operand_check_kind] (kind
-    decisions) or [operand_check_info] (kind plus the display PIC);
-    no check path reads a PIC or declaration except through the
-    shared [resolve_operand_decl]. The comparison dispatch
-    ([is_bytestring_expr]) is deliberately NOT a check: it stays
-    base's picture-based predicate so silent checks lower exactly as
-    at base.
+(** CBL-66/67 (user decision 2026-10-27; lane 36 R4) and the
+    condition-name lowering's comparison kind: the ONE run-time-kind
+    decision point for every CBL-66 and CBL-67 refusal check. Every
+    check below goes through [operand_check_kind] (kind decisions)
+    or [operand_check_info] (kind plus the display PIC); no check
+    path reads a PIC or declaration except through the shared
+    [resolve_operand_decl]. CBL-68 is NOT kind-gated (round 5,
+    controller decision fecheck-r5 C1): [check_move_literal_width]
+    measures the declared width of the destination lane 37's shared
+    resolution finds, whatever the classifier answers. The
+    comparison dispatch ([is_bytestring_expr]) is deliberately NOT a
+    check: it stays base's picture-based predicate so silent checks
+    lower exactly as at base.
 
     Round 4 (controller decision, fecheck-r4 2): named operands take
     their kind from lane 37's shared run-time classifier
@@ -6435,8 +6438,9 @@ type operand_check_kind =
 (** The kind plus the declaration PIC that classified it ([None] when
     no declaration was read: literals, FUNCTION results, Booleans,
     txoutrefs, unknown names). The display PIC lets CBL-67 name the
-    declaration ("numeric WS-N (PIC 9)") and lets CBL-68 measure the
-    destination width without re-reading any declaration. Since R4
+    declaration ("numeric WS-N (PIC 9)"). (Round 5: CBL-68 no longer
+    reads this — [check_move_literal_width] measures the declared
+    width straight from the shared resolution.) Since R4
     that PIC is the picture of the declaration lane 37's shared
     resolution finds (so a qualified destination measures its own
     declaration); array elements resolve to no WS declaration and
@@ -6492,9 +6496,9 @@ let operand_check_info ctx op : operand_check_info =
       in
       { kind; pic = None })
 
-(** The kind leg of [operand_check_info]: every CBL-66/67/68
-    refusal decision calls this; nothing else on those check paths
-    reads a PIC. *)
+(** The kind leg of [operand_check_info]: every CBL-66/67
+    refusal decision calls this (CBL-68 is kind-independent since
+    round 5); nothing else on those check paths reads a PIC. *)
 let operand_check_kind ctx op = (operand_check_info ctx op).kind
 
 let classify_condition_operand_info ctx expr =
@@ -6803,18 +6807,31 @@ let pic_display_width name pic loc =
     in
     max 1 n
 
-(** CBL-68 (user decision 2026-10-27, enforced lane 36 R2): a MOVE
-    literal whose length differs from the destination PIC X width is a
-    compile error on the Cardano target. Mirrors the VALUE-width
-    rule's exemptions (an empty literal and SPACES pass — SPACES
-    parses to the empty literal; hex literals count decoded bytes
-    since [literal] is already decoded). Only alphanumeric (PIC X/A)
-    destinations are checked: a numeric destination with an
-    alphanumeric literal is already refused by the semantic check
-    (TYPE003), so there is no accepted program the width rule would
-    additionally guard there. Only literal sources are checked; MOVE
-    of a variable is unchanged. Located at the MOVE literal's span.
-    No-op when CBL-57 is inactive (non-Cardano target). *)
+(** CBL-68 (user decision 2026-10-27, enforced lane 36 R2, lane 36
+    R5): a MOVE literal whose length differs from the destination
+    PIC X width is a compile error on the Cardano target. Mirrors
+    the VALUE-width rule's exemptions (an empty literal and SPACES
+    pass — SPACES parses to the empty literal; hex literals count
+    decoded bytes since [literal] is already decoded). Only
+    alphanumeric (PIC X/A) destinations are checked: a numeric
+    destination with an alphanumeric literal is already refused by
+    the semantic check (TYPE003), so there is no accepted program
+    the width rule would additionally guard there. Only literal
+    sources are checked; MOVE of a variable is unchanged. Located
+    at the MOVE literal's span. No-op when CBL-57 is inactive
+    (non-Cardano target).
+
+    Round 5 (controller decision fecheck-r5 C1): the destination's
+    DECLARED picture width decides, never the run-time kind — the
+    destination is resolved by lane 37's shared resolution
+    ([resolve_operand_decl], the storage the lowering writes, via
+    [ws_desc_of_decl]) and refused when it is an elementary
+    (no subordinate DATA items, no OCCURS) PIC X(W) item whose
+    width differs from the literal's length. The KUnknown-is-lenient
+    rule applies to CBL-66 and CBL-67 only. Tables, groups and
+    non-WS reads (linkage, SELECT, faults) resolve to no such
+    description and stay silent, preserving the CBL-62/CBL-57
+    precedence pins. *)
 let check_move_literal_width ctx src dest =
   if ctx.cbl57_active then
     match src.node, dest with
@@ -6823,23 +6840,27 @@ let check_move_literal_width ctx src dest =
          | OpQualifiedMulti (name, _) | OpArrayAccess (name, _)
          | OpQualifiedArray (name, _, _) ) as destop) )
       when String.length s > 0 -> (
-        (* The destination kind comes from the seam ([operand_check_info]),
-           not from a fresh declaration read; only an alphanumeric
-           destination with a known PIC measures a width. *)
-        let info = operand_check_info ctx destop in
-        match info.kind, info.pic with
-        | KBytes, Some pic ->
-            let w = pic_display_width name pic src.loc in
-            let n = String.length s in
-            if w <> n then
-              Error.raise
-                (Error.StringRule
-                   ( src.loc,
-                     "CBL-68",
-                     Printf.sprintf
-                       "literal is %d bytes but %s is PIC %s; use a \
-                        %d-byte literal or PIC X(%d)"
-                       n name pic w n ))
+        let desc =
+          ws_desc_of_decl ctx destop (resolve_operand_decl ctx destop)
+        in
+        match desc with
+        | Some d
+          when (not (has_data_children d))
+               && d.occurs = None && (not d.occurs_dynamic) -> (
+            match d.picture with
+            | Some pic when lane37_pic_is_alpha pic ->
+                let w = pic_display_width name pic src.loc in
+                let n = String.length s in
+                if w <> n then
+                  Error.raise
+                    (Error.StringRule
+                       ( src.loc,
+                         "CBL-68",
+                         Printf.sprintf
+                           "literal is %d bytes but %s is PIC %s; use a \
+                            %d-byte literal or PIC X(%d)"
+                           n name pic w n ))
+            | _ -> ())
         | _ -> ())
     | _ -> ()
 
@@ -7489,7 +7510,8 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
             classifies exactly like the same literal in operand
             position (integer VALUE → [KInt] → [PEq], string VALUE →
             [KBytes] → [PEqualsByteString]), so this decision and the
-            CBL-66/67/68 decisions share one classifier. *)
+            CBL-66/67 decisions share one classifier (CBL-68 is
+            kind-independent since round 5). *)
          let value_kind =
            match value_term with
            | TValue (VInt _) -> operand_check_kind ctx (OpInteger 0)
