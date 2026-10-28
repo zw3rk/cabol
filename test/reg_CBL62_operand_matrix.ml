@@ -2763,17 +2763,34 @@ let string_value_rejects tid sname =
   match tid with
   | "string-src" -> (
       match sname with
-      | "ambiguous" | "redefines" | "redefines-group" | "qual" ->
+      | "redefines" | "redefines-group" ->
           (* Round 9: these now ACCEPT (lane-37 digits on the
              proven-Int scalar/element read, where base faulted) — no
              longer rejects; the ACCEPT is pinned by the callers'
              accept path. *)
           false
+      | "ambiguous" | "qual" ->
+          (* R11 (controller decision B2): the read binds a whole
+             table column (an OCCURS ancestor's subordinate), so the
+             kind is List, never Int — no digits apply and the raw
+             list read faults exactly as base does (verified: R13,
+             MAIN and HEAD all compile clean and fault exit 6). *)
+          true
       | "flat" | "group" ->
           (* Round 9: subscripted elements of a proven-Int PIC 9
              table now digit-format (lane-37 digits, base faulted) —
              ACCEPT instead of REJECT. *)
           false
+      | _ -> false)
+  | "string-delim" -> (
+      match sname with
+      | "ambiguous" ->
+          (* R11 (controller decision B2): the exempt bare binding
+             reads a whole column (List, never Int), so no CBL-70
+             fires and the raw read faults exactly as base does
+             (verified: R13, MAIN and HEAD all compile clean and
+             fault exit 6). *)
+          true
       | _ -> false)
   | "unstring-src" | "unstring-delim" -> (
       match sname with
@@ -2978,55 +2995,73 @@ let unstring_src_pin sname =
    shapes) stay on their R62/R57 pins — CBL-62 fires first for the
    same operand — and (a) redefines-table cells still compile and
    REJECT at run time (their read resolves through the table
-   binding), so neither is pinned here. Only the exempt-scalar
-   shapes (ambiguous, redefines, redefines-group, redefines-partial,
-   redefines-chain) and qual reach CBL-70/72 unsubscripted. *)
+   binding), so neither is pinned here. The single-binding
+   redefines-scalar shapes (redefines, redefines-group,
+   redefines-partial, redefines-chain) prove [Int] and reach
+   CBL-70/72 unsubscripted. R11 (controller decision B2): the
+   ambiguous and qual shapes bind whole table columns (List, never
+   Int — and the names are exempt), so no CBL-70/72 fires there;
+   those cells compile and REJECT as base does. *)
 let string_a_lane37 t sh =
   if t.kind <> R then None
   else
     match (t.tid, sh.sname) with
-    | "string-delim", ("ambiguous" | "redefines" | "redefines-group") ->
+    | "string-delim", ("redefines" | "redefines-group") ->
         string_delim_pin "STRING delimiter" sh.sname
     | "string-delim", "redefines-partial" ->
         string_delim_pin "STRING delimiter" sh.sname
     | "string-delim", "redefines-chain" ->
         string_delim_pin "STRING delimiter" sh.sname
-    | "unstring-delim", ("ambiguous" | "redefines" | "redefines-group") ->
+    | "unstring-delim", ("redefines" | "redefines-group") ->
         string_delim_pin "UNSTRING delimiter" sh.sname
     | "unstring-delim", "redefines-partial" ->
         string_delim_pin "UNSTRING delimiter" sh.sname
     | "unstring-delim", "redefines-chain" ->
         string_delim_pin "UNSTRING delimiter" sh.sname
-    | "unstring-delim", "qual" ->
-        Some
-          (RShape
-             ( "CBL-70",
-               "UNSTRING delimiter must be alphanumeric: X OF G is \
-                declared as PIC 9." ))
-    | "unstring-src", ("ambiguous" | "redefines" | "redefines-group") ->
+    | "unstring-src", ("redefines" | "redefines-group") ->
         unstring_src_pin sh.sname
     | "unstring-src", "redefines-partial" -> unstring_src_pin sh.sname
     | "unstring-src", "redefines-chain" -> unstring_src_pin sh.sname
-    | "unstring-src", "qual" -> unstring_src_pin sh.sname
     | _ -> None
 
-(* (b)/cmp refusing set: every subscripted numeric-operand shape
-   except the qual arm's shape and the non-numeric shapes (cond88,
-   lkroot-bare). The ambiguous arm calls this too (it runs before the
-   general arm), so ambiguous is included: the subscript forces a
-   scalar numeric read, which CBL-70/72 reject. The exempt
-   redefines/redefines-group snames refuse for the same reason. *)
+(* (b)/cmp refusing set: exactly the subscripted shapes whose
+   element the shared resolution proves [Int] — the WS OCCURS-table
+   elements (flat, group) and the ambiguous winning binding under an
+   OCCURS table. The subscript forces a scalar numeric read, which
+   CBL-70/72 reject. Every other subscripted shape (linkage/lkroot
+   tables whose elements arrive as Data, OCCURS DYNAMIC tables,
+   SELECT shadows, REDEFINES aliases and windows — and the
+   non-numeric cond88/lkroot-bare shapes, and qual with its own
+   parity arm) keeps base/new parity: the element is never a proven
+   [Int], so no refusal fires ([is_r11_unproven_sub] routes them to
+   the parity arm, which asserts it). *)
 let string_b_decided t sh =
   if t.kind <> R then None
   else
     match sh.sname with
-    | "qual" | "cond88" | "lkroot-bare" -> None
-    | _ -> (
+    | "flat" | "group" | "ambiguous" -> (
         match t.tid with
         | "string-delim" -> string_delim_pin "STRING delimiter" sh.sname
         | "unstring-delim" -> string_delim_pin "UNSTRING delimiter" sh.sname
         | "unstring-src" -> unstring_src_pin sh.sname
         | _ -> None)
+    | _ -> None
+
+(* R11 (controller decisions B2/B3): subscripted shapes whose element
+   the shared resolution never proves [Int], so the round-9 refusal
+   no longer fires and the cell keeps base/new parity instead. *)
+let is_r11_unproven_sub tid sname =
+  match tid with
+  | "string-delim" | "unstring-delim" | "unstring-src" -> (
+      match sname with
+      | "linkage" | "lkroot" | "dynlink" | "dynws" | "redefines"
+      | "redefines-group" | "redefines-partial" | "redefines-chain"
+      | "redefines-table" | "redefines-chaintable" | "sel-keyhash"
+      | "sel-scripthash" | "sel-assetname" | "sel-policyid"
+      | "sel-datumhash" | "sel-data" | "sel-utxo" | "sel-refinput" ->
+          true
+      | _ -> false)
+  | _ -> false
 
 (* (a) cell: unsubscripted refuses (or compiles for the redefines
    positive control). *)
@@ -3236,6 +3271,31 @@ let test_b t sh _ =
       let off, col = find_slot body t.stmt in
       check_cbl_shape ~label ~code ~message ~line:(body_start + off)
         ~col source)
+  | SubOperand when is_r11_unproven_sub t.tid sh.sname -> (
+      (* R11 (controller decisions B2/B3): the element is never a
+         proven [Int], so no CBL-70/72 fires — pin base/new parity
+         (same compile rc, same pluc rc when both compile) instead
+         of the round-9 refusal. *)
+      require_pluc ();
+      let new_exe = require_cli () in
+      let base_exe = require_base () in
+      let mk_sub =
+        match t.mk_sub with None -> t.mk | Some f -> f
+      in
+      let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
+      let source, _ =
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh) ~select:sh.select
+          ~linkage:sh.linkage ~body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+      if base_rc = 0 then (
+        let base_eval, _ = eval_uplc base_out unused_datum_arg in
+        let new_eval, _ = eval_uplc new_out unused_datum_arg in
+        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval
+          new_eval)
+      else ())
   | SubOperand -> (
       let mk_sub =
         match t.mk_sub with None -> t.mk | Some f -> f
@@ -3337,6 +3397,28 @@ let test_form_compare t _ =
       let off, col = find_slot b_body t.stmt in
       check_cbl_shape ~label ~code ~message ~line:(body_start + off)
         ~col b_source)
+  | SubOperand when is_r11_unproven_sub t.tid sh.sname -> (
+      (* R11 (controller decisions B2/B3): the element is never a
+         proven [Int], so no CBL-70/72 fires — pin base/new parity
+         (same compile rc, same pluc rc when both compile) instead
+         of the round-9 refusal. *)
+      require_pluc ();
+      let new_exe = require_cli () in
+      let base_exe = require_base () in
+      let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let b_source, _ =
+        build ~id:("MXB-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
+          ~body:b_body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe b_source in
+      let new_rc, new_out = cli_compile_o1 new_exe b_source in
+      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+      if base_rc = 0 then (
+        let base_eval, _ = eval_uplc base_out unused_datum_arg in
+        let new_eval, _ = eval_uplc new_out unused_datum_arg in
+        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval
+          new_eval)
+      else ())
   | SubOperand -> (
       let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
       let b_source, _ =

@@ -1,0 +1,883 @@
+(** Lane 37 round 11 (controller decisions B1-B4): the general
+    invariant test — the cure for the recurring defect class (every
+    review so far found one more path where a check or the classifier
+    resolved a name differently from the lowering).
+
+    Cross product over operand forms x pictures x use sites. For every
+    cell the test records (a) the hook answer
+    ([CABOL_DEBUG_OPERAND_KIND] on the HEAD exe under test, pre-pass
+    and every use-site line — all lines must agree), (b) the HEAD
+    compile rc + diagnostic code + pluc result at [-O 1] and default,
+    (c) the same triple on MAIN ([CABOL_MATRIX_BASE]).
+
+    Assertions (the invariant):
+    - pinned hook answer [ckind] must be observed (drift fails);
+    - [Identical]: HEAD is byte-identical to MAIN at both levels
+      (rc; equal UPLC bytes when both compile, same diagnostic
+      code+message when both refuse);
+    - [Accept]: HEAD compiles and evaluates rc 0 at both levels
+      (the value has the hooked kind at the typed use site);
+    - [Refuse code]: HEAD refuses with the decided code at both
+      levels (message logged); MAIN's triple is logged (lane-37
+      CBL-69..73 fire where MAIN compiles; CBL-61/57/62 refuse on
+      both — use [RefuseBoth] there);
+    - [RefuseBoth code]: both refuse with the code (same message);
+    - [Excluded]: both reject before lowering with the same message
+      (counted; the summary pins the count).
+    Decided refusal codes appear only where a user decision defines
+    them ([crule] names it per cell class). Precedence per operand:
+    CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 > CBL-69..73.
+
+    The four R6 blocker inputs are cells of this test (B1: [b1-*],
+    B2: [b2-*], B3: [b3-*], B4: [b4-*]) and fail on the round-10 exe
+    (run with [CABOL_REVIEW_CLI] pointing at it). *)
+
+open OUnit2
+
+let head_exe =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some exe -> exe
+  | None ->
+      failwith
+        "reg_CBL37_unknown_is_main requires CABOL_REVIEW_CLI (the HEAD \
+         cabol.exe); refusing to pass without the real compiler"
+
+let main_exe =
+  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
+  | Some exe -> exe
+  | None ->
+      failwith
+        "reg_CBL37_unknown_is_main requires CABOL_MATRIX_BASE (the \
+         MAIN cabol.exe); refusing to pass without the base compiler"
+
+let require_pluc () =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+    failwith
+      "reg_CBL37_unknown_is_main requires pluc on PATH; refusing to \
+       pass without the real evaluator"
+
+let txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+(** Datum builder mirroring the reviewer's probe [arg]: [d] is the
+    DATUM child's own datum. *)
+let datum_arg d =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, \
+     I 0], Constr 0 [%s]]]))"
+    txinfo d
+
+let default_datum = datum_arg "Constr 0 [I 0]"
+let datum_input_n_42 = datum_arg "Constr 0 [I 42]"
+
+let out_ws = "       01 OUT PIC X(24) VALUE \"------------------------\".\n"
+let l_ws = "       01 L PIC 9(3) VALUE 0.\n"
+
+let linkage_unused = ""
+let linkage_datum_q =
+  "       LINKAGE SECTION.\n\
+   \       01 SCRIPT-CONTEXT.\n\
+   \       05 TX.\n\
+   \          10 FILLER PIC X.\n\
+   \       05 RDM.\n\
+   \          10 FILLER PIC X.\n\
+   \       05 SCRIPT-INFO.\n\
+   \          10 DATUM.\n\
+   \             15 Q PIC 9.\n"
+
+let linkage_datum_n pic =
+  Printf.sprintf
+    "       LINKAGE SECTION.\n\
+     \       01 SCRIPT-CONTEXT.\n\
+     \       05 TX.\n\
+     \          10 FILLER PIC X.\n\
+     \       05 RDM.\n\
+     \          10 FILLER PIC X.\n\
+     \       05 SCRIPT-INFO.\n\
+     \          10 DATUM.\n\
+     \             15 INPUT-N PIC %s.\n"
+    pic
+
+let prog ~id ~ws ~linkage ~body =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n\
+     \       CONTRACT-ID. %s.\n\
+     \       SCRIPT-PURPOSE. SPENDING.\n\
+     \       ENVIRONMENT DIVISION.\n\
+     \       CONFIGURATION SECTION.\n\
+     \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+     \       DATA DIVISION.\n\
+     \       WORKING-STORAGE SECTION.\n\
+     %s%s       PROCEDURE DIVISION.\n\
+     \       MAIN-LOGIC.\n\
+     %s       END CONTRACT %s.\n"
+    id ws linkage body id
+
+(** No [KBool] case: [Bool] answers come only from [OpBool]
+    literals and allow-listed boolean builtins, never from a
+    name-resolved operand, so the one-resolution cross product over
+    identifier-like forms has no Bool cell. *)
+type kind = KInt | KBytes | KList | KUnknown
+
+let string_of_kind = function
+  | KInt -> "Int"
+  | KBytes -> "Bytes"
+  | KList -> "List"
+  | KUnknown -> "Unknown"
+
+type outcome =
+  | Identical
+  | Accept
+  | Decided of string * string option
+  | Refuse of string
+  | RefuseBoth of string
+  | Excluded
+
+type cell = {
+  cname : string;
+  cws : string;
+  clinkage : string;
+  cbody : string;
+  cdatum : string;
+  chook : string;
+  ckind : kind;
+  cout : outcome;
+  crule : string;
+  cbudgets : int option list;
+}
+
+let raw_tmp = Filename.get_temp_dir_name ()
+
+let compile_with exe ~label:_ ~source ~hook ~budget ~opt =
+  let path = Filename.temp_file ~temp_dir:raw_tmp "uim" ".cabol" in
+  let out = path ^ ".uplc" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  let env =
+    (match hook with
+    | None -> []
+    | Some h -> [ "CABOL_DEBUG_OPERAND_KIND=" ^ h ])
+    @ (match budget with
+    | None -> []
+    | Some b -> [ "CABOL_DEBUG_PERFORM_CALL_BUDGET=" ^ string_of_int b ])
+  in
+  let env_prefix =
+    String.concat " "
+      (List.map (fun kv -> Filename.quote kv) env)
+  in
+  let cmd =
+    Printf.sprintf "%s %s compile %s -o %s%s"
+      (if env_prefix = "" then "" else "env " ^ env_prefix)
+      (Filename.quote exe) (Filename.quote path)
+      (Filename.quote out)
+      (if opt = "o1" then " -O 1" else "")
+  in
+  let ic = Unix.open_process_in (cmd ^ " 2>&1") in
+  let buf = Buffer.create 1024 in
+  (try
+     while true do
+       Buffer.add_channel buf ic 1
+     done
+  with End_of_file -> ());
+  let output = Buffer.contents buf in
+  let rc =
+    match Unix.close_process_in ic with
+    | Unix.WEXITED n -> n
+    | _ -> 127
+  in
+  let hook_lines =
+    let lines = String.split_on_char '\n' output in
+    List.filter_map
+      (fun line ->
+        let line = String.trim line in
+        let suffix = ": " ^ "" in
+        ignore suffix;
+        match
+          List.find_opt
+            (fun k ->
+              let want = ": " ^ k in
+              let n = String.length line and m = String.length want in
+              n > m && String.sub line (n - m) m = want)
+            [ "Int"; "Bytes"; "Bool"; "List"; "Unknown" ]
+        with
+        | None -> None
+        | Some k ->
+            let n = String.length line and m = String.length (": " ^ k) in
+            Some (String.sub line 0 (n - m), k))
+      lines
+  in
+  (try Sys.remove path with Sys_error _ -> ());
+  (rc, output, out, hook_lines)
+
+let eval_uplc uplc arg =
+  let cmd =
+    Printf.sprintf "pluc --timeout 60 %s --arg %s 2>&1" (Filename.quote uplc)
+      (Filename.quote arg)
+  in
+  let ic = Unix.open_process_in cmd in
+  let buf = Buffer.create 256 in
+  (try
+     while true do
+       Buffer.add_channel buf ic 1
+     done
+  with End_of_file -> ());
+  let output = Buffer.contents buf in
+  let rc =
+    match Unix.close_process_in ic with
+    | Unix.WEXITED n -> n
+    | _ -> 127
+  in
+  let first =
+    match String.split_on_char '\n' output with
+    | l :: _ -> String.trim l
+    | [] -> ""
+  in
+  (rc, first, output)
+
+let unlink_quiet path =
+  try Sys.remove path with Sys_error _ -> ()
+
+(** The refusal line of a compiler output with any temporary file
+    path normalized away (HEAD and MAIN compile different temp
+    files): the first line containing ["error:"], else the trimmed
+    whole output. Diagnostics come in two shapes: ["CPS
+    transformation error: <tmp>.cabol:L:C: error: ..."] (the CPS
+    prefix precedes the path, so stripping to the first colon keeps
+    the path) and ["L:C: error: ..."] or parser ["error:
+    [CABOL-SYNTAX-ERROR] <tmp>.cabol:L:C"]. Normalization drops
+    everything through [".cabol:"], keeping the line:col and the
+    message, which are identical for the same source. *)
+let refusal_text output =
+  let lines = String.split_on_char '\n' output in
+  let cut_after needle line =
+    let nn = String.length needle and hn = String.length line in
+    let rec go i =
+      if i + nn > hn then None
+      else if String.sub line i nn = needle then
+        Some
+          (String.trim (String.sub line (i + nn) (hn - i - nn)))
+      else go (i + 1)
+    in
+    go 0
+  in
+  let norm line =
+    let line = String.trim line in
+    match cut_after ".cabol:" line with
+    | Some rest -> rest
+    | None -> (
+        match cut_after "CPS transformation error:" line with
+        | Some rest -> rest
+        | None -> line)
+  in
+  let contains needle hay =
+    let nn = String.length needle and hn = String.length hay in
+    let rec go i =
+      if i + nn > hn then false
+      else if String.sub hay i nn = needle then true
+      else go (i + 1)
+    in
+    go 0
+  in
+  let rec find = function
+    | [] -> String.trim output
+    | line :: rest ->
+        if contains "error:" line then norm line else find rest
+  in
+  find lines
+
+(** Diagnostic code of a refusal line: the bracketed [CBL-nn] /
+    [DEF-x] token, or the whole line when it carries no code. *)
+let diag_code line =
+  match
+    (try Some (String.index line '[') with Not_found -> None)
+  with
+  | None -> String.trim line
+  | Some i -> (
+      match
+        (try Some (String.index_from line i ']') with Not_found -> None)
+      with
+      | None -> String.trim line
+      | Some j -> String.sub line i (j - i + 1))
+
+(** The emitted UPLC files are byte-identical. *)
+let uplc_equal p q =
+  try
+    let hic = open_in_bin p in
+    let mic = open_in_bin q in
+    let hn = in_channel_length hic in
+    let mn = in_channel_length mic in
+    let hs = really_input_string hic hn in
+    let ms = really_input_string mic mn in
+    close_in hic;
+    close_in mic;
+    hs = ms
+  with Sys_error _ -> false
+
+let log_eval tag who = function
+  | None -> ()
+  | Some (rc, first, _) ->
+      Printf.printf "%s %s eval rc=%d %s\n" tag who rc first
+
+let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
+  match c.cout with
+  | Identical ->
+      assert_equal ~msg:(tag ^ " compile rc") m_rc h_rc;
+      if h_rc = 0 then (
+        let eq = uplc_equal h_uplc m_uplc in
+        unlink_quiet h_uplc;
+        unlink_quiet m_uplc;
+        assert_bool (tag ^ ": UPLC bytes differ") eq)
+      else (
+        unlink_quiet h_uplc;
+        unlink_quiet m_uplc;
+        assert_equal ~msg:(tag ^ " refusal") (refusal_text m_out)
+          (refusal_text h_out))
+  | Accept ->
+      assert_equal ~msg:(tag ^ " HEAD compiles") 0 h_rc;
+      let h_eval =
+        if h_rc = 0 then Some (eval_uplc h_uplc c.cdatum) else None
+      in
+      let m_eval =
+        if m_rc = 0 then Some (eval_uplc m_uplc c.cdatum) else None
+      in
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      log_eval tag "HEAD" h_eval;
+      log_eval tag "MAIN" m_eval;
+      (match h_eval, m_eval with
+      | Some (0, hres, _), Some (0, mres, _) ->
+          assert_equal ~msg:(tag ^ " eval") mres hres
+      | Some (0, _, _), _ ->
+          assert_failure (tag ^ ": MAIN did not compile/evaluate")
+      | Some (rc, result, _), _ ->
+          assert_failure
+            (Printf.sprintf "%s: HEAD eval rc %d: %s" tag rc result)
+      | None, _ -> assert_failure (tag ^ ": HEAD did not compile"))
+  | Decided (want, main_code) ->
+      assert_equal ~msg:(tag ^ " HEAD compiles") 0 h_rc;
+      let h_eval =
+        if h_rc = 0 then Some (eval_uplc h_uplc c.cdatum) else None
+      in
+      let m_eval =
+        if m_rc = 0 then Some (eval_uplc m_uplc c.cdatum) else None
+      in
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      log_eval tag "HEAD" h_eval;
+      log_eval tag "MAIN" m_eval;
+      (match h_eval with
+      | Some (0, hres, _) ->
+          assert_equal ~msg:(tag ^ " HEAD value") want hres
+      | Some (rc, result, _) ->
+          assert_failure
+            (Printf.sprintf "%s: HEAD eval rc %d: %s" tag rc result)
+      | None -> assert_failure (tag ^ ": HEAD did not compile"));
+      (* The decided value must not come from base behavior: MAIN
+         either refuses with the recorded code or evaluates
+         differently. If MAIN ever agrees, recategorize to Accept. *)
+      (match main_code with
+      | None -> (
+          match m_eval with
+          | Some (0, mres, _) ->
+              assert_bool
+                (tag ^ ": MAIN unexpectedly agrees")
+                (mres <> want)
+          | _ -> ())
+      | Some code ->
+          assert_bool
+            (Printf.sprintf "%s: MAIN compiles, want %s" tag code)
+            (m_rc <> 0);
+          assert_equal
+            ~msg:(Printf.sprintf "%s: MAIN code" tag)
+            ("[" ^ code ^ "]")
+            (diag_code (refusal_text m_out)))
+  | Refuse code ->
+      let h_ref = refusal_text h_out in
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      assert_bool
+        (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
+        (h_rc <> 0);
+      assert_equal ~msg:(Printf.sprintf "%s: code" tag)
+        ("[" ^ code ^ "]") (diag_code h_ref);
+      (* Lane-37 CBL-69..73 fire where MAIN compiles. *)
+      assert_equal ~msg:(tag ^ " MAIN compiles") 0 m_rc
+  | RefuseBoth code ->
+      let h_ref = refusal_text h_out in
+      let m_ref = refusal_text m_out in
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      assert_bool
+        (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
+        (h_rc <> 0);
+      assert_bool
+        (Printf.sprintf "%s: MAIN compiles, want %s" tag code)
+        (m_rc <> 0);
+      assert_equal ~msg:(Printf.sprintf "%s: HEAD code" tag)
+        ("[" ^ code ^ "]") (diag_code h_ref);
+      assert_equal ~msg:(tag ^ " refusal") m_ref h_ref
+  | Excluded ->
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      assert_bool (tag ^ ": HEAD compiles, want pre-lowering refusal")
+        (h_rc <> 0);
+      assert_bool (tag ^ ": MAIN compiles, want pre-lowering refusal")
+        (m_rc <> 0);
+      assert_equal ~msg:(tag ^ " refusal") (refusal_text m_out)
+        (refusal_text h_out)
+
+let run_cell (c : cell) _ =
+  require_pluc ();
+  let source = prog ~id:"UIM" ~ws:c.cws ~linkage:c.clinkage ~body:c.cbody in
+  let levels = [ "o1"; "default" ] in
+  (* (1) Hook: pre-pass and every use-site line must carry the pinned
+     answer (skipped for exclusion cells, which never lower). *)
+  (match (if c.chook = "" then None else Some c.chook) with
+  | None -> ()
+  | Some h -> (
+      let _, _, _, hook_lines =
+        compile_with head_exe ~label:c.cname ~source ~hook:(Some h)
+          ~budget:None ~opt:"o1"
+      in
+      assert_bool
+        (Printf.sprintf "%s: no hook lines for %s" c.cname c.chook)
+        (hook_lines <> []);
+      List.iter
+        (fun (nm, k) ->
+          assert_equal ~msg:(Printf.sprintf "%s: hook %s" c.cname nm)
+            (string_of_kind c.ckind) k)
+        hook_lines));
+  (* (2) HEAD vs MAIN at both levels (and budgets). *)
+  List.iter
+    (fun opt ->
+      List.iter
+        (fun budget ->
+          let h_rc, h_out, h_uplc, _ =
+            compile_with head_exe ~label:c.cname ~source
+              ~hook:None ~budget ~opt
+          in
+          let m_rc, m_out, m_uplc, _ =
+            compile_with main_exe ~label:c.cname ~source
+              ~hook:None ~budget ~opt
+          in
+          let tag =
+            Printf.sprintf "%s@%s%s" c.cname opt
+              (match budget with
+              | None -> ""
+              | Some b -> Printf.sprintf "[budget %d]" b)
+          in
+          check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc)
+        c.cbudgets)
+    levels
+
+(* ---------- cell builders ---------- *)
+
+let ind lines =
+  String.concat "\n" (List.map (fun s -> "           " ^ s) lines)
+
+let ss_src slot =
+  ind
+    [
+      Printf.sprintf "STRING %s DELIMITED BY SIZE INTO OUT END-STRING."
+        slot;
+      "GOBACK RETURNING OUT.";
+    ]
+
+let ss_del slot =
+  ind
+    [
+      Printf.sprintf "STRING \"A,B\" DELIMITED BY %s INTO OUT END-STRING."
+        slot;
+      "GOBACK RETURNING OUT.";
+    ]
+
+let us_src slot =
+  ind
+    [
+      Printf.sprintf "UNSTRING %s DELIMITED BY \",\" INTO OUT END-UNSTRING."
+        slot;
+      "GOBACK RETURNING OUT.";
+    ]
+
+let us_del slot =
+  ind
+    [
+      Printf.sprintf "UNSTRING \"A,B\" DELIMITED BY %s INTO OUT END-UNSTRING."
+        slot;
+      "GOBACK RETURNING OUT.";
+    ]
+
+let len_body slot =
+  ind [ Printf.sprintf "COMPUTE L = LENGTH OF %s." slot; "GOBACK RETURNING L." ]
+
+let cmp_body slot lit =
+  ind
+    [
+      Printf.sprintf "IF %s = %s GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF."
+        slot lit;
+    ]
+
+let arith_body slot =
+  ind [ Printf.sprintf "COMPUTE L = %s + 0." slot; "GOBACK RETURNING L." ]
+
+let nul_body slot =
+  ind
+    [
+      Printf.sprintf
+        "IF FUNCTION NULL-LIST(%s) GOBACK RETURNING 1 ELSE GOBACK \
+         RETURNING 0 END-IF."
+        slot;
+    ]
+
+let b1 = [ None ]
+let bthread = [ Some 0; None ]
+
+(* Shared WORKING-STORAGE fragments. *)
+let ws_n9 = "       01 N PIC 9(3) VALUE 42.\n"
+let ws_ns9 = "       01 NS PIC S9(3) VALUE -5.\n"
+let ws_a = "       01 A PIC X(3) VALUE \"ABC\".\n"
+let ws_g_q9 = "       01 G.\n          05 Q9 PIC 9(3) VALUE 42.\n"
+let ws_g_qs9 = "       01 G.\n          05 Q9 PIC S9(3) VALUE -5.\n"
+let ws_outer = "       01 OUTER.\n          05 MID.\n             10 N PIC 9(3) VALUE 42.\n"
+let ws_t9 = "       01 T PIC 9(3) OCCURS 2 TIMES VALUE 7.\n"
+let ws_tx = "       01 TX PIC X(2) OCCURS 2 TIMES VALUE \"AB\".\n"
+let ws_w = "       01 W PIC 9(3) OCCURS 2 TIMES VALUE 7.\n"
+let ws_g1n = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n"
+let ws_g1x = "       01 G OCCURS 2 TIMES.\n          05 N PIC X(3) VALUE \"ABC\".\n"
+let ws_g_occ = "       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 1.\n"
+let ws_dup =
+  "       01 G1.\n          05 X PIC 9(3) VALUE 42.\n       01 H1.\n          05 X PIC 9(3) VALUE 7.\n"
+let ws_redef = "       01 A PIC 9(3) VALUE 42.\n       01 R REDEFINES A PIC 9(3).\n"
+let ws_b1t =
+  "       01 G.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 H.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 X PIC X(3).\n"
+let ws_b1x = ws_b1t ^ out_ws ^ l_ws
+let lk_n pic = linkage_datum_n pic
+
+(* Pinned HEAD eval values (first pluc result line) for Decided cells:
+   OUT is PIC X(24), so results carry "-" (2d) padding to 24 bytes. *)
+let want_i3 = "(program 1.1.0 (con integer 3))"
+let want_bs042 = "(program 1.1.0 (con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+let want_bs07 = "(program 1.1.0 (con bytestring #3030372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+let want_bsAB = "(program 1.1.0 (con bytestring #41422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+
+(* ---------- cells ----------
+   Rule tags: S1 (lane-37 digits ACCEPT), B1..B4 (round-11 controller
+   decisions), CBL-62/57 (lane-29, also on MAIN), CBL-69..73 (lane-37
+   refusals), UNW (element unwrap), EXM (exempt/multiply-bound). *)
+let cells =
+  [
+    (* STRING source. *)
+    { cname = "s01-bare-9"; cws = ws_n9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Decided (want_bs042, None);
+      crule = "S1 digits: HEAD digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "s02-bare-s9"; cws = ws_ns9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "NS"; cdatum = default_datum; chook = "NS"; ckind = KInt;
+      cout = Refuse "CBL-69"; crule = "CBL-69 WS signed"; cbudgets = b1 };
+    { cname = "s03-bare-x"; cws = ws_a ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "A"; cdatum = default_datum; chook = "A"; ckind = KBytes;
+      cout = Accept; crule = "bytes passthrough"; cbudgets = b1 };
+    { cname = "s04-wsqual-9"; cws = ws_g_q9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
+      ckind = KInt; cout = Decided (want_bs042, None);
+      crule = "S1 qualified: HEAD digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "s05-wsqual-s9"; cws = ws_g_qs9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
+      ckind = KInt; cout = Refuse "CBL-69"; crule = "B3 CBL-69 qualified";
+      cbudgets = b1 };
+    { cname = "s06-multiqual-9"; cws = ws_outer ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF MID OF OUTER"; cdatum = default_datum;
+      chook = "N OF MID OF OUTER"; ckind = KInt;
+      cout = Decided (want_bs042, None);
+      crule = "B3 multi-qualified: HEAD digits, MAIN eval-faults";
+      cbudgets = b1 };
+    { cname = "s07-elem-9"; cws = ws_t9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "T(1)"; cdatum = default_datum; chook = "T(1)";
+      ckind = KInt; cout = Decided (want_bs07, None);
+      crule = "S1 element: HEAD digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "s08-elem-x"; cws = ws_tx ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "TX(2)"; cdatum = default_datum; chook = "TX(2)";
+      ckind = KBytes; cout = Decided (want_bsAB, None);
+      crule = "UNW element: HEAD bytes, MAIN eval-faults";
+      cbudgets = b1 };
+    { cname = "s09-elem-unproven"; cws = ws_w ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO W."; "STRING W(1) DELIMITED BY SIZE INTO OUT END-STRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "W(1)"; ckind = KUnknown;
+      cout = Identical; crule = "B2 unproven element"; cbudgets = b1 };
+    { cname = "s10-g1col-9"; cws = ws_g1n ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KList;
+      cout = RefuseBoth "CBL-62"; crule = "B2 column, precedence CBL-62";
+      cbudgets = b1 };
+    { cname = "s11-owntable-9"; cws = ws_t9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "T"; cdatum = default_datum; chook = "T"; ckind = KList;
+      cout = RefuseBoth "CBL-62"; crule = "precedence CBL-62"; cbudgets = b1 };
+    { cname = "s12-link-9"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = ss_src "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Decided (want_bs042, None);
+      crule = "S1 linkage: HEAD digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "s13-link-s9"; cws = out_ws; clinkage = lk_n "S9(3)";
+      cbody = ss_src "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Refuse "CBL-69"; crule = "B3 LINKAGE S9";
+      cbudgets = b1 };
+    { cname = "s14-linkqual-9"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = ss_src "INPUT-N OF DATUM"; cdatum = datum_input_n_42;
+      chook = "INPUT-N OF DATUM"; ckind = KInt;
+      cout = Decided (want_bs042, None);
+      crule = "B3 qualified linkage: HEAD digits, MAIN eval-faults";
+      cbudgets = b1 };
+    { cname = "s15-linkqual-s9"; cws = out_ws; clinkage = lk_n "S9(3)";
+      cbody = ss_src "INPUT-N OF DATUM"; cdatum = datum_input_n_42;
+      chook = "INPUT-N OF DATUM"; ckind = KInt; cout = Refuse "CBL-69";
+      crule = "B3 qualified LINKAGE S9"; cbudgets = b1 };
+    { cname = "s16-missingqual"; cws = "       01 X PIC 9(3) OCCURS 2 TIMES VALUE 42.\n" ^ out_ws;
+      clinkage = linkage_datum_q;
+      cbody = ss_src "X OF DATUM"; cdatum = default_datum; chook = "X OF DATUM";
+      ckind = KUnknown; cout = Identical; crule = "B4 missing qualification";
+      cbudgets = b1 };
+    { cname = "s17-redefines"; cws = ws_redef ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "R"; cdatum = default_datum; chook = "R"; ckind = KInt;
+      cout = Decided (want_bs042, None);
+      crule = "redefines alias: HEAD digits, MAIN eval-faults";
+      cbudgets = b1 };
+    { cname = "s18-dup"; cws = ws_dup ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Decided (want_bs07, None);
+      crule = "S1 EXM: HEAD digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "s19-b1-move"; cws = ws_b1t ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE T TO X."; "STRING X DELIMITED BY SIZE INTO OUT END-STRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "X"; ckind = KUnknown;
+      cout = Identical; crule = "B1 whole-table MOVE"; cbudgets = b1 };
+    { cname = "s20-undeclared"; cws = out_ws; clinkage = linkage_unused;
+      cbody = ss_src "ZZ"; cdatum = default_datum; chook = "ZZ"; ckind = KUnknown;
+      cout = Identical; crule = "undeclared, same refusal"; cbudgets = b1 };
+    (* STRING delimiter. *)
+    { cname = "d01-bare-9"; cws = ws_n9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70"; crule = "CBL-70"; cbudgets = b1 };
+    { cname = "d02-bare-x"; cws = ws_a ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "A"; cdatum = default_datum; chook = "A"; ckind = KBytes;
+      cout = Accept; crule = "bytes passthrough"; cbudgets = b1 };
+    { cname = "d03-qual-9"; cws = ws_g_q9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
+      ckind = KInt; cout = Refuse "CBL-70"; crule = "B3"; cbudgets = b1 };
+    { cname = "d04-quals-9"; cws = ws_g_qs9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
+      ckind = KInt; cout = Refuse "CBL-70"; crule = "B3"; cbudgets = b1 };
+    { cname = "d13-wsqual-shadow";
+      cws = "       01 Q9 PIC X(5) VALUE \"ABCDE\".\n" ^ ws_g_q9 ^ out_ws;
+      clinkage = linkage_unused;
+      cbody = ss_del "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
+      ckind = KInt; cout = Refuse "CBL-70";
+      crule = "B3/B4 shadow: resolved PIC 9(3), not the X(5) shadow";
+      cbudgets = b1 };
+    { cname = "d05-elem-9"; cws = ws_t9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "T(1)"; cdatum = default_datum; chook = "T(1)";
+      ckind = KInt; cout = Refuse "CBL-70"; crule = "B3 subscripted";
+      cbudgets = b1 };
+    { cname = "d06-elem-unproven"; cws = ws_w ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO W."; "STRING \"A,B\" DELIMITED BY W(1) INTO OUT END-STRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "W(1)"; ckind = KUnknown;
+      cout = Identical; crule = "B2 unproven element"; cbudgets = b1 };
+    { cname = "d07-link-9"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = ss_del "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Refuse "CBL-70"; crule = "CBL-70"; cbudgets = b1 };
+    { cname = "d08-linkqual-9"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = ss_del "INPUT-N OF DATUM"; cdatum = datum_input_n_42;
+      chook = "INPUT-N OF DATUM"; ckind = KInt; cout = Refuse "CBL-70";
+      crule = "B3"; cbudgets = b1 };
+    { cname = "d09-linkqual-s9"; cws = out_ws; clinkage = lk_n "S9(3)";
+      cbody = ss_del "INPUT-N OF DATUM"; cdatum = datum_input_n_42;
+      chook = "INPUT-N OF DATUM"; ckind = KInt; cout = Refuse "CBL-70";
+      crule = "B3"; cbudgets = b1 };
+    { cname = "d10-missingqual"; cws = "       01 X PIC 9(3) OCCURS 2 TIMES VALUE 42.\n" ^ out_ws;
+      clinkage = linkage_datum_q;
+      cbody = ss_del "X OF DATUM"; cdatum = default_datum; chook = "X OF DATUM";
+      ckind = KUnknown; cout = Identical; crule = "B4"; cbudgets = b1 };
+    { cname = "d11-g1col"; cws = ws_g1n ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KList;
+      cout = RefuseBoth "CBL-62"; crule = "B2 precedence CBL-62"; cbudgets = b1 };
+    { cname = "d12-owntable"; cws = ws_t9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "T"; cdatum = default_datum; chook = "T"; ckind = KList;
+      cout = RefuseBoth "CBL-62"; crule = "precedence CBL-62"; cbudgets = b1 };
+    (* UNSTRING source. *)
+    { cname = "u01-bare-9"; cws = ws_n9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-72"; crule = "CBL-72"; cbudgets = b1 };
+    { cname = "u02-bare-x"; cws = ws_a ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "A"; cdatum = default_datum; chook = "A"; ckind = KBytes;
+      cout = Accept; crule = "bytes passthrough"; cbudgets = b1 };
+    { cname = "u03-qual-9"; cws = ws_g_q9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
+      ckind = KInt; cout = Refuse "CBL-72"; crule = "B3"; cbudgets = b1 };
+    { cname = "u04-elem-9"; cws = ws_t9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "T(1)"; cdatum = default_datum; chook = "T(1)";
+      ckind = KInt; cout = Refuse "CBL-72"; crule = "B3 subscripted";
+      cbudgets = b1 };
+    { cname = "u05-elem-unproven"; cws = ws_w ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO W."; "UNSTRING W(1) DELIMITED BY \",\" INTO OUT END-UNSTRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "W(1)"; ckind = KUnknown;
+      cout = Identical; crule = "B2 unproven element"; cbudgets = b1 };
+    { cname = "u06-link-9"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = us_src "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Refuse "CBL-72"; crule = "CBL-72"; cbudgets = b1 };
+    { cname = "u07-linkqual-9"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = us_src "INPUT-N OF DATUM"; cdatum = datum_input_n_42;
+      chook = "INPUT-N OF DATUM"; ckind = KInt; cout = Refuse "CBL-72";
+      crule = "B3"; cbudgets = b1 };
+    { cname = "u08-missingqual"; cws = "       01 X PIC 9(3) OCCURS 2 TIMES VALUE 42.\n" ^ out_ws;
+      clinkage = linkage_datum_q;
+      cbody = us_src "X OF DATUM"; cdatum = default_datum; chook = "X OF DATUM";
+      ckind = KUnknown; cout = Identical; crule = "B4"; cbudgets = b1 };
+    { cname = "u09-g1col"; cws = ws_g1n ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KList;
+      cout = RefuseBoth "CBL-62"; crule = "B2 precedence CBL-62"; cbudgets = b1 };
+    { cname = "u10-owntable"; cws = ws_t9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "T"; cdatum = default_datum; chook = "T"; ckind = KList;
+      cout = RefuseBoth "CBL-62"; crule = "precedence CBL-62"; cbudgets = b1 };
+    (* UNSTRING delimiter. *)
+    { cname = "v01-bare-9"; cws = ws_n9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70"; crule = "CBL-70"; cbudgets = b1 };
+    { cname = "v02-bare-x"; cws = ws_a ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "A"; cdatum = default_datum; chook = "A"; ckind = KBytes;
+      cout = Accept; crule = "bytes passthrough"; cbudgets = b1 };
+    { cname = "v03-qual-9"; cws = ws_g_q9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
+      ckind = KInt; cout = Refuse "CBL-70"; crule = "B3"; cbudgets = b1 };
+    { cname = "v04-elem-9"; cws = ws_t9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "T(1)"; cdatum = default_datum; chook = "T(1)";
+      ckind = KInt; cout = Refuse "CBL-70"; crule = "B3 subscripted";
+      cbudgets = b1 };
+    { cname = "v05-link-9"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = us_del "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Refuse "CBL-70"; crule = "CBL-70"; cbudgets = b1 };
+    { cname = "v06-linkqual-9"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = us_del "INPUT-N OF DATUM"; cdatum = datum_input_n_42;
+      chook = "INPUT-N OF DATUM"; ckind = KInt; cout = Refuse "CBL-70";
+      crule = "B3"; cbudgets = b1 };
+    { cname = "v07-missingqual"; cws = "       01 X PIC 9(3) OCCURS 2 TIMES VALUE 42.\n" ^ out_ws;
+      clinkage = linkage_datum_q;
+      cbody = us_del "X OF DATUM"; cdatum = default_datum; chook = "X OF DATUM";
+      ckind = KUnknown; cout = Identical; crule = "B4"; cbudgets = b1 };
+    (* LENGTH OF (bare identifiers only, per the grammar). *)
+    { cname = "l01-bare-9"; cws = ws_n9 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Decided (want_i3, None);
+      crule = "B1 width: HEAD 3, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "l02-bare-x"; cws = ws_a ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "A"; cdatum = default_datum; chook = "A"; ckind = KBytes;
+      cout = Decided (want_i3, None);
+      crule = "B1 bytes: HEAD 3, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "l03-owntable-9"; cws = ws_t9 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "T"; cdatum = default_datum; chook = "T"; ckind = KList;
+      cout = Accept; crule = "B2 table count"; cbudgets = b1 };
+    { cname = "l04-owntable-x"; cws = ws_tx ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "TX"; cdatum = default_datum; chook = "TX"; ckind = KList;
+      cout = Accept; crule = "B2 table count"; cbudgets = b1 };
+    { cname = "l05-g1col-9"; cws = ws_g1n ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KList;
+      cout = Accept; crule = "B2 inherited column"; cbudgets = b1 };
+    { cname = "l06-g1col-x"; cws = ws_g1x ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KList;
+      cout = Accept; crule = "B2 inherited column"; cbudgets = b1 };
+    { cname = "l07-b1-move"; cws = ws_b1x; clinkage = linkage_unused;
+      cbody = ind [ "MOVE T TO X."; "COMPUTE L = LENGTH OF X."; "GOBACK RETURNING L." ];
+      cdatum = default_datum; chook = "X"; ckind = KUnknown;
+      cout = Identical; crule = "B1 whole-table MOVE"; cbudgets = b1 };
+    { cname = "l08-redefines"; cws = ws_redef ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "R"; cdatum = default_datum; chook = "R"; ckind = KInt;
+      cout = Identical; crule = "redefines alias: identical bytes"; cbudgets = b1 };
+    { cname = "l09-dup"; cws = ws_dup ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Decided (want_i3, None);
+      crule = "EXM width: HEAD 3, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "l10-link-9"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = len_body "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Decided (want_i3, Some "BE-CPS-WF");
+      crule = "B1 linkage width: HEAD 3, MAIN BE-CPS-WF"; cbudgets = b1 };
+    { cname = "l11-group-occurs"; cws = ws_g_occ ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "G"; cdatum = default_datum; chook = "G"; ckind = KList;
+      cout = Accept; crule = "B2 PIC-less group table"; cbudgets = b1 };
+    { cname = "l12-b1-threaded"; cws = ws_b1x; clinkage = linkage_unused;
+      cbody = ind [ "MOVE T TO X."; "PERFORM MEASURE."; "PERFORM MEASURE.";
+        "GOBACK RETURNING L."; "MEASURE."; "COMPUTE L = LENGTH OF X." ];
+      cdatum = default_datum; chook = "X"; ckind = KUnknown;
+      cout = Identical; crule = "B1 threaded paragraph"; cbudgets = bthread };
+    { cname = "l13-threaded-int";
+      cws = ws_n9 ^ out_ws ^ l_ws;
+      clinkage = linkage_unused;
+      cbody = ind [ "PERFORM FORMAT-N."; "PERFORM FORMAT-N."; "GOBACK RETURNING L.";
+        "FORMAT-N."; "COMPUTE L = LENGTH OF N." ];
+      cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Decided (want_i3, None);
+      crule = "B1 threaded paragraph: HEAD 3 at budgets 0/default";
+      cbudgets = bthread };
+    (* Comparison with a literal. *)
+    { cname = "c01-bare-9"; cws = ws_n9; clinkage = linkage_unused;
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Accept; crule = "comparison"; cbudgets = b1 };
+    { cname = "c02-elem-9"; cws = ws_t9; clinkage = linkage_unused;
+      cbody = cmp_body "T(1)" "7"; cdatum = default_datum; chook = "T(1)";
+      ckind = KInt; cout = Accept; crule = "comparison element"; cbudgets = b1 };
+    { cname = "c03-g1col"; cws = ws_g1n; clinkage = linkage_unused;
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N"; ckind = KList;
+      cout = RefuseBoth "CBL-62"; crule = "B2 precedence CBL-62"; cbudgets = b1 };
+    { cname = "c04-owntable"; cws = ws_t9; clinkage = linkage_unused;
+      cbody = cmp_body "T" "0"; cdatum = default_datum; chook = "T"; ckind = KList;
+      cout = RefuseBoth "CBL-62"; crule = "precedence CBL-62"; cbudgets = b1 };
+    (* Arithmetic. *)
+    { cname = "m01-bare-9"; cws = ws_n9 ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Accept; crule = "arithmetic"; cbudgets = b1 };
+    { cname = "m02-elem-9"; cws = ws_t9 ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "T(1)"; cdatum = default_datum; chook = "T(1)";
+      ckind = KInt; cout = Accept; crule = "arithmetic element"; cbudgets = b1 };
+    { cname = "m03-link-9"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = arith_body "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Accept; crule = "arithmetic linkage"; cbudgets = b1 };
+    (* Data-any FUNCTION parameter. *)
+    { cname = "f01-g1col-null"; cws = ws_g1n; clinkage = linkage_unused;
+      cbody = nul_body "N"; cdatum = default_datum; chook = "N"; ckind = KList;
+      cout = Accept; crule = "B2 Data-any parameter"; cbudgets = b1 };
+    (* Precedence: CBL-57 (also on MAIN). *)
+    { cname = "p02-link-write"; cws = out_ws; clinkage = lk_n "9(3)";
+      cbody = ind [ "MOVE 1 TO INPUT-N."; "GOBACK RETURNING OUT." ];
+      cdatum = datum_input_n_42; chook = "INPUT-N"; ckind = KInt;
+      cout = RefuseBoth "CBL-57"; crule = "precedence CBL-57"; cbudgets = b1 };
+    (* Exclusions: rejected before lowering with the same message. *)
+    { cname = "x01-syntax"; cws = out_ws; clinkage = linkage_unused;
+      cbody = ind [ "FROBNICATE X." ]; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = Excluded; crule = "excluded: parse error";
+      cbudgets = b1 };
+    { cname = "x02-syntax-ws";
+      cws = "       01 N PIC 9(.\n" ^ out_ws;
+      clinkage = linkage_unused;
+      cbody = ind [ "GOBACK RETURNING OUT." ]; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = Identical;
+      crule = "base behavior: truncated PIC accepted identically on both";
+      cbudgets = b1 };
+  ]
+
+let test_counts _ =
+  let n = List.length cells in
+  let n_excl =
+    List.length (List.filter (fun c -> c.cout = Excluded) cells)
+  in
+  Printf.printf "cells=%d excluded=%d\n" n n_excl;
+  assert_equal ~msg:"cell count" 74 n;
+  assert_equal ~msg:"exclusion count" 1 n_excl
+
+let suite =
+  "reg_CBL37_unknown_is_main"
+  >::: ("counts" >:: test_counts)
+       :: List.map (fun c -> ("cell " ^ c.cname) >:: run_cell c) cells
+
+let () = run_test_tt_main suite
