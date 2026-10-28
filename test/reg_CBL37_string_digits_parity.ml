@@ -1380,28 +1380,34 @@ let row_s_grpsub9_partial_bare_sdel =
     ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
+    (* Round 15 (J1): group-REDEFINES leaf carries no picture in the
+       lowering's record (redef_pic None) — Unknown, MAIN term
+       (fault), not a scanned PIC refusal. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_partial_bare_ssrc =
   { name = "s-grpsub9-partial-bare-ssrc";
     ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    (* Round 15 (J1): group leaf Unknown — MAIN fault, not scanned digits. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_partial_bare_udel =
   { name = "s-grpsub9-partial-bare-udel";
     ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(2).") }
+    (* Round 15 (J1): group leaf Unknown — MAIN fault. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_partial_bare_usrc =
   { name = "s-grpsub9-partial-bare-usrc";
     ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N is numeric (PIC 9(2)); use an alphanumeric item.") }
+    (* Round 15 (J1): group leaf Unknown — MAIN fault. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_partial_qual_sdel =
   { name = "s-grpsub9-partial-qual-sdel";
@@ -1443,28 +1449,32 @@ let row_s_grpsub9_whole_bare_sdel =
     ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+    (* Round 15 (J1): group leaf Unknown — MAIN fault. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_whole_bare_ssrc =
   { name = "s-grpsub9-whole-bare-ssrc";
     ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    (* Round 15 (J1): group leaf Unknown — MAIN fault. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_whole_bare_udel =
   { name = "s-grpsub9-whole-bare-udel";
     ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+    (* Round 15 (J1): group leaf Unknown — MAIN fault. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_whole_bare_usrc =
   { name = "s-grpsub9-whole-bare-usrc";
     ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
+    (* Round 15 (J1): group leaf Unknown — MAIN fault. *)
+    head = EvalFault "Type mismatch: Expected bytestring constant" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_whole_qual_sdel =
   { name = "s-grpsub9-whole-qual-sdel";
