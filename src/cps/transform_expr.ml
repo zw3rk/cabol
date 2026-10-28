@@ -6617,21 +6617,32 @@ let lane37_element_chain ctx op arr =
       | None -> bare_chain field)
   | _ -> bare_chain arr
 
+(** True iff [d] may describe one OCCURS element: no DATA
+    children, no MAP-OF, not optional, DISPLAY usage. Unlike
+    [lane37_scalar_shape] an OCCURS (or OCCURS DYNAMIC) clause of its
+    own is allowed — one occurrence of an own-OCCURS table is the
+    scalar element its picture describes. *)
+let lane37_element_shape (d : data_description) =
+  (not (has_data_children d))
+  && d.map_of = None && (not d.optional_item)
+  && (match d.usage with None | Some Display -> true | _ -> false)
+
 (** The scalar-shaped element declaration an OCCURS element read
     observes, if any (B3: the picture the checks report comes from
-    the declaration the read binds). *)
+    the declaration the read binds — the same occurrence shape the
+    kind rule classifies). *)
 let lane37_element_desc ctx op arr =
   match lane37_element_chain ctx op arr with
   | Some chain -> (
       match ws_chain_last chain with
-      | Some elem when lane37_scalar_shape elem -> Some elem
+      | Some elem when lane37_element_shape elem -> Some elem
       | _ -> None)
   | None -> None
 
 (** The kind of a subscripted element read [arr(idx)] (B2):
     the element kind when proven — the owning table's storage keeps
-    the [List] proof and the element declaration is scalar-shaped
-    with a kind-gating picture (numeric for [Int], alphanumeric for
+    the [List] proof and one occurrence is scalar-shaped with a
+    kind-gating picture (numeric for [Int], alphanumeric for
     [Bytes]); [Unknown] otherwise (unproven tables, group elements,
     linkage/override/undeclared arrays). *)
 let lane37_element_kind ctx op arr =
@@ -6639,7 +6650,7 @@ let lane37_element_kind ctx op arr =
   | None -> `Unknown
   | Some chain -> (
       match (lane37_table_storage_kind ctx chain, ws_chain_last chain) with
-      | Some `List, Some elem when lane37_scalar_shape elem -> (
+      | Some `List, Some elem when lane37_element_shape elem -> (
           match elem.picture with
           | Some pic when cbl76_numeric_pic pic -> `Int
           | Some pic when lane37_pic_is_alpha pic -> `Bytes
