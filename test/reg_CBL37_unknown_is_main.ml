@@ -116,6 +116,50 @@ let prog ~id ~ws ~linkage ~body =
      %s       END CONTRACT %s.\n"
     id ws linkage body id
 
+(* Round 15 (J4): SELECT-bound program builder — ON-CHAIN-IO SECTION
+   with REFERENCE-SCRIPT-CONTROL + SELECT shadowing a WS homonym. *)
+let prog_select ~id ~ws ~select ~body =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n\
+     \       CONTRACT-ID. %s.\n\
+     \       SCRIPT-PURPOSE. SPENDING.\n\
+     \       ENVIRONMENT DIVISION.\n\
+     \       CONFIGURATION SECTION.\n\
+     \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+     \       %s       DATA DIVISION.\n\
+     \       WORKING-STORAGE SECTION.\n\
+     %s       PROCEDURE DIVISION.\n\
+     \       MAIN-LOGIC.\n\
+     %s       END CONTRACT %s.\n"
+    id select ws body id
+
+let select_slx =
+  "       ON-CHAIN-IO SECTION.\n\
+   \       REFERENCE-SCRIPT-CONTROL.\n\
+   \       SELECT SLX ASSIGN TO KEY-HASH \"4142\".\n"
+
+(* Round 15 (J4): script-parameter program builder — SCRIPT-PARAMETERS
+   SECTION before WORKING-STORAGE (parser order). Same-spelling WS
+   homonyms are PARSE-044 on both compilers (fresh-name rule), so no
+   lane-37 site is reached — Excluded cells. *)
+let prog_scriptparam ~id ~ws ~sp ~body =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n\
+     \       CONTRACT-ID. %s.\n\
+     \       SCRIPT-PURPOSE. SPENDING.\n\
+     \       ENVIRONMENT DIVISION.\n\
+     \       CONFIGURATION SECTION.\n\
+     \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+     \       DATA DIVISION.\n\
+     \       SCRIPT-PARAMETERS SECTION.\n\
+     %s       WORKING-STORAGE SECTION.\n\
+     %s       PROCEDURE DIVISION.\n\
+     \       MAIN-LOGIC.\n\
+     %s       END CONTRACT %s.\n"
+    id sp ws body id
+
+let sp_K = "       05 K USAGE DATA.\n"
+
 (** No [KBool] case: [Bool] answers come only from [OpBool]
     literals and allow-listed boolean builtins, never from a
     name-resolved operand, so the one-resolution cross product over
@@ -560,7 +604,14 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
 
 let run_cell (c : cell) _ =
   require_pluc ();
-  let source = prog ~id:"UIM" ~ws:c.cws ~linkage:c.clinkage ~body:c.cbody in
+  (* Round 15 (J4): SELECT/script-param cells use dedicated builders. *)
+  let source =
+    if String.starts_with ~prefix:"j-sel" c.cname then
+      prog_select ~id:"UIM" ~ws:c.cws ~select:select_slx ~body:c.cbody
+    else if String.starts_with ~prefix:"j-sp" c.cname then
+      prog_scriptparam ~id:"UIM" ~ws:c.cws ~sp:sp_K ~body:c.cbody
+    else prog ~id:"UIM" ~ws:c.cws ~linkage:c.clinkage ~body:c.cbody
+  in
   let levels = [ "o1"; "default" ] in
   (* (1) Hook: pre-pass and every use-site line must carry the pinned
      answer (skipped for exclusion cells, which never lower). *)
@@ -598,6 +649,24 @@ let run_cell (c : cell) _ =
               | None -> ""
               | Some b -> Printf.sprintf "[budget %d]" b)
           in
+          (* J3 (controller decision J): the check and the hook come
+             from the same function, so they cannot disagree — for
+             every invariant cell at a lane-37 site where no decided
+             rule fires (Identical outcome), a hook of Unknown implies
+             HEAD outcome == MAIN outcome (term or refusal and message).
+             Decided refusals (CBL-69/70/72 where the lowered item
+             itself is signed/numeric, CBL-71 groups, CBL-62/63/64/65
+             main-side) may refuse with an Unknown hook — the J4 table
+             records which constructor triggers which. *)
+          (if c.ckind = KUnknown && c.chook <> "" && c.cout = Identical then (
+             assert_equal ~msg:(tag ^ " J3 Unknown hook: compile rc")
+               m_rc h_rc;
+             if h_rc = 0 then (
+               let eq = uplc_equal h_uplc m_uplc in
+               assert_bool (tag ^ " J3 Unknown hook: UPLC bytes differ") eq)
+             else
+               assert_equal ~msg:(tag ^ " J3 Unknown hook: refusal")
+                 (refusal_text m_out) (refusal_text h_out)));
           check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc)
         c.cbudgets)
     levels;
@@ -643,8 +712,9 @@ let us_del slot =
       "GOBACK RETURNING OUT.";
     ]
 
-let len_body slot =
-  ind [ Printf.sprintf "COMPUTE L = LENGTH OF %s." slot; "GOBACK RETURNING L." ]
+let len_line slot = Printf.sprintf "COMPUTE L = LENGTH OF %s." slot
+
+let len_body slot = ind [ len_line slot; "GOBACK RETURNING L." ]
 
 let cmp_body slot lit =
   ind
@@ -667,6 +737,7 @@ let nul_body slot =
 
 let b1 = [ None ]
 let bthread = [ Some 0; None ]
+let b0 = [ Some 0 ]
 
 (* Shared WORKING-STORAGE fragments. *)
 let ws_n9 = "       01 N PIC 9(3) VALUE 42.\n"
@@ -687,7 +758,143 @@ let ws_redef = "       01 A PIC 9(3) VALUE 42.\n       01 R REDEFINES A PIC 9(3)
 let ws_b1t =
   "       01 G.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 H.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 X PIC X(3).\n"
 let ws_b1x = ws_b1t ^ out_ws ^ l_ws
+(* Round 14 (controller decision H1): alias-shadow WORKING-STORAGE
+   fragments -- a nested REDEFINES alias in group G and a same-named
+   plain item in group H, PIC classes crossed. *)
+let ws_asA =
+  "       01 G.\n          05 BASE PIC 9(3) VALUE 42.\n          05 N REDEFINES BASE PIC S9(3).\n       01 H.\n          05 N PIC X(3) VALUE \"ABC\".\n"
+let ws_asB =
+  "       01 G.\n          05 BASE PIC S9(3) VALUE -5.\n          05 N REDEFINES BASE PIC X(3).\n       01 H.\n          05 N PIC 9(3) VALUE 42.\n"
+let ws_asC =
+  "       01 G.\n          05 BASE PIC X(3) VALUE \"ABC\".\n          05 N REDEFINES BASE PIC 9(3).\n       01 H.\n          05 N PIC S9(3) VALUE -5.\n"
+(* Round 15 (controller decision J4): alias-vs-alias homonyms — a
+   top-level REDEFINES alias and a nested REDEFINES alias over the
+   same base, in either order, and two nested aliases in different
+   groups. The lowering reads the winning alias (the redefines-map
+   entry); the other is a homonym. Crossed PICs (S9 vs X, X vs 9,
+   9 vs S9). *)
+let ws_ownA =
+  "       01 BASE PIC X(3) VALUE \"ABC\".\n       01 G.\n          05 N REDEFINES BASE PIC S9(3).\n       01 N REDEFINES BASE PIC X(3).\n"
+let ws_ownB =
+  "       01 BASE PIC 9(3) VALUE 42.\n       01 G.\n          05 N REDEFINES BASE PIC 9(3).\n       01 N REDEFINES BASE PIC S9(3).\n"
+let ws_ownC =
+  "       01 BASE PIC 9(3) VALUE 42.\n       01 G.\n          05 N REDEFINES BASE PIC S9(3).\n       01 H.\n          05 N REDEFINES BASE PIC X(3).\n"
+(* Round 15 (J4): group-REDEFINES leaves — an elementary leaf under a
+   REDEFINES group (DEF-B-03, redef_pic None) with an earlier and a
+   later signed homonym. The lowering reads the leaf window over the
+   base (Unknown picture); the homonym is a plain item. *)
+let ws_grp_early =
+  "       01 G.\n          05 N PIC S9(3) VALUE -5.\n       01 BASE PIC X(3) VALUE \"ABC\".\n       01 RG REDEFINES BASE.\n          05 N PIC X(3).\n"
+let ws_grp_late =
+  "       01 BASE PIC X(3) VALUE \"ABC\".\n       01 RG REDEFINES BASE.\n          05 N PIC X(3).\n       01 G2.\n          05 N PIC S9(3) VALUE -5.\n"
+(* Round 16 (controller decision K1): group-REDEFINES leaves with a
+   same-named homonym before AND after, crossed PIC classes. The
+   lowering reads the group leaf; its picture comes from the walk
+   (redef_pic), never from a homonym — so the leaf picture decides
+   exactly as own-REDEFINES aliases. *)
+let ws_k_grp9 =
+  "       01 H1.\n          05 N PIC S9(3) VALUE -5.\n       01 RAW PIC 9(5) VALUE 12345.\n       01 GRP REDEFINES RAW.\n          05 N PIC 9(2).\n       01 H2.\n          05 N PIC S9(3) VALUE -5.\n"
+(* K1 whole-window leaves: the leaf spans its base, so a MAIN-term
+   read is byte-identical to MAIN. (Partial-window MAIN-term reads
+   are alpha-variant to MAIN since round 13 — a pre-existing
+   gensym-counter gap in the shared window path, identical on R15L;
+   the 9-leaf cells keep partial windows mirroring the restored
+   round-14 rows, where every site is decided and needs no byte
+   comparison.) *)
+let ws_k_grpS9 =
+  "       01 H1.\n          05 N PIC X(3) VALUE \"ABC\".\n       01 RAW PIC 9(2) VALUE 42.\n       01 GRP REDEFINES RAW.\n          05 N PIC S9(2).\n       01 H2.\n          05 N PIC X(3) VALUE \"ABC\".\n"
+let ws_k_grpX =
+  "       01 H1.\n          05 N PIC S9(3) VALUE -5.\n       01 BASE PIC X(2) VALUE \"AB\".\n       01 RG REDEFINES BASE.\n          05 N PIC X(2).\n       01 H2.\n          05 N PIC S9(3) VALUE -5.\n"
+let want_grp12 =
+  "(program 1.1.0 (con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+(* Round 15 (J4): MAP binder shadowing — LINKAGE MAP-OF with WS K/V
+   homonyms. The binder holds raw Data; the WS homonym is shadowed.
+   An extra MOVE to the WS homonym drops its storage proof so the
+   pre-pass also answers Unknown (all hook lines agree). *)
+let lk_mapM =
+  "       LINKAGE SECTION.\n\
+   \       01 SCRIPT-CONTEXT.\n\
+   \       05 TX.\n\
+   \          10 FILLER PIC X.\n\
+   \       05 RDM.\n\
+   \          10 FILLER PIC X.\n\
+   \       05 SCRIPT-INFO.\n\
+   \          10 DATUM.\n\
+   \             15 M MAP-OF BYTESTRING TO BYTESTRING.\n"
+let ws_mapK_S9 = "       01 K PIC S9(3) VALUE -5.\n       01 V PIC X(3) VALUE \"XYZ\".\n"
+let ws_mapK_9 = "       01 K PIC 9(3) VALUE 42.\n       01 V PIC X(3) VALUE \"XYZ\".\n"
+let ws_mapK_X = "       01 K PIC X(3) VALUE \"ABC\".\n       01 V PIC X(3) VALUE \"XYZ\".\n"
+let ws_mapV_S9 = "       01 K PIC X(3) VALUE \"ABC\".\n       01 V PIC S9(3) VALUE -5.\n"
+let ws_mapV_9 = "       01 K PIC X(3) VALUE \"ABC\".\n       01 V PIC 9(3) VALUE 42.\n"
+let ws_mapV_X = "       01 K PIC X(3) VALUE \"ABC\".\n       01 V PIC X(3) VALUE \"XYZ\".\n"
+let datum_map = datum_arg "Constr 0 [Map [(B #414243, B #56)]]"
+(* SEARCH loop-binder base table (loop binder VARYING index). *)
+let ws_search_tab = "       01 T PIC 9(3) OCCURS 2 TIMES VALUE 7.\n"
+let ws_loopK_S9 = "       01 K PIC S9(3) VALUE -5.\n"
+let ws_loopK_9 = "       01 K PIC 9(3) VALUE 42.\n"
+let ws_loopK_X = "       01 K PIC X(3) VALUE \"ABC\".\n"
+(* Round 15 (J4): SELECT-bound shadowing — WS SLX homonyms (S9, 9, X)
+   shadowed by SELECT SLX (KEY-HASH). The SELECT scalar holds
+   reference-input bytes; the WS homonym is never read. *)
+let ws_sel_S9 = "       01 SLX PIC S9(3) VALUE -5.\n"
+let ws_sel_9 = "       01 SLX PIC 9(3) VALUE 42.\n"
+let ws_sel_X = "       01 SLX PIC X(3) VALUE \"ABC\".\n"
+(* Round 15 (J4): script-param WS homonyms — same spelling as the
+   SCRIPT-PARAMETERS binder (PARSE-044 fresh-name rule). *)
+let ws_sp_S9 = "       01 K PIC S9(3) VALUE -5.\n"
+let ws_sp_9 = "       01 K PIC 9(3) VALUE 42.\n"
+let ws_sp_X = "       01 K PIC X(3) VALUE \"ABC\".\n"
 let lk_n pic = linkage_datum_n pic
+(* Round 12 (controller decision N1): SHADOW dimension — the same
+   name declared in two groups with different PIC classes, so
+   first-match, last-match and qualified resolution pick different
+   items. G shadows first, H wins the last-match read. *)
+let ws_sh_src =
+  "       01 G.\n          05 X PIC X(8) VALUE \"ABCDEFGH\".\n             88 FLAG VALUE \"ABCDEFGH\".\n       01 H.\n          05 X PIC 9(3) VALUE 42.\n"
+let ws_sh_cmp =
+  "       01 G.\n          05 X PIC 9(3) VALUE 42.\n       01 H.\n          05 X PIC X(3) VALUE \"ABC\".\n"
+let ws_sh_tgt =
+  "       01 G.\n          05 TGT PIC X(8) VALUE \"--------\".\n             88 TFLAG VALUE \"--------\".\n       01 H.\n          05 TGT PIC 9(3) VALUE 0.\n"
+let ws_sh_ptr =
+  "       01 G.\n          05 PT PIC 9(3) VALUE 1.\n             88 PFLAG VALUE 1.\n       01 H.\n          05 PT PIC X(3) VALUE \"ABC\".\n"
+let ws_sh_tl =
+  "       01 G.\n          05 TL PIC 9(3) VALUE 0.\n       01 H.\n          05 TL PIC X(3) VALUE \"ABC\".\n"
+let ws_sh_tab =
+  "       01 G.\n          05 T PIC X(2) OCCURS 2 TIMES VALUE \"AB\".\n       01 H.\n          05 T PIC 9(3) OCCURS 2 TIMES VALUE 7.\n"
+(* Round 12 (controller decision F1): the lane-29 exemption case — a
+   MULTIPLY-BOUND name whose resolved chain carries an OCCURS
+   item-or-ancestor. *)
+let ws_f1 =
+  "       01 N PIC 9(3) VALUE 0.\n       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n"
+(* Round 13 (controller decision G1): the buried-OCCURS case — the
+   OCCURS ancestor sits mid-chain (head G, leaf N). *)
+let ws_f1b =
+  "       01 N PIC 9(3) VALUE 0.\n       01 G.\n          05 T OCCURS 2 TIMES.\n             10 N PIC 9(3) VALUE 42.\n"
+(* Round 13 (controller decision N1/G2): same-kind SHADOW pairs with
+   different widths — first-match and last-match widths differ, so a
+   last-match width lookup changes the term. *)
+let ws_w_tgt83 =
+  "       01 G.\n          05 TGT PIC X(8) VALUE \"--------\".\n       01 H.\n          05 TGT PIC X(3) VALUE \"---\".\n"
+let ws_w_tgt38 =
+  "       01 G.\n          05 TGT PIC X(3) VALUE \"---\".\n       01 H.\n          05 TGT PIC X(8) VALUE \"--------\".\n"
+let ws_w_tgt312 =
+  "       01 G.\n          05 TGT PIC X(3) VALUE \"---\".\n       01 H.\n          05 TGT PIC X(12) VALUE \"------------\".\n"
+let ws_w_sptr312 =
+  "       01 G.\n          05 TGT PIC X(3) VALUE \"---\".\n       01 H.\n          05 TGT PIC X(12) VALUE \"------------\".\n       01 PT PIC 9 VALUE 1.\n"
+let ws_w_usrc =
+  "       01 G.\n          05 SRC PIC X(3) VALUE \"ABC\".\n       01 H.\n          05 SRC PIC X(12) VALUE \"ABCDEFGHIJKL\".\n       01 PT PIC 9 VALUE 1.\n"
+let linkage_datum_occ =
+  "       LINKAGE SECTION.\n\
+   \       01 SCRIPT-CONTEXT.\n\
+   \       05 TX.\n\
+   \          10 FILLER PIC X.\n\
+   \       05 RDM.\n\
+   \          10 FILLER PIC X.\n\
+   \       05 SCRIPT-INFO.\n\
+   \          10 DATUM.\n\
+   \             15 G OCCURS 2 TIMES.\n\
+   \                20 INPUT-N PIC 9(3).\n"
+let datum_ab = datum_arg "Constr 0 [B #4142]"
 
 (* Pinned HEAD eval values (first pluc result line) for Decided cells:
    OUT is PIC X(24), so results carry "-" (2d) padding to 24 bytes. *)
@@ -695,6 +902,8 @@ let want_i3 = "(program 1.1.0 (con integer 3))"
 let want_bs042 = "(program 1.1.0 (con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bs07 = "(program 1.1.0 (con bytestring #3030372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bsAB = "(program 1.1.0 (con bytestring #41422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+let want_bs000 = "(program 1.1.0 (con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+let want_i2 = "(program 1.1.0 (con integer 2))"
 
 (* ---------- cells ----------
    Rule tags: S1 (lane-37 digits ACCEPT), B1..B4 (round-11 controller
@@ -984,10 +1193,544 @@ let cells =
       cbody = ind [ "MOVE 1 TO INPUT-N."; "GOBACK RETURNING OUT." ];
       cdatum = datum_input_n_42; chook = "INPUT-N"; ckind = KInt;
       cout = RefuseBoth "CBL-57"; crule = "precedence CBL-57"; cbudgets = b1 };
+    (* SHADOW dimension (round 12, N1): first-match, last-match and
+       qualified resolution pick different PIC classes. *)
+    { cname = "sh-src-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Decided (want_bs042, None);
+      crule = "N1 SHADOW source bare: last match wins (digits)"; cbudgets = b1 };
+    { cname = "sh-src-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW source qualified G: bytes"; cbudgets = b1 };
+    { cname = "sh-src-h"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Decided (want_bs042, None);
+      crule = "N1 SHADOW source qualified H: digits"; cbudgets = b1 };
+    { cname = "sh-del-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "N1 SHADOW delimiter bare: last match numeric"; cbudgets = b1 };
+    { cname = "sh-del-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW delimiter qualified G"; cbudgets = b1 };
+    { cname = "sh-del-h"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Refuse "CBL-70";
+      crule = "N1 SHADOW delimiter qualified H: numeric"; cbudgets = b1 };
+    { cname = "sh-usrc-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "N1 SHADOW unsource bare: last match numeric"; cbudgets = b1 };
+    { cname = "sh-usrc-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW unsource qualified G"; cbudgets = b1 };
+    { cname = "sh-usrc-h"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Refuse "CBL-72";
+      crule = "N1 SHADOW unsource qualified H: numeric"; cbudgets = b1 };
+    { cname = "sh-udel-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "N1 SHADOW undelimiter bare"; cbudgets = b1 };
+    { cname = "sh-udel-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW undelimiter qualified G"; cbudgets = b1 };
+    { cname = "sh-udel-h"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Refuse "CBL-70";
+      crule = "N1 SHADOW undelimiter qualified H"; cbudgets = b1 };
+    { cname = "sh-tgt-bare"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"X\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
+      cout = RefuseBoth "CBL-63";
+      crule = "N1/H1 SHADOW target bare: first match is a group item, both refuse"; cbudgets = b1 };
+    { cname = "sh-ptr-bare"; cws = ws_sh_ptr ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"X\" DELIMITED BY SIZE INTO OUT WITH POINTER PT END-STRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "PT"; ckind = KUnknown;
+      cout = RefuseBoth "CBL-64";
+      crule = "N1/H1 SHADOW pointer bare: first match is a group item, both refuse"; cbudgets = b1 };
+    { cname = "sh-urcv-bare"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING \"AB\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
+      cout = RefuseBoth "CBL-63";
+      crule = "N1/H1 SHADOW unstring target bare: first match is a group item, both refuse"; cbudgets = b1 };
+    { cname = "sh-tally-bare"; cws = ws_sh_tl ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING \"AB\" DELIMITED BY \",\" INTO OUT TALLYING IN TL END-UNSTRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "TL"; ckind = KUnknown;
+      cout = Identical;
+      crule = "N1/H1 SHADOW tallying bare: first match is an integer slot, both compile identically"; cbudgets = b1 };
+    { cname = "sh-len-tab"; cws = ws_sh_tab ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "T"; cdatum = default_datum; chook = "T";
+      ckind = KUnknown; cout = Accept;
+      crule = "N1 SHADOW length: F1 exemption answers Unknown, count 2"; cbudgets = b1 };
+    { cname = "sh-cmp-bare"; cws = ws_sh_cmp; clinkage = linkage_unused;
+      cbody = cmp_body "X" "\"ABC\""; cdatum = default_datum; chook = "X";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW comparison bare"; cbudgets = b1 };
+    { cname = "sh-cmp-g"; cws = ws_sh_cmp; clinkage = linkage_unused;
+      cbody = cmp_body "X OF G" "42"; cdatum = default_datum; chook = "X OF G";
+      ckind = KInt; cout = Accept;
+      crule = "N1 SHADOW comparison qualified G"; cbudgets = b1 };
+    { cname = "sh-cmp-h"; cws = ws_sh_cmp; clinkage = linkage_unused;
+      cbody = cmp_body "X OF H" "\"ABC\""; cdatum = default_datum; chook = "X OF H";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW comparison qualified H"; cbudgets = b1 };
+    { cname = "sh-arith-bare"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Accept;
+      crule = "N1 SHADOW arithmetic bare: last match wins"; cbudgets = b1 };
+    { cname = "sh-arith-g"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Identical;
+      crule = "N1 SHADOW arithmetic qualified G: base behavior"; cbudgets = b1 };
+    { cname = "sh-arith-h"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Accept;
+      crule = "N1 SHADOW arithmetic qualified H"; cbudgets = b1 };
+    { cname = "sh-fun-bare"; cws = ws_sh_tab; clinkage = linkage_unused;
+      cbody = nul_body "T"; cdatum = default_datum; chook = "T";
+      ckind = KUnknown; cout = Identical;
+      crule = "N1 SHADOW function bare: F1 exemption, base behavior"; cbudgets = b1 };
+    { cname = "sh-fun-g"; cws = ws_sh_tab; clinkage = linkage_unused;
+      cbody = nul_body "T OF G"; cdatum = default_datum; chook = "T OF G";
+      ckind = KUnknown; cout = Identical;
+      crule = "N1 SHADOW function qualified G: F1 exemption"; cbudgets = b1 };
+    { cname = "sh-fun-h"; cws = ws_sh_tab; clinkage = linkage_unused;
+      cbody = nul_body "T OF H"; cdatum = default_datum; chook = "T OF H";
+      ckind = KUnknown; cout = Identical;
+      crule = "N1 SHADOW function qualified H: F1 exemption"; cbudgets = b1 };
+    (* F1 exemption cells: a read of a MULTIPLY-BOUND name whose
+       resolved chain carries an OCCURS answers Unknown. *)
+    { cname = "f1-arith"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "F1 exempt arithmetic: Unknown, 42 as at MAIN"; cbudgets = b1 };
+    { cname = "f1-arith-sub"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N(1)"; cdatum = default_datum; chook = "N(1)";
+      ckind = KUnknown; cout = Identical;
+      crule = "F1 exempt subscripted read: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1-src"; cws = ws_f1 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "F1 exempt STRING source: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1-len"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "F1 exempt LENGTH: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1-cmp"; cws = ws_f1; clinkage = linkage_unused;
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Accept;
+      crule = "F1 exempt comparison: Unknown, 1 as at MAIN"; cbudgets = b1 };
+    { cname = "f1-write-bare"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO N."; "COMPUTE L = N + 0."; "GOBACK RETURNING L." ];
+      cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Accept;
+      crule = "F1 scalar write then bare read: Unknown, 5"; cbudgets = b1 };
+    { cname = "f1-write-sub"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO N."; "COMPUTE L = N(1) + 0."; "GOBACK RETURNING L." ];
+      cdatum = default_datum; chook = "N(1)"; ckind = KUnknown;
+      cout = Identical;
+      crule = "F1 scalar write then subscripted read: Unknown"; cbudgets = b1 };
+    { cname = "f1-write-tab"; cws = ws_f1; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO N.";
+        "IF FUNCTION NULL-LIST(G) GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF." ];
+      cdatum = default_datum; chook = "G"; ckind = KUnknown;
+      cout = Accept;
+      crule = "F1 scalar write drops the table proof: Unknown, 0"; cbudgets = b1 };
+    (* Buried-OCCURS F1 cells (round 13, G1): the OCCURS ancestor
+       sits mid-chain. Every read answers Unknown and matches MAIN
+       byte-identically (Unknown = MAIN); the subscripted arithmetic
+       read covers the element-kind path. *)
+    { cname = "f1b-arith"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried arithmetic: Unknown, 42 as at MAIN"; cbudgets = b1 };
+    { cname = "f1b-arith-sub"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N(1)"; cdatum = default_datum; chook = "N(1)";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried subscripted arithmetic: Unknown, base behavior";
+      cbudgets = b1 };
+    { cname = "f1b-src"; cws = ws_f1b ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried STRING source: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1b-len"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried LENGTH: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1b-cmp"; cws = ws_f1b; clinkage = linkage_unused;
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "G1 buried comparison: Unknown, base behavior"; cbudgets = b1 };
+    (* Same-kind SHADOW width cells (round 13, N1/G2): every cell
+       asserts HEAD == MAIN byte-identically at both levels. A
+       last-match width lookup (round 12) changes each w-tgt/w-sptr
+       term or refuses each pointer case with CBL-64, so all but the
+       w-urcv coverage pair fail on the round-12 exe. *)
+    { cname = "w-tgt-835"; cws = ws_w_tgt83; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical; crule = "G2 width 8-vs-3 target, 5 bytes";
+      cbudgets = b1 };
+    { cname = "w-tgt-385"; cws = ws_w_tgt38; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical; crule = "G2 width 3-vs-8 target, 5 bytes";
+      cbudgets = b1 };
+    { cname = "w-tgt-831"; cws = ws_w_tgt83; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"A\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical; crule = "G2 width 8-vs-3 target, 1 byte";
+      cbudgets = b1 };
+    { cname = "w-tgt-3125"; cws = ws_w_tgt312; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical; crule = "G2 width 3-vs-12 target, 5 bytes";
+      cbudgets = b1 };
+    { cname = "w-sptr-312"; cws = ws_w_sptr312; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT WITH POINTER PT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
+      cout = Identical;
+      crule = "G2 STRING pointer over 3-vs-12 target widths"; cbudgets = b1 };
+    { cname = "w-usrc-ptr"; cws = ws_w_usrc ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING SRC DELIMITED BY \",\" INTO OUT WITH POINTER PT END-UNSTRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "SRC"; ckind = KBytes;
+      cout = Identical;
+      crule = "G2 UNSTRING source 3-vs-12 with pointer"; cbudgets = b1 };
+    { cname = "w-urcv-83"; cws = ws_w_tgt83; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING \"AAAAA\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
+      cout = Identical; crule = "G2 UNSTRING INTO 8-vs-3 receiver";
+      cbudgets = b1 };
+    { cname = "w-urcv-312"; cws = ws_w_tgt312; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING \"AAAAA\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
+      cout = Identical; crule = "G2 UNSTRING INTO 3-vs-12 receiver";
+      cbudgets = b1 };
+    (* Round 14 (controller decision H1): alias-shadow cells — a
+       nested REDEFINES alias in one group and a same-named plain
+       item in another, with PIC classes crossed (A: alias S9 vs
+       item X; B: alias X vs item 9; C: alias 9 vs item S9).
+       Lane-37 checks judge the lowered declaration: bare N and
+       N OF H lower the plain item, N OF G lowers the alias.
+       Where the lowered item is alphanumeric the two compilers
+       agree byte-identically (Identical); where it is unsigned
+       numeric the S1/LENGTH OF value is decided (MAIN faults);
+       where it is signed the decided CBL-69/70/72 fires (MAIN
+       compiles and faults). The review input is asA-src-N and
+       asA-src-NH. The review input cells fail on the round-13 exe, which judged
+       the alias instead of the lowered item. *)
+    { cname = "asA-src-N"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A src N: lowered X item, identical ABC bytes"; cbudgets = b1 };
+    { cname = "asA-del-N"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A del N: lowered X item, identical"; cbudgets = b1 };
+    { cname = "asA-usrc-N"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A usrc N: lowered X item, identical"; cbudgets = b1 };
+    { cname = "asA-udel-N"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A udel N: lowered X item, identical"; cbudgets = b1 };
+    { cname = "asA-cmp-N"; cws = ws_asA; clinkage = linkage_unused;
+      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A cmp N: lowered X item, identical"; cbudgets = b1 };
+    { cname = "asA-arith-N"; cws = ws_asA ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A arith N: both refuse TYPE001 on alphanumeric, identical"; cbudgets = b1 };
+    { cname = "asA-src-NG"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Refuse "CBL-69";
+      crule = "H1 alias-shadow A src NG: lowered S9 alias triggers decided CBL-69"; cbudgets = b1 };
+    { cname = "asA-del-NG"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow A del NG: lowered S9 alias triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asA-usrc-NG"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "H1 alias-shadow A usrc NG: lowered S9 alias triggers decided CBL-72"; cbudgets = b1 };
+    { cname = "asA-udel-NG"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow A udel NG: lowered S9 alias triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asA-cmp-NG"; cws = ws_asA; clinkage = linkage_unused;
+      cbody = cmp_body "N OF G" "\"ABC\""; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow A cmp NG: lowered S9 alias, identical fault"; cbudgets = b1 };
+    { cname = "asA-arith-NG"; cws = ws_asA ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF G"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow A arith NG: both refuse TYPE001, identical"; cbudgets = b1 };
+    { cname = "asA-src-NH"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A src NH: lowered X item, identical bytes"; cbudgets = b1 };
+    { cname = "asA-del-NH"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A del NH: lowered X item, identical"; cbudgets = b1 };
+    { cname = "asA-usrc-NH"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A usrc NH: lowered X item, identical"; cbudgets = b1 };
+    { cname = "asA-udel-NH"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A udel NH: lowered X item, identical"; cbudgets = b1 };
+    { cname = "asA-cmp-NH"; cws = ws_asA; clinkage = linkage_unused;
+      cbody = cmp_body "N OF H" "\"ABC\""; cdatum = default_datum; chook = "N OF H"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A cmp NH: lowered X item, identical"; cbudgets = b1 };
+    { cname = "asA-arith-NH"; cws = ws_asA ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF H"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow A arith NH: both refuse TYPE001, identical"; cbudgets = b1 };
+    { cname = "asA-len-bare"; cws = ws_asA ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Decided (want_i3, None);
+      crule = "H1 alias-shadow A length bare: lowered item width 3, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "asB-src-N"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Decided (want_bs042, None);
+      crule = "H1 alias-shadow B src N: lowered 9 item: S1 digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "asB-del-N"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow B del N: lowered 9 item triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asB-usrc-N"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "H1 alias-shadow B usrc N: lowered 9 item triggers decided CBL-72"; cbudgets = b1 };
+    { cname = "asB-udel-N"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow B udel N: lowered 9 item triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asB-cmp-N"; cws = ws_asB; clinkage = linkage_unused;
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow B cmp N: lowered 9 item, identical fault"; cbudgets = b1 };
+    { cname = "asB-arith-N"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow B arith N: lowered 9 item, identical 42"; cbudgets = b1 };
+    { cname = "asB-src-NG"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow B src NG: lowered X alias window, identical"; cbudgets = b1 };
+    { cname = "asB-del-NG"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow B del NG: lowered X alias window, identical"; cbudgets = b1 };
+    { cname = "asB-usrc-NG"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow B usrc NG: lowered X alias window, identical fault"; cbudgets = b1 };
+    { cname = "asB-udel-NG"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow B udel NG: lowered X alias window, identical"; cbudgets = b1 };
+    { cname = "asB-cmp-NG"; cws = ws_asB; clinkage = linkage_unused;
+      cbody = cmp_body "N OF G" "42"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow B cmp NG: lowered X alias window, identical fault"; cbudgets = b1 };
+    { cname = "asB-arith-NG"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
+      cout = Identical;
+      crule = "H1 alias-shadow B arith NG: lowered X alias window, identical per level"; cbudgets = b1 };
+    { cname = "asB-src-NH"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Decided (want_bs042, None);
+      crule = "H1 alias-shadow B src NH: lowered 9 item: S1 digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "asB-del-NH"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow B del NH: lowered 9 item triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asB-usrc-NH"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "H1 alias-shadow B usrc NH: lowered 9 item triggers decided CBL-72"; cbudgets = b1 };
+    { cname = "asB-udel-NH"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow B udel NH: lowered 9 item triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asB-cmp-NH"; cws = ws_asB; clinkage = linkage_unused;
+      cbody = cmp_body "N OF H" "42"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow B cmp NH: lowered 9 item, identical fault"; cbudgets = b1 };
+    { cname = "asB-arith-NH"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow B arith NH: lowered 9 item, identical 42"; cbudgets = b1 };
+    { cname = "asB-len-bare"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Decided (want_i3, None);
+      crule = "H1 alias-shadow B length bare: lowered item width 3, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "asC-src-N"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-69";
+      crule = "H1 alias-shadow C src N: lowered S9 item triggers decided CBL-69"; cbudgets = b1 };
+    { cname = "asC-del-N"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow C del N: lowered S9 item triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asC-usrc-N"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "H1 alias-shadow C usrc N: lowered S9 item triggers decided CBL-72"; cbudgets = b1 };
+    { cname = "asC-udel-N"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow C udel N: lowered S9 item triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asC-cmp-N"; cws = ws_asC; clinkage = linkage_unused;
+      cbody = cmp_body "N" "-5"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow C cmp N: lowered S9 item, identical"; cbudgets = b1 };
+    { cname = "asC-arith-N"; cws = ws_asC ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow C arith N: lowered S9 item, identical -5"; cbudgets = b1 };
+    { cname = "asC-src-NG"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Decided (want_bs000, None);
+      crule = "H1 alias-shadow C src NG: lowered 9 alias window: 000 digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "asC-del-NG"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow C del NG: lowered 9 alias window triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asC-usrc-NG"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "H1 alias-shadow C usrc NG: lowered 9 alias window triggers decided CBL-72"; cbudgets = b1 };
+    { cname = "asC-udel-NG"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow C udel NG: lowered 9 alias window triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asC-cmp-NG"; cws = ws_asC; clinkage = linkage_unused;
+      cbody = cmp_body "N OF G" "-5"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow C cmp NG: lowered 9 alias window, identical"; cbudgets = b1 };
+    { cname = "asC-arith-NG"; cws = ws_asC ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow C arith NG: lowered 9 alias window, identical 0"; cbudgets = b1 };
+    { cname = "asC-src-NH"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Refuse "CBL-69";
+      crule = "H1 alias-shadow C src NH: lowered S9 item triggers decided CBL-69"; cbudgets = b1 };
+    { cname = "asC-del-NH"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow C del NH: lowered S9 item triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asC-usrc-NH"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "H1 alias-shadow C usrc NH: lowered S9 item triggers decided CBL-72"; cbudgets = b1 };
+    { cname = "asC-udel-NH"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "H1 alias-shadow C udel NH: lowered S9 item triggers decided CBL-70"; cbudgets = b1 };
+    { cname = "asC-cmp-NH"; cws = ws_asC; clinkage = linkage_unused;
+      cbody = cmp_body "N OF H" "-5"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow C cmp NH: lowered S9 item, identical"; cbudgets = b1 };
+    { cname = "asC-arith-NH"; cws = ws_asC ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
+      cout = Identical;
+      crule = "H1 alias-shadow C arith NH: lowered S9 item, identical -5"; cbudgets = b1 };
+    { cname = "asC-len-bare"; cws = ws_asC ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Decided (want_i3, None);
+      crule = "H1 alias-shadow C length bare: lowered item width 3, MAIN eval-faults"; cbudgets = b1 };
+    (* F2 LINKAGE-leaf LENGTH cells. *)
+    { cname = "f2-len-x"; cws = l_ws; clinkage = lk_n "X(3)";
+      cbody = len_body "INPUT-N"; cdatum = datum_ab; chook = "INPUT-N";
+      ckind = KBytes; cout = Decided (want_i2, Some "BE-CPS-WF");
+      crule = "F2 Bytes leaf: run-time byte length 2"; cbudgets = b1 };
+    { cname = "f2-len-s9"; cws = l_ws; clinkage = lk_n "S9(3)";
+      cbody = len_body "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Decided (want_i3, Some "BE-CPS-WF");
+      crule = "F2 S9 leaf: width 3"; cbudgets = b1 };
+    { cname = "f2-len-occ"; cws = l_ws; clinkage = linkage_datum_occ;
+      cbody = len_body "INPUT-N"; cdatum = default_datum; chook = "INPUT-N";
+      ckind = KInt; cout = Identical;
+      crule = "F2 OCCURS leaf: MAIN behavior (BE-CPS-WF)"; cbudgets = b1 };
+    { cname = "f2-len-grp"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = len_body "DATUM"; cdatum = default_datum; chook = "DATUM";
+      ckind = KUnknown; cout = Refuse "CBL-71";
+      crule = "F2 LINKAGE group stays CBL-71"; cbudgets = b1 };
+    { cname = "f2-len-occgrp"; cws = l_ws; clinkage = linkage_datum_occ;
+      cbody = len_body "G"; cdatum = default_datum; chook = "G";
+      ckind = KUnknown; cout = Identical;
+      crule = "F2 LINKAGE OCCURS group: MAIN behavior"; cbudgets = b1 };
+    { cname = "f2-len-x-thr"; cws = l_ws; clinkage = lk_n "X(3)";
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_ab; chook = "INPUT-N";
+      ckind = KBytes; cout = Decided (want_i2, Some "BE-CPS-WF");
+      crule = "F2 Bytes leaf threaded: run-time byte length 2"; cbudgets = b1 };
+    { cname = "f2-len-x-thr-b0"; cws = l_ws; clinkage = lk_n "X(3)";
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_ab; chook = "INPUT-N";
+      ckind = KBytes; cout = Decided (want_i2, None);
+      crule = "F2 Bytes leaf threaded at budget 0: the parameter holds the native, measured directly; MAIN compiles but eval-faults";
+      cbudgets = b0 };
+    { cname = "f2-len-9-thr"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Decided (want_i3, Some "BE-CPS-WF");
+      crule = "F2 Int leaf threaded: width 3"; cbudgets = b1 };
+    { cname = "f2-len-9-thr-b0"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Decided (want_i3, None);
+      crule = "F2 Int leaf threaded at budget 0: width is a compile-time constant; MAIN compiles but eval-faults";
+      cbudgets = b0 };
+    { cname = "f2-len-occ-thr"; cws = l_ws; clinkage = linkage_datum_occ;
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = default_datum; chook = "INPUT-N";
+      ckind = KInt; cout = Identical;
+      crule = "F2 OCCURS leaf threaded: MAIN behavior"; cbudgets = bthread };
     (* Exclusions: rejected before lowering with the same message. *)
     { cname = "x01-syntax"; cws = out_ws; clinkage = linkage_unused;
       cbody = ind [ "FROBNICATE X." ]; cdatum = default_datum; chook = "";
       ckind = KUnknown; cout = Excluded; crule = "excluded: parse error";
+      cbudgets = b1 };
+    { cname = "x03-len-qual-x"; cws = l_ws; clinkage = lk_n "X(3)";
+      cbody = len_body "INPUT-N OF DATUM"; cdatum = datum_ab; chook = "";
+      ckind = KUnknown; cout = Excluded;
+      crule = "excluded: qualified LENGTH OF is a parse error (grammar takes bare identifiers only)";
+      cbudgets = b1 };
+    { cname = "x04-len-qual-9"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = len_body "INPUT-N OF DATUM"; cdatum = datum_input_n_42; chook = "";
+      ckind = KUnknown; cout = Excluded;
+      crule = "excluded: qualified LENGTH OF is a parse error"; cbudgets = b1 };
+    { cname = "x05-tgt-qual"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"X\" DELIMITED BY SIZE INTO OUT OF H END-STRING." ];
+      cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = Excluded;
+      crule = "excluded: qualified STRING INTO is a parse error (targets are bare identifiers)";
       cbudgets = b1 };
     { cname = "x02-syntax-ws";
       cws = "       01 N PIC 9(.\n" ^ out_ws;
@@ -996,6 +1739,334 @@ let cells =
       ckind = KUnknown; cout = Identical;
       crule = "base behavior: truncated PIC accepted identically on both";
       cbudgets = b1 };
+    (* Round 15 (controller decision J4): alias-vs-alias, group-leaf,
+       MAP/loop-binder homonyms — crossed PICs at lane-37 sites.
+       J1: lane-37 judges the lowering's own record (Unknown for
+       picture-less headers and non-WS binders); K1: group leaves carry
+       the leaf's own picture and are judged like own aliases. J3:
+       Unknown hook => HEAD == MAIN. *)
+    { cname = "j-ownA-src-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 alias-vs-alias bare N reads top X window, identical ABC bytes"; cbudgets = b1 };
+    { cname = "j-ownA-del-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 alias-vs-alias del N reads top X window, identical"; cbudgets = b1 };
+    { cname = "j-ownA-usrc-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 alias-vs-alias usrc N reads top X window, identical"; cbudgets = b1 };
+    { cname = "j-ownA-udel-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 alias-vs-alias udel N reads top X window, identical"; cbudgets = b1 };
+    { cname = "j-ownA-len-N"; cws = ws_ownA ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 alias-vs-alias length bare N keeps list-count, identical"; cbudgets = b1 };
+    { cname = "j-ownA-cmp-N"; cws = ws_ownA; clinkage = linkage_unused;
+      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 alias-vs-alias cmp N reads top X window, identical"; cbudgets = b1 };
+    { cname = "j-ownA-arith-N"; cws = ws_ownA ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 alias-vs-alias arith N identical"; cbudgets = b1 };
+    { cname = "j-ownB-src-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-69";
+      crule = "J4 alias-vs-alias reverse bare N reads top S9 window, decided CBL-69"; cbudgets = b1 };
+    { cname = "j-ownC-src-N"; cws = ws_ownC ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "J4 two-nested-alias bare N reads winning X window, identical hyphens"; cbudgets = b1 };
+    { cname = "j-grp-early-src"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 group-leaf early signed homonym, leaf X window, identical"; cbudgets = b1 };
+    { cname = "j-grp-early-del"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 group-leaf early del, identical"; cbudgets = b1 };
+    { cname = "j-grp-early-usrc"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 group-leaf early usrc, identical"; cbudgets = b1 };
+    { cname = "j-grp-early-udel"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 group-leaf early udel, identical"; cbudgets = b1 };
+    { cname = "j-grp-early-len"; cws = ws_grp_early ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 group-leaf early length, identical list-count"; cbudgets = b1 };
+    { cname = "j-grp-early-cmp"; cws = ws_grp_early; clinkage = linkage_unused;
+      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 group-leaf early cmp, identical"; cbudgets = b1 };
+    { cname = "j-grp-early-arith"; cws = ws_grp_early ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 group-leaf early arith, identical"; cbudgets = b1 };
+    { cname = "j-grp-late-src"; cws = ws_grp_late ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 group-leaf late signed homonym, leaf X window, identical"; cbudgets = b1 };
+    (* Round 16 (controller decision K1): group-REDEFINES leaves with
+       a same-named homonym before and after, crossed PIC classes. The
+       leaf picture decides exactly as own-REDEFINES aliases: leaf 9
+       reads digits / refuses CBL-70/72; leaf S9 refuses CBL-69 at the
+       source (other sites keep MAIN's term); leaf X keeps MAIN's
+       term. LENGTH OF a group leaf faults list-constant on both
+       compilers (like own aliases), identical. *)
+    { cname = "k-grp9-src"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Decided (want_grp12, None);
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, src digits 12"; cbudgets = b1 };
+    { cname = "k-grp9-del"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, del decided CBL-70"; cbudgets = b1 };
+    { cname = "k-grp9-usrc"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, usrc decided CBL-72"; cbudgets = b1 };
+    { cname = "k-grp9-udel"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, udel decided CBL-70"; cbudgets = b1 };
+    { cname = "k-grp9-len"; cws = ws_k_grp9 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Identical;
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, length identical list-fault"; cbudgets = b1 };
+    { cname = "k-grpS9-src"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Refuse "CBL-69";
+      crule = "K1 leaf S9(2) with X homonyms both sides, src decided CBL-69"; cbudgets = b1 };
+    { cname = "k-grpS9-del"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf S9(2) with X homonyms both sides, del MAIN term"; cbudgets = b1 };
+    { cname = "k-grpS9-usrc"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf S9(2) with X homonyms both sides, usrc MAIN term"; cbudgets = b1 };
+    { cname = "k-grpS9-udel"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf S9(2) with X homonyms both sides, udel MAIN term"; cbudgets = b1 };
+    { cname = "k-grpS9-len"; cws = ws_k_grpS9 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf S9(2) with X homonyms both sides, length identical list-fault"; cbudgets = b1 };
+    { cname = "k-grpX-src"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, src MAIN term"; cbudgets = b1 };
+    { cname = "k-grpX-del"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, del MAIN term"; cbudgets = b1 };
+    { cname = "k-grpX-usrc"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, usrc MAIN term"; cbudgets = b1 };
+    { cname = "k-grpX-udel"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, udel MAIN term"; cbudgets = b1 };
+    { cname = "k-grpX-len"; cws = ws_k_grpX ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, length identical list-fault"; cbudgets = b1 };
+    { cname = "j-mapK-S9-src"; cws = ws_mapK_S9 ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP binder K shadows WS S9, Unknown, identical ABC bytes"; cbudgets = b1 };
+    { cname = "j-mapK-9-src"; cws = ws_mapK_9 ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP binder K shadows WS 9, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-mapK-X-src"; cws = ws_mapK_X ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP binder K shadows WS X, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-ownB-del-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "J4 alias-vs-alias reverse del N top S9, decided CBL-70"; cbudgets = b1 };
+    { cname = "j-ownB-usrc-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "J4 alias-vs-alias reverse usrc N top S9, decided CBL-72"; cbudgets = b1 };
+    { cname = "j-ownB-udel-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "J4 alias-vs-alias reverse udel N top S9, decided CBL-70"; cbudgets = b1 };
+    { cname = "j-ownB-len-N"; cws = ws_ownB ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Identical;
+      crule = "J4 alias-vs-alias reverse length N keeps list-count, identical"; cbudgets = b1 };
+    { cname = "j-ownB-cmp-N"; cws = ws_ownB; clinkage = linkage_unused;
+      cbody = cmp_body "N" "-5"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Identical;
+      crule = "J4 alias-vs-alias reverse cmp N, identical"; cbudgets = b1 };
+    { cname = "j-ownB-arith-N"; cws = ws_ownB ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = Identical;
+      crule = "J4 alias-vs-alias reverse arith N, identical"; cbudgets = b1 };
+    { cname = "j-ownC-del-N"; cws = ws_ownC ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "J4 two-nested del N winning X, identical"; cbudgets = b1 };
+    { cname = "j-ownC-usrc-N"; cws = ws_ownC ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "J4 two-nested usrc N winning X, identical"; cbudgets = b1 };
+    { cname = "j-ownC-udel-N"; cws = ws_ownC ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "J4 two-nested udel N winning X, identical"; cbudgets = b1 };
+    { cname = "j-ownC-len-N"; cws = ws_ownC ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "J4 two-nested length N, identical"; cbudgets = b1 };
+    { cname = "j-ownC-cmp-N"; cws = ws_ownC; clinkage = linkage_unused;
+      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = "N"; ckind = KBytes;
+      cout = Identical;
+      crule = "J4 two-nested cmp N, identical"; cbudgets = b1 };
+    { cname = "j-ownC-arith-N"; cws = ws_ownC ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = Identical;
+      crule = "J4 two-nested arith N, identical"; cbudgets = b1 };
+    { cname = "j-mapK-S9-del"; cws = ws_mapK_S9 ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "STRING \"A,B\" DELIMITED BY K INTO OUT END-STRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP K S9 delimiter binder bytes, identical"; cbudgets = b1 };
+    { cname = "j-mapK-S9-usrc"; cws = ws_mapK_S9 ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "UNSTRING K DELIMITED BY \",\" INTO OUT END-UNSTRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP K S9 unsource binder bytes, identical"; cbudgets = b1 };
+    { cname = "j-mapK-S9-udel"; cws = ws_mapK_S9 ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "UNSTRING \"A,B\" DELIMITED BY K INTO OUT END-UNSTRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP K S9 undelimiter binder bytes, identical"; cbudgets = b1 };
+    { cname = "j-mapK-S9-len"; cws = ws_mapK_S9 ^ l_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M"; "COMPUTE L = LENGTH OF K.";
+        "END-PERFORM."; "GOBACK RETURNING L." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP K S9 length binder, identical"; cbudgets = b1 };
+    { cname = "j-mapK-S9-cmp"; cws = ws_mapK_S9; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "IF K = \"ABC\" GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.";
+        "END-PERFORM." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP K S9 comparison binder bytes, identical"; cbudgets = b1 };
+    { cname = "j-mapK-S9-arith"; cws = ws_mapK_S9 ^ l_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M"; "COMPUTE L = K + 0.";
+        "END-PERFORM."; "GOBACK RETURNING L." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP K S9 arithmetic binder, identical"; cbudgets = b1 };
+    { cname = "j-mapV-S9-src"; cws = ws_mapV_S9 ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "STRING V DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP binder V shadows WS S9, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-mapV-9-src"; cws = ws_mapV_9 ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "STRING V DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP binder V shadows WS 9, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-mapV-X-src"; cws = ws_mapV_X ^ out_ws; clinkage = lk_mapM;
+      cbody = ind [ "PERFORM VARYING K, V IN M";
+        "STRING V DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 MAP binder V shadows WS X, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-loopK-S9-src"; cws = ws_search_tab ^ ws_loopK_S9 ^ out_ws;
+      clinkage = linkage_unused;
+      cbody = ind [ "SEARCH T VARYING K"; "AT END CONTINUE";
+        "WHEN 1 = 1 STRING K DELIMITED BY SIZE INTO OUT END-STRING END-SEARCH.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 SEARCH loop binder K shadows WS S9, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-loopK-9-src"; cws = ws_search_tab ^ ws_loopK_9 ^ out_ws;
+      clinkage = linkage_unused;
+      cbody = ind [ "SEARCH T VARYING K"; "AT END CONTINUE";
+        "WHEN 1 = 1 STRING K DELIMITED BY SIZE INTO OUT END-STRING END-SEARCH.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 SEARCH loop binder K shadows WS 9, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-loopK-X-src"; cws = ws_search_tab ^ ws_loopK_X ^ out_ws;
+      clinkage = linkage_unused;
+      cbody = ind [ "SEARCH T VARYING K"; "AT END CONTINUE";
+        "WHEN 1 = 1 STRING K DELIMITED BY SIZE INTO OUT END-STRING END-SEARCH.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "J4 SEARCH loop binder K shadows WS X, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-sel-S9-src"; cws = ws_sel_S9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX shadows WS S9, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-sel-9-src"; cws = ws_sel_9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX shadows WS 9, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-sel-X-src"; cws = ws_sel_X ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX shadows WS X, Unknown, identical"; cbudgets = b1 };
+    { cname = "j-sel-S9-del"; cws = ws_sel_S9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX delimiter, identical"; cbudgets = b1 };
+    { cname = "j-sel-S9-usrc"; cws = ws_sel_S9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX unsource, identical"; cbudgets = b1 };
+    { cname = "j-sel-S9-udel"; cws = ws_sel_S9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX undelimiter, identical"; cbudgets = b1 };
+    { cname = "j-sel-S9-len"; cws = ws_sel_S9 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX length, identical"; cbudgets = b1 };
+    { cname = "j-sel-S9-cmp"; cws = ws_sel_S9; clinkage = linkage_unused;
+      cbody = cmp_body "SLX" "\"AB\""; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX comparison, identical"; cbudgets = b1 };
+    { cname = "j-sel-S9-arith"; cws = ws_sel_S9 ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Identical;
+      crule = "J4 SELECT SLX arithmetic, identical"; cbudgets = b1 };
+    { cname = "j-sp-S9-src"; cws = ws_sp_S9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "K"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Excluded;
+      crule = "J4 script-param K shadows WS S9, PARSE-044 fresh-name, excluded"; cbudgets = b1 };
+    { cname = "j-sp-9-src"; cws = ws_sp_9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "K"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Excluded;
+      crule = "J4 script-param K shadows WS 9, PARSE-044, excluded"; cbudgets = b1 };
+    { cname = "j-sp-X-src"; cws = ws_sp_X ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "K"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = Excluded;
+      crule = "J4 script-param K shadows WS X, PARSE-044, excluded"; cbudgets = b1 };
   ]
 
 let test_counts _ =
@@ -1005,8 +2076,8 @@ let test_counts _ =
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
   Printf.printf "lane36-unknown-step=%b\n" (lane37r11_exe <> None);
-  assert_equal ~msg:"cell count" 74 n;
-  assert_equal ~msg:"exclusion count" 1 n_excl
+  assert_equal ~msg:"cell count" 262 n;
+  assert_equal ~msg:"exclusion count" 7 n_excl
 
 let suite =
   "reg_CBL37_unknown_is_main"

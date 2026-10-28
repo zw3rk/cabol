@@ -202,9 +202,26 @@ type operand_decl =
 val resolve_operand_decl :
   Transform_context.context -> Cabol_common.Ast.operand -> operand_decl
 
-(** The declaration that built the read binding ([None] for
-    linkage, script-parameter, SELECT, fault and undeclared reads,
-    and for holdings without a WS declaration). *)
+(** The declared picture an [EVALUATE MATCHING] arm bind converts by
+    (round 12, F3): the picture of the declaration the shared bare
+    resolution binds; [None] when the bind shadows no declared
+    picture. *)
+val lane37_bind_pic :
+  Transform_context.context -> string -> string option
+
+(** Lane 37 round 15 (controller decision J1): the ONE function
+    lane 37's decided checks and values read — only what the lowering
+    itself reads, never a name scan. Unknown means MAIN's term and
+    outcome. *)
+val lowered_desc_of_decl :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  Cabol_common.Ast.data_description option
+
+(** Main-side descriptor (controller decision J2): historical
+    first-match WS homonym for H_other/R_select and REDEFINES windows.
+    Lane 37 must not call this. *)
 val ws_desc_of_decl :
   Transform_context.context ->
   Cabol_common.Ast.operand ->
@@ -237,14 +254,20 @@ val lane37_storage_holds_int :
 val lane37_linkage_int_width :
   Transform_context.context -> string -> int option
 
-(** Round 11 (controller decision B3): the LINKAGE-only description
-    of [name] (a WS/LINKAGE collision is CBL-61, refused before any
-    lane-37 rule), so linkage-operand checks read the PIC of the
-    declaration the read binds. *)
-val lane37_linkage_desc :
+(** Round 12 (controller decision F3): the LINKAGE declaration chain
+    of the datum [name] — the shared hierarchical resolution's own
+    chain, never a bare scan; [None] when [name] does not resolve or
+    the chain no longer walks. *)
+val lane37_datum_chain :
   Transform_context.context ->
   string ->
-  Cabol_common.Ast.data_description option
+  Cabol_common.Ast.data_description list option
+
+(** Round 12 (controller decision F3): the picture of the LINKAGE
+    datum an override holding names; [None] for non-linkage holdings
+    or when the chain no longer walks. *)
+val lane37_holding_linkage_pic :
+  Transform_context.context -> string -> string option
 
 (** Round 11 (controller decision B4): the proven kind of a LINKAGE
     leaf description (PIC 9/S9 scalar is [Int], PIC X scalar is

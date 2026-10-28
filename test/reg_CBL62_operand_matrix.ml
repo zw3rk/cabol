@@ -3001,7 +3001,10 @@ let unstring_src_pin sname =
    CBL-70/72 unsubscripted. R11 (controller decision B2): the
    ambiguous and qual shapes bind whole table columns (List, never
    Int — and the names are exempt), so no CBL-70/72 fires there;
-   those cells compile and REJECT as base does. *)
+   those cells compile and REJECT as base does. Round 13
+   (controller decision G1): the ambiguous binding answers Unknown
+   (buried OCCURS ancestor) rather than List — the observable is
+   unchanged (still compiles and REJECTs as base). *)
 let string_a_lane37 t sh =
   if t.kind <> R then None
   else
@@ -3026,20 +3029,23 @@ let string_a_lane37 t sh =
 
 (* (b)/cmp refusing set: exactly the subscripted shapes whose
    element the shared resolution proves [Int] — the WS OCCURS-table
-   elements (flat, group) and the ambiguous winning binding under an
-   OCCURS table. The subscript forces a scalar numeric read, which
-   CBL-70/72 reject. Every other subscripted shape (linkage/lkroot
-   tables whose elements arrive as Data, OCCURS DYNAMIC tables,
-   SELECT shadows, REDEFINES aliases and windows — and the
-   non-numeric cond88/lkroot-bare shapes, and qual with its own
-   parity arm) keeps base/new parity: the element is never a proven
-   [Int], so no refusal fires ([is_r11_unproven_sub] routes them to
-   the parity arm, which asserts it). *)
+   elements (flat, group). The subscript forces a scalar numeric
+   read, which CBL-70/72 reject. (Round 13, controller decision G1:
+   the ambiguous winning binding sits under a buried OCCURS
+   ancestor, so it answers Unknown — never a proven [Int] — and
+   takes the parity arm with base instead, which is MAIN's
+   outcome.) Every other subscripted shape (linkage/lkroot tables
+   whose elements arrive as Data, OCCURS DYNAMIC tables, SELECT
+   shadows, REDEFINES aliases and windows — and the non-numeric
+   cond88/lkroot-bare shapes, and qual with its own parity arm)
+   keeps base/new parity: the element is never a proven [Int], so no
+   refusal fires ([is_r11_unproven_sub] routes them to the parity
+   arm, which asserts it). *)
 let string_b_decided t sh =
   if t.kind <> R then None
   else
     match sh.sname with
-    | "flat" | "group" | "ambiguous" -> (
+    | "flat" | "group" -> (
         match t.tid with
         | "string-delim" -> string_delim_pin "STRING delimiter" sh.sname
         | "unstring-delim" -> string_delim_pin "UNSTRING delimiter" sh.sname
@@ -3161,7 +3167,10 @@ let test_a t sh _ =
    others): those cells pin base/new parity (same compile rc, same
    pluc rc when both compile) instead of compiling. R11: the
    ambiguous shape pins the same parity — the exempt bare binding is
-   the base scalar, so subscripted reads fault exactly as base. *)
+   the base scalar, so subscripted reads fault exactly as base.
+   Round 13 (G1): the subscripted ambiguous read answers Unknown
+   (buried OCCURS ancestor), so every ambiguous (b) cell takes this
+   parity arm. *)
 let test_b t sh _ =
   let label = Printf.sprintf "mx-b-%s-%s" t.tid sh.sname in
   let is_linkage_write =
@@ -3212,46 +3221,29 @@ let test_b t sh _ =
         assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
       else ())
   | SubOperand when sh.sname = "ambiguous" -> (
-      match string_b_decided t sh with
-      | Some (RShape (code, message)) ->
-          (* Round 9: the subscript forces a scalar numeric read, so
-             lane-37 refuses (CBL-70/72) where base compiled+faulted.
-             The refusal locates at the statement start (operands
-             carry no spans). *)
-          let mk_sub =
-            match t.mk_sub with None -> t.mk | Some f -> f
-          in
-          let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
-          let source, body_start =
-            build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
-              ~select:sh.select ~linkage:sh.linkage ~body
-          in
-          let off, col = find_slot body t.stmt in
-          check_cbl_shape ~label ~code ~message ~line:(body_start + off)
-            ~col source
-      | _ ->
-          (* R11: the exempt bare binding is the base scalar, so a
-             subscripted read denotes a list access over an integer and
-             faults exactly as base does — parity, not ACCEPT. *)
-          require_pluc ();
-          let new_exe = require_cli () in
-          let base_exe = require_base () in
-          let mk_sub =
-            match t.mk_sub with None -> t.mk | Some f -> f
-          in
-          let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
-          let source, _ =
-            build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
-              ~select:sh.select ~linkage:sh.linkage ~body
-          in
-          let base_rc, base_out = cli_compile_o1 base_exe source in
-          let new_rc, new_out = cli_compile_o1 new_exe source in
-          assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
-          if base_rc = 0 then (
-            let base_eval, _ = eval_uplc base_out unused_datum_arg in
-            let new_eval, _ = eval_uplc new_out unused_datum_arg in
-            assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
-          else ())
+      (* Round 13 (controller decision G1): the subscripted ambiguous
+         read answers Unknown (buried OCCURS ancestor), so no
+         CBL-70/72 fires — pin base/new parity (same compile rc, same
+         pluc rc when both compile), which is MAIN's outcome. *)
+      require_pluc ();
+      let new_exe = require_cli () in
+      let base_exe = require_base () in
+      let mk_sub =
+        match t.mk_sub with None -> t.mk | Some f -> f
+      in
+      let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
+      let source, _ =
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+          ~select:sh.select ~linkage:sh.linkage ~body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+      if base_rc = 0 then (
+        let base_eval, _ = eval_uplc base_out unused_datum_arg in
+        let new_eval, _ = eval_uplc new_out unused_datum_arg in
+        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
+      else ())
   | SubOperand when string_b_decided t sh <> None -> (
       (* Round 9: lane-37 refuses the subscripted numeric operand
          (CBL-70/72 after CBL-62-first) where base compiled+faulted. *)

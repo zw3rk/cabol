@@ -318,6 +318,45 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** Lane 37 rounds 15-16 (controller decisions J1/K1): the synthetic
+    alias description for a REDEFINES window — the lowering's own
+    record [info] (redef_pic, base_pic, offset, length, base_field),
+    never a name scan. [Some] with the alias's own picture: the
+    REDEFINES clause's own picture, or — for a group-REDEFINES leaf
+    (DEF-B-03) — the leaf's own picture recorded by the group-leaf
+    walk ([build_group_redefines_map]: the walk holds each leaf's
+    [desc], so [redef_pic] is the leaf whose offset and length the
+    lowering extracts). [None] only when the record carries no picture
+    (a picture-less REDEFINES header); then the operand answers
+    Unknown — MAIN's term and outcome. Usage, VALUE, OCCURS and
+    children are not carried by the record: any decided rule needing
+    them answers Unknown (never a scan). Deleted [ws_alias_own_desc]
+    (round-14 name-scan helper): no MAIN outcome needs it — MAIN's
+    pre-existing checks (CBL-63/64/65, OCCURS/group messages) read
+    [find_data_desc] directly, never the alias helper. *)
+let lowered_alias_synth_desc name
+    (info : Redefines_types.redefines_info) =
+  match info.redef_pic with
+  | None -> None
+  | Some pic ->
+      Some
+        {
+          level = Level05;
+          name;
+          picture = Some pic;
+          usage = None;
+          occurs = None;
+          value = None;
+          redefines = Some info.base_field;
+          field_index = None;
+          map_of = None;
+          tag = None;
+          optional_item = false;
+          declared_type = None;
+          occurs_dynamic = false;
+          subordinates = [];
+        }
+
 (** Lane 37 round 4 (controller decision 3): true iff [desc]'s bound
     value is a UPLC integer — an exact mirror of
     [Transform_perf.scalar_default]'s integer-vs-bytes decision
@@ -1124,7 +1163,7 @@ let rec override_holding_of ctx name =
         | R_redefines info ->
             H_alias
               {
-                alias = last_ws_desc peeled name;
+                alias = lowered_alias_synth_desc name info;
                 base_name = info.Redefines_types.base_field;
                 info;
                 whole = redefines_window_is_whole info;
@@ -5069,13 +5108,45 @@ let lane37_key_of_decl ctx op decl =
   | D_linkage_qual _ | D_fault_field_not_found _ | D_fault_unresolved _ ->
       None
 
+(** Every owning-table storage key a scalar write through the
+    multiply-bound name [name] must invalidate (round 12, controller
+    decision F1): the nearest OCCURS item-or-ancestor's key for every
+    WS chain ending in [name] that carries one. The lowering writes
+    the last-match binding, which flow-insensitive analysis cannot
+    name — over-marking only ever drops a proof (safe). Empty unless
+    [name] is multiply-bound with an OCCURS-carrying chain. *)
+let lane37_exempt_table_keys ctx name =
+  if not (is_cbl62_exempt ctx name) then []
+  else
+    let rec scan entries path acc =
+      List.fold_left
+        (fun acc entry ->
+          match entry.node with
+          | DataDescription d ->
+              let chain = path @ [ d ] in
+              let acc =
+                if same_ident d.name name then
+                  match nearest_occurs_desc chain with
+                  | Some t -> lane37_key_of_desc ctx None t :: acc
+                  | None -> acc
+                else acc
+              in
+              scan d.subordinates chain acc
+          | ConditionName _ -> acc)
+        acc entries
+    in
+    List.sort_uniq String.compare
+      (scan ctx.working_storage_entries [] [])
+
 (** All storage keys a write to the bare spelling [name] may
     land on: the key of every WS description so named, in any
     record (the lowering writes the winning binding, which
     flow-insensitive analysis cannot name). A REDEFINES alias's
     own description keys to its base, so both land together.
     Over-marking only ever drops a proof (safe); keys with no
-    candidate storage are ignored by the fixpoint. *)
+    candidate storage are ignored by the fixpoint. A scalar write
+    through a multiply-bound name additionally lands on every table
+    its chains resolve to (F1). *)
 let lane37_write_keys ctx name =
   let rec scan record entries acc =
     List.fold_left
@@ -5092,7 +5163,8 @@ let lane37_write_keys ctx name =
       acc entries
   in
   List.sort_uniq String.compare
-    (scan "" ctx.working_storage_entries [])
+    (scan "" ctx.working_storage_entries []
+    @ lane37_exempt_table_keys ctx name)
 
 (** The storage key the operand [op] reads under the shared
     resolution (the pre-pass context carries no overrides, so this
@@ -5394,21 +5466,64 @@ let lane37_88_parent ctx cn_name =
   in
   scan ctx.working_storage_entries
 
+(** The LINKAGE declaration chain of the datum [name] (round 12,
+    F3): the shared hierarchical resolution's own chain — the same
+    declarations the read binds — never a bare scan a WS homonym
+    could shadow. [None] when [name] does not resolve or the chain
+    no longer walks (the lowering raises its own diagnostic
+    there). *)
+let lane37_datum_chain ctx name =
+  match
+    Field_resolver.find_field_hierarchical ctx.linkage_records
+      ctx.linkage_param_names name
+  with
+  | Some result -> (
+      match linkage_result_chain ctx name result with
+      | Some ((_ :: _) as chain) -> Some chain
+      | _ -> None)
+  | None -> None
+
+(** The picture of the LINKAGE datum an override holding names
+    (F3): the resolved datum chain's leaf picture; [None] for
+    non-linkage holdings or when the chain no longer walks. *)
+let lane37_holding_linkage_pic ctx name =
+  match override_holding_of ctx name with
+  | H_linkage_item datum -> (
+      match lane37_datum_chain ctx datum with
+      | Some chain -> (
+          match ws_chain_last chain with
+          | Some d -> d.picture
+          | None -> None)
+      | None -> None)
+  | H_ws_item _ | H_alias _ | H_other -> None
+
+(** The declared picture an [EVALUATE MATCHING] arm bind of [name]
+    converts by: the FIRST-match picture ([find_pic] — first WS
+    declaration, else the linkage scan), exactly as the lowering
+    bound before lane 37 and as MAIN binds. A bind is not a read:
+    the shared last-match resolution does not apply (it would
+    convert a multiply-bound bind by the wrong item's picture —
+    [match-qualified] faults on UnBData over the integer field when
+    the last-match X(3) wins over the first-match 9(3)). Shared by
+    the proof below and the lowering's bind conversion, so the two
+    cannot drift apart. *)
+let lane37_bind_pic = find_pic
+
 (** The proof an [EVALUATE MATCHING] arm bind of [name] stores:
     the PIC-directed conversion the lowering performs at the bind —
     an exact mirror of [transform_evaluate_matching]'s
-    [unwrap_for_bind] (same order, same case rules): a MAP-OF (or
-    otherwise map-declared) name binds raw Data; otherwise the
-    WS-first declaration's own picture decides — alphanumeric
-    (uppercase X/A) unwraps to bytes ([PUnBData]), a picture
-    containing '9' (including S9) to integer ([PUnIData]); PIC-less
-    and undeclared names bind raw Data — or [None] when the bind
-    proves nothing recordable. *)
+    [unwrap_for_bind] (same order, same case rules, same shared
+    picture): a MAP-OF (or otherwise map-declared) name binds raw
+    Data; otherwise the resolved declaration's own picture decides —
+    alphanumeric (uppercase X/A) unwraps to bytes ([PUnBData]), a
+    picture containing '9' (including S9) to integer ([PUnIData]);
+    PIC-less and undeclared names bind raw Data — or [None] when the
+    bind proves nothing recordable. *)
 let lane37_match_bind_proof ctx name =
   match List.assoc_opt name ctx.map_fields with
   | Some _ -> None
   | None -> (
-      match find_pic ctx name with
+      match lane37_bind_pic ctx name with
       | Some pic when String.contains pic 'X' || String.contains pic 'A' ->
           Some `Bytes
       | Some pic when String.contains pic '9' -> Some `Int
@@ -5430,7 +5545,11 @@ let lane37_dest_keys ctx dest =
       | None -> lane37_write_keys ctx field
       | Some chain -> (
           match List.rev chain with
-          | last :: _ -> [ lane37_key_of_desc ctx (Some record) last ]
+          | last :: _ ->
+              (* F1: a scalar write through a multiply-bound name
+                 invalidates every table its chains resolve to. *)
+              lane37_exempt_table_keys ctx field
+              @ [ lane37_key_of_desc ctx (Some record) last ]
           | [] -> lane37_write_keys ctx field))
   | OpQualifiedMulti (field, _) -> lane37_write_keys ctx field
   | OpLiteral _ | OpInteger _ | OpBool _ | OpArrayAccess _
@@ -5711,7 +5830,11 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
             (fun bind ->
               match lane37_match_bind_proof ctx bind with
               | None -> (
-                  match find_data_desc ctx bind with
+                  (* F3: existence through the read binding
+                     (first-match and last-match agree on [None];
+                     a linkage-only name writes no WS storage
+                     either way). *)
+                  match last_ws_desc ctx bind with
                   | None -> []
                   | Some _ ->
                       at_here (lane37_write_keys ctx bind) W_never None)
@@ -5793,19 +5916,80 @@ let lane37_table_storage_kind ctx chain =
       | Some proofs when List.mem `List proofs -> Some `List
       | _ -> None)
 
-(** The declaration that built the read binding ([None] for
-    linkage, script-parameter, SELECT, fault and undeclared reads,
-    and for holdings without a WS declaration): the item of a WS
-    chain, the winning member of a qualified chain, the alias's own
-    declaration for a REDEFINES window — or, through a carrying
-    override, the shadowed item's own declaration. *)
-let ws_desc_of_decl ctx op decl =
+(** True iff an OCCURS item-or-ancestor sits anywhere in [chain]
+    (round 13, controller decision G1): the head (outermost entry),
+    the leaf (the item itself) or buried mid-chain. Lane 29 skips
+    the inherited-list initialization for multiply-bound names
+    either way, so no List proof may transfer to such a read. The
+    single-item chain (a read of the table itself, binding its own
+    real list) is excluded by the length guard at the call sites and
+    keeps the round-9 B2 rule. *)
+let lane37_exempt_chain_anywhere chain =
+  let is_occurs (d : data_description) =
+    match d.occurs with
+    | Some (n, _) when n > 0 -> true
+    | _ -> d.occurs_dynamic
+  in
+  List.exists is_occurs chain
+
+(** True iff a read of the operand [op] resolving to [decl] is lane
+    29's multiply-bound exemption case (round 13, controller
+    decision G1): the head name is multiply-bound AND the resolved
+    chain (more than one item) has an OCCURS item or OCCURS ancestor
+    ANYWHERE in the chain — head, leaf or buried — subscripted or
+    not. Lane 29 skips the inherited-list initialization for such
+    names, so no List proof may transfer to the read — the answer is
+    [Unknown]. A single-item chain (the table itself, binding a real
+    list) and multiply-bound-free names keep the normal
+    classification. *)
+let lane37_exempt_occurs_read ctx op decl =
+  match operand_field_name op with
+  | None -> false
+  | Some name -> (
+      is_cbl62_exempt ctx name
+      &&
+      match decl with
+      | D_bare (R_ws chain) | D_ws_qual chain ->
+          List.length chain > 1 && lane37_exempt_chain_anywhere chain
+      | D_bare (R_override _) -> (
+          match override_holding_of ctx name with
+          | H_ws_item chain ->
+              List.length chain > 1
+              && lane37_exempt_chain_anywhere chain
+          | H_alias _ | H_linkage_item _ | H_other -> false)
+      | _ -> false)
+
+(** Lane 37 round 15 (controller decision J1): the ONE function
+    lane 37's own decided checks and values (CBL-69, CBL-70, CBL-71,
+    CBL-72, CBL-73, PIC 9 digit formatting, LENGTH OF) and the
+    classifier/hook read — only what the lowering itself reads, taken
+    from the resolution data, never from a name scan:
+    - R_ws / D_ws_qual: the resolved chain's leaf (as now).
+    - R_redefines info: the lowering's own record [info] (redef_pic,
+      base_pic, offset, length, base_field) — the alias the lowering
+      reads, whichever declaration that is — via
+      [lowered_alias_synth_desc] (None only when the record carries no
+      picture: picture-less headers answer Unknown; group leaves carry
+      the leaf's own picture, K1). A decided rule needing a
+      fact the record does not carry (VALUE, usage) answers Unknown
+      (MAIN term and outcome), never a scan.
+    - R_override: [override_holding_of]: H_ws_item chain leaf; H_alias
+      as for R_redefines (the lowering's alias record, no scan);
+      H_linkage_item as the linkage rules decide; H_other
+      (MAP/loop binders, pattern shadows) -> Unknown.
+    - R_select, R_script_param, R_unknown, faults -> Unknown.
+    Unknown means: no lane-37 refusal, no lane-37 value change;
+    MAIN's term and outcome. This function and everything it calls
+    (beyond the shared lowering resolution) contain no [find_data_desc],
+    [find_pic], first/last-match scan or [List.find] over
+    working_storage_entries. *)
+let lowered_desc_of_decl ctx op decl =
   match decl with
   | D_bare (R_ws chain) | D_ws_qual chain -> ws_chain_last chain
-  | D_bare (R_redefines _) -> (
+  | D_bare (R_redefines info) -> (
       match operand_field_name op with
       | None -> None
-      | Some id -> last_ws_desc ctx id)
+      | Some id -> lowered_alias_synth_desc id info)
   | D_bare (R_override _) -> (
       match operand_field_name op with
       | None -> None
@@ -5813,7 +5997,37 @@ let ws_desc_of_decl ctx op decl =
           match override_holding_of ctx name with
           | H_ws_item chain -> ws_chain_last chain
           | H_alias { alias; _ } -> alias
-          | H_linkage_item _ | H_other -> None))
+          | H_linkage_item _ -> None
+          | H_other -> None))
+  | _ -> None
+
+(** Main-side descriptor (controller decision J2, pre-existing
+    CBL-62..65, "it is an OCCURS table", "it is a group item" and
+    their messages): keeps the historical first-match WS homonym
+    ([find_data_desc]) for H_other and R_select, and for REDEFINES
+    windows, ONLY where that reproduces MAIN's outcome and message.
+    Lane 37's checks must not call this; MAIN's checks must not call
+    [lowered_desc_of_decl]. No lane-37 path calls this function. *)
+let ws_desc_of_decl ctx op decl =
+  match decl with
+  | D_bare (R_ws chain) | D_ws_qual chain -> ws_chain_last chain
+  | D_bare (R_redefines _) -> (
+      match operand_field_name op with
+      | None -> None
+      | Some id -> find_data_desc ctx id)
+  | D_bare (R_override _) -> (
+      match operand_field_name op with
+      | None -> None
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_ws_item chain -> ws_chain_last chain
+          | H_alias { alias; _ } -> alias
+          | H_linkage_item _ -> None
+          | H_other -> find_data_desc ctx name))
+  | D_bare (R_select _) -> (
+      match operand_field_name op with
+      | None -> None
+      | Some id -> find_data_desc ctx id)
   | _ -> None
 
 (** True iff the read binds through a REDEFINES window (the
@@ -5845,22 +6059,6 @@ let lane37_storage_holds_int ctx op decl =
       | Some proofs -> List.mem `Int proofs
       | None -> false)
 
-(** A LINKAGE-only description scan (the WS-first [find_data_desc]
-    could return a WS shadow; a WS/LINKAGE collision is CBL-61 on
-    the Cardano target, but the classifier is target-independent). *)
-let lane37_linkage_desc ctx name =
-  let want = String.uppercase_ascii name in
-  let rec scan entries =
-    List.find_map
-      (fun entry ->
-        match entry.node with
-        | DataDescription d when String.uppercase_ascii d.name = want ->
-            Some d
-        | DataDescription d -> scan d.subordinates
-        | ConditionName _ -> None)
-      entries
-  in
-  List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
 (** The proven kind of a LINKAGE leaf description: LINKAGE items
     are read-only (procedure writes are CBL-57), so a PIC 9/S9 scalar
@@ -5885,9 +6083,14 @@ let lane37_linkage_desc_kind (d : data_description) =
   else `Unknown
 
 let lane37_linkage_kind ctx name =
-  match lane37_linkage_desc ctx name with
+  (* F3: the datum's own resolved chain — the same hierarchical
+     resolution the read binds — never a bare scan. *)
+  match lane37_datum_chain ctx name with
   | None -> `Unknown
-  | Some d -> lane37_linkage_desc_kind d
+  | Some chain -> (
+      match ws_chain_last chain with
+      | None -> `Unknown
+      | Some d -> lane37_linkage_desc_kind d)
 
 (** The LINKAGE leaf description the read [op] binds, through the
     shared resolution (round 11, controller decision B4): the last
@@ -5918,6 +6121,18 @@ let lane37_linkage_leaf_of_decl ctx op decl =
       match operand_field_name op with
       | Some field -> of_result field result
       | None -> None)
+  | D_bare (R_override _) -> (
+      (* F3: through a carrying override the read binds the datum's
+         own leaf — the same chain the lowering reads. *)
+      match operand_field_name op with
+      | None -> None
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_linkage_item datum -> (
+              match lane37_datum_chain ctx datum with
+              | Some chain -> chain_last chain
+              | None -> None)
+          | H_ws_item _ | H_alias _ | H_other -> None))
   | _ -> None
 
 (** True iff the local [v] is a linkage-leaf read-cache
@@ -5940,33 +6155,46 @@ let lane37_cached_linkage_base ctx name =
       linkage_base_of ctx name
   | _ -> None
 
-(** Lane 37 round 7 (controller decision 5): the digit width of
-    a LINKAGE scalar leaf read, or [None]. [Some w] iff [name]
-    denotes LINKAGE and its LINKAGE description proves [Int]
-    (PIC 9/S9 scalar, read-only datum): the STRING SIntWidth
+(** Lane 37 round 7 (controller decision 5), round 12 (F2): the
+    digit width of a LINKAGE scalar leaf read, or [None]. [Some w]
+    iff [name] denotes LINKAGE and its LINKAGE description proves
+    [Int] (PIC 9/S9 scalar, read-only datum): the STRING SIntWidth
     width for cached (DATA-cache holding) and direct (LINKAGE
-    resolution) reads alike. A non-cache shadowing local (an
-    accumulator, binder or parameter of the same name) proves
-    nothing — the read sees the local, not the datum. *)
+    resolution) reads alike. A carrying override holding the
+    linkage datum resolves the width through the datum's own
+    chain — the width is a compile-time constant, so a non-cache
+    shadowing local (which holds the unwrapped run-time value,
+    never re-read for a width) still measures the datum. A
+    non-linkage holding, or no datum at all, answers [None]. *)
 let lane37_linkage_int_width ctx name =
   let base =
-    match lane37_cached_linkage_base ctx name with
-    | Some _ as found -> found
-    | None -> (
-        match List.assoc_opt name ctx.local_overrides with
-        | Some _ -> None
-        | None -> linkage_base_of ctx name)
+    match override_holding_of ctx name with
+    | H_linkage_item datum -> Some datum
+    | H_ws_item _ | H_alias _ | H_other -> (
+        match lane37_cached_linkage_base ctx name with
+        | Some _ as found -> found
+        | None -> (
+            match List.assoc_opt name ctx.local_overrides with
+            | Some _ -> None
+            | None -> linkage_base_of ctx name))
   in
   match base with
   | None -> None
   | Some b -> (
-      match lane37_linkage_kind ctx b with
-      | `Int -> (
-          match lane37_linkage_desc ctx b with
-          | Some { picture = Some pic; _ } ->
-              Some (Redefines_utils.pic_length pic)
-          | _ -> None)
-      | _ -> None)
+      (* F3: the width of the resolved datum leaf — the same chain
+         the read binds — gated by the proven Int rule. *)
+      match lane37_datum_chain ctx b with
+      | None -> None
+      | Some chain -> (
+          match ws_chain_last chain with
+          | Some d -> (
+              match lane37_linkage_desc_kind d with
+              | `Int -> (
+                  match d.picture with
+                  | Some pic -> Some (Redefines_utils.pic_length pic)
+                  | None -> None)
+              | _ -> None)
+          | None -> None))
 
 (** True iff [d] is an unsubscripted table (or OCCURS-DYNAMIC
     binding): a table-shaped declaration. The term is a UPLC list
@@ -6497,10 +6725,19 @@ let lane37_element_chain ctx op arr =
   let bare_chain name =
     match resolve_bare_decl ctx name with
     | R_ws chain -> Some chain
+    | R_linkage result -> linkage_result_chain ctx name result
+    | R_redefines _ -> None
     | R_override _ -> (
         match override_holding_of ctx name with
         | H_ws_item chain -> Some chain
-        | _ -> None)
+        | H_linkage_item datum -> (
+            match
+              Field_resolver.find_field_hierarchical ctx.linkage_records
+                ctx.linkage_param_names datum
+            with
+            | Some result -> linkage_result_chain ctx datum result
+            | None -> None)
+        | H_alias _ | H_other -> None)
     | _ -> None
   in
   match op with
@@ -6539,8 +6776,19 @@ let lane37_element_desc ctx op arr =
     [Bytes]); [Unknown] otherwise (unproven tables, group elements,
     linkage/override/undeclared arrays). *)
 let lane37_element_kind ctx op arr =
+  (* F1/B2 (round 13, G1): a subscripted read into an exempt column
+     answers Unknown (more than one item, OCCURS anywhere in the
+     chain — head, leaf or buried — so [f1-arith-sub]'s N(1) stays
+     Unknown and buried N(1) joins it). A subscript of the table
+     itself ([FX(1)]: a single-item chain binding a real list) keeps
+     the Round-9 B2 rule — duplicated top-level tables keep
+     evaluating. *)
   match lane37_element_chain ctx op arr with
   | None -> `Unknown
+  | Some chain
+    when is_cbl62_exempt ctx arr && List.length chain > 1
+         && lane37_exempt_chain_anywhere chain ->
+      `Unknown
   | Some chain -> (
       match (lane37_table_storage_kind ctx chain, ws_chain_last chain) with
       | Some `List, Some elem when lane37_element_shape elem -> (
@@ -6576,29 +6824,37 @@ let operand_runtime_kind ctx op =
             | Some last -> ws_desc_kind record_opt last
             | None -> `Unknown)
       in
-      let linkage_kind_of_op () =
-        match operand_field_name op with
-        | Some field -> lane37_linkage_kind ctx field
-        | None -> `Unknown
-      in
       match decl with
-      | D_bare (R_ws chain) -> chain_kind None chain
-      | D_ws_qual chain -> (
+      | D_bare (R_ws chain) ->
+          (* F1: lane 29's exemption case answers Unknown. *)
+          if lane37_exempt_occurs_read ctx op decl then `Unknown
+          else chain_kind None chain
+      | D_ws_qual chain ->
+          (* F1: lane 29's exemption case answers Unknown. *)
+          if lane37_exempt_occurs_read ctx op decl then `Unknown
+          else (
           match chain with
           | top :: _ -> chain_kind (Some top.name) chain
           | [] -> `Unknown)
       | D_bare (R_redefines info) -> (
+          (* J1: the hook judges the lowering's own alias record
+             ([lowered_alias_synth_desc]), never a name scan — the
+             same function the check reads, so they cannot disagree. *)
           match operand_field_name op with
           | None -> `Unknown
           | Some id ->
-              lane37_alias_kind ctx (last_ws_desc ctx id)
+              lane37_alias_kind ctx
+                (lowered_alias_synth_desc id info)
                 info.Redefines_types.base_field)
       | D_bare (R_override _) -> (
           match operand_field_name op with
           | None -> `Unknown
           | Some name -> (
               match override_holding_of ctx name with
-              | H_ws_item chain -> chain_kind None chain
+              | H_ws_item chain ->
+              (* F1: lane 29's exemption case answers Unknown. *)
+              if lane37_exempt_occurs_read ctx op decl then `Unknown
+              else chain_kind None chain
               | H_alias { alias; base_name; _ } ->
                   lane37_alias_kind ctx alias base_name
               | H_linkage_item _ -> (
@@ -6611,12 +6867,14 @@ let operand_runtime_kind ctx op =
                   | None -> lane37_linkage_kind ctx name)
               | H_other -> `Unknown))
       | D_bare (R_linkage _) | D_linkage_qual _ -> (
-          (* B4: the kind comes from the declaration the read binds
-             (the resolved linkage chain); the historical bare-name
-             scan remains only when the chain no longer walks. *)
+          (* B4/F3: the kind comes from the declaration the read
+             binds (the resolved linkage chain). When the chain no
+             longer walks the lowering raises its own diagnostic, so
+             the kind is Unknown (MAIN behavior) — never a bare-name
+             scan. *)
           match lane37_linkage_leaf_of_decl ctx op decl with
           | Some d -> lane37_linkage_desc_kind d
-          | None -> linkage_kind_of_op ())
+          | None -> `Unknown)
       | D_bare (R_script_param _ | R_select _ | R_unknown)
       | D_fault_field_not_found _ | D_fault_unresolved _ ->
           `Unknown)
@@ -6851,14 +7109,23 @@ let length_operand_loc expr () =
     | Some l -> l
     | None -> dummy_loc)
 
-(** Lane 37's shared LENGTH OF target resolution for [AELengthOf id]
-    (round 5, controller decision fecheck-r5 C2): the linkage digit
-    width ([Some w] fast path) and the WS description the length
-    measures ([None] keeps today's lowering). One resolution, called
-    by the lowering arm ([transform_arith_expr_body]'s [AELengthOf]
-    site) and by the check-only CBL-71 pre-pass
-    ([refuse_length_of_group]) — never a second copy. Both queries
-    are pure, so both arms are computed unconditionally. *)
+(** Lane 36's check-only LENGTH OF target query for [AELengthOf id]
+    (round 5, controller decision fecheck-r5 C2; round 6: the lowering
+    arm now carries lane 37's F2 chain version inline): the linkage
+    digit width ([Some w] fast path) and the WS description the length
+    measures ([None] keeps today's lowering). Called only by the
+    check-only CBL-71 pre-pass ([refuse_length_of_group]); it calls
+    lane 37's shared functions ([resolve_operand_decl],
+    [override_holding_of], [lane37_linkage_int_width],
+    [ws_chain_length_table]) — never a second resolution. It agrees
+    with the lowering arm case by case: R_ws and R_override/WS give
+    the identical pair (lane 37's measured chain is [None] there, so
+    the arm reads the same [ws_desc]); every linkage-carrying or
+    Unknown shape is silent on both sides (the arm takes a linkage
+    path or today's lowering, the pre-pass skips: width [Some], or
+    [None] width with [None] description). The one formal gap (an
+    OCCURS-carrying LINKAGE chain: the arm guards the width, the query
+    does not) is unobservable — both sides refuse nothing there. *)
 let lane37_length_of_target ctx id =
   let decl = resolve_operand_decl ctx (OpIdentifier id) in
   let linkage_width =
@@ -6924,11 +7191,12 @@ let refuse_group_length_of expr ws_desc =
                 (members are separate values); %s." hint))
   | _ -> ()
 
-(** Speculative CBL-71 pre-check for a LENGTH OF name: lane 37's
-    shared target resolution ([lane37_length_of_target], the same
-    declarations and linkage fast path the lowering reads), ending in
-    the shared group refusal ([refuse_group_length_of]) instead of
-    the lowering — so it fires exactly when the lowering would. *)
+(** Speculative CBL-71 pre-check for a LENGTH OF name: lane 36's
+    check-only target query ([lane37_length_of_target], built from the
+    same lane-37 declarations and linkage fast path the lowering
+    reads), ending in the shared group refusal
+    ([refuse_group_length_of]) instead of the lowering — so it fires
+    exactly when the lowering would. *)
 let refuse_length_of_group ctx expr id =
   let linkage_width, ws_desc = lane37_length_of_target ctx id in
   (match linkage_width with
@@ -6938,7 +7206,7 @@ let refuse_length_of_group ctx expr id =
 (** Speculative earlier-lane pre-check for a condition operand
     (controller decision fecheck-r4 6): CBL-62 (lane 29, via its own
     shared pre-pass helper [refuse_operand_element]) and CBL-71
-    (lane 37, via the shared [lane37_length_of_target] resolution and
+    (via the check-only [lane37_length_of_target] query and the shared
     [refuse_group_length_of] arm) fire here — before CBL-66/67
     classify — so an operand they already refuse reports its own
     code. All three helpers are shared term-free queries over the
@@ -7219,28 +7487,70 @@ let lane37_debug_emit_prepass ctx =
           lane37_debug_print name (operand_runtime_kind ctx op))
         names
 
+(** True iff the lowering's own read of the linkage-shaped [decl]
+    of [id] binds a Data value: a direct LINKAGE field access, or a
+    linkage-leaf read-cache variable (the cache TLet holds the field
+    chain's value). A non-cache shadowing local (a threaded
+    paragraph parameter, accumulator or binder of the same name)
+    already holds the unwrapped native — the budget-0 call
+    threading unwraps linkage arguments at the call site (the
+    [__cabol_perf_uw_] binders) — so no unwrap there. Shared by the
+    LENGTH OF run-time byte-length lowering and (through
+    [lane37_source_needs_unwrap]) the numeric STRING-source
+    unwrap rule, so the two cannot drift apart. *)
+let lane37_linkage_read_is_data ctx id decl =
+  match decl with
+  | D_bare (R_linkage _) -> true
+  | D_bare (R_override _) -> (
+      match override_holding_of ctx id with
+      | H_linkage_item _ ->
+          Option.is_some (lane37_cached_linkage_base ctx id)
+      | H_ws_item _ | H_alias _ | H_other -> false)
+  | _ -> false
+
 (** Lane 37 round 7 (controller decision 5): true iff binding the
     operand [op] as a numeric STRING source must [PUnIData]-unwrap
     the read term first. The read term is Data (not a native
     integer) exactly for LINKAGE reads and the linkage-leaf read
-    caches; identity locals over WS items (accumulators, carrying
-    the unwrapped native — the F3 rule) and WS bindings need no
-    unwrap. Gated by the single kind answer: only an [Int]-classified
-    read unwraps. *)
+    caches ([lane37_linkage_read_is_data]); identity locals over WS
+    items (accumulators, carrying the unwrapped native — the F3
+    rule) and WS bindings need no unwrap. Gated by the single kind
+    answer: only an [Int]-classified read unwraps. *)
 let lane37_source_needs_unwrap ctx op =
   if operand_runtime_kind ctx op <> `Int then false
   else
     match resolve_operand_decl ctx op with
     | D_bare (R_linkage _) | D_linkage_qual _ -> true
-    | D_bare (R_override _) -> (
+    | D_bare (R_override _) as decl -> (
         match operand_field_name op with
         | None -> false
-        | Some name -> (
-            match override_holding_of ctx name with
-            | H_linkage_item _ ->
-                Option.is_some (lane37_cached_linkage_base ctx name)
-            | H_ws_item _ | H_alias _ | H_other -> false))
+        | Some name -> lane37_linkage_read_is_data ctx name decl)
     | _ -> false
+
+(** The LINKAGE declaration chain a LENGTH OF measurement reads
+    (round 12, controller decision F2): the resolved linkage chain
+    for a linkage-shaped read — directly, or through a carrying
+    override holding the linkage datum (identity accumulator or
+    linkage-leaf read cache, by the same base rule as
+    [lane37_linkage_int_width]). [None] for WS/alias/other
+    resolutions, or when the chain no longer walks (the lowering
+    raises its own diagnostic there). *)
+let lane37_measured_linkage_chain ctx id decl =
+  let of_result field result =
+    match linkage_result_chain ctx field result with
+    | Some ((_ :: _) as chain) -> Some chain
+    | _ -> None
+  in
+  match decl with
+  | D_bare (R_linkage result) -> of_result id result
+  | D_bare (R_override _) -> (
+      match override_holding_of ctx id with
+      (* F3: a datum holding threads the datum itself (identity
+         accumulator or read cache over a LINKAGE leaf), so the
+         read binds the datum's own chain — no base indirection. *)
+      | H_linkage_item datum -> lane37_datum_chain ctx datum
+      | H_ws_item _ | H_alias _ | H_other -> None)
+  | _ -> None
 
 (** Lane 37 LENGTH OF lowering for [AELengthOf] (rounds 4+7).
     [ws_desc] is the resolved WS description ([None] keeps today's
@@ -7360,19 +7670,74 @@ and transform_arith_expr_body ctx expr =
          path met a linkage name). Anything else linkage keeps
          today's lowering. Midnight keeps its own AELengthOf
          lowering and is untouched. *)
+      let decl = resolve_operand_decl ctx (OpIdentifier id) in
       (* B1: LENGTH OF consults the classifier for the operand it
-         measures, through the shared resolution. The target
-         resolution is the shared [lane37_length_of_target] (round 5,
-         controller decision fecheck-r5 C2) — the pre-pass calls the
-         same resolution, never a second copy. *)
+         measures, through the shared resolution. *)
       let kind = operand_runtime_kind ctx (OpIdentifier id) in
-      let linkage_width, ws_desc = lane37_length_of_target ctx id in
+      (* F2: the LINKAGE chain the measurement reads, if any. *)
+      let linkage_chain = lane37_measured_linkage_chain ctx id decl in
+      let linkage_occurs =
+        match linkage_chain with
+        | Some chain -> nearest_occurs_desc chain <> None
+        | None -> false
+      in
+      let linkage_width =
+        if linkage_occurs then None
+        else
+          match decl with
+          | D_bare (R_linkage _) -> lane37_linkage_int_width ctx id
+          | D_bare (R_override _) -> (
+              match override_holding_of ctx id with
+              | H_linkage_item _ -> lane37_linkage_int_width ctx id
+              | H_ws_item _ | H_alias _ | H_other -> None)
+          | _ -> None
+      in
+      let read_scalar () = fst (transform_identifier ctx id) in
       (match linkage_width with
       | Some width -> mk_value (VInt width)
-      | None ->
-          lower_length_of ctx expr kind ws_desc
-            (fun () -> fst (transform_identifier ctx id))
-            id)
+      | None -> (
+          match linkage_chain with
+          | None ->
+              let ws_desc =
+                match decl with
+                | D_bare (R_ws chain) -> ws_chain_length_table chain
+                | D_bare (R_override _) -> (
+                    match override_holding_of ctx id with
+                    | H_ws_item chain -> ws_chain_length_table chain
+                    | H_linkage_item _ | H_alias _ | H_other -> None)
+                | _ -> None
+              in
+              lower_length_of ctx expr kind ws_desc read_scalar id
+          | Some _ when linkage_occurs ->
+              (* F2: an OCCURS-carrying LINKAGE chain keeps the base
+                 term (MAIN behavior). *)
+              lower_length_of ctx expr kind None read_scalar id
+          | Some chain -> (
+              match List.rev chain with
+              | leaf :: _ when has_data_children leaf ->
+                  (* F2: a non-OCCURS LINKAGE group stays CBL-71 —
+                     the member hint reads the group's own members. *)
+                  lower_length_of ctx expr kind (Some leaf) read_scalar id
+              | leaf :: _
+                when lane37_linkage_desc_kind leaf = `Bytes ->
+                  (* F2: a proven Bytes leaf measures the run-time
+                     byte length of the lowering's own LINKAGE read —
+                     unwrapping first only when that read binds Data
+                     (direct access or read cache); a threaded
+                     paragraph parameter already holds the native. *)
+                  let k = fresh_cont "len" in
+                  let len_result = fresh_var "len_result" in
+                  let v = fresh_var "len_bs" in
+                  let u = fresh_var "len_unwrap" in
+                  TLetCont (k, [len_result], TVar len_result,
+                    TLet (v, read_scalar (),
+                      if lane37_linkage_read_is_data ctx id decl then
+                        bind_primop PUnBData [TVar v] u
+                          (TPrimApp (PLengthOfByteString, [TVar u], k))
+                      else
+                        TPrimApp (PLengthOfByteString, [TVar v], k)))
+              | _ ->
+                  lower_length_of ctx expr kind None read_scalar id)))
 
 (** Transform condition.
 
