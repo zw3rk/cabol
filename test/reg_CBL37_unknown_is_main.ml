@@ -134,6 +134,11 @@ type outcome =
   | Decided of string * string option
   | Refuse of string
   | RefuseBoth of string
+  | RefuseCodeBoth of string * string
+      (** Both sides refuse with the code; messages may differ. The
+          second component is a substring the HEAD message must
+          contain (the F3 shadow-target/pointer rule names the actual
+          lowered item, MAIN names the first match). *)
   | Excluded
 
 type cell = {
@@ -420,6 +425,30 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
       assert_equal ~msg:(Printf.sprintf "%s: HEAD code" tag)
         ("[" ^ code ^ "]") (diag_code h_ref);
       assert_equal ~msg:(tag ^ " refusal") m_ref h_ref
+  | RefuseCodeBoth (code, head_sub) ->
+      let h_ref = refusal_text h_out in
+      let m_ref = refusal_text m_out in
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      assert_bool
+        (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
+        (h_rc <> 0);
+      assert_bool
+        (Printf.sprintf "%s: MAIN compiles, want %s" tag code)
+        (m_rc <> 0);
+      assert_equal ~msg:(Printf.sprintf "%s: HEAD code" tag)
+        ("[" ^ code ^ "]") (diag_code h_ref);
+      assert_equal ~msg:(Printf.sprintf "%s: MAIN code" tag)
+        ("[" ^ code ^ "]") (diag_code m_ref);
+      assert_bool
+        (Printf.sprintf "%s: HEAD message must mention %s, got: %s" tag
+           head_sub h_ref)
+        (let n = String.length head_sub and m = String.length h_ref in
+         let rec go i =
+           i + n <= m
+           && (String.sub h_ref i n = head_sub || go (i + 1))
+         in
+         n = 0 || go 0)
   | Excluded ->
       unlink_quiet h_uplc;
       unlink_quiet m_uplc;
@@ -511,8 +540,9 @@ let us_del slot =
       "GOBACK RETURNING OUT.";
     ]
 
-let len_body slot =
-  ind [ Printf.sprintf "COMPUTE L = LENGTH OF %s." slot; "GOBACK RETURNING L." ]
+let len_line slot = Printf.sprintf "COMPUTE L = LENGTH OF %s." slot
+
+let len_body slot = ind [ len_line slot; "GOBACK RETURNING L." ]
 
 let cmp_body slot lit =
   ind
@@ -535,6 +565,7 @@ let nul_body slot =
 
 let b1 = [ None ]
 let bthread = [ Some 0; None ]
+let b0 = [ Some 0 ]
 
 (* Shared WORKING-STORAGE fragments. *)
 let ws_n9 = "       01 N PIC 9(3) VALUE 42.\n"
@@ -556,6 +587,39 @@ let ws_b1t =
   "       01 G.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 H.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 X PIC X(3).\n"
 let ws_b1x = ws_b1t ^ out_ws ^ l_ws
 let lk_n pic = linkage_datum_n pic
+(* Round 12 (controller decision N1): SHADOW dimension — the same
+   name declared in two groups with different PIC classes, so
+   first-match, last-match and qualified resolution pick different
+   items. G shadows first, H wins the last-match read. *)
+let ws_sh_src =
+  "       01 G.\n          05 X PIC X(8) VALUE \"ABCDEFGH\".\n             88 FLAG VALUE \"ABCDEFGH\".\n       01 H.\n          05 X PIC 9(3) VALUE 42.\n"
+let ws_sh_cmp =
+  "       01 G.\n          05 X PIC 9(3) VALUE 42.\n       01 H.\n          05 X PIC X(3) VALUE \"ABC\".\n"
+let ws_sh_tgt =
+  "       01 G.\n          05 TGT PIC X(8) VALUE \"--------\".\n             88 TFLAG VALUE \"--------\".\n       01 H.\n          05 TGT PIC 9(3) VALUE 0.\n"
+let ws_sh_ptr =
+  "       01 G.\n          05 PT PIC 9(3) VALUE 1.\n             88 PFLAG VALUE 1.\n       01 H.\n          05 PT PIC X(3) VALUE \"ABC\".\n"
+let ws_sh_tl =
+  "       01 G.\n          05 TL PIC 9(3) VALUE 0.\n       01 H.\n          05 TL PIC X(3) VALUE \"ABC\".\n"
+let ws_sh_tab =
+  "       01 G.\n          05 T PIC X(2) OCCURS 2 TIMES VALUE \"AB\".\n       01 H.\n          05 T PIC 9(3) OCCURS 2 TIMES VALUE 7.\n"
+(* Round 12 (controller decision F1): the lane-29 exemption case — a
+   MULTIPLY-BOUND name whose resolved chain carries an OCCURS
+   item-or-ancestor. *)
+let ws_f1 =
+  "       01 N PIC 9(3) VALUE 0.\n       01 G OCCURS 2 TIMES.\n          05 N PIC 9(3) VALUE 42.\n"
+let linkage_datum_occ =
+  "       LINKAGE SECTION.\n\
+   \       01 SCRIPT-CONTEXT.\n\
+   \       05 TX.\n\
+   \          10 FILLER PIC X.\n\
+   \       05 RDM.\n\
+   \          10 FILLER PIC X.\n\
+   \       05 SCRIPT-INFO.\n\
+   \          10 DATUM.\n\
+   \             15 G OCCURS 2 TIMES.\n\
+   \                20 INPUT-N PIC 9(3).\n"
+let datum_ab = datum_arg "Constr 0 [B #4142]"
 
 (* Pinned HEAD eval values (first pluc result line) for Decided cells:
    OUT is PIC X(24), so results carry "-" (2d) padding to 24 bytes. *)
@@ -563,6 +627,7 @@ let want_i3 = "(program 1.1.0 (con integer 3))"
 let want_bs042 = "(program 1.1.0 (con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bs07 = "(program 1.1.0 (con bytestring #3030372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bsAB = "(program 1.1.0 (con bytestring #41422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+let want_i2 = "(program 1.1.0 (con integer 2))"
 
 (* ---------- cells ----------
    Rule tags: S1 (lane-37 digits ACCEPT), B1..B4 (round-11 controller
@@ -852,10 +917,225 @@ let cells =
       cbody = ind [ "MOVE 1 TO INPUT-N."; "GOBACK RETURNING OUT." ];
       cdatum = datum_input_n_42; chook = "INPUT-N"; ckind = KInt;
       cout = RefuseBoth "CBL-57"; crule = "precedence CBL-57"; cbudgets = b1 };
+    (* SHADOW dimension (round 12, N1): first-match, last-match and
+       qualified resolution pick different PIC classes. *)
+    { cname = "sh-src-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Decided (want_bs042, None);
+      crule = "N1 SHADOW source bare: last match wins (digits)"; cbudgets = b1 };
+    { cname = "sh-src-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW source qualified G: bytes"; cbudgets = b1 };
+    { cname = "sh-src-h"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Decided (want_bs042, None);
+      crule = "N1 SHADOW source qualified H: digits"; cbudgets = b1 };
+    { cname = "sh-del-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "N1 SHADOW delimiter bare: last match numeric"; cbudgets = b1 };
+    { cname = "sh-del-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW delimiter qualified G"; cbudgets = b1 };
+    { cname = "sh-del-h"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Refuse "CBL-70";
+      crule = "N1 SHADOW delimiter qualified H: numeric"; cbudgets = b1 };
+    { cname = "sh-usrc-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "N1 SHADOW unsource bare: last match numeric"; cbudgets = b1 };
+    { cname = "sh-usrc-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW unsource qualified G"; cbudgets = b1 };
+    { cname = "sh-usrc-h"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Refuse "CBL-72";
+      crule = "N1 SHADOW unsource qualified H: numeric"; cbudgets = b1 };
+    { cname = "sh-udel-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "N1 SHADOW undelimiter bare"; cbudgets = b1 };
+    { cname = "sh-udel-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW undelimiter qualified G"; cbudgets = b1 };
+    { cname = "sh-udel-h"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Refuse "CBL-70";
+      crule = "N1 SHADOW undelimiter qualified H"; cbudgets = b1 };
+    { cname = "sh-tgt-bare"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"X\" DELIMITED BY SIZE INTO TGT END-STRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
+      cout = RefuseCodeBoth ("CBL-63", "PIC 9(3)");
+      crule = "N1/F3 SHADOW target bare: lowered H item is numeric"; cbudgets = b1 };
+    { cname = "sh-ptr-bare"; cws = ws_sh_ptr ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"X\" DELIMITED BY SIZE INTO OUT WITH POINTER PT END-STRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "PT"; ckind = KUnknown;
+      cout = RefuseCodeBoth ("CBL-64", "PIC X(3)");
+      crule = "N1/F3 SHADOW pointer bare: lowered H item is alphanumeric"; cbudgets = b1 };
+    { cname = "sh-urcv-bare"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING \"AB\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
+        "GOBACK RETURNING TGT." ];
+      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
+      cout = RefuseCodeBoth ("CBL-63", "PIC 9(3)");
+      crule = "N1/F3 SHADOW unstring target bare"; cbudgets = b1 };
+    { cname = "sh-tally-bare"; cws = ws_sh_tl ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING \"AB\" DELIMITED BY \",\" INTO OUT TALLYING IN TL END-UNSTRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "TL"; ckind = KUnknown;
+      cout = Refuse "CBL-65";
+      crule = "N1/F3 SHADOW tallying bare: lowered H item is alphanumeric"; cbudgets = b1 };
+    { cname = "sh-len-tab"; cws = ws_sh_tab ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "T"; cdatum = default_datum; chook = "T";
+      ckind = KUnknown; cout = Accept;
+      crule = "N1 SHADOW length: F1 exemption answers Unknown, count 2"; cbudgets = b1 };
+    { cname = "sh-cmp-bare"; cws = ws_sh_cmp; clinkage = linkage_unused;
+      cbody = cmp_body "X" "\"ABC\""; cdatum = default_datum; chook = "X";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW comparison bare"; cbudgets = b1 };
+    { cname = "sh-cmp-g"; cws = ws_sh_cmp; clinkage = linkage_unused;
+      cbody = cmp_body "X OF G" "42"; cdatum = default_datum; chook = "X OF G";
+      ckind = KInt; cout = Accept;
+      crule = "N1 SHADOW comparison qualified G"; cbudgets = b1 };
+    { cname = "sh-cmp-h"; cws = ws_sh_cmp; clinkage = linkage_unused;
+      cbody = cmp_body "X OF H" "\"ABC\""; cdatum = default_datum; chook = "X OF H";
+      ckind = KBytes; cout = Accept;
+      crule = "N1 SHADOW comparison qualified H"; cbudgets = b1 };
+    { cname = "sh-arith-bare"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
+      cout = Accept;
+      crule = "N1 SHADOW arithmetic bare: last match wins"; cbudgets = b1 };
+    { cname = "sh-arith-g"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "X OF G"; cdatum = default_datum; chook = "X OF G";
+      ckind = KBytes; cout = Identical;
+      crule = "N1 SHADOW arithmetic qualified G: base behavior"; cbudgets = b1 };
+    { cname = "sh-arith-h"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "X OF H"; cdatum = default_datum; chook = "X OF H";
+      ckind = KInt; cout = Accept;
+      crule = "N1 SHADOW arithmetic qualified H"; cbudgets = b1 };
+    { cname = "sh-fun-bare"; cws = ws_sh_tab; clinkage = linkage_unused;
+      cbody = nul_body "T"; cdatum = default_datum; chook = "T";
+      ckind = KUnknown; cout = Identical;
+      crule = "N1 SHADOW function bare: F1 exemption, base behavior"; cbudgets = b1 };
+    { cname = "sh-fun-g"; cws = ws_sh_tab; clinkage = linkage_unused;
+      cbody = nul_body "T OF G"; cdatum = default_datum; chook = "T OF G";
+      ckind = KUnknown; cout = Identical;
+      crule = "N1 SHADOW function qualified G: F1 exemption"; cbudgets = b1 };
+    { cname = "sh-fun-h"; cws = ws_sh_tab; clinkage = linkage_unused;
+      cbody = nul_body "T OF H"; cdatum = default_datum; chook = "T OF H";
+      ckind = KUnknown; cout = Identical;
+      crule = "N1 SHADOW function qualified H: F1 exemption"; cbudgets = b1 };
+    (* F1 exemption cells: a read of a MULTIPLY-BOUND name whose
+       resolved chain carries an OCCURS answers Unknown. *)
+    { cname = "f1-arith"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "F1 exempt arithmetic: Unknown, 42 as at MAIN"; cbudgets = b1 };
+    { cname = "f1-arith-sub"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N(1)"; cdatum = default_datum; chook = "N(1)";
+      ckind = KUnknown; cout = Identical;
+      crule = "F1 exempt subscripted read: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1-src"; cws = ws_f1 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "F1 exempt STRING source: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1-len"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Identical;
+      crule = "F1 exempt LENGTH: Unknown, base behavior"; cbudgets = b1 };
+    { cname = "f1-cmp"; cws = ws_f1; clinkage = linkage_unused;
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N";
+      ckind = KUnknown; cout = Accept;
+      crule = "F1 exempt comparison: Unknown, 1 as at MAIN"; cbudgets = b1 };
+    { cname = "f1-write-bare"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO N."; "COMPUTE L = N + 0."; "GOBACK RETURNING L." ];
+      cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Accept;
+      crule = "F1 scalar write then bare read: Unknown, 5"; cbudgets = b1 };
+    { cname = "f1-write-sub"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO N."; "COMPUTE L = N(1) + 0."; "GOBACK RETURNING L." ];
+      cdatum = default_datum; chook = "N(1)"; ckind = KUnknown;
+      cout = Identical;
+      crule = "F1 scalar write then subscripted read: Unknown"; cbudgets = b1 };
+    { cname = "f1-write-tab"; cws = ws_f1; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO N.";
+        "IF FUNCTION NULL-LIST(G) GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF." ];
+      cdatum = default_datum; chook = "G"; ckind = KUnknown;
+      cout = Accept;
+      crule = "F1 scalar write drops the table proof: Unknown, 0"; cbudgets = b1 };
+    (* F2 LINKAGE-leaf LENGTH cells. *)
+    { cname = "f2-len-x"; cws = l_ws; clinkage = lk_n "X(3)";
+      cbody = len_body "INPUT-N"; cdatum = datum_ab; chook = "INPUT-N";
+      ckind = KBytes; cout = Decided (want_i2, Some "BE-CPS-WF");
+      crule = "F2 Bytes leaf: run-time byte length 2"; cbudgets = b1 };
+    { cname = "f2-len-s9"; cws = l_ws; clinkage = lk_n "S9(3)";
+      cbody = len_body "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Decided (want_i3, Some "BE-CPS-WF");
+      crule = "F2 S9 leaf: width 3"; cbudgets = b1 };
+    { cname = "f2-len-occ"; cws = l_ws; clinkage = linkage_datum_occ;
+      cbody = len_body "INPUT-N"; cdatum = default_datum; chook = "INPUT-N";
+      ckind = KInt; cout = Identical;
+      crule = "F2 OCCURS leaf: MAIN behavior (BE-CPS-WF)"; cbudgets = b1 };
+    { cname = "f2-len-grp"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = len_body "DATUM"; cdatum = default_datum; chook = "DATUM";
+      ckind = KUnknown; cout = Refuse "CBL-71";
+      crule = "F2 LINKAGE group stays CBL-71"; cbudgets = b1 };
+    { cname = "f2-len-occgrp"; cws = l_ws; clinkage = linkage_datum_occ;
+      cbody = len_body "G"; cdatum = default_datum; chook = "G";
+      ckind = KUnknown; cout = Identical;
+      crule = "F2 LINKAGE OCCURS group: MAIN behavior"; cbudgets = b1 };
+    { cname = "f2-len-x-thr"; cws = l_ws; clinkage = lk_n "X(3)";
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_ab; chook = "INPUT-N";
+      ckind = KBytes; cout = Decided (want_i2, Some "BE-CPS-WF");
+      crule = "F2 Bytes leaf threaded: run-time byte length 2"; cbudgets = b1 };
+    { cname = "f2-len-x-thr-b0"; cws = l_ws; clinkage = lk_n "X(3)";
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_ab; chook = "INPUT-N";
+      ckind = KBytes; cout = Decided (want_i2, None);
+      crule = "F2 Bytes leaf threaded at budget 0: the parameter holds the native, measured directly; MAIN compiles but eval-faults";
+      cbudgets = b0 };
+    { cname = "f2-len-9-thr"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Decided (want_i3, Some "BE-CPS-WF");
+      crule = "F2 Int leaf threaded: width 3"; cbudgets = b1 };
+    { cname = "f2-len-9-thr-b0"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_input_n_42; chook = "INPUT-N";
+      ckind = KInt; cout = Decided (want_i3, None);
+      crule = "F2 Int leaf threaded at budget 0: width is a compile-time constant; MAIN compiles but eval-faults";
+      cbudgets = b0 };
+    { cname = "f2-len-occ-thr"; cws = l_ws; clinkage = linkage_datum_occ;
+      cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
+        "MEASURE."; len_line "INPUT-N" ]; cdatum = default_datum; chook = "INPUT-N";
+      ckind = KInt; cout = Identical;
+      crule = "F2 OCCURS leaf threaded: MAIN behavior"; cbudgets = bthread };
     (* Exclusions: rejected before lowering with the same message. *)
     { cname = "x01-syntax"; cws = out_ws; clinkage = linkage_unused;
       cbody = ind [ "FROBNICATE X." ]; cdatum = default_datum; chook = "";
       ckind = KUnknown; cout = Excluded; crule = "excluded: parse error";
+      cbudgets = b1 };
+    { cname = "x03-len-qual-x"; cws = l_ws; clinkage = lk_n "X(3)";
+      cbody = len_body "INPUT-N OF DATUM"; cdatum = datum_ab; chook = "";
+      ckind = KUnknown; cout = Excluded;
+      crule = "excluded: qualified LENGTH OF is a parse error (grammar takes bare identifiers only)";
+      cbudgets = b1 };
+    { cname = "x04-len-qual-9"; cws = l_ws; clinkage = lk_n "9(3)";
+      cbody = len_body "INPUT-N OF DATUM"; cdatum = datum_input_n_42; chook = "";
+      ckind = KUnknown; cout = Excluded;
+      crule = "excluded: qualified LENGTH OF is a parse error"; cbudgets = b1 };
+    { cname = "x05-tgt-qual"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "STRING \"X\" DELIMITED BY SIZE INTO OUT OF H END-STRING." ];
+      cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = Excluded;
+      crule = "excluded: qualified STRING INTO is a parse error (targets are bare identifiers)";
       cbudgets = b1 };
     { cname = "x02-syntax-ws";
       cws = "       01 N PIC 9(.\n" ^ out_ws;
@@ -872,8 +1152,8 @@ let test_counts _ =
     List.length (List.filter (fun c -> c.cout = Excluded) cells)
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
-  assert_equal ~msg:"cell count" 74 n;
-  assert_equal ~msg:"exclusion count" 1 n_excl
+  assert_equal ~msg:"cell count" 121 n;
+  assert_equal ~msg:"exclusion count" 4 n_excl
 
 let suite =
   "reg_CBL37_unknown_is_main"
