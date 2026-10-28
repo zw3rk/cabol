@@ -798,6 +798,18 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Lane 36 R4 (controller decision fecheck-r4 6): CBL-66/67/68 never
+; preempt a CBL-62 (lane 29) or CBL-69..73/CBL-76 (lane 37) refusal on
+; the same operand. Fully inline sources, no fixture deps.
+(test
+ (name reg_CBL66_67_68_precedence)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps ounit2)
+ (modules reg_CBL66_67_68_precedence)
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
 ; raises; dotted copybook names expand cleanly.
 (test
