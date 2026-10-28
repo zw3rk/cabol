@@ -3784,318 +3784,6 @@ let is_txoutref_data_expr ctx expr =
       id = "CURRENT-SPENDING-UTXO" || List.mem id ctx.select_utxo_names
   | _ -> false
 
-(** CBL-66/67/68 (user decision 2026-10-27; lane 36 R3): the ONE
-    run-time-kind decision point for every CBL-66, CBL-67 and CBL-68
-    operand check, and for the condition-name lowering's comparison
-    kind. Every caller below goes through [operand_check_kind] (kind
-    decisions) or [operand_check_info] (kind plus the display PIC);
-    no other CBL-66/67/68 path reads a PIC or declaration.
-
-    Today's body is the R1/R2 PIC-and-declaration logic verbatim: the
-    classes mirror the lowering itself (literals lower to a fixed UPLC
-    scalar — [OpLiteral] to a bytestring, [OpInteger] to an integer,
-    [OpBool] to a Boolean; a data item takes its picture's class, X/A
-    alphanumeric and 9 numeric; a FUNCTION call takes the CBL-58
-    definite result kind, with Data/G1/G2/Miller results kept definite
-    for CBL-66 since R3). Anything else — an undeclared name, a
-    txoutref operand, an unknown call result — is [KUnknown] and stays
-    lenient, exactly like the CBL-58 UNKNOWN rule, so the checks below
-    only fire on definite mismatches.
-
-    Known limitation (independent review round 1, F1/F2; controller
-    decision 2026-10-27): classifying by the item's declaration instead
-    of the binding the read uses refuses correctly typed run-time
-    values (a PIC 9 REDEFINES alias over PIC X bytes; a subordinate
-    field of a REDEFINES group; a qualified operand reads only the
-    field name, dropping the qualifier — see the [OpQualified] arms).
-    Lane 37 now owns ONE shared WS-read resolution and run-time
-    representation classifier; the next round swaps THIS function body
-    for it. *)
-type operand_check_kind =
-  | KBytes
-  | KInt
-  | KBool
-  | KData
-  | KG1
-  | KG2
-  | KMlResult
-  | KUnknown
-
-(** The kind plus the declaration PIC that classified it ([None] when
-    no declaration was read: literals, FUNCTION results, Booleans,
-    txoutrefs, unknown names). The display PIC lets CBL-67 name the
-    declaration ("numeric WS-N (PIC 9)") and lets CBL-68 measure the
-    destination width without re-reading any declaration. *)
-type operand_check_info = { kind : operand_check_kind; pic : string option }
-
-let pic_check_kind pic =
-  if String.contains pic 'X' || String.contains pic 'A' then KBytes
-  else if String.contains pic '9' then KInt
-  else KUnknown
-
-let operand_check_info ctx op : operand_check_info =
-  let named name =
-    match find_pic ctx name with
-    | Some pic -> { kind = pic_check_kind pic; pic = Some pic }
-    | None -> { kind = KUnknown; pic = None }
-  in
-  match op with
-  | OpLiteral _ -> { kind = KBytes; pic = None }
-  | OpInteger _ -> { kind = KInt; pic = None }
-  | OpBool _ -> { kind = KBool; pic = None }
-  | OpIdentifier "CURRENT-POLICY-ID" -> { kind = KBytes; pic = None }
-  | OpIdentifier id when is_minting_payload_symbol ctx id ->
-      { kind = KBytes; pic = None }
-  | OpIdentifier id -> named id
-  (* F2 note: the qualifier (and, for arrays, the index) is dropped and
-     only the field name classifies — the design fault lane 37's shared
-     classifier replaces. *)
-  | OpQualified (field, _) -> named field
-  | OpQualifiedMulti (field, _) -> named field
-  | OpArrayAccess (arr, _) -> named arr
-  | OpQualifiedArray (arr, _, _) -> named arr
-  | OpFunctionCall (fname, _) -> (
-      let kind =
-        match
-          Cabol_validation.Type_checker.function_result_kind
-            (Cabol_validation.Type_checker.normalise_function_name fname)
-        with
-        | Cabol_validation.Type_checker.RBool -> KBool
-        | Cabol_validation.Type_checker.RInt -> KInt
-        | Cabol_validation.Type_checker.RBytes -> KBytes
-        | Cabol_validation.Type_checker.RData -> KData
-        | Cabol_validation.Type_checker.RG1 -> KG1
-        | Cabol_validation.Type_checker.RG2 -> KG2
-        | Cabol_validation.Type_checker.RMlResult -> KMlResult
-        | Cabol_validation.Type_checker.RUnknown -> KUnknown
-      in
-      { kind; pic = None })
-
-(** The kind leg of [operand_check_info]: every CBL-66/67/68 kind
-    decision calls this; nothing else on those paths reads a PIC. *)
-let operand_check_kind ctx op = (operand_check_info ctx op).kind
-
-let classify_condition_operand_info ctx expr =
-  if is_txoutref_data_expr ctx expr then { kind = KUnknown; pic = None }
-  else
-    match expr.node with
-    | AEOperand op -> operand_check_info ctx op
-    | AEBinary _ -> { kind = KInt; pic = None }
-    | AELengthOf _ -> { kind = KInt; pic = None }
-
-let classify_condition_operand ctx expr =
-  (classify_condition_operand_info ctx expr).kind
-
-(** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
-    literal). Used by [transform_condition] to dispatch [Equal] /
-    [LessThan] onto the bytestring relops instead of the integer ones,
-    and by the Data-lifting paths ([lift_operand_to_data],
-    [transform_validate.ml], [transform.ml]).
-
-    Lane 36 R3: this is the comparison-kind dispatch the CBL-67 check
-    guards, so it routes through the ONE seam ([operand_check_kind])
-    — a lane-37 classifier swap fixes the dispatch in the same place.
-    Behaviour is unchanged: every non-call operand classifies exactly
-    as the old direct PIC read (literals, CURRENT-POLICY-ID and minting
-    payloads are KBytes; named/qualified/array operands are KBytes iff
-    their declaration PIC holds X/A — for OCCURS arrays [find_pic]
-    inside the seam returns the element type, as before; Booleans and
-    non-operands are not KBytes). The one carve-out is a FUNCTION call:
-    the old dispatch answered [false] for every call (even a definite
-    bytestring result such as SHA-256), while the seam says KBytes for
-    RBytes results — that dispatch change belongs to lane 37, not this
-    round, so calls keep the old answer here. *)
-let is_bytestring_expr ctx expr =
-  match expr.node with
-  | AEOperand (OpFunctionCall _) -> false
-  | AEOperand op -> operand_check_kind ctx op = KBytes
-  | _ -> false
-
-(** CBL-67 (user decision 2026-10-27): comparing alphanumeric with
-    numeric is a compile error on the Cardano target. Both sides must
-    classify definite ([KUnknown] stays lenient) and disagree; the
-    diagnostic is located at the alphanumeric side when it is on the
-    left, else at the right operand. No-op when CBL-57 is inactive
-    (non-Cardano target). *)
-let describe_cbl67_operand op info =
-  let num_or_alpha =
-    match info.kind with KBytes -> "alphanumeric" | _ -> "numeric"
-  in
-  (* The display PIC comes from the seam ([operand_check_info]), not
-     from a fresh declaration read: this is a use of the one
-     classification, not a second one. *)
-  let named name =
-    match info.pic with
-    | Some pic -> Printf.sprintf "%s %s (PIC %s)" num_or_alpha name pic
-    | None -> name
-  in
-  match op with
-  | OpIdentifier id -> named id
-  | OpQualified (field, _) -> named field
-  | OpQualifiedMulti (field, _) -> named field
-  | OpArrayAccess (arr, _) -> named arr
-  | OpQualifiedArray (arr, _, _) -> named arr
-  | OpLiteral s -> Printf.sprintf "alphanumeric literal \"%s\"" s
-  | OpInteger n -> Printf.sprintf "numeric literal %d" n
-  | OpFunctionCall (fname, args) ->
-      Printf.sprintf "%s result of FUNCTION %s(%s)" num_or_alpha fname
-        (String.concat ", "
-           (List.map Cabol_common.Ast_pp.show_operand args))
-  | OpBool b -> Printf.sprintf "Boolean literal %s" (if b then "TRUE" else "FALSE")
-
-let describe_cbl67_side expr info =
-  match expr.node with
-  | AEOperand op -> describe_cbl67_operand op info
-  | _ -> (
-      match info.kind with
-      | KBytes -> "an alphanumeric expression"
-      | _ -> "an integer expression")
-
-let cbl67_hint left right =
-  let numeric_looking s = int_of_string_opt s <> None in
-  match left.node, right.node with
-  | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
-  | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
-    when numeric_looking s ->
-      Printf.sprintf "hint: compare with %s, or use a PIC X item" s
-  | _ -> "hint: compare two numerics or two alphanumerics"
-
-let check_cbl67_comparison ctx left right =
-  if ctx.cbl57_active then
-    let li = classify_condition_operand_info ctx left
-    and ri = classify_condition_operand_info ctx right in
-    match (li.kind, ri.kind) with
-    | (KBytes, KInt) | (KInt, KBytes) ->
-        let loc = if li.kind = KBytes then left.loc else right.loc in
-        Error.raise
-          (Error.StringRule
-             ( loc,
-               "CBL-67",
-               Printf.sprintf "cannot compare %s with %s\n%s"
-                 (describe_cbl67_side left li)
-                 (describe_cbl67_side right ri)
-                 (cbl67_hint left right) ))
-    | _ -> ()
-
-(** CBL-66 (user decision 2026-10-27; lane 36 R3): the `= TRUE` /
-    `= FALSE` short-circuit (including the parser's bare-FUNCTION
-    desugar to `fn = TRUE`) is only sound for a Bool operand: the term
-    is used directly as the branch test. A definite non-Bool operand
-    used to compile and reject every transaction at run time ("Type
-    mismatch: Expected bool constant"). Since R3 a FUNCTION whose
-    result kind is definitely not Bool (Data, bytestring, integer, G1,
-    G2, Miller-loop result) is refused here too: the bare-FUNCTION
-    desugar routes every condition position through this check, so
-    `IF FUNCTION I-DATA(1)` is CBL-66 ("got a Data expression") while
-    Bool FUNCTIONs still lower. Unclassifiable operands stay lenient
-    (same UNKNOWN rule as CBL-58). No-op when CBL-57 is inactive
-    (non-Cardano target). *)
-let check_cbl66_condition_operand ctx ~position expr =
-  if ctx.cbl57_active then
-    let refuse got hint =
-      Error.raise
-        (Error.StringRule
-           ( expr.loc,
-             "CBL-66",
-             Printf.sprintf
-               "%s condition must be a condition (comparison, condition \
-                name, Bool function); got %s\nhint: %s"
-               position got hint ))
-    in
-    let gt_hint =
-      Printf.sprintf "write %s %s > 0" position
-        (Cabol_common.Ast_pp.show_arithmetic_expr expr.node)
-    in
-    (* A non-scalar condition has no `> 0` rewrite: point back at the
-       requirement instead of prescribing another ill-typed program. *)
-    let kind_hint =
-      Printf.sprintf
-        "use a comparison, a condition name, or a Bool FUNCTION as the \
-         %s condition"
-        position
-    in
-    match classify_condition_operand ctx expr with
-    | KBool | KUnknown -> ()
-    | KBytes -> refuse "an alphanumeric expression" gt_hint
-    | KInt -> refuse "an integer expression" gt_hint
-    | KData -> refuse "a Data expression" kind_hint
-    | KG1 -> refuse "a G1 expression" kind_hint
-    | KG2 -> refuse "a G2 expression" kind_hint
-    | KMlResult -> refuse "a Miller-loop-result expression" kind_hint
-
-(** CBL-68 (user decision 2026-10-27): declared PIC width in bytes.
-    Moved verbatim from [check_pic_value_mismatch] in Transform (only
-    the location argument changed shape: the entry's loc is passed
-    directly) so the VALUE rule and the MOVE-literal rule share one
-    implementation. *)
-let pic_display_width name pic loc =
-  let re = Str.regexp "^\\([X9]\\)(\\([0-9]+\\))$" in
-  if Str.string_match re pic 0 then
-    (* CU-130 same-class guard (residual-closure R1, 2026-10-07): the
-       picture repetition count is an integer spelled in the source,
-       and a run beyond the 63-bit bound used to die in an uncaught
-       [int_of_string] Failure — the same defect class as the CU-130
-       literal crash. Located refusal instead, on the same symmetric
-       +/- (2^62-1) bound the lexer enforces for integer literals
-       (src/parser/lexer.mll). *)
-    match int_of_string_opt (Str.matched_group 2 pic) with
-    | Some w -> w
-    | None ->
-        Error.raise_located (Some loc)
-          (Printf.sprintf
-             "%s declared as PIC %s: picture repetition count is out \
-              of range (integer literals are bounded by \
-              +/- (2^62-1) = 4611686018427387903 on the 63-bit \
-              integer path); use a count inside that range"
-             name pic)
-  else
-    let n =
-      String.fold_left
-        (fun acc c -> if c = 'X' || c = '9' then acc + 1 else acc)
-        0 pic
-    in
-    max 1 n
-
-(** CBL-68 (user decision 2026-10-27, enforced lane 36 R2): a MOVE
-    literal whose length differs from the destination PIC X width is a
-    compile error on the Cardano target. Mirrors the VALUE-width
-    rule's exemptions (an empty literal and SPACES pass — SPACES
-    parses to the empty literal; hex literals count decoded bytes
-    since [literal] is already decoded). Only alphanumeric (PIC X/A)
-    destinations are checked: a numeric destination with an
-    alphanumeric literal is already refused by the semantic check
-    (TYPE003), so there is no accepted program the width rule would
-    additionally guard there. Only literal sources are checked; MOVE
-    of a variable is unchanged. Located at the MOVE literal's span.
-    No-op when CBL-57 is inactive (non-Cardano target). *)
-let check_move_literal_width ctx src dest =
-  if ctx.cbl57_active then
-    match src.node, dest with
-    | ( OpLiteral s,
-        (( OpIdentifier name | OpQualified (name, _)
-         | OpQualifiedMulti (name, _) | OpArrayAccess (name, _)
-         | OpQualifiedArray (name, _, _) ) as destop) )
-      when String.length s > 0 -> (
-        (* The destination kind comes from the seam ([operand_check_info]),
-           not from a fresh declaration read; only an alphanumeric
-           destination with a known PIC measures a width. *)
-        let info = operand_check_info ctx destop in
-        match info.kind, info.pic with
-        | KBytes, Some pic ->
-            let w = pic_display_width name pic src.loc in
-            let n = String.length s in
-            if w <> n then
-              Error.raise
-                (Error.StringRule
-                   ( src.loc,
-                     "CBL-68",
-                     Printf.sprintf
-                       "literal is %d bytes but %s is PIC %s; use a \
-                        %d-byte literal or PIC X(%d)"
-                       n name pic w n ))
-        | _ -> ())
-    | _ -> ()
-
 (** Optionally wrap a variable with UnIData if it holds a Data value *)
 let maybe_unwrap_int needs_unwrap var_name body =
   if needs_unwrap then
@@ -4116,91 +3804,6 @@ let maybe_unwrap_bs needs_unwrap var_name body =
   else
     body var_name
 
-(** Lift a CABOL operand into a Plutus [Data] value, deciding the
-    correct wrapping based on what the operand is. Used by the
-    Value-Map lookup callers (CALL and FUNCTION surfaces) where
-    the pair keys are Data-typed and operands must match.
-
-    Three classes of operand:
-    - Already-Data sources: level-01 LINKAGE records, LINKAGE
-      fields/sub-fields, SELECT UTXO-REFERENCE bindings,
-      SELECT SCRIPT-HASH bindings,
-      CURRENT-POLICY-ID (the minting policy's own currency symbol,
-      bound by the preamble to a [B hash] Data). Pass through
-      unchanged.
-    - Bytestring sources: PIC X identifiers and string literals.
-      Wrap with [PBData] to form [B bytes].
-    - Integer sources: PIC 9 / S9 identifiers, integer literals.
-      Wrap with [PIData] to form [I n].
-
-    [~whole] marks a whole-value read (see [whole_reason]); [None]
-    (the default) is an element read. CALL-subsurface builders whose
-    parameter accepts ANY Data value (data-equals) pass [Data_any];
-    every other caller keeps the element check. A whole-table
-    WORKING-STORAGE read yields a UPLC [list data]
-    ([whole_read_is_ws_list]), so it is wrapped with [listData];
-    LINKAGE whole reads are already Data; scalar operands keep the
-    lift exactly as at base. *)
-let lift_operand_to_data ?(whole = None) ctx op =
-  let op_node =
-    Cabol_common.Ast.{
-      loc = { filename = ""; line_start = 0; col_start = 0;
-              line_end = 0; col_end = 0 };
-      node = AEOperand op
-    }
-  in
-  let raw = transform_operand ~whole ctx op in
-  let already_data =
-    match op with
-    | Cabol_common.Ast.OpIdentifier id ->
-        (* Preamble-bound Data names from V3 ScriptInfo destructuring.
-           CURRENT-POLICY-ID (Minting), CURRENT-CERTIFICATE
-           (Certifying), CURRENT-STAKE-CRED (Rewarding), CURRENT-VOTER
-           (Voting), CURRENT-PROPOSAL (Proposing) all hold raw Data
-           Constr or Data Bytestring values. CURRENT-CERT-INDEX and
-           CURRENT-PROPOSAL-INDEX are bound as already-unwrapped raw
-           integers (the preamble applies UnIData), so they are NOT
-           in this list. *)
-        id = "CURRENT-POLICY-ID"
-        || id = "CURRENT-SPENDING-UTXO"
-        || id = "CURRENT-CERTIFICATE"
-        || id = "CURRENT-STAKE-CRED"
-        || id = "CURRENT-VOTER"
-        || id = "CURRENT-PROPOSAL"
-        || Utils.is_data_bound id
-        || List.mem id ctx.select_utxo_names
-        || List.mem id ctx.select_script_names
-        || Field_resolver.find_field_hierarchical
-             ctx.linkage_records ctx.linkage_param_names id <> None
-           && not (is_value_override ctx id)
-    | Cabol_common.Ast.OpQualified (field, record) ->
-        Field_resolver.resolve_qualified_field
-          ctx.linkage_records ctx.linkage_param_names field [record] <> None
-    | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-        Field_resolver.resolve_qualified_field
-          ctx.linkage_records ctx.linkage_param_names field records <> None
-    | Cabol_common.Ast.OpArrayAccess (_, _) ->
-        (* Array element reads via OpArrayAccess yield Data values
-           regardless of LINKAGE / WS origin — LINKAGE OCCURS lists
-           are List Data already, and WS OCCURS arrays are
-           initialized as List Data by build_data_list_init. *)
-        true
-    | Cabol_common.Ast.OpQualifiedArray (_, _, _) ->
-        true
-    | _ -> false
-  in
-  if already_data then raw
-  else if whole <> None && whole_read_is_ws_list ctx op then
-    (* A whole-table WORKING-STORAGE read: the term is a UPLC
-       [list data], so it takes [listData] (one Data list), not the
-       scalar lift. *)
-    let listed = fresh_var "whole_list" in
-    bind_primop PListData [raw] listed (TVar listed)
-  else
-    let bs = is_bytestring_expr ctx op_node in
-    let primop = if bs then PBData else PIData in
-    let lifted = fresh_var "lift" in
-    bind_primop primop [raw] lifted (TVar lifted)
 
 (** True when [id] is registered as a REDEFINES of some base field. *)
 let is_redefines_field ctx id = List.mem_assoc id ctx.redefines
@@ -6786,6 +6389,416 @@ let operand_runtime_kind ctx op =
   in
   lane37_debug_emit op kind;
   kind
+
+(** CBL-66/67/68 (user decision 2026-10-27; lane 36 R4): the ONE
+    run-time-kind decision point for every CBL-66, CBL-67 and CBL-68
+    operand check, and for the condition-name lowering's comparison
+    kind. Every caller below goes through [operand_check_kind] (kind
+    decisions) or [operand_check_info] (kind plus the display PIC);
+    no other CBL-66/67/68 path reads a PIC or declaration.
+
+    Round 4 (controller decision, fecheck-r4 2): named operands take
+    their kind from lane 37's shared run-time classifier
+    ([operand_runtime_kind] — [`Int] is [KInt], [`Bytes] is [KBytes],
+    [`Bool] is [KBool], [`List] is [KList], [`Unknown] is [KUnknown]);
+    the display PIC comes from the declaration lane 37's shared
+    resolution ([resolve_operand_decl]) finds for that operand, via
+    [ws_desc_of_decl] — so [N OF G2] reports G2's N. No separate
+    PIC read, no second resolver. Literals, Booleans, CURRENT-POLICY-ID /
+    minting payloads and FUNCTION result kinds keep the R3 legs
+    below. Anything unproven ([KUnknown]) stays lenient, exactly like
+    the CBL-58 UNKNOWN rule, so the checks below only fire on
+    definite mismatches. This block lives next to lane 37's
+    classifier (which it calls); [lift_operand_to_data] below calls
+    the dispatch. *)
+type operand_check_kind =
+  | KBytes
+  | KInt
+  | KBool
+  | KList
+  | KData
+  | KG1
+  | KG2
+  | KMlResult
+  | KUnknown
+
+(** The kind plus the declaration PIC that classified it ([None] when
+    no declaration was read: literals, FUNCTION results, Booleans,
+    txoutrefs, unknown names). The display PIC lets CBL-67 name the
+    declaration ("numeric WS-N (PIC 9)") and lets CBL-68 measure the
+    destination width without re-reading any declaration. Since R4
+    that PIC is the picture of the declaration lane 37's shared
+    resolution finds (so a qualified destination measures its own
+    declaration); array elements resolve to no WS declaration and
+    stay unchecked, like [KUnknown]. *)
+type operand_check_info = { kind : operand_check_kind; pic : string option }
+
+let operand_check_info ctx op : operand_check_info =
+  (* Named operands (identifier, qualified, array): the kind is lane
+     37's shared answer for the operand; the PIC is the picture of the
+     declaration the shared resolution finds ([None] when it finds no
+     WS declaration: linkage, script-parameter, SELECT, fault and
+     undeclared reads). *)
+  let named op =
+    let kind =
+      match operand_runtime_kind ctx op with
+      | `Int -> KInt
+      | `Bytes -> KBytes
+      | `Bool -> KBool
+      | `List -> KList
+      | `Unknown -> KUnknown
+    in
+    let pic =
+      match ws_desc_of_decl ctx op (resolve_operand_decl ctx op) with
+      | Some d -> d.picture
+      | None -> None
+    in
+    { kind; pic }
+  in
+  match op with
+  | OpLiteral _ -> { kind = KBytes; pic = None }
+  | OpInteger _ -> { kind = KInt; pic = None }
+  | OpBool _ -> { kind = KBool; pic = None }
+  | OpIdentifier "CURRENT-POLICY-ID" -> { kind = KBytes; pic = None }
+  | OpIdentifier id when is_minting_payload_symbol ctx id ->
+      { kind = KBytes; pic = None }
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _
+  | OpArrayAccess _ | OpQualifiedArray _ ->
+      named op
+  | OpFunctionCall (fname, _) -> (
+      let kind =
+        match
+          Cabol_validation.Type_checker.function_result_kind
+            (Cabol_validation.Type_checker.normalise_function_name fname)
+        with
+        | Cabol_validation.Type_checker.RBool -> KBool
+        | Cabol_validation.Type_checker.RInt -> KInt
+        | Cabol_validation.Type_checker.RBytes -> KBytes
+        | Cabol_validation.Type_checker.RData -> KData
+        | Cabol_validation.Type_checker.RG1 -> KG1
+        | Cabol_validation.Type_checker.RG2 -> KG2
+        | Cabol_validation.Type_checker.RMlResult -> KMlResult
+        | Cabol_validation.Type_checker.RUnknown -> KUnknown
+      in
+      { kind; pic = None })
+
+(** The kind leg of [operand_check_info]: every CBL-66/67/68 kind
+    decision calls this; nothing else on those paths reads a PIC. *)
+let operand_check_kind ctx op = (operand_check_info ctx op).kind
+
+let classify_condition_operand_info ctx expr =
+  if is_txoutref_data_expr ctx expr then { kind = KUnknown; pic = None }
+  else
+    match expr.node with
+    | AEOperand op -> operand_check_info ctx op
+    | AEBinary _ -> { kind = KInt; pic = None }
+    | AELengthOf _ -> { kind = KInt; pic = None }
+
+let classify_condition_operand ctx expr =
+  (classify_condition_operand_info ctx expr).kind
+
+(** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
+    literal). Used by [transform_condition] to dispatch [Equal] /
+    [LessThan] onto the bytestring relops instead of the integer ones,
+    and by the Data-lifting paths ([lift_operand_to_data],
+    [transform_validate.ml], [transform.ml]).
+
+    Lane 36 R3/R4: this is the comparison-kind dispatch the CBL-67
+    check guards, so it routes through the ONE seam
+    ([operand_check_kind]) — since R4 the lane-37 classifier answers
+    named operands here (proven [`Bytes] storage reads dispatch to the
+    bytestring relops; unproven reads and table elements take the
+    integer relops, as base did). Literals, CURRENT-POLICY-ID and
+    minting payloads are KBytes; Booleans and non-operands are not
+    KBytes. The one carve-out is a FUNCTION call: the dispatch keeps
+    the old answer [false] for every call (even a definite bytestring
+    result such as SHA-256), while the seam says KBytes for RBytes
+    results — the checks and the dispatch disagree there by design,
+    and lowering is exactly as at base. *)
+let is_bytestring_expr ctx expr =
+  match expr.node with
+  | AEOperand (OpFunctionCall _) -> false
+  | AEOperand op -> operand_check_kind ctx op = KBytes
+  | _ -> false
+
+(** CBL-67 (user decision 2026-10-27; lane 36 R4): comparing
+    alphanumeric with numeric is a compile error on the Cardano
+    target. Both sides must classify definite numeric vs alphanumeric
+    ([KBytes] vs [KInt]) and disagree; [KUnknown] stays lenient, and
+    so does every other proven kind ([KBool], [KList], FUNCTION
+    result kinds) — a table is never refused as Int/Bytes. The
+    diagnostic is located at the alphanumeric side when it is on the
+    left, else at the right operand. No-op when CBL-57 is inactive
+    (non-Cardano target). *)
+let describe_cbl67_operand op info =
+  let num_or_alpha =
+    match info.kind with KBytes -> "alphanumeric" | _ -> "numeric"
+  in
+  (* The display PIC comes from the seam ([operand_check_info]) — the
+     picture of the declaration the shared resolution found, not a
+     fresh declaration read: this is a use of the one classification,
+     not a second one. *)
+  let named name =
+    match info.pic with
+    | Some pic -> Printf.sprintf "%s %s (PIC %s)" num_or_alpha name pic
+    | None -> name
+  in
+  match op with
+  | OpIdentifier id -> named id
+  | OpQualified (field, _) -> named field
+  | OpQualifiedMulti (field, _) -> named field
+  | OpArrayAccess (arr, _) -> named arr
+  | OpQualifiedArray (arr, _, _) -> named arr
+  | OpLiteral s -> Printf.sprintf "alphanumeric literal \"%s\"" s
+  | OpInteger n -> Printf.sprintf "numeric literal %d" n
+  | OpFunctionCall (fname, args) ->
+      Printf.sprintf "%s result of FUNCTION %s(%s)" num_or_alpha fname
+        (String.concat ", "
+           (List.map Cabol_common.Ast_pp.show_operand args))
+  | OpBool b -> Printf.sprintf "Boolean literal %s" (if b then "TRUE" else "FALSE")
+
+let describe_cbl67_side expr info =
+  match expr.node with
+  | AEOperand op -> describe_cbl67_operand op info
+  | _ -> (
+      match info.kind with
+      | KBytes -> "an alphanumeric expression"
+      | _ -> "an integer expression")
+
+let cbl67_hint left right =
+  let numeric_looking s = int_of_string_opt s <> None in
+  match left.node, right.node with
+  | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
+  | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
+    when numeric_looking s ->
+      Printf.sprintf "hint: compare with %s, or use a PIC X item" s
+  | _ -> "hint: compare two numerics or two alphanumerics"
+
+let check_cbl67_comparison ctx left right =
+  if ctx.cbl57_active then
+    let li = classify_condition_operand_info ctx left
+    and ri = classify_condition_operand_info ctx right in
+    match (li.kind, ri.kind) with
+    | (KBytes, KInt) | (KInt, KBytes) ->
+        let loc = if li.kind = KBytes then left.loc else right.loc in
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-67",
+               Printf.sprintf "cannot compare %s with %s\n%s"
+                 (describe_cbl67_side left li)
+                 (describe_cbl67_side right ri)
+                 (cbl67_hint left right) ))
+    | _ -> ()
+
+(** CBL-66 (user decision 2026-10-27; lane 36 R3): the `= TRUE` /
+    `= FALSE` short-circuit (including the parser's bare-FUNCTION
+    desugar to `fn = TRUE`) is only sound for a Bool operand: the term
+    is used directly as the branch test. A definite non-Bool operand
+    used to compile and reject every transaction at run time ("Type
+    mismatch: Expected bool constant"). Since R3 a FUNCTION whose
+    result kind is definitely not Bool (Data, bytestring, integer, G1,
+    G2, Miller-loop result) is refused here too: the bare-FUNCTION
+    desugar routes every condition position through this check, so
+    `IF FUNCTION I-DATA(1)` is CBL-66 ("got a Data expression") while
+    Bool FUNCTIONs still lower. Since R4 a whole-table ([KList])
+    operand is refused the same way ("got a table expression"): it is
+    proven not-Bool, and never refused as Int/Bytes. Unclassifiable
+    operands stay lenient (same UNKNOWN rule as CBL-58). No-op when
+    CBL-57 is inactive (non-Cardano target). *)
+let check_cbl66_condition_operand ctx ~position expr =
+  if ctx.cbl57_active then
+    let refuse got hint =
+      Error.raise
+        (Error.StringRule
+           ( expr.loc,
+             "CBL-66",
+             Printf.sprintf
+               "%s condition must be a condition (comparison, condition \
+                name, Bool function); got %s\nhint: %s"
+               position got hint ))
+    in
+    let gt_hint =
+      Printf.sprintf "write %s %s > 0" position
+        (Cabol_common.Ast_pp.show_arithmetic_expr expr.node)
+    in
+    (* A non-scalar condition has no `> 0` rewrite: point back at the
+       requirement instead of prescribing another ill-typed program. *)
+    let kind_hint =
+      Printf.sprintf
+        "use a comparison, a condition name, or a Bool FUNCTION as the \
+         %s condition"
+        position
+    in
+    match classify_condition_operand ctx expr with
+    | KBool | KUnknown -> ()
+    | KBytes -> refuse "an alphanumeric expression" gt_hint
+    | KInt -> refuse "an integer expression" gt_hint
+    | KList -> refuse "a table expression" kind_hint
+    | KData -> refuse "a Data expression" kind_hint
+    | KG1 -> refuse "a G1 expression" kind_hint
+    | KG2 -> refuse "a G2 expression" kind_hint
+    | KMlResult -> refuse "a Miller-loop-result expression" kind_hint
+
+(** CBL-68 (user decision 2026-10-27): declared PIC width in bytes.
+    Moved verbatim from [check_pic_value_mismatch] in Transform (only
+    the location argument changed shape: the entry's loc is passed
+    directly) so the VALUE rule and the MOVE-literal rule share one
+    implementation. *)
+let pic_display_width name pic loc =
+  let re = Str.regexp "^\\([X9]\\)(\\([0-9]+\\))$" in
+  if Str.string_match re pic 0 then
+    (* CU-130 same-class guard (residual-closure R1, 2026-10-07): the
+       picture repetition count is an integer spelled in the source,
+       and a run beyond the 63-bit bound used to die in an uncaught
+       [int_of_string] Failure — the same defect class as the CU-130
+       literal crash. Located refusal instead, on the same symmetric
+       +/- (2^62-1) bound the lexer enforces for integer literals
+       (src/parser/lexer.mll). *)
+    match int_of_string_opt (Str.matched_group 2 pic) with
+    | Some w -> w
+    | None ->
+        Error.raise_located (Some loc)
+          (Printf.sprintf
+             "%s declared as PIC %s: picture repetition count is out \
+              of range (integer literals are bounded by \
+              +/- (2^62-1) = 4611686018427387903 on the 63-bit \
+              integer path); use a count inside that range"
+             name pic)
+  else
+    let n =
+      String.fold_left
+        (fun acc c -> if c = 'X' || c = '9' then acc + 1 else acc)
+        0 pic
+    in
+    max 1 n
+
+(** CBL-68 (user decision 2026-10-27, enforced lane 36 R2): a MOVE
+    literal whose length differs from the destination PIC X width is a
+    compile error on the Cardano target. Mirrors the VALUE-width
+    rule's exemptions (an empty literal and SPACES pass — SPACES
+    parses to the empty literal; hex literals count decoded bytes
+    since [literal] is already decoded). Only alphanumeric (PIC X/A)
+    destinations are checked: a numeric destination with an
+    alphanumeric literal is already refused by the semantic check
+    (TYPE003), so there is no accepted program the width rule would
+    additionally guard there. Only literal sources are checked; MOVE
+    of a variable is unchanged. Located at the MOVE literal's span.
+    No-op when CBL-57 is inactive (non-Cardano target). *)
+let check_move_literal_width ctx src dest =
+  if ctx.cbl57_active then
+    match src.node, dest with
+    | ( OpLiteral s,
+        (( OpIdentifier name | OpQualified (name, _)
+         | OpQualifiedMulti (name, _) | OpArrayAccess (name, _)
+         | OpQualifiedArray (name, _, _) ) as destop) )
+      when String.length s > 0 -> (
+        (* The destination kind comes from the seam ([operand_check_info]),
+           not from a fresh declaration read; only an alphanumeric
+           destination with a known PIC measures a width. *)
+        let info = operand_check_info ctx destop in
+        match info.kind, info.pic with
+        | KBytes, Some pic ->
+            let w = pic_display_width name pic src.loc in
+            let n = String.length s in
+            if w <> n then
+              Error.raise
+                (Error.StringRule
+                   ( src.loc,
+                     "CBL-68",
+                     Printf.sprintf
+                       "literal is %d bytes but %s is PIC %s; use a \
+                        %d-byte literal or PIC X(%d)"
+                       n name pic w n ))
+        | _ -> ())
+    | _ -> ()
+
+(** Lift a CABOL operand into a Plutus [Data] value, deciding the
+    correct wrapping based on what the operand is. Used by the
+    Value-Map lookup callers (CALL and FUNCTION surfaces) where
+    the pair keys are Data-typed and operands must match.
+
+    Three classes of operand:
+    - Already-Data sources: level-01 LINKAGE records, LINKAGE
+      fields/sub-fields, SELECT UTXO-REFERENCE bindings,
+      SELECT SCRIPT-HASH bindings,
+      CURRENT-POLICY-ID (the minting policy's own currency symbol,
+      bound by the preamble to a [B hash] Data). Pass through
+      unchanged.
+    - Bytestring sources: PIC X identifiers and string literals.
+      Wrap with [PBData] to form [B bytes].
+    - Integer sources: PIC 9 / S9 identifiers, integer literals.
+      Wrap with [PIData] to form [I n].
+
+    [~whole] marks a whole-value read (see [whole_reason]); [None]
+    (the default) is an element read. CALL-subsurface builders whose
+    parameter accepts ANY Data value (data-equals) pass [Data_any];
+    every other caller keeps the element check. A whole-table
+    WORKING-STORAGE read yields a UPLC [list data]
+    ([whole_read_is_ws_list]), so it is wrapped with [listData];
+    LINKAGE whole reads are already Data; scalar operands keep the
+    lift exactly as at base. *)
+let lift_operand_to_data ?(whole = None) ctx op =
+  let op_node =
+    Cabol_common.Ast.{
+      loc = { filename = ""; line_start = 0; col_start = 0;
+              line_end = 0; col_end = 0 };
+      node = AEOperand op
+    }
+  in
+  let raw = transform_operand ~whole ctx op in
+  let already_data =
+    match op with
+    | Cabol_common.Ast.OpIdentifier id ->
+        (* Preamble-bound Data names from V3 ScriptInfo destructuring.
+           CURRENT-POLICY-ID (Minting), CURRENT-CERTIFICATE
+           (Certifying), CURRENT-STAKE-CRED (Rewarding), CURRENT-VOTER
+           (Voting), CURRENT-PROPOSAL (Proposing) all hold raw Data
+           Constr or Data Bytestring values. CURRENT-CERT-INDEX and
+           CURRENT-PROPOSAL-INDEX are bound as already-unwrapped raw
+           integers (the preamble applies UnIData), so they are NOT
+           in this list. *)
+        id = "CURRENT-POLICY-ID"
+        || id = "CURRENT-SPENDING-UTXO"
+        || id = "CURRENT-CERTIFICATE"
+        || id = "CURRENT-STAKE-CRED"
+        || id = "CURRENT-VOTER"
+        || id = "CURRENT-PROPOSAL"
+        || Utils.is_data_bound id
+        || List.mem id ctx.select_utxo_names
+        || List.mem id ctx.select_script_names
+        || Field_resolver.find_field_hierarchical
+             ctx.linkage_records ctx.linkage_param_names id <> None
+           && not (is_value_override ctx id)
+    | Cabol_common.Ast.OpQualified (field, record) ->
+        Field_resolver.resolve_qualified_field
+          ctx.linkage_records ctx.linkage_param_names field [record] <> None
+    | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+        Field_resolver.resolve_qualified_field
+          ctx.linkage_records ctx.linkage_param_names field records <> None
+    | Cabol_common.Ast.OpArrayAccess (_, _) ->
+        (* Array element reads via OpArrayAccess yield Data values
+           regardless of LINKAGE / WS origin — LINKAGE OCCURS lists
+           are List Data already, and WS OCCURS arrays are
+           initialized as List Data by build_data_list_init. *)
+        true
+    | Cabol_common.Ast.OpQualifiedArray (_, _, _) ->
+        true
+    | _ -> false
+  in
+  if already_data then raw
+  else if whole <> None && whole_read_is_ws_list ctx op then
+    (* A whole-table WORKING-STORAGE read: the term is a UPLC
+       [list data], so it takes [listData] (one Data list), not the
+       scalar lift. *)
+    let listed = fresh_var "whole_list" in
+    bind_primop PListData [raw] listed (TVar listed)
+  else
+    let bs = is_bytestring_expr ctx op_node in
+    let primop = if bs then PBData else PIData in
+    let lifted = fresh_var "lift" in
+    bind_primop primop [raw] lifted (TVar lifted)
+
 
 (** Lane 37 round 8 (controller decision 2a): pre-pass observation
     point — resolve each requested name with the real pre-pass
