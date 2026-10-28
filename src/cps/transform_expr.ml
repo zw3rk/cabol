@@ -5984,53 +5984,32 @@ let lane37_table_storage_kind ctx chain =
       | Some proofs when List.mem `List proofs -> Some `List
       | _ -> None)
 
-(** True iff an OCCURS item-or-ancestor sits at an end of [chain]:
-    the head (outermost entry) or the leaf (the item itself). Such a
-    chain denotes the table or its column as a whole. A buried OCCURS
-    (a read that navigates through a group into a nested table's
-    element) follows the normal B2 element rules instead. *)
-let lane37_exempt_chain_ends chain =
+(** True iff an OCCURS item-or-ancestor sits anywhere in [chain]
+    (round 13, controller decision G1): the head (outermost entry),
+    the leaf (the item itself) or buried mid-chain. Lane 29 skips
+    the inherited-list initialization for multiply-bound names
+    either way, so no List proof may transfer to such a read. The
+    single-item chain (a read of the table itself, binding its own
+    real list) is excluded by the length guard at the call sites and
+    keeps the round-9 B2 rule. *)
+let lane37_exempt_chain_anywhere chain =
   let is_occurs (d : data_description) =
     match d.occurs with
     | Some (n, _) when n > 0 -> true
     | _ -> d.occurs_dynamic
   in
-  match chain with
-  | [] -> false
-  | [d] -> is_occurs d
-  | top :: rest -> (
-      is_occurs top
-      ||
-      match List.rev rest with
-      | last :: _ -> is_occurs last
-      | [] -> false)
-
-(** True iff [chain] has more than one item and its head (outermost
-    entry) carries OCCURS: a subscript into an exempt table's column.
-    Single-item chains (a subscript of the table itself, binding a
-    real list) are excluded. *)
-let lane37_exempt_head_occurs chain =
-  match chain with
-  | top :: _ :: _ -> (
-      match top.occurs with
-      | Some (n, _) when n > 0 -> true
-      | _ -> top.occurs_dynamic)
-  | _ -> false
+  List.exists is_occurs chain
 
 (** True iff a read of the operand [op] resolving to [decl] is lane
-    29's multiply-bound exemption case (round 12, controller
-    decision F1): the head name is multiply-bound AND the resolved
-    chain denotes a whole table or column ([lane37_exempt_chain_ends]:
-    lane 29 skips the inherited-list initialization for such names,
-    so no List proof may transfer to the read — the answer is
-    [Unknown]). A read that navigates into a nested element (OCCURS
-    buried mid-chain, e.g. the matrix ambiguous X(2)) keeps the
-    Round-9 B2 element classification — the subscript forces a
-    scalar read (CBL-70/72) — even though F1's letter says
-    "subscripted or not": the exempt N(1) still answers Unknown
-    (its chain is headed by the OCCURS table), so every decided
-    observable holds. Multiply-bound names whose resolved chain
-    carries no OCCURS keep the normal classification. *)
+    29's multiply-bound exemption case (round 13, controller
+    decision G1): the head name is multiply-bound AND the resolved
+    chain (more than one item) has an OCCURS item or OCCURS ancestor
+    ANYWHERE in the chain — head, leaf or buried — subscripted or
+    not. Lane 29 skips the inherited-list initialization for such
+    names, so no List proof may transfer to the read — the answer is
+    [Unknown]. A single-item chain (the table itself, binding a real
+    list) and multiply-bound-free names keep the normal
+    classification. *)
 let lane37_exempt_occurs_read ctx op decl =
   match operand_field_name op with
   | None -> false
@@ -6039,11 +6018,12 @@ let lane37_exempt_occurs_read ctx op decl =
       &&
       match decl with
       | D_bare (R_ws chain) | D_ws_qual chain ->
-          List.length chain > 1 && lane37_exempt_chain_ends chain
+          List.length chain > 1 && lane37_exempt_chain_anywhere chain
       | D_bare (R_override _) -> (
           match override_holding_of ctx name with
           | H_ws_item chain ->
-              List.length chain > 1 && lane37_exempt_chain_ends chain
+              List.length chain > 1
+              && lane37_exempt_chain_anywhere chain
           | H_alias _ | H_linkage_item _ | H_other -> false)
       | _ -> false)
 
@@ -6864,18 +6844,18 @@ let lane37_element_desc ctx op arr =
     [Bytes]); [Unknown] otherwise (unproven tables, group elements,
     linkage/override/undeclared arrays). *)
 let lane37_element_kind ctx op arr =
-  (* F1/B2: a subscripted read into an exempt OCCURS-headed column
-     answers Unknown (more than one item, head carries OCCURS —
-     [f1-arith-sub] and [f1-write-sub]'s N(1) stay Unknown). A subscript
-     of the table itself ([FX(1)]: a single-item chain binding a real
-     list) or into a nested element (OCCURS buried mid-chain, e.g. the
-     matrix ambiguous X(2)) forces a scalar/list read by the Round-9
-     B2 rule — X(2) keeps CBL-70/72 and duplicated top-level tables
-     keep evaluating. *)
+  (* F1/B2 (round 13, G1): a subscripted read into an exempt column
+     answers Unknown (more than one item, OCCURS anywhere in the
+     chain — head, leaf or buried — so [f1-arith-sub]'s N(1) stays
+     Unknown and buried N(1) joins it). A subscript of the table
+     itself ([FX(1)]: a single-item chain binding a real list) keeps
+     the Round-9 B2 rule — duplicated top-level tables keep
+     evaluating. *)
   match lane37_element_chain ctx op arr with
   | None -> `Unknown
   | Some chain
-    when is_cbl62_exempt ctx arr && lane37_exempt_head_occurs chain ->
+    when is_cbl62_exempt ctx arr && List.length chain > 1
+         && lane37_exempt_chain_anywhere chain ->
       `Unknown
   | Some chain -> (
       match (lane37_table_storage_kind ctx chain, ws_chain_last chain) with
