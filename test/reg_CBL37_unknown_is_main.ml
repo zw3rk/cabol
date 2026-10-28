@@ -669,6 +669,13 @@ let cells =
     { cname = "d04-quals-9"; cws = ws_g_qs9 ^ out_ws; clinkage = linkage_unused;
       cbody = ss_del "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
       ckind = KInt; cout = Refuse "CBL-70"; crule = "B3"; cbudgets = b1 };
+    { cname = "d13-wsqual-shadow";
+      cws = "       01 Q9 PIC X(5) VALUE \"ABCDE\".\n" ^ ws_g_q9 ^ out_ws;
+      clinkage = linkage_unused;
+      cbody = ss_del "Q9 OF G"; cdatum = default_datum; chook = "Q9 OF G";
+      ckind = KInt; cout = Refuse "CBL-70";
+      crule = "B3/B4 shadow: resolved PIC 9(3), not the X(5) shadow";
+      cbudgets = b1 };
     { cname = "d05-elem-9"; cws = ws_t9 ^ out_ws; clinkage = linkage_unused;
       cbody = ss_del "T(1)"; cdatum = default_datum; chook = "T(1)";
       ckind = KInt; cout = Refuse "CBL-70"; crule = "B3 subscripted";
@@ -865,7 +872,7 @@ let test_counts _ =
     List.length (List.filter (fun c -> c.cout = Excluded) cells)
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
-  assert_equal ~msg:"cell count" 73 n;
+  assert_equal ~msg:"cell count" 74 n;
   assert_equal ~msg:"exclusion count" 1 n_excl
 
 let suite =
