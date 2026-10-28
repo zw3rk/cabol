@@ -655,6 +655,26 @@ let ws_grp_early =
   "       01 G.\n          05 N PIC S9(3) VALUE -5.\n       01 BASE PIC X(3) VALUE \"ABC\".\n       01 RG REDEFINES BASE.\n          05 N PIC X(3).\n"
 let ws_grp_late =
   "       01 BASE PIC X(3) VALUE \"ABC\".\n       01 RG REDEFINES BASE.\n          05 N PIC X(3).\n       01 G2.\n          05 N PIC S9(3) VALUE -5.\n"
+(* Round 16 (controller decision K1): group-REDEFINES leaves with a
+   same-named homonym before AND after, crossed PIC classes. The
+   lowering reads the group leaf; its picture comes from the walk
+   (redef_pic), never from a homonym — so the leaf picture decides
+   exactly as own-REDEFINES aliases. *)
+let ws_k_grp9 =
+  "       01 H1.\n          05 N PIC S9(3) VALUE -5.\n       01 RAW PIC 9(5) VALUE 12345.\n       01 GRP REDEFINES RAW.\n          05 N PIC 9(2).\n       01 H2.\n          05 N PIC S9(3) VALUE -5.\n"
+(* K1 whole-window leaves: the leaf spans its base, so a MAIN-term
+   read is byte-identical to MAIN. (Partial-window MAIN-term reads
+   are alpha-variant to MAIN since round 13 — a pre-existing
+   gensym-counter gap in the shared window path, identical on R15L;
+   the 9-leaf cells keep partial windows mirroring the restored
+   round-14 rows, where every site is decided and needs no byte
+   comparison.) *)
+let ws_k_grpS9 =
+  "       01 H1.\n          05 N PIC X(3) VALUE \"ABC\".\n       01 RAW PIC 9(2) VALUE 42.\n       01 GRP REDEFINES RAW.\n          05 N PIC S9(2).\n       01 H2.\n          05 N PIC X(3) VALUE \"ABC\".\n"
+let ws_k_grpX =
+  "       01 H1.\n          05 N PIC S9(3) VALUE -5.\n       01 BASE PIC X(2) VALUE \"AB\".\n       01 RG REDEFINES BASE.\n          05 N PIC X(2).\n       01 H2.\n          05 N PIC S9(3) VALUE -5.\n"
+let want_grp12 =
+  "(program 1.1.0 (con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 (* Round 15 (J4): MAP binder shadowing — LINKAGE MAP-OF with WS K/V
    homonyms. The binder holds raw Data; the WS homonym is shadowed.
    An extra MOVE to the WS homonym drops its storage proof so the
@@ -1589,8 +1609,10 @@ let cells =
       cbudgets = b1 };
     (* Round 15 (controller decision J4): alias-vs-alias, group-leaf,
        MAP/loop-binder homonyms — crossed PICs at lane-37 sites.
-       J1: lane-37 judges the lowering's own record (Unknown for group
-       leaves and non-WS binders); J3: Unknown hook => HEAD == MAIN. *)
+       J1: lane-37 judges the lowering's own record (Unknown for
+       picture-less headers and non-WS binders); K1: group leaves carry
+       the leaf's own picture and are judged like own aliases. J3:
+       Unknown hook => HEAD == MAIN. *)
     { cname = "j-ownA-src-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
       cout = Identical;
@@ -1659,6 +1681,73 @@ let cells =
       cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
       cout = Identical;
       crule = "J4 group-leaf late signed homonym, leaf X window, identical"; cbudgets = b1 };
+    (* Round 16 (controller decision K1): group-REDEFINES leaves with
+       a same-named homonym before and after, crossed PIC classes. The
+       leaf picture decides exactly as own-REDEFINES aliases: leaf 9
+       reads digits / refuses CBL-70/72; leaf S9 refuses CBL-69 at the
+       source (other sites keep MAIN's term); leaf X keeps MAIN's
+       term. LENGTH OF a group leaf faults list-constant on both
+       compilers (like own aliases), identical. *)
+    { cname = "k-grp9-src"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Decided (want_grp12, None);
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, src digits 12"; cbudgets = b1 };
+    { cname = "k-grp9-del"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, del decided CBL-70"; cbudgets = b1 };
+    { cname = "k-grp9-usrc"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-72";
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, usrc decided CBL-72"; cbudgets = b1 };
+    { cname = "k-grp9-udel"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Refuse "CBL-70";
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, udel decided CBL-70"; cbudgets = b1 };
+    { cname = "k-grp9-len"; cws = ws_k_grp9 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
+      cout = Identical;
+      crule = "K1 leaf 9(2) with S9 homonyms both sides, length identical list-fault"; cbudgets = b1 };
+    { cname = "k-grpS9-src"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Refuse "CBL-69";
+      crule = "K1 leaf S9(2) with X homonyms both sides, src decided CBL-69"; cbudgets = b1 };
+    { cname = "k-grpS9-del"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf S9(2) with X homonyms both sides, del MAIN term"; cbudgets = b1 };
+    { cname = "k-grpS9-usrc"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf S9(2) with X homonyms both sides, usrc MAIN term"; cbudgets = b1 };
+    { cname = "k-grpS9-udel"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf S9(2) with X homonyms both sides, udel MAIN term"; cbudgets = b1 };
+    { cname = "k-grpS9-len"; cws = ws_k_grpS9 ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf S9(2) with X homonyms both sides, length identical list-fault"; cbudgets = b1 };
+    { cname = "k-grpX-src"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, src MAIN term"; cbudgets = b1 };
+    { cname = "k-grpX-del"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, del MAIN term"; cbudgets = b1 };
+    { cname = "k-grpX-usrc"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
+      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, usrc MAIN term"; cbudgets = b1 };
+    { cname = "k-grpX-udel"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, udel MAIN term"; cbudgets = b1 };
+    { cname = "k-grpX-len"; cws = ws_k_grpX ^ l_ws; clinkage = linkage_unused;
+      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
+      cout = Identical;
+      crule = "K1 leaf X(2) with S9 homonyms both sides, length identical list-fault"; cbudgets = b1 };
     { cname = "j-mapK-S9-src"; cws = ws_mapK_S9 ^ out_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
@@ -1854,7 +1943,7 @@ let test_counts _ =
     List.length (List.filter (fun c -> c.cout = Excluded) cells)
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
-  assert_equal ~msg:"cell count" 247 n;
+  assert_equal ~msg:"cell count" 262 n;
   assert_equal ~msg:"exclusion count" 7 n_excl
 
 let suite =
