@@ -2650,20 +2650,18 @@ and string_int_capacity pic =
     leniency for unknown names. *)
 and check_string_target ctx ~target name role =
   if ctx.cbl57_active then
-    (* F3: judge the storage the lowering writes — the shared
-       resolution's declaration (last-match WS binding / override
-       holding), never a first-match scan. *)
-    match
-      Transform_expr.ws_desc_of_decl ctx
-        (Cabol_common.Ast.OpIdentifier name)
-        (Transform_expr.resolve_operand_decl ctx
-           (Cabol_common.Ast.OpIdentifier name))
-    with
+    (* H1: this pre-existing (lane-31) check keeps main's
+       first-match judgement, exactly as MAIN judges it — only so
+       its outcomes (refusal vs success, code, message) reproduce
+       MAIN's. Where the first match names a different item than
+       the lowering binds (duplicate/ambiguous names), that
+       disagreement is backlog; the check never adds a new
+       refusal. *)
+    match Transform_expr.find_data_desc ctx name with
     | None -> ()
     | Some d ->
         let reason =
-          if Transform_expr.has_data_children d then
-            Some "it is a group item"
+          if d.subordinates <> [] then Some "it is a group item"
           else if d.occurs <> None then Some "it is an OCCURS table"
           else if d.occurs_dynamic then Some "it is an OCCURS DYNAMIC list"
           else if d.redefines <> None then Some "it is a REDEFINES alias"
@@ -2726,19 +2724,17 @@ and string_integer_binding_error d =
     cannot be checked statically) or [Error why]. Undeclared names
     are [Ok None] (existing leniency). *)
 and string_integer_slot ctx name =
-  (* F3: judge the storage the lowering writes — the shared
-     resolution's declaration (last-match WS binding / override
-     holding), never a first-match scan. Undeclared names and
-     non-item holdings keep the existing leniency. *)
-  match
-    Transform_expr.ws_desc_of_decl ctx
-      (Cabol_common.Ast.OpIdentifier name)
-      (Transform_expr.resolve_operand_decl ctx
-         (Cabol_common.Ast.OpIdentifier name))
-  with
+  (* H1: this pre-existing (lane-31) check keeps main's
+     first-match judgement, exactly as MAIN judges it — only so
+     its outcomes (refusal vs success, code) reproduce MAIN's.
+     Where the first match names a different item than the
+     lowering binds (duplicate/ambiguous names), that disagreement
+     is backlog; the check never adds a new refusal. Undeclared
+     names and non-item holdings keep the existing leniency. *)
+  match Transform_expr.find_data_desc ctx name with
   | None -> Ok None
   | Some d ->
-      if Transform_expr.has_data_children d then Error "it is a group item"
+      if d.subordinates <> [] then Error "it is a group item"
       else if d.occurs <> None then Error "it is an OCCURS table"
       else if d.occurs_dynamic then Error "it is an OCCURS DYNAMIC list"
       else if d.redefines <> None then Error "it is a REDEFINES alias"

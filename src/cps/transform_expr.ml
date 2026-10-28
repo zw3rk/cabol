@@ -318,6 +318,36 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** The alias's own WS declaration for the redefines-table name [id]
+    whose window is over [base] (round 14, controller decision H1):
+    the first same-named entry carrying its own REDEFINES clause for
+    [base] — the declaration the lowering's alias read binds. A plain
+    homonym a first/last-match scan would find first or last is never
+    the alias, so neither scan may stand in for it. Group-REDEFINES
+    leaves (DEF-B-03) carry no clause of their own: the historical
+    first-match lookup names the leaf in every sane layout, so it
+    stays the fallback. *)
+let ws_alias_own_desc ctx id base =
+  let rec scan entries =
+    List.find_map
+      (fun (entry : data_entry node) ->
+        match entry.node with
+        | DataDescription d
+          when same_ident d.name id && (match d.redefines with
+          | Some b -> same_ident b base
+          | None -> false) ->
+            Some d
+        | DataDescription d -> (
+            match scan d.subordinates with
+            | Some _ as found -> found
+            | None -> None)
+        | ConditionName _ -> None)
+      entries
+  in
+  match scan ctx.working_storage_entries with
+  | Some _ as own -> own
+  | None -> find_data_desc ctx id
+
 (** Lane 37 round 4 (controller decision 3): true iff [desc]'s bound
     value is a UPLC integer — an exact mirror of
     [Transform_perf.scalar_default]'s integer-vs-bytes decision
@@ -1124,7 +1154,9 @@ let rec override_holding_of ctx name =
         | R_redefines info ->
             H_alias
               {
-                alias = last_ws_desc peeled name;
+                alias =
+                  ws_alias_own_desc peeled name
+                    info.Redefines_types.base_field;
                 base_name = info.Redefines_types.base_field;
                 info;
                 whole = redefines_window_is_whole info;
@@ -6027,24 +6059,6 @@ let lane37_exempt_occurs_read ctx op decl =
           | H_alias _ | H_linkage_item _ | H_other -> false)
       | _ -> false)
 
-(** The first WS declaration of [name] that carries its own
-    REDEFINES clause, if any (nested aliases never enter the
-    redefines table, so the shared resolution misses them — but every
-    base judges them: [find_data_desc] is first-match). *)
-let first_ws_alias_desc ctx name =
-  let rec scan entries =
-    List.find_map
-      (fun (entry : data_entry node) ->
-        match entry.node with
-        | DataDescription d when same_ident d.name name && d.redefines <> None
-          ->
-            Some d
-        | DataDescription d -> scan d.subordinates
-        | ConditionName _ -> None)
-      entries
-  in
-  scan ctx.working_storage_entries
-
 (** The declaration that built the read binding ([None] for
     linkage, script-parameter, SELECT, fault and undeclared reads,
     and for holdings without a WS declaration): the item of a WS
@@ -6053,25 +6067,17 @@ let first_ws_alias_desc ctx name =
     override, the shadowed item's own declaration. *)
 let ws_desc_of_decl ctx op decl =
   match decl with
-  | D_bare (R_ws chain) | D_ws_qual chain -> (
-      match operand_field_name op with
-      | None -> ws_chain_last chain
-      | Some id -> (
-          (* A same-named REDEFINES alias shadows the check: every
-             base judges the alias (first-match), even when the
-             resolved chain ends at a plain homonym. *)
-          match first_ws_alias_desc ctx id with
-          | Some _ as alias -> alias
-          | None -> ws_chain_last chain))
-  | D_bare (R_redefines _) -> (
-      (* A REDEFINES alias is judged by its own declaration — the
-         pre-lane-37 first-match lookup ([find_data_desc]), pinned by
-         the lane-29 matrix ("it is a REDEFINES alias") and MAIN
-         agreement. Last-match would judge a later homonym (the
-         matrix redefines shape's G.X) instead of the alias. *)
+  | D_bare (R_ws chain) | D_ws_qual chain -> ws_chain_last chain
+  | D_bare (R_redefines info) -> (
+      (* H1: a REDEFINES alias is judged by its own declaration
+         ([ws_alias_own_desc]: the entry carrying the clause for
+         the resolved base) — never a plain homonym a
+         first-match scan would find. The first-match fallback
+         names group leaves (no clause of their own) and every
+         sane single-alias layout, as before. *)
       match operand_field_name op with
       | None -> None
-      | Some id -> find_data_desc ctx id)
+      | Some id -> ws_alias_own_desc ctx id info.Redefines_types.base_field)
   | D_bare (R_override _) -> (
       match operand_field_name op with
       | None -> None
@@ -6908,7 +6914,9 @@ let operand_runtime_kind ctx op =
           match operand_field_name op with
           | None -> `Unknown
           | Some id ->
-              lane37_alias_kind ctx (last_ws_desc ctx id)
+              lane37_alias_kind ctx
+                (ws_alias_own_desc ctx id
+                   info.Redefines_types.base_field)
                 info.Redefines_types.base_field)
       | D_bare (R_override _) -> (
           match operand_field_name op with
