@@ -2763,12 +2763,16 @@ let string_value_rejects tid sname =
   match tid with
   | "string-src" -> (
       match sname with
-      | "redefines" | "redefines-group" ->
+      | "redefines" ->
           (* Round 9: these now ACCEPT (lane-37 digits on the
              proven-Int scalar/element read, where base faulted) — no
              longer rejects; the ACCEPT is pinned by the callers'
              accept path. *)
           false
+      | "redefines-group" ->
+          (* Round 15 (J1): bare group leaves are Unknown (redef_pic
+             None) — MAIN fault (REJECT), not lane-37 digits. *)
+          true
       | "ambiguous" | "qual" ->
           (* R11 (controller decision B2): the read binds a whole
              table column (an OCCURS ancestor's subordinate), so the
@@ -3009,20 +3013,26 @@ let string_a_lane37 t sh =
   if t.kind <> R then None
   else
     match (t.tid, sh.sname) with
-    | "string-delim", ("redefines" | "redefines-group") ->
+    (* Round 15 (J1): bare group-REDEFINES leaves carry no picture in
+       the lowering's record (redef_pic None) — Unknown, MAIN term
+       (fault), not a scanned PIC refusal. Own REDEFINES aliases keep
+       their pins (redef_pic known, decided). *)
+    | "string-delim", "redefines" ->
         string_delim_pin "STRING delimiter" sh.sname
+    | "string-delim", "redefines-group" -> None
     | "string-delim", "redefines-partial" ->
         string_delim_pin "STRING delimiter" sh.sname
     | "string-delim", "redefines-chain" ->
         string_delim_pin "STRING delimiter" sh.sname
-    | "unstring-delim", ("redefines" | "redefines-group") ->
+    | "unstring-delim", "redefines" ->
         string_delim_pin "UNSTRING delimiter" sh.sname
+    | "unstring-delim", "redefines-group" -> None
     | "unstring-delim", "redefines-partial" ->
         string_delim_pin "UNSTRING delimiter" sh.sname
     | "unstring-delim", "redefines-chain" ->
         string_delim_pin "UNSTRING delimiter" sh.sname
-    | "unstring-src", ("redefines" | "redefines-group") ->
-        unstring_src_pin sh.sname
+    | "unstring-src", "redefines" -> unstring_src_pin sh.sname
+    | "unstring-src", "redefines-group" -> None
     | "unstring-src", "redefines-partial" -> unstring_src_pin sh.sname
     | "unstring-src", "redefines-chain" -> unstring_src_pin sh.sname
     | _ -> None
