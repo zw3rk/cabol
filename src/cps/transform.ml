@@ -2650,7 +2650,15 @@ and string_int_capacity pic =
     leniency for unknown names. *)
 and check_string_target ctx ~target name role =
   if ctx.cbl57_active then
-    match Transform_expr.find_data_desc ctx name with
+    (* F3: judge the storage the lowering writes — the shared
+       resolution's declaration (last-match WS binding / override
+       holding), never a first-match scan. *)
+    match
+      Transform_expr.ws_desc_of_decl ctx
+        (Cabol_common.Ast.OpIdentifier name)
+        (Transform_expr.resolve_operand_decl ctx
+           (Cabol_common.Ast.OpIdentifier name))
+    with
     | None -> ()
     | Some d ->
         let reason =
@@ -2718,7 +2726,16 @@ and string_integer_binding_error d =
     cannot be checked statically) or [Error why]. Undeclared names
     are [Ok None] (existing leniency). *)
 and string_integer_slot ctx name =
-  match Transform_expr.find_data_desc ctx name with
+  (* F3: judge the storage the lowering writes — the shared
+     resolution's declaration (last-match WS binding / override
+     holding), never a first-match scan. Undeclared names and
+     non-item holdings keep the existing leniency. *)
+  match
+    Transform_expr.ws_desc_of_decl ctx
+      (Cabol_common.Ast.OpIdentifier name)
+      (Transform_expr.resolve_operand_decl ctx
+         (Cabol_common.Ast.OpIdentifier name))
+  with
   | None -> Ok None
   | Some d ->
       if Transform_expr.has_data_children d then Error "it is a group item"
@@ -2886,10 +2903,13 @@ and ws_string_desc_shape ctx name is_alias d op =
     apply. *)
 and array_elem_string_shape ctx op arr =
   let kind = Transform_expr.operand_runtime_kind ctx op in
+  (* F3: the picture of the element declaration the read binds (or
+     [None] when the read binds no declared element) — never a
+     first-match scan. *)
   let pic =
     match Transform_expr.lane37_element_desc ctx op arr with
     | Some d -> d.picture
-    | None -> Transform_expr.find_pic ctx arr
+    | None -> None
   in
   match pic with
   | Some pic when string_pic_is_alpha pic ->
@@ -2938,18 +2958,15 @@ and classify_string_source ctx op =
                  binds (the resolved linkage chain); the historical
                  bare-name scan remains only when the chain no longer
                  walks. *)
+              (* F3: the picture comes from the declaration the read
+                 binds (the resolved linkage chain). When the chain
+                 no longer walks the lowering raises its own
+                 diagnostic, so there is no picture — never a
+                 bare-name scan. *)
               let pic =
                 match Transform_expr.lane37_linkage_leaf_of_decl ctx op decl with
                 | Some { picture = Some pic; _ } -> Some pic
-                | _ -> (
-                    match op with
-                    | OpIdentifier id
-                    | OpQualified (id, _)
-                    | OpQualifiedMulti (id, _) -> (
-                        match Transform_expr.lane37_linkage_desc ctx id with
-                        | Some { picture = Some pic; _ } -> Some pic
-                        | _ -> None)
-                    | _ -> None)
+                | _ -> None
               in
               match pic with
               | Some pic when string_pic_is_signed pic ->
@@ -2961,28 +2978,27 @@ and classify_string_source ctx op =
                   SIntWidth (Redefines_utils.pic_length pic, name)
               | _ -> SBytes)
           | Transform_expr.D_bare (Transform_expr.R_override _) -> (
-              (* An override-held linkage-shaped read keeps the round 7
-                 rule verbatim: the shadowing layer, not the datum,
-                 decides what the read sees. *)
-              let field =
+              (* F3: an override-held read judges the holding — the
+                 linkage datum's own resolved leaf for a datum
+                 holding (never a bare-name scan); anything else
+                 keeps today's path (SBytes). *)
+              let pic =
                 match op with
-                | OpIdentifier id -> Some id
-                | OpQualified (f, _) | OpQualifiedMulti (f, _) -> Some f
+                | OpIdentifier id
+                | OpQualified (id, _)
+                | OpQualifiedMulti (id, _) ->
+                    Transform_expr.lane37_holding_linkage_pic ctx id
                 | _ -> None
               in
-              match field with
-              | None -> SBytes
-              | Some id -> (
-                  match Transform_expr.lane37_linkage_desc ctx id with
-                  | Some { picture = Some pic; _ }
-                    when string_pic_is_signed pic ->
-                      SSigned (name, pic)
-                  | _ -> (
-                      match
-                        Transform_expr.lane37_linkage_int_width ctx id
-                      with
-                      | Some width -> SIntWidth (width, name)
-                      | None -> SBytes)))
+              match pic with
+              | Some pic when string_pic_is_signed pic ->
+                  SSigned (name, pic)
+              | Some pic
+                when (not (string_pic_is_alpha pic))
+                     && String.contains pic '9'
+                     && Transform_expr.operand_runtime_kind ctx op = `Int ->
+                  SIntWidth (Redefines_utils.pic_length pic, name)
+              | _ -> SBytes)
           | _ -> SBytes))
   | OpArrayAccess (arr, _) -> array_elem_string_shape ctx op arr
   | OpQualifiedArray (field, _, _) ->
@@ -3041,21 +3057,24 @@ and string_delim_numeric_detail ctx op =
      the chain no longer walks), the bound element declaration for
      subscripted reads. *)
   let decl = Transform_expr.resolve_operand_decl ctx op in
+  (* F3: the picture of the declaration the read binds — the
+     resolved linkage leaf, the WS last-match/qualified leaf
+     ([ws_desc_of_decl]), or the bound element declaration ([None]
+     when the read binds no declared element) — never a
+     first-match scan. *)
   let bound_pic () =
     match Transform_expr.lane37_linkage_leaf_of_decl ctx op decl with
     | Some { picture = Some pic; _ } -> Some pic
     | _ -> (
-        match op with
-        | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)
-          -> (
-            match Transform_expr.find_data_desc ctx id with
-            | Some { picture = Some pic; _ } -> Some pic
-            | _ -> None)
-        | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
-            match Transform_expr.lane37_element_desc ctx op arr with
-            | Some d -> d.picture
-            | None -> Transform_expr.find_pic ctx arr)
-        | _ -> None)
+        match Transform_expr.ws_desc_of_decl ctx op decl with
+        | Some { picture = Some pic; _ } -> Some pic
+        | _ -> (
+            match op with
+            | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
+                match Transform_expr.lane37_element_desc ctx op arr with
+                | Some d -> d.picture
+                | None -> None)
+            | _ -> None))
   in
   let linkage_fallback id =
     (* Linkage, undeclared, or a linkage alias (no WS
@@ -3178,21 +3197,24 @@ and unstring_source_numeric_detail ctx op =
      the chain no longer walks), the bound element declaration for
      subscripted reads. *)
   let decl = Transform_expr.resolve_operand_decl ctx op in
+  (* F3: the picture of the declaration the read binds — the
+     resolved linkage leaf, the WS last-match/qualified leaf
+     ([ws_desc_of_decl]), or the bound element declaration ([None]
+     when the read binds no declared element) — never a
+     first-match scan. *)
   let bound_pic () =
     match Transform_expr.lane37_linkage_leaf_of_decl ctx op decl with
     | Some { picture = Some pic; _ } -> Some pic
     | _ -> (
-        match op with
-        | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)
-          -> (
-            match Transform_expr.find_data_desc ctx id with
-            | Some { picture = Some pic; _ } -> Some pic
-            | _ -> None)
-        | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
-            match Transform_expr.lane37_element_desc ctx op arr with
-            | Some d -> d.picture
-            | None -> Transform_expr.find_pic ctx arr)
-        | _ -> None)
+        match Transform_expr.ws_desc_of_decl ctx op decl with
+        | Some { picture = Some pic; _ } -> Some pic
+        | _ -> (
+            match op with
+            | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
+                match Transform_expr.lane37_element_desc ctx op arr with
+                | Some d -> d.picture
+                | None -> None)
+            | _ -> None))
   in
   let linkage_fallback () =
     if Transform_expr.operand_runtime_kind ctx op <> `Int then None
@@ -3399,19 +3421,35 @@ and build_string_digits_fmt () =
     for a PIC-less elementary item (CBL-63 lets those through; the
     runtime length is the only extent known). *)
 and string_target_size ctx name =
-  match Transform_expr.find_data_desc ctx name with
+  (* F3: the width of the declaration the write binds (last-match WS
+     binding / override holding), never a first-match scan. *)
+  match
+    Transform_expr.ws_desc_of_decl ctx
+      (Cabol_common.Ast.OpIdentifier name)
+      (Transform_expr.resolve_operand_decl ctx
+         (Cabol_common.Ast.OpIdentifier name))
+  with
   | Some { picture = Some pic; _ } -> Some (Redefines_utils.pic_length pic)
   | _ -> None
 
 (** Declared byte width of an UNSTRING source operand: the PIC width
     for identifiers, the literal byte length for literals, [None]
     when only the runtime length is known. *)
-and unstring_source_size ctx = function
-  | OpIdentifier id -> (
-      match Transform_expr.find_data_desc ctx id with
+and unstring_source_size ctx op =
+  (* F3: the width of the declaration the read binds — the WS
+     last-match/qualified leaf, the resolved linkage leaf, or the
+     override holding's item/datum — never a first-match scan. *)
+  match op with
+  | OpIdentifier _ as idop -> (
+      let decl = Transform_expr.resolve_operand_decl ctx idop in
+      match Transform_expr.ws_desc_of_decl ctx idop decl with
       | Some { picture = Some pic; _ } ->
           Some (Redefines_utils.pic_length pic)
-      | _ -> None)
+      | _ -> (
+          match Transform_expr.lane37_linkage_leaf_of_decl ctx idop decl with
+          | Some { picture = Some pic; _ } ->
+              Some (Redefines_utils.pic_length pic)
+          | _ -> None))
   | OpLiteral s -> Some (String.length s)
   | _ -> None
 
@@ -6789,14 +6827,15 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
 
   (* Pick the right unwrap op for a bind based on its declared PIC,
      or default to no-unwrap (raw Data) + mark_data_bound when the
-     name is declared MAP-OF / unrecognised. *)
+     name is declared MAP-OF / unrecognised. The PIC is the shared
+     bind picture (F3) — the same declaration the proof consumes. *)
   let unwrap_for_bind name =
     match List.assoc_opt name ctx.map_fields with
     | Some _ ->
         Utils.mark_data_bound name;
         None
     | None ->
-      match Transform_expr.find_pic ctx name with
+      match Transform_expr.lane37_bind_pic ctx name with
       | Some pic
         when String.contains pic 'X' || String.contains pic 'A' ->
           Some PUnBData
@@ -9117,6 +9156,13 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
     }
   in
 
+  (* The DATA DIVISION step above already collected the multiply-bound
+     names; install them before the write-path fixpoint and every
+     CBL-62 site consume the filtered kind (round 12, decision F1:
+     the fixpoint's provenance and invalidation consult the
+     exemption too). *)
+  let ctx = { ctx with cbl62_multiply_bound = cbl62_exempt } in
+
   (* Lane 37 round 7 (controller decision 1): the write-path
      greatest fixpoint — one flow-insensitive walk over every
      paragraph and entry-point body (post-desugar, the trees
@@ -9274,10 +9320,6 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
           exploded;
     }
   in
-  (* The DATA DIVISION step above already collected the multiply-bound
-     names; install them so every CBL-62 site consumes the filtered kind. *)
-  let ctx = { ctx with cbl62_multiply_bound = cbl62_exempt } in
-
   (* Transform procedure division. WORKING-STORAGE and SELECT constant
      bindings are wrapped outside the V3 preamble below so synthesized
      preamble code (notably filtered REFERENCE-INPUT walkers) can use
