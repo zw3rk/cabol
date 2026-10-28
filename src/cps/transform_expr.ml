@@ -3776,8 +3776,14 @@ let is_minting_payload_symbol ctx id =
       | None -> false)
   | _ -> false
 
-(** [is_bytestring_expr] lives next to the CBL-66/67/68 seam below: it
-    dispatches through the one [operand_check_kind] classifier. *)
+(** [is_bytestring_expr] lives next to the CBL-66/67/68 seam below,
+    but it is NOT one of the checks: it is the base comparison-kind
+    dispatch (picture-based, verbatim), kept so unrefused programs
+    lower exactly as at base (controller decision fecheck-r4 3:
+    [KUnknown] on either side is base behavior — including dispatch).
+    The CBL-67 refusal decision itself routes through the seam
+    ([operand_check_kind]); this predicate only fires after the
+    checks stay silent. *)
 let is_txoutref_data_expr ctx expr =
   match expr.node with
   | AEOperand (OpIdentifier id) ->
@@ -6392,10 +6398,14 @@ let operand_runtime_kind ctx op =
 
 (** CBL-66/67/68 (user decision 2026-10-27; lane 36 R4): the ONE
     run-time-kind decision point for every CBL-66, CBL-67 and CBL-68
-    operand check, and for the condition-name lowering's comparison
-    kind. Every caller below goes through [operand_check_kind] (kind
+    refusal check, and for the condition-name lowering's comparison
+    kind. Every check below goes through [operand_check_kind] (kind
     decisions) or [operand_check_info] (kind plus the display PIC);
-    no other CBL-66/67/68 path reads a PIC or declaration.
+    no check path reads a PIC or declaration except through the
+    shared [resolve_operand_decl]. The comparison dispatch
+    ([is_bytestring_expr]) is deliberately NOT a check: it stays
+    base's picture-based predicate so silent checks lower exactly as
+    at base.
 
     Round 4 (controller decision, fecheck-r4 2): named operands take
     their kind from lane 37's shared run-time classifier
@@ -6482,8 +6492,9 @@ let operand_check_info ctx op : operand_check_info =
       in
       { kind; pic = None })
 
-(** The kind leg of [operand_check_info]: every CBL-66/67/68 kind
-    decision calls this; nothing else on those paths reads a PIC. *)
+(** The kind leg of [operand_check_info]: every CBL-66/67/68
+    refusal decision calls this; nothing else on those check paths
+    reads a PIC. *)
 let operand_check_kind ctx op = (operand_check_info ctx op).kind
 
 let classify_condition_operand_info ctx expr =
@@ -6503,22 +6514,42 @@ let classify_condition_operand ctx expr =
     and by the Data-lifting paths ([lift_operand_to_data],
     [transform_validate.ml], [transform.ml]).
 
-    Lane 36 R3/R4: this is the comparison-kind dispatch the CBL-67
-    check guards, so it routes through the ONE seam
-    ([operand_check_kind]) — since R4 the lane-37 classifier answers
-    named operands here (proven [`Bytes] storage reads dispatch to the
-    bytestring relops; unproven reads and table elements take the
-    integer relops, as base did). Literals, CURRENT-POLICY-ID and
-    minting payloads are KBytes; Booleans and non-operands are not
-    KBytes. The one carve-out is a FUNCTION call: the dispatch keeps
-    the old answer [false] for every call (even a definite bytestring
-    result such as SHA-256), while the seam says KBytes for RBytes
-    results — the checks and the dispatch disagree there by design,
-    and lowering is exactly as at base. *)
+    Lane 36 R4: this is the comparison-kind dispatch the CBL-67
+    check guards, but it is base lowering behavior, not a check: it
+    stays the picture-based predicate from base (and lane 37), so an
+    unrefused comparison lowers exactly as before — in particular an
+    unproven read of a PIC X/A declaration still dispatches to the
+    bytestring relops (the seam would answer [KUnknown] there, which
+    must mean base behavior, not the integer relops). *)
 let is_bytestring_expr ctx expr =
+  let pic_is_alphanumeric pic =
+    String.contains pic 'X' || String.contains pic 'A'
+  in
   match expr.node with
-  | AEOperand (OpFunctionCall _) -> false
-  | AEOperand op -> operand_check_kind ctx op = KBytes
+  | AEOperand (OpLiteral _) -> true
+  | AEOperand (OpIdentifier "CURRENT-POLICY-ID") -> true
+  | AEOperand (OpIdentifier id) ->
+      is_minting_payload_symbol ctx id
+      ||
+      (match find_pic ctx id with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | AEOperand (OpQualified (field, _)) ->
+      (match find_pic ctx field with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | AEOperand (OpQualifiedMulti (field, _)) ->
+      (match find_pic ctx field with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | AEOperand (OpArrayAccess (arr, _))
+  | AEOperand (OpQualifiedArray (arr, _, _)) ->
+      (* Indexing an OCCURS array yields an element of the leaf's
+         declared PIC type. find_pic returns the array's PIC string
+         (which is the element type for an OCCURS leaf). *)
+      (match find_pic ctx arr with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
   | _ -> false
 
 (** CBL-67 (user decision 2026-10-27; lane 36 R4): comparing
