@@ -260,6 +260,23 @@ type context = {
       accumulator is a lost-write vehicle and is refused. Scoped by
       construction: installed with [{ ctx with ... }] on the body
       context only. *)
+  string_digits_use : (string * Cabol_common.Ast.loc) option ref;
+  (** Lane 37 (user decision 2026-10-27): first-use record for the
+      shared COBOL-digits formatter. [None] until a STRING statement
+      lowers an unsigned PIC 9 source; then [Some (var, loc)] naming
+      the program-level helper binding and the first using STRING
+      statement's location (for the helper's source-map spans).
+      A reference cell so every [{ ctx with ... }] copy shares one
+      program-level record; [Transform] binds the helper around the
+      lowered body only when set, so programs without a numeric
+      source keep byte-identical output. *)
+  lane37_kinds : (string * [ `Int | `Bytes | `Bool | `List ] list) list;
+  (** Lane 37 round 7 (controller decision 1): storage key to
+      proven representation proofs, from the write-path greatest
+      fixpoint ([Transform_expr.collect_lane37_storage_kinds]).
+      Set once before lowering; the lane-37 classifiers (and
+      lanes 36/38 through [operand_runtime_kind]) answer from
+      this. Plain list (not a ref): computed once per program. *)
   pattern_binders : string list;
   (** EVALUATE MATCHING arm binds (CONSTR field names, ["_"] excluded)
       in scope for the arm body being lowered. Each arm binds its
@@ -320,6 +337,8 @@ let empty_context =
     read_operand_spans = [];
     read_qual_chains = [];
     iteration_binders = [];
+    string_digits_use = ref None;
+    lane37_kinds = [];
     pattern_binders = [];
     cbl62_multiply_bound = [];
   }

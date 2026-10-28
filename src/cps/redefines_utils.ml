@@ -174,7 +174,12 @@ let build_redefines_map field_map =
     therefore computes left-anchored digit offsets directly from the
     subordinate PICs, relative to the redefines base. Leaves carrying
     their own REDEFINES are skipped (the own map owns them); entries are
-    appended after the own map so direct entries keep priority. *)
+    appended after the own map so direct entries keep priority.
+
+    Round 16 (controller decision K1): the collector also carries each
+    leaf's own [desc.picture], recorded as [redef_pic] — the leaf whose
+    offset and length the lowering extracts — so lane 37 judges group
+    leaves by that picture exactly as own-REDEFINES aliases. *)
 let build_group_redefines_map entries field_map =
   let rec collect pos acc = function
     | [] -> acc
@@ -185,7 +190,9 @@ let build_group_redefines_map entries field_map =
                let len =
                  pic_length (match desc.picture with Some p -> p | None -> "")
                in
-               collect (pos + len) ((desc.name, pos, len) :: acc) rest
+               collect (pos + len)
+                 ((desc.name, pos, len, desc.picture) :: acc)
+                 rest
              else if desc.picture = None && desc.redefines = None then
                collect pos acc desc.subordinates
              else
@@ -204,7 +211,7 @@ let build_group_redefines_map entries field_map =
                    let base_info = List.assoc_opt base_name field_map in
                    let leaves = collect 0 [] desc.subordinates in
                    List.fold_left
-                     (fun acc (leaf_name, rel, len) ->
+                     (fun acc (leaf_name, rel, len, leaf_pic) ->
                        if List.mem_assoc leaf_name acc then acc
                        else
                          let extraction_info :
@@ -215,7 +222,7 @@ let build_group_redefines_map entries field_map =
                                (match base_info with
                                 | Some bi -> bi.pic
                                 | None -> None);
-                             redef_pic = None;
+                             redef_pic = leaf_pic;
                              offset = rel;
                              length = len;
                            }

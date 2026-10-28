@@ -58,6 +58,13 @@ exception Error of t
 
 val to_string : t -> string
 
+(** Extract the refusal code from a [Located] message of the form
+    ["error: [CBL-62] ..."] ([Some "CBL-62"]), or [None] when the
+    message carries no such code. Shared by the matrix harnesses
+    that pin CBL-62 (lane 29) alongside lane-37 STRING-rule
+    refusals. *)
+val located_refusal_code : string -> string option
+
 val raise : t -> 'a
 
 (** [raise_located loc msg] raises a [Located] error. Pass

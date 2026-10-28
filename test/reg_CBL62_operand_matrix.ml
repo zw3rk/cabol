@@ -2761,7 +2761,38 @@ let alias_string_write_exp tid slot =
    base/new parity. *)
 let string_value_rejects tid sname =
   match tid with
-  | "string-src" | "unstring-src" | "unstring-delim" -> (
+  | "string-src" -> (
+      match sname with
+      | "redefines" | "redefines-group" ->
+          (* Round 9: these now ACCEPT (lane-37 digits on the
+             proven-Int scalar/element read, where base faulted) — no
+             longer rejects; the ACCEPT is pinned by the callers'
+             accept path. *)
+          false
+      | "ambiguous" | "qual" ->
+          (* R11 (controller decision B2): the read binds a whole
+             table column (an OCCURS ancestor's subordinate), so the
+             kind is List, never Int — no digits apply and the raw
+             list read faults exactly as base does (verified: R13,
+             MAIN and HEAD all compile clean and fault exit 6). *)
+          true
+      | "flat" | "group" ->
+          (* Round 9: subscripted elements of a proven-Int PIC 9
+             table now digit-format (lane-37 digits, base faulted) —
+             ACCEPT instead of REJECT. *)
+          false
+      | _ -> false)
+  | "string-delim" -> (
+      match sname with
+      | "ambiguous" ->
+          (* R11 (controller decision B2): the exempt bare binding
+             reads a whole column (List, never Int), so no CBL-70
+             fires and the raw read faults exactly as base does
+             (verified: R13, MAIN and HEAD all compile clean and
+             fault exit 6). *)
+          true
+      | _ -> false)
+  | "unstring-src" | "unstring-delim" -> (
       match sname with
       | "flat" | "group" | "ambiguous" | "redefines" | "redefines-group"
       | "qual" ->
@@ -2898,10 +2929,152 @@ let ambiguous_write_exp tid =
               (PIC X) item: it is declared as PIC 9." ))
   | _ -> None
 
+(* Round 9 decided pins. Lane-37 refuses these (tid, shape) cells where
+   base compiled and faulted at run time: CBL-70 (numeric STRING /
+   UNSTRING delimiter) and CBL-72 (numeric UNSTRING source) come after
+   CBL-61 > CBL-57 > CBL-62 for the same operand, and multiply-bound
+   exempt names are classified exactly as base binds them
+   (redefines/redefines-group/ambiguous/qual read the base scalar, so
+   the numeric-operand rule still fires). Each pins the exact
+   diagnostic the compiler emits. *)
+let string_delim_pin what sname =
+  let f field pic =
+    Some
+      (RShape
+         ( "CBL-70",
+           Printf.sprintf "%s must be alphanumeric: %s is declared as %s."
+             what field pic ))
+  in
+  match sname with
+  | "flat" -> f "AA" "PIC 9(4)"
+  | "group" -> f "X" "PIC 9(4)"
+  | "linkage" -> f "LK-I" "PIC 9(4)"
+  | "lkroot" -> f "X" "PIC 9"
+  | "dynlink" -> f "DY" "PIC 9"
+  | "dynws" -> f "X" "PIC 9"
+  | s when is_select_sname s -> f "SLX" "PIC 9"
+  | "redefines" -> f "X" "PIC 9"
+  | "redefines-table" -> f "X" "PIC 9"
+  | "redefines-group" -> f "X" "PIC 9"
+  | "redefines-partial" -> f "R" "PIC 9(2)"
+  | "redefines-chain" -> f "Y" "PIC 9(3)"
+  | "redefines-chaintable" -> f "Y" "PIC 9"
+  | "ambiguous" -> f "X" "PIC 9"
+  | _ -> None
+
+let unstring_src_pin sname =
+  let f field pic =
+    Some
+      (RShape
+         ( "CBL-72",
+           Printf.sprintf
+             "UNSTRING source %s is numeric (%s); use an alphanumeric item."
+             field pic ))
+  in
+  match sname with
+  | "flat" -> f "AA" "PIC 9(4)"
+  | "group" -> f "X" "PIC 9(4)"
+  | "linkage" -> f "LK-I" "PIC 9(4)"
+  | "lkroot" -> f "X" "PIC 9"
+  | "dynlink" -> f "DY" "PIC 9"
+  | "dynws" -> f "X" "PIC 9"
+  | s when is_select_sname s -> f "SLX" "PIC 9"
+  | "redefines" -> f "X" "PIC 9"
+  | "redefines-table" -> f "X" "PIC 9"
+  | "redefines-group" -> f "X" "PIC 9"
+  | "redefines-partial" -> f "R" "PIC 9(2)"
+  | "redefines-chain" -> f "Y" "PIC 9(3)"
+  | "redefines-chaintable" -> f "Y" "PIC 9"
+  | "ambiguous" -> f "X" "PIC 9"
+  | "qual" -> f "X OF G" "PIC 9"
+  | _ -> None
+
+(* (a)-only refusing allowlist: exactly the cells where lane-37
+   refuses the unsubscripted numeric operand. Whole-table shapes
+   (flat, group, linkage, lkroot, dynlink, dynws, and the select
+   shapes) stay on their R62/R57 pins — CBL-62 fires first for the
+   same operand — and (a) redefines-table cells still compile and
+   REJECT at run time (their read resolves through the table
+   binding), so neither is pinned here. The single-binding
+   redefines-scalar shapes (redefines, redefines-group,
+   redefines-partial, redefines-chain) prove [Int] and reach
+   CBL-70/72 unsubscripted. R11 (controller decision B2): the
+   ambiguous and qual shapes bind whole table columns (List, never
+   Int — and the names are exempt), so no CBL-70/72 fires there;
+   those cells compile and REJECT as base does. Round 13
+   (controller decision G1): the ambiguous binding answers Unknown
+   (buried OCCURS ancestor) rather than List — the observable is
+   unchanged (still compiles and REJECTs as base). *)
+let string_a_lane37 t sh =
+  if t.kind <> R then None
+  else
+    match (t.tid, sh.sname) with
+    | "string-delim", ("redefines" | "redefines-group") ->
+        string_delim_pin "STRING delimiter" sh.sname
+    | "string-delim", "redefines-partial" ->
+        string_delim_pin "STRING delimiter" sh.sname
+    | "string-delim", "redefines-chain" ->
+        string_delim_pin "STRING delimiter" sh.sname
+    | "unstring-delim", ("redefines" | "redefines-group") ->
+        string_delim_pin "UNSTRING delimiter" sh.sname
+    | "unstring-delim", "redefines-partial" ->
+        string_delim_pin "UNSTRING delimiter" sh.sname
+    | "unstring-delim", "redefines-chain" ->
+        string_delim_pin "UNSTRING delimiter" sh.sname
+    | "unstring-src", ("redefines" | "redefines-group") ->
+        unstring_src_pin sh.sname
+    | "unstring-src", "redefines-partial" -> unstring_src_pin sh.sname
+    | "unstring-src", "redefines-chain" -> unstring_src_pin sh.sname
+    | _ -> None
+
+(* (b)/cmp refusing set: exactly the subscripted shapes whose
+   element the shared resolution proves [Int] — the WS OCCURS-table
+   elements (flat, group). The subscript forces a scalar numeric
+   read, which CBL-70/72 reject. (Round 13, controller decision G1:
+   the ambiguous winning binding sits under a buried OCCURS
+   ancestor, so it answers Unknown — never a proven [Int] — and
+   takes the parity arm with base instead, which is MAIN's
+   outcome.) Every other subscripted shape (linkage/lkroot tables
+   whose elements arrive as Data, OCCURS DYNAMIC tables, SELECT
+   shadows, REDEFINES aliases and windows — and the non-numeric
+   cond88/lkroot-bare shapes, and qual with its own parity arm)
+   keeps base/new parity: the element is never a proven [Int], so no
+   refusal fires ([is_r11_unproven_sub] routes them to the parity
+   arm, which asserts it). *)
+let string_b_decided t sh =
+  if t.kind <> R then None
+  else
+    match sh.sname with
+    | "flat" | "group" -> (
+        match t.tid with
+        | "string-delim" -> string_delim_pin "STRING delimiter" sh.sname
+        | "unstring-delim" -> string_delim_pin "UNSTRING delimiter" sh.sname
+        | "unstring-src" -> unstring_src_pin sh.sname
+        | _ -> None)
+    | _ -> None
+
+(* R11 (controller decisions B2/B3): subscripted shapes whose element
+   the shared resolution never proves [Int], so the round-9 refusal
+   no longer fires and the cell keeps base/new parity instead. *)
+let is_r11_unproven_sub tid sname =
+  match tid with
+  | "string-delim" | "unstring-delim" | "unstring-src" -> (
+      match sname with
+      | "linkage" | "lkroot" | "dynlink" | "dynws" | "redefines"
+      | "redefines-group" | "redefines-partial" | "redefines-chain"
+      | "redefines-table" | "redefines-chaintable" | "sel-keyhash"
+      | "sel-scripthash" | "sel-assetname" | "sel-policyid"
+      | "sel-datumhash" | "sel-data" | "sel-utxo" | "sel-refinput" ->
+          true
+      | _ -> false)
+  | _ -> false
+
 (* (a) cell: unsubscripted refuses (or compiles for the redefines
    positive control). *)
 let exp_of t sh =
-  match t.kind with
+  match string_a_lane37 t sh with
+  | Some exp -> exp
+  | None -> ( match t.kind with
   | R when is_dropping_tid t.tid && sh.sname = "qual" ->
       (* The shared qual shape declares the table first: the dropping
          production flattens `X OF G` to the bare name, which resolves
@@ -2938,7 +3111,7 @@ let exp_of t sh =
           match ambiguous_write_exp t.tid with
           | Some exp -> exp
           | None -> sh.exp_write)
-      | _ -> sh.exp_write)
+      | _ -> sh.exp_write))
 
 let test_a t sh _ =
   let slot = slot_of t sh in
@@ -2948,7 +3121,18 @@ let test_a t sh _ =
       ~body
   in
   let label = Printf.sprintf "mx-a-%s-%s" t.tid sh.sname in
-  match exp_of t sh with
+  (* Round 9: lane-37 CBL-70/72 pins locate at the statement start
+     (source/delimiter operands carry no spans — the parser records
+     spans for written operands only), while CBL-62/57/63/64/65 pin
+     the operand slot. *)
+  match string_a_lane37 t sh with
+  | Some (RShape (code, message)) ->
+      let off, col = find_slot body t.stmt in
+      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+        ~col source
+  | Some _ ->
+      assert_failure (label ^ ": lane-37 pin is never non-RShape")
+  | None -> ( match exp_of t sh with
   | R62 (field, occurs, count) ->
       let off, col = find_slot body slot in
       check_cbl62 ~label ~field ~occurs ~count ~line:(body_start + off)
@@ -2972,7 +3156,7 @@ let test_a t sh _ =
             check_rejects ~label ~uplc ~arg:unused_datum_arg
           else if t.accept && sh.eval_ok && sh.eval_ok_bare then
             check_accept ~label ~uplc ~arg:unused_datum_arg
-          else ())
+          else ()))
 
 (* (b) cell: subscripted compiles (+ ACCEPT for element positions).
    LINKAGE writes refuse CBL-57 whether or not they are subscripted
@@ -2983,7 +3167,10 @@ let test_a t sh _ =
    others): those cells pin base/new parity (same compile rc, same
    pluc rc when both compile) instead of compiling. R11: the
    ambiguous shape pins the same parity — the exempt bare binding is
-   the base scalar, so subscripted reads fault exactly as base. *)
+   the base scalar, so subscripted reads fault exactly as base.
+   Round 13 (G1): the subscripted ambiguous read answers Unknown
+   (buried OCCURS ancestor), so every ambiguous (b) cell takes this
+   parity arm. *)
 let test_b t sh _ =
   let label = Printf.sprintf "mx-b-%s-%s" t.tid sh.sname in
   let is_linkage_write =
@@ -3034,9 +3221,53 @@ let test_b t sh _ =
         assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
       else ())
   | SubOperand when sh.sname = "ambiguous" -> (
-      (* R11: the exempt bare binding is the base scalar, so a
-         subscripted read denotes a list access over an integer and
-         faults exactly as base does — parity, not ACCEPT. *)
+      (* Round 13 (controller decision G1): the subscripted ambiguous
+         read answers Unknown (buried OCCURS ancestor), so no
+         CBL-70/72 fires — pin base/new parity (same compile rc, same
+         pluc rc when both compile), which is MAIN's outcome. *)
+      require_pluc ();
+      let new_exe = require_cli () in
+      let base_exe = require_base () in
+      let mk_sub =
+        match t.mk_sub with None -> t.mk | Some f -> f
+      in
+      let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
+      let source, _ =
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+          ~select:sh.select ~linkage:sh.linkage ~body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+      if base_rc = 0 then (
+        let base_eval, _ = eval_uplc base_out unused_datum_arg in
+        let new_eval, _ = eval_uplc new_out unused_datum_arg in
+        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
+      else ())
+  | SubOperand when string_b_decided t sh <> None -> (
+      (* Round 9: lane-37 refuses the subscripted numeric operand
+         (CBL-70/72 after CBL-62-first) where base compiled+faulted. *)
+      let mk_sub =
+        match t.mk_sub with None -> t.mk | Some f -> f
+      in
+      let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
+      let source, body_start =
+        build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
+          ~select:sh.select ~linkage:sh.linkage ~body
+      in
+      let code, message =
+        match string_b_decided t sh with
+        | Some (RShape (code, message)) -> (code, message)
+        | _ -> assert_failure (label ^ ": decided pin vanished")
+      in
+      let off, col = find_slot body t.stmt in
+      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+        ~col source)
+  | SubOperand when is_r11_unproven_sub t.tid sh.sname -> (
+      (* R11 (controller decisions B2/B3): the element is never a
+         proven [Int], so no CBL-70/72 fires — pin base/new parity
+         (same compile rc, same pluc rc when both compile) instead
+         of the round-9 refusal. *)
       require_pluc ();
       let new_exe = require_cli () in
       let base_exe = require_base () in
@@ -3054,7 +3285,8 @@ let test_b t sh _ =
       if base_rc = 0 then (
         let base_eval, _ = eval_uplc base_out unused_datum_arg in
         let new_eval, _ = eval_uplc new_out unused_datum_arg in
-        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
+        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval
+          new_eval)
       else ())
   | SubOperand -> (
       let mk_sub =
@@ -3138,6 +3370,47 @@ let test_form_compare t _ =
       let new_rc, _ = cli_compile_o1 new_exe b_source in
       assert_bool (label ^ " base refuses subscripted") (base_rc <> 0);
       assert_bool (label ^ " new refuses subscripted") (new_rc <> 0))
+  | SubOperand when string_b_decided t sh <> None -> (
+      (* Round 9: lane-37 refuses the subscripted numeric operand
+         where base compiled+faulted — pin base compiles and the new
+         CBL-70/72 diagnostic. *)
+      let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let b_source, body_start =
+        build ~id:("MXB-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
+          ~body:b_body
+      in
+      let code, message =
+        match string_b_decided t sh with
+        | Some (RShape (code, message)) -> (code, message)
+        | _ -> assert_failure (label ^ ": decided pin vanished")
+      in
+      let base_rc, _ = cli_compile_o1 base_exe b_source in
+      assert_equal ~msg:(label ^ " base compiles subscripted") 0 base_rc;
+      let off, col = find_slot b_body t.stmt in
+      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+        ~col b_source)
+  | SubOperand when is_r11_unproven_sub t.tid sh.sname -> (
+      (* R11 (controller decisions B2/B3): the element is never a
+         proven [Int], so no CBL-70/72 fires — pin base/new parity
+         (same compile rc, same pluc rc when both compile) instead
+         of the round-9 refusal. *)
+      require_pluc ();
+      let new_exe = require_cli () in
+      let base_exe = require_base () in
+      let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
+      let b_source, _ =
+        build ~id:("MXB-" ^ t.tid) ~ws:(ws_of t sh) ~linkage:sh.linkage
+          ~body:b_body
+      in
+      let base_rc, base_out = cli_compile_o1 base_exe b_source in
+      let new_rc, new_out = cli_compile_o1 new_exe b_source in
+      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
+      if base_rc = 0 then (
+        let base_eval, _ = eval_uplc base_out unused_datum_arg in
+        let new_eval, _ = eval_uplc new_out unused_datum_arg in
+        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval
+          new_eval)
+      else ())
   | SubOperand -> (
       let b_body = t.mk ~slot:sh.sub ~valu:sh.slot_value in
       let b_source, _ =
@@ -5846,9 +6119,10 @@ let test_order62_string_pointer_linkage _ =
 
 (* Subscripted elements keep lane-31 behavior: no rule is widened to
    table elements. An element source compiles (CBL-62 does not fire
-   for elements; CBL-63 never applied to reads) but the lane-31 byte
-   lowering faults on the non-bytes list element, where base bound it
-   raw and ACCEPTED; a group-subordinate PIC X INTO target still
+   for elements; CBL-63 never applied to reads). A proper-bytes
+   element ACCEPTs: lane-29 G1-G4 stores X(4) elements as SBytes where
+   base bound them raw and REJECTED, and lane-37 digits reads the
+   proven-string element; a group-subordinate PIC X INTO target still
    passes CBL-63 and ACCEPTs. INTO admits no subscript spelling in the
    grammar. *)
 let test_element_string_source _ =
@@ -5870,7 +6144,10 @@ let test_element_string_source _ =
   in
   let rc, uplc = cli_compile_o1 new_exe source in
   assert_equal ~msg:"elem-src new compiles" 0 rc;
-  check_rejects ~label:"mx-elem-src" ~uplc ~arg:unused_datum_arg
+  (* Round 9: X(4) elements hold a proper SBytes under lane-29 G1-G4,
+     so lane-37 digits ACCEPT the element read where base REJECTED
+     ("Expected list constant"). *)
+  check_accept ~label:"mx-elem-src" ~uplc ~arg:unused_datum_arg
 
 let test_element_string_target _ =
   require_pluc ();
@@ -5889,15 +6166,18 @@ let test_element_string_target _ =
   assert_equal ~msg:"elem-tgt new compiles" 0 rc;
   check_accept ~label:"mx-elem-tgt" ~uplc ~arg:unused_datum_arg
 
-(* Numeric delimiters: base ignores every STRING delimiter (ACCEPTs);
-   the lane-31 lowering faults at run time (REJECTs). Both compile —
-   the intentional D1-D3 semantic change; string-delim (b) cells stay
-   compile-only for this reason. *)
+(* Numeric delimiters: base compiles the subscripted numeric
+   delimiter and REJECTs it at run time; the merged compiler refuses
+   it at compile time (Round 9: lane-37 S2 CBL-70 covers subscripted
+   numeric delimiters — the pre-merge lane-37 check matches
+   OpArrayAccess by declared picture — where base faulted). *)
 let test_string_delim_numeric_divergence _ =
   require_pluc ();
   let base_exe = require_base () in
-  let new_exe = require_cli () in
-  let source, _ =
+  let body =
+    [ "STRING \"A\" DELIMITED BY AA(2) INTO WS-T END-STRING."; "ACCEPT." ]
+  in
+  let source, body_start =
     build ~id:"MX-DELIMDIV"
       ~ws:
         [
@@ -5905,24 +6185,38 @@ let test_string_delim_numeric_divergence _ =
           "01 N PIC 9 VALUE 0.";
           "01 WS-T PIC X(6).";
         ]
-      ~linkage:linkage_unused
-      ~body:
-        [
-          "STRING \"A\" DELIMITED BY AA(2) INTO WS-T END-STRING.";
-          "ACCEPT.";
-        ]
+      ~linkage:linkage_unused ~body
   in
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"delimdiv base compiles" 0 base_rc;
-  let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"delimdiv new compiles" 0 new_rc;
   (* The staging baseline shares the lane-31 lowering, so it REJECTs
-     the numeric delimiter exactly like new (the old base-ACCEPTs pin
+     the numeric delimiter at run time (the old base-ACCEPTs pin
      held only against the old cabol-base). *)
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_bool "delimdiv base REJECTs numeric delimiter" (base_eval <> 0);
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  assert_bool "delimdiv new REJECTs numeric delimiter" (new_eval <> 0)
+  let off, col = find_slot body "STRING" in
+  check_cbl_shape ~label:"mx-delimdiv" ~code:"CBL-70"
+    ~message:
+      "STRING delimiter must be alphanumeric: AA is declared as PIC 9(4)."
+    ~line:(body_start + off) ~col source
+
+(* Round 9 interplay (controller decision 3): a single-binding
+   unsubscripted table field read as a STRING source refuses CBL-62 —
+   lane-29's rule order CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 puts
+   CBL-62 before lane-37's CBL-69..73 for the same operand, so no
+   numeric-source rule fires here. *)
+let test_interplay_single_table_string_cbl62 _ =
+  let body =
+    [ "STRING T DELIMITED BY SIZE INTO OUT END-STRING."; "ACCEPT." ]
+  in
+  let source, body_start =
+    build ~id:"MX-INTERPLAY-TBL"
+      ~ws:[ "01 T PIC 9(3) OCCURS 3 TIMES."; "01 OUT PIC X(6)." ]
+      ~linkage:linkage_unused ~body
+  in
+  let off, col = find_slot body "T" in
+  check_cbl62 ~label:"mx-interplay-tbl" ~field:"T" ~occurs:"T" ~count:3
+    ~line:(body_start + off) ~col source
 
 (* Reviewer corresponding-no-match: X is declared under both G and H,
    so the corresponding-table source leaf is multiply-bound and never
@@ -6064,12 +6358,21 @@ type inv_cell = {
   ibytes : bool;
       (** Exempt-only cells: the HEAD UPLC must be byte-identical to
           the base-exe UPLC at -O1 and default (evaluation then
-          matches by construction). No UPLC exists for refusals. *)
+          matches by construction). No UPLC exists for refusals.
+          The base for byte identity is main before lane 29,
+          02e6dc552 (it includes lane 35's O3 factor sharing).
+          Round 10: false on exactly the 18 decided lane-37 cells —
+          S1 digit/unBData unwraps on STRING sources (evaluation
+          either still faults as base or takes the decided ACCEPT)
+          and S3 width on r12-ex-redefines-length; every cell listed
+          in the round-10 report. *)
   ibase : bool;
-      (** Live-check the base exe against the pins. False only for
-          single-binding cells whose HEAD behavior intentionally
-          differs from base (the decided G1-G4 value); their pins are
-          HEAD behavior justified in the report. *)
+      (** Live-check the base exe against the pins. False for cells
+          whose HEAD behavior intentionally differs from base: the
+          decided G1-G4 value on single-binding cells, and the
+          decided lane-37 S1 digits ACCEPT (round 9, base faulted)
+          on STRING-source cells single or exempt (decision 3);
+          their pins are HEAD behavior justified in the report. *)
 }
 
 let default_datum = "Constr 0 [Constr 0 [I 0]]"
@@ -7225,11 +7528,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-ex-dup-ws-unstring-tgt";
@@ -7624,11 +7927,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-dup-ws-unstring-tgt";
@@ -8086,7 +8389,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8516,11 +8819,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
       ibytes = false;
-      ibase = true;
+      ibase = false;
     };
     {
       iname = "r12-sg-dup-sub-unstring-tgt";
@@ -8926,11 +9229,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-ex-copy-unstring-tgt";
@@ -9322,11 +9625,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-copy-unstring-tgt";
@@ -9784,7 +10087,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10236,11 +10539,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
       ibytes = false;
-      ibase = true;
+      ibase = false;
     };
     {
       iname = "r12-sg-cond88-unstring-tgt";
@@ -10487,7 +10790,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10754,7 +11057,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11640,7 +11943,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12062,11 +12365,11 @@ let inv_cells_r12 = [
      ];
       idatum = r12_datum_matchb;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-match-unstring-tgt";
@@ -12527,7 +12830,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12987,11 +13290,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-select-unstring-tgt";
@@ -13442,7 +13745,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13891,7 +14194,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14362,7 +14665,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14836,11 +15139,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-search-unstring-tgt";
@@ -15642,11 +15945,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-using-unstring-tgt";
@@ -16499,11 +16802,11 @@ let inv_cells_r12 = [
      ];
       idatum = default_datum;
       ihead = Par;
-      ipin_o1 = (0, 6);
-      ipin_dflt = (0, 6);
+      ipin_o1 = (0, 0);
+      ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
-      ibase = true;
+      ibytes = false;
+      ibase = false;
     };
     {
       iname = "r12-sg-single-unstring-tgt";
@@ -17440,6 +17743,8 @@ let fixed_suite =
       "matrix element string-target" >:: test_element_string_target;
       "matrix string-delim numeric divergence"
       >:: test_string_delim_numeric_divergence;
+      "matrix interplay single-table-string-cbl62"
+      >:: test_interplay_single_table_string_cbl62;
       "matrix movecorr no-match" >:: test_movecorr_nomatch;
       "matrix movecorr dest exempt" >:: test_movecorr_dest_exempt;
       "matrix groupmove member exempt" >:: test_groupmove_member_exempt;

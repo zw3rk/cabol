@@ -130,6 +130,13 @@ type context = {
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT
           listed. See the [.ml] comment. *)
+  string_digits_use : (string * Cabol_common.Ast.loc) option ref;
+      (** Lane 37 (user decision 2026-10-27): first-use record for the
+          shared COBOL-digits formatter. See the [.ml] comment. *)
+  lane37_kinds : (string * [ `Int | `Bytes | `Bool | `List ] list) list;
+      (** Lane 37 round 7 (controller decision 1): storage key to
+          proven representation proofs, from the write-path
+          greatest fixpoint. See the [.ml] comment. *)
   pattern_binders : string list;
       (** EVALUATE MATCHING arm binds (CONSTR field names) in scope for
           the arm body being lowered: each names the scalar the arm's
