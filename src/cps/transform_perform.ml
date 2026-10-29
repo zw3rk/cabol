@@ -652,10 +652,12 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
       match cps_rest with Some t -> t | None -> mk_value VUnit
     else (
       (* Z2: the PERFORM/rest split. Flush the PERFORM's own
-         refusals before any rest statement is lowered; the rest is
-         a top-level continuation. *)
+         refusals before any rest statement is lowered, then lower
+         the rest isolated (its late UNTIL/body records join at the
+         wrapper exit; a rest error yields to an earlier refusal). *)
       Utils.lane38_flush ();
-      rest_stmts_fn ~toplevel:true body_ctx_pre rest_stmts)
+      Utils.lane38_lower_rest (fun () ->
+          rest_stmts_fn ~toplevel:false body_ctx_pre rest_stmts))
   in
 
   let (exit_flag_opt, wrap_with_exit_check) =
@@ -757,10 +759,12 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       match cps_rest with Some t -> t | None -> mk_value VUnit
     else (
       (* Z2: the PERFORM/rest split. Flush the PERFORM's own
-         refusals before any rest statement is lowered; the rest is
-         a top-level continuation. *)
+         refusals before any rest statement is lowered, then lower
+         the rest isolated (its late UNTIL/body records join at the
+         wrapper exit; a rest error yields to an earlier refusal). *)
       Utils.lane38_flush ();
-      rest_stmts_fn ~toplevel:true body_ctx_pre rest_stmts)
+      Utils.lane38_lower_rest (fun () ->
+          rest_stmts_fn ~toplevel:false body_ctx_pre rest_stmts))
   in
 
   let (exit_flag_opt, wrap_with_exit_check) =
@@ -916,9 +920,10 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
     else (
-      (* Z2: the PERFORM/rest split (map variant). *)
+      (* Z2: the PERFORM/rest split (map variant; isolated rest). *)
       Utils.lane38_flush ();
-      rest_stmts_fn ~toplevel:true body_ctx rest_stmts)
+      Utils.lane38_lower_rest (fun () ->
+          rest_stmts_fn ~toplevel:false body_ctx rest_stmts))
   in
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
@@ -1246,8 +1251,9 @@ let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
         else (
           (* Z2: the PERFORM/rest split (paragraph variant). *)
           Utils.lane38_flush ();
-          (match tail_stmts with Some f -> f | None -> transform_stmts)
-            ~toplevel:true ctx rest_stmts)
+          Utils.lane38_lower_rest (fun () ->
+              (match tail_stmts with Some f -> f | None -> transform_stmts)
+                ~toplevel:false ctx rest_stmts))
       in
       Utils.CpsPatterns.sequence [locate_marker site para; rest_term]
   | PerformThru { from_para; to_para } ->
@@ -1257,8 +1263,9 @@ let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
         else (
           (* Z2: the PERFORM/rest split (thru variant). *)
           Utils.lane38_flush ();
-          (match tail_stmts with Some f -> f | None -> transform_stmts)
-            ~toplevel:true ctx rest_stmts)
+          Utils.lane38_lower_rest (fun () ->
+              (match tail_stmts with Some f -> f | None -> transform_stmts)
+                ~toplevel:false ctx rest_stmts))
       in
       Utils.CpsPatterns.sequence [thru_term; rest_term]
   | PerformVarying { varying; from; by; until; body } ->

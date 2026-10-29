@@ -70,6 +70,7 @@ val with_stmt_node
     it without raising. *)
 val lane38_record : Cabol_common.Ast.loc -> string -> string -> unit
 val lane38_flush : unit -> unit
+val lane38_lower_rest : (unit -> 'a) -> 'a
 val lane38_first_in_source_order
   : unit -> (Cabol_common.Ast.loc * string * string) option
 val with_lane38_defer : (unit -> 'a) -> 'a

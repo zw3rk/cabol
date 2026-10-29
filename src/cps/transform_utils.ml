@@ -127,6 +127,53 @@ let lane38_flush () =
       raise
         (Transform_error.Error (Transform_error.StringRule (loc, code, msg)))
 
+(** Lane 38 R5 Z2: lower a PERFORM rest continuation with the
+    top-level boundary. The rest runs with its own pending record
+    start (the PERFORM's own so-far refusals were flushed before —
+    [lane38_flush] above raised if any): statements of the rest flush
+    between each other only when [toplevel] says the list is a
+    top-level continuation, never for nested lists. If the rest
+    lowering raises (a later statement's BASE error), an earlier
+    statement's recorded refusal wins — raise it instead of the
+    error; with nothing recorded, re-raise the error. The PERFORM's
+    own late records (UNTIL/body lower after the rest for
+    fresh-variable stability) join at the wrapper exit through the
+    source-order flush; a rest error pre-empting them is the
+    documented residual (same as the prescribed flush-before-rest). *)
+let lane38_lower_rest body =
+  let saved = !lane38_pending in
+  lane38_pending := [];
+  match body () with
+  | term ->
+      let rest_pending = !lane38_pending in
+      lane38_pending := saved @ rest_pending;
+      term
+  | exception e ->
+      (match !lane38_pending with
+       | [] ->
+           lane38_pending := saved;
+           raise e
+       | _ -> (
+           match
+             List.fold_left
+               (fun best (loc, _, _ as cand) ->
+                 match best with
+                 | None -> Some cand
+                 | Some (bloc, _, _) ->
+                     if lane38_position_key loc < lane38_position_key bloc
+                     then Some cand
+                     else best)
+               None !lane38_pending
+           with
+           | None ->
+               lane38_pending := saved;
+               raise e
+           | Some (loc, code, msg) ->
+               lane38_pending := [];
+               raise
+                 (Transform_error.Error
+                    (Transform_error.StringRule (loc, code, msg)))))
+
 let with_lane38_defer body =
   let outer = !lane38_defer_depth = 0 in
   if outer then lane38_pending := [];
