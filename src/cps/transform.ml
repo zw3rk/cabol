@@ -2229,6 +2229,20 @@ and transform_stmt_body ctx stmt =
            (* CBL-68 (M3): the written element's declaration, after
               the CBL-57 destination check above (a LINKAGE table
               still reports CBL-57 first). *)
+           (* N1 (lane 36 R8): the lowering checks each subscript
+              expression as it lowers it below (CBL-62 on an
+              unsubscripted table index, the FUNCTION-argument checks
+              on a call index — the same classifications
+              [transform_operand] consumes); those checks run here,
+              check-only (no term, no fresh variables, so later UPLC
+              is unrenumbered), before CBL-68. A LINKAGE scalar index
+              passes through to the width check (read position, no
+              CBL-57 there). Qualified subscripted destinations keep
+              the write arm's order (the write stays unimplemented
+              without lowering any subscript). *)
+           List.iter
+             (Transform_expr.refuse_operand_element ctx)
+             indices;
            Transform_expr.check_move_literal_width ctx src dest;
            (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
               the destination array's kind — a bytestring scalar moved

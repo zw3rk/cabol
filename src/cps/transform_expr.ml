@@ -6875,7 +6875,27 @@ let operand_runtime_kind ctx op =
           match lane37_linkage_leaf_of_decl ctx op decl with
           | Some d -> lane37_linkage_desc_kind d
           | None -> `Unknown)
-      | D_bare (R_script_param _ | R_select _ | R_unknown)
+      | D_bare (R_script_param _ | R_select _) -> `Unknown
+      | D_bare R_unknown -> (
+          (* N3 (lane 36 R8, the one-classifier rule): CURRENT-POLICY-ID
+             and the minting payload symbols answer Bytes exactly where
+             the lowering reads that built-in binding — a bare name the
+             shared resolution leaves unbound (no WS/LINKAGE/alias/binder
+             homonym: any of those resolves a different declaration
+             above and takes that binding's answer) under the Minting
+             purpose (any other purpose resolves differently — the
+             purpose gate — or Unknown). The check ([operand_check_info]
+             below, now without its own rows) and the hook agree by
+             construction: both read this function. *)
+          match op with
+          | OpIdentifier id
+            when (match ctx.script_purpose with
+                  | Named Minting -> true
+                  | _ -> false)
+                 && (id = "CURRENT-POLICY-ID"
+                    || is_minting_payload_symbol ctx id) ->
+              `Bytes
+          | _ -> `Unknown)
       | D_fault_field_not_found _ | D_fault_unresolved _ ->
           `Unknown)
   | OpArrayAccess (arr, _) -> lane37_element_kind ctx op arr
@@ -6906,9 +6926,12 @@ let operand_runtime_kind ctx op =
     resolution ([resolve_operand_decl]) finds for that operand, via
     [lowered_desc_of_decl] (round 6: the lowering's own record, never
     the main-side first-match scan) — so [N OF G2] reports G2's N.
-    No separate PIC read, no second resolver. Literals, Booleans, CURRENT-POLICY-ID /
-    minting payloads and FUNCTION result kinds keep the R3 legs
-    below. Anything unproven ([KUnknown]) stays lenient, exactly like
+    No separate PIC read, no second resolver. Literals, Booleans and
+    FUNCTION result kinds keep the R3 legs below; CURRENT-POLICY-ID
+    and the minting payload symbols take the shared classifier's
+    answer (round 8, N3: the classifier's own builtin leg — the
+    separate rows are deleted, so the hook and the check agree).
+    Anything unproven ([KUnknown]) stays lenient, exactly like
     the CBL-58 UNKNOWN rule, so the checks below only fire on
     definite mismatches. This block lives next to lane 37's
     classifier (which it calls); [lift_operand_to_data] below calls
@@ -6965,9 +6988,10 @@ let operand_check_info ctx op : operand_check_info =
   | OpLiteral _ -> { kind = KBytes; pic = None }
   | OpInteger _ -> { kind = KInt; pic = None }
   | OpBool _ -> { kind = KBool; pic = None }
-  | OpIdentifier "CURRENT-POLICY-ID" -> { kind = KBytes; pic = None }
-  | OpIdentifier id when is_minting_payload_symbol ctx id ->
-      { kind = KBytes; pic = None }
+  (* N3 (round 8): no separate CURRENT-POLICY-ID / minting-payload
+     rows — named operands (identifiers included) take the shared
+     classifier's answer through [named] below, so the hook
+     ([operand_runtime_kind]) and the check cannot disagree. *)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _
   | OpArrayAccess _ | OpQualifiedArray _ ->
       named op
@@ -7464,28 +7488,65 @@ let check_move_literal_width ctx src dest =
               lowered_desc_of_decl ctx destop
                 (resolve_operand_decl ctx destop)
         in
-        (* M2: scalar-ness comes from the lowering's own data — the
-           same data the CBL-62 destination checks in the MOVE arm
+        (* M2/N2: scalar-ness comes from the lowering's own data —
+           the same data the CBL-62 destination checks in the MOVE arm
            just consumed (binding kind plus group scan): a table
            destination already raised there, so reaching this call
-           through that arm means scalar. In particular the
-           synthesized alias record's [occurs = None] is never read
-           as a scalar fact here — for an alias destination
-           scalar-ness was established by those preceding checks, and
-           this gate only re-states it. A subscripted destination is
+           through that arm means scalar. N2 (round 8): an alias or
+           group-REDEFINES-leaf destination (directly, or held through
+           a flow-local override) is scalar only when the lowering's
+           own REDEFINES record ([redefines_info], from the own-alias
+           map or [build_group_redefines_map]) says it carries no
+           OCCURS of its own ([redef_occurs = None],
+           [redef_occurs_dynamic = false]) — and the resolved
+           description carries no children. No record (a non-REDEFINES
+           resolution) or a table record keeps this gate silent, and
+           the outcome is then L37F's. In particular the synthesized
+           alias record's [occurs = None] is never read as a scalar
+           fact here — never a name scan. A subscripted destination is
            scalar exactly when the element resolution above found its
            (scalar-shaped) element. *)
+        let redef_record_scalar
+            (info : Redefines_types.redefines_info) =
+          match info.redef_occurs, info.redef_occurs_dynamic with
+          | None, false -> (
+              match desc with
+              | Some d when not (has_data_children d) -> true
+              | _ -> false)
+          | _ -> false
+        in
+        (* [Some] when the destination resolves through the
+           lowering's own REDEFINES record (directly, or held through
+           a flow-local override): the record's OCCURS fact decides.
+           [None] otherwise — the resolved description's own OCCURS
+           fact decides, as before (override-held WS items keep the
+           old test). *)
+        let redefines_scalar () =
+          match resolve_operand_decl ctx destop with
+          | D_bare (R_redefines info) -> Some (redef_record_scalar info)
+          | D_bare (R_override _) -> (
+              match operand_field_name destop with
+              | None -> None
+              | Some held -> (
+                  match override_holding_of ctx held with
+                  | H_alias { info; _ } -> Some (redef_record_scalar info)
+                  | _ -> None))
+          | _ -> None
+        in
         let scalar =
           match destop with
           | OpArrayAccess _ -> (
               match desc with Some _ -> true | None -> false)
           | _ -> (
-              match desc with
-              | Some d
-                when (not (has_data_children d))
-                     && d.occurs = None && (not d.occurs_dynamic) ->
-                  true
-              | _ -> false)
+              match redefines_scalar () with
+              | Some s -> s
+              | None -> (
+                  match desc with
+                  | Some d
+                    when (not (has_data_children d))
+                         && d.occurs = None && (not d.occurs_dynamic) ->
+                      true
+                  | _ -> false))
         in
         match (desc, scalar) with
         | (Some d, true) -> (

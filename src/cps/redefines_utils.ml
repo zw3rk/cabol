@@ -9,6 +9,11 @@ type field_info = {
   length : int;  (* Length in digits/characters *)
   level : int;   (* Numeric level *)
   redefines : string option;
+  occurs : int option;
+      (* Lane 36 round 8 (N2): the item's own OCCURS repetition count
+         ([None] when its declaration carries no OCCURS clause). *)
+  occurs_dynamic : bool;
+      (* Lane 36 round 8 (N2): the item's own OCCURS DYNAMIC flag. *)
 }
 
 (** Calculate length from PIC clause.
@@ -88,6 +93,11 @@ let build_field_map entries =
                 length;
                 level;
                 redefines = desc.redefines;
+                occurs =
+                  (match desc.occurs with
+                   | Some (n, _) -> Some n
+                   | None -> None);
+                occurs_dynamic = desc.occurs_dynamic;
               } in
               (* Check if this is a group item (no PIC clause) *)
               if desc.picture = None && desc.redefines = None then
@@ -151,6 +161,8 @@ let build_redefines_map field_map =
                redef_pic = info.pic;
                offset = info.offset - base_info.offset;
                length = info.length;
+               redef_occurs = info.occurs;
+               redef_occurs_dynamic = info.occurs_dynamic;
              } in
              (name, (base_name, extraction_info)) :: acc
          | None -> acc)
@@ -190,8 +202,22 @@ let build_group_redefines_map entries field_map =
                let len =
                  pic_length (match desc.picture with Some p -> p | None -> "")
                in
+               (* Lane 36 round 8 (N2): carry the leaf's own OCCURS
+                  fact with the offset/length/picture the record
+                  keeps. *)
+               let leaf_occurs =
+                 match desc.occurs with
+                 | Some (n, _) -> Some n
+                 | None -> None
+               in
                collect (pos + len)
-                 ((desc.name, pos, len, desc.picture) :: acc)
+                 (( desc.name,
+                    pos,
+                    len,
+                    desc.picture,
+                    leaf_occurs,
+                    desc.occurs_dynamic )
+                 :: acc)
                  rest
              else if desc.picture = None && desc.redefines = None then
                collect pos acc desc.subordinates
@@ -211,7 +237,13 @@ let build_group_redefines_map entries field_map =
                    let base_info = List.assoc_opt base_name field_map in
                    let leaves = collect 0 [] desc.subordinates in
                    List.fold_left
-                     (fun acc (leaf_name, rel, len, leaf_pic) ->
+                     (fun acc
+                          ( leaf_name,
+                            rel,
+                            len,
+                            leaf_pic,
+                            leaf_occurs,
+                            leaf_occurs_dynamic ) ->
                        if List.mem_assoc leaf_name acc then acc
                        else
                          let extraction_info :
@@ -225,6 +257,8 @@ let build_group_redefines_map entries field_map =
                              redef_pic = leaf_pic;
                              offset = rel;
                              length = len;
+                             redef_occurs = leaf_occurs;
+                             redef_occurs_dynamic = leaf_occurs_dynamic;
                            }
                          in
                          (leaf_name, (base_name, extraction_info)) :: acc)
