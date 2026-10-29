@@ -160,6 +160,13 @@ let prog_scriptparam ~id ~ws ~sp ~body =
 
 let sp_K = "       05 K USAGE DATA.\n"
 
+(** The cell's own program: SELECT/script-param cells use their
+    dedicated builders (round 15, J4) — the Unknown-leniency step must
+    compare HEAD against lane 37 on the same program the cell pins,
+    not on a SELECT-less/parameter-less rebuild (round 6: the [prog]
+    rebuild of j-sel-S9-cmp reads WS SLX and trips CBL-67 where the
+    cell's own program is lenient on both). *)
+
 (** No [KBool] case: [Bool] answers come only from [OpBool]
     literals and allow-listed boolean builtins, never from a
     name-resolved operand, so the one-resolution cross product over
@@ -192,6 +199,16 @@ type cell = {
   crule : string;
   cbudgets : int option list;
 }
+
+(** Round 15 (J4): SELECT/script-param cells use dedicated builders —
+    shared by [run_cell] and the lane-36 Unknown-leniency step so both
+    judge the cell's own program. *)
+let source_of_cell (c : cell) =
+  if String.starts_with ~prefix:"j-sel" c.cname then
+    prog_select ~id:"UIM" ~ws:c.cws ~select:select_slx ~body:c.cbody
+  else if String.starts_with ~prefix:"j-sp" c.cname then
+    prog_scriptparam ~id:"UIM" ~ws:c.cws ~sp:sp_K ~body:c.cbody
+  else prog ~id:"UIM" ~ws:c.cws ~linkage:c.clinkage ~body:c.cbody
 
 let raw_tmp = Filename.get_temp_dir_name ()
 
@@ -390,6 +407,34 @@ let d4_plus1_cells =
     "c04-owntable";
     "p02-link-write";
     "x01-syntax";
+    (* Round 6: lane-37 rounds 12-16 cells whose HEAD vs MAIN refusal
+       gap is exactly the decided D4 column (same line, code and
+       message; verified cell by cell — anything else stays red):
+       alias-shadow arithmetic/comparison faults, SHADOW-group CBL-63
+       refusals, qualified-LENGTH-OF/STRING-target parse errors,
+       alias/group MAP-binder cells, the SELECT comparison, and the
+       script-param PARSE-044 exclusions. *)
+    "asA-arith-N";
+    "asA-arith-NG";
+    "asA-arith-NH";
+    "asA-cmp-NG";
+    "asB-cmp-NG";
+    "sh-tgt-bare";
+    "sh-ptr-bare";
+    "sh-urcv-bare";
+    "x03-len-qual-x";
+    "x04-len-qual-9";
+    "x05-tgt-qual";
+    "j-ownA-arith-N";
+    "j-ownC-arith-N";
+    "j-grp-early-arith";
+    "j-mapK-S9-len";
+    "j-mapK-S9-cmp";
+    "j-mapK-S9-arith";
+    "j-sel-S9-cmp";
+    "j-sp-S9-src";
+    "j-sp-9-src";
+    "j-sp-X-src";
   ]
 
 (** Refusal-text relation for D4 re-pinned cells: the normalized texts
@@ -435,11 +480,11 @@ let assert_refusal_same tag c h_ref m_ref =
   if List.mem c.cname d4_plus1_cells then assert_refusal_d4 tag h_ref m_ref
   else assert_equal ~msg:(tag ^ " refusal") m_ref h_ref
 
-(** Frozen lane-37 round-11 exe (lane 37 without lane 36,
-    src-identical to the merged round-11 head): the reference for the
-    lane-36 Unknown-leniency step below. Unset skips only that step;
-    every other assertion still runs. *)
-let lane37r11_exe = Sys.getenv_opt "CABOL_LANE37_R11"
+(** Frozen lane-37 FINAL exe (lane 37 without lane 36, head
+    5a5cb013e): the reference for the lane-36 Unknown-leniency step
+    below. Unset skips only that step; every other assertion still
+    runs. *)
+let lane37f_exe = Sys.getenv_opt "CABOL_LANE37_F"
 
 (** Lane-36 Unknown-leniency assertion (controller decision fecheck-r5
     C3): for every cell whose pinned hook answer is Unknown (the pin
@@ -453,7 +498,7 @@ let lane37r11_exe = Sys.getenv_opt "CABOL_LANE37_R11"
 let check_unknown_lenient (c : cell) =
   if c.ckind <> KUnknown then ()
   else
-    match lane37r11_exe with
+    match lane37f_exe with
     | None -> ()
     | Some lane_exe ->
         List.iter
@@ -461,9 +506,7 @@ let check_unknown_lenient (c : cell) =
             let tag =
               Printf.sprintf "%s@%s[lane36-unknown]" c.cname opt
             in
-            let source =
-              prog ~id:"UIM" ~ws:c.cws ~linkage:c.clinkage ~body:c.cbody
-            in
+            let source = source_of_cell c in
             let h_rc, h_out, h_uplc, _ =
               compile_with head_exe ~label:c.cname ~source ~hook:None
                 ~budget:None ~opt
@@ -483,7 +526,7 @@ let check_unknown_lenient (c : cell) =
               let eq = uplc_equal h_uplc l_uplc in
               unlink_quiet h_uplc;
               unlink_quiet l_uplc;
-              assert_bool (tag ^ ": UPLC differs from L37R11") eq)
+              assert_bool (tag ^ ": UPLC differs from L37F") eq)
             else (
               unlink_quiet h_uplc;
               unlink_quiet l_uplc;
@@ -604,14 +647,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
 
 let run_cell (c : cell) _ =
   require_pluc ();
-  (* Round 15 (J4): SELECT/script-param cells use dedicated builders. *)
-  let source =
-    if String.starts_with ~prefix:"j-sel" c.cname then
-      prog_select ~id:"UIM" ~ws:c.cws ~select:select_slx ~body:c.cbody
-    else if String.starts_with ~prefix:"j-sp" c.cname then
-      prog_scriptparam ~id:"UIM" ~ws:c.cws ~sp:sp_K ~body:c.cbody
-    else prog ~id:"UIM" ~ws:c.cws ~linkage:c.clinkage ~body:c.cbody
-  in
+  let source = source_of_cell c in
   let levels = [ "o1"; "default" ] in
   (* (1) Hook: pre-pass and every use-site line must carry the pinned
      answer (skipped for exclusion cells, which never lower). *)
@@ -657,7 +693,10 @@ let run_cell (c : cell) _ =
              Decided refusals (CBL-69/70/72 where the lowered item
              itself is signed/numeric, CBL-71 groups, CBL-62/63/64/65
              main-side) may refuse with an Unknown hook — the J4 table
-             records which constructor triggers which. *)
+             records which constructor triggers which. Round 6: the
+             refusal compare is D4-aware for D4-listed cells (same line
+             and code, column exactly one higher on HEAD — the decided
+             D4 rule); unlisted cells still compare exactly. *)
           (if c.ckind = KUnknown && c.chook <> "" && c.cout = Identical then (
              assert_equal ~msg:(tag ^ " J3 Unknown hook: compile rc")
                m_rc h_rc;
@@ -665,14 +704,14 @@ let run_cell (c : cell) _ =
                let eq = uplc_equal h_uplc m_uplc in
                assert_bool (tag ^ " J3 Unknown hook: UPLC bytes differ") eq)
              else
-               assert_equal ~msg:(tag ^ " J3 Unknown hook: refusal")
-                 (refusal_text m_out) (refusal_text h_out)));
+               assert_refusal_same tag c (refusal_text h_out)
+                 (refusal_text m_out)));
           check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc)
         c.cbudgets)
     levels;
   (* (3) Lane-36 Unknown-leniency step (C3): no CBL-66/67 refusal on
      Unknown operands; same outcome as lane 37 alone. No-op for
-     known-kind cells and when CABOL_LANE37_R11 is unset. *)
+     known-kind cells and when CABOL_LANE37_F is unset. *)
   check_unknown_lenient c
 
 (* ---------- cell builders ---------- *)
@@ -1478,8 +1517,8 @@ let cells =
       crule = "H1 alias-shadow A udel NG: lowered S9 alias triggers decided CBL-70"; cbudgets = b1 };
     { cname = "asA-cmp-NG"; cws = ws_asA; clinkage = linkage_unused;
       cbody = cmp_body "N OF G" "\"ABC\""; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
-      cout = Identical;
-      crule = "H1 alias-shadow A cmp NG: lowered S9 alias, identical fault"; cbudgets = b1 };
+      cout = Refuse "CBL-67";
+      crule = "lane-36 CBL-67: lowered S9 alias (Int, hook) vs alpha, decided refusal"; cbudgets = b1 };
     { cname = "asA-arith-NG"; cws = ws_asA ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF G"; cdatum = default_datum; chook = ""; ckind = KInt;
       cout = Identical;
@@ -1554,8 +1593,8 @@ let cells =
       crule = "H1 alias-shadow B udel NG: lowered X alias window, identical"; cbudgets = b1 };
     { cname = "asB-cmp-NG"; cws = ws_asB; clinkage = linkage_unused;
       cbody = cmp_body "N OF G" "42"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
-      cout = Identical;
-      crule = "H1 alias-shadow B cmp NG: lowered X alias window, identical fault"; cbudgets = b1 };
+      cout = Refuse "CBL-67";
+      crule = "lane-36 CBL-67: lowered X alias (Bytes, hook) vs numeric, decided refusal"; cbudgets = b1 };
     { cname = "asB-arith-NG"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
       cout = Identical;
@@ -2075,7 +2114,7 @@ let test_counts _ =
     List.length (List.filter (fun c -> c.cout = Excluded) cells)
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
-  Printf.printf "lane36-unknown-step=%b\n" (lane37r11_exe <> None);
+  Printf.printf "lane36-unknown-step=%b\n" (lane37f_exe <> None);
   assert_equal ~msg:"cell count" 262 n;
   assert_equal ~msg:"exclusion count" 7 n_excl
 
