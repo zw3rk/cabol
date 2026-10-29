@@ -65,6 +65,12 @@ let base_exe =
 
 let raw_tmp = Filename.get_temp_dir_name ()
 
+(** The hook names the hook assertions observe, passed explicitly on
+    every child compile command (the reg_CBL37_unknown_is_main idiom):
+    a test-stanza setenv does not reach grandchildren under
+    `dune exec`, so ambient inheritance alone is not reliable. *)
+let hook_env = "CABOL_DEBUG_OPERAND_KIND=CURRENT-POLICY-ID,DATUM"
+
 let compile_with exe ~source ~opt =
   let path = Filename.temp_file ~temp_dir:raw_tmp "r8" ".cabol" in
   let out = path ^ ".uplc" in
@@ -72,7 +78,8 @@ let compile_with exe ~source ~opt =
   output_string oc source;
   close_out oc;
   let cmd =
-    Printf.sprintf "%s compile %s -o %s%s" (Filename.quote exe)
+    Printf.sprintf "env %s %s compile %s -o %s%s"
+      (Filename.quote hook_env) (Filename.quote exe)
       (Filename.quote path) (Filename.quote out)
       (if opt = "o1" then " -O 1" else "")
   in
