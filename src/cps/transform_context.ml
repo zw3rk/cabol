@@ -300,6 +300,12 @@ type context = {
   (** Uppercase names bound more than once in the program (CBL-62
       single-binding rule, user decision 2026-10-27). Computed once per
       program; default []. *)
+  lane38_builtin_dropped : string list;
+  (** Lane 38 R4 X2: uppercase built-in names whose built-in proof is
+      dropped by procedure writes (MOVE, SET, COMPUTE, ...). A built-in
+      name that any statement writes gets the written kind only where
+      X1 would keep it, else Unknown. Computed once per program in
+      [collect_lane37_storage_kinds]; the classifier consults it. *)
 }
 
 (** Empty context for initialization *)
@@ -349,6 +355,7 @@ let empty_context =
     lane37_kinds = [];
     pattern_binders = [];
     cbl62_multiply_bound = [];
+    lane38_builtin_dropped = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

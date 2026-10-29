@@ -70,12 +70,55 @@ let fresh_var prefix =
    | None -> ());
   name
 
+(** Lane 38 R4 X4: deferred lane-38 refusals (CBL-74/75 and the CBL-67
+    extension). A lane-38 refusal is reported only when BASE's lowering
+    of the WHOLE enclosing top-level statement (including nested
+    expressions, size-error handlers and nested statement bodies) raises
+    no error. Checks record instead of raising; the outermost statement
+    wrapper raises the first recorded refusal (source order) after the
+    statement's lowering finishes. The record is check-only (no fresh
+    variables, UPLC byte-identical for accepted programs). A later
+    statement's BASE error never precedes an earlier statement's lane-38
+    refusal because each top-level statement flushes before the next
+    begins; a BASE error inside the same statement clears the pending
+    record and wins. *)
+let lane38_pending : (Cabol_common.Ast.loc * string * string) list ref =
+  ref []
+
+let lane38_defer_depth = ref 0
+
+let lane38_record loc code msg =
+  lane38_pending := !lane38_pending @ [ (loc, code, msg) ]
+
+let with_lane38_defer body =
+  let outer = !lane38_defer_depth = 0 in
+  if outer then lane38_pending := [];
+  incr lane38_defer_depth;
+  match body () with
+  | term ->
+      decr lane38_defer_depth;
+      if outer then (
+        match !lane38_pending with
+        | [] -> term
+        | (loc, code, msg) :: _ ->
+            lane38_pending := [];
+            raise
+              (Transform_error.Error
+                 (Transform_error.StringRule (loc, code, msg))))
+      else term
+  | exception e ->
+      decr lane38_defer_depth;
+      if outer then lane38_pending := [];
+      raise e
+
 let reset_var_counter () =
   var_counter := 0;
   Hashtbl.clear fresh_var_locs;
   Hashtbl.clear data_bound_names;
   current_stmt_loc := None;
-  current_stmt_node := None
+  current_stmt_node := None;
+  lane38_pending := [];
+  lane38_defer_depth := 0
 
 (** Spelling of the fresh temporaries the TxInfo legacy decode allocates
     ([unpack_constr_fields] / [extract_txinfo_field] in

@@ -64,6 +64,10 @@ val current_stmt_node
 val with_stmt_node
   : Cabol_common.Ast.statement Cabol_common.Ast.node -> (unit -> 'a) -> 'a
 
+(** Lane 38 R4 X4: deferred lane-38 refusals. See the [.ml] comment. *)
+val lane38_record : Cabol_common.Ast.loc -> string -> string -> unit
+val with_lane38_defer : (unit -> 'a) -> 'a
+
 (** Create basic CPS terms *)
 val mk_var : var -> term
 val mk_value : value -> term

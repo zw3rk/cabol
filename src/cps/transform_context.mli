@@ -159,6 +159,9 @@ type context = {
           once per program by [Transform.transform_program_unlocked];
           default [] so hand-built contexts keep their previous
           behaviour. *)
+  lane38_builtin_dropped : string list;
+      (** Lane 38 R4 X2: uppercase built-in names whose built-in proof is
+          dropped by procedure writes. See the [.ml] comment. *)
 }
 val empty_context : context
 val lookup_var :

@@ -3149,6 +3149,14 @@ let lane37_exempt_table_keys ctx name =
     candidate storage are ignored by the fixpoint. A scalar write
     through a multiply-bound name additionally lands on every table
     its chains resolve to (F1). *)
+let lane38_builtin_key name =
+  lane37_key_join "BUILTIN!" (String.uppercase_ascii name)
+
+let lane38_is_builtin_name ctx name =
+  same_ident name "CURRENT-POLICY-ID"
+  || same_ident name "CURRENT-SPENDING-UTXO"
+  || is_minting_payload_symbol ctx name
+
 let lane37_write_keys ctx name =
   let rec scan record entries acc =
     List.fold_left
@@ -3164,9 +3172,20 @@ let lane37_write_keys ctx name =
         | ConditionName _ -> acc)
       acc entries
   in
-  List.sort_uniq String.compare
-    (scan "" ctx.working_storage_entries []
-    @ lane37_exempt_table_keys ctx name)
+  let ws =
+    List.sort_uniq String.compare
+      (scan "" ctx.working_storage_entries []
+      @ lane37_exempt_table_keys ctx name)
+  in
+  (* X2: a write to a built-in name with no WS homonym still shadows
+     the built-in binding in the lowering (TLet), so record it under a
+     synthetic key (never a WS key: "BUILTIN!" is not a COBOL
+     identifier). Without this the write would vanish ([]) and the
+     built-in proof would be wrongly kept. *)
+  match ws with
+  | _ :: _ -> ws
+  | [] when lane38_is_builtin_name ctx name -> [ lane38_builtin_key name ]
+  | [] -> []
 
 (** The storage key the operand [op] reads under the shared
     resolution (the pre-pass context carries no overrides, so this
@@ -3721,9 +3740,15 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       (* The parent flag takes the 88's VALUE: proven [Int] iff it
          parses as an integer, [Bytes] otherwise (CBL-76 keeps
          numeric parents numeric). The write targets the parent
-         flag's own binding, so it voids a same-spelled binder. *)
+         flag's own binding, so it voids a same-spelled binder.
+         X1 (lane 38 R4, blocker 1): no 88 parent means the lowering
+         stores a Bool ([transform_set_stmt] fallback [TLet (id,
+         VBool)] at transform.ml:4384), so a disagreeing write drops
+         the Int/Bytes proof (a Bool store never keeps them). *)
       match lane37_88_parent ctx cn_name with
-      | None -> []
+      | None ->
+          at_here (lane37_write_keys ctx cn_name) (W_always `Bool)
+            (Some cn_name)
       | Some parent -> (
           match
             List.find_map
@@ -4422,7 +4447,73 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
                    @ (if list_ok then [ `List ] else []))))
       by_key
   in
-  lane37_fixpoint ctx kinds writes
+  let kinds = lane37_fixpoint ctx kinds writes in
+  (* X2 (lane 38 R4, blocker 2): built-in bindings that are written
+     follow the same write analysis as other items. A built-in name
+     that any statement writes (MOVE, SET, COMPUTE, ...) gets the
+     written kind only where X1 would keep it, else Unknown. The
+     lowering reads the shadowing TLet after such a write (value-level:
+     pluc shows the written value), so the classifier must answer
+     exactly that. Computed here (flow-insensitive, source order
+     irrelevant): for Bytes built-ins (CURRENT-POLICY-ID, minting
+     payloads) keep iff every targeting write keeps Bytes (X1 rule);
+     for CURRENT-SPENDING-UTXO (Utxo) any targeting write drops
+     (no source proves Utxo). Spelling match is case-insensitive
+     (same_ident), like the lowering's shadowing. *)
+  let proofs_of = kinds in
+  let write_keeps_bytes (scope, w) =
+    match w with
+    | W_copy op ->
+        List.mem `Bytes (lane37_operand_proofs proofs_of writes ctx scope op)
+        || lane38_copy_keeps_proof op `Bytes
+    | W_copy2 (a, b) ->
+        List.mem `Bytes (lane37_operand_proofs proofs_of writes ctx scope a)
+        && List.mem `Bytes
+             (lane37_operand_proofs proofs_of writes ctx scope b)
+    | W_always `Bytes -> true
+    | W_always _ -> false
+    | W_never -> false
+  in
+  let writes_to name =
+    List.filter_map
+      (fun (scope, _key, w, spelling) ->
+        match spelling with
+        | Some s when same_ident s name -> Some (scope, w)
+        | _ -> None)
+      writes
+  in
+  let bytes_dropped name =
+    match writes_to name with
+    | [] -> false
+    | ws -> List.exists (fun sw -> not (write_keeps_bytes sw)) ws
+  in
+  let utxo_dropped name =
+    match writes_to name with [] -> false | _ -> true
+  in
+  let payload_names =
+    match ctx.script_purpose with
+    | Named Minting -> (
+        match ctx.linkage_pieces.datum with
+        | Some d -> [ d ]
+        | None -> [])
+    | _ -> []
+  in
+  let dropped =
+    List.sort_uniq String.compare
+      (List.concat
+         [
+           (if bytes_dropped "CURRENT-POLICY-ID" then [ "CURRENT-POLICY-ID" ]
+            else []);
+           List.concat_map
+             (fun n ->
+               if bytes_dropped n then [ String.uppercase_ascii n ] else [])
+             payload_names;
+           (if utxo_dropped "CURRENT-SPENDING-UTXO" then
+              [ "CURRENT-SPENDING-UTXO" ]
+            else []);
+         ])
+  in
+  (kinds, dropped)
 
 (** Lane 37 round 7 (controller decision 1 + addendum B), round 9
     (controller decision 2): ONE entry point to the run-time
@@ -4935,9 +5026,19 @@ let operand_runtime_kind ctx op =
              homonym: any of those resolves a different declaration
              above and takes that binding's answer) under the Minting
              purpose (any other purpose resolves differently — the
-             purpose gate — or Unknown). The check ([operand_check_info]
-             below, now without its own rows) and the hook agree by
+             purpose gate — or Unknown). X2 (lane 38 R4, blocker 2):
+             a built-in name that any statement writes gets the written
+             kind only where X1 would keep it, else Unknown
+             ([lane38_builtin_dropped], computed in
+             [collect_lane37_storage_kinds] from the same writes the
+             WS fixpoint uses). The check ([operand_check_info] below,
+             now without its own rows) and the hook agree by
              construction: both read this function. *)
+          let builtin_dropped id =
+            List.exists
+              (fun d -> String.uppercase_ascii d = String.uppercase_ascii id)
+              ctx.lane38_builtin_dropped
+          in
           match op with
           | OpIdentifier id
             when (match ctx.script_purpose with
@@ -4945,7 +5046,7 @@ let operand_runtime_kind ctx op =
                   | _ -> false)
                  && (id = "CURRENT-POLICY-ID"
                     || is_minting_payload_symbol ctx id) ->
-              `Bytes
+              if builtin_dropped id then `Unknown else `Bytes
           | OpIdentifier id
             when (match ctx.script_purpose with
                   | Named Spending -> true
@@ -4960,10 +5061,11 @@ let operand_runtime_kind ctx op =
                  under the Spending purpose (the V3 preamble binds it
                  from the Spending ScriptInfo; any other purpose hits
                  the purpose gate during lowering, or Unknown here).
+                 X2: any targeting write drops (no source proves Utxo).
                  The hook and the lane-38 check agree by construction:
                  both read this function. SELECT UTXO-REFERENCE names
                  resolve R_select and stay Unknown. *)
-              `Utxo
+              if builtin_dropped id then `Unknown else `Utxo
           | _ -> `Unknown)
       | D_fault_field_not_found _ | D_fault_unresolved _ ->
           `Unknown)
@@ -5539,16 +5641,19 @@ let describe_cbl74_arg _ctx op (info : operand_check_info) =
     binders, SELECT names, script parameters, and Data/unknown-kind
     call results — stays lenient). Named kinds come ONLY from the
     shared classifier ([lane38_operand_info]), so the hook agrees
-    with every refusal. Located at the offending call's recorded
-    span — argument operands carry no AST spans, so the call span is
-    the most precise available (same convention as the validator's
-    TYPE007); a call with no recorded span (a parser desugar that
-    builds a fresh call, such as word-form MOD) keeps today's
-    behavior. Called at the end of the FUNCTION-call lowering, after
-    the call's own term is built, so every error the lowering raises
-    for that call (argument preparation, arity and shape gates)
-    fires first. No-op when CBL-57 is inactive (non-Cardano
-    target). *)
+    with every refusal. X5 (lane 38 R4, blocker 5): located at the
+    ARGUMENT span (read_operand_spans for identifier args, the inner
+    call's span for call args), not the call span; X3: a missing
+    recorded call span never silences the check (bare-condition and
+    word-form MOD desugars build fresh calls with no call span, but
+    their args carry spans, else the statement loc). X4: recorded,
+    not raised — the enclosing top-level statement wrapper raises the
+    first recorded refusal only after that statement's lowering has
+    finished, so BASE errors for the same statement win. Called at the
+    end of the FUNCTION-call lowering, after the call's own term is
+    built, so every error the lowering raises for that call (argument
+    preparation, arity and shape gates) fires first. No-op when CBL-57
+    is inactive (non-Cardano target). *)
 let check_cbl74_function_args ctx call_op =
   if ctx.cbl57_active then
     match call_op with
@@ -5587,20 +5692,63 @@ let check_cbl74_function_args ctx call_op =
                   in
                   if ok then ()
                   else
-                    (match
-                       List.find_opt (fun (op, _) -> op == call_op)
-                         ctx.function_call_spans
-                     with
-                    | None -> ()
-                    | Some (_, loc) ->
-                        Error.raise
-                          (Error.StringRule
-                             ( loc,
-                               "CBL-74",
-                               Printf.sprintf "%s expects %s; %s" fname
-                                 (Cabol_validation.Type_checker.kind_name
-                                    expected)
-                                 (describe_cbl74_arg ctx arg info) )))
+                    let loc =
+                      match
+                        List.find_opt
+                          (fun (op, _) -> op == arg)
+                          ctx.read_operand_spans
+                      with
+                      | Some (_, l) -> l
+                      | None -> (
+                          match arg with
+                          | Cabol_common.Ast.OpFunctionCall _ as inner -> (
+                              match
+                                List.find_opt
+                                  (fun (op, _) -> op == inner)
+                                  ctx.function_call_spans
+                              with
+                              | Some (_, l) -> l
+                              | None -> (
+                                  match
+                                    List.find_opt
+                                      (fun (op, _) -> op == call_op)
+                                      ctx.function_call_spans
+                                  with
+                                  | Some (_, l) -> l
+                                  | None -> (
+                                      match !Utils.current_stmt_loc with
+                                      | Some l -> l
+                                      | None ->
+                                          {
+                                            Cabol_common.Ast.filename = "";
+                                            line_start = 1;
+                                            col_start = 0;
+                                            line_end = 1;
+                                            col_end = 0;
+                                          })))
+                          | _ -> (
+                              match
+                                List.find_opt
+                                  (fun (op, _) -> op == call_op)
+                                  ctx.function_call_spans
+                              with
+                              | Some (_, l) -> l
+                              | None -> (
+                                  match !Utils.current_stmt_loc with
+                                  | Some l -> l
+                                  | None ->
+                                      {
+                                        Cabol_common.Ast.filename = "";
+                                        line_start = 1;
+                                        col_start = 0;
+                                        line_end = 1;
+                                        col_end = 0;
+                                      })))
+                    in
+                    Utils.lane38_record loc "CBL-74"
+                      (Printf.sprintf "%s expects %s; %s" fname
+                         (Cabol_validation.Type_checker.kind_name expected)
+                         (describe_cbl74_arg ctx arg info))
               | _ -> ()
             in
             List.iteri check_arg args)
@@ -5618,11 +5766,15 @@ let check_cbl74_function_args ctx call_op =
     time, table elements, unknown names and numeric FUNCTION results
     stay lenient. Named kinds come ONLY from the shared classifier
     ([lane38_operand_info]), so the hook agrees with every refusal.
-    Located at the offending operand's own span. Called after the
-    operand's term is built (the AEBinary arm lowers both sides
-    first; ADD/SUBTRACT check after the statement body is built), so
-    every error the lowering raises for that operand fires first.
-    No-op when CBL-57 is inactive. *)
+    Located at the offending operand's own span (X5: the operand span,
+    never the call span). X4: recorded, not raised — the enclosing
+    top-level statement wrapper raises the first recorded refusal only
+    after that statement's lowering has finished, so BASE errors for
+    the same statement win. Called after the operand's term is built
+    (the AEBinary arm lowers both sides first; ADD/SUBTRACT check
+    after the statement body is built), so every error the lowering
+    raises for that operand fires first. No-op when CBL-57 is
+    inactive. *)
 let check_cbl75_arith_operand ctx ~statement ~loc op =
   if ctx.cbl57_active then (
     let info = lane38_operand_info ctx op in
@@ -5642,12 +5794,9 @@ let check_cbl75_arith_operand ctx ~statement ~loc op =
               | None -> Cabol_common.Ast_pp.show_operand op)
           | _ -> Cabol_common.Ast_pp.show_operand op
         in
-        Error.raise
-          (Error.StringRule
-             ( loc,
-               "CBL-75",
-               Printf.sprintf "arithmetic operand is a %s (%s); %s needs numbers"
-                 kind_word desc statement ))
+        Utils.lane38_record loc "CBL-75"
+          (Printf.sprintf "arithmetic operand is a %s (%s); %s needs numbers"
+             kind_word desc statement)
     | _ -> ())
 
 (** CBL-75 helper: check both direct operands of one [AEBinary] node.
@@ -5735,11 +5884,14 @@ let cbl67_l38_hint left right lk rk =
     right after it). Sides denoting run-time Data stay lenient (the
     same [KUnknown] rule); in particular a UTXO reference compared
     with a LINKAGE DATA item keeps today's PEqualsData behavior.
-    Located like the classic check (at the non-integer side). Called
-    after both comparison sides are lowered, so every error the
-    lowering raises for those sides (CBL-74 in a FUNCTION argument,
-    purpose gates, the txoutref ordering gate) fires first. No-op
-    when CBL-57 is inactive. *)
+    Located like the classic check (at the non-integer side: X5 keeps
+    the operand span). X4: recorded, not raised — the enclosing
+    top-level statement wrapper raises the first recorded refusal only
+    after that statement's lowering has finished, so BASE errors for
+    the same statement win. Called after both comparison sides are
+    lowered, so every error the lowering raises for those sides
+    (CBL-74 in a FUNCTION argument, purpose gates, the txoutref
+    ordering gate) fires first. No-op when CBL-57 is inactive. *)
 let check_cbl67_bool_utxo ctx left right =
   if ctx.cbl57_active then (
     let li = lane38_compare_info ctx left
@@ -5748,14 +5900,11 @@ let check_cbl67_bool_utxo ctx left right =
     | (KBool, (KInt | KBytes)) | ((KInt | KBytes), KBool)
     | (KUtxo, (KInt | KBytes | KBool)) | ((KInt | KBytes | KBool), KUtxo) ->
         let loc = if li.kind = KInt then right.loc else left.loc in
-        Error.raise
-          (Error.StringRule
-             ( loc,
-               "CBL-67",
-               Printf.sprintf "cannot compare %s with %s\n%s"
-                 (describe_cbl67_l38_side ctx left li)
-                 (describe_cbl67_l38_side ctx right ri)
-                 (cbl67_l38_hint left right li.kind ri.kind) ))
+        Utils.lane38_record loc "CBL-67"
+          (Printf.sprintf "cannot compare %s with %s\n%s"
+             (describe_cbl67_l38_side ctx left li)
+             (describe_cbl67_l38_side ctx right ri)
+             (cbl67_l38_hint left right li.kind ri.kind))
     | _ -> ())
 
 (** M3 (lane 36 R7, controller decision M3): the element declaration

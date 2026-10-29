@@ -113,7 +113,7 @@ let assert_lowers ~label program =
         (Printf.sprintf "%s: expected no refusal, got: %s" label err)
 
 (* The program must be refused with the exact CBL-74 [message], located
-   at [needle] (the offending call's span). *)
+   at [needle] (X5: the offending ARGUMENT's span). *)
 let assert_cbl74_refused_at ~label ~needle ~message source =
   let program = parse_source ~filename:(label ^ ".cabol") source in
   assert_valid ~label program;
@@ -128,9 +128,10 @@ let assert_cbl74_refused_at ~label ~needle ~message source =
 (* P1: the survey's red program. The validator skips named PIC items;
    the lowering check refuses. The self-write keeps WS-N's proof under
    W1 (LENGTH-BYTESTRING returns Int into PIC 9 WS-N: equal kinds), so
-   the argument is proven Int and refused. *)
+   the argument is proven Int and refused. X5 (R4 blocker 5): located
+   at the ARGUMENT span (WS-N inside the parens), not the call. *)
 let t_p1_length_of_pic9 _ =
-  assert_cbl74_refused_at ~label:"c74-p1" ~needle:"FUNCTION LENGTH-BYTESTRING(WS-N)"
+  assert_cbl74_refused_at ~label:"c74-p1" ~needle:"WS-N)"
     ~message:"LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-P1" ~ws:ws_num_pic4
        ~stmts:"           MOVE FUNCTION LENGTH-BYTESTRING(WS-N) TO WS-N.\n")
@@ -140,41 +141,44 @@ let t_p1_length_of_pic9 _ =
    judged argument would drop its proof (a disagreeing write under
    W1), which the proof-dropping cells pin as lenient. *)
 let t_reverse_direction _ =
+  (* X5: second argument span (WS-N before the closing paren). *)
   assert_cbl74_refused_at ~label:"c74-reverse"
-    ~needle:"FUNCTION APPEND-BYTESTRING(WS-X, WS-N)"
+    ~needle:"WS-N)"
     ~message:"APPEND-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-REVERSE" ~ws:ws_working
        ~stmts:"           COMPUTE WS-M = FUNCTION APPEND-BYTESTRING(WS-X, WS-N).\n")
 
 let t_append_first_arg _ =
+  (* X5: first argument span (WS-N before the comma). *)
   assert_cbl74_refused_at ~label:"c74-appfirst"
-    ~needle:"FUNCTION APPEND-BYTESTRING(WS-N"
+    ~needle:"WS-N,"
     ~message:"APPEND-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-APPFIRST" ~ws:ws_working
        ~stmts:"           COMPUTE WS-M = FUNCTION APPEND-BYTESTRING(WS-N, WS-X).\n")
 
 (* INDEX-BYTESTRING takes (bytestring, integer): the second named item
-   is alphanumeric where an integer is expected. *)
+   is alphanumeric where an integer is expected. X5: second argument. *)
 let t_index_second_arg _ =
   assert_cbl74_refused_at ~label:"c74-idx"
-    ~needle:"FUNCTION INDEX-BYTESTRING(WS-X, WS-X)"
+    ~needle:"WS-X)"
     ~message:"INDEX-BYTESTRING expects an integer; WS-X is alphanumeric (PIC X(4))"
     (cardano_program ~contract:"C74-IDX" ~ws:ws_working
        ~stmts:"           MOVE FUNCTION INDEX-BYTESTRING(WS-X, WS-X) TO WS-N.\n")
 
 (* SLICE-BYTESTRING takes (integer, integer, bytestring) with all named
-   items, so the validator's literal guard passes and CBL-74 fires. *)
+   items, so the validator's literal guard passes and CBL-74 fires.
+   X5: first argument. *)
 let t_slice_first_arg _ =
   assert_cbl74_refused_at ~label:"c74-slc"
-    ~needle:"FUNCTION SLICE-BYTESTRING(WS-X, WS-N, WS-X)"
+    ~needle:"WS-X,"
     ~message:"SLICE-BYTESTRING expects an integer; WS-X is alphanumeric (PIC X(4))"
     (cardano_program ~contract:"C74-SLC" ~ws:ws_working
        ~stmts:"           MOVE FUNCTION SLICE-BYTESTRING(WS-X, WS-N, WS-X) TO WS-X.\n")
 
-(* BYTESTRING-TO-INTEGER takes (Boolean, bytestring). *)
+(* BYTESTRING-TO-INTEGER takes (Boolean, bytestring). X5: first argument. *)
 let t_bool_first_arg_bad _ =
   assert_cbl74_refused_at ~label:"c74-b2ibad"
-    ~needle:"FUNCTION BYTESTRING-TO-INTEGER(WS-N"
+    ~needle:"WS-N,"
     ~message:"BYTESTRING-TO-INTEGER expects a Boolean; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-B2IBAD" ~ws:ws_working
        ~stmts:"           MOVE FUNCTION BYTESTRING-TO-INTEGER(WS-N, WS-X) TO WS-N.\n")
@@ -182,10 +186,11 @@ let t_bool_first_arg_bad _ =
 (* A Bool-returning builtin with a bad argument is still CBL-74.
    The destination is a fresh item: writing the Bool result back into
    the judged numeric argument would drop its proof (a disagreeing
-   write under W1), which the proof-dropping cells pin as lenient. *)
+   write under W1), which the proof-dropping cells pin as lenient.
+   X5: first argument (source order). *)
 let t_boolfn_bad_args _ =
   assert_cbl74_refused_at ~label:"c74-eqbad"
-    ~needle:"FUNCTION EQUALS-BYTES(WS-N"
+    ~needle:"WS-N,"
     ~message:"EQUALS-BYTES expects a bytestring; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-EQBAD" ~ws:ws_working
        ~stmts:"           MOVE FUNCTION EQUALS-BYTES(WS-N, WS-N) TO WS-M.\n")
@@ -303,7 +308,9 @@ let t_cli_exact _ =
     cardano_program ~contract:"C74-CLI" ~ws:ws_num_pic4
       ~stmts:"           MOVE FUNCTION LENGTH-BYTESTRING(WS-N) TO WS-N.\n"
   in
-  let idx = index_after source 0 "FUNCTION LENGTH-BYTESTRING" in
+  (* X5: the CLI prints the ARGUMENT column (WS-N inside the parens),
+     1-based (D4). *)
+  let idx = index_after source 0 "WS-N)" in
   let line, col = line_col_of source idx in
   (* D4 (user decision 2026-10-27): the CLI prints 1-based columns. *)
   let expected =
@@ -440,7 +447,8 @@ let t_lsp _ =
   assert_equal ~printer:string_of_int 1 (List.length cbl74)
     ~msg:"one LSP diagnostic";
   let diagnostic = List.hd cbl74 in
-  let idx = index_after source 0 "FUNCTION LENGTH-BYTESTRING" in
+  (* X5: the LSP range is the ARGUMENT span (WS-N), 0-based. *)
+  let idx = index_after source 0 "WS-N)" in
   let line, col = line_col_of source idx in
   assert_equal
     "LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
@@ -451,9 +459,9 @@ let t_lsp _ =
     ~msg:"LSP range start character";
   assert_equal ~printer:string_of_int (line - 1) diagnostic.range.end_.line
     ~msg:"LSP range end line";
-  (* The call span covers FUNCTION through the closing paren. *)
+  (* The argument span covers WS-N only, e.g. (14,43)-(14,47). *)
   assert_equal ~printer:string_of_int
-    (col + String.length "FUNCTION LENGTH-BYTESTRING(WS-N)")
+    (col + String.length "WS-N")
     diagnostic.range.end_.character
     ~msg:"LSP range end character"
 

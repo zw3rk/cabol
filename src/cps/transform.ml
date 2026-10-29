@@ -2005,8 +2005,19 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     fix combinators we synthesise for loops, INSPECT, SEARCH, etc.)
     the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
-  Utils.with_stmt_node stmt (fun () ->
-      TLocated (stmt.loc, transform_stmt_body ctx stmt))
+  (* X4 (lane 38 R4, blocker 4): the statement boundary. A lane-38
+     refusal is reported only when BASE's lowering of the WHOLE
+     enclosing top-level statement (including nested expressions,
+     size-error handlers and nested statement bodies) raises no error.
+     Checks record during the lowering; this wrapper raises the first
+     recorded refusal (source order) only after the statement's
+     lowering has finished. Nested statements share the same pending
+     record (depth > 0) and flush only at the outermost statement, so
+     a later statement's error never precedes an earlier statement's
+     lane-38 refusal. Check-only (no fresh variables). *)
+  Utils.with_lane38_defer (fun () ->
+      Utils.with_stmt_node stmt (fun () ->
+          TLocated (stmt.loc, transform_stmt_body ctx stmt)))
 
 and transform_stmt_body ctx stmt =
   match stmt.node with
@@ -6554,22 +6565,27 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                [transform_stmt] would have), so the VARYING counter
                refusal and PERFORM-level lowerings (until/from/by, and
                element checks such as CBL-62) raise diagnostics located
-               at the PERFORM itself. *)
-            Utils.with_stmt_node s (fun () ->
-                Transform_perform.transform_perform_varying
-                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
-                  varying from by until body)
+               at the PERFORM itself. X4: same statement boundary as
+               [transform_stmt] (defer lane-38 refusals to the end). *)
+            Utils.with_lane38_defer (fun () ->
+                Utils.with_stmt_node s (fun () ->
+                    Transform_perform.transform_perform_varying
+                      transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                      varying from by until body))
         | Some kapp, PerformStmt (PerformUntil { until; body }) ->
-            (* Merged: same single-mechanism statement-span cover as above. *)
-            Utils.with_stmt_node s (fun () ->
-                Transform_perform.transform_perform_until transform_stmts
-                  ctx ~rest_stmts:[] ~cps_rest:kapp until body)
+            (* Merged: same single-mechanism statement-span cover as above. X4: same boundary. *)
+            Utils.with_lane38_defer (fun () ->
+                Utils.with_stmt_node s (fun () ->
+                    Transform_perform.transform_perform_until
+                      transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                      until body))
         | Some kapp, PerformStmt (PerformVaryingMap { key_var; value_var; map_name; body }) ->
-            (* Merged: same single-mechanism statement-span cover as above. *)
-            Utils.with_stmt_node s (fun () ->
-                Transform_perform.transform_perform_varying_map
-                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
-                  ~key_var ~value_var ~map_name body)
+            (* Merged: same single-mechanism statement-span cover as above. X4: same boundary. *)
+            Utils.with_lane38_defer (fun () ->
+                Utils.with_stmt_node s (fun () ->
+                    Transform_perform.transform_perform_varying_map
+                      transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                      ~key_var ~value_var ~map_name body))
         | _ -> transform_stmt ctx s)
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
@@ -6719,11 +6735,12 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      tail-loop arms above. Body and rest statements set
                      (and restore) their own spans as they lower, so
                      every refusal carries its operand's location on
-                     every route. *)
-                  Utils.with_stmt_node s (fun () ->
-                      Transform_perform.transform_perform_stmt_with_rest
-                        transform_stmts ~tail_stmts ?cps_rest:cps_tail
-                        ~site:s.loc ctx ~rest_stmts:rest p)
+                     every route. X4: same statement boundary. *)
+                  Utils.with_lane38_defer (fun () ->
+                      Utils.with_stmt_node s (fun () ->
+                          Transform_perform.transform_perform_stmt_with_rest
+                            transform_stmts ~tail_stmts ?cps_rest:cps_tail
+                            ~site:s.loc ctx ~rest_stmts:rest p))
               | _ ->
                   let s_term = transform_stmt ctx s in
                   let rest_term = go ctx rest in
@@ -9211,18 +9228,15 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      this (unknown = base behavior). Target-independent
      representation fact; each refusal site keeps its own Cardano
      gating, so Midnight is unchanged. *)
-  let ctx =
-    {
-      ctx with
-      lane37_kinds =
-        Transform_expr.collect_lane37_storage_kinds ctx
-          prog.procedure.node.paragraphs
-          (List.map
-             (fun (e : Cabol_common.Ast.entry_point Cabol_common.Ast.node) ->
-               e.node.entry_sentences)
-             prog.procedure.node.entry_points);
-    }
+  let lane37_kinds, lane38_builtin_dropped =
+    Transform_expr.collect_lane37_storage_kinds ctx
+      prog.procedure.node.paragraphs
+      (List.map
+         (fun (e : Cabol_common.Ast.entry_point Cabol_common.Ast.node) ->
+           e.node.entry_sentences)
+         prog.procedure.node.entry_points)
   in
+  let ctx = { ctx with lane37_kinds; lane38_builtin_dropped } in
   (* Lane 37 round 8 (controller decision 2a): pre-pass observation
      point for the debug hook — stderr only, never the term. *)
   Transform_expr.lane37_debug_emit_prepass ctx;

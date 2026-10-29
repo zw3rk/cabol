@@ -130,13 +130,13 @@ val check_cbl76_numeric_values :
 (** Lane 37 round 7 (controller decision 1): the write-path
     greatest fixpoint over [paragraphs] and [entry_sentences]
     (flow-insensitive). Returns storage key to proven
-    representation proofs. Pure: reads declarations from
-    [context], writes nothing. *)
+    representation proofs plus X2 built-in dropped names (uppercase).
+    Pure: reads declarations from [context], writes nothing. *)
 val collect_lane37_storage_kinds :
   Transform_context.context ->
   Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
   Cabol_common.Ast.sentence list list ->
-  (string * [ `Int | `Bytes | `Bool | `List ] list) list
+  (string * [ `Int | `Bytes | `Bool | `List ] list) list * string list
 
 val find_pic :
   Transform_context.context ->
