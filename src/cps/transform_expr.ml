@@ -5413,6 +5413,303 @@ let check_cbl66_condition_operand ctx ~position expr =
     | KG2 -> refuse "a G2 expression" kind_hint
     | KMlResult -> refuse "a Miller-loop-result expression" kind_hint)
 
+(** Lane 38 (user decisions 2026-10-27, P1-P6): the decided-kind view
+    of an operand for the CBL-74, CBL-75 and CBL-67-extension checks.
+    Named operands take their kind — and, when one is named, their
+    display picture — ONLY from the shared classifier
+    ([operand_check_info], i.e. [operand_runtime_kind] through the
+    shared resolution): a second kind source would let the hook and
+    the check disagree. Two leniency shapes stay [KUnknown] even when
+    the classifier proves a kind, exactly the round-1 near-misses:
+    subscripted element reads (every array is a [List Data], so an
+    element is run-time Data whatever the element picture proves)
+    and LINKAGE-carrying resolutions (a LINKAGE leaf is decoded at
+    run time; the read binds Data). The constructors below are
+    resolution data ([resolve_operand_decl], [override_holding_of]),
+    never a name scan. SELECT names, script parameters, binders and
+    unknown names are [KUnknown] already. Literals, Booleans,
+    FUNCTION results (the Type_checker result table), arithmetic and
+    LENGTH OF keep their syntactic kinds (the [operand_check_info]
+    legs). [KUtxo] is proven: only the shared classifier's Spending
+    leg answers it, so the hook agrees with every refusal. *)
+let lane38_operand_info ctx op : operand_check_info =
+  match op with
+  | Cabol_common.Ast.OpArrayAccess _ | Cabol_common.Ast.OpQualifiedArray _ ->
+      { kind = KUnknown; pic = None }
+  | _ -> (
+      match resolve_operand_decl ctx op with
+      | D_bare (R_linkage _) | D_linkage_qual _ ->
+          { kind = KUnknown; pic = None }
+      | D_bare (R_override _) -> (
+          match operand_field_name op with
+          | Some name -> (
+              match override_holding_of ctx name with
+              | H_linkage_item _ -> { kind = KUnknown; pic = None }
+              | _ -> operand_check_info ctx op)
+          | None -> operand_check_info ctx op)
+      | _ -> operand_check_info ctx op)
+
+(** Lane-38 comparison view of a condition side: operands through
+    [lane38_operand_info]; nested arithmetic and LENGTH OF keep
+    their syntactic integer kind (a nested binary lowers through
+    [transform_arith_expr], which checks its own operands). *)
+let lane38_compare_info ctx expr : operand_check_info =
+  match expr.node with
+  | Cabol_common.Ast.AEOperand op -> lane38_operand_info ctx op
+  | Cabol_common.Ast.AEBinary _ -> { kind = KInt; pic = None }
+  | Cabol_common.Ast.AELengthOf _ -> { kind = KInt; pic = None }
+
+(** CBL-74 (user decision 2026-10-27): how a refused FUNCTION argument
+    reads. Named items name the item, its decided class and the
+    declaration picture the shared resolution found; every other
+    shape (unreachable through the validator guard, which refuses
+    definite literal and nested-call mismatches before lowering) falls
+    back to the source spelling. *)
+let describe_cbl74_arg _ctx op (info : operand_check_info) =
+  let named name =
+    match info.pic with
+    | Some pic ->
+        let cls =
+          match info.kind with KBytes -> "alphanumeric" | _ -> "numeric"
+        in
+        Printf.sprintf "%s is %s (PIC %s)" name cls pic
+    | None -> Cabol_common.Ast_pp.show_operand op
+  in
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> named id
+  | Cabol_common.Ast.OpQualified (field, _) -> named field
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) -> named field
+  | _ -> Cabol_common.Ast_pp.show_operand op
+
+(** CBL-74 (user decision 2026-10-27): a FUNCTION argument with a
+    definite kind the builtin's typed (bytestring, integer, Boolean)
+    parameter rejects is a compile error on the Cardano target. Only
+    KBytes/KInt/KBool positions are checked (KData, KIntLit, G1/G2 and
+    Miller positions keep today's behavior — the validator guards
+    those); only DEFINITE mismatches refuse ([KUnknown] — LINKAGE/DATA
+    items decoded at run time, table elements, unknown names,
+    binders, SELECT names, script parameters, and Data/unknown-kind
+    call results — stays lenient). Named kinds come ONLY from the
+    shared classifier ([lane38_operand_info]), so the hook agrees
+    with every refusal. Located at the offending call's recorded
+    span — argument operands carry no AST spans, so the call span is
+    the most precise available (same convention as the validator's
+    TYPE007); a call with no recorded span (a parser desugar that
+    builds a fresh call, such as word-form MOD) keeps today's
+    behavior. Called at the end of the FUNCTION-call lowering, after
+    the call's own term is built, so every error the lowering raises
+    for that call (argument preparation, arity and shape gates)
+    fires first. No-op when CBL-57 is inactive (non-Cardano
+    target). *)
+let check_cbl74_function_args ctx call_op =
+  if ctx.cbl57_active then
+    match call_op with
+    | Cabol_common.Ast.OpFunctionCall (fname, args) -> (
+        match
+          List.assoc_opt
+            (Cabol_validation.Type_checker.normalise_function_name fname)
+            Cabol_validation.Type_checker.builtin_function_table
+        with
+        | None -> ()
+        | Some spec ->
+            let expected_at i =
+              match spec.Cabol_validation.Type_checker.arity with
+              | Cabol_validation.Type_checker.Fixed _ ->
+                  List.nth_opt spec.Cabol_validation.Type_checker.kinds i
+              | Cabol_validation.Type_checker.Variadic_data -> None
+              | Cabol_validation.Type_checker.Flag_signer_pairs ->
+                  List.nth_opt spec.Cabol_validation.Type_checker.kinds
+                    (i mod 2)
+            in
+            let check_arg i arg =
+              match expected_at i with
+              | Some
+                  ((Cabol_validation.Type_checker.KBytes
+                   | Cabol_validation.Type_checker.KInt
+                   | Cabol_validation.Type_checker.KBool) as expected) ->
+                  let info = lane38_operand_info ctx arg in
+                  let ok =
+                    match (expected, info.kind) with
+                    | (Cabol_validation.Type_checker.KBytes, KBytes)
+                    | (Cabol_validation.Type_checker.KInt, KInt)
+                    | (Cabol_validation.Type_checker.KBool, KBool)
+                    | (_, KUnknown) ->
+                        true
+                    | (_, _) -> false
+                  in
+                  if ok then ()
+                  else
+                    (match
+                       List.find_opt (fun (op, _) -> op == call_op)
+                         ctx.function_call_spans
+                     with
+                    | None -> ()
+                    | Some (_, loc) ->
+                        Error.raise
+                          (Error.StringRule
+                             ( loc,
+                               "CBL-74",
+                               Printf.sprintf "%s expects %s; %s" fname
+                                 (Cabol_validation.Type_checker.kind_name
+                                    expected)
+                                 (describe_cbl74_arg ctx arg info) )))
+              | _ -> ()
+            in
+            List.iteri check_arg args)
+    | _ -> ()
+
+(** CBL-75 (user decision 2026-10-27): an arithmetic operand with a
+    definite non-numeric kind is a compile error on the Cardano
+    target. The check fires for direct Boolean literals and FUNCTION
+    calls with a definite bytestring/Bool result — the shapes the
+    validator's numeric-operand check lets through (it classifies
+    Bool as numeric and cannot see call results) — and, through
+    positions the validator does not walk (such as embedded
+    condition arithmetic), for named items with a definite
+    alphanumeric picture. Numerics, LINKAGE/DATA items decoded at run
+    time, table elements, unknown names and numeric FUNCTION results
+    stay lenient. Named kinds come ONLY from the shared classifier
+    ([lane38_operand_info]), so the hook agrees with every refusal.
+    Located at the offending operand's own span. Called after the
+    operand's term is built (the AEBinary arm lowers both sides
+    first; ADD/SUBTRACT check after the statement body is built), so
+    every error the lowering raises for that operand fires first.
+    No-op when CBL-57 is inactive. *)
+let check_cbl75_arith_operand ctx ~statement ~loc op =
+  if ctx.cbl57_active then (
+    let info = lane38_operand_info ctx op in
+    match info.kind with
+    | KBytes | KBool as kind ->
+        let kind_word = match kind with KBytes -> "bytestring" | _ -> "Bool" in
+        let desc =
+          match op with
+          | Cabol_common.Ast.OpFunctionCall (fname, _) ->
+              Printf.sprintf "FUNCTION %s result" fname
+          | Cabol_common.Ast.OpBool b -> if b then "TRUE" else "FALSE"
+          | Cabol_common.Ast.OpIdentifier id
+          | Cabol_common.Ast.OpQualified (id, _)
+          | Cabol_common.Ast.OpQualifiedMulti (id, _) -> (
+              match info.pic with
+              | Some pic -> Printf.sprintf "%s (PIC %s)" id pic
+              | None -> Cabol_common.Ast_pp.show_operand op)
+          | _ -> Cabol_common.Ast_pp.show_operand op
+        in
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-75",
+               Printf.sprintf "arithmetic operand is a %s (%s); %s needs numbers"
+                 kind_word desc statement ))
+    | _ -> ())
+
+(** CBL-75 helper: check both direct operands of one [AEBinary] node.
+    Nested binary sides lower through [transform_arith_expr], which
+    checks their own operands, so only [AEOperand] sides can fire. *)
+let check_cbl75_arith_sides ctx ~statement left right =
+  let one side =
+    match side.node with
+    | Cabol_common.Ast.AEOperand op ->
+        check_cbl75_arith_operand ctx ~statement ~loc:side.loc op
+    | _ -> ()
+  in
+  one left;
+  one right
+
+(** CBL-67 extension (user decision 2026-10-27): how a side involving
+    a Bool or a UTXO reference reads. Literals and calls use the brief
+    new-pair style; named items and nested expressions reuse the
+    classic descriptions, with the picture the shared resolution
+    found (never a fresh declaration read). *)
+let describe_cbl67_l38_operand _ctx op (info : operand_check_info) =
+  let num_or_alpha =
+    match info.kind with KBytes -> "alphanumeric" | _ -> "numeric"
+  in
+  let named name =
+    match info.pic with
+    | Some pic -> Printf.sprintf "%s %s (PIC %s)" num_or_alpha name pic
+    | None -> name
+  in
+  match op, info.kind with
+  | Cabol_common.Ast.OpIdentifier id, KUtxo ->
+      Printf.sprintf "a UTXO reference %s" id
+  | _, _ -> (
+      match op with
+      | Cabol_common.Ast.OpIdentifier id -> named id
+      | Cabol_common.Ast.OpQualified (field, _) -> named field
+      | Cabol_common.Ast.OpQualifiedMulti (field, _) -> named field
+      | Cabol_common.Ast.OpArrayAccess (arr, _) -> named arr
+      | Cabol_common.Ast.OpQualifiedArray (arr, _, _) -> named arr
+      | Cabol_common.Ast.OpLiteral s ->
+          Printf.sprintf "alphanumeric \"%s\"" s
+      | Cabol_common.Ast.OpInteger n -> Printf.sprintf "numeric %d" n
+      | Cabol_common.Ast.OpFunctionCall (fname, args) when info.kind = KBool ->
+          Printf.sprintf "Bool FUNCTION %s(%s)" fname
+            (String.concat ", "
+               (List.map Cabol_common.Ast_pp.show_operand args))
+      | Cabol_common.Ast.OpFunctionCall (fname, args) ->
+          Printf.sprintf "%s result of FUNCTION %s(%s)" num_or_alpha fname
+            (String.concat ", "
+               (List.map Cabol_common.Ast_pp.show_operand args))
+      | Cabol_common.Ast.OpBool b ->
+          Printf.sprintf "Bool %s" (if b then "TRUE" else "FALSE"))
+
+(** CBL-67 extension: describe a comparison side; non-operand sides
+    reuse the classic side description. *)
+let describe_cbl67_l38_side ctx expr (info : operand_check_info) =
+  match expr.node with
+  | Cabol_common.Ast.AEOperand op -> describe_cbl67_l38_operand ctx op info
+  | _ -> describe_cbl67_side expr info
+
+let cbl67_l38_hint left right lk rk =
+  let bool_call_source =
+    let side s k =
+      match s.node with
+      | Cabol_common.Ast.AEOperand (Cabol_common.Ast.OpFunctionCall _ as op)
+        when k = KBool ->
+          Some (Cabol_common.Ast_pp.show_operand op)
+      | _ -> None
+    in
+    match side left lk with Some s -> Some s | None -> side right rk
+  in
+  match bool_call_source with
+  | Some src -> Printf.sprintf "hint: write IF %s" src
+  | None when lk = KUtxo || rk = KUtxo ->
+      "hint: compare two UTXO references or two non-UTXO values"
+  | None when lk = KBool || rk = KBool ->
+      "hint: compare two numbers or two Bools"
+  | None -> cbl67_hint left right
+
+(** CBL-67 extension (user decision 2026-10-27): Bool and UTXO
+    references are definite kinds of their own — a Bool compared with
+    a number, or a UTXO reference compared with a non-UTXO value, is
+    a compile error on the Cardano target, at every comparison
+    position the classic check covers (the CondCompare arm calls this
+    right after it). Sides denoting run-time Data stay lenient (the
+    same [KUnknown] rule); in particular a UTXO reference compared
+    with a LINKAGE DATA item keeps today's PEqualsData behavior.
+    Located like the classic check (at the non-integer side). Called
+    after both comparison sides are lowered, so every error the
+    lowering raises for those sides (CBL-74 in a FUNCTION argument,
+    purpose gates, the txoutref ordering gate) fires first. No-op
+    when CBL-57 is inactive. *)
+let check_cbl67_bool_utxo ctx left right =
+  if ctx.cbl57_active then (
+    let li = lane38_compare_info ctx left
+    and ri = lane38_compare_info ctx right in
+    match (li.kind, ri.kind) with
+    | (KBool, (KInt | KBytes)) | ((KInt | KBytes), KBool)
+    | (KUtxo, (KInt | KBytes | KBool)) | ((KInt | KBytes | KBool), KUtxo) ->
+        let loc = if li.kind = KInt then right.loc else left.loc in
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-67",
+               Printf.sprintf "cannot compare %s with %s\n%s"
+                 (describe_cbl67_l38_side ctx left li)
+                 (describe_cbl67_l38_side ctx right ri)
+                 (cbl67_l38_hint left right li.kind ri.kind) ))
+    | _ -> ())
+
 (** M3 (lane 36 R7, controller decision M3): the element declaration
     a subscripted MOVE destination writes — the same shared element
     resolution the subscripted write path's storage comes from
@@ -6566,7 +6863,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
       | [idx] -> access idx field_term
       | _ -> List.fold_left (fun acc_term idx -> access idx acc_term)
                field_term indices)
-  | OpFunctionCall (fname, args) ->
+  | OpFunctionCall (fname, args) as call_op ->
       (* FUNCTION fname(args) — pure-value operand form. COBOL's
          intrinsic-function shape, complementary to CALL (which
          models statement-level subroutines). The dispatch is
@@ -7035,7 +7332,8 @@ and transform_operand ?(whole = None) ?loc ctx op =
         | _ -> ()
       in
       let fn_upper = String.uppercase_ascii fname in
-      (match fn_upper with
+      let call_term =
+        (match fn_upper with
        (* Cryptographic hashes. *)
        | "SHA-256" | "SHA2-256" | "SHA_256" | "SHA2_256"
        | "SHA256"
@@ -7683,6 +7981,12 @@ and transform_operand ?(whole = None) ?loc ctx op =
               this leaks through, which is preferable to silently
               producing wrong output. *)
            TApp (mk_value (VBuiltin fname), arg_terms))
+      in
+      (* CBL-74 (lane 38): the call's own lowering (argument terms,
+         preparation, arity and shape gates) is built above, so every
+         error it raises fires before this check. *)
+      check_cbl74_function_args ctx call_op;
+      call_term
 
 (** DEF-B-03: numeric REDEFINES write path. Reads of a REDEFINES field
     always extract from the base, so a plain TLet rebinding of the
@@ -7847,11 +8151,17 @@ let lift_operand_to_data ?(whole = None) ctx op =
 
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData
-    when a leaf operand resolves to a LINKAGE field. *)
-let rec transform_arith_expr ctx expr =
-  TLocated (expr.loc, transform_arith_expr_body ctx expr)
+    when a leaf operand resolves to a LINKAGE field.
 
-and transform_arith_expr_body ctx expr =
+    [~statement] names the enclosing arithmetic statement for the
+    lane-38 CBL-75 diagnostic (COMPUTE at the compute site, ADD and
+    SUBTRACT at the statement hooks in [Transform]); positions
+    without a statement (for example arithmetic embedded in a
+    condition) use the generic "arithmetic" label. *)
+let rec transform_arith_expr ?(statement = "arithmetic") ctx expr =
+  TLocated (expr.loc, transform_arith_expr_body ~statement ctx expr)
+
+and transform_arith_expr_body ~statement ctx expr =
   match expr.node with
   (* CBL-62: the operand expression's own span locates the refusal at
      the offending reference (finding 5), not the statement start. *)
@@ -7863,9 +8173,15 @@ and transform_arith_expr_body ctx expr =
       let result_var = fresh_var "result" in
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
+      (* Both side terms are built first (same fresh-variable order as
+         before — the bindings below only name them), so every error
+         the side lowering raises fires before the CBL-75 check. *)
+      let left_term = transform_arith_expr ~statement ctx left in
+      let right_term = transform_arith_expr ~statement ctx right in
+      check_cbl75_arith_sides ctx ~statement left right;
       TLetCont (k, [result_var], TVar result_var,
-        TLet (x, transform_arith_expr ctx left,
-          TLet (y, transform_arith_expr ctx right,
+        TLet (x, left_term,
+          TLet (y, right_term,
             maybe_unwrap_int left_is_data x (fun x_ref ->
               maybe_unwrap_int right_is_data y (fun y_ref ->
                 TPrimApp (transform_arith_op op,
@@ -8159,9 +8475,17 @@ and transform_condition_body ~position ctx cond =
          term is closed under the "every cont reference is bound"
          rule. Identical idiom to [transform_arith_expr] above. The
          identity Lambda inlines away at O1+ via UPLC beta_reduce. *)
+      (* Both side terms are built first (same fresh-variable order as
+         before — the bindings below only name them), so every error
+         the side lowering raises (CBL-74 in a FUNCTION argument,
+         purpose gates, the txoutref ordering gate above) fires
+         before the lane-38 extension check. *)
+      let left_term = transform_arith_expr ctx left in
+      let right_term = transform_arith_expr ctx right in
+      check_cbl67_bool_utxo ctx left right;
       TLetCont (k, [cmp_result], TVar cmp_result,
-        TLet (x, transform_arith_expr ctx left,
-          TLet (y, transform_arith_expr ctx right,
+        TLet (x, left_term,
+          TLet (y, right_term,
             wrap_operands (fun x_ref y_ref ->
               let xv = TVar x_ref and yv = TVar y_ref in
               match op with

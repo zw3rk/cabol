@@ -541,7 +541,16 @@ val lift_operand_to_data :
   ?whole:whole_reason option ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
+
+(** Lane 38 (user decision 2026-10-27): refuse an arithmetic operand
+    with a definite non-numeric kind at its own span. [statement]
+    names the enclosing statement (COMPUTE, ADD, SUBTRACT) for the
+    diagnostic. No-op when CBL-57 is inactive. *)
+val check_cbl75_arith_operand :
+  Transform_context.context ->
+  statement:string -> loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
 val transform_arith_expr :
+  ?statement:string ->
   Transform_context.context ->
   Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
   Cps_ast.term

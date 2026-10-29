@@ -2384,6 +2384,12 @@ and transform_stmt_body ctx stmt =
         | _ ->
             Error.raise (UnsupportedPattern "Complex destination in ADD not yet implemented")
       in
+      (* CBL-75 (lane 38): the ADD source is an arithmetic operand. The
+         statement body above lowers the destination (CBL-57, CBL-62,
+         purpose gates) and the source term, so every error the
+         lowering raises for them fires before this check. *)
+      Transform_expr.check_cbl75_arith_operand ctx ~statement:"ADD"
+        ~loc:src.loc src.node;
       (* UPLC has unbounded integers — ON SIZE ERROR can never trigger natively.
          We compile the normal path and the NOT ON SIZE ERROR handler. *)
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
@@ -2456,6 +2462,12 @@ and transform_stmt_body ctx stmt =
         | _ ->
             Error.raise (UnsupportedPattern "Complex destination in SUBTRACT not yet implemented")
       in
+      (* CBL-75 (lane 38): the SUBTRACT source is an arithmetic
+         operand. The statement body above lowers the destination
+         (CBL-57, CBL-62, purpose gates) and the source term, so every
+         error the lowering raises for them fires before this check. *)
+      Transform_expr.check_cbl75_arith_operand ctx ~statement:"SUBTRACT"
+        ~loc:src.loc src.node;
       wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       (* CBL-57: refuse every target before lowering (write_spans
@@ -2485,7 +2497,9 @@ and transform_stmt_body ctx stmt =
             extra
             (Transform_expr.binding_kind_of ctx extra))
         extra_dests;
-      let raw_term = Transform_expr.transform_arith_expr ctx expr in
+      let raw_term =
+        Transform_expr.transform_arith_expr ~statement:"COMPUTE" ctx expr
+      in
       (* When the COMPUTE expression is a single-leaf AEOperand
          that resolves to a Data value (LINKAGE field), the
          expression transform returns the raw Data without
@@ -9178,6 +9192,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       cbl57_span_stmts = prog.write_span_stmts;
       read_operand_spans = prog.read_operand_spans;
       read_qual_chains = prog.read_qual_chains;
+      function_call_spans = prog.function_call_spans;
     }
   in
 
