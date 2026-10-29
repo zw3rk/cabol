@@ -3795,11 +3795,27 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
          [VInt] literals). WHEN bodies observe the index through
          the exact-spelled override; AT END observes the not-found
          branch's own binding (the last [VInt] with positions, the
-         WS homonym's initial binding without). *)
+         WS homonym's initial binding without). Z1 (lane 38 R5,
+         blocker 1): the index binding survives the statement
+         through sequencing (the rest is spliced inside the position
+         TLets), so the index is a write of the stored kind ([Int])
+         at the enclosing scope — like the PERFORM counter's
+         [W_copy2], the binder's own binding never voids its scope
+         entry. [Int] drops Bytes/Utxo proofs and keeps an Int proof
+         only where X1 says so (every write must prove it). Gated on
+         positions: with no unrolled position no TLet is emitted and
+         reads observe the homonym. *)
       let when_scope, at_end_scope, positions =
         lane37_search_scopes ctx scope table_name varying
       in
-      lane37_writes_of_stmts ctx at_end_scope at_end
+      let index_var =
+        match varying with Some v -> v | None -> table_name ^ "_IDX"
+      in
+      (if positions then
+         at_here (lane37_write_keys ctx index_var) (W_always `Int)
+           (Some index_var)
+       else [])
+      @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then
            List.concat_map
              (fun (_, body) -> lane37_writes_of_stmts ctx when_scope body)
@@ -3810,7 +3826,15 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       let when_scope, at_end_scope, positions =
         lane37_search_scopes ctx scope table_name None
       in
-      lane37_writes_of_stmts ctx at_end_scope at_end
+      (* Z1: same surviving index binding as SearchBasic (the
+         synthesized [<table>_IDX]; usually unreferenceable, hence a
+         no-op write, but exact when a homonym names it). *)
+      let index_var = table_name ^ "_IDX" in
+      (if positions then
+         at_here (lane37_write_keys ctx index_var) (W_always `Int)
+           (Some index_var)
+       else [])
+      @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then lane37_writes_of_stmts ctx when_scope body
          else [])
   | CallStmt c -> (
