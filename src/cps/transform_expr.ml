@@ -5450,12 +5450,55 @@ let rec refuse_earlier_lane_operand ctx expr =
       refuse_earlier_lane_operand ctx right
   | AELengthOf id -> refuse_length_of_group ctx expr id
 
+(** Lane 38 R5 Z4: the ignoring-read view of a built-in name. Typed
+    reads that unwrap by name ([is_linkage_field_expr]'s
+    CURRENT-POLICY-ID case, [is_bytestring_expr], the linkage FUNCTION
+    preparation) ignore same-name TLets a statement write installs, so
+    at those use sites the name still denotes the built-in binding:
+    Bytes for CURRENT-POLICY-ID and the minting payload symbols under
+    Minting. Only when the shared resolution leaves the name unbound
+    (no WS/LINKAGE/alias/binder homonym takes the binding — a homonym
+    keeps the shared write-aware answer); CURRENT-SPENDING-UTXO reads
+    observe TLets (raw PEqualsData comparisons, raw function
+    arguments), so it keeps the shared answer (None here). Mirrors the
+    N3 builtin leg's name and purpose tests exactly, minus the
+    dropped-list (writes are ignored at these sites). *)
+let lane38_builtin_ignoring_kind ctx op : operand_check_kind option =
+  match op with
+  | Cabol_common.Ast.OpIdentifier id
+    when (match ctx.script_purpose with
+          | Named Minting -> true
+          | _ -> false)
+         && (id = "CURRENT-POLICY-ID" || is_minting_payload_symbol ctx id) -> (
+      match resolve_operand_decl ctx (Cabol_common.Ast.OpIdentifier id) with
+      | D_bare R_unknown -> Some KBytes
+      | _ -> None)
+  | _ -> None
+
 let check_cbl67_comparison ctx left right =
   if ctx.cbl57_active then (
     refuse_earlier_lane_operand ctx left;
     refuse_earlier_lane_operand ctx right;
     let li = classify_condition_operand_info ctx left
     and ri = classify_condition_operand_info ctx right in
+    (* Z4: ignoring reads (comparisons unwrap by name) see the built-in
+       binding, never a statement write's TLet — BASE parity. *)
+    let li =
+      match left.node with
+      | Cabol_common.Ast.AEOperand op -> (
+          match lane38_builtin_ignoring_kind ctx op with
+          | Some kind -> { li with kind }
+          | None -> li)
+      | _ -> li
+    in
+    let ri =
+      match right.node with
+      | Cabol_common.Ast.AEOperand op -> (
+          match lane38_builtin_ignoring_kind ctx op with
+          | Some kind -> { ri with kind }
+          | None -> ri)
+      | _ -> ri
+    in
     match (li.kind, ri.kind) with
     | (KBytes, KInt) | (KInt, KBytes) ->
         let loc = if li.kind = KBytes then left.loc else right.loc in
@@ -5802,6 +5845,13 @@ let check_cbl74_function_args ctx call_op =
 let check_cbl75_arith_operand ctx ~statement ~loc op =
   if ctx.cbl57_active then (
     let info = lane38_operand_info ctx op in
+    (* Z4: ignoring reads (arithmetic unwraps by name) see the built-in
+       binding, never a statement write's TLet — BASE parity. *)
+    let info =
+      match lane38_builtin_ignoring_kind ctx op with
+      | Some kind -> { info with kind }
+      | None -> info
+    in
     match info.kind with
     | KBytes | KBool as kind ->
         let kind_word = match kind with KBytes -> "bytestring" | _ -> "Bool" in
