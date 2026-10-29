@@ -298,13 +298,16 @@ let compiler_switches ~file src =
                   match switch_class name with
                   | Error message -> fail start_pos message
                   | Ok klass ->
+                      (* D4 (lane 36 R3): [start_pos.col] is the 1-based
+                         `{` column; the shared directive stores it
+                         0-based. *)
                       Ok
                         ( Some
                             {
                               Cabol_common.Check_policy.klass;
                               file;
                               line = start_pos.line;
-                              column = start_pos.col;
+                              column = start_pos.col - 1;
                             },
                           i + 1 ))
               | other ->

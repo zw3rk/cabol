@@ -228,6 +228,12 @@ let test_branch_accept_stays_accept _ =
      O3 beta2 single-shot cleanup, 2026-10-26: 4293042 / 18680 ->
      3861042 / 15980 (beta2 inlines post-pv11 redexes; verdict Accept
      unchanged; CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old
+     costs).
+     O3 factor alpha-equivalence, 2026-10-26/27: 3861042 / 15980 ->
+     4005042 / 16880 (the branch walk shares one recursive helper
+     across legs; witness bytes 309 -> 304 so the fee falls ~1.1%
+     while cpu/mem rise; verdict Accept unchanged;
+     CABOL_DEBUG_UPLC_DISABLE=factorfree reproduces the old
      costs). *)
   let src = branch_accept_src (read fixture) in
   let _, (code, stdout, stderr) =
@@ -237,9 +243,9 @@ let test_branch_accept_stays_accept _ =
     (classify "branch-accept/short-txinfo" (code, stdout, stderr));
   let cpu, mem = parse_costs "branch-accept/short-txinfo" stdout in
   assert_equal ~msg:"branch-accept/short-txinfo cpu" ~printer:string_of_int
-    3861042 cpu;
+    4005042 cpu;
   assert_equal ~msg:"branch-accept/short-txinfo mem" ~printer:string_of_int
-    15980 mem
+    16880 mem
 
 let test_empty_signers_reject_check _ =
   let src = read fixture in

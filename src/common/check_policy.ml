@@ -24,9 +24,13 @@ type origin =
   | Command_line
   | Source of { file : string; line : int; column : int }
 
+(** A [Source] column is stored 0-based (every language's construction
+    site normalizes to the CABOL loc convention) and printed 1-based
+    (D4, user decision 2026-10-27; lane 36 R3). *)
 let origin_text = function
   | Command_line -> "command line"
-  | Source { file; line; column } -> Printf.sprintf "%s:%d:%d" file line column
+  | Source { file; line; column } ->
+      Printf.sprintf "%s:%d:%d" file line (column + 1)
 
 type source_directive = {
   klass : klass;

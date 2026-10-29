@@ -14,6 +14,8 @@ val parse_class : string -> (klass, string) result
 type origin =
   | Command_line
   | Source of { file : string; line : int; column : int }
+      (** [column] is 0-based in storage; [origin_text] prints it 1-based
+          (D4, user decision 2026-10-27). *)
 
 val origin_text : origin -> string
 
@@ -22,6 +24,9 @@ type source_directive = {
   file : string;
   line : int;
   column : int;
+      (** 0-based column of the directive (CABOL loc convention); every
+          language normalizes its own span columns to this on
+          construction. *)
 }
 
 type cli = {

@@ -253,6 +253,52 @@ order; a name declared twice in one section still raises exactly one
 diagnostic). Comparison is case-insensitive. Register entry: CBL-61 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Unsubscripted table-field references are errors (CBL-62)
+
+On the Cardano target, a reference to a table field WITHOUT a
+subscript at a position where the lowering reads or writes ONE element
+value is a compile error. A table field is a data item described with
+`OCCURS` (a flat `OCCURS` leaf or an `OCCURS` group) or any item
+subordinate to one, at any depth. `MOVE 7 TO X` with `05 X` under
+`01 G OCCURS 3 TIMES` fails with, for example (at the written
+operand; expression references report their own span, other bare
+statement operands fall back to the statement span)
+
+```
+prog.cabol:22:17: error: [CBL-62] X is a table field (G OCCURS 3); use X(n)
+```
+
+instead. Only single-binding names refuse (user decision 2026-10-27):
+CBL-62 fires only when the referenced name has exactly one binding in
+the program. A name declared more than once (any section, REDEFINES
+members and group subordinates included, copybooks expanded), or also
+bound by an `EVALUATE MATCHING` pattern binder, a `SELECT`, a `MAP`
+key/value or `SEARCH` binder, a function-paragraph parameter, or any
+other construct that introduces the name with its own value, is never
+refused by CBL-62 anywhere in that program — it compiles exactly as
+base. Overrides carrying the same item's value (`PERFORM VARYING` /
+`UNTIL` accumulators of the item, `LINKAGE` leaf caches of the item)
+are not second bindings. For example, `01 T PIC 9 OCCURS 3 TIMES VALUE
+7.` with `COMPUTE N = T + 1.` refuses (`use T(n)`), while `01 G OCCURS
+3 TIMES. 05 X PIC 9.` with `WHEN CONSTR 0 (X)` anywhere in the program
+never refuses for `X`. A full-width `REDEFINES` alias declared once
+(`01 X REDEFINES A PIC 9.`) still carries the table and still refuses.
+
+Whole-table positions stay legal (the `SEARCH` table name,
+`LENGTH OF`, `CONTAINS`, the `DISPLAY` trace of a table itself, the
+`INSPECT` tallying target, and FUNCTION parameters that take a whole
+table: `NULL-LIST`/`HEAD-LIST`/`TAIL-LIST`, `CONSTR-DATA` fields, the
+`SERIALISE-DATA` argument, both `EQ-DATA` arguments, and `LIST-DATA`
+items — `COUNT-SIGNATURES-IN` signers and the one-Data lookups stay
+element positions), and subscripted reads/writes are unchanged. Rule
+order on one operand: CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 — at
+write positions the CBL-57 refusal fires first (a LINKAGE write is
+CBL-57 whether or not it is subscripted), then CBL-62, so an
+unsubscripted table field in a `STRING`/`UNSTRING` write slot reports
+CBL-62, not a shape rule. Under `COMPILER-TARGET.
+MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-62 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## STRING and UNSTRING follow COBOL semantics (CBL-63/64/65)
 
 On the Cardano target, `STRING` concatenates and `UNSTRING` splits
@@ -292,8 +338,64 @@ prog.cabol:16:46: error: [CBL-63] STRING INTO target NUM must be an elementary a
 prog.cabol:16:63: error: [CBL-64] STRING pointer P must be an integer item large enough to hold 7 (target size 6 + 1): it is declared as PIC X(4).
 ```
 
-A `LINKAGE` item in any of those positions still reports CBL-57, and
-the checks above run after it. Register entries: CBL-63, CBL-64, CBL-65
+A `LINKAGE` item in any of those positions still reports CBL-57, an
+unsubscripted table field still reports CBL-62, and the checks above
+run after both (rule order CBL-61 > CBL-57 > CBL-62 > CBL-63/64/65 —
+exactly one diagnostic per operand). Register entries: CBL-63, CBL-64,
+CBL-65 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+A numeric `STRING` source contributes its COBOL digits: with
+`01 WS-N PIC 9(3) VALUE 42.`,
+`STRING "N=" DELIMITED BY SIZE WS-N DELIMITED BY SIZE INTO WS-OUT`
+stores `"N=042"` — a `PIC 9(n)` source contributes its `n` decimal
+digits, zero-padded on the left. The value is held in `n` digits (a
+wider value keeps its low-order `n` digits, as a `MOVE` to `PIC 9(n)`
+would); an unsigned `PIC 9` drops the sign. The digit formatter is
+one shared helper per program, emitted only when a program uses a
+numeric source, so programs without one compile byte-identically. A
+`PIC X` `OCCURS` element used as a source or delimiter behaves like
+any alphanumeric item. A numeric `STRING` source with no `PIC`
+(`01 N VALUE 42.`) is a located compile error (CBL-73) — without a
+declared width the `n`-digit rule cannot apply:
+
+```
+prog.cabol:13:11: error: [CBL-73] STRING source N has no PIC; declare PIC 9(n) to give its digit width.
+```
+
+Three shapes are located compile errors: a signed numeric source
+(CBL-69), a numeric delimiter — an integer literal or `PIC 9`
+identifier in `STRING DELIMITED BY` or `UNSTRING DELIMITED BY`
+(CBL-70, `delimiter must be alphanumeric`) — and a numeric
+`UNSTRING` source (CBL-72):
+
+```
+prog.cabol:13:11: error: [CBL-69] STRING source WS-S is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.
+prog.cabol:13:11: error: [CBL-70] STRING delimiter must be alphanumeric: WS-D is declared as PIC 9(1).
+prog.cabol:14:11: error: [CBL-72] UNSTRING source WS-N is numeric (PIC 9(3)); use an alphanumeric item.
+```
+
+A numeric item (`PIC 9` / `S9`, any digits, any level,
+`WORKING-STORAGE` or `LINKAGE`) with a non-numeric `VALUE` is a
+located compile error (CBL-76), reported at the `VALUE` literal
+before any statement check runs. A `PIC 9(n)` item holds an integer,
+so an alphanumeric, hex, `SPACE`/`SPACES`, or
+`LOW-VALUE`/`LOW-VALUES` initializer cannot stand:
+
+```
+prog.cabol:7:27: error: [CBL-76] numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE "A,B"; hint: use VALUE 42, or declare N PIC X(3)
+```
+
+Still legal: numeric literals, `ZERO`/`ZEROS`/`ZEROES`, any `VALUE`
+on a `PIC X` item, and a `PIC 9 REDEFINES` alias without its own
+`VALUE` over `PIC X` storage (it stays byte-backed and keeps base
+behavior). An 88-level condition name under a numeric conditional
+variable with a non-numeric `VALUE` is refused the same way at its
+literal, e.g. `prog.cabol:10:27: error: [CBL-76] condition MATCHED of numeric item N (PIC 9) cannot have the alphanumeric VALUE "a"; hint: use a numeric VALUE, or declare N PIC X(n)`.
+`THRU`, `SPACES`, `HIGH-VALUE(S)`, `QUOTE(S)` and `ALL "x"` take no
+`VALUE` position in the grammar (an 88 or item written that way is a
+parse error before any lane check runs). `Midnight` targets are
+unaffected. Register entry: CBL-76
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Conditions must be Bool (CBL-66)
@@ -345,9 +447,27 @@ hint: compare with 5, or use a PIC X item
 instead. The diagnostic is located at the comparison's offending
 operand span. Such comparisons used to compile and reject at run
 time. Comparisons of two numerics and of two alphanumerics still
-compile. `Bool` and UTXO references are definite kinds of their own:
-a `Bool` compared with a number, or a UTXO reference compared with a
-non-UTXO value, is refused at every comparison position —
+compile. A condition name is an implicit comparison of its parent
+with its `VALUE`, refused the same way at every condition position
+(`IF`, `PERFORM UNTIL`, `EVALUATE WHEN`, `NOT`/`AND`/`OR`):
+
+```cobol
+       01 N PIC X VALUE "a".
+       88 MATCHED VALUE 1.
+           IF MATCHED
+```
+
+fails with, for example
+
+```
+prog.cabol:16:16: error: [CBL-67] cannot compare alphanumeric N (PIC X) with numeric condition value 1 (88 MATCHED)
+hint: use 88 MATCHED VALUE "1", or a PIC 9 parent
+```
+
+instead, located at the condition-name reference. `Bool` and UTXO
+references are definite kinds of their own: a `Bool` compared with a
+number, or a UTXO reference compared with a non-UTXO value, is
+refused at every comparison position —
 
 ```cobol
            IF FUNCTION EQUALS-BYTES("a", "a") = 1
@@ -395,14 +515,51 @@ table elements) stay lenient, and `Bool` `FUNCTION`s compared with
 apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
-## MOVE literal widths (CBL-68 — STOPPED)
+## MOVE literals must match the PIC width (CBL-68)
 
-Decided 2026-10-27 but STOPPED the same day (lane 36 BLOCKED): the
-rule as decided refuses four working lane-31 value/reject programs
-(`test/reg_CBL63_string_unstring.ml`: `unstring-short-source-rejects`,
-`unstring-long-source-value`, `string-large-gap-pointer`,
-`string-large-gap-bytes`). It is not enforced. Code CBL-68 stays
-reserved; see the lane-36 report for the controller decision.
+On the Cardano target, a `MOVE` of a literal whose byte length
+differs from the receiving item's `PIC X` width is a compile error —
+the same exemptions the `VALUE` clause already enforces (an empty
+literal and `SPACES` pass; hex literals count decoded bytes). Only
+alphanumeric destinations are checked; a numeric destination with an
+alphanumeric literal is already refused by the semantic check
+(`TYPE003`):
+
+```cobol
+       01 WS-NAME PIC X(5).
+           MOVE "ab" TO WS-NAME.
+```
+
+fails with, for example
+
+```
+prog.cabol:12:17: error: [CBL-68] literal is 2 bytes but WS-NAME is PIC X(5); use a 5-byte literal or PIC X(2)
+```
+
+instead. The diagnostic is located at the `MOVE` literal's span.
+`MOVE` of a variable is unchanged — only literal sources are
+checked. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
+apply. Register entry: CBL-68 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+`LENGTH OF` a `PIC X` scalar is its run-time byte length
+(`lengthOfByteString` of the value it holds now): with
+`01 WS-NAME PIC X(5) VALUE "ABCDE".`,
+`COMPUTE WS-LEN = LENGTH OF WS-NAME` stores `5`. `LENGTH OF` a
+`PIC 9(n)` scalar is `n`, the digit width (the bytes its digits
+take in `STRING`; COBOL DISPLAY size), a compile-time constant:
+with `01 WS-N PIC 9(3) VALUE 42.`, `COMPUTE L = LENGTH OF WS-N`
+stores `3` (`01 WS-N PIC 9 VALUE 5.` gives `1`). Signed `PIC
+S9(n)` is `n` as well (the sign does not change the digit
+width). `LENGTH OF` a list/table still counts its elements.
+`LENGTH OF` a group item is a located compile error (CBL-71):
+
+```
+prog.cabol:16:30: error: [CBL-71] LENGTH OF a group item is not defined in CABOL (members are separate values); use LENGTH OF A, ...
+```
+
+Register entries: CBL-69, CBL-70, CBL-71, CBL-72, CBL-73, CBL-76 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## FUNCTION argument kinds (CBL-74)
 

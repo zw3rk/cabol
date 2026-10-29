@@ -183,8 +183,18 @@ let transform_validate ctx = function
          Data-wrapped bytestring). When [id] is a LINKAGE field the lookup
          chain already yields Data, but a WORKING-STORAGE bytestring
          constant lands as a raw bytestring — wrap it with PBData so both
-         sides of the equality are Data-typed. *)
-      let pkh_term = Transform_expr.transform_identifier ctx id in
+         sides of the equality are Data-typed.
+
+         CBL-62 (checked by default): the key is one Data value — an
+         unsubscripted table field reads a list where one key is
+         expected. The production flattens `id OF quals` to the bare
+         name before reading, so CBL-62 is decided from the kind the
+         term call below returns for that bare name. *)
+      (* CBL-62 decided from the kind the term call returns. *)
+      let pkh_term, pkh_kind = Transform_expr.transform_identifier ctx id in
+      Transform_expr.refuse_returned_kind ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id pkh_kind;
       let is_linkage =
         Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id <> None
@@ -313,7 +323,14 @@ let transform_validate ctx = function
             node = AEOperand (OpIdentifier flag);
           }
         in
-        let raw = Transform_expr.transform_identifier ctx flag in
+        (* CBL-62 (checked by default): the present flag is one
+           integer value — an unsubscripted table field reads a list
+           where one value is expected. *)
+        (* CBL-62 decided from the kind the term call returns. *)
+        let raw, raw_kind = Transform_expr.transform_identifier ctx flag in
+        Transform_expr.refuse_returned_kind ctx
+          ?loc:(Transform_expr.resolve_id_loc ctx flag)
+          flag raw_kind;
         let raw_var = fresh_var "sig_present_raw" in
         TLet (raw_var, raw,
           Transform_expr.maybe_unwrap_int
@@ -371,8 +388,20 @@ let transform_validate ctx = function
          Interval → LowerBound → Extended → Finite time value, then honors
          the LowerBound closure boolean: deadline < effective start, where a
          STRICT lower bound makes effective start = value + 1 and a closed
-         one leaves it at the raw value (Plutus bound comparison). *)
-      let deadline_timestamp = Transform_expr.transform_identifier ctx id in
+         one leaves it at the raw value (Plutus bound comparison).
+
+         CBL-62 (checked by default): the deadline is one integer
+         value — an unsubscripted table field reads a list where one
+         value is expected. The production flattens `id OF quals` to
+         the bare name before reading, so CBL-62 is decided from the
+         kind the term call below returns for that bare name. *)
+      (* CBL-62 decided from the kind the term call returns. *)
+      let deadline_timestamp, deadline_kind =
+        Transform_expr.transform_identifier ctx id
+      in
+      Transform_expr.refuse_returned_kind ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id deadline_kind;
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
@@ -423,8 +452,20 @@ let transform_validate ctx = function
          a STRICT upper bound (e.g. [strictTo t]) makes effective end =
          value − 1 and a closed one leaves it at the raw value. The
          raw-value comparison treated every upper bound as closed — off by
-         one millisecond against strict-upper ranges. *)
-      let expiry_timestamp = Transform_expr.transform_identifier ctx id in
+         one millisecond against strict-upper ranges.
+
+         CBL-62 (checked by default): the expiry is one integer
+         value — an unsubscripted table field reads a list where one
+         value is expected. The production flattens `id OF quals` to
+         the bare name before reading, so CBL-62 is decided from the
+         kind the term call below returns for that bare name. *)
+      (* CBL-62 decided from the kind the term call returns. *)
+      let expiry_timestamp, expiry_kind =
+        Transform_expr.transform_identifier ctx id
+      in
+      Transform_expr.refuse_returned_kind ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id expiry_kind;
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
@@ -466,8 +507,18 @@ let transform_validate ctx = function
          UpperBound closure boolean: deadline < effective end, where a STRICT
          upper bound makes effective end = value − 1 and a closed one leaves
          it at the raw value, so a deadline equal to a strict upper bound is
-         no longer "after" it. *)
-      let deadline_timestamp = Transform_expr.transform_identifier ctx id in
+         no longer "after" it.
+
+         CBL-62 (checked by default): the deadline is one integer
+         value — an unsubscripted table field reads a list where one
+         value is expected. *)
+      (* CBL-62 decided from the kind the term call returns. *)
+      let deadline_timestamp, deadline_kind =
+        Transform_expr.transform_identifier ctx id
+      in
+      Transform_expr.refuse_returned_kind ctx
+        ?loc:(Transform_expr.resolve_id_loc ctx id)
+        id deadline_kind;
       let context_param = find_txinfo_var ctx in
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
@@ -773,7 +824,21 @@ let validate_time_at_or_after_fence ctx bound_op =
       preamble). Without this clause an `ASSERT ... MATCHES D-REDEEMER`
       pattern would lift the already-[Data] value through [PIData]
       and fail at runtime with "Type mismatch: Expected integer". *)
+
+(** CBL-62 (checked by default): the lifted identifier is one Data
+    value compared with [PEqualsData] — an unsubscripted table field
+    reads a list where one value is expected. A LINKAGE level-01
+    record name reads the whole record (never an element) and stays
+    legal: a bare record resolves with an empty path, which never
+    classifies. *)
 let lift_identifier_to_data ctx id result_var body =
+  (* CBL-62 decided from the term-free kind over the same resolution
+     (no term-producing call at this destination site;
+     [binding_kind_of] shares every leaf with the seam). *)
+  Transform_expr.refuse_returned_kind ctx
+    ?loc:(Transform_expr.resolve_id_loc ctx id)
+    id
+    (Transform_expr.binding_kind_of ctx id);
   let is_linkage_record =
     List.exists (fun (rec_name, _, _) ->
       String.uppercase_ascii rec_name = String.uppercase_ascii id
@@ -792,9 +857,10 @@ let lift_identifier_to_data ctx id result_var body =
      || Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id <> None
   then
-    TLet (result_var, Transform_expr.transform_identifier ctx id, body)
+    TLet
+      (result_var, fst (Transform_expr.transform_identifier ctx id), body)
   else
-    let raw = Transform_expr.transform_identifier ctx id in
+    let raw = fst (Transform_expr.transform_identifier ctx id) in
     let bs = Transform_expr.is_bytestring_expr ctx
       Cabol_common.Ast.{ loc = { filename = ""; line_start = 0; col_start = 0;
                                  line_end = 0; col_end = 0 };
@@ -1387,13 +1453,36 @@ let transform_assert ctx atype =
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
-  (* CBL-57: the TALLYING counter is rebound by the lowering (TLet
-     tally_var) through the WS-only [lookup_var]: a WS item of that
-     name is a WS write (allowed even when a LINKAGE item shares the
-     spelling); otherwise a LINKAGE-denoting counter is refused at the
-     counter operand (write_spans order: [target; tallying]). The
-     inspected target is read, not written. *)
+  (* CBL-57 first (rule order: a LINKAGE write is CBL-57 even when the
+     operand is also an unsubscripted table field): the TALLYING
+     counter is rebound by the lowering (TLet tally_var) through the
+     WS-only [lookup_var]: a WS item of that name is a WS write
+     (allowed even when a LINKAGE item shares the spelling); otherwise
+     a LINKAGE-denoting counter is refused at the counter operand
+     (write_spans order: [target; tallying]). The inspected target is
+     read, not written. *)
   Transform_expr.check_write_target ctx ~target:1 tallying;
+  (* CBL-62: the tallying counter and the FOR item each hold one value;
+     an unsubscripted table field in either is a located compile error
+     (the tallying counter at its recorded operand; the FOR item at its
+     recorded token in the read-operand table).
+     The target is NOT checked: [InspectAll]/[InspectIdentifier] count
+     over the target as a whole list by construction (WS-OCCURS arrays
+     are emitted as [List Data]), so a bare table target stays legal —
+     e.g. [INSPECT NUMS TALLYING ...] and [INSPECT SCR-INPUTS ...]. *)
+  (* CBL-62 decided from the term-free kind over the same resolution
+     (check-only sites; [binding_kind_of] shares every leaf with the
+     seam). *)
+  Transform_expr.refuse_returned_kind ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:1)
+    tallying
+    (Transform_expr.binding_kind_of ctx tallying);
+  (match for_what with
+   | InspectIdentifier id | InspectAll id | InspectAnyAsset id ->
+       Transform_expr.refuse_returned_kind ctx
+         ?loc:(Transform_expr.resolve_id_loc ctx id)
+         id
+         (Transform_expr.binding_kind_of ctx id));
   let tally_var = lookup_var ctx tallying in
   match for_what with
   | InspectIdentifier id ->
@@ -1804,11 +1893,18 @@ let count_body =
 
     REPLACING LEADING: same as FIRST but only matches at position 0. *)
 let transform_inspect_replacing ctx target replacing search_op replacement_op =
-  (* CBL-57: the REPLACING target is rebound through the WS-only
-     [lookup_var] below: a WS item of that name is a WS write
-     (allowed); otherwise a LINKAGE-denoting target is refused at the
-     target operand (write_spans order: [target]). *)
+  (* CBL-57 first (rule order): the REPLACING target is rebound through
+     the WS-only [lookup_var] below: a WS item of that name is a WS
+     write (allowed); otherwise a LINKAGE-denoting target is refused at
+     the target operand (write_spans order: [target]). *)
   Transform_expr.check_write_target ctx ~target:0 target;
+  (* CBL-62: the target holds one value (write_spans order: [target]).
+     Search and replacement resolve through
+     [Transform_expr.transform_operand] and refuse there. *)
+  Transform_expr.refuse_returned_kind ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+    target
+    (Transform_expr.binding_kind_of ctx target);
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
   let target_var = lookup_var ctx target in

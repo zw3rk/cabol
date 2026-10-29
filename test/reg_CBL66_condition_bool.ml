@@ -205,6 +205,62 @@ let t_and_operand _ =
        ~stmts:
          "           IF WS-N = 1 AND FUNCTION LENGTH-BYTESTRING(\"a\")\n               ACCEPT\n           ELSE\n               ACCEPT\n           END-IF.\n")
 
+(* R3 (reviewer F3, controller decision 2026-10-27): a FUNCTION whose
+   result kind is definitely not Bool used as a bare condition is
+   CBL-66. Data: `IF FUNCTION I-DATA(1)` used to compile and reject
+   every transaction at run time ("Expected bool constant"). *)
+let t_data_function _ =
+  assert_cbl66_refused_at ~label:"c66-data-fn" ~position:"IF"
+    ~needle:"FUNCTION I-DATA" ~got:"a Data expression"
+    ~hint:
+      "use a comparison, a condition name, or a Bool FUNCTION as the IF \
+       condition"
+    (cardano_program ~contract:"C66-DATAFN" ~ws:ws_num
+       ~stmts:
+        "           IF FUNCTION I-DATA(1)\n               ACCEPT\n           ELSE\n               ACCEPT\n           END-IF.\n")
+
+(* R3: a bytestring FUNCTION as a bare condition. *)
+let t_bytes_function _ =
+  assert_cbl66_refused_at ~label:"c66-bytes-fn" ~position:"IF"
+    ~needle:"FUNCTION SHA-256" ~got:"an alphanumeric expression"
+    ~hint:"write IF FUNCTION SHA-256(\"a\") > 0"
+    (cardano_program ~contract:"C66-BYTESFN" ~ws:ws_num
+       ~stmts:
+        "           IF FUNCTION SHA-256(\"a\")\n               ACCEPT\n           ELSE\n               ACCEPT\n           END-IF.\n")
+
+(* R3: BLS group FUNCTIONs as bare conditions — G1, G2, Miller-loop
+   result. The data items are UNKNOWN to the builtin-argument check
+   (identifiers pass every kind), so each reaches the CBL-66 gate. *)
+let t_g1_function _ =
+  assert_cbl66_refused_at ~label:"c66-g1-fn" ~position:"IF"
+    ~needle:"FUNCTION BLS12-381-G1-ADD" ~got:"a G1 expression"
+    ~hint:
+      "use a comparison, a condition name, or a Bool FUNCTION as the IF \
+       condition"
+    (cardano_program ~contract:"C66-G1FN" ~ws:ws_num
+       ~stmts:
+        "           IF FUNCTION BLS12-381-G1-ADD(WS-N, WS-N)\n               ACCEPT\n           ELSE\n               ACCEPT\n           END-IF.\n")
+
+let t_g2_function _ =
+  assert_cbl66_refused_at ~label:"c66-g2-fn" ~position:"IF"
+    ~needle:"FUNCTION BLS12-381-G2-ADD" ~got:"a G2 expression"
+    ~hint:
+      "use a comparison, a condition name, or a Bool FUNCTION as the IF \
+       condition"
+    (cardano_program ~contract:"C66-G2FN" ~ws:ws_num
+       ~stmts:
+        "           IF FUNCTION BLS12-381-G2-ADD(WS-N, WS-N)\n               ACCEPT\n           ELSE\n               ACCEPT\n           END-IF.\n")
+
+let t_mlresult_function _ =
+  assert_cbl66_refused_at ~label:"c66-ml-fn" ~position:"IF"
+    ~needle:"FUNCTION BLS12-381-MILLERLOOP" ~got:"a Miller-loop-result expression"
+    ~hint:
+      "use a comparison, a condition name, or a Bool FUNCTION as the IF \
+       condition"
+    (cardano_program ~contract:"C66-MLFN" ~ws:ws_num
+       ~stmts:
+        "           IF FUNCTION BLS12-381-MILLERLOOP(WS-N, WS-N)\n               ACCEPT\n           ELSE\n               ACCEPT\n           END-IF.\n")
+
 (* Near-misses: a comparison is already a condition. *)
 let t_comparison_ok _ =
   let source =
@@ -380,6 +436,11 @@ let suite =
     "EVALUATE WHEN fn = TRUE refused" >:: t_evaluate_when_eq_true;
     "NOT operand refused" >:: t_not_operand;
     "AND operand refused" >:: t_and_operand;
+    "Data FUNCTION refused" >:: t_data_function;
+    "bytestring FUNCTION refused" >:: t_bytes_function;
+    "G1 FUNCTION refused" >:: t_g1_function;
+    "G2 FUNCTION refused" >:: t_g2_function;
+    "Miller-loop FUNCTION refused" >:: t_mlresult_function;
     "comparison still lowers" >:: t_comparison_ok;
     "TRUE and FALSE still lower" >:: t_true_false_ok;
     "condition name still lowers" >:: t_condition_name_ok;

@@ -870,10 +870,14 @@ let scan_unchecked_tokens ~(filename : string) (toks : ltoken list) :
                   unknown_check_message name )
           | Some klass ->
               symbols (i + 1) kw
+                (* D4 (lane 36 R3): the lexer column [kw.col] is 1-based;
+                   the shared directive stores the 0-based CABOL loc
+                   convention — [origin_text] and the karda print sites
+                   add the one back. *)
                 ({ Cabol_common.Check_policy.klass;
                    file = filename;
                    line = kw.line;
-                   column = kw.col }
+                   column = kw.col - 1 }
                 :: acc))
       | TSemi ->
           if acc = [] then
@@ -973,10 +977,13 @@ let scan_unchecked_lines ~(filename : string) (src : string) :
                   | None -> fail span (unknown_check_message name)
                   | Some klass ->
                       symbols name_end
+                        (* D4 (lane 36 R3): [kw_col] is the 1-based
+                           keyword column used for error spans; the
+                           shared directive stores it 0-based. *)
                         ({ Cabol_common.Check_policy.klass;
                            file = filename;
                            line = line_no;
-                           column = kw_col }
+                           column = kw_col - 1 }
                         :: acc)
               else
                 fail

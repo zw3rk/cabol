@@ -40,6 +40,17 @@ type proven_output_script_hash = {
 type proven_output_script_count_one = {
   proven_count_one_script_hash : Cabol_common.Ast.identifier;
 }
+type binding_kind =
+  | K_table of string * int option
+  | K_element
+  | K_unknown
+(** The kind of value a name binding denotes (R5 round-5 ONE
+    DERIVATION): [K_table (occurs_name, count)] for a table (a
+    list-valued binding: OCCURS, OCCURS DYNAMIC, G1 subordinate lists,
+    LINKAGE tables and exploded OCCURS roots — [count] is [None] for
+    OCCURS DYNAMIC), [K_element] for a scalar read, [K_unknown] when
+    the binding denotes no declared item. [K_unknown] never refuses. *)
+
 type context = {
   vars : (Cabol_common.Ast.identifier * Cps_ast.var) list;
   linkage_fields : (string * (Cabol_common.Ast.identifier * int) list) list;
@@ -70,7 +81,7 @@ type context = {
   select_utxo_names : string list;
   select_script_names : string list;
   local_overrides :
-    (Cabol_common.Ast.identifier * Cps_ast.var) list;
+    (Cabol_common.Ast.identifier * (Cps_ast.var * binding_kind)) list;
   paragraph_bodies :
     (Cabol_common.Ast.identifier * Cps_ast.term) list;
   paragraph_function_writes :
@@ -98,10 +109,10 @@ type context = {
           class only when it is off, so the default term stays the one
           compiled with every check. *)
   cbl57_active : bool;
-      (** CBL-57 (user decision 2026-10-24): a procedure write to a
-          LINKAGE item is a located compile error — on the Cardano
-          target only. Set by [Transform.transform_program_unlocked]
-          from the program's compiler target; default [false]. *)
+      (** Cardano-target gate for the located refusal rules CBL-57,
+          CBL-61 and CBL-62. Set by
+          [Transform.transform_program_unlocked] from the program's
+          compiler target; default [false]. *)
   cbl57_spans : Cabol_common.Ast.write_spans;
       (** Written-operand locations by statement location
           ([program.write_spans], filled by the parser). *)
@@ -111,10 +122,43 @@ type context = {
   function_call_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
       (** Source spans of FUNCTION-call operands
           ([program.function_call_spans], filled by the parser). *)
+  read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
+      (** Read-operand locations ([program.read_operand_spans], filled
+          by the parser). See the [.ml] comment. *)
+  read_qual_chains : (string * string list) list;
+      (** Qualifier lists of the qualifier-dropping read productions
+          ([program.read_qual_chains], filled by the parser). See the
+          [.ml] comment. *)
   iteration_binders : string list;
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT
           listed. See the [.ml] comment. *)
+  string_digits_use : (string * Cabol_common.Ast.loc) option ref;
+      (** Lane 37 (user decision 2026-10-27): first-use record for the
+          shared COBOL-digits formatter. See the [.ml] comment. *)
+  lane37_kinds : (string * [ `Int | `Bytes | `Bool | `List ] list) list;
+      (** Lane 37 round 7 (controller decision 1): storage key to
+          proven representation proofs, from the write-path
+          greatest fixpoint. See the [.ml] comment. *)
+  pattern_binders : string list;
+      (** EVALUATE MATCHING arm binds (CONSTR field names) in scope for
+          the arm body being lowered: each names the scalar the arm's
+          TLet binds (unwrapped by PIC, or raw Data), shadowing any
+          same-named declaration for reads and writes through the
+          shadow. Installed per arm (never leaked to sibling arms or
+          WHEN OTHER); a LINKAGE resolution underneath still reads the
+          field chain, so the check classifies that case as declared.
+          See the [.ml] comment and [Transform_expr.is_pattern_bound]. *)
+  cbl62_multiply_bound : string list;
+      (** CBL-62 single-binding rule (user decision 2026-10-27): uppercase
+          names bound more than once in the program (case-insensitive,
+          after copybook expansion). A name declared more than once, or
+          declared once and also bound by a pattern binder, SELECT, MAP
+          key/value, SEARCH binder, or procedure/entry USING parameter,
+          is never refused by CBL-62 anywhere in that program. Computed
+          once per program by [Transform.transform_program_unlocked];
+          default [] so hand-built contexts keep their previous
+          behaviour. *)
 }
 val empty_context : context
 val lookup_var :

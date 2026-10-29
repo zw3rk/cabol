@@ -39,10 +39,31 @@ let cps_error_surfaced _ =
        true
      with Not_found -> false)
 
+let cbl62_table_refusal_ranged _ =
+  (* CBL-62: the unsubscripted table-field reference refuses with the
+     same text as the CLI and a range covering the reference itself
+     (1-based line 21, `X` at column 10 in the fixture → 0-based
+     line 20, character 10). This is a correction of a wrong pin, not
+     a weakening (the user decision says "located"). *)
+  let ds = diags "test/lsp/fixtures/cbl62_unindexed_table.cabol" in
+  assert_count ~msg:"cbl62 fixture diagnostics" 1 ds;
+  let d = List.hd ds in
+  let diag = (d : Lsp.Types.Diagnostic.t) in
+  let needle = "[CBL-62] X is a table field (G OCCURS 3)" in
+  assert_bool ("expected CBL-62 mention in message, got: " ^ diag.message)
+    (try
+       let _ = Str.search_forward (Str.regexp_string needle) diag.message 0 in
+       true
+     with Not_found -> false);
+  assert_equal ~msg:"cbl62 range start line" 20 diag.range.start.line;
+  assert_equal ~msg:"cbl62 range start character" 10
+    diag.range.start.character
+
 let suite =
   "lsp_diagnostics_parity" >::: [
     "well-formed contracts produce zero diagnostics" >:: well_formed_clean;
     "INSPECT TALLYING guard surfaces a CPS diagnostic" >:: cps_error_surfaced;
+    "CBL-62 refusal is a ranged diagnostic" >:: cbl62_table_refusal_ranged;
   ]
 
 let () = run_test_tt_main suite

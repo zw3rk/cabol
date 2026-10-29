@@ -1,0 +1,602 @@
+(** reg_CBL66_67_68_r8 — lane 36 round 8 (N1/N2/N3) cells.
+
+    N1 (reviewer r3 blocker 1, precedence): CBL-68 on a destination
+    runs only after every check the lowering makes on that destination,
+    including its subscript expressions. A table index (bare or inside
+    a FUNCTION call) reports CBL-62 exactly as L37F (code, message,
+    span +1 per D4); a qualified subscripted destination keeps the
+    write arm's order (the write stays unimplemented without lowering
+    any subscript); a LINKAGE scalar index passes through to the
+    decided width check.
+
+    N2 (reviewer r3 blocker 2, M2 scalar provenance): the lowering's
+    own REDEFINES walks record the alias's/leaf's own OCCURS fact in
+    its redefines_info record ([redef_occurs]/[redef_occurs_dynamic]).
+    CBL-68 treats an alias or group-REDEFINES-leaf destination as
+    scalar only when that record says it has no OCCURS; no record or
+    a table keeps CBL-68 silent (the outcome is then L37F's). A
+    duplicate-name plain alias without OCCURS is decided CBL-68: the
+    lowering writes the alias (byte-identical UPLC to the alias-only
+    program), so the 1-byte MOVE hits the PIC X(3) window.
+
+    N3 (reviewer r3 blocker 3, one classifier): CBL-66/67 judge named
+    operands only through the shared classifier [operand_runtime_kind];
+    the hook and the check agree by construction. The classifier
+    answers Bytes for CURRENT-POLICY-ID and the minting payload
+    symbols exactly where the lowering reads that built-in binding
+    (Minting purpose, no homonym); a WS/LINKAGE/alias/binder homonym
+    or another script purpose gets that binding's answer, or Unknown.
+    The MINTING refusals stay (D2); under SPENDING both exes report
+    the purpose gate (L37F outcome).
+
+    Method: every cell compiles the same source with the HEAD exe
+    ([CABOL_REVIEW_CLI]) and the lane-37 final exe ([CABOL_LANE37_F])
+    at -O1 and default, with CABOL_DEBUG_OPERAND_KIND set so the
+    hook==check agreement is asserted on HEAD's stderr. HEAD refuses
+    with the decided code only where the item the lowering reads or
+    writes triggers it; everywhere else HEAD == L37F (same rc,
+    byte-identical UPLC when both compile, same refusal up to the
+    decided D4 column when both refuse). Refusal messages are pinned
+    exactly, including the decided D4 column.
+
+    Round-8-exe note: the N1 table/arithmetic cells, the four N2
+    duplicate cells, the N2 group-leaf-OCCURS cell, the four MINTING
+    cells, the two SPENDING CPI cells and both homonym cells fail on
+    the round-7 exe (CBL-68 instead of CBL-62; CBL-68 on the
+    duplicates; Unknown hook; CBL-66/67 instead of the purpose gate;
+    alphanumeric instead of integer). The guard cells (qualified
+    subscript, LINKAGE index, duplicate plain alias, group-leaf
+    twins, SPENDING payload) pass there too.
+*)
+
+open OUnit2
+
+let head_exe =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some e -> e
+  | None ->
+      failwith "reg_CBL66_67_68_r8 requires CABOL_REVIEW_CLI (the HEAD exe)"
+
+let base_exe =
+  match Sys.getenv_opt "CABOL_LANE37_F" with
+  | Some e -> e
+  | None ->
+      failwith "reg_CBL66_67_68_r8 requires CABOL_LANE37_F (the L37F exe)"
+
+let raw_tmp = Filename.get_temp_dir_name ()
+
+(** The hook names the hook assertions observe, passed explicitly on
+    every child compile command (the reg_CBL37_unknown_is_main idiom):
+    a test-stanza setenv does not reach grandchildren under
+    `dune exec`, so ambient inheritance alone is not reliable. *)
+let hook_env = "CABOL_DEBUG_OPERAND_KIND=CURRENT-POLICY-ID,DATUM"
+
+let compile_with exe ~source ~opt =
+  let path = Filename.temp_file ~temp_dir:raw_tmp "r8" ".cabol" in
+  let out = path ^ ".uplc" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  let cmd =
+    Printf.sprintf "env %s %s compile %s -o %s%s"
+      (Filename.quote hook_env) (Filename.quote exe)
+      (Filename.quote path) (Filename.quote out)
+      (if opt = "o1" then " -O 1" else "")
+  in
+  let ic = Unix.open_process_in (cmd ^ " 2>&1") in
+  let buf = Buffer.create 1024 in
+  (try
+     while true do
+       Buffer.add_channel buf ic 1
+     done
+   with End_of_file -> ());
+  let output = Buffer.contents buf in
+  let rc =
+    match Unix.close_process_in ic with
+    | Unix.WEXITED n -> n
+    | _ -> 127
+  in
+  (try Sys.remove path with Sys_error _ -> ());
+  (rc, output, out)
+
+let unlink_quiet path = try Sys.remove path with Sys_error _ -> ()
+
+(** The refusal line with any temporary file path normalized away (HEAD
+    and L37F compile different temp files): the first line containing
+    "error:", cut to after ".cabol:" when present. *)
+let refusal_text output =
+  let lines = String.split_on_char '\n' output in
+  let cut_after needle line =
+    let nn = String.length needle and hn = String.length line in
+    let rec go i =
+      if i + nn > hn then None
+      else if String.sub line i nn = needle then
+        Some (String.trim (String.sub line (i + nn) (hn - i - nn)))
+      else go (i + 1)
+    in
+    go 0
+  in
+  let contains needle hay =
+    let nn = String.length needle and hn = String.length hay in
+    let rec go i =
+      if i + nn > hn then false
+      else if String.sub hay i nn = needle then true
+      else go (i + 1)
+    in
+    go 0
+  in
+  let rec find = function
+    | [] -> String.trim output
+    | line :: rest -> (
+        if contains "error:" line then (
+          match cut_after ".cabol:" (String.trim line) with
+          | Some rest -> rest
+          | None -> String.trim line)
+        else find rest)
+  in
+  find lines
+
+(** Diagnostic code of a refusal line: the bracketed [CBL-nn] token. *)
+let diag_code line =
+  match (try Some (String.index line '[') with Not_found -> None) with
+  | None -> String.trim line
+  | Some i -> (
+      match (try Some (String.index_from line i ']') with Not_found -> None) with
+      | None -> String.trim line
+      | Some j -> String.sub line i (j - i + 1))
+
+let uplc_equal p q =
+  try
+    let hic = open_in_bin p in
+    let mic = open_in_bin q in
+    let hn = in_channel_length hic in
+    let mn = in_channel_length mic in
+    let hs = really_input_string hic hn in
+    let ms = really_input_string mic mn in
+    close_in hic;
+    close_in mic;
+    hs = ms
+  with Sys_error _ -> false
+
+let contains needle hay =
+  let nn = String.length needle and hn = String.length hay in
+  let rec go i =
+    if i + nn > hn then false
+    else if String.sub hay i nn = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+type expectation =
+  | HeadRefuses of { code : string; message : string; hint : string }
+  | BothRefuse of { head_message : string; base_message : string }
+  | Identical
+
+type cell = {
+  cname : string;
+  purpose : string;
+  ws : string;
+  linkage : string;
+  body : string;
+  hook : string;
+  expect : expectation;
+  rule : string;
+}
+
+let prog ~purpose ~ws ~linkage ~body =
+  "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. PROBE.\n       SCRIPT-PURPOSE. "
+  ^ purpose
+  ^ ".\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n"
+  ^ ws ^ linkage
+  ^ "       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n" ^ body
+  ^ "       END CONTRACT PROBE.\n"
+
+(** N1/N2/N3 refusal-message pins (HEAD text, decided D4 column). *)
+
+let n1_tbl_head =
+  "13:26: error: [CBL-62] IDX is a table field (IDX OCCURS 2); use IDX(n)"
+
+let n1_tbl_base =
+  "13:25: error: [CBL-62] IDX is a table field (IDX OCCURS 2); use IDX(n)"
+
+let n1_arith_head =
+  "13:47: error: [CBL-62] IDX is a table field (IDX OCCURS 2); use IDX(n)"
+
+let n1_arith_base =
+  "13:46: error: [CBL-62] IDX is a table field (IDX OCCURS 2); use IDX(n)"
+
+let n1_unimpl =
+  "CPS transformation error: Unsupported pattern: Qualified array field \
+   assignment in MOVE not yet implemented"
+
+let n1_link68 =
+  "19:19: error: [CBL-68] literal is 1 bytes but N is PIC X(3); use a \
+   3-byte literal or PIC X(1)"
+
+let n2_dupe68 =
+  "error: [CBL-68] literal is 1 bytes but N is PIC X(3); use a 3-byte \
+   literal or PIC X(1)"
+
+let n3_pol67 =
+  "12:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with numeric \
+   literal 1"
+
+let n3_pol66_head =
+  "12:15: error: [CBL-66] IF condition must be a condition (comparison, \
+   condition name, Bool function); got an alphanumeric expression"
+
+let n3_pay67 =
+  "20:15: error: [CBL-67] cannot compare DATUM with numeric literal 1"
+
+let n3_pay66_head =
+  "20:15: error: [CBL-66] IF condition must be a condition (comparison, \
+   condition name, Bool function); got an alphanumeric expression"
+
+let n3_spend suffix =
+  "12:"
+  ^ suffix
+  ^ ": CURRENT-POLICY-ID requires SCRIPT-PURPOSE. MINTING. (the policy \
+     id exists only in Minting ScriptInfo); SPENDING ScriptInfo carries \
+     no policy id"
+
+let n3_homws66 =
+  "12:15: error: [CBL-66] IF condition must be a condition (comparison, \
+   condition name, Bool function); got an integer expression"
+
+let ws_tab_idx =
+  "       01 N PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 IDX PIC 9 \
+   OCCURS 2 TIMES VALUE 1.\n"
+
+let lk_idx =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 FILLER \
+   PIC X(1).\n       05 FILLER PIC X(1).\n       05 SCRIPT-INFO.\n       10 \
+   INPUT-DATA.\n       15 IDX PIC 9.\n"
+
+let lk_pay_x =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n       10 \
+   FILLER PIC X.\n       05 RDM.\n       10 FILLER PIC X.\n       05 \
+   SCRIPT-INFO.\n       10 DATUM PIC X(28).\n"
+
+let lk_pay_9 =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n       10 \
+   FILLER PIC X.\n       05 RDM.\n       10 FILLER PIC X.\n       05 \
+   SCRIPT-INFO.\n       10 DATUM PIC 9(5).\n"
+
+let lk_pay_bare =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n       10 \
+   FILLER PIC X.\n       05 RDM.\n       10 FILLER PIC X.\n       05 \
+   SCRIPT-INFO.\n       10 DATUM.\n"
+
+let ws_9 = "       01 N PIC 9 VALUE 7.\n"
+
+let if7 cond =
+  "           IF " ^ cond
+  ^ "\n               GOBACK RETURNING 7\n           ELSE\n               GOBACK \
+     RETURNING 8\n           END-IF.\n"
+
+let cells =
+  [
+    (* N1: the subscript checks precede CBL-68 on the destination. *)
+    {
+      cname = "r8-n1-table";
+      purpose = "SPENDING";
+      ws = ws_tab_idx;
+      linkage = "";
+      body =
+        "           MOVE \"A\" TO N(IDX).\n           GOBACK RETURNING N(1).\n";
+      hook = "";
+      expect =
+        BothRefuse { head_message = n1_tbl_head; base_message = n1_tbl_base };
+      rule = "table index: CBL-68 after the index check; CBL-62 wins";
+    };
+    {
+      cname = "r8-n1-arith";
+      purpose = "SPENDING";
+      ws = ws_tab_idx;
+      linkage = "";
+      body =
+        "           MOVE \"A\" TO N(FUNCTION ADD-INTEGER(IDX, \
+         1)).\n           GOBACK RETURNING N(1).\n";
+      hook = "";
+      expect =
+        BothRefuse
+          { head_message = n1_arith_head; base_message = n1_arith_base };
+      rule = "call index holding a table name: the argument check wins";
+    };
+    {
+      cname = "r8-n1-qualsub";
+      purpose = "SPENDING";
+      ws =
+        "       01 G.\n       05 F PIC X(3) VALUE \"ABC\".\n       01 IDX PIC 9 \
+         OCCURS 2 TIMES VALUE 1.\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO F OF G(IDX).\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        BothRefuse { head_message = n1_unimpl; base_message = n1_unimpl };
+      rule =
+        "qualified subscripted write stays unimplemented on both (no \
+         subscript is lowered there)";
+    };
+    {
+      cname = "r8-n1-linkage";
+      purpose = "SPENDING";
+      ws = "       01 N PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n";
+      linkage = lk_idx;
+      body =
+        "           MOVE \"A\" TO N(IDX).\n           GOBACK RETURNING N(1).\n";
+      hook = "";
+      expect =
+        HeadRefuses { code = "CBL-68"; message = n1_link68; hint = "" };
+      rule =
+        "LINKAGE scalar index is a read (no CBL-57); the decided width \
+         check fires";
+    };
+    (* N2: the record's OCCURS fact decides alias/leaf scalar-ness. *)
+    {
+      cname = "r8-n2-dupe-occurs";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 N REDEFINES X PIC \
+         X(3) OCCURS 2 TIMES.\n       01 H.\n       05 N PIC X VALUE \"A\".\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
+      hook = "";
+      expect = Identical;
+      rule = "duplicate own-OCCURS alias: record says table; L37F outcome";
+    };
+    {
+      cname = "r8-n2-dupe-grpleaf";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 R REDEFINES \
+         X.\n       05 N PIC X(3) OCCURS 2 TIMES.\n       01 H.\n       05 N PIC \
+         X VALUE \"A\".\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
+      hook = "";
+      expect = Identical;
+      rule = "duplicate group-leaf OCCURS: record says table; L37F outcome";
+    };
+    {
+      cname = "r8-n2-dupe-occurs-after";
+      purpose = "SPENDING";
+      ws =
+        "       01 H.\n       05 N PIC X VALUE \"A\".\n       01 X PIC X(6) \
+         VALUE \"ABCDEF\".\n       01 N REDEFINES X PIC X(3) OCCURS 2 TIMES.\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
+      hook = "";
+      expect = Identical;
+      rule = "plain-first duplicate own-OCCURS alias: L37F outcome";
+    };
+    {
+      cname = "r8-n2-dupe-grpleaf-after";
+      purpose = "SPENDING";
+      ws =
+        "       01 H.\n       05 N PIC X VALUE \"A\".\n       01 X PIC X(6) \
+         VALUE \"ABCDEF\".\n       01 R REDEFINES X.\n       05 N PIC X(3) \
+         OCCURS 2 TIMES.\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
+      hook = "";
+      expect = Identical;
+      rule = "plain-first duplicate group leaf: L37F outcome";
+    };
+    {
+      cname = "r8-n2-dupe-plain";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 N REDEFINES X PIC \
+         X(3).\n       01 H.\n       05 N PIC X VALUE \"A\".\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        HeadRefuses { code = "CBL-68"; message = "15:19: " ^ n2_dupe68; hint = "" };
+      rule =
+        "duplicate plain alias: the lowering writes the alias window \
+         (dupe UPLC == alias-only UPLC), so the 1-byte MOVE is decided \
+         CBL-68";
+    };
+    {
+      cname = "r8-n2-dupe-grpleaf-plain";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 R REDEFINES \
+         X.\n       05 N PIC X(3).\n       01 H.\n       05 N PIC X VALUE \"A\".\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        HeadRefuses { code = "CBL-68"; message = "16:19: " ^ n2_dupe68; hint = "" };
+      rule = "duplicate group leaf without OCCURS: the lowering writes \
+              the leaf window, so the 1-byte MOVE is decided CBL-68";
+    };
+    {
+      cname = "r8-n2-dupe-grpleaf-plain-after";
+      purpose = "SPENDING";
+      ws =
+        "       01 H.\n       05 N PIC X VALUE \"A\".\n       01 X PIC X(6) \
+         VALUE \"ABCDEF\".\n       01 R REDEFINES X.\n       05 N PIC X(3).\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        HeadRefuses { code = "CBL-68"; message = "16:19: " ^ n2_dupe68; hint = "" };
+      rule = "plain-first duplicate group leaf: decided CBL-68";
+    };
+    {
+      cname = "r8-n2-grpleaf-plain";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 GRP REDEFINES \
+         X.\n       05 N PIC X(3).\n";
+      linkage = "";
+      body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        HeadRefuses { code = "CBL-68"; message = "14:19: " ^ n2_dupe68; hint = "" };
+      rule = "group leaf without OCCURS: scalar window; decided CBL-68";
+    };
+    (* N3: one classifier for named operands; hook and check agree. *)
+    {
+      cname = "r8-n3-pol67";
+      purpose = "MINTING";
+      ws = ws_9;
+      linkage = "";
+      body = if7 "CURRENT-POLICY-ID = 1";
+      hook = "CURRENT-POLICY-ID: Bytes";
+      expect =
+        HeadRefuses { code = "CBL-67"; message = n3_pol67; hint = "" };
+      rule = "MINTING policy id vs number: CBL-67 stays; hook Bytes";
+    };
+    {
+      cname = "r8-n3-pol66";
+      purpose = "MINTING";
+      ws = ws_9;
+      linkage = "";
+      body = if7 "CURRENT-POLICY-ID = TRUE";
+      hook = "CURRENT-POLICY-ID: Bytes";
+      expect =
+        HeadRefuses { code = "CBL-66"; message = n3_pol66_head; hint = "" };
+      rule = "MINTING policy id as condition: CBL-66 stays; hook Bytes";
+    };
+    {
+      cname = "r8-n3-pay67";
+      purpose = "MINTING";
+      ws = ws_9;
+      linkage = lk_pay_x;
+      body = if7 "DATUM = 1";
+      hook = "DATUM: Bytes";
+      expect =
+        HeadRefuses { code = "CBL-67"; message = n3_pay67; hint = "" };
+      rule = "MINTING PIC X payload symbol vs number: CBL-67; hook Bytes";
+    };
+    {
+      cname = "r8-n3-pay66";
+      purpose = "MINTING";
+      ws = ws_9;
+      linkage = lk_pay_x;
+      body = if7 "DATUM = TRUE";
+      hook = "DATUM: Bytes";
+      expect =
+        HeadRefuses { code = "CBL-66"; message = n3_pay66_head; hint = "" };
+      rule = "MINTING PIC X payload symbol as condition: CBL-66; hook Bytes";
+    };
+    {
+      cname = "r8-n3-spend67";
+      purpose = "SPENDING";
+      ws = ws_9;
+      linkage = "";
+      body = if7 "CURRENT-POLICY-ID = 1";
+      hook = "";
+      expect =
+        BothRefuse
+          { head_message = n3_spend "12"; base_message = n3_spend "11" };
+      rule = "SPENDING policy id: the purpose gate (L37F outcome)";
+    };
+    {
+      cname = "r8-n3-spend66";
+      purpose = "SPENDING";
+      ws = ws_9;
+      linkage = "";
+      body = if7 "CURRENT-POLICY-ID = TRUE";
+      hook = "";
+      expect =
+        BothRefuse
+          { head_message = n3_spend "12"; base_message = n3_spend "11" };
+      rule = "SPENDING policy id as condition: the purpose gate";
+    };
+    {
+      cname = "r8-n3-spend-pay";
+      purpose = "SPENDING";
+      ws = ws_9;
+      linkage = lk_pay_bare;
+      body = if7 "DATUM = 1";
+      hook = "";
+      expect = Identical;
+      rule = "SPENDING payload: not a builtin binding; lenient on both";
+    };
+    {
+      cname = "r8-n3-homonym-ws";
+      purpose = "MINTING";
+      ws = "       01 CURRENT-POLICY-ID PIC 9 VALUE 1.\n";
+      linkage = "";
+      body = if7 "CURRENT-POLICY-ID = TRUE";
+      hook = "CURRENT-POLICY-ID: Int";
+      expect =
+        HeadRefuses { code = "CBL-66"; message = n3_homws66; hint = "" };
+      rule = "WS homonym shadows the builtin: the homonym's answer";
+    };
+    {
+      cname = "r8-n3-homonym-link";
+      purpose = "MINTING";
+      ws = ws_9;
+      linkage = lk_pay_9;
+      body = if7 "DATUM = 1";
+      hook = "DATUM: Int";
+      expect = Identical;
+      rule = "LINKAGE homonym shadows the builtin: the homonym's answer";
+    };
+  ]
+
+let run_cell (c : cell) _ =
+  let source = prog ~purpose:c.purpose ~ws:c.ws ~linkage:c.linkage ~body:c.body in
+  List.iter
+    (fun opt ->
+      let h_rc, h_out, h_uplc = compile_with head_exe ~source ~opt in
+      let b_rc, b_out, b_uplc = compile_with base_exe ~source ~opt in
+      let tag = Printf.sprintf "%s@%s" c.cname opt in
+      (if c.hook <> "" then
+         assert_bool
+           (tag ^ ": hook/classifier agreement (" ^ c.hook ^ ")")
+           (contains c.hook h_out));
+      (match c.expect with
+      | HeadRefuses { code; message; hint } ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
+            (h_rc <> 0);
+          assert_equal ~msg:(tag ^ ": code") ("[" ^ code ^ "]")
+            (diag_code (refusal_text h_out));
+          assert_equal ~msg:(tag ^ ": message") message
+            (refusal_text h_out);
+          (if hint <> "" then
+             assert_bool (tag ^ ": hint") (contains hint h_out));
+          assert_equal ~msg:(tag ^ ": L37F refuses") 0 b_rc;
+          unlink_quiet h_uplc;
+          unlink_quiet b_uplc
+      | BothRefuse { head_message; base_message } ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD compiles, want refusal" tag)
+            (h_rc <> 0);
+          assert_bool
+            (Printf.sprintf "%s: L37F compiles, want refusal" tag)
+            (b_rc <> 0);
+          assert_equal ~msg:(tag ^ ": HEAD message") head_message
+            (refusal_text h_out);
+          assert_equal ~msg:(tag ^ ": L37F message") base_message
+            (refusal_text b_out);
+          unlink_quiet h_uplc;
+          unlink_quiet b_uplc
+      | Identical ->
+          assert_equal ~msg:(tag ^ " compile rc") b_rc h_rc;
+          assert_equal ~msg:(tag ^ ": HEAD refuses") 0 h_rc;
+          let eq = uplc_equal h_uplc b_uplc in
+          unlink_quiet h_uplc;
+          unlink_quiet b_uplc;
+          assert_bool (tag ^ ": UPLC bytes differ") eq);
+      Gc.full_major ())
+    [ "o1"; "default" ]
+
+let test_counts _ =
+  let n = List.length cells in
+  Printf.printf "cells=%d\n" n;
+  assert_equal ~msg:"cell count" 21 n
+
+let suite =
+  "reg_CBL66_67_68_r8"
+  >::: ("counts" >:: test_counts)
+       :: List.map (fun c -> ("cell " ^ c.cname) >:: run_cell c) cells
+
+let () = run_test_tt_main suite

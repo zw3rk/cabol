@@ -475,7 +475,8 @@ let has_module_skeleton (source : string) : bool =
   first_content (String.split_on_char '\n' source)
 
 (* Directives of a checked locked program, in source order. The span
-   column is the 1-based column of `:-`. *)
+   column is the 1-based column of `:-`; the shared directive stores
+   it 0-based (D4, lane 36 R3). *)
 let unchecked_directives ~filename (program : Locked_typed.program) =
   List.map
     (fun (klass, span) ->
@@ -483,7 +484,7 @@ let unchecked_directives ~filename (program : Locked_typed.program) =
         Cabol_common.Check_policy.klass;
         file = filename;
         line = span.Syntax.start_pos.Syntax.line;
-        column = span.Syntax.start_pos.Syntax.column;
+        column = span.Syntax.start_pos.Syntax.column - 1;
       })
     program.unchecked
 
@@ -552,7 +553,10 @@ let scan_unchecked ~filename source =
                           Cabol_common.Check_policy.klass;
                           file = filename;
                           line = line_no;
-                          column = neck_column;
+                          (* D4 (lane 36 R3): [neck_column] is the 1-based
+                             `:-` column used for error spans; the shared
+                             directive stores it 0-based. *)
+                          column = neck_column - 1;
                         }
   in
   let rec loop acc line_no = function
