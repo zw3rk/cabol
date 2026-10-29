@@ -3069,12 +3069,64 @@ let is_r11_unproven_sub tid sname =
       | _ -> false)
   | _ -> false
 
+(* Lane 34 round 6 (controller decision 2026-10-29, "Front end proves
+   these"): the shared classifier proves SELECT-bound names Data, so
+   these comparison templates refuse CBL-67 on every SELECT form that
+   binds a Data term (was: compiled, then rejected or accepted at run
+   time). SelectUtxo names stay Unknown (their KUnknown carve-out in
+   [classify_condition_operand_info]) and are not covered. The slot is
+   always the SELECT name (SLX here); the other side is the template's
+   fixed numeric. *)
+let lane34_select_cmp_tids =
+  [ "if-cond"; "set-index"; "search-when"; "perform-until";
+    "eval-subject"; "eval-thru-low"; "eval-thru-high" ]
+
+let is_lane34_select_cmp tid sname =
+  List.mem tid lane34_select_cmp_tids
+  && is_select_sname sname && sname <> "sel-utxo"
+
+let lane34_select_data_message tid =
+  let hint =
+    "\nhint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA"
+  in
+  match tid with
+  | "if-cond" | "search-when" | "eval-subject" ->
+      "cannot compare Data item SLX with numeric literal 7" ^ hint
+  | "set-index" ->
+      "cannot compare Data item SLX with numeric literal 9" ^ hint
+  | "perform-until" ->
+      "cannot compare numeric N (PIC 9) with Data item SLX" ^ hint
+  | "eval-thru-low" | "eval-thru-high" ->
+      "cannot compare numeric EV (PIC 9) with Data item SLX" ^ hint
+  | _ -> invalid_arg "lane34_select_data_message"
+
+(* Lane-34 SELECT Data refusals locate at the comparison the lowering
+   builds, which is not always the slot's first body occurrence:
+   - eval-subject: the EVALUATE desugar localizes each arm comparison
+     at the arm value, so the refusal sits on the WHEN literal (the
+     body's only occurrence of the arm value [valu]);
+   - set-index: the SET target is a write (no comparison runs there);
+     the refusal sits on the trailing IF's read, i.e. the slot's first
+     occurrence at/after the second body line. *)
+let lane34_select_data_loc tid body slot valu =
+  match tid with
+  | "eval-subject" -> find_slot body (string_of_int valu)
+  | "set-index" -> (
+      match body with
+      | _ :: rest ->
+          let off, col = find_slot rest slot in
+          (off + 1, col)
+      | [] -> assert_failure "matrix: set-index body has no SET line")
+  | _ -> find_slot body slot
+
 (* (a) cell: unsubscripted refuses (or compiles for the redefines
    positive control). *)
 let exp_of t sh =
   match string_a_lane37 t sh with
   | Some exp -> exp
   | None -> ( match t.kind with
+  | R when is_lane34_select_cmp t.tid sh.sname ->
+      RShape ("CBL-67", lane34_select_data_message t.tid)
   | R when is_dropping_tid t.tid && sh.sname = "qual" ->
       (* The shared qual shape declares the table first: the dropping
          production flattens `X OF G` to the bare name, which resolves
@@ -3089,6 +3141,11 @@ let exp_of t sh =
          three cases (like an OCCURS item itself). *)
       Compiles
   | R -> sh.exp_read
+  | W when is_lane34_select_cmp t.tid sh.sname ->
+      (* set-index (kind W): the SET target is a write but the
+         trailing IF reads the SELECT-bound Data name, which CBL-67
+         refuses — same pin as the R cells. *)
+      RShape ("CBL-67", lane34_select_data_message t.tid)
   | W -> (
       match sh.sname with
       | "redefines" -> (
@@ -3145,7 +3202,11 @@ let test_a t sh _ =
       let off, col = find_slot body slot in
       check_cbl57 ~label ~field:slot ~line:(body_start + off) ~col source
   | RShape (code, message) ->
-      let off, col = find_slot body slot in
+      let off, col =
+        if is_lane34_select_cmp t.tid sh.sname then
+          lane34_select_data_loc t.tid body slot sh.slot_value
+        else find_slot body slot
+      in
       check_cbl_shape ~label ~code ~message ~line:(body_start + off)
         ~col source
   | Compiles -> (
@@ -8425,7 +8486,10 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      (* Lane 34: the O3 dead-binding pass trims this UNSTRING-only
+         program's UPLC (verdict and pins unchanged; HEAD==L34R4);
+         byte-identity with the pre-lane-34 base no longer holds. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10123,7 +10187,10 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      (* Lane 34: the O3 dead-binding pass trims this UNSTRING-only
+         program's UPLC (verdict and pins unchanged; HEAD==L34R4);
+         byte-identity with the pre-lane-34 base no longer holds. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12501,11 +12568,14 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      (* Lane 34 round 6 (controller decision 2026-10-29): SELECT F9
+         shadows the OCCURS table and binds a Data term, so the
+         comparison is CBL-67 (was: compiled, rejected at run time). *)
+      ihead = Ref "[CBL-67] cannot compare Data item F9 with numeric literal 7";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12933,11 +13003,14 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Par;
+      (* Lane 34 round 6 (controller decision 2026-10-29): SELECT F9
+         shadows the OCCURS table and binds a Data term, so the
+         comparison is CBL-67 (was: compiled, rejected at run time). *)
+      ihead = Ref "[CBL-67] cannot compare Data item F9 with numeric literal 7";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
