@@ -64,8 +64,14 @@ val current_stmt_node
 val with_stmt_node
   : Cabol_common.Ast.statement Cabol_common.Ast.node -> (unit -> 'a) -> 'a
 
-(** Lane 38 R4 X4: deferred lane-38 refusals. See the [.ml] comment. *)
+(** Lane 38 R4 X4, R5 Z2/Z3: deferred lane-38 refusals. See the [.ml]
+    comment. [lane38_flush] raises the smallest-source-order recorded
+    refusal (no-op when empty); [lane38_first_in_source_order] observes
+    it without raising. *)
 val lane38_record : Cabol_common.Ast.loc -> string -> string -> unit
+val lane38_flush : unit -> unit
+val lane38_first_in_source_order
+  : unit -> (Cabol_common.Ast.loc * string * string) option
 val with_lane38_defer : (unit -> 'a) -> 'a
 
 (** Create basic CPS terms *)

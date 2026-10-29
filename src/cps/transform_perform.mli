@@ -10,7 +10,11 @@ val bind_primop :
   Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val mk_var : Cps_ast.var -> Cps_ast.term
 val mk_value : Cps_ast.value -> Cps_ast.term
+(* Lane 38 R5 Z2: [~toplevel] marks a top-level statement list (a
+   rest continuation): statements flush the deferred lane-38 record
+   between each other. Nested lists keep the default [false]. *)
 type transform_stmts_fn =
+    ?toplevel:bool ->
     Transform_context.context ->
     Cabol_common.Ast.statement Cabol_common.Ast.node list ->
     Cps_ast.term

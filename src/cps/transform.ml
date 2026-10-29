@@ -6547,9 +6547,9 @@ and transform_call_stmt ctx call =
     [CpsPatterns.sequence] splice/wrap: every terminal VUnit in
     the previous statement is replaced by the rest term, falling
     back to TLet-wrap when no terminal VUnit exists. *)
-and transform_stmts ctx stmts =
-  transform_stmts_with_tail ?cps_tail:None ctx stmts
-and transform_stmts_with_tail ?cps_tail ctx stmts =
+and transform_stmts ?(toplevel = false) ctx stmts =
+  transform_stmts_with_tail ?cps_tail:None ~toplevel ctx stmts
+and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
   let rec go ctx = function
     | [] -> mk_value VUnit
     | [ s ] -> (
@@ -6597,7 +6597,11 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                 try_input_script_two_count_output_value_guard_fusion ctx
                   s first_if_stmt second_stmt second_if_stmt output_stmt
                   output_if_stmt value_stmt value_if_stmt after_value
-                  (fun () -> go ctx after_value)
+                  (fun () ->
+                    (* Z2: the fused head (several top-level statements
+                       in one lowering call) flushes before the rest. *)
+                    if toplevel then Utils.lane38_flush ();
+                    go ctx after_value)
             | _ -> None
           in
           match fused_two_count_output_value_guard with
@@ -6608,7 +6612,10 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
             | first_if_stmt :: second_stmt :: second_if_stmt :: after_second ->
                 try_input_script_two_count_one_guard_fusion ctx
                   s first_if_stmt second_stmt second_if_stmt after_second
-                  (fun () -> go ctx after_second)
+                  (fun () ->
+                    (* Z2: the fused head flushes before the rest. *)
+                    if toplevel then Utils.lane38_flush ();
+                    go ctx after_second)
             | _ -> None
           in
           match fused_two_count_guard with
@@ -6619,7 +6626,10 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
             | count_if_stmt :: sum_stmt :: sum_if_stmt :: after_sum ->
                 try_output_script_count_one_value_guard_fusion ctx
                   s count_if_stmt sum_stmt sum_if_stmt after_sum
-                  (fun () -> go ctx after_sum)
+                  (fun () ->
+                    (* Z2: the fused head flushes before the rest. *)
+                    if toplevel then Utils.lane38_flush ();
+                    go ctx after_sum)
             | _ -> None
           in
           match fused_count_value_guard with
@@ -6627,7 +6637,10 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
           | None -> (
           match
             try_reject_guard_fusion ctx s next rest_after
-              (fun next_ctx -> go next_ctx rest_after)
+              (fun next_ctx ->
+                (* Z2: the fused head flushes before the rest. *)
+                if toplevel then Utils.lane38_flush ();
+                go next_ctx rest_after)
           with
           | Some term -> term
           | None -> (
@@ -6710,6 +6723,10 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                       ctx txinfo_idx n
                   in
                   let s_term = transform_stmt cached_ctx s in
+                  (* Z2: same top-level boundary as the plain path. *)
+                  let () =
+                    if toplevel then Utils.lane38_flush ()
+                  in
                   let rest_term = go cached_ctx rest in
                   let body =
                     if Utils.has_terminal_unit s_term then
@@ -6725,9 +6742,12 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      (a function return application when inside a
                      function body), so a loop ending the rest exits
                      through it instead of VUnit. With [cps_tail=None]
-                     the closure is exactly [transform_stmts]. *)
-                  let tail_stmts ctx' ss =
-                    transform_stmts_with_tail ?cps_tail ctx' ss
+                     the closure is exactly [transform_stmts]. Z2: the
+                     rest is a top-level continuation, so it flushes
+                     between statements exactly like [transform_stmts]
+                     with [~toplevel:true]. *)
+                  let tail_stmts ?(toplevel = false) ctx' ss =
+                    transform_stmts_with_tail ?cps_tail ~toplevel ctx' ss
                   in
                   (* Merged CBL-57/CBL-62: the fusion path bypasses
                      [transform_stmt], so scope the statement here with
@@ -6735,7 +6755,10 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      tail-loop arms above. Body and rest statements set
                      (and restore) their own spans as they lower, so
                      every refusal carries its operand's location on
-                     every route. X4: same statement boundary. *)
+                     every route. X4: same statement boundary. Z2: the
+                     PERFORM/rest split flushes inside the fast paths
+                     (before the first rest statement) and between rest
+                     statements (the rest lowers with ~toplevel:true). *)
                   Utils.with_lane38_defer (fun () ->
                       Utils.with_stmt_node s (fun () ->
                           Transform_perform.transform_perform_stmt_with_rest
@@ -6743,6 +6766,16 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                             ~site:s.loc ctx ~rest_stmts:rest p))
               | _ ->
                   let s_term = transform_stmt ctx s in
+                  (* Z2: top-level statement boundary. The PERFORM fast
+                     paths lower their rest inside one defer, so a rest
+                     list running under an outer defer flushes between
+                     its statements here; nested lists (toplevel=false)
+                     keep the shared X4 record. At depth 0 the
+                     per-statement wrapper already flushed, so this is a
+                     no-op there. *)
+                  let () =
+                    if toplevel then Utils.lane38_flush ()
+                  in
                   let rest_term = go ctx rest in
                   if Utils.has_terminal_unit s_term then
                     Utils.replace_terminal_unit s_term rest_term
@@ -7358,7 +7391,8 @@ let transform_procedure ctx proc_div =
       let raw_bodies =
         List.map (fun (para : paragraph node) ->
           let stmts = List.concat para.node.sentences in
-          (para.node.name, transform_stmts ctx stmts)
+          (* Z2: a paragraph body is a top-level statement list. *)
+          (para.node.name, transform_stmts ~toplevel:true ctx stmts)
         ) rest
       in
       (* DEBT-D9 step 1: default-off per-paragraph size diagnostic.
@@ -7413,7 +7447,8 @@ let transform_procedure ctx proc_div =
           let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
           (* Stage 3: transform the entry paragraph and substitute its
              markers using the fully-resolved body map. *)
-          let entry_body = transform_stmts ctx entry_stmts in
+          (* Z2: the entry paragraph is a top-level statement list. *)
+          let entry_body = transform_stmts ~toplevel:true ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           final_body
       | funcs ->
@@ -7462,7 +7497,7 @@ let transform_procedure ctx proc_div =
                   if Transform_perform.paragraph_needs_retransform
                        ~paragraph_names:ctx.paragraph_names
                        ~func_names ~para_callees stmts
-                  then Some (name, transform_stmts ctx_ext stmts)
+                  then Some (name, transform_stmts ~toplevel:true ctx_ext stmts)
                   else Some (name, List.assoc name raw_bodies))
               rest
           in
@@ -7506,7 +7541,7 @@ let transform_procedure ctx proc_div =
                 (* One resolved chunk body ending in [kapp]. *)
                 let build_chunk chunk_stmts =
                   let body =
-                    transform_stmts_with_tail ~cps_tail:kapp
+                    transform_stmts_with_tail ~toplevel:true ~cps_tail:kapp
                       fn_ctx chunk_stmts
                   in
                   let body, _ =
@@ -7604,7 +7639,8 @@ let transform_procedure ctx proc_div =
           (* Stage 3: entry with extended loop threading, Phase A
              with the pasted map, Phase B to calls, then one TLet
              per function (callees outermost). *)
-          let entry_body = transform_stmts ctx_ext entry_stmts in
+          (* Z2: the entry paragraph is a top-level statement list. *)
+          let entry_body = transform_stmts ~toplevel:true ctx_ext entry_stmts in
           let entry_resolved, _ =
             Transform_perform.substitute_paragraph_markers
               resolved_pasted entry_body
