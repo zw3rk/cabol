@@ -964,6 +964,21 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Lane 38 round 3 (W1): write-precision cells for the shared
+; classifier (equal-kind keeps, disagreeing/unproven drops).
+; CABOL_L38_BASE (the BASE exe) is supplied by the lane runner.
+(test
+ (name reg_CBL38_write_precision)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_write_precision)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
 ; raises; dotted copybook names expand cleanly.
 (test

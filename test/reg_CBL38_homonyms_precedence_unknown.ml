@@ -26,10 +26,10 @@
       arithmetic and LENGTH OF kinds are syntactic by decision
       (S2 bullet 2) and carry no hook assertion.
 
-    The P1 self-write shape (named argument whose storage the
-    fixpoint leaves unproven) is NOT re-pinned here: the round-1
-    refusal cells cover it and currently fail on HEAD (controller
-    decision pending: r1-P1 vs r2-S2-proven-only). *)
+    The P1 self-write shape (an equal-kind write keeping the
+    argument's proof under W1) is covered by the round-1 refusal
+    cells and the W1 write-precision suite
+    (reg_CBL38_write_precision), not re-pinned here. *)
 
 open OUnit2
 

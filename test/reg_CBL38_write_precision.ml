@@ -1,0 +1,393 @@
+(** reg_CBL38_write_precision — lane 38 round 3 (W1) cells.
+
+    Write-precision cells for the shared classifier: a write whose
+    source kind is proven and equal to the destination's proven kind
+    keeps the proof ([lane38_copy_keeps_proof]: literals, FUNCTION
+    results via the Type_checker result table, arithmetic results,
+    proven named operands); a write of a different or unproven kind
+    still drops it (Unknown). Run exe-based: every cell compiles the
+    same source with the HEAD exe ([CABOL_REVIEW_CLI]) and the BASE
+    exe ([CABOL_L38_BASE], lane 36 final l36-88ab611f4) at -O 1 and
+    default.
+
+    - Keeping: an equal-kind write (Int into PIC 9 via literal,
+      FUNCTION result, arithmetic; Bytes into PIC X via literal and
+      bytes FUNCTION; plus COMPUTE-bare, SET-index and STRING-INTO
+      forms), then a later read of the item in a refused position.
+      HEAD refuses with the decided code (the kept proof is proven);
+      BASE compiles each (BASE has no lane-38 checks). The
+      W1-sensitive cells (FUNCTION-result sources) fail on the
+      pre-W1 exe L38R2, which compiles them; literal/arithmetic
+      keeps were already precise there.
+    - Dropping: a disagreeing or unproven write (bytes FUNCTION
+      result MOVEd into the PIC 9 item, a LINKAGE/Data source),
+      then a later read of the item. The hook reports Unknown and
+      HEAD keeps BASE's outcome (rc and byte-identical UPLC).
+    - Hook agreement: every cell pins the hook answer for the
+      written item ([CABOL_DEBUG_OPERAND_KIND]). *)
+
+open OUnit2
+
+let head_exe =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some e -> e
+  | None -> failwith "reg_CBL38_write_precision requires CABOL_REVIEW_CLI"
+
+let base_exe =
+  match Sys.getenv_opt "CABOL_L38_BASE" with
+  | Some e -> e
+  | None -> failwith "reg_CBL38_write_precision requires CABOL_L38_BASE"
+
+let raw_tmp = Filename.get_temp_dir_name ()
+
+let compile_with exe ~source ~opt ~hook =
+  let path = Filename.temp_file ~temp_dir:raw_tmp "cbl38w" ".cabol" in
+  let out = path ^ ".uplc" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  let env_prefix =
+    match hook with
+    | None -> ""
+    | Some h -> Printf.sprintf "CABOL_DEBUG_OPERAND_KIND=%s " (Filename.quote h)
+  in
+  let cmd =
+    Printf.sprintf "%s%s compile %s -o %s%s" env_prefix (Filename.quote exe)
+      (Filename.quote path) (Filename.quote out)
+      (if opt = "o1" then " -O 1" else "")
+  in
+  let ic = Unix.open_process_in (cmd ^ " 2>&1") in
+  let buf = Buffer.create 1024 in
+  (try
+     while true do
+       Buffer.add_channel buf ic 1
+     done
+   with End_of_file -> ());
+  let output = Buffer.contents buf in
+  let rc =
+    match Unix.close_process_in ic with
+    | Unix.WEXITED n -> n
+    | _ -> 127
+  in
+  (try Sys.remove path with Sys_error _ -> ());
+  let bytes =
+    try
+      let ic2 = open_in_bin out in
+      let n = in_channel_length ic2 in
+      let s = Bytes.create n in
+      really_input ic2 s 0 n;
+      close_in ic2;
+      Some (Bytes.to_string s)
+    with Sys_error _ -> None
+  in
+  (try Sys.remove out with Sys_error _ -> ());
+  (rc, output, bytes)
+
+let contains needle hay =
+  let nn = String.length needle and hn = String.length hay in
+  let rec go i =
+    if i + nn > hn then false
+    else if String.sub hay i nn = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+(* ------------------------------------------------------------------ *)
+(* Program builders.                                                   *)
+(* ------------------------------------------------------------------ *)
+
+let linkage_ok =
+  "       01 SCRIPT-CONTEXT.\n          05 FILLER PIC X(1).\n"
+
+let linkage_num =
+  "       01 SCRIPT-CONTEXT.\n          05 FILLER PIC X(1).\n          05 LINK-N \
+   PIC 9(4).\n"
+
+let cardano_program ~linkage ~contract ~ws ~stmts =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       \
+     SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION \
+     SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       \
+     WORKING-STORAGE SECTION.\n%s       LINKAGE SECTION.\n%s       PROCEDURE \
+     DIVISION.\n       MAIN-LOGIC.\n%s           ACCEPT.\n       END CONTRACT \
+     %s.\n"
+    contract ws linkage stmts contract
+
+let cardano_spending ~contract ~ws ~stmts =
+  cardano_program ~linkage:linkage_ok ~contract ~ws ~stmts
+
+let ws_items =
+  "       01 WS-N PIC 9(4) VALUE 0.\n       01 WS-X PIC X(4) VALUE \"abcd\".\n       \
+   01 WS-M PIC 9(4) VALUE 0.\n       01 WS-D USAGE DATA.\n"
+
+(** HEAD refuses with [code] and [message] at both levels. *)
+let assert_head_refuses ~label ~code ~message source =
+  List.iter
+    (fun opt ->
+      let rc, output, _ = compile_with head_exe ~source ~opt ~hook:None in
+      assert_bool
+        (Printf.sprintf "%s@%s: HEAD must refuse" label opt)
+        (rc <> 0);
+      assert_bool
+        (Printf.sprintf "%s@%s: code %s in %S" label opt code output)
+        (contains code output);
+      assert_bool
+        (Printf.sprintf "%s@%s: message %S in %S" label opt message output)
+        (contains message output))
+    [ "o1"; "o0" ]
+
+(** HEAD and BASE agree: both compile with byte-identical UPLC. *)
+let assert_same_outcome ~label source =
+  List.iter
+    (fun opt ->
+      let rc_h, out_h, bytes_h =
+        compile_with head_exe ~source ~opt ~hook:None
+      in
+      let rc_b, out_b, bytes_b =
+        compile_with base_exe ~source ~opt ~hook:None
+      in
+      assert_equal
+        ~printer:string_of_int 0 rc_h ~msg:(label ^ "@" ^ opt ^ ": HEAD rc");
+      assert_equal
+        ~printer:string_of_int 0 rc_b ~msg:(label ^ "@" ^ opt ^ ": BASE rc");
+      match (bytes_h, bytes_b) with
+      | Some h, Some b ->
+          assert_equal ~printer:(fun s -> string_of_int (String.length s)) h b
+            ~msg:(label ^ "@" ^ opt ^ ": HEAD bytes == BASE bytes")
+      | _ ->
+          assert_failure
+            (label ^ "@" ^ opt ^ ": both must compile; HEAD=" ^ out_h
+           ^ " BASE=" ^ out_b))
+    [ "o1"; "o0" ]
+
+(** The hook reports [kind] for [name] on the HEAD exe. *)
+let assert_hook ~label ~name ~kind source =
+  let _, output, _ =
+    compile_with head_exe ~source ~opt:"o0" ~hook:(Some name)
+  in
+  assert_bool
+    (Printf.sprintf "%s: hook %s: %s in %S" label name kind output)
+    (contains (name ^ ": " ^ kind) output)
+
+(* ------------------------------------------------------------------ *)
+(* Keeping cells: equal-kind writes keep the proof.                    *)
+(* ------------------------------------------------------------------ *)
+
+(* The P1 example: the LENGTH-BYTESTRING (Int) self-write into PIC 9
+   WS-N keeps Int, so the argument is refused. W1-sensitive: the
+   pre-W1 exe compiles this. *)
+let t_w1_p1 _ =
+  let source =
+    cardano_spending ~contract:"C38-W1P1" ~ws:ws_items
+      ~stmts:"           MOVE FUNCTION LENGTH-BYTESTRING(WS-N) TO WS-N.\n"
+  in
+  assert_hook ~label:"w1-p1" ~name:"WS-N" ~kind:"Int" source;
+  assert_head_refuses ~label:"w1-p1" ~code:"[CBL-74]"
+    ~message:
+      "LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
+    source
+
+(* Int into PIC 9 via a literal MOVE keeps Int. *)
+let t_w1_keep_literal _ =
+  let source =
+    cardano_spending ~contract:"C38-W1KL" ~ws:ws_items
+      ~stmts:
+        "           MOVE 5 TO WS-N.\n           DISPLAY FUNCTION \
+         LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-keep-literal" ~name:"WS-N" ~kind:"Int" source;
+  assert_head_refuses ~label:"w1-keep-literal" ~code:"[CBL-74]"
+    ~message:
+      "LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
+    source
+
+(* Int into PIC 9 via an Int FUNCTION result keeps Int. W1-sensitive:
+   the pre-W1 exe drops the proof (the FUNCTION source carries no
+   fixpoint proof) and compiles. *)
+let t_w1_keep_function _ =
+  let source =
+    cardano_spending ~contract:"C38-W1KF" ~ws:ws_items
+      ~stmts:
+        "           MOVE FUNCTION LENGTH-BYTESTRING(WS-X) TO WS-N.\n           \
+         DISPLAY FUNCTION LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-keep-function" ~name:"WS-N" ~kind:"Int" source;
+  assert_head_refuses ~label:"w1-keep-function" ~code:"[CBL-74]"
+    ~message:
+      "LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
+    source
+
+(* Int into PIC 9 via arithmetic (COMPUTE of AEBinary: W_always Int). *)
+let t_w1_keep_arith _ =
+  let source =
+    cardano_spending ~contract:"C38-W1KA" ~ws:ws_items
+      ~stmts:
+        "           COMPUTE WS-N = 1 + 2.\n           DISPLAY FUNCTION \
+         LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-keep-arith" ~name:"WS-N" ~kind:"Int" source;
+  assert_head_refuses ~label:"w1-keep-arith" ~code:"[CBL-74]"
+    ~message:
+      "LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
+    source
+
+(* Int into PIC 9 via a bare-FUNCTION COMPUTE (W_copy + W1). *)
+let t_w1_keep_compute_bare _ =
+  let source =
+    cardano_spending ~contract:"C38-W1KC" ~ws:ws_items
+      ~stmts:
+        "           COMPUTE WS-N = FUNCTION LENGTH-BYTESTRING(WS-X).\n           \
+         DISPLAY FUNCTION LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-keep-compute-bare" ~name:"WS-N" ~kind:"Int" source;
+  assert_head_refuses ~label:"w1-keep-compute-bare" ~code:"[CBL-74]"
+    ~message:
+      "LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
+    source
+
+(* Int into PIC 9 via SET-index of a FUNCTION result (W_copy + W1). *)
+let t_w1_keep_set _ =
+  let source =
+    cardano_spending ~contract:"C38-W1KS" ~ws:ws_items
+      ~stmts:
+        "           SET WS-N TO FUNCTION LENGTH-BYTESTRING(WS-X).\n           \
+         DISPLAY FUNCTION LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-keep-set" ~name:"WS-N" ~kind:"Int" source;
+  assert_head_refuses ~label:"w1-keep-set" ~code:"[CBL-74]"
+    ~message:
+      "LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
+    source
+
+(* Bytes into PIC X via a literal MOVE keeps Bytes. *)
+let t_w1_keep_bytes_literal _ =
+  let source =
+    cardano_spending ~contract:"C38-W1KBL" ~ws:ws_items
+      ~stmts:
+        "           MOVE \"abcd\" TO WS-X.\n           DISPLAY FUNCTION \
+         ADD-INTEGER(WS-X, 1).\n"
+  in
+  assert_hook ~label:"w1-keep-bytes-literal" ~name:"WS-X" ~kind:"Bytes" source;
+  assert_head_refuses ~label:"w1-keep-bytes-literal" ~code:"[CBL-74]"
+    ~message:"ADD-INTEGER expects an integer; WS-X is alphanumeric (PIC X(4))"
+    source
+
+(* Bytes into PIC X via a bytes FUNCTION result keeps Bytes.
+   W1-sensitive: the pre-W1 exe drops the proof and compiles. *)
+let t_w1_keep_bytes_function _ =
+  let source =
+    cardano_spending ~contract:"C38-W1KBF" ~ws:ws_items
+      ~stmts:
+        "           MOVE FUNCTION APPEND-BYTESTRING(\"a\", \"b\") TO WS-X.\n           \
+         DISPLAY FUNCTION ADD-INTEGER(WS-X, 1).\n"
+  in
+  assert_hook ~label:"w1-keep-bytes-function" ~name:"WS-X" ~kind:"Bytes" source;
+  assert_head_refuses ~label:"w1-keep-bytes-function" ~code:"[CBL-74]"
+    ~message:"ADD-INTEGER expects an integer; WS-X is alphanumeric (PIC X(4))"
+    source
+
+(* Bytes into PIC X via STRING INTO (W_always Bytes). *)
+let t_w1_keep_string _ =
+  let source =
+    cardano_spending ~contract:"C38-W1KSTR" ~ws:ws_items
+      ~stmts:
+        "           STRING \"ab\" DELIMITED BY SIZE INTO WS-X END-STRING.\n           \
+         DISPLAY FUNCTION ADD-INTEGER(WS-X, 1).\n"
+  in
+  assert_hook ~label:"w1-keep-string" ~name:"WS-X" ~kind:"Bytes" source;
+  assert_head_refuses ~label:"w1-keep-string" ~code:"[CBL-74]"
+    ~message:"ADD-INTEGER expects an integer; WS-X is alphanumeric (PIC X(4))"
+    source
+
+(* ------------------------------------------------------------------ *)
+(* Dropping cells: disagreeing or unproven writes drop to Unknown.     *)
+(* ------------------------------------------------------------------ *)
+
+(* A bytes FUNCTION result MOVEd into the PIC 9 item drops the proof:
+   the later read is Unknown, so HEAD keeps BASE's outcome. *)
+let t_w1_drop_disagree_move _ =
+  let source =
+    cardano_spending ~contract:"C38-W1DM" ~ws:ws_items
+      ~stmts:
+        "           MOVE FUNCTION APPEND-BYTESTRING(\"a\", \"b\") TO WS-N.\n           \
+         DISPLAY FUNCTION LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-drop-disagree-move" ~name:"WS-N" ~kind:"Unknown"
+    source;
+  assert_same_outcome ~label:"w1-drop-disagree-move" source
+
+(* A disagreeing COMPUTE write (bytes FUNCTION result into PIC 9
+   WS-M) drops the proof: the later read is Unknown. This is the
+   mutation-(b) catcher: keeping the proof on a disagreeing write
+   would refuse this program with CBL-74, although BASE compiles it
+   and runs it (pluc: LENGTH returns 2, ACCEPT returns unit). *)
+let t_w1_drop_compute_disagree _ =
+  let source =
+    cardano_spending ~contract:"C38-W1DC" ~ws:ws_items
+      ~stmts:
+        "           COMPUTE WS-M = FUNCTION APPEND-BYTESTRING(\"a\", \"b\").\n           \
+         DISPLAY FUNCTION LENGTH-BYTESTRING(WS-M).\n"
+  in
+  assert_hook ~label:"w1-drop-compute-disagree" ~name:"WS-M" ~kind:"Unknown"
+    source;
+  assert_same_outcome ~label:"w1-drop-compute-disagree" source
+
+(* A proven named Bytes value stored into the PIC 9 item drops the
+   proof: the later read is Unknown. Through SET-index: disagreeing
+   named MOVEs never reach the classifier (the validator's
+   TYPE003/TYPE004 fires first), while SET-index values are not
+   validator-checked and flow through W_copy. *)
+let t_w1_drop_named_disagree _ =
+  let source =
+    cardano_spending ~contract:"C38-W1DN" ~ws:ws_items
+      ~stmts:
+        "           SET WS-N TO WS-X.\n           DISPLAY FUNCTION \
+         LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-drop-named-disagree" ~name:"WS-N" ~kind:"Unknown"
+    source;
+  assert_same_outcome ~label:"w1-drop-named-disagree" source
+
+(* A LINKAGE source drops the proof: LINKAGE leaves decode at run
+   time, so the later read is Unknown and HEAD keeps BASE's outcome. *)
+let t_w1_drop_linkage _ =
+  let source =
+    cardano_program ~linkage:linkage_num ~contract:"C38-W1DL" ~ws:ws_items
+      ~stmts:
+        "           MOVE LINK-N TO WS-N.\n           DISPLAY FUNCTION \
+         LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-drop-linkage" ~name:"WS-N" ~kind:"Unknown" source;
+  assert_same_outcome ~label:"w1-drop-linkage" source
+
+(* A USAGE DATA source drops the proof: the later read is Unknown and
+   HEAD keeps BASE's outcome. *)
+let t_w1_drop_data _ =
+  let source =
+    cardano_spending ~contract:"C38-W1DD" ~ws:ws_items
+      ~stmts:
+        "           MOVE WS-D TO WS-N.\n           DISPLAY FUNCTION \
+         LENGTH-BYTESTRING(WS-N).\n"
+  in
+  assert_hook ~label:"w1-drop-data" ~name:"WS-N" ~kind:"Unknown" source;
+  assert_same_outcome ~label:"w1-drop-data" source
+
+let suite =
+  "cbl38_write_precision" >::: [
+    "P1 example refused" >:: t_w1_p1;
+    "literal Int into PIC 9 keeps" >:: t_w1_keep_literal;
+    "FUNCTION Int into PIC 9 keeps" >:: t_w1_keep_function;
+    "arithmetic into PIC 9 keeps" >:: t_w1_keep_arith;
+    "bare-FUNCTION COMPUTE into PIC 9 keeps" >:: t_w1_keep_compute_bare;
+    "SET-index FUNCTION into PIC 9 keeps" >:: t_w1_keep_set;
+    "literal Bytes into PIC X keeps" >:: t_w1_keep_bytes_literal;
+    "FUNCTION Bytes into PIC X keeps" >:: t_w1_keep_bytes_function;
+    "STRING INTO PIC X keeps" >:: t_w1_keep_string;
+    "disagreeing MOVE drops" >:: t_w1_drop_disagree_move;
+    "disagreeing COMPUTE drops" >:: t_w1_drop_compute_disagree;
+    "disagreeing named MOVE drops" >:: t_w1_drop_named_disagree;
+    "LINKAGE source drops" >:: t_w1_drop_linkage;
+    "DATA source drops" >:: t_w1_drop_data;
+  ]
+
+let () = run_test_tt_main suite
