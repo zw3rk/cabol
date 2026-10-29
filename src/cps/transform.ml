@@ -2229,28 +2229,31 @@ and transform_stmt_body ctx stmt =
            (* CBL-68 (M3): the written element's declaration, after
               the CBL-57 destination check above (a LINKAGE table
               still reports CBL-57 first). *)
-           (* N1 (lane 36 R8): the lowering checks each subscript
-              expression as it lowers it below (CBL-62 on an
-              unsubscripted table index, the FUNCTION-argument checks
-              on a call index — the same classifications
-              [transform_operand] consumes); those checks run here,
-              check-only (no term, no fresh variables, so later UPLC
-              is unrenumbered), before CBL-68. A LINKAGE scalar index
-              passes through to the width check (read position, no
-              CBL-57 there). Qualified subscripted destinations keep
-              the write arm's order (the write stays unimplemented
-              without lowering any subscript). *)
-           List.iter
-             (Transform_expr.refuse_operand_element ctx)
-             indices;
-           Transform_expr.check_move_literal_width ctx src dest;
+           (* P1 (lane 36 R9, reviewer r4 blocker): no mirror of the
+              lowering's subscript checks. CBL-68 runs after the
+              destination's own lowering has actually lowered the
+              array and subscript terms in the [idx] branch below, so
+              every error that lowering raises for this destination
+              comes first by construction (CBL-62 on an unsubscripted
+              table index, the FUNCTION-argument checks on a call
+              index, the 1-based literal refusal, the SCRIPT-PURPOSE
+              gate on an index operand - all raised by
+              [transform_operand] through the same classifications it
+              consumes). A LINKAGE scalar index passes through to the
+              width check (read position, no CBL-57 there). The
+              multi-dimensional branch keeps L37F's UnsupportedPattern
+              with no CBL-68 before it. Qualified subscripted
+              destinations keep the write arm's order (the write stays
+              unimplemented without lowering any subscript). *)
            (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
               the destination array's kind — a bytestring scalar moved
               into a PIC X/A array wraps with [bData], not [iData]
               (the [ListUpdate] default, kept for integer arrays). The
               wrap primop is the wrap-side sibling of the shared
               element decision, so reads and writes cannot drift
-              apart. *)
+              apart. Term-free ([array_elem_wrap_primop] never raises),
+              so computing it before the lowering does not affect
+              precedence. *)
            let wrap_data =
              (* Multiply-bound arrays keep the base [iData] default via
                 the shared helper's single-binding rule. *)
@@ -2264,6 +2267,7 @@ and transform_stmt_body ctx stmt =
                   fst (Transform_expr.transform_identifier ctx arr)
                 in
                 let idx_term = Transform_expr.transform_operand ctx idx in
+                Transform_expr.check_move_literal_width ctx src dest;
                 (match idx with
                  | OpInteger n ->
                      ListUpdate.update_at_index ~wrap_data arr_term n
