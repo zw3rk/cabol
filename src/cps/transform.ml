@@ -2005,19 +2005,14 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     fix combinators we synthesise for loops, INSPECT, SEARCH, etc.)
     the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
-  (* X4 (lane 38 R4, blocker 4): the statement boundary. A lane-38
-     refusal is reported only when BASE's lowering of the WHOLE
-     enclosing top-level statement (including nested expressions,
-     size-error handlers and nested statement bodies) raises no error.
-     Checks record during the lowering; this wrapper raises the first
-     recorded refusal (source order) only after the statement's
-     lowering has finished. Nested statements share the same pending
-     record (depth > 0) and flush only at the outermost statement, so
-     a later statement's error never precedes an earlier statement's
-     lane-38 refusal. Check-only (no fresh variables). *)
-  Utils.with_lane38_defer (fun () ->
-      Utils.with_stmt_node stmt (fun () ->
-          TLocated (stmt.loc, transform_stmt_body ctx stmt)))
+  (* R1 (lane 38 R6): no statement boundary. Lane-38 checks record
+     during the lowering; the recorded refusal with the smallest
+     source position is raised once, as the final phase of the whole
+     lowering ([lane38_raise_recorded] at the end of
+     [transform_program_unlocked]). A lowering error propagates and
+     discards the record. Check-only (no fresh variables). *)
+  Utils.with_stmt_node stmt (fun () ->
+      TLocated (stmt.loc, transform_stmt_body ctx stmt))
 
 and transform_stmt_body ctx stmt =
   match stmt.node with
@@ -6547,9 +6542,9 @@ and transform_call_stmt ctx call =
     [CpsPatterns.sequence] splice/wrap: every terminal VUnit in
     the previous statement is replaced by the rest term, falling
     back to TLet-wrap when no terminal VUnit exists. *)
-and transform_stmts ?(toplevel = false) ctx stmts =
-  transform_stmts_with_tail ?cps_tail:None ~toplevel ctx stmts
-and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
+and transform_stmts ctx stmts =
+  transform_stmts_with_tail ?cps_tail:None ctx stmts
+and transform_stmts_with_tail ?cps_tail ctx stmts =
   let rec go ctx = function
     | [] -> mk_value VUnit
     | [ s ] -> (
@@ -6565,27 +6560,23 @@ and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
                [transform_stmt] would have), so the VARYING counter
                refusal and PERFORM-level lowerings (until/from/by, and
                element checks such as CBL-62) raise diagnostics located
-               at the PERFORM itself. X4: same statement boundary as
-               [transform_stmt] (defer lane-38 refusals to the end). *)
-            Utils.with_lane38_defer (fun () ->
-                Utils.with_stmt_node s (fun () ->
-                    Transform_perform.transform_perform_varying
-                      transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
-                      varying from by until body))
+               at the PERFORM itself. *)
+            Utils.with_stmt_node s (fun () ->
+                Transform_perform.transform_perform_varying
+                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                  varying from by until body)
         | Some kapp, PerformStmt (PerformUntil { until; body }) ->
-            (* Merged: same single-mechanism statement-span cover as above. X4: same boundary. *)
-            Utils.with_lane38_defer (fun () ->
-                Utils.with_stmt_node s (fun () ->
-                    Transform_perform.transform_perform_until
-                      transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
-                      until body))
+            (* Merged: same single-mechanism statement-span cover as above. *)
+            Utils.with_stmt_node s (fun () ->
+                Transform_perform.transform_perform_until
+                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                  until body)
         | Some kapp, PerformStmt (PerformVaryingMap { key_var; value_var; map_name; body }) ->
-            (* Merged: same single-mechanism statement-span cover as above. X4: same boundary. *)
-            Utils.with_lane38_defer (fun () ->
-                Utils.with_stmt_node s (fun () ->
-                    Transform_perform.transform_perform_varying_map
-                      transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
-                      ~key_var ~value_var ~map_name body))
+            (* Merged: same single-mechanism statement-span cover as above. *)
+            Utils.with_stmt_node s (fun () ->
+                Transform_perform.transform_perform_varying_map
+                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                  ~key_var ~value_var ~map_name body)
         | _ -> transform_stmt ctx s)
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
@@ -6597,11 +6588,7 @@ and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
                 try_input_script_two_count_output_value_guard_fusion ctx
                   s first_if_stmt second_stmt second_if_stmt output_stmt
                   output_if_stmt value_stmt value_if_stmt after_value
-                  (fun () ->
-                    (* Z2: the fused head (several top-level statements
-                       in one lowering call) flushes before the rest. *)
-                    if toplevel then Utils.lane38_flush ();
-                    go ctx after_value)
+                  (fun () -> go ctx after_value)
             | _ -> None
           in
           match fused_two_count_output_value_guard with
@@ -6612,10 +6599,7 @@ and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
             | first_if_stmt :: second_stmt :: second_if_stmt :: after_second ->
                 try_input_script_two_count_one_guard_fusion ctx
                   s first_if_stmt second_stmt second_if_stmt after_second
-                  (fun () ->
-                    (* Z2: the fused head flushes before the rest. *)
-                    if toplevel then Utils.lane38_flush ();
-                    go ctx after_second)
+                  (fun () -> go ctx after_second)
             | _ -> None
           in
           match fused_two_count_guard with
@@ -6626,10 +6610,7 @@ and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
             | count_if_stmt :: sum_stmt :: sum_if_stmt :: after_sum ->
                 try_output_script_count_one_value_guard_fusion ctx
                   s count_if_stmt sum_stmt sum_if_stmt after_sum
-                  (fun () ->
-                    (* Z2: the fused head flushes before the rest. *)
-                    if toplevel then Utils.lane38_flush ();
-                    go ctx after_sum)
+                  (fun () -> go ctx after_sum)
             | _ -> None
           in
           match fused_count_value_guard with
@@ -6637,10 +6618,7 @@ and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
           | None -> (
           match
             try_reject_guard_fusion ctx s next rest_after
-              (fun next_ctx ->
-                (* Z2: the fused head flushes before the rest. *)
-                if toplevel then Utils.lane38_flush ();
-                go next_ctx rest_after)
+              (fun next_ctx -> go next_ctx rest_after)
           with
           | Some term -> term
           | None -> (
@@ -6723,10 +6701,6 @@ and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
                       ctx txinfo_idx n
                   in
                   let s_term = transform_stmt cached_ctx s in
-                  (* Z2: same top-level boundary as the plain path. *)
-                  let () =
-                    if toplevel then Utils.lane38_flush ()
-                  in
                   let rest_term = go cached_ctx rest in
                   let body =
                     if Utils.has_terminal_unit s_term then
@@ -6742,12 +6716,9 @@ and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
                      (a function return application when inside a
                      function body), so a loop ending the rest exits
                      through it instead of VUnit. With [cps_tail=None]
-                     the closure is exactly [transform_stmts]. Z2: the
-                     rest is a top-level continuation, so it flushes
-                     between statements exactly like [transform_stmts]
-                     with [~toplevel:true]. *)
-                  let tail_stmts ?(toplevel = false) ctx' ss =
-                    transform_stmts_with_tail ?cps_tail ~toplevel ctx' ss
+                     the closure is exactly [transform_stmts]. *)
+                  let tail_stmts ctx' ss =
+                    transform_stmts_with_tail ?cps_tail ctx' ss
                   in
                   (* Merged CBL-57/CBL-62: the fusion path bypasses
                      [transform_stmt], so scope the statement here with
@@ -6755,27 +6726,14 @@ and transform_stmts_with_tail ?cps_tail ?(toplevel = false) ctx stmts =
                      tail-loop arms above. Body and rest statements set
                      (and restore) their own spans as they lower, so
                      every refusal carries its operand's location on
-                     every route. X4: same statement boundary. Z2: the
-                     PERFORM/rest split flushes inside the fast paths
-                     (before the first rest statement) and between rest
-                     statements (the rest lowers with ~toplevel:true). *)
-                  Utils.with_lane38_defer (fun () ->
-                      Utils.with_stmt_node s (fun () ->
-                          Transform_perform.transform_perform_stmt_with_rest
-                            transform_stmts ~tail_stmts ?cps_rest:cps_tail
-                            ~site:s.loc ctx ~rest_stmts:rest p))
+                     every route. R1: lane-38 checks record; the final
+                     raise is at the end of [transform_program_unlocked]. *)
+                  Utils.with_stmt_node s (fun () ->
+                      Transform_perform.transform_perform_stmt_with_rest
+                        transform_stmts ~tail_stmts ?cps_rest:cps_tail
+                        ~site:s.loc ctx ~rest_stmts:rest p)
               | _ ->
                   let s_term = transform_stmt ctx s in
-                  (* Z2: top-level statement boundary. The PERFORM fast
-                     paths lower their rest inside one defer, so a rest
-                     list running under an outer defer flushes between
-                     its statements here; nested lists (toplevel=false)
-                     keep the shared X4 record. At depth 0 the
-                     per-statement wrapper already flushed, so this is a
-                     no-op there. *)
-                  let () =
-                    if toplevel then Utils.lane38_flush ()
-                  in
                   let rest_term = go ctx rest in
                   if Utils.has_terminal_unit s_term then
                     Utils.replace_terminal_unit s_term rest_term
@@ -7392,7 +7350,7 @@ let transform_procedure ctx proc_div =
         List.map (fun (para : paragraph node) ->
           let stmts = List.concat para.node.sentences in
           (* Z2: a paragraph body is a top-level statement list. *)
-          (para.node.name, transform_stmts ~toplevel:true ctx stmts)
+          (para.node.name, transform_stmts ctx stmts)
         ) rest
       in
       (* DEBT-D9 step 1: default-off per-paragraph size diagnostic.
@@ -7448,7 +7406,7 @@ let transform_procedure ctx proc_div =
           (* Stage 3: transform the entry paragraph and substitute its
              markers using the fully-resolved body map. *)
           (* Z2: the entry paragraph is a top-level statement list. *)
-          let entry_body = transform_stmts ~toplevel:true ctx entry_stmts in
+          let entry_body = transform_stmts ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           final_body
       | funcs ->
@@ -7497,7 +7455,7 @@ let transform_procedure ctx proc_div =
                   if Transform_perform.paragraph_needs_retransform
                        ~paragraph_names:ctx.paragraph_names
                        ~func_names ~para_callees stmts
-                  then Some (name, transform_stmts ~toplevel:true ctx_ext stmts)
+                  then Some (name, transform_stmts ctx_ext stmts)
                   else Some (name, List.assoc name raw_bodies))
               rest
           in
@@ -7541,7 +7499,7 @@ let transform_procedure ctx proc_div =
                 (* One resolved chunk body ending in [kapp]. *)
                 let build_chunk chunk_stmts =
                   let body =
-                    transform_stmts_with_tail ~toplevel:true ~cps_tail:kapp
+                    transform_stmts_with_tail ~cps_tail:kapp
                       fn_ctx chunk_stmts
                   in
                   let body, _ =
@@ -7640,7 +7598,7 @@ let transform_procedure ctx proc_div =
              with the pasted map, Phase B to calls, then one TLet
              per function (callees outermost). *)
           (* Z2: the entry paragraph is a top-level statement list. *)
-          let entry_body = transform_stmts ~toplevel:true ctx_ext entry_stmts in
+          let entry_body = transform_stmts ctx_ext entry_stmts in
           let entry_resolved, _ =
             Transform_perform.substitute_paragraph_markers
               resolved_pasted entry_body
@@ -9545,6 +9503,12 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
     script_param_encodings @ linkage_encodings @ ws_encodings
   in
 
+  (* Lane 38 R6 R1: the final phase of the CPS lowering. The whole
+     lowering above succeeded, so raise the recorded lane-38 refusal
+     with the smallest source position (no-op when none recorded),
+     before the record is returned to the backend/optimizer. Any error
+     raised above propagates instead and the record is discarded. *)
+  Utils.lane38_raise_recorded ();
   {
     name = prog.identification.node.contract_id;
     (* Binder-order law (SUB-PARAM-1): SCRIPT-PARAMETERS names are the
@@ -9588,7 +9552,13 @@ let transform_program_with_locations ?(check_cli = Cabol_common.Check_policy.emp
             Utils.decode_temporaries_legacy_names := true)
           (fun () ->
             Utils.decode_temporaries_legacy_names := false;
-            transform_program_unlocked ~check_cli prog)
+            (* Lane 38 R6 R1: a lowering error propagates exactly as
+               BASE reports it; discard the recorded lane-38 refusals
+               (the next compilation's reset clears anyway). *)
+            (try transform_program_unlocked ~check_cli prog
+             with e ->
+               Utils.lane38_clear ();
+               raise e))
       in
       let locations = Add_locations_enhanced.cps_binding_locations program.body in
       (program, locations))

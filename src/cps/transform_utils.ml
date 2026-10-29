@@ -70,34 +70,34 @@ let fresh_var prefix =
    | None -> ());
   name
 
-(** Lane 38 R4 X4, R5 Z2/Z3: deferred lane-38 refusals (CBL-74/75 and
-    the CBL-67 extension). A lane-38 refusal is reported only when
-    BASE's lowering of the WHOLE enclosing top-level statement
-    (including nested expressions, size-error handlers and nested
-    statement bodies) raises no error. Checks record instead of
-    raising; a flush raises the smallest-source-order recorded refusal
-    (line, then column; ties keep the lowering order). The outermost
-    statement wrapper flushes after the statement's lowering finishes.
-    The record is check-only (no fresh variables, UPLC byte-identical
-    for accepted programs). A later statement's BASE error never
-    precedes an earlier statement's lane-38 refusal because each
-    top-level statement boundary flushes (Z2: the PERFORM fast paths
-    flush when the PERFORM's own lowering is done, before any rest
-    statement is lowered; rest lists flush between statements); a BASE
-    error inside the same statement clears the pending record and
-    wins. *)
+(** Lane 38 R6 R1: recorded lane-38 refusals (CBL-74/75 and the
+    CBL-67 extension). During lowering the checks only RECORD
+    (check-only: no fresh variables, no term change). If the lowering
+    of the whole program raises any error (any BASE error: validator,
+    purpose gates, CBL-57/61/62.., lanes 36/37 checks, unsupported
+    patterns, ...), that error propagates exactly as BASE reports it
+    and the recorded refusals are discarded ([lane38_clear] on the
+    lowering error path; the next compilation's reset clears anyway).
+    If the whole lowering succeeds, [lane38_raise_recorded] raises the
+    recorded refusal with the smallest source position (line, then
+    column; ties keep the recording order) — the final phase of the
+    lowering, before the backend/optimizer runs (the single raise
+    point; backend-phase errors after lowering are out of scope).
+    Consequence: a program with a lane-38 mismatch and any other
+    compile error reports the other error first; after it is fixed,
+    the lane-38 error appears. R1 replaces the R4/R5 per-statement
+    deferral (Z2/X4); the Z3 source order stays. *)
 let lane38_pending : (Cabol_common.Ast.loc * string * string) list ref =
   ref []
-
-let lane38_defer_depth = ref 0
 
 let lane38_record loc code msg =
   lane38_pending := !lane38_pending @ [ (loc, code, msg) ]
 
-(** Lane 38 R5 Z3: source-order flush. The recorded refusal with the
-    smallest source position (line, then column) wins; ties keep the
-    lowering (recorded) order. Comparison is on the 1-based positions
-    the parser records (the same positions X5 pins). *)
+(** Lane 38 R6 R1 (kept from R5 Z3): source-order final raise. The
+    recorded refusal with the smallest source position (line, then
+    column) wins; ties keep the lowering (recorded) order. Comparison
+    is on the 1-based positions the parser records (the same positions
+    X5 pins). *)
 let lane38_position_key (loc : Cabol_common.Ast.loc) =
   (loc.line_start, loc.col_start)
 
@@ -112,14 +112,18 @@ let lane38_first_in_source_order () =
              else best)
            first rest)
 
-(** Lane 38 R5 Z2: mid-lowering flush. Raises the smallest-source-order
-    recorded refusal (when any), clearing the record first so the
-    enclosing wrapper's exception path sees an empty record. No-op when
-    nothing is recorded; allocates nothing. Call sites: right before
-    the first rest statement of a top-level continuation is lowered
-    (the PERFORM fast paths lower the PERFORM and its rest in one
-    pass), and between the statements of a top-level rest list. *)
-let lane38_flush () =
+(** Lane 38 R6 R1: discard recorded lane-38 refusals. Called on the
+    lowering error path so a BASE error never reports a stale lane-38
+    refusal. *)
+let lane38_clear () = lane38_pending := []
+
+(** Lane 38 R6 R1: the final phase of the CPS lowering. Raises the
+    smallest-source-order recorded refusal (when any), clearing the
+    record first. No-op when nothing is recorded; allocates nothing.
+    Single raise point: called once per compilation after the whole
+    lowering succeeds, before the backend/optimizer runs
+    ([Transform.transform_program_unlocked]). *)
+let lane38_raise_recorded () =
   match lane38_first_in_source_order () with
   | None -> ()
   | Some (loc, code, msg) ->
@@ -127,82 +131,13 @@ let lane38_flush () =
       raise
         (Transform_error.Error (Transform_error.StringRule (loc, code, msg)))
 
-(** Lane 38 R5 Z2: lower a PERFORM rest continuation with the
-    top-level boundary. The rest runs with its own pending record
-    start (the PERFORM's own so-far refusals were flushed before —
-    [lane38_flush] above raised if any): statements of the rest flush
-    between each other only when [toplevel] says the list is a
-    top-level continuation, never for nested lists. If the rest
-    lowering raises (a later statement's BASE error), an earlier
-    statement's recorded refusal wins — raise it instead of the
-    error; with nothing recorded, re-raise the error. The PERFORM's
-    own late records (UNTIL/body lower after the rest for
-    fresh-variable stability) join at the wrapper exit through the
-    source-order flush; a rest error pre-empting them is the
-    documented residual (same as the prescribed flush-before-rest). *)
-let lane38_lower_rest body =
-  let saved = !lane38_pending in
-  lane38_pending := [];
-  match body () with
-  | term ->
-      let rest_pending = !lane38_pending in
-      lane38_pending := saved @ rest_pending;
-      term
-  | exception e ->
-      (match !lane38_pending with
-       | [] ->
-           lane38_pending := saved;
-           raise e
-       | _ -> (
-           match
-             List.fold_left
-               (fun best (loc, _, _ as cand) ->
-                 match best with
-                 | None -> Some cand
-                 | Some (bloc, _, _) ->
-                     if lane38_position_key loc < lane38_position_key bloc
-                     then Some cand
-                     else best)
-               None !lane38_pending
-           with
-           | None ->
-               lane38_pending := saved;
-               raise e
-           | Some (loc, code, msg) ->
-               lane38_pending := [];
-               raise
-                 (Transform_error.Error
-                    (Transform_error.StringRule (loc, code, msg)))))
-
-let with_lane38_defer body =
-  let outer = !lane38_defer_depth = 0 in
-  if outer then lane38_pending := [];
-  incr lane38_defer_depth;
-  match body () with
-  | term ->
-      decr lane38_defer_depth;
-      if outer then (
-        match lane38_first_in_source_order () with
-        | None -> term
-        | Some (loc, code, msg) ->
-            lane38_pending := [];
-            raise
-              (Transform_error.Error
-                 (Transform_error.StringRule (loc, code, msg))))
-      else term
-  | exception e ->
-      decr lane38_defer_depth;
-      if outer then lane38_pending := [];
-      raise e
-
 let reset_var_counter () =
   var_counter := 0;
   Hashtbl.clear fresh_var_locs;
   Hashtbl.clear data_bound_names;
   current_stmt_loc := None;
   current_stmt_node := None;
-  lane38_pending := [];
-  lane38_defer_depth := 0
+  lane38_pending := []
 
 (** Spelling of the fresh temporaries the TxInfo legacy decode allocates
     ([unpack_constr_fields] / [extract_txinfo_field] in

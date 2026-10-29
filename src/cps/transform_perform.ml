@@ -29,12 +29,11 @@ let bind_primop op args result_var body =
 let mk_var = Utils.mk_var
 let mk_value = Utils.mk_value
 
-(* Lane 38 R5 Z2: [~toplevel] marks a top-level statement list (a
-   rest continuation): statements flush the deferred lane-38 record
-   between each other. Nested lists (bodies, handlers, arms) keep the
-   default [false] and share the enclosing statement's record (X4). *)
+(* Lane 38 R6 R1: statement-list lowering. No per-statement boundary:
+   lane-38 checks record during lowering and the final raise is at the
+   end of [Transform.transform_program_unlocked]. *)
 type transform_stmts_fn =
-  ?toplevel:bool -> context -> statement node list -> term
+  context -> statement node list -> term
 
 (* {1 Loop accumulator helpers}
 
@@ -650,14 +649,11 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let rest_term =
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
-    else (
-      (* Z2: the PERFORM/rest split. Flush the PERFORM's own
-         refusals before any rest statement is lowered, then lower
-         the rest isolated (its late UNTIL/body records join at the
-         wrapper exit; a rest error yields to an earlier refusal). *)
-      Utils.lane38_flush ();
-      Utils.lane38_lower_rest (fun () ->
-          rest_stmts_fn ~toplevel:false body_ctx_pre rest_stmts))
+    else
+      (* R1: the rest lowers inline. Lane-38 checks record; a lowering
+         error propagates (discarding the record) and the final raise
+         is at the end of [Transform.transform_program_unlocked]. *)
+      rest_stmts_fn body_ctx_pre rest_stmts
   in
 
   let (exit_flag_opt, wrap_with_exit_check) =
@@ -757,14 +753,11 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let rest_term =
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
-    else (
-      (* Z2: the PERFORM/rest split. Flush the PERFORM's own
-         refusals before any rest statement is lowered, then lower
-         the rest isolated (its late UNTIL/body records join at the
-         wrapper exit; a rest error yields to an earlier refusal). *)
-      Utils.lane38_flush ();
-      Utils.lane38_lower_rest (fun () ->
-          rest_stmts_fn ~toplevel:false body_ctx_pre rest_stmts))
+    else
+      (* R1: the rest lowers inline. Lane-38 checks record; a lowering
+         error propagates (discarding the record) and the final raise
+         is at the end of [Transform.transform_program_unlocked]. *)
+      rest_stmts_fn body_ctx_pre rest_stmts
   in
 
   let (exit_flag_opt, wrap_with_exit_check) =
@@ -919,11 +912,9 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let rest_term =
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
-    else (
-      (* Z2: the PERFORM/rest split (map variant; isolated rest). *)
-      Utils.lane38_flush ();
-      Utils.lane38_lower_rest (fun () ->
-          rest_stmts_fn ~toplevel:false body_ctx rest_stmts))
+    else
+      (* R1: the rest lowers inline (map variant). *)
+      rest_stmts_fn body_ctx rest_stmts
   in
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
@@ -1248,24 +1239,20 @@ let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
          sequencing the marker with the rest preserves persistence. *)
       let rest_term =
         if rest_stmts = [] then mk_value VUnit
-        else (
-          (* Z2: the PERFORM/rest split (paragraph variant). *)
-          Utils.lane38_flush ();
-          Utils.lane38_lower_rest (fun () ->
-              (match tail_stmts with Some f -> f | None -> transform_stmts)
-                ~toplevel:false ctx rest_stmts))
+        else
+          (* R1: the rest lowers inline (paragraph variant). *)
+          (match tail_stmts with Some f -> f | None -> transform_stmts)
+            ctx rest_stmts
       in
       Utils.CpsPatterns.sequence [locate_marker site para; rest_term]
   | PerformThru { from_para; to_para } ->
       let thru_term = transform_perform_thru ctx ?site from_para to_para in
       let rest_term =
         if rest_stmts = [] then mk_value VUnit
-        else (
-          (* Z2: the PERFORM/rest split (thru variant). *)
-          Utils.lane38_flush ();
-          Utils.lane38_lower_rest (fun () ->
-              (match tail_stmts with Some f -> f | None -> transform_stmts)
-                ~toplevel:false ctx rest_stmts))
+        else
+          (* R1: the rest lowers inline (thru variant). *)
+          (match tail_stmts with Some f -> f | None -> transform_stmts)
+            ctx rest_stmts
       in
       Utils.CpsPatterns.sequence [thru_term; rest_term]
   | PerformVarying { varying; from; by; until; body } ->
