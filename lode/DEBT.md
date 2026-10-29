@@ -2217,6 +2217,43 @@ ABAS-E2208/E2206, Karda KRD-07/E2213/KARD-E2304, CardaLog no
 surface conditionals, CABOL VALIDATE/EP compiler-generated Bools).
 Evidence: r2 probes c0-*–c5-* (halt/moves/same_moves over `=`,
 `<`, LENGTH-BYTESTRING, NULL-LIST) in the review probe directory.
+Round 5 (2026-10-27/28, lane 34 round 5): lane 36 landed as staging
+57761f850 (REVIEW-R6) — CBL-66/67/68 refuse ill-typed conditions and
+comparisons at compile time — and the round-4/5 expected-flip markers
+are gone (b0fb99899; the merge's J3 UPLC guard pins stand). The T3
+probe (13 operand classes x halt/moves x 1/"a", O0..O3, fixed pluc
+0.2.0) narrowed the remaining reachable hole to five programs whose
+compared operand the shared classifier reports Unknown (so CBL-67
+does not refuse them) and rules (a)/(b') erase at O1+ when both
+branches are dead: a MAP binder key K and value V (`PERFORM VARYING
+K, V IN M`, M `MAP-OF BYTESTRING TO BYTESTRING`) against 1, a
+SELECT-bound name SLX (`SELECT SLX ASSIGN TO KEY-HASH "4142"`)
+against 1 and against "a", and a WS `USAGE DATA` item against 1 —
+each rejects at O0 (`Type mismatch`) and ACCEPTs at O1/O2/O3.
+Round 6 (2026-10-29, lane 34 round 6, user decision "Front end proves
+these"): the shared classifier (`operand_runtime_kind`,
+`src/cps/transform_expr.ml`, one helper `lane34_binder_kind`) proves
+these operands — MAP binders from the map's declared MAP-OF key/value
+types (BYTESTRING -> Bytes, INTEGER -> Int, DATA -> Data), every
+SELECT-bound name as Data (all SELECT forms bind Data terms), scalar
+WS USAGE DATA items as Data — and lane 36's existing CBL-67 site
+refuses Data-vs-numeric/alphanumeric (message `cannot compare Data
+item WS-DATA with numeric literal 1` + EQUALS-DATA hint, documented in
+USAGE.md under CBL-67). The V2 rerun of the T3 set on the new HEAD:
+the five refuse at every level O0..O3 with the exact message, and no
+program rejects at O0 and accepts at O1-O3. Remaining Unknown
+classes stay assumed well-typed (the optimizer keeps its
+well-typed-argument precondition): SEARCH VARYING index, scalar
+PERFORM VARYING counter (resolves via WS), SCRIPT-PARAMETER reads,
+LINKAGE items without a proven PIC (LINKAGE USAGE DATA included —
+unwrapped by the other operand's kind, so a datum of the right kind
+runs), Data field reads, FUNCTION results of Unknown kind, unproven
+table elements, raw (non-MAP) binders, undeclared names (refused).
+Data = Data comparisons keep compiling (lenient, as Unknown).
+Cells: `test/reg_CBL67_binder_select_data.ml` (refusals at O0..O3
+with exact message and 1-based span, exact-kind/same-kind controls
+byte-identical to L36F, WS-homonym and MAP-OF INTEGER/DATA cells,
+hook==check assertions; mutations drop each classifier fact).
 
 ### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (var-arg leftovers closed 2026-10-26; map-floor + non-var-arg residuals stay open)
 
