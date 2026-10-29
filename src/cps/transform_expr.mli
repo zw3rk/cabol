@@ -300,6 +300,13 @@ val lane37_source_needs_unwrap :
     [Transform.transform_program]; stderr only, never the term. *)
 val lane37_debug_emit_prepass : Transform_context.context -> unit
 
+(** Lane 38 R6 R2: the read site a [operand_runtime_kind] answer is
+    for. Comparison and arithmetic reads of CURRENT-POLICY-ID and the
+    minting payload symbols ignore statement writes in the lowering
+    ([`Bytes]); every other read ([`Other], the default) sees the
+    write (the shared write-aware answer). *)
+type operand_read_site = [ `Compare | `Arith | `Other ]
+
 (** Lane 37 round 8 (controller decision 2), round 9 (controller
     decision 2): ONE entry point to the run-time classifier for
     lanes 36/38 (and lane 37 itself). Built on the shared
@@ -365,6 +372,7 @@ val lane37_debug_emit_prepass : Transform_context.context -> unit
     against [`Int] are unaffected, and lane 36's checks never see
     it (the txoutref pre-leg) or stay silent on it. *)
 val operand_runtime_kind :
+  ?site:operand_read_site ->
   Transform_context.context ->
   Cabol_common.Ast.operand ->
   [ `Int | `Bytes | `Bool | `List | `Utxo | `Unknown ]

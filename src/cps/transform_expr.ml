@@ -4970,7 +4970,18 @@ let lane37_element_kind ctx op arr =
           | _ -> `Unknown)
       | _ -> `Unknown)
 
-let operand_runtime_kind ctx op =
+(** Lane 38 R6 R2: the read site a [operand_runtime_kind] answer is
+    for. Comparison and arithmetic reads of CURRENT-POLICY-ID and the
+    minting payload symbols ignore statement writes in the lowering
+    (they unwrap the built-in binding by name, so they see Bytes);
+    every other read sees the write (the shared write-aware answer:
+    Unknown once dropped). The hook ([lane37_debug_emit], called at
+    the end of this function) prints the site-specific answer at every
+    use site, so hook == check by construction: each check passes the
+    site of the lowering read it guards. *)
+type operand_read_site = [ `Compare | `Arith | `Other ]
+
+let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
   let kind =
     match op with
     | OpInteger _ -> `Int
@@ -5061,9 +5072,13 @@ let operand_runtime_kind ctx op =
              kind only where X1 would keep it, else Unknown
              ([lane38_builtin_dropped], computed in
              [collect_lane37_storage_kinds] from the same writes the
-             WS fixpoint uses). The check ([operand_check_info] below,
-             now without its own rows) and the hook agree by
-             construction: both read this function. *)
+             WS fixpoint uses) — except at [Compare]/[Arith] read
+             sites, which ignore the write and see the built-in
+             binding (Bytes), exactly what the lowering's own
+             comparison/arithmetic read sees (R2). The check
+             ([operand_check_info] below, now without its own rows)
+             and the hook agree by construction: both read this
+             function with the read site. *)
           let builtin_dropped id =
             List.exists
               (fun d -> String.uppercase_ascii d = String.uppercase_ascii id)
@@ -5075,8 +5090,13 @@ let operand_runtime_kind ctx op =
                   | Named Minting -> true
                   | _ -> false)
                  && (id = "CURRENT-POLICY-ID"
-                    || is_minting_payload_symbol ctx id) ->
-              if builtin_dropped id then `Unknown else `Bytes
+                    || is_minting_payload_symbol ctx id) -> (
+              match builtin_dropped id with
+              | false -> `Bytes
+              | true -> (
+                  match site with
+                  | `Compare | `Arith -> `Bytes
+                  | `Other -> `Unknown))
           | OpIdentifier id
             when (match ctx.script_purpose with
                   | Named Spending -> true
@@ -5169,15 +5189,16 @@ type operand_check_kind =
     [KUnknown]. *)
 type operand_check_info = { kind : operand_check_kind; pic : string option }
 
-let operand_check_info ctx op : operand_check_info =
+let operand_check_info ?(site : operand_read_site = `Other) ctx op
+    : operand_check_info =
   (* Named operands (identifier, qualified, array): the kind is lane
-     37's shared answer for the operand; the PIC is the picture of the
-     declaration the shared resolution finds ([None] when it finds no
-     WS declaration: linkage, script-parameter, SELECT, fault and
-     undeclared reads). *)
+     37's shared answer for the operand at the given read site; the
+     PIC is the picture of the declaration the shared resolution
+     finds ([None] when it finds no WS declaration: linkage,
+     script-parameter, SELECT, fault and undeclared reads). *)
   let named op =
     let kind =
-      match operand_runtime_kind ctx op with
+      match operand_runtime_kind ~site ctx op with
       | `Int -> KInt
       | `Bytes -> KBytes
       | `Bool -> KBool
@@ -5225,11 +5246,12 @@ let operand_check_info ctx op : operand_check_info =
     round 5); nothing else on those check paths reads a PIC. *)
 let operand_check_kind ctx op = (operand_check_info ctx op).kind
 
-let classify_condition_operand_info ctx expr =
+let classify_condition_operand_info ?(site : operand_read_site = `Other)
+    ctx expr =
   if is_txoutref_data_expr ctx expr then { kind = KUnknown; pic = None }
   else
     match expr.node with
-    | AEOperand op -> operand_check_info ctx op
+    | AEOperand op -> operand_check_info ~site ctx op
     | AEBinary _ -> { kind = KInt; pic = None }
     | AELengthOf _ -> { kind = KInt; pic = None }
 
@@ -5456,55 +5478,16 @@ let rec refuse_earlier_lane_operand ctx expr =
       refuse_earlier_lane_operand ctx right
   | AELengthOf id -> refuse_length_of_group ctx expr id
 
-(** Lane 38 R5 Z4: the ignoring-read view of a built-in name. Typed
-    reads that unwrap by name ([is_linkage_field_expr]'s
-    CURRENT-POLICY-ID case, [is_bytestring_expr], the linkage FUNCTION
-    preparation) ignore same-name TLets a statement write installs, so
-    at those use sites the name still denotes the built-in binding:
-    Bytes for CURRENT-POLICY-ID and the minting payload symbols under
-    Minting. Only when the shared resolution leaves the name unbound
-    (no WS/LINKAGE/alias/binder homonym takes the binding — a homonym
-    keeps the shared write-aware answer); CURRENT-SPENDING-UTXO reads
-    observe TLets (raw PEqualsData comparisons, raw function
-    arguments), so it keeps the shared answer (None here). Mirrors the
-    N3 builtin leg's name and purpose tests exactly, minus the
-    dropped-list (writes are ignored at these sites). *)
-let lane38_builtin_ignoring_kind ctx op : operand_check_kind option =
-  match op with
-  | Cabol_common.Ast.OpIdentifier id
-    when (match ctx.script_purpose with
-          | Named Minting -> true
-          | _ -> false)
-         && (id = "CURRENT-POLICY-ID" || is_minting_payload_symbol ctx id) -> (
-      match resolve_operand_decl ctx (Cabol_common.Ast.OpIdentifier id) with
-      | D_bare R_unknown -> Some KBytes
-      | _ -> None)
-  | _ -> None
-
 let check_cbl67_comparison ctx left right =
   if ctx.cbl57_active then (
     refuse_earlier_lane_operand ctx left;
     refuse_earlier_lane_operand ctx right;
-    let li = classify_condition_operand_info ctx left
-    and ri = classify_condition_operand_info ctx right in
-    (* Z4: ignoring reads (comparisons unwrap by name) see the built-in
-       binding, never a statement write's TLet — BASE parity. *)
-    let li =
-      match left.node with
-      | Cabol_common.Ast.AEOperand op -> (
-          match lane38_builtin_ignoring_kind ctx op with
-          | Some kind -> { li with kind }
-          | None -> li)
-      | _ -> li
-    in
-    let ri =
-      match right.node with
-      | Cabol_common.Ast.AEOperand op -> (
-          match lane38_builtin_ignoring_kind ctx op with
-          | Some kind -> { ri with kind }
-          | None -> ri)
-      | _ -> ri
-    in
+    (* R2: the comparison read site. The lowering's own comparison
+       read ignores statement writes to CURRENT-POLICY-ID / minting
+       payloads (Bytes); the classifier answers that here, so the
+       hook prints it and this check cannot disagree with it. *)
+    let li = classify_condition_operand_info ~site:`Compare ctx left
+    and ri = classify_condition_operand_info ~site:`Compare ctx right in
     match (li.kind, ri.kind) with
     | (KBytes, KInt) | (KInt, KBytes) ->
         let loc = if li.kind = KBytes then left.loc else right.loc in
@@ -5655,7 +5638,8 @@ let check_cbl66_condition_operand ctx ~position expr =
     LENGTH OF keep their syntactic kinds (the [operand_check_info]
     legs). [KUtxo] is proven: only the shared classifier's Spending
     leg answers it, so the hook agrees with every refusal. *)
-let lane38_operand_info ctx op : operand_check_info =
+let lane38_operand_info ?(site : operand_read_site = `Other) ctx op
+    : operand_check_info =
   match op with
   | Cabol_common.Ast.OpArrayAccess _ | Cabol_common.Ast.OpQualifiedArray _ ->
       { kind = KUnknown; pic = None }
@@ -5668,17 +5652,18 @@ let lane38_operand_info ctx op : operand_check_info =
           | Some name -> (
               match override_holding_of ctx name with
               | H_linkage_item _ -> { kind = KUnknown; pic = None }
-              | _ -> operand_check_info ctx op)
-          | None -> operand_check_info ctx op)
-      | _ -> operand_check_info ctx op)
+              | _ -> operand_check_info ~site ctx op)
+          | None -> operand_check_info ~site ctx op)
+      | _ -> operand_check_info ~site ctx op)
 
 (** Lane-38 comparison view of a condition side: operands through
     [lane38_operand_info]; nested arithmetic and LENGTH OF keep
     their syntactic integer kind (a nested binary lowers through
     [transform_arith_expr], which checks its own operands). *)
-let lane38_compare_info ctx expr : operand_check_info =
+let lane38_compare_info ?(site : operand_read_site = `Other) ctx expr
+    : operand_check_info =
   match expr.node with
-  | Cabol_common.Ast.AEOperand op -> lane38_operand_info ctx op
+  | Cabol_common.Ast.AEOperand op -> lane38_operand_info ~site ctx op
   | Cabol_common.Ast.AEBinary _ -> { kind = KInt; pic = None }
   | Cabol_common.Ast.AELengthOf _ -> { kind = KInt; pic = None }
 
@@ -5719,10 +5704,10 @@ let describe_cbl74_arg _ctx op (info : operand_check_info) =
     call's span for call args), not the call span; X3: a missing
     recorded call span never silences the check (bare-condition and
     word-form MOD desugars build fresh calls with no call span, but
-    their args carry spans, else the statement loc). X4: recorded,
-    not raised — the enclosing top-level statement wrapper raises the
-    first recorded refusal only after that statement's lowering has
-    finished, so BASE errors for the same statement win. Called at the
+    their args carry spans, else the statement loc). R1: recorded,
+    not raised — the final phase raises the first recorded refusal
+    only after the whole lowering succeeds, so any other compile
+    error wins. Called at the
     end of the FUNCTION-call lowering, after the call's own term is
     built, so every error the lowering raises for that call (argument
     preparation, arity and shape gates) fires first. No-op when CBL-57
@@ -5838,26 +5823,23 @@ let check_cbl74_function_args ctx call_op =
     alphanumeric picture. Numerics, LINKAGE/DATA items decoded at run
     time, table elements, unknown names and numeric FUNCTION results
     stay lenient. Named kinds come ONLY from the shared classifier
-    ([lane38_operand_info]), so the hook agrees with every refusal.
+    ([lane38_operand_info] at the arithmetic read site), so the hook
+    agrees with every refusal.
     Located at the offending operand's own span (X5: the operand span,
-    never the call span). X4: recorded, not raised — the enclosing
-    top-level statement wrapper raises the first recorded refusal only
-    after that statement's lowering has finished, so BASE errors for
-    the same statement win. Called after the operand's term is built
-    (the AEBinary arm lowers both sides first; ADD/SUBTRACT check
-    after the statement body is built), so every error the lowering
-    raises for that operand fires first. No-op when CBL-57 is
-    inactive. *)
+    never the call span). R1: recorded, not raised — the final phase
+    raises the first recorded refusal only after the whole lowering
+    succeeds, so any other compile error wins. Called after the
+    operand's term is built (the AEBinary arm lowers both sides first;
+    ADD/SUBTRACT check after the statement body is built), so every
+    error the lowering raises for that operand fires first. No-op when
+    CBL-57 is inactive. *)
 let check_cbl75_arith_operand ctx ~statement ~loc op =
   if ctx.cbl57_active then (
-    let info = lane38_operand_info ctx op in
-    (* Z4: ignoring reads (arithmetic unwraps by name) see the built-in
-       binding, never a statement write's TLet — BASE parity. *)
-    let info =
-      match lane38_builtin_ignoring_kind ctx op with
-      | Some kind -> { info with kind }
-      | None -> info
-    in
+    (* R2: the arithmetic read site. The lowering's own arithmetic
+       read ignores statement writes to CURRENT-POLICY-ID / minting
+       payloads (Bytes); the classifier answers that here, so the
+       hook prints it and this check cannot disagree with it. *)
+    let info = lane38_operand_info ~site:`Arith ctx op in
     match info.kind with
     | KBytes | KBool as kind ->
         let kind_word = match kind with KBytes -> "bytestring" | _ -> "Bool" in
@@ -5965,17 +5947,18 @@ let cbl67_l38_hint left right lk rk =
     same [KUnknown] rule); in particular a UTXO reference compared
     with a LINKAGE DATA item keeps today's PEqualsData behavior.
     Located like the classic check (at the non-integer side: X5 keeps
-    the operand span). X4: recorded, not raised — the enclosing
-    top-level statement wrapper raises the first recorded refusal only
-    after that statement's lowering has finished, so BASE errors for
-    the same statement win. Called after both comparison sides are
-    lowered, so every error the lowering raises for those sides
-    (CBL-74 in a FUNCTION argument, purpose gates, the txoutref
-    ordering gate) fires first. No-op when CBL-57 is inactive. *)
+    the operand span). R1: recorded, not raised — the final phase
+    raises the first recorded refusal only after the whole lowering
+    succeeds, so any other compile error wins. Called after both
+    comparison sides are lowered, so every error the lowering raises
+    for those sides (CBL-74 in a FUNCTION argument, purpose gates, the
+    txoutref ordering gate) fires first. No-op when CBL-57 is
+    inactive. *)
 let check_cbl67_bool_utxo ctx left right =
   if ctx.cbl57_active then (
-    let li = lane38_compare_info ctx left
-    and ri = lane38_compare_info ctx right in
+    (* R2: the comparison read site (same as the classic check). *)
+    let li = lane38_compare_info ~site:`Compare ctx left
+    and ri = lane38_compare_info ~site:`Compare ctx right in
     match (li.kind, ri.kind) with
     | (KBool, (KInt | KBytes)) | ((KInt | KBytes), KBool)
     | (KUtxo, (KInt | KBytes | KBool)) | ((KInt | KBytes | KBool), KUtxo) ->
