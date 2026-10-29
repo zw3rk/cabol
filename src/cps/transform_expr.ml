@@ -3317,7 +3317,9 @@ let lane37_entry_live writes scope entry =
   && (let bound = lane37_entry_bound_names entry in
       not
         (List.exists
-           (fun (_, _, _, spelling) ->
+           (fun (_, _, _, spelling, binder) ->
+             (not binder)
+             &&
              match spelling with
              | Some s -> List.exists (String.equal s) bound
              | None -> false)
@@ -3688,8 +3690,12 @@ let lane37_dest_spelling = function
     hence proof-dropping, hence safe (a spurious write can only
     remove proofs, never add one). *)
 let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
-  let at_here keys write spelling =
-    List.map (fun k -> (scope, k, write, spelling)) keys
+  let at_here ?(binder = false) keys write spelling =
+    (* Z1: a binder's own binding write (the SEARCH index TLet) never
+       voids its scope entry — in-region reads observe the binding.
+       Only [~binder:true] writes are exempt; every other same-spelled
+       write still voids (the R4 void rule, pinned by binder suites). *)
+    List.map (fun k -> (scope, k, write, spelling, binder)) keys
   in
   match st.node with
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
@@ -3812,8 +3818,8 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
         match varying with Some v -> v | None -> table_name ^ "_IDX"
       in
       (if positions then
-         at_here (lane37_write_keys ctx index_var) (W_always `Int)
-           (Some index_var)
+         at_here ~binder:true (lane37_write_keys ctx index_var)
+           (W_always `Int) (Some index_var)
        else [])
       @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then
@@ -3831,8 +3837,8 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
          no-op write, but exact when a homonym names it). *)
       let index_var = table_name ^ "_IDX" in
       (if positions then
-         at_here (lane37_write_keys ctx index_var) (W_always `Int)
-           (Some index_var)
+         at_here ~binder:true (lane37_write_keys ctx index_var)
+           (W_always `Int) (Some index_var)
        else [])
       @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then lane37_writes_of_stmts ctx when_scope body
@@ -4362,7 +4368,7 @@ let lane37_fixpoint ctx stored_kinds writes =
   let check_key proofs_of (key, proofs) =
     let relevant =
       List.filter_map
-        (fun (scope, k, w, _) ->
+        (fun (scope, k, w, _, _) ->
           if String.equal k key then Some (scope, w) else None)
         writes
     in
@@ -4500,7 +4506,7 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
   in
   let writes_to name =
     List.filter_map
-      (fun (scope, _key, w, spelling) ->
+      (fun (scope, _key, w, spelling, _) ->
         match spelling with
         | Some s when same_ident s name -> Some (scope, w)
         | _ -> None)

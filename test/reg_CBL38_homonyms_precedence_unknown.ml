@@ -452,10 +452,12 @@ let t_p74_arity _ =
   in
   assert_same_refusal ~label:"p74-arity" source
 
-(* One statement, both checks: the argument error (CBL-74, raised while
-   the side term is built) fires before the outer arithmetic check.
-   WS-N is never written here, so it stays proven numeric and the
-   second argument position fires. *)
+(* One statement, both checks: the outer arithmetic check's refusal
+   (CBL-75 at 17:27, the AEBinary side span) has the smallest source
+   position, so the R5 Z3 source-order flush reports it — not the
+   inner argument refusal (CBL-74 for WS-N, first lowered while the
+   side term is built). Both are decided refusals; only which is
+   reported changed (was: first lowered). *)
 let t_p75_c74 _ =
   let source =
     cardano_spending ~contract:"C38-P75C74"
@@ -463,9 +465,10 @@ let t_p75_c74 _ =
       ~stmts:
         "           COMPUTE WS-M = FUNCTION APPEND-BYTESTRING(WS-X, WS-N) + 1.\n"
   in
-  assert_head_refuses ~label:"p75-c74" ~code:"[CBL-74]"
+  assert_head_refuses ~label:"p75-c74" ~code:"[CBL-75]"
     ~message:
-      "APPEND-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
+      "17:27: error: [CBL-75] arithmetic operand is a bytestring \
+       (FUNCTION APPEND-BYTESTRING result); COMPUTE needs numbers"
     source
 
 (* The classic CBL-67 runs before side lowering, so it wins over a
