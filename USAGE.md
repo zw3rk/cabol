@@ -445,10 +445,27 @@ hint: compare with 5, or use a PIC X item
 ```
 
 instead. The diagnostic is located at the comparison's offending
-operand span. Such comparisons used to compile and reject at run
-time. Comparisons of two numerics and of two alphanumerics still
-compile. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
-apply. Register entry: CBL-67 in
+operand span. A condition name is an implicit comparison of its parent
+with its `VALUE`, refused the same way at every condition position
+(`IF`, `PERFORM UNTIL`, `EVALUATE WHEN`, `NOT`/`AND`/`OR`):
+
+```cobol
+       01 N PIC X VALUE "a".
+       88 MATCHED VALUE 1.
+           IF MATCHED
+```
+
+fails with, for example
+
+```
+prog.cabol:16:16: error: [CBL-67] cannot compare alphanumeric N (PIC X) with numeric condition value 1 (88 MATCHED)
+hint: use 88 MATCHED VALUE "1", or a PIC 9 parent
+```
+
+instead, located at the condition-name reference. Such comparisons used
+to compile and reject at run time. Comparisons of two numerics and of
+two alphanumerics still compile. Under `COMPILER-TARGET.
+MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## MOVE literals must match the PIC width (CBL-68)

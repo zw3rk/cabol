@@ -7243,6 +7243,70 @@ let check_cbl67_comparison ctx left right =
                  (cbl67_hint left right) ))
     | _ -> ())
 
+(** CBL-67 for condition names (lane 36 R7, controller decision M1,
+    user decision D2 "every comparison position"): a condition name is
+    an implicit comparison of its parent with its VALUE — the same
+    decided rule as the explicit comparison, applied at the
+    condition-name lowering so every condition position (IF, PERFORM
+    UNTIL, EVALUATE WHEN, NOT/AND/OR) shares it (SET is not a
+    comparison and is out of scope). The parent's kind is proven
+    through the shared resolution ([operand_check_info] on the
+    parent); each VALUE's kind is proven as the lowered constant it
+    becomes (integer text → [KInt], anything else → [KBytes]). A
+    proven mismatch is CBL-67 located at the condition-name
+    reference. Unknown on either side stays lenient (the CBL-66/67
+    Unknown rule). The numeric-parent/non-numeric-VALUE direction
+    belongs to lane 37's CBL-76 declaration check, which runs before
+    any lowering — so it still reports those programs; this check
+    only fires when lowering is reached. The grammar admits a single
+    VALUE per 88 (a list or THRU range is a parse error), so the one
+    stored VALUE the lowering compares against is every VALUE. The
+    check sits after the parent's own CBL-62 refusal, keeping the
+    binding precedence. No-op when CBL-57 is inactive (non-Cardano
+    target). *)
+let check_cbl67_condition_name ctx ~loc parent cond_name cond_value
+    value_kind =
+  if ctx.cbl57_active then (
+    let parent_info = operand_check_info ctx (OpIdentifier parent) in
+    match (parent_info.kind, value_kind) with
+    | (KBytes, KInt) | (KInt, KBytes) ->
+        let num_or_alpha k =
+          if k = KBytes then "alphanumeric" else "numeric"
+        in
+        let parent_side =
+          match parent_info.pic with
+          | Some pic ->
+              Printf.sprintf "%s %s (PIC %s)" (num_or_alpha parent_info.kind)
+                parent pic
+          | None -> parent
+        in
+        let value_side =
+          match value_kind with
+          | KBytes ->
+              Printf.sprintf "alphanumeric condition value \"%s\" (88 %s)"
+                cond_value cond_name
+          | _ ->
+              Printf.sprintf "numeric condition value %s (88 %s)" cond_value
+                cond_name
+        in
+        let hint =
+          match (parent_info.kind, value_kind) with
+          | (KBytes, KInt) ->
+              Printf.sprintf "hint: use 88 %s VALUE \"%s\", or a PIC 9 parent"
+                cond_name cond_value
+          | _ ->
+              Printf.sprintf
+                "hint: use a numeric 88 %s VALUE, or declare %s PIC X(n)"
+                cond_name parent
+        in
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-67",
+               Printf.sprintf "cannot compare %s with %s\n%s" parent_side
+                 value_side hint ))
+    | _ -> ())
+
 (** CBL-66 (user decision 2026-10-27; lane 36 R3): the `= TRUE` /
     `= FALSE` short-circuit (including the parser's bare-FUNCTION
     desugar to `fn = TRUE`) is only sound for a Bool operand: the term
@@ -8136,6 +8200,21 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                operand_check_kind ctx (OpLiteral "")
            | _ -> KUnknown
          in
+         (* M1 (lane 36 R7): the condition name is an implicit
+            comparison of its parent with this VALUE — refuse a proven
+            kind mismatch with CBL-67 at the condition-name
+            reference. Runs after the parent's own CBL-62 refusal
+            above ([resolved_var_term]), keeping the precedence. *)
+         let at =
+           match loc with
+           | Some l -> l
+           | None -> (
+               match !Utils.current_stmt_loc with
+               | Some l -> l
+               | None -> dummy_loc)
+         in
+         check_cbl67_condition_name ctx ~loc:at var_for_conditions cond_name
+           cond_value value_kind;
          let value_is_bytestring = value_kind = KBytes in
          let k = fresh_cont "cond_check" in
          let cc_result = fresh_var "cond_check_result" in
