@@ -585,77 +585,10 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
     reference pre-pass ([check_cbl77_program]) and the lowering seam
     ([check_cbl77_operand] and friends below) share it exactly. *)
 
-(** One denotable DATA DIVISION declaration. [c77_path] runs
-    outermost-first (the top-level group or LINKAGE record first);
-    [c77_parent] is the innermost enclosing item (the 88 rendering
-    uses it: [READY OF V]). *)
-type cbl77_decl = {
-  c77_spelling : string;
-  c77_ws : bool;
-  c77_path : string list;
-  c77_parent : string option;
-  c77_cond : bool;
-}
-
-(** Collect every denotable declaration, in declaration order
-    (WORKING-STORAGE pre-order, then LINKAGE records in order, each
-    record name before its entries pre-order — the same WS-then-
-    LINKAGE order CBL-61 reports). FILLER (any case) is excluded (A2);
-    REDEFINES aliases and group-REDEFINES leaves are ordinary
-    [DataDescription] entries so they are collected like any other
-    item; LINKAGE 01 record names count as data names (a bare record
-    name reads the whole record, [linkage_result_chain]). *)
-let cbl77_collect_decls ws_entries linkage_records =
-  let rec walk ws path parent acc entries =
-    List.fold_left
-      (fun acc entry ->
-        match entry.node with
-        | DataDescription desc ->
-            let acc =
-              if same_ident desc.name "FILLER" then acc
-              else
-                {
-                  c77_spelling = desc.name;
-                  c77_ws = ws;
-                  c77_path = path;
-                  c77_parent = parent;
-                  c77_cond = false;
-                }
-                :: acc
-            in
-            walk ws (path @ [ desc.name ]) (Some desc.name) acc
-              desc.subordinates
-        | ConditionName cn ->
-            {
-              c77_spelling = cn.cn_name;
-              c77_ws = ws;
-              c77_path = path;
-              c77_parent = parent;
-              c77_cond = true;
-            }
-            :: acc)
-      acc entries
-  in
-  let ws = walk true [] None [] ws_entries in
-  let all =
-    List.fold_left
-      (fun acc (rname, _rloc, entries) ->
-        let acc =
-          if same_ident rname "FILLER" then acc
-          else
-            {
-              c77_spelling = rname;
-              c77_ws = false;
-              c77_path = [];
-              c77_parent = None;
-              c77_cond = false;
-            }
-            :: acc
-        in
-        walk false [ rname ] (Some rname) acc entries)
-      ws linkage_records
-  in
-  List.rev all
+(** The declaration type and collector live in [Transform_context]
+    (the snapshot is taken in [Transform.transform_data_division],
+    before the linkage role explosion); the candidacy filters below
+    consume the shared snapshot. *)
 
 (** DATA-division candidates for a bare VALUE reference: every
     non-88 declaration of that name, case-insensitive. 88s are not
@@ -1450,9 +1383,10 @@ let resolve_id_loc ctx id = resolve_operand_loc ctx (OpIdentifier id)
     that consult the same resolution. All hooks are no-ops off the
     Cardano target (same gate as CBL-57; Midnight unaffected). *)
 
-(** All denotable declarations visible to the lowering context. *)
-let cbl77_decls_of_ctx ctx =
-  cbl77_collect_decls ctx.working_storage_entries ctx.linkage_records
+(** All denotable declarations visible to the lowering context: the
+    pre-explosion snapshot ([Transform.transform_data_division]),
+    never the exploded role records. *)
+let cbl77_decls_of_ctx ctx = ctx.cbl77_decls
 
 (** Locate a CBL-77 refusal: the reference's own span when the caller
     or the parser recorded one, else the enclosing statement span,

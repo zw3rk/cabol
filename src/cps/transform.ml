@@ -7278,12 +7278,23 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
        Utils.mark_data_bound (String.uppercase_ascii name))
     script_params;
 
+  (* CBL-77 (lane 39): snapshot the denotable DATA DIVISION
+     declarations here — before [Linkage_role.explode_field_roots]
+     (runs after the reference pre-pass, before procedure lowering)
+     prepends its synthetic datum/redeemer role records, which share
+     storage with the nested groups they alias and must never count
+     as second declarations. *)
+  let cbl77_decls =
+    cbl77_collect_decls data_div.node.working_storage
+      data_div.node.linkage_records
+  in
   let ctx =
     {
       empty_context with
       linkage_fields;
       linkage_param_names;
       script_params;
+      cbl77_decls;
       linkage_records = data_div.node.linkage_records;
       condition_values;
       redefines;
