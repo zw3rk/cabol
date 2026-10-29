@@ -4255,6 +4255,51 @@ let lane37_kind_of_ws_desc ctx record_opt (d : data_description) =
         else if List.mem `Bool proofs then `Bool
         else `Unknown
 
+(** Lane 38 (controller decision W1): whether a [W_copy] write
+    whose source is [op] keeps the surviving proof [p]. A write whose
+    source kind is proven and equal to [p] keeps it — the lowering
+    stores a value of that kind, so the destination still holds it;
+    a write of a different or unproven kind still drops it. Sources:
+    literals classify directly; FUNCTION results through the
+    Type_checker result table — the same table [operand_check_info]
+    reads, so the check and the write analysis agree ([RInt] keeps
+    [Int], [RBytes] keeps [Bytes], [RBool] keeps [Bool];
+    [RData]/[RG1]/[RG2]/[RMlResult]/[RUnknown] prove nothing). Named
+    reads, element reads and unknown calls prove nothing here: named
+    reads keep flowing through the fixpoint's [lane37_operand_proofs]
+    check, and arithmetic results never appear as [W_copy] sources
+    (every arithmetic write site — COMPUTE of [AEBinary]/[AELengthOf],
+    ADD/SUBTRACT — already records [W_always `Int]). Applies to every
+    [W_copy] write form the analysis models (MOVE, COMPUTE of a bare
+    operand, MOVE CORRESPONDING per-leaf rebinds, SET index). Kept as
+    one helper separate from lane 34's other classifier facts so the
+    later merge stays small. *)
+let lane38_copy_keeps_proof op (p : [ `Int | `Bytes | `Bool | `List ]) =
+  let source : [ `Int | `Bytes | `Bool ] option =
+    match op with
+    | Cabol_common.Ast.OpInteger _ -> Some `Int
+    | Cabol_common.Ast.OpLiteral _ -> Some `Bytes
+    | Cabol_common.Ast.OpBool _ -> Some `Bool
+    | Cabol_common.Ast.OpFunctionCall (fname, _) -> (
+        match
+          Cabol_validation.Type_checker.function_result_kind
+            (Cabol_validation.Type_checker.normalise_function_name fname)
+        with
+        | Cabol_validation.Type_checker.RInt -> Some `Int
+        | Cabol_validation.Type_checker.RBytes -> Some `Bytes
+        | Cabol_validation.Type_checker.RBool -> Some `Bool
+        | Cabol_validation.Type_checker.RData
+        | Cabol_validation.Type_checker.RG1
+        | Cabol_validation.Type_checker.RG2
+        | Cabol_validation.Type_checker.RMlResult
+        | Cabol_validation.Type_checker.RUnknown ->
+            None)
+    | _ -> None
+  in
+  match (source, p) with
+  | Some `Int, `Int | Some `Bytes, `Bytes | Some `Bool, `Bool -> true
+  | _ -> false
+
 (** The greatest fixpoint over storages: start every candidate
     proven, drop any storage with a write that is not proven under
     the current sets, repeat until stable. [writes] is collected
@@ -4280,6 +4325,9 @@ let lane37_fixpoint ctx stored_kinds writes =
             | W_copy op ->
                 List.mem p
                   (lane37_operand_proofs proofs_of writes ctx scope op)
+                (* W1 (lane 38): a write whose source kind is proven
+                   and equal to the surviving proof keeps it. *)
+                || lane38_copy_keeps_proof op p
             | W_copy2 (a, b) ->
                 List.mem p
                   (lane37_operand_proofs proofs_of writes ctx scope a)
