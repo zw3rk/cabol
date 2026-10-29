@@ -331,6 +331,12 @@ let m66_NofG =
   "16:15: error: [CBL-66] IF condition must be a condition (comparison, \
    condition name, Bool function); got an integer expression"
 
+(** Lane 34 round 6 (controller decision 2026-10-29): the MAP key
+    binder proves Bytes, so `K = TRUE` is CBL-66. *)
+let m66_mapK =
+  "24:15: error: [CBL-66] IF condition must be a condition (comparison, \
+   condition name, Bool function); got an alphanumeric expression"
+
 let m68_NofH_short =
   "16:19: error: [CBL-68] literal is 1 bytes but N is PIC X(3); use a \
    3-byte literal or PIC X(1)"
@@ -535,8 +541,9 @@ let cells =
       ws = w_MAPK;
       linkage = lk_mapM;
       body = mapif "K = TRUE";
-      expect = Identical;
-      rule = "use-site hook Unknown (MAP binder); WS S9 homonym not judged";
+      expect = HeadRefuses { code = "CBL-66"; message = m66_mapK };
+      rule = "lane 34 round 6: use-site hook Bytes (MAP binder proves \
+              its MAP-OF kind); WS S9 homonym not judged";
     };
     {
       cname = "h66-loopK";

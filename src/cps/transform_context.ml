@@ -260,6 +260,16 @@ type context = {
       accumulator is a lost-write vehicle and is refused. Scoped by
       construction: installed with [{ ctx with ... }] on the body
       context only. *)
+  map_binder_types : (identifier * map_type) list;
+  (** Lane 34 round 6 (controller decision 2026-10-29, "Front end
+      proves these"): the declared MAP-OF element type of each
+      [PERFORM VARYING key, value IN map] iteration binder in scope
+      (key gets the map's key type, value the value type; innermost
+      first, installed next to [local_overrides]/[iteration_binders]
+      on the loop-body context only). Lets the shared classifier
+      answer the kind the lowering's iteration binds (BYTESTRING ->
+      Bytes, INTEGER -> Int, DATA -> Data) following the lowering's
+      own resolution order — never a WS-homonym name scan. *)
   string_digits_use : (string * Cabol_common.Ast.loc) option ref;
   (** Lane 37 (user decision 2026-10-27): first-use record for the
       shared COBOL-digits formatter. [None] until a STRING statement
@@ -337,6 +347,7 @@ let empty_context =
     read_operand_spans = [];
     read_qual_chains = [];
     iteration_binders = [];
+    map_binder_types = [];
     string_digits_use = ref None;
     lane37_kinds = [];
     pattern_binders = [];

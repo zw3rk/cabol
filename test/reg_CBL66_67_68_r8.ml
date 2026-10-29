@@ -218,7 +218,7 @@ let n2_dupe68 =
    literal or PIC X(1)"
 
 let n3_pol67 =
-  "12:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with numeric \
+  "12:15: error: [CBL-67] cannot compare alphanumeric CURRENT-POLICY-ID with numeric \
    literal 1"
 
 let n3_pol66_head =
@@ -226,7 +226,7 @@ let n3_pol66_head =
    condition name, Bool function); got an alphanumeric expression"
 
 let n3_pay67 =
-  "20:15: error: [CBL-67] cannot compare DATUM with numeric literal 1"
+  "20:15: error: [CBL-67] cannot compare alphanumeric DATUM with numeric literal 1"
 
 let n3_pay66_head =
   "20:15: error: [CBL-66] IF condition must be a condition (comparison, \

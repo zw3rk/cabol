@@ -6492,6 +6492,9 @@ let lane37_debug_print display kind =
     | `Bytes -> "Bytes"
     | `Bool -> "Bool"
     | `List -> "List"
+    (* Lane 34 round 6: raw-Data terms (MAP DATA binders,
+       SELECT-bound names, scalar WS USAGE DATA items). *)
+    | `Data -> "Data"
     | `Unknown -> "Unknown")
 
 let lane37_debug_emit ?display op kind =
@@ -6798,6 +6801,67 @@ let lane37_element_kind ctx op arr =
           | _ -> `Unknown)
       | _ -> `Unknown)
 
+(** Lane 34 round 6 (controller decision 2026-10-29, "Front end proves
+    these"): binder/SELECT/DATA facts for the shared classifier
+    ([operand_runtime_kind] below) — ONE small helper, kept separate
+    so lane 38's parallel extension of the same classifier merges
+    cleanly. Answers the kind of the TERM THE LOWERING PRODUCES for
+    that operand at that site, following the lowering's own
+    resolution order: the [decl] argument is the shared resolution
+    (never a name scan, so a WS homonym of a binder or SELECT name
+    does not decide it).
+
+    - MAP iteration binders ([R_override] + [is_iteration_binder]):
+      the key/value kind the lowering's iteration binds from the
+      map's declared MAP-OF key/value types ([ctx.map_binder_types],
+      installed next to the binders by
+      [Transform_perform.transform_perform_varying_map] mirroring its
+      own [unwrap_op_for]: BYTESTRING -> Bytes, INTEGER -> Int,
+      DATA -> Data; a binder the table does not know (any other
+      iteration form) stays [None] -> Unknown below.
+    - SELECT-bound names ([R_select]): every SELECT form binds a raw
+      Data term ([bind_script_hash]/[bind_byte_string] wrap with
+      PBData, [bind_utxo_reference]/[bind_selected_address] wrap with
+      PConstrData, reference-input lookups bind the inline datum) ->
+      Data. (SelectUtxo names additionally keep their KUnknown
+      carve-out in [classify_condition_operand_info].)
+    - WS USAGE DATA items (scalar shape only): every lowering path
+      treats the name as already-Data ([Utils.mark_data_bound] at
+      program build, no unwrap on read, MOVE preserves Data) and no
+      unwrap ever applies -> Data. Non-scalar shapes (OCCURS lists,
+      groups, MAP-OF, OPTIONAL) bind list/group terms, not Data ->
+      [None].
+    - A LINKAGE USAGE DATA item stays [None] -> Unknown: the
+      comparison lowering unwraps it by the other operand's kind
+      ([maybe_unwrap_int]/[maybe_unwrap_bs]), so its term type is
+      context-dependent — a datum of the right kind runs.
+
+    Returns [None] for everything else (the existing rules below
+    answer, ending in Unknown). *)
+let lane34_binder_kind ctx op decl =
+  match op, decl with
+  | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
+    D_bare (R_override _) when is_iteration_binder ctx id -> (
+      match List.assoc_opt id ctx.map_binder_types with
+      | Some MapBytestring -> Some `Bytes
+      | Some MapInteger -> Some `Int
+      | Some MapData -> Some `Data
+      | None -> None)
+  | (OpIdentifier _ | OpQualified _ | OpQualifiedMulti _),
+    D_bare (R_select _) ->
+      Some `Data
+  | (OpIdentifier _ | OpQualified _ | OpQualifiedMulti _),
+    (D_bare (R_ws chain) | D_ws_qual chain) -> (
+      match ws_chain_last chain with
+      | Some d
+        when (not (has_data_children d))
+             && d.occurs = None && (not d.occurs_dynamic)
+             && d.map_of = None && (not d.optional_item)
+             && d.usage = Some Data ->
+          Some `Data
+      | _ -> None)
+  | _ -> None
+
 let operand_runtime_kind ctx op =
   let kind =
     match op with
@@ -6808,6 +6872,11 @@ let operand_runtime_kind ctx op =
         if lane37_bool_function fname then `Bool else `Unknown
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
       let decl = resolve_operand_decl ctx op in
+      (* Lane 34 round 6: proven binder/SELECT/DATA kinds answer here,
+         ahead of the Unknown legs below; the hook ([lane37_debug_emit]
+         at the end) and the CBL-67 check agree by construction — both
+         read this function. *)
+      let lane34_proven = lane34_binder_kind ctx op decl in
       let ws_desc_kind record_opt d = lane37_kind_of_ws_desc ctx record_opt d in
       (* B2: a chain with an OCCURS item-or-ancestor reads the
          owning table's list — [List] when the table storage proves
@@ -6828,14 +6897,21 @@ let operand_runtime_kind ctx op =
       | D_bare (R_ws chain) ->
           (* F1: lane 29's exemption case answers Unknown. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
-          else chain_kind None chain
+          else
+            (* Lane 34 round 6: scalar USAGE DATA items read raw Data. *)
+            (match lane34_proven with
+             | Some proven -> proven
+             | None -> chain_kind None chain)
       | D_ws_qual chain ->
           (* F1: lane 29's exemption case answers Unknown. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
           else (
+          match lane34_proven with
+          | Some proven -> proven
+          | None -> (
           match chain with
           | top :: _ -> chain_kind (Some top.name) chain
-          | [] -> `Unknown)
+          | [] -> `Unknown))
       | D_bare (R_redefines info) -> (
           (* J1: the hook judges the lowering's own alias record
              ([lowered_alias_synth_desc]), never a name scan — the
@@ -6847,6 +6923,11 @@ let operand_runtime_kind ctx op =
                 (lowered_alias_synth_desc id info)
                 info.Redefines_types.base_field)
       | D_bare (R_override _) -> (
+          (* Lane 34 round 6: MAP iteration binders take the map's
+             declared key/value kind. *)
+          match lane34_proven with
+          | Some proven -> proven
+          | None -> (
           match operand_field_name op with
           | None -> `Unknown
           | Some name -> (
@@ -6865,7 +6946,7 @@ let operand_runtime_kind ctx op =
                   match lane37_cached_linkage_base ctx name with
                   | Some base -> lane37_linkage_kind ctx base
                   | None -> lane37_linkage_kind ctx name)
-              | H_other -> `Unknown))
+              | H_other -> `Unknown)))
       | D_bare (R_linkage _) | D_linkage_qual _ -> (
           (* B4/F3: the kind comes from the declaration the read
              binds (the resolved linkage chain). When the chain no
@@ -6875,7 +6956,11 @@ let operand_runtime_kind ctx op =
           match lane37_linkage_leaf_of_decl ctx op decl with
           | Some d -> lane37_linkage_desc_kind d
           | None -> `Unknown)
-      | D_bare (R_script_param _ | R_select _) -> `Unknown
+      | D_bare (R_script_param _ | R_select _) -> (
+          (* Lane 34 round 6: SELECT-bound names read raw Data terms. *)
+          match lane34_proven with
+          | Some proven -> proven
+          | None -> `Unknown)
       | D_bare R_unknown -> (
           (* N3 (lane 36 R8, the one-classifier rule): CURRENT-POLICY-ID
              and the minting payload symbols answer Bytes exactly where
@@ -6975,6 +7060,9 @@ let operand_check_info ctx op : operand_check_info =
       | `Bytes -> KBytes
       | `Bool -> KBool
       | `List -> KList
+      (* Lane 34 round 6: raw-Data terms refuse mismatched
+         comparisons in CBL-67; Data = Data keeps compiling. *)
+      | `Data -> KData
       | `Unknown -> KUnknown
     in
     let pic =
@@ -7077,22 +7165,45 @@ let is_bytestring_expr ctx expr =
     target. Both sides must classify definite numeric vs alphanumeric
     ([KBytes] vs [KInt]) and disagree; [KUnknown] stays lenient, and
     so does every other proven kind ([KBool], [KList], FUNCTION
-    result kinds) — a table is never refused as Int/Bytes. The
-    diagnostic is located at the alphanumeric side when it is on the
-    left, else at the right operand. No-op when CBL-57 is inactive
-    (non-Cardano target). *)
+    result kinds) — a table is never refused as Int/Bytes. (Lane 34
+    round 6: a proven Data operand ([KData]) refuses against a proven
+    numeric or alphanumeric the same way; Data = Data keeps
+    compiling. The diagnostic is located at the Data side of a Data
+    pair.) The diagnostic is located at the alphanumeric side when it
+    is on the left, else at the right operand. No-op when CBL-57 is
+    inactive (non-Cardano target). *)
 let describe_cbl67_operand op info =
+  (* Lane 34 round 6: a Data operand names its Data item (no PIC: Data
+     has no picture semantics), or the Data FUNCTION result. *)
+  if info.kind = KData then
+    match op with
+    | OpIdentifier id -> "Data item " ^ id
+    | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+        "Data item " ^ field
+    | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) ->
+        "Data item " ^ arr
+    | OpFunctionCall (fname, args) ->
+        Printf.sprintf "Data result of FUNCTION %s(%s)" fname
+          (String.concat ", "
+             (List.map Cabol_common.Ast_pp.show_operand args))
+    | OpLiteral s -> Printf.sprintf "Data literal \"%s\"" s
+    | OpInteger n -> Printf.sprintf "Data literal %d" n
+    | OpBool b ->
+        Printf.sprintf "Data Boolean literal %s" (if b then "TRUE" else "FALSE")
+  else
   let num_or_alpha =
     match info.kind with KBytes -> "alphanumeric" | _ -> "numeric"
   in
   (* The display PIC comes from the seam ([operand_check_info]) — the
      picture of the declaration the shared resolution found, not a
      fresh declaration read: this is a use of the one classification,
-     not a second one. *)
+     not a second one. Lane 34 round 6: the kind word prints even
+     without a PIC (binders, SELECT names and builtins declare no
+     picture, but their kind is proven — e.g. `alphanumeric K`). *)
   let named name =
     match info.pic with
     | Some pic -> Printf.sprintf "%s %s (PIC %s)" num_or_alpha name pic
-    | None -> name
+    | None -> Printf.sprintf "%s %s" num_or_alpha name
   in
   match op with
   | OpIdentifier id -> named id
@@ -7116,14 +7227,19 @@ let describe_cbl67_side expr info =
       | KBytes -> "an alphanumeric expression"
       | _ -> "an integer expression")
 
-let cbl67_hint left right =
-  let numeric_looking s = int_of_string_opt s <> None in
-  match left.node, right.node with
-  | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
-  | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
-    when numeric_looking s ->
-      Printf.sprintf "hint: compare with %s, or use a PIC X item" s
-  | _ -> "hint: compare two numerics or two alphanumerics"
+let cbl67_hint left li right ri =
+  (* Lane 34 round 6: a Data operand compares with neither a proven
+     numeric nor a proven alphanumeric; EQUALS-DATA compares Data. *)
+  if li.kind = KData || ri.kind = KData then
+    "hint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA"
+  else
+    let numeric_looking s = int_of_string_opt s <> None in
+    match left.node, right.node with
+    | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
+    | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
+      when numeric_looking s ->
+        Printf.sprintf "hint: compare with %s, or use a PIC X item" s
+    | _ -> "hint: compare two numerics or two alphanumerics"
 
 (** Source location of a LENGTH OF operand: the operand's own span when
     it carries a file, else the enclosing statement start (or
@@ -7255,8 +7371,19 @@ let check_cbl67_comparison ctx left right =
     let li = classify_condition_operand_info ctx left
     and ri = classify_condition_operand_info ctx right in
     match (li.kind, ri.kind) with
-    | (KBytes, KInt) | (KInt, KBytes) ->
-        let loc = if li.kind = KBytes then left.loc else right.loc in
+    | (KBytes, KInt) | (KInt, KBytes)
+    (* Lane 34 round 6 (controller decision 2026-10-29): a Data
+       operand compares with neither a proven numeric nor a proven
+       alphanumeric; Data = Data keeps compiling. No new check site:
+       the same refusal, extended to the proven Data pairs. *)
+    | (KData, KInt) | (KInt, KData)
+    | (KData, KBytes) | (KBytes, KData) ->
+        let loc =
+          if li.kind = KData then left.loc
+          else if ri.kind = KData then right.loc
+          else if li.kind = KBytes then left.loc
+          else right.loc
+        in
         Error.raise
           (Error.StringRule
              ( loc,
@@ -7264,7 +7391,7 @@ let check_cbl67_comparison ctx left right =
                Printf.sprintf "cannot compare %s with %s\n%s"
                  (describe_cbl67_side left li)
                  (describe_cbl67_side right ri)
-                 (cbl67_hint left right) ))
+                 (cbl67_hint left li right ri) ))
     | _ -> ())
 
 (** CBL-67 for condition names (lane 36 R7, controller decision M1,

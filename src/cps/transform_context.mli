@@ -130,6 +130,10 @@ type context = {
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT
           listed. See the [.ml] comment. *)
+  map_binder_types : (Cabol_common.Ast.identifier * Cabol_common.Ast.map_type) list;
+      (** Lane 34 round 6: declared MAP-OF element type of each
+          [PERFORM VARYING key, value IN map] iteration binder in
+          scope. See the [.ml] comment. *)
   string_digits_use : (string * Cabol_common.Ast.loc) option ref;
       (** Lane 37 (user decision 2026-10-27): first-use record for the
           shared COBOL-digits formatter. See the [.ml] comment. *)

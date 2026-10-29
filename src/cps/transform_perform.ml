@@ -894,6 +894,14 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
        refused); the accumulators in [inner_overrides] are not. *)
     iteration_binders =
       key_var :: value_var :: ctx.iteration_binders;
+    (* Lane 34 round 6: record the declared MAP-OF element types next
+       to the binders, innermost first — the exact mirror of
+       [unwrap_op_for] below (BYTESTRING is unwrapped with PUnBData,
+       INTEGER with PUnIData, DATA binds raw Data), so the shared
+       classifier answers the bound kind without a name scan. *)
+    map_binder_types =
+      (key_var, map_decl.key_type) :: (value_var, map_decl.value_type)
+      :: ctx.map_binder_types;
     current_loop_exit_flag = None;  (* EXIT PERFORM unsupported in v1 *)
   } in
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
