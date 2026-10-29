@@ -1012,6 +1012,23 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Lane 38 round 7 (review R4 blocker 1): read-site cells — ADD/SUBTRACT
+; direct reads see the write (Other, HEAD compiles like BASE), COMPUTE
+; bare-operand and binary reads of dropped built-ins ignore it (Arith,
+; HEAD refuses where BASE faults). Both exes supplied by the lane runner
+; (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+(test
+ (name reg_CBL38_r7_read_site)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+  cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_r7_read_site)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Lane 38 round 4 (X1-X4): blocker cells for SET fallback, written
 ; built-ins, bare call positions and masking. Both exes supplied by
 ; the lane runner (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
