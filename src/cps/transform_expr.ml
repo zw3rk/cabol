@@ -7357,6 +7357,20 @@ let check_cbl66_condition_operand ctx ~position expr =
     | KG2 -> refuse "a G2 expression" kind_hint
     | KMlResult -> refuse "a Miller-loop-result expression" kind_hint)
 
+(** M3 (lane 36 R7, controller decision M3): the element declaration
+    a subscripted MOVE destination writes — the same shared element
+    resolution the subscripted write path's storage comes from
+    ([lane37_element_desc] over the array/field name), never a
+    separate name scan. [None] when the write path resolves no single
+    declaration: REDEFINES aliases ([R_redefines] reads an extraction,
+    not an element), override-held aliases and linkage/unknown
+    holdings ([lane37_element_desc] is silent there), and
+    multiply-bound names (lane 29 keeps the pre-lane-29 term there —
+    [is_cbl62_exempt]). *)
+let move_dest_element_desc ctx destop name =
+  if is_cbl62_exempt ctx name then None
+  else lane37_element_desc ctx destop name
+
 (** CBL-68 (user decision 2026-10-27): declared PIC width in bytes.
     Moved verbatim from [check_pic_value_mismatch] in Transform (only
     the location argument changed shape: the entry's loc is passed
@@ -7419,7 +7433,17 @@ let pic_display_width name pic loc =
     destination is judged by the alias/leaf picture the lowering
     writes through, and a non-WS local (MAP/loop binder, script
     parameter) with a WS homonym resolves to no description, never
-    the homonym's width. *)
+    the homonym's width.
+
+    Round 7 (controller decisions M2/M3): for an unsubscripted
+    destination the MOVE arm calls this only after the
+    destination's higher-precedence refusals (CBL-57 at the top,
+    then the CBL-62 binding-kind and group checks), so a table
+    destination never reaches the width comparison — and the scalar
+    gate above re-states (never re-derives) that verdict. A
+    subscripted destination is judged by its element declaration
+    ([move_dest_element_desc]), refusing a width-mismatched literal
+    on the element exactly like the VALUE rule does. *)
 let check_move_literal_width ctx src dest =
   if ctx.cbl57_active then
     match src.node, dest with
@@ -7428,13 +7452,43 @@ let check_move_literal_width ctx src dest =
          | OpQualifiedMulti (name, _) | OpArrayAccess (name, _)
          | OpQualifiedArray (name, _, _) ) as destop) )
       when String.length s > 0 -> (
+        (* M3: a subscripted destination writes one element — judge
+           the element declaration the write resolves
+           ([move_dest_element_desc]), not the whole table. Every
+           other shape judges the destination's own declaration, as
+           before. *)
         let desc =
-          lowered_desc_of_decl ctx destop (resolve_operand_decl ctx destop)
+          match destop with
+          | OpArrayAccess (arr, _) -> move_dest_element_desc ctx destop arr
+          | _ ->
+              lowered_desc_of_decl ctx destop
+                (resolve_operand_decl ctx destop)
         in
-        match desc with
-        | Some d
-          when (not (has_data_children d))
-               && d.occurs = None && (not d.occurs_dynamic) -> (
+        (* M2: scalar-ness comes from the lowering's own data — the
+           same data the CBL-62 destination checks in the MOVE arm
+           just consumed (binding kind plus group scan): a table
+           destination already raised there, so reaching this call
+           through that arm means scalar. In particular the
+           synthesized alias record's [occurs = None] is never read
+           as a scalar fact here — for an alias destination
+           scalar-ness was established by those preceding checks, and
+           this gate only re-states it. A subscripted destination is
+           scalar exactly when the element resolution above found its
+           (scalar-shaped) element. *)
+        let scalar =
+          match destop with
+          | OpArrayAccess _ -> (
+              match desc with Some _ -> true | None -> false)
+          | _ -> (
+              match desc with
+              | Some d
+                when (not (has_data_children d))
+                     && d.occurs = None && (not d.occurs_dynamic) ->
+                  true
+              | _ -> false)
+        in
+        match (desc, scalar) with
+        | (Some d, true) -> (
             match d.picture with
             | Some pic when lane37_pic_is_alpha pic ->
                 let w = pic_display_width name pic src.loc in

@@ -2050,11 +2050,13 @@ and transform_stmt_body ctx stmt =
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
-      (* CBL-68 (user decision 2026-10-27, enforced lane 36 R2): a MOVE
-         literal whose length differs from the destination PIC width
-         is a compile error on the Cardano target. Runs after CBL-57
-         so a LINKAGE destination still reports CBL-57. *)
-      Transform_expr.check_move_literal_width ctx src dest;
+      (* M2 (lane 36 R7): CBL-68 runs per destination arm, after
+         that destination's higher-precedence refusals — CBL-61
+         (program-level clash check, before lowering), CBL-57 (above),
+         then the CBL-62 binding-kind and group checks in the
+         unsubscripted arm — so a table destination reports CBL-62,
+         never CBL-68. A literal source never triggers the source
+         checks, so no source/destination order changes. *)
       (* CBL-62: the source operand carries its own span, so an
          unsubscripted table field there is located at the reference. *)
       let src_term = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
@@ -2218,8 +2220,16 @@ and transform_stmt_body ctx stmt =
            Transform_expr.refuse_group_operand ctx
              ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
              id;
+           (* CBL-68 (user decision 2026-10-27, enforced lane 36 R2,
+              lane 36 R7 M2): the destination's own declaration, after
+              every higher-precedence check on it above has passed. *)
+           Transform_expr.check_move_literal_width ctx src dest;
            bind_src id
        | OpArrayAccess (arr, indices) ->
+           (* CBL-68 (M3): the written element's declaration, after
+              the CBL-57 destination check above (a LINKAGE table
+              still reports CBL-57 first). *)
+           Transform_expr.check_move_literal_width ctx src dest;
            (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
               the destination array's kind — a bytestring scalar moved
               into a PIC X/A array wraps with [bData], not [iData]
@@ -2250,12 +2260,20 @@ and transform_stmt_body ctx stmt =
             | _ ->
                 Error.raise (UnsupportedPattern "Multi-dimensional array assignment not yet implemented"))
        | OpQualified (field, record) ->
+           (* CBL-68 consults the qualified read resolution first, as
+              before (R7 M2/M3: unchanged — the write itself stays
+              unimplemented). *)
+           Transform_expr.check_move_literal_width ctx src dest;
            if String.contains record '(' then
              Error.raise (UnsupportedPattern
                (Printf.sprintf "Field access on array elements (like %s OF %s) is not yet supported. Consider using a temporary variable." field record))
            else
              Error.raise (UnsupportedPattern "Qualified field assignment in MOVE not yet implemented")
        | OpQualifiedArray (_field, _arr, _indices) ->
+           (* CBL-68 consults the qualified read resolution first, as
+              before (R7 M2/M3: unchanged — the write itself stays
+              unimplemented and still refuses). *)
+           Transform_expr.check_move_literal_width ctx src dest;
            Error.raise (UnsupportedPattern "Qualified array field assignment in MOVE not yet implemented")
        | _ ->
            Error.raise (UnsupportedPattern "Invalid destination in MOVE statement"))
