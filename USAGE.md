@@ -464,7 +464,27 @@ hint: use 88 MATCHED VALUE "1", or a PIC 9 parent
 
 instead, located at the condition-name reference. Such comparisons used
 to compile and reject at run time. Comparisons of two numerics and of
-two alphanumerics still compile. Under `COMPILER-TARGET.
+two alphanumerics still compile.
+
+A proven Data operand compares with neither side either: a `MAP-OF ...
+TO DATA` iteration binder, a `SELECT`-bound name (every `SELECT` form
+binds a Data term), and a scalar `USAGE DATA` item are Data, so
+comparing one with a numeric or alphanumeric literal or item is
+refused the same way:
+
+```cobol
+       01 WS-DATA USAGE DATA.
+           IF WS-DATA = 1
+```
+
+fails with, for example
+
+```
+prog.cabol:14:15: error: [CBL-67] cannot compare Data item WS-DATA with numeric literal 1
+hint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA
+```
+
+Data compared with Data still compiles. Under `COMPILER-TARGET.
 MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
