@@ -14158,8 +14158,8 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
-       {|MOVE "AB" TO FX(1).|};
-       {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
+       {|MOVE "ABCCCCCCCCCCCCCCCCCCCCCCCCCC" TO FX(1).|};
+       {|IF FUNCTION EQUALS-BYTES(FX(1), "ABCCCCCCCCCCCCCCCCCCCCCCCCCC") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
