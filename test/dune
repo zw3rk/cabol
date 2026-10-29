@@ -949,6 +949,21 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Lane 38 round 2 (S4): homonym, precedence, Unknown-leniency and
+; hook-agreement cells for CBL-74/75 and the CBL-67 extension.
+; CABOL_L38_BASE (the BASE exe) is supplied by the lane runner.
+(test
+ (name reg_CBL38_homonyms_precedence_unknown)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_homonyms_precedence_unknown)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
 ; raises; dotted copybook names expand cleanly.
 (test
