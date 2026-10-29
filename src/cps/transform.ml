@@ -2221,10 +2221,15 @@ and transform_stmt_body ctx stmt =
              ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
              id;
            (* CBL-68 (user decision 2026-10-27, enforced lane 36 R2,
-              lane 36 R7 M2): the destination's own declaration, after
-              every higher-precedence check on it above has passed. *)
+              lane 36 R7 M2; Q1 lane 36 R10, reviewer r5 blocker): the
+              LAST step of this MOVE's lowering. [bind_src] lowers the
+              destination's own write (via [bind_scalar] into
+              [redefines_splice_write], which lowers the REDEFINES base
+              through [transform_identifier] and can raise), so the
+              check runs after the arm's complete term is built. *)
+           let t = bind_src id in
            Transform_expr.check_move_literal_width ctx src dest;
-           bind_src id
+           t
        | OpArrayAccess (arr, indices) ->
            (* CBL-68 (M3): the written element's declaration, after
               the CBL-57 destination check above (a LINKAGE table
@@ -2244,7 +2249,10 @@ and transform_stmt_body ctx stmt =
               multi-dimensional branch keeps L37F's UnsupportedPattern
               with no CBL-68 before it. Qualified subscripted
               destinations keep the write arm's order (the write stays
-              unimplemented without lowering any subscript). *)
+              unimplemented without lowering any subscript).
+              Q1 (lane 36 R10, reviewer r5 blocker): in the [idx]
+              branch the check is now the LAST step — after the arm's
+              complete ListUpdate term is built. *)
            (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
               the destination array's kind — a bytestring scalar moved
               into a PIC X/A array wraps with [bData], not [iData]
@@ -2267,14 +2275,19 @@ and transform_stmt_body ctx stmt =
                   fst (Transform_expr.transform_identifier ctx arr)
                 in
                 let idx_term = Transform_expr.transform_operand ctx idx in
+                (* Q1 (lane 36 R10): CBL-68 is the LAST step — after the
+                   arm's complete ListUpdate term is built. *)
+                let t =
+                  (match idx with
+                   | OpInteger n ->
+                       ListUpdate.update_at_index ~wrap_data arr_term n
+                         src_term arr (mk_value VUnit)
+                   | _ ->
+                       ListUpdate.update_at_dynamic_index ~wrap_data arr_term
+                         idx_term src_term arr (mk_value VUnit))
+                in
                 Transform_expr.check_move_literal_width ctx src dest;
-                (match idx with
-                 | OpInteger n ->
-                     ListUpdate.update_at_index ~wrap_data arr_term n
-                       src_term arr (mk_value VUnit)
-                 | _ ->
-                     ListUpdate.update_at_dynamic_index ~wrap_data arr_term
-                       idx_term src_term arr (mk_value VUnit))
+                t
             | _ ->
                 Error.raise (UnsupportedPattern "Multi-dimensional array assignment not yet implemented"))
        | OpQualified (field, record) ->
