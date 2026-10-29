@@ -576,15 +576,14 @@ item where an integer is expected:
 fails with, for example
 
 ```
-prog.cabol:15:17: error: [CBL-74] LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))
+prog.cabol:15:44: error: [CBL-74] LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))
 ```
 
-instead. The diagnostic is located at the offending call (argument
-operands carry no source spans; the call span is the most precise
-available, the same convention as the validator's `TYPE007`) and
-names the argument with its picture. Such calls used to compile and
-reject at run time. A `CBL-74` refusal is reported after all other
-compile errors: when the program has any other compile error, that
+instead. The diagnostic is located at the offending argument's own
+span (the `WS-N` argument above starts at column 44, not the call at
+column 17) and names the argument with its picture. Such calls used
+to compile and reject at run time. A `CBL-74` refusal is reported after
+all other compile errors: when the program has any other compile error, that
 error is reported first, and the `CBL-74` error appears after it is
 fixed. Only definite mismatches refuse: LINKAGE/DATA
 items decoded at run time, table elements, undeclared names and
