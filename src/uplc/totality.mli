@@ -35,6 +35,14 @@ val bool_returning_builtin : Uplc_ast.default_fun -> bool
     with the PV11b static types ([Optimize.bool_returning_builtin]
     re-exports it) and the known-Bool case rule. *)
 
+val precision_enabled : unit -> bool
+(** Lane 34 round 7 (controller decision Y1): [precision_enabled ()]
+    holds unless [CABOL_DEBUG_UPLC_DISABLE] names [totprec] (same
+    comma-separated parsing as [Optimize.pass_enabled], read on every
+    query and never cached). When it does not hold, rules (a) and (b')
+    are off and [is_total] answers as the pre-lane-34 analysis did, so
+    a disabled run reproduces the pre-lane-34 optimizer bytes. *)
+
 val trace_active : unit -> bool
 (** [trace_active ()] holds when [CABOL_TOTALITY_TRACE] is set in the
     environment (lane-34 instrumentation switch). *)

@@ -5,10 +5,15 @@ open Uplc_ast
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
     fbprelude, factor, factorfree, pv11case, pv11drop, pv11pair, pv11list,
-    lazycase, choosedata, beta2.
+    lazycase, choosedata, beta2, totprec.
     [factorfree] is not a pass: it only falls the final factoring back
     to exact free-name identity grouping (the pre-round-2 behavior), so
     a disabled run reproduces the old pins exactly.
+    [totprec] is not a pass either: it turns off the lane-34 totality
+    precision rules (a)/(b') in [Totality] (gated there via
+    [Totality.precision_enabled], same comma-separated parsing, read on
+    every query and never cached), so a disabled run reproduces the
+    pre-lane-34 optimizer bytes; the front-end classifier stays on.
     Unset (or empty)
     disables nothing;
     normal builds are unaffected. Used to attribute a miscompile to one

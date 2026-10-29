@@ -83,6 +83,26 @@ let forced_builtin_head term =
   in
   go 0 term
 
+(** Lane 34 round 7 (controller decision Y1): debug switch for the
+    lane-34 precision rules. [CABOL_DEBUG_UPLC_DISABLE=totprec] (same
+    comma-separated parsing as [Optimize.pass_enabled], read on every
+    query and never cached) turns OFF exactly rules (a) and (b') below,
+    so a disabled run reproduces the pre-lane-34 optimizer bytes. The
+    front-end classifier (CBL-67 Data proofs) stays on: only the
+    optimizer totality rules are gated. *)
+let precision_enabled () =
+  match Sys.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
+  | None -> true
+  | Some value ->
+      let names =
+        List.filter_map
+          (fun name ->
+            let name = String.trim name in
+            if name = "" then None else Some name)
+          (String.split_on_char ',' value)
+      in
+      not (List.mem "totprec" names)
+
 (** Builtins statically known to return Bool. Every other builtin
     either returns a non-Bool value or is polymorphic (its result type
     is the branch type, not Bool). Single definition (moved here from
@@ -143,7 +163,7 @@ and is_total_force t =
   match strip_loc t with
   | (_, Delay u) -> is_total u
   | _ ->
-      if is_total_forced_ifthenelse t then true
+      if precision_enabled () && is_total_forced_ifthenelse t then true
       else (
         match forced_builtin_head (Force t) with
         | Some (b, m) -> m >= 1 && m <= total_builtin_type_vars b
@@ -323,7 +343,8 @@ and is_total_case scrutinee branches =
         | _ -> false)
     | KReject -> false
     | KUnknown ->
-        n = 2 && saturated_bool_app scrutinee
+        precision_enabled ()
+        && n = 2 && saturated_bool_app scrutinee
         && List.for_all (fun b -> branch_total_at_arity b 0) branches
 
 (** Rule (b') (lane 34; round 2 restates the precondition split,

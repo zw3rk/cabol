@@ -121,7 +121,11 @@ nested redex-argument position — so they leave `[(lam p B) x]` redexes
 with a plain-variable argument behind after the fixpoint's beta
 already ran; a variable is total, so the inherited soundness gates
 (strictness, capture, the Blaster rule against duplicating non-total
-multi-use decoders) inline each one. O0/O1/O2 output is unchanged.
+multi-use decoders) inline each one. The lane-34 totality precision
+rules behind those gates (force of a known-Bool `ifThenElse` with total
+delay branches; `case` on a total known-Bool builtin application) are
+off with `CABOL_DEBUG_UPLC_DISABLE=totprec`, which reproduces the
+pre-lane-34 optimizer bytes. O0/O1/O2 output is unchanged.
 
 At O3 only, last after CSE and builtin sharing, one size-driven code
 factoring pass runs over the shared UPLC optimizer seam, so all five
