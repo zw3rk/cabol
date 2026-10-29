@@ -659,6 +659,22 @@ let test_totality_rules _ =
     (case_bool_builtin (int 1) (int 2) (int 4) (int 5));
   assert_total "case on nullList, two total branches"
     (case (app (force1 U.NullList) nil_int) [ int 4; int 5 ]);
+  (* Lane 34 round 5 (lane-36 landing guard, front-end independent):
+     ill-typed builtin arguments stay classed total — the
+     well-typed-argument precondition. [equalsInteger] on a
+     bytestring and an integer (the reviewer's `equalsInteger #78 1`;
+     [bs "x"] is the byte 0x78) and [nullList] on an integer (the
+     reviewer's `nullList 1`) are saturated Bool-returning builtins,
+     so rules (a)/(b') treat them exactly like well-typed
+     conditions/scrutinees. This pins the optimizer-side soundness
+     boundary: it holds only because the front end (CBL-66/CBL-67)
+     can no longer emit such terms. *)
+  assert_total "forced ifThenElse, ill-typed equalsInteger cond"
+    (ite_force
+       (app (app (U.Builtin U.EqualsInteger) (bs "x")) (int 1))
+       (int 2) (int 3));
+  assert_total "case on ill-typed nullList scrutinee, two total branches"
+    (case (app (force1 U.NullList) (int 1)) [ int 4; int 5 ]);
   assert_nontotal "case on Bool builtin, one branch" fail_case_bool_1branch;
   assert_nontotal "case on Bool builtin, three branches" fail_case_bool_3branch;
   assert_nontotal "case on Bool builtin, failing branch" fail_case_bool_badtail;
