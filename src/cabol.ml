@@ -524,7 +524,10 @@ let compile_command (opts : Cli_args.compile_options) =
                     | Command_line -> None)
                   policy.suppressed
               with
-              | Some point -> point
+              (* D4 (user decision 2026-10-27): a directive-sourced
+                 column is a 0-based loc column, so print it 1-based;
+                 the no-directive default is already 1-based. *)
+              | Some (file, line, column) -> (file, line, column + 1)
               | None -> (opts.input_file, 1, 1)
             in
             Printf.eprintf "error: [CABOL-CHECK-ROUTE] %s:%d:%d: %s\n" file

@@ -30,7 +30,8 @@
     non-SIZE test below fails there and passes at this HEAD (see the
     lane report for the captured base outputs).
 
-    Lane 31 R2 adds 12 tests (47 total): the UNSTRING runtime-length
+    Lane 31 R2 adds 12 tests (47 total), lane 36 R2 adds 4 CBL-68
+    refusal pins (51 total): the UNSTRING runtime-length
     range check (short source rejects, long source scans from the
     pointer), the PIC-less known-integer rule (integer VALUE
     pointer/tally work; alphanumeric VALUE, missing VALUE, and USAGE
@@ -282,9 +283,12 @@ let assert_string_refused ~needle ~name ~code ~message source =
     line_col_of source (index_after source stmt_idx name)
   in
   let loc, actual_code, actual_message = lower_string_rule ~needle source in
+  (* D4 (user decision 2026-10-27): Transform_error.to_string prints
+     1-based columns. *)
   let expected_full =
     Printf.sprintf "lane31.cabol:%d:%d: error: [%s] %s" expected_line
-      expected_col code message
+      (expected_col + 1)
+      code message
   in
   let actual_full =
     Cabol_cps.Transform_error.to_string
@@ -868,30 +872,38 @@ let test_cbl57_linkage_tally _ =
    value's runtime byte length, never the declared width (MOVE stores
    PIC X values verbatim). A short current value rejects a pointer
    past it; a long current value scans from the pointer. *)
+(* CBL-68 (lane 36 R2): the short run-time value arrives through a
+   variable MOVE (exempt from the width rule); the literal form is a
+   compile error pinned by test_cbl68_unstring_short_source below. *)
 let test_unstring_short_source_rejects _ =
   check_reject_both ~label:"unstring-short-src"
     ~ws:
       ("       01 SRC PIC X(6) VALUE \"ABCDEF\".\n"
+     ^ "       01 TWO PIC X(2) VALUE \"AB\".\n"
      ^ "       01 X PIC X(2) VALUE \"xx\".\n"
      ^ "       01 P PIC 9(3) VALUE 4.\n")
     ~linkage:no_linkage
     ~stmts:
-      {|           MOVE "AB" TO SRC.
+      {|           MOVE TWO TO SRC.
            UNSTRING SRC DELIMITED BY "," INTO X WITH POINTER P
            END-UNSTRING.
            ACCEPT.
 |}
     ~arg:unused_datum_arg
 
+(* CBL-68 (lane 36 R2): the long run-time value arrives through a
+   variable MOVE (exempt from the width rule); the literal form is a
+   compile error pinned by test_cbl68_unstring_long_source below. *)
 let test_unstring_long_source_value _ =
   check_value_both ~label:"unstring-long-src"
     ~ws:
       ("       01 SRC PIC X(2) VALUE \"AB\".\n"
+     ^ "       01 SIX PIC X(6) VALUE \"ABCDEF\".\n"
      ^ "       01 X PIC X(2) VALUE \"xx\".\n"
      ^ "       01 P PIC 9(3) VALUE 4.\n")
     ~linkage:no_linkage
     ~stmts:
-      {|           MOVE "ABCDEF" TO SRC.
+      {|           MOVE SIX TO SRC.
            UNSTRING SRC DELIMITED BY "," INTO X WITH POINTER P
            END-UNSTRING.
            GOBACK RETURNING X.
@@ -1021,12 +1033,17 @@ let test_cbl65_tally_picless_noval _ =
 let ws_out9000 = "       01 OUT PIC X(9000).\n"
 let ws_p8500 = "       01 P PIC 9(5) VALUE 8500.\n"
 
+(* CBL-68 (lane 36 R2): the 1-byte run-time value arrives through a
+   variable MOVE (exempt from the width rule); the literal form is a
+   compile error pinned by the cbl68 tests below. *)
+let ws_a1 = "       01 A1 PIC X(1) VALUE \"A\".\n"
+
 let test_string_large_gap_pointer _ =
   check_value_both ~label:"string-large-gap-p"
-    ~ws:(ws_out9000 ^ ws_p8500)
+    ~ws:(ws_out9000 ^ ws_p8500 ^ ws_a1)
     ~linkage:no_linkage
     ~stmts:
-      {|           MOVE "A" TO OUT.
+      {|           MOVE A1 TO OUT.
            STRING "B" DELIMITED BY SIZE INTO OUT WITH POINTER P
            END-STRING.
            GOBACK RETURNING P.
@@ -1035,10 +1052,10 @@ let test_string_large_gap_pointer _ =
 
 let test_string_large_gap_bytes _ =
   check_value_both ~label:"string-large-gap-out"
-    ~ws:(ws_out9000 ^ ws_p8500)
+    ~ws:(ws_out9000 ^ ws_p8500 ^ ws_a1)
     ~linkage:no_linkage
     ~stmts:
-      {|           MOVE "A" TO OUT.
+      {|           MOVE A1 TO OUT.
            STRING "B" DELIMITED BY SIZE INTO OUT WITH POINTER P
            END-STRING.
            GOBACK RETURNING OUT.
@@ -1048,6 +1065,104 @@ let test_string_large_gap_bytes _ =
       ("(con bytestring #41"
       ^ String.concat "" (List.init 8498 (fun _ -> "20"))
       ^ "42)")
+
+(* CBL-68 (lane 36 R2): one refusal test per original lane-31
+   literal shape above. The literal form now gives CBL-68 at the
+   literal's span with the user-decided remedy (first = the PIC
+   width, second = the literal length). String-literal operand spans
+   start at the closing quote (pre-existing lexer span quirk), so the
+   expected column is the closing-quote offset. *)
+let assert_cbl68_refused_at_literal ~label ~literal ~message source =
+  let move_idx = index_after source 0 "MOVE " in
+  let idx =
+    index_after source move_idx literal + (String.length literal - 1)
+  in
+  let expected_line, expected_col = line_col_of source idx in
+  let loc, code, actual_message = lower_string_rule ~needle:label source in
+  assert_equal ~msg:(label ^ ": code") "CBL-68" code;
+  assert_equal ~msg:(label ^ ": line") expected_line
+    loc.Cabol_common.Ast.line_start;
+  assert_equal ~msg:(label ^ ": column") expected_col
+    loc.Cabol_common.Ast.col_start;
+  assert_equal ~msg:(label ^ ": message") message actual_message
+
+let test_cbl68_unstring_short_source _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:
+        ("       01 SRC PIC X(6) VALUE \"ABCDEF\".\n"
+       ^ "       01 X PIC X(2) VALUE \"xx\".\n"
+       ^ "       01 P PIC 9(3) VALUE 4.\n")
+      ~linkage:no_linkage
+      {|           MOVE "AB" TO SRC.
+           UNSTRING SRC DELIMITED BY "," INTO X WITH POINTER P
+           END-UNSTRING.
+           ACCEPT.
+|}
+  in
+  assert_cbl68_refused_at_literal ~label:"cbl68-unstring-short-src"
+    ~literal:"\"AB\""
+    ~message:
+      "literal is 2 bytes but SRC is PIC X(6); use a 6-byte literal or \
+       PIC X(2)"
+    source
+
+let test_cbl68_unstring_long_source _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:
+        ("       01 SRC PIC X(2) VALUE \"AB\".\n"
+       ^ "       01 X PIC X(2) VALUE \"xx\".\n"
+       ^ "       01 P PIC 9(3) VALUE 4.\n")
+      ~linkage:no_linkage
+      {|           MOVE "ABCDEF" TO SRC.
+           UNSTRING SRC DELIMITED BY "," INTO X WITH POINTER P
+           END-UNSTRING.
+           ACCEPT.
+|}
+  in
+  assert_cbl68_refused_at_literal ~label:"cbl68-unstring-long-src"
+    ~literal:"\"ABCDEF\""
+    ~message:
+      "literal is 6 bytes but SRC is PIC X(2); use a 2-byte literal or \
+       PIC X(6)"
+    source
+
+let test_cbl68_string_large_gap_pointer _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:(ws_out9000 ^ ws_p8500)
+      ~linkage:no_linkage
+      {|           MOVE "A" TO OUT.
+           STRING "B" DELIMITED BY SIZE INTO OUT WITH POINTER P
+           END-STRING.
+           ACCEPT.
+|}
+  in
+  assert_cbl68_refused_at_literal ~label:"cbl68-string-large-gap-p"
+    ~literal:"\"A\""
+    ~message:
+      "literal is 1 bytes but OUT is PIC X(9000); use a 9000-byte literal \
+       or PIC X(1)"
+    source
+
+let test_cbl68_string_large_gap_bytes _ =
+  let source =
+    prog ~id:"LANE31"
+      ~ws:(ws_out9000 ^ ws_p8500)
+      ~linkage:no_linkage
+      {|           MOVE "A" TO OUT.
+           STRING "B" DELIMITED BY SIZE INTO OUT WITH POINTER P
+           END-STRING.
+           GOBACK RETURNING OUT.
+|}
+  in
+  assert_cbl68_refused_at_literal ~label:"cbl68-string-large-gap-out"
+    ~literal:"\"A\""
+    ~message:
+      "literal is 1 bytes but OUT is PIC X(9000); use a 9000-byte literal \
+       or PIC X(1)"
+    source
 
 (* Lane 31 R2 finding 4 pin: the O3 scanner evaluates each length
    once per statement (source, delimiter, old target value). The
@@ -1149,6 +1264,14 @@ let suite =
          "unstring-short-source-rejects"
          >:: test_unstring_short_source_rejects;
          "unstring-long-source-value" >:: test_unstring_long_source_value;
+         "cbl68-unstring-short-source-refuses"
+         >:: test_cbl68_unstring_short_source;
+         "cbl68-unstring-long-source-refuses"
+         >:: test_cbl68_unstring_long_source;
+         "cbl68-string-large-gap-pointer-refuses"
+         >:: test_cbl68_string_large_gap_pointer;
+         "cbl68-string-large-gap-bytes-refuses"
+         >:: test_cbl68_string_large_gap_bytes;
          "string-picless-int-pointer" >:: test_string_picless_int_pointer;
          "unstring-picless-int-tally" >:: test_unstring_picless_int_tally;
          "cbl64-pointer-picless-str" >:: test_cbl64_pointer_picless_str;

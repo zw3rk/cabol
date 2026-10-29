@@ -44,7 +44,8 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
       | [] -> default
       | (vc, stmts) :: rest ->
           TIf (
-            Transform_expr.transform_condition ctx (extract_cond vc),
+            Transform_expr.transform_condition ~position:"EVALUATE WHEN" ctx
+              (extract_cond vc),
             transform_stmts ctx stmts,
             build_chain rest
           )
@@ -116,7 +117,8 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
       | [] -> default
       | (value_or_cond, stmts) :: rest ->
           TIf (
-            Transform_expr.transform_condition ctx (clause_condition value_or_cond),
+            Transform_expr.transform_condition ~position:"EVALUATE WHEN" ctx
+              (clause_condition value_or_cond),
             transform_stmts ctx stmts,
             build_chain rest
           )

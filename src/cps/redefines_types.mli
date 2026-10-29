@@ -6,4 +6,6 @@ type redefines_info = {
   redef_pic : string option;
   offset : int;
   length : int;
+  redef_occurs : int option;
+  redef_occurs_dynamic : bool;
 }

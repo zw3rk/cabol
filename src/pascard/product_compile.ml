@@ -766,13 +766,15 @@ let refusal_diagnostic ~filename policy message =
         (fun (_, origin) ->
           match origin with
           | Source directive ->
+              (* D4 (lane 36 R3): the stored column is 0-based;
+                 Diagnostic locs are 1-based. *)
               Some
                 {
                   Diagnostic.filename = directive.file;
                   line_start = directive.line;
                   line_end = directive.line;
-                  col_start = directive.column;
-                  col_end = directive.column + 1;
+                  col_start = directive.column + 1;
+                  col_end = directive.column + 2;
                 }
           | Command_line -> None)
         policy.suppressed

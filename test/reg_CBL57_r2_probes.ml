@@ -158,11 +158,13 @@ let lower_cbl61_refusal ~needle source =
         (Printf.sprintf "%s: expected CBL-61 refusal, the program lowered" needle)
   | Some refusal -> refusal
 
+(* D4 (user decision 2026-10-27): printed columns are 1-based; callers
+   pass 0-based loc columns. *)
 let cbl61_msg name (ws_line, ws_col) (lk_line, lk_col) =
   Printf.sprintf
     "%s is declared in both WORKING-STORAGE (%d:%d) and LINKAGE (%d:%d); \
      rename one (an unqualified %s is ambiguous)."
-    name ws_line ws_col lk_line lk_col name
+    name ws_line (ws_col + 1) lk_line (lk_col + 1) name
 
 (* The program must be refused with CBL-61 naming [name], reported at
    its LINKAGE declaration ([lk_marker], ending at the declared name) —
@@ -437,11 +439,12 @@ let t_false_corresponding _ =
   assert_equal ~printer:string_of_int lk_col
     loc.Cabol_common.Ast.col_start
     ~msg:"false_corresponding: error column";
+  (* D4: printed columns are 1-based. *)
   assert_equal
     (Printf.sprintf
        "N is declared in both WORKING-STORAGE (%d:%d, %d:%d) and LINKAGE \
         (%d:%d); rename one (an unqualified N is ambiguous)."
-       ws1_line ws1_col ws2_line ws2_col lk_line lk_col)
+       ws1_line (ws1_col + 1) ws2_line (ws2_col + 1) lk_line (lk_col + 1))
     actual_message ~msg:"false_corresponding: error message"
 
 (* Round-2 review probes: each compiles and evaluates exactly as at

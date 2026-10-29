@@ -345,6 +345,175 @@ exactly one diagnostic per operand). Register entries: CBL-63, CBL-64,
 CBL-65 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+A numeric `STRING` source contributes its COBOL digits: with
+`01 WS-N PIC 9(3) VALUE 42.`,
+`STRING "N=" DELIMITED BY SIZE WS-N DELIMITED BY SIZE INTO WS-OUT`
+stores `"N=042"` — a `PIC 9(n)` source contributes its `n` decimal
+digits, zero-padded on the left. The value is held in `n` digits (a
+wider value keeps its low-order `n` digits, as a `MOVE` to `PIC 9(n)`
+would); an unsigned `PIC 9` drops the sign. The digit formatter is
+one shared helper per program, emitted only when a program uses a
+numeric source, so programs without one compile byte-identically. A
+`PIC X` `OCCURS` element used as a source or delimiter behaves like
+any alphanumeric item. A numeric `STRING` source with no `PIC`
+(`01 N VALUE 42.`) is a located compile error (CBL-73) — without a
+declared width the `n`-digit rule cannot apply:
+
+```
+prog.cabol:13:11: error: [CBL-73] STRING source N has no PIC; declare PIC 9(n) to give its digit width.
+```
+
+Three shapes are located compile errors: a signed numeric source
+(CBL-69), a numeric delimiter — an integer literal or `PIC 9`
+identifier in `STRING DELIMITED BY` or `UNSTRING DELIMITED BY`
+(CBL-70, `delimiter must be alphanumeric`) — and a numeric
+`UNSTRING` source (CBL-72):
+
+```
+prog.cabol:13:11: error: [CBL-69] STRING source WS-S is signed (PIC S9(3)); use an unsigned PIC 9 or alphanumeric item.
+prog.cabol:13:11: error: [CBL-70] STRING delimiter must be alphanumeric: WS-D is declared as PIC 9(1).
+prog.cabol:14:11: error: [CBL-72] UNSTRING source WS-N is numeric (PIC 9(3)); use an alphanumeric item.
+```
+
+A numeric item (`PIC 9` / `S9`, any digits, any level,
+`WORKING-STORAGE` or `LINKAGE`) with a non-numeric `VALUE` is a
+located compile error (CBL-76), reported at the `VALUE` literal
+before any statement check runs. A `PIC 9(n)` item holds an integer,
+so an alphanumeric, hex, `SPACE`/`SPACES`, or
+`LOW-VALUE`/`LOW-VALUES` initializer cannot stand:
+
+```
+prog.cabol:7:27: error: [CBL-76] numeric item N (PIC 9(3)) cannot have the alphanumeric VALUE "A,B"; hint: use VALUE 42, or declare N PIC X(3)
+```
+
+Still legal: numeric literals, `ZERO`/`ZEROS`/`ZEROES`, any `VALUE`
+on a `PIC X` item, and a `PIC 9 REDEFINES` alias without its own
+`VALUE` over `PIC X` storage (it stays byte-backed and keeps base
+behavior). An 88-level condition name under a numeric conditional
+variable with a non-numeric `VALUE` is refused the same way at its
+literal, e.g. `prog.cabol:10:27: error: [CBL-76] condition MATCHED of numeric item N (PIC 9) cannot have the alphanumeric VALUE "a"; hint: use a numeric VALUE, or declare N PIC X(n)`.
+`THRU`, `SPACES`, `HIGH-VALUE(S)`, `QUOTE(S)` and `ALL "x"` take no
+`VALUE` position in the grammar (an 88 or item written that way is a
+parse error before any lane check runs). `Midnight` targets are
+unaffected. Register entry: CBL-76
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Conditions must be Bool (CBL-66)
+
+On the Cardano target, every condition position — `IF`,
+`PERFORM UNTIL`, `EVALUATE WHEN` (including `EVALUATE TRUE`),
+`NOT`/`AND`/`OR` operands, `= TRUE` / `= FALSE` — refuses a term
+that is not a condition (a comparison, a condition name, a `Bool`
+function). A non-`Bool` term used to compile and reject every
+transaction at run time:
+
+```cobol
+           IF FUNCTION LENGTH-BYTESTRING("a")
+```
+
+fails with, for example
+
+```
+prog.cabol:15:15: error: [CBL-66] IF condition must be a condition (comparison, condition name, Bool function); got an integer expression
+hint: write IF FUNCTION LENGTH-BYTESTRING("a") > 0
+```
+
+instead. The diagnostic is located at the offending operand's span
+and names its position. Comparisons, condition names, and `Bool`
+`FUNCTION`s such as `EQUALS-BYTES` still compile. Under
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
+Register entry: CBL-66 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Alphanumeric and numeric do not compare (CBL-67)
+
+On the Cardano target, comparing an alphanumeric with a numeric is a
+compile error, for every comparison operator and every comparison
+position (`IF`, `PERFORM UNTIL`, `EVALUATE` subject/object pairs,
+conditions nested in `NOT`/`AND`/`OR`):
+
+```cobol
+       01 WS-N PIC 9.
+           IF WS-N = "a"
+```
+
+fails with, for example
+
+```
+prog.cabol:15:15: error: [CBL-67] cannot compare numeric WS-N (PIC 9) with alphanumeric literal "5"
+hint: compare with 5, or use a PIC X item
+```
+
+instead. The diagnostic is located at the comparison's offending
+operand span. A condition name is an implicit comparison of its parent
+with its `VALUE`, refused the same way at every condition position
+(`IF`, `PERFORM UNTIL`, `EVALUATE WHEN`, `NOT`/`AND`/`OR`):
+
+```cobol
+       01 N PIC X VALUE "a".
+       88 MATCHED VALUE 1.
+           IF MATCHED
+```
+
+fails with, for example
+
+```
+prog.cabol:16:16: error: [CBL-67] cannot compare alphanumeric N (PIC X) with numeric condition value 1 (88 MATCHED)
+hint: use 88 MATCHED VALUE "1", or a PIC 9 parent
+```
+
+instead, located at the condition-name reference. Such comparisons used
+to compile and reject at run time. Comparisons of two numerics and of
+two alphanumerics still compile. Under `COMPILER-TARGET.
+MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-67 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## MOVE literals must match the PIC width (CBL-68)
+
+On the Cardano target, a `MOVE` of a literal whose byte length
+differs from the receiving item's `PIC X` width is a compile error —
+the same exemptions the `VALUE` clause already enforces (an empty
+literal and `SPACES` pass; hex literals count decoded bytes). Only
+alphanumeric destinations are checked; a numeric destination with an
+alphanumeric literal is already refused by the semantic check
+(`TYPE003`):
+
+```cobol
+       01 WS-NAME PIC X(5).
+           MOVE "ab" TO WS-NAME.
+```
+
+fails with, for example
+
+```
+prog.cabol:12:17: error: [CBL-68] literal is 2 bytes but WS-NAME is PIC X(5); use a 5-byte literal or PIC X(2)
+```
+
+instead. The diagnostic is located at the `MOVE` literal's span.
+`MOVE` of a variable is unchanged — only literal sources are
+checked. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
+apply. Register entry: CBL-68 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+`LENGTH OF` a `PIC X` scalar is its run-time byte length
+(`lengthOfByteString` of the value it holds now): with
+`01 WS-NAME PIC X(5) VALUE "ABCDE".`,
+`COMPUTE WS-LEN = LENGTH OF WS-NAME` stores `5`. `LENGTH OF` a
+`PIC 9(n)` scalar is `n`, the digit width (the bytes its digits
+take in `STRING`; COBOL DISPLAY size), a compile-time constant:
+with `01 WS-N PIC 9(3) VALUE 42.`, `COMPUTE L = LENGTH OF WS-N`
+stores `3` (`01 WS-N PIC 9 VALUE 5.` gives `1`). Signed `PIC
+S9(n)` is `n` as well (the sign does not change the digit
+width). `LENGTH OF` a list/table still counts its elements.
+`LENGTH OF` a group item is a located compile error (CBL-71):
+
+```
+prog.cabol:16:30: error: [CBL-71] LENGTH OF a group item is not defined in CABOL (members are separate values); use LENGTH OF A, ...
+```
+
+Register entries: CBL-69, CBL-70, CBL-71, CBL-72, CBL-73, CBL-76 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Subcommands
 
 ### Midnight product commands

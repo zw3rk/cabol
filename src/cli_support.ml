@@ -26,9 +26,13 @@ let rec ensure_dir dir =
     Sys.mkdir dir 0o755
   end
 
+(* D4 (user decision 2026-10-27): printed columns are 1-based; the
+   stored locs stay 0-based. *)
 let print_type_error (issue : Cabol_validation.Type_checker.warning) =
   Printf.eprintf "%s:%d:%d: error: [%s] %s\n" issue.w_loc.filename
-    issue.w_loc.line_start issue.w_loc.col_start issue.w_code issue.w_message
+    issue.w_loc.line_start
+    (issue.w_loc.col_start + 1)
+    issue.w_code issue.w_message
 
 let print_type_errors issues = List.iter print_type_error issues
 
@@ -47,7 +51,8 @@ let print_validation_errors file errors =
         | Cabol_validation.Validator.Info -> "info"
       in
       Printf.eprintf "%s:%d:%d: %s: [%s] %s\n" file err.location.line_start
-        err.location.col_start severity err.code err.message)
+        (err.location.col_start + 1)
+        severity err.code err.message)
     errors;
   !has_errors
 
@@ -56,7 +61,8 @@ let print_midnight_diagnostic (diag : Cabol_midnight.Midnight_ir.diagnostic) =
   let loc = diag.loc in
   if loc.line_start > 0 then
     Printf.eprintf "%s:%d:%d: %s: [%s] %s\n" loc.filename loc.line_start
-      loc.col_start severity diag.code diag.message
+      (loc.col_start + 1)
+      severity diag.code diag.message
   else
     Printf.eprintf "%s: [%s] %s\n" severity diag.code diag.message
 

@@ -2131,8 +2131,10 @@ let failure_of_checked (error : Locked_core.locked_error) =
   }
 
 let span_of_policy ~filename (policy : Cabol_common.Check_policy.t) =
+  (* D4 (lane 36 R3): the stored column is 0-based; cardalog Syntax
+     positions are 1-based. *)
   let point file line column =
-    let pos = { Syntax.filename = file; line; column } in
+    let pos = { Syntax.filename = file; line; column = column + 1 } in
     { Syntax.start_pos = pos; end_pos = pos }
   in
   match
