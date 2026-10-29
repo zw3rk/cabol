@@ -867,6 +867,23 @@
     (setenv CABOL_DEBUG_OPERAND_KIND CURRENT-POLICY-ID,DATUM
      (run %{test}))))))
 
+; Lane 36 R10 (Q1 cells): CBL-68 as the last step of a MOVE's lowering
+; (reviewer r5 blocker: scalar-arm check after bind_src, [idx]-arm
+; check after the ListUpdate term; qualified arms keep round-7 order)
+; with exact-width compile controls. HEAD vs L37F (CABOL_LANE37_F)
+; compile rc / diagnostic / UPLC at -O1 and default; fails closed
+; without either.
+(test
+ (name reg_CBL66_67_68_r10)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_r10)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv CABOL_DEBUG_OPERAND_KIND CURRENT-POLICY-ID,DATUM
+     (run %{test}))))))
+
 ; Lane 36 R4 (controller decisions fecheck-r4 2/3/4): reviewer F1/F2/F3
 ; inputs decided on the merged lane-37 classifier. Every case is
 ; required and pins code+location (refusals) or lowering (base
