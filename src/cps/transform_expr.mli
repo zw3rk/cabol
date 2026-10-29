@@ -127,6 +127,43 @@ val check_cbl76_numeric_values :
   Cabol_common.Ast.data_division Cabol_common.Ast.node ->
   unit
 
+(** CBL-77 (user decision 2026-10-30, "Refuse ambiguous names"):
+    refuse a bare data-name reference with more than one DATA
+    DIVISION declaration it could denote, or a qualified reference
+    still matching more than one declaration, located at the
+    reference. No-op when CBL-57 is inactive (non-Cardano target). *)
+val check_cbl77_bare :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  string ->
+  unit
+
+(** CBL-77 for a whole operand (bare, qualified, array, FUNCTION
+    arguments — the FUNCTION name itself is never a data
+    reference). *)
+val check_cbl77_operand :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  Cabol_common.Ast.operand ->
+  unit
+
+(** CBL-77 for an 88 condition-name reference ([cond] with its parent
+    [var_name], empty for a bare reference). *)
+val check_cbl77_cond :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  string ->
+  string ->
+  unit
+
+(** CBL-77 reference pre-pass: walk every PROCEDURE DIVISION
+    statement in source order with lowering binder scopes, refusing
+    the first ambiguous reference. Runs before the CBL-61
+    declaration check, so an ambiguous reference reports CBL-77,
+    never CBL-61. No-op when CBL-57 is inactive. *)
+val check_cbl77_program :
+  Transform_context.context -> Cabol_common.Ast.program -> unit
+
 (** Lane 37 round 7 (controller decision 1): the write-path
     greatest fixpoint over [paragraphs] and [entry_sentences]
     (flow-insensitive). Returns storage key to proven

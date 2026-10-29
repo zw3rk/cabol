@@ -2051,7 +2051,8 @@ and transform_stmt_body ctx stmt =
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
       (* M2 (lane 36 R7): CBL-68 runs per destination arm, after
-         that destination's higher-precedence refusals — CBL-61
+         that destination's higher-precedence refusals — CBL-77
+         (reference pre-pass, before lowering), CBL-61
          (program-level clash check, before lowering), CBL-57 (above),
          then the CBL-62 binding-kind and group checks in the
          unsubscripted arm — so a table destination reports CBL-62,
@@ -2635,8 +2636,8 @@ and transform_stmt_body ctx stmt =
     - CBL-65: a TALLYING IN item must be an integer item (no size
       rule: it counts receivers acted upon), with the same PIC-less
       known-integer rule.
-    CBL-57 (LINKAGE) and CBL-61 (clash) checks run first and are
-    unchanged.
+    CBL-77 (reference pre-pass), CBL-57 (LINKAGE) and CBL-61
+    (clash) checks run first and are unchanged.
 
     Runtime rejections use the script's own error term, like the other
     runtime rejections (an out-of-range subscript faults; REJECT
@@ -2984,7 +2985,8 @@ and array_elem_string_shape ctx op arr =
 and classify_string_source ctx op =
   (* CBL-62 first (round 9, controller decision 3): an unsubscripted
      single-binding table read refuses CBL-62 here — lane 29's order
-     CBL-61 > CBL-57 > CBL-62 comes before lane 37's CBL-69..73 for
+     CBL-77 > CBL-61 > CBL-57 > CBL-62 comes before lane 37's
+     CBL-69..73 for
      the same operand. Check-only (no term, no fresh variables). *)
   Transform_expr.refuse_operand_element ctx op;
   match op with
@@ -3556,7 +3558,8 @@ and bind_find_delim ~src_var ~delim_var ~take_all find_var body =
 (** Transform STRING statement — COBOL concatenation with DELIMITED
     BY, WITH POINTER and overflow rejection. *)
 and transform_string_stmt ctx s =
-  (* Rule order per operand: CBL-61 (program-level clash) > CBL-57
+  (* Rule order per operand: CBL-77 (reference pre-pass) > CBL-61
+     (program-level clash) > CBL-57
      (a LINKAGE write is CBL-57 even when the operand is also an
      unsubscripted table field) > CBL-62 (the target and the pointer
      each hold one value) > CBL-63/64 (static shape rules judge the
@@ -3915,7 +3918,8 @@ and transform_string_stmt ctx s =
     end-of-data rules (the D1-D3 semantics in the lane-31 block
     above). *)
 and transform_unstring_stmt ctx u =
-  (* Rule order per operand: CBL-61 (program-level clash) > CBL-57
+  (* Rule order per operand: CBL-77 (reference pre-pass) > CBL-61
+     (program-level clash) > CBL-57
      > CBL-62 (every UNSTRING target, and the pointer and tallying
      counter, each hold one value) > CBL-63/64/65 (static shape rules
      judge receivers, pointer and tally as lane 31 does).
@@ -6482,9 +6486,9 @@ and transform_call_stmt ctx call =
           with
           | Error.Error
               (Error.LinkageWrite _ | Error.DuplicateWsLinkage _
-              | Error.Internal_invariant _) as exn ->
+              | Error.AmbiguousName _ | Error.Internal_invariant _) as exn ->
               (* Never swallow a classification refusal (CBL-57,
-                 CBL-61) or a compiler invariant: re-raise. *)
+                 CBL-61, CBL-77) or a compiler invariant: re-raise. *)
               raise exn
           | Error.Error (Error.Located (_, msg)) as exn
             when contains_cbl62 msg ->
@@ -9144,19 +9148,10 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      after copybook expansion). The DATA DIVISION bindings (G1 base
      lowering for exempt names) and every CBL-62 site consume it. *)
   let cbl62_exempt = Transform_expr.compute_cbl62_multiply_bound prog in
-  (* Lane 37 round 7 (controller decision 6): declaration checks
-     run before the data-division lowering (hence before the
-     PIC/VALUE width check inside it) so a numeric item with a
-     non-numeric VALUE reports CBL-76 at the literal rather than
-     the width error. CBL-61 first, then CBL-76, as documented on
-     both checks. Both read only the DATA DIVISION declarations
-     and the target gate — nothing the lowering computes. *)
   let cbl57_active =
     prog.environment.node.compiler_target
     = Cabol_common.Ast.CardanoUplcV3
   in
-  Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
-  Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
   (* Build initial context from data division and get working storage vars *)
   let ctx, ws_vars =
     transform_data_division ~script_params:prog.script_parameters
@@ -9187,6 +9182,22 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      the fixpoint's provenance and invalidation consult the
      exemption too). *)
   let ctx = { ctx with cbl62_multiply_bound = cbl62_exempt } in
+
+  (* Lane 39 (CBL-77, user decision 2026-10-30): the reference
+     pre-pass runs before the declaration checks below and before
+     lowering, so the first ambiguous reference in source order
+     reports CBL-77 — never CBL-61, CBL-76, or a lowering error. *)
+  Transform_expr.check_cbl77_program ctx prog;
+  (* Lane 37 round 7 (controller decision 6): declaration checks
+     run before the data-division lowering (hence before the
+     PIC/VALUE width check inside it) so a numeric item with a
+     non-numeric VALUE reports CBL-76 at the literal rather than
+     the width error. CBL-77 first (pre-pass above), then CBL-61,
+     then CBL-76, as documented on each check. CBL-61 and CBL-76
+     read only the DATA DIVISION declarations and the target gate
+     — nothing the lowering computes. *)
+  Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
+  Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
 
   (* Lane 37 round 7 (controller decision 1): the write-path
      greatest fixpoint — one flow-insensitive walk over every

@@ -32,6 +32,12 @@ type t =
         names. Same CLI/LSP treatment as [LinkageWrite] (bare print;
         one ranged CBL-61 diagnostic per pair). The transform can only
         raise one error, so the full list rides in the one error. *)
+  | AmbiguousName of Cabol_common.Ast.loc * string
+    (** CBL-77 (user decision 2026-10-30): a bare data-name reference
+        with more than one DATA DIVISION declaration it could denote,
+        or a qualified reference still matching more than one
+        declaration, on the Cardano target. Carries the reference's
+        location and the bare diagnostic body. *)
   | StringRule of Cabol_common.Ast.loc * string * string
     (** Lane 31 (user decision 2026-10-26): a STRING/UNSTRING static
         shape rule on the Cardano target (CBL-63/64/65). Carries (the
@@ -76,6 +82,11 @@ let to_string = function
          everywhere; the stored loc stays 0-based (LSP ranges read the
          loc, not this text). *)
       Printf.sprintf "%s:%d:%d: error: [CBL-57] %s"
+        loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
+        (loc.Cabol_common.Ast.col_start + 1) msg
+  | AmbiguousName (loc, msg) ->
+      (* Same D4 column rule as CBL-57 above. *)
+      Printf.sprintf "%s:%d:%d: error: [CBL-77] %s"
         loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
         (loc.Cabol_common.Ast.col_start + 1) msg
   | DuplicateWsLinkage pairs ->

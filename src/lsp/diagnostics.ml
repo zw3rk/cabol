@@ -277,6 +277,21 @@ let analyze_document ~filename content =
                                   ~code:(`String "CBL-61")
                                   ~message)
                               pairs
+                  | Cabol_cps.Transform_error.AmbiguousName (loc, message) ->
+                      (* CBL-77: the transform carries the ambiguous
+                         reference's location and the bare diagnostic
+                         body — surface it as a ranged diagnostic with
+                         the registered code, like CBL-57/CBL-61. *)
+                      diags :=
+                        !diags
+                        @ [
+                              Diagnostic.create ()
+                                ~range:(Lsp_protocol.ast_loc_to_range loc)
+                                ~severity:DiagnosticSeverity.Error
+                                ~source:"cabol"
+                                ~code:(`String "CBL-77")
+                                ~message;
+                            ]
                   | Cabol_cps.Transform_error.Located (Some loc, _) ->
                       (* CBL-62: the unsubscripted-table-field refusal
                          carries the offending operand's span (falling
