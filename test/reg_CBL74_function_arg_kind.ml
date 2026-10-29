@@ -59,7 +59,7 @@ let midnight_program ~contract ~ws ~stmts =
 let ws_num_pic4 = "       01 WS-N PIC 9(4) VALUE 0.\n"
 
 let ws_working =
-  "       01 WS-N PIC 9(4) VALUE 0.\n       01 WS-X PIC X(4) VALUE \"abcd\".\n"
+  "       01 WS-N PIC 9(4) VALUE 0.\n       01 WS-X PIC X(4) VALUE \"abcd\".\n       01 WS-M PIC 9(4) VALUE 0.\n       01 WS-Y PIC X(4) VALUE \"wxyz\".\n"
 
 let ws_table_pic9 = "       01 WS-TBL PIC 9(2) OCCURS 3 TIMES.\n"
 let ws_usage_data = "       01 WS-D USAGE DATA.\n"
@@ -126,27 +126,32 @@ let assert_cbl74_refused_at ~label ~needle ~message source =
   assert_equal message actual_message ~msg:(label ^ ": error message")
 
 (* P1: the survey's red program. The validator skips named PIC items;
-   the lowering check refuses. *)
+   the lowering check refuses. The self-write keeps WS-N's proof under
+   W1 (LENGTH-BYTESTRING returns Int into PIC 9 WS-N: equal kinds), so
+   the argument is proven Int and refused. *)
 let t_p1_length_of_pic9 _ =
   assert_cbl74_refused_at ~label:"c74-p1" ~needle:"FUNCTION LENGTH-BYTESTRING(WS-N)"
     ~message:"LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-P1" ~ws:ws_num_pic4
        ~stmts:"           MOVE FUNCTION LENGTH-BYTESTRING(WS-N) TO WS-N.\n")
 
-(* PIC X item where an integer is expected (second parameter). *)
+(* PIC X item where an integer is expected (second parameter).
+   The destination is a fresh item: writing the result back into the
+   judged argument would drop its proof (a disagreeing write under
+   W1), which the proof-dropping cells pin as lenient. *)
 let t_reverse_direction _ =
   assert_cbl74_refused_at ~label:"c74-reverse"
     ~needle:"FUNCTION APPEND-BYTESTRING(WS-X, WS-N)"
     ~message:"APPEND-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-REVERSE" ~ws:ws_working
-       ~stmts:"           COMPUTE WS-N = FUNCTION APPEND-BYTESTRING(WS-X, WS-N).\n")
+       ~stmts:"           COMPUTE WS-M = FUNCTION APPEND-BYTESTRING(WS-X, WS-N).\n")
 
 let t_append_first_arg _ =
   assert_cbl74_refused_at ~label:"c74-appfirst"
     ~needle:"FUNCTION APPEND-BYTESTRING(WS-N"
     ~message:"APPEND-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-APPFIRST" ~ws:ws_working
-       ~stmts:"           COMPUTE WS-N = FUNCTION APPEND-BYTESTRING(WS-N, WS-X).\n")
+       ~stmts:"           COMPUTE WS-M = FUNCTION APPEND-BYTESTRING(WS-N, WS-X).\n")
 
 (* INDEX-BYTESTRING takes (bytestring, integer): the second named item
    is alphanumeric where an integer is expected. *)
@@ -174,13 +179,16 @@ let t_bool_first_arg_bad _ =
     (cardano_program ~contract:"C74-B2IBAD" ~ws:ws_working
        ~stmts:"           MOVE FUNCTION BYTESTRING-TO-INTEGER(WS-N, WS-X) TO WS-N.\n")
 
-(* A Bool-returning builtin with a bad argument is still CBL-74. *)
+(* A Bool-returning builtin with a bad argument is still CBL-74.
+   The destination is a fresh item: writing the Bool result back into
+   the judged numeric argument would drop its proof (a disagreeing
+   write under W1), which the proof-dropping cells pin as lenient. *)
 let t_boolfn_bad_args _ =
   assert_cbl74_refused_at ~label:"c74-eqbad"
     ~needle:"FUNCTION EQUALS-BYTES(WS-N"
     ~message:"EQUALS-BYTES expects a bytestring; WS-N is numeric (PIC 9(4))"
     (cardano_program ~contract:"C74-EQBAD" ~ws:ws_working
-       ~stmts:"           MOVE FUNCTION EQUALS-BYTES(WS-N, WS-N) TO WS-N.\n")
+       ~stmts:"           MOVE FUNCTION EQUALS-BYTES(WS-N, WS-N) TO WS-M.\n")
 
 (* Near-miss: PIC X where a bytestring is expected compiles. *)
 let t_picx_arg_ok _ =
