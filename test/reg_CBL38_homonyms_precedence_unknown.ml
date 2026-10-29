@@ -306,8 +306,18 @@ let t_h74_alias_proven _ =
     ~message:"ADD-INTEGER expects an integer; N is alphanumeric (PIC X(4))"
     source
 
-(* An alias over a base with unproving writes is Unknown: BASE outcome. *)
-let t_h74_alias_unproven _ =
+(* W1: the bytes FUNCTION write into the Bytes base keeps the proof
+   (equal kinds), so the alias reads proven Bytes and the decided
+   CBL-74 refusal fires (P1: ADD-INTEGER with an alphanumeric named
+   item — the same shape as h74-alias-proven). The hook agrees on
+   every line. L37F/BASE outputs evaluate rc 0 under the cell datum
+   (DISPLAY discards the faulting call; the COMPUTE/GOBACK twin
+   faults "Type mismatch: Expected integer constant", and GOBACK
+   RETURNING N shows the bytestring #6162) — the refusal rests on
+   the user-decision prong (P1), which defines it for this proven
+   operand. The alias-over-truly-unproven-base shape lives in
+   reg_CBL38_write_precision (w1-drop-alias-unproven). *)
+let t_h74_alias_w1_proven _ =
   let source =
     cardano_spending ~contract:"C38-H74AU"
       ~ws:
@@ -317,8 +327,10 @@ let t_h74_alias_unproven _ =
         "           MOVE FUNCTION APPEND-BYTESTRING(\"a\", \"b\") TO G.\n           \
          DISPLAY FUNCTION ADD-INTEGER(N, 1).\n"
   in
-  assert_hook ~label:"h74-alias-unproven" ~name:"N" ~kind:"Unknown" source;
-  assert_same_outcome ~label:"h74-alias-unproven" source
+  assert_hook ~label:"h74-alias-w1-proven" ~name:"N" ~kind:"Bytes" source;
+  assert_head_refuses ~label:"h74-alias-w1-proven" ~code:"[CBL-74]"
+    ~message:"ADD-INTEGER expects an integer; N is alphanumeric (PIC X(4))"
+    source
 
 (* A MAP/loop binder in call-argument position is Unknown: the hook
    reports Unknown for the argument read, so CBL-74 stays lenient and
@@ -671,7 +683,7 @@ let suite =
          "h74-qual-ok-group" >:: t_h74_qual_ok_group;
          "h74-bare-last-match" >:: t_h74_bare_last_match;
          "h74-alias-proven" >:: t_h74_alias_proven;
-         "h74-alias-unproven" >:: t_h74_alias_unproven;
+         "h74-alias-w1-proven" >:: t_h74_alias_w1_proven;
          "h74-binder" >:: t_h74_binder;
          "h75-embedded-homonym" >:: t_h75_embedded_homonym;
          "h75-embedded-binder" >:: t_h75_embedded_binder;

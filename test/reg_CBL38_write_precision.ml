@@ -372,6 +372,22 @@ let t_w1_drop_data _ =
   assert_hook ~label:"w1-drop-data" ~name:"WS-N" ~kind:"Unknown" source;
   assert_same_outcome ~label:"w1-drop-data" source
 
+(* An alias over a base with a disagreeing write is Unknown: the Bool
+   FUNCTION write into the Bytes base drops the base proof, so the
+   alias read is Unknown and HEAD keeps BASE's outcome. *)
+let t_w1_drop_alias_unproven _ =
+  let source =
+    cardano_spending ~contract:"C38-W1DA"
+      ~ws:
+        "       01 G PIC X(4) VALUE \"abcd\".\n       01 N REDEFINES G PIC \
+         X(4).\n"
+      ~stmts:
+        "           MOVE FUNCTION EQUALS-BYTES(\"a\", \"a\") TO G.\n           \
+         DISPLAY FUNCTION ADD-INTEGER(N, 1).\n"
+  in
+  assert_hook ~label:"w1-drop-alias-unproven" ~name:"N" ~kind:"Unknown" source;
+  assert_same_outcome ~label:"w1-drop-alias-unproven" source
+
 let suite =
   "cbl38_write_precision" >::: [
     "P1 example refused" >:: t_w1_p1;
@@ -388,6 +404,7 @@ let suite =
     "disagreeing named MOVE drops" >:: t_w1_drop_named_disagree;
     "LINKAGE source drops" >:: t_w1_drop_linkage;
     "DATA source drops" >:: t_w1_drop_data;
+    "alias over disagreeing-written base drops" >:: t_w1_drop_alias_unproven;
   ]
 
 let () = run_test_tt_main suite
