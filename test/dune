@@ -833,6 +833,24 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Lane 36 R8 (N1/N2/N3 cells): CBL-68 after every destination
+; subscript check (table, call, qualified, LINKAGE indices), the
+; REDEFINES record's own OCCURS fact for alias/leaf destinations,
+; and the one-classifier CURRENT-POLICY-ID / minting-payload kinds
+; with hook==check agreement. HEAD vs L37F (CABOL_LANE37_F) compile
+; rc / diagnostic / UPLC at -O1 and default; fails closed without
+; either.
+(test
+ (name reg_CBL66_67_68_r8)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_r8)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv CABOL_DEBUG_OPERAND_KIND CURRENT-POLICY-ID,DATUM
+     (run %{test}))))))
+
 ; Lane 36 R4 (controller decisions fecheck-r4 2/3/4): reviewer F1/F2/F3
 ; inputs decided on the merged lane-37 classifier. Every case is
 ; required and pins code+location (refusals) or lowering (base
