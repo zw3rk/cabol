@@ -804,6 +804,20 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Lane 36 R6 (F3 homonym cells): same-named items, REDEFINES aliases,
+; group-REDEFINES leaves and MAP/loop binders shadowing CBL-66/67/68
+; operands, bare and qualified. HEAD vs MAIN (CABOL_MATRIX_BASE) compile
+; rc / diagnostic / UPLC at -O1 and default; fails closed without either.
+(test
+ (name reg_CBL66_67_68_homonyms)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_homonyms)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
 ; Lane 36 R4 (controller decisions fecheck-r4 2/3/4): reviewer F1/F2/F3
 ; inputs decided on the merged lane-37 classifier. Every case is
 ; required and pins code+location (refusals) or lowering (base
