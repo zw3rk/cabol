@@ -6904,8 +6904,9 @@ let operand_runtime_kind ctx op =
     [`Bool] is [KBool], [`List] is [KList], [`Unknown] is [KUnknown]);
     the display PIC comes from the declaration lane 37's shared
     resolution ([resolve_operand_decl]) finds for that operand, via
-    [ws_desc_of_decl] — so [N OF G2] reports G2's N. No separate
-    PIC read, no second resolver. Literals, Booleans, CURRENT-POLICY-ID /
+    [lowered_desc_of_decl] (round 6: the lowering's own record, never
+    the main-side first-match scan) — so [N OF G2] reports G2's N.
+    No separate PIC read, no second resolver. Literals, Booleans, CURRENT-POLICY-ID /
     minting payloads and FUNCTION result kinds keep the R3 legs
     below. Anything unproven ([KUnknown]) stays lenient, exactly like
     the CBL-58 UNKNOWN rule, so the checks below only fire on
@@ -6931,8 +6932,11 @@ type operand_check_kind =
     width straight from the shared resolution.) Since R4
     that PIC is the picture of the declaration lane 37's shared
     resolution finds (so a qualified destination measures its own
-    declaration); array elements resolve to no WS declaration and
-    stay unchecked, like [KUnknown]. *)
+    declaration); round 6 reads it through [lowered_desc_of_decl] (the
+    lowering's own record: an alias reports its own picture, a
+    non-WS local or SELECT reports no declaration); array elements
+    resolve to no WS declaration and stay unchecked, like
+    [KUnknown]. *)
 type operand_check_info = { kind : operand_check_kind; pic : string option }
 
 let operand_check_info ctx op : operand_check_info =
@@ -6951,7 +6955,7 @@ let operand_check_info ctx op : operand_check_info =
       | `Unknown -> KUnknown
     in
     let pic =
-      match ws_desc_of_decl ctx op (resolve_operand_decl ctx op) with
+      match lowered_desc_of_decl ctx op (resolve_operand_decl ctx op) with
       | Some d -> d.picture
       | None -> None
     in
@@ -7340,13 +7344,18 @@ let pic_display_width name pic loc =
     DECLARED picture width decides, never the run-time kind — the
     destination is resolved by lane 37's shared resolution
     ([resolve_operand_decl], the storage the lowering writes, via
-    [ws_desc_of_decl]) and refused when it is an elementary
+    [lowered_desc_of_decl]) and refused when it is an elementary
     (no subordinate DATA items, no OCCURS) PIC X(W) item whose
     width differs from the literal's length. The KUnknown-is-lenient
     rule applies to CBL-66 and CBL-67 only. Tables, groups and
     non-WS reads (linkage, SELECT, faults) resolve to no such
     description and stay silent, preserving the CBL-62/CBL-57
-    precedence pins. *)
+    precedence pins. Round 6: the descriptor is the lowering's own
+    record ([lowered_desc_of_decl]) — an alias or group-REDEFINES-leaf
+    destination is judged by the alias/leaf picture the lowering
+    writes through, and a non-WS local (MAP/loop binder, script
+    parameter) with a WS homonym resolves to no description, never
+    the homonym's width. *)
 let check_move_literal_width ctx src dest =
   if ctx.cbl57_active then
     match src.node, dest with
@@ -7356,7 +7365,7 @@ let check_move_literal_width ctx src dest =
          | OpQualifiedArray (name, _, _) ) as destop) )
       when String.length s > 0 -> (
         let desc =
-          ws_desc_of_decl ctx destop (resolve_operand_decl ctx destop)
+          lowered_desc_of_decl ctx destop (resolve_operand_decl ctx destop)
         in
         match desc with
         | Some d
