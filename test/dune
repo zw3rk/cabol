@@ -818,6 +818,21 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Lane 36 R7 (M1/M2/M3 cells): condition-name CBL-67 in every condition
+; position, CBL-68 after CBL-62 for table destinations, CBL-68 on
+; subscripted element destinations. HEAD vs L37F (CABOL_LANE37_F)
+; compile rc / diagnostic / UPLC at -O1 and default; fails closed
+; without either.
+(test
+ (name reg_CBL66_67_68_r7)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_r7)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
 ; Lane 36 R4 (controller decisions fecheck-r4 2/3/4): reviewer F1/F2/F3
 ; inputs decided on the merged lane-37 classifier. Every case is
 ; required and pins code+location (refusals) or lowering (base
