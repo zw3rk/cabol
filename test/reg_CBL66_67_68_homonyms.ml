@@ -43,14 +43,23 @@ let main_exe =
 
 let raw_tmp = Filename.get_temp_dir_name ()
 
-let compile_with exe ~source ~opt =
+(** Lane 34 round 7 (controller decision Y2): [~totprec:true]
+    compiles the child with the lane-34 precision rules off
+    ([CABOL_DEBUG_UPLC_DISABLE=totprec] as a per-command [env]
+    prefix), so the byte-identity assertions below compare the
+    pre-lane-34 optimizer bytes. The test process environment is
+    never mutated (OUnit2 fails tests that change it). *)
+
+let compile_with ?(totprec = false) exe ~source ~opt =
   let path = Filename.temp_file ~temp_dir:raw_tmp "h68" ".cabol" in
   let out = path ^ ".uplc" in
   let oc = open_out path in
   output_string oc source;
   close_out oc;
   let cmd =
-    Printf.sprintf "%s compile %s -o %s%s" (Filename.quote exe)
+    Printf.sprintf "%s%s compile %s -o %s%s"
+      (if totprec then "env CABOL_DEBUG_UPLC_DISABLE=totprec " else "")
+      (Filename.quote exe)
       (Filename.quote path) (Filename.quote out)
       (if opt = "o1" then " -O 1" else "")
   in
@@ -128,6 +137,78 @@ let uplc_equal p q =
     close_in mic;
     hs = ms
   with Sys_error _ -> false
+
+(** Lane 34 round 7 (controller decision Y2): differential pluc verdict
+    for the rules-on assertion. Both compilers see the same source, so
+    any well-formed spending arg proves the verdict equal; the absolute
+    outcome is irrelevant. A pluc setup failure (exit 2, parse error)
+    is harness breakage, never evidence: fail loudly. *)
+let eval_txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+let eval_arg =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, \
+     I 0], Constr 0 [Constr 0 [I 0]]]]))"
+    eval_txinfo
+
+(** A pluc fault line carries the evaluated temp file and its own
+    layout line ("/tmp/...uplc:LINE:COL: ..."), both of which differ
+    between the HEAD and MAIN runs of the same source without any
+    semantic difference. The verdict compares the fault kind (or the
+    result value on success), never the temp path or layout lines. *)
+let verdict_first line =
+  let is_digits s =
+    String.length s > 0
+    && String.for_all (fun ch -> ch >= '0' && ch <= '9') s
+  in
+  let cut_file s =
+    let needle = ".uplc:" in
+    let nn = String.length needle and hn = String.length s in
+    let rec go i =
+      if i + nn > hn then s
+      else if String.sub s i nn = needle then
+        String.trim (String.sub s (i + nn) (hn - i - nn))
+      else go (i + 1)
+    in
+    go 0
+  in
+  match String.split_on_char ':' (cut_file (String.trim line)) with
+  | a :: b :: rest when is_digits a && is_digits (String.trim b) ->
+      String.trim (String.concat ":" rest)
+  | _ -> String.trim line
+
+let eval_verdict uplc_path =
+  let cmd =
+    Printf.sprintf "pluc --timeout 60 %s --arg %s 2>&1"
+      (Filename.quote uplc_path) (Filename.quote eval_arg)
+  in
+  let ic = Unix.open_process_in cmd in
+  let buf = Buffer.create 256 in
+  (try
+     while true do
+       Buffer.add_channel buf ic 1
+     done
+   with End_of_file -> ());
+  let output = Buffer.contents buf in
+  let rc =
+    match Unix.close_process_in ic with
+    | Unix.WEXITED n -> n
+    | _ -> 127
+  in
+  let first =
+    match String.split_on_char '\n' output with
+    | l :: _ -> verdict_first l
+    | [] -> ""
+  in
+  if rc = 2 then
+    assert_failure
+      (Printf.sprintf "pluc setup failure, not run-time evidence: %s"
+         (String.sub output 0 (min 300 (String.length output))));
+  (rc, first)
 
 type expectation =
   | HeadRefuses of { code : string; message : string }
@@ -711,9 +792,22 @@ let run_cell (c : cell) _ =
       | Identical ->
           assert_equal ~msg:(tag ^ " compile rc") m_rc h_rc;
           assert_equal ~msg:(tag ^ ": MAIN refuses") 0 h_rc;
-          let eq = uplc_equal h_uplc m_uplc in
+          (* Lane 34 round 7 (controller decision Y2): the rules-on
+             assertion — HEAD with the precision rules on has the same
+             rc (above) and the same pluc verdict as MAIN. *)
+          let h_verdict = eval_verdict h_uplc in
+          let m_verdict = eval_verdict m_uplc in
+          (* Byte identity with the switch set: HEAD must reproduce
+             the pre-lane-34 MAIN bytes exactly. *)
+          let _, _, s_uplc =
+            compile_with head_exe ~source ~opt ~totprec:true
+          in
+          let eq = uplc_equal s_uplc m_uplc in
           unlink_quiet h_uplc;
           unlink_quiet m_uplc;
+          unlink_quiet s_uplc;
+          assert_equal ~msg:(tag ^ ": pluc verdict differs") m_verdict
+            h_verdict;
           assert_bool (tag ^ ": UPLC bytes differ") eq
       | BothUnsupported ->
           assert_bool (tag ^ ": HEAD compiles, want unsupported") (h_rc <> 0);

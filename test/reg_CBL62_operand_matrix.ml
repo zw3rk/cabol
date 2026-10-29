@@ -546,20 +546,32 @@ let write_temp_cabol ~label source =
     (fun () -> output_string oc source);
   path
 
-let run_cli exe args =
+(** Lane 34 round 7 (controller decision Y2): [~extra_env] prefixes
+    the child command with [env] assignments, so the totprec switch
+    below affects only that compiler run. The test process
+    environment is never mutated (OUnit2 fails tests that change
+    it). *)
+let run_cli ?(extra_env = []) exe args =
   let out_path = Filename.temp_file "reg_cbl62mx_cli_" ".out" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
     (fun () ->
       let cmd =
         String.concat " "
-          (Filename.quote exe :: List.map Filename.quote args
-         @ [ ">"; Filename.quote out_path; "2>&1" ])
+          ((if extra_env = [] then []
+            else
+              [ "env" ]
+              @ List.map Filename.quote extra_env)
+          @ [ Filename.quote exe ]
+          @ List.map Filename.quote args
+          @ [ ">"; Filename.quote out_path; "2>&1" ])
       in
       let status = Sys.command cmd in
       (status, read_file out_path))
 
-let cli_compile_o1 exe source =
+let totprec_env = [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
+
+let cli_compile_o1 ?(totprec = false) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -570,14 +582,18 @@ let cli_compile_o1 exe source =
           try Sys.remove uplc_path with Sys_error _ -> ())
         (fun () ->
           let status, out =
-            run_cli exe [ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
+            run_cli exe
+              ~extra_env:
+                (if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
+                 else [])
+              [ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
           in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
-let cli_compile_default exe source =
+let cli_compile_default ?(totprec = false) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -588,14 +604,17 @@ let cli_compile_default exe source =
           try Sys.remove uplc_path with Sys_error _ -> ())
         (fun () ->
           let status, out =
-            run_cli exe [ "compile"; path; "-o"; uplc_path ]
+            run_cli exe
+              ~extra_env:(if totprec then totprec_env else [])
+              [ "compile"; path; "-o"; uplc_path ]
           in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
 (* Copybook variant: the source and its COPY book live in one fresh
    directory (COPY resolves next to the source file). *)
-let cli_compile_opt_copybook exe ~opt source ~copy_name ~copy_content =
+let cli_compile_opt_copybook ?(totprec = false) exe ~opt source ~copy_name
+    ~copy_content =
   let dir =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
@@ -624,6 +643,7 @@ let cli_compile_opt_copybook exe ~opt source ~copy_name ~copy_content =
         (fun () ->
           let status, out =
             run_cli exe
+              ~extra_env:(if totprec then totprec_env else [])
               ([ "compile"; src_path; "-o"; uplc_path ] @ opt)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -6565,6 +6585,39 @@ let run_inv_cell c _ =
         | Ref _ ->
             assert_failure ("inv-" ^ c.iname ^ ": ibytes on a refusal cell")
         | Par ->
+            (* Lane 34 round 7 (controller decision Y2): the rules-on
+               assertion — HEAD with the precision rules on has the
+               same rc and the same pluc verdict as the base exe. *)
+            let rules_on tag (head_rc, head_out) (base_rc, base_out) =
+              let label =
+                Printf.sprintf "inv-%s-%s-ruleson" c.iname tag
+              in
+              assert_equal ~msg:(label ^ " rc = base rc") base_rc head_rc;
+              if head_rc = 0 then (
+                let h_status, _ = eval_inv head_out c.idatum in
+                let b_status, _ = eval_inv base_out c.idatum in
+                assert_equal
+                  ~msg:(label ^ " pluc verdict = base verdict")
+                  b_status h_status)
+            in
+            rules_on "o1" head_o1 base_o1;
+            rules_on "dflt" head_dflt base_dflt;
+            (* Byte identity with the switch set: HEAD must reproduce
+               the pre-lane-34 base bytes exactly. *)
+            let head_sw_o1 =
+              match c.icopy with
+              | None -> cli_compile_o1 ~totprec:true new_exe source
+              | Some (copy_name, copy_content) ->
+                  cli_compile_opt_copybook ~totprec:true new_exe
+                    ~opt:[ "-O"; "1" ] source ~copy_name ~copy_content
+            in
+            let head_sw_dflt =
+              match c.icopy with
+              | None -> cli_compile_default ~totprec:true new_exe source
+              | Some (copy_name, copy_content) ->
+                  cli_compile_opt_copybook ~totprec:true new_exe ~opt:[]
+                    source ~copy_name ~copy_content
+            in
             let cmp tag (head_rc, head_uplc) (base_rc, base_uplc) =
               if head_rc = 0 && base_rc = 0 then
                 assert_bool
@@ -6572,8 +6625,8 @@ let run_inv_cell c _ =
                  ^ " UPLC byte-identical to base")
                   (head_uplc = base_uplc)
             in
-            cmp "o1" head_o1 base_o1;
-            cmp "dflt" head_dflt base_dflt))
+            cmp "o1" head_sw_o1 base_o1;
+            cmp "dflt" head_sw_dflt base_dflt))
 
 (* Presence witness: every multiply-bound form the pre-pass counts is
    named here (WS/LINKAGE/copybook duplicates incl. table columns, 88
@@ -8486,10 +8539,8 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      (* Lane 34: the O3 dead-binding pass trims this UNSTRING-only
-         program's UPLC (verdict and pins unchanged; HEAD==L34R4);
-         byte-identity with the pre-lane-34 base no longer holds. *)
-      ibytes = false;
+      (* Lane 34 round 7: byte-identity holds with CABOL_DEBUG_UPLC_DISABLE=totprec. *)
+      ibytes = true;
       ibase = true;
     };
     {
@@ -10187,10 +10238,8 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      (* Lane 34: the O3 dead-binding pass trims this UNSTRING-only
-         program's UPLC (verdict and pins unchanged; HEAD==L34R4);
-         byte-identity with the pre-lane-34 base no longer holds. *)
-      ibytes = false;
+      (* Lane 34 round 7: byte-identity holds with CABOL_DEBUG_UPLC_DISABLE=totprec. *)
+      ibytes = true;
       ibase = true;
     };
     {
