@@ -583,7 +583,10 @@ instead. The diagnostic is located at the offending call (argument
 operands carry no source spans; the call span is the most precise
 available, the same convention as the validator's `TYPE007`) and
 names the argument with its picture. Such calls used to compile and
-reject at run time. Only definite mismatches refuse: LINKAGE/DATA
+reject at run time. A `CBL-74` refusal is reported after all other
+compile errors: when the program has any other compile error, that
+error is reported first, and the `CBL-74` error appears after it is
+fixed. Only definite mismatches refuse: LINKAGE/DATA
 items decoded at run time, table elements, undeclared names and
 `Data`/unknown-kind call results keep today's behavior, as do
 `KData`, `KIntLit`, `G1`/`G2` and Miller positions. A named `PIC X`
@@ -625,7 +628,10 @@ prog.cabol:15:27: error: [CBL-75] arithmetic operand is a Bool (TRUE); COMPUTE n
 instead. The diagnostic is located at the operand's own span and
 names the enclosing statement. Such additions used to compile and
 reject at run time (`-O0` faults; `-O3` accepts only because the dead
-store is removed). Numerics, LINKAGE/DATA items decoded at run time,
+store is removed). A `CBL-75` refusal is reported after all other
+compile errors: when the program has any other compile error, that
+error is reported first, and the `CBL-75` error appears after it is
+fixed. Numerics, LINKAGE/DATA items decoded at run time,
 table elements, unknown names and numeric `FUNCTION` results keep
 today's behavior. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule
 does not apply. Register entry: CBL-75 in

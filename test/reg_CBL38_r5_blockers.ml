@@ -9,10 +9,11 @@
    codex/eq/typecheck2-probes/r2-author5/), the synthesized
    [<table>_IDX] form, and the zero-position gate.
 
-   Z2 (blocker 2): the PERFORM/rest deferral boundary. Flush when the
-   PERFORM statement's own lowering is done and before any rest
-   statement is lowered; the same shape for each fast path (varying,
-   until, map, tail/last).
+   Z2 (blocker 2, replaced by R1 in round 6): the PERFORM/rest
+   deferral boundary. R1 keeps the until/map/last outcomes (smallest
+   source-order record wins) and changes the varying cell: a later
+   statement's lowering error is now reported exactly as BASE reports
+   it, discarding the record.
 
    Z3 (blocker 3): source order. The smallest-source-position recorded
    refusal wins: left/right in arithmetic, nested calls, a condition
@@ -311,9 +312,11 @@ let z1_search_no_positions =
         ("z1-search-no-positions: BASE failed rc=" ^ string_of_int rc ^ ": "
        ^ err))
 
-(* Z2: the PERFORM/rest boundary. The PERFORM statement's refusal wins
-   over a later top-level statement's BASE error (L38R4 reports the
-   later error). The varying fast path first. *)
+(* R1 replaces Z2/X4: no per-statement boundary. The PERFORM's CBL-74
+   is recorded, but the later statement's purpose-gate error is a
+   lowering error, so it is reported exactly as BASE reports it and the
+   record is discarded. Before: CBL-74 at 17:65 with no later purpose
+   error. After: BASE's purpose error. *)
 
 let z2_perform_varying_rest =
   "z2-perform-varying-rest" >:: fun _ ->
@@ -322,29 +325,43 @@ let z2_perform_varying_rest =
       ~stmts:
         "           PERFORM VARYING WS-M FROM FUNCTION LENGTH-BYTESTRING(WS-N)\n             BY 1 UNTIL WS-M > 2 CONTINUE END-PERFORM.\n           COMPUTE WS-M = FUNCTION LENGTH-BYTESTRING(CURRENT-POLICY-ID).\n"
   in
-  (match compile head_exe src "1" with
-  | Compiled _ ->
-      assert_failure "z2-perform-varying-rest: HEAD compiled, want CBL-74"
-  | Failed (rc, err) ->
-      assert_equal ~msg:"z2-perform-varying-rest: HEAD rc" 1 rc;
-      let first =
-        match String.split_on_char '\n' err with
-        | first :: _ -> first
-        | [] -> ""
+  (match (compile head_exe src "1", compile base_exe src "1") with
+  | Failed (1, head_err), Failed (1, base_err) ->
+      (* Compare past the temp filename: "PATH:LINE:COL: msg". *)
+      let after_cabol err =
+        let first =
+          match String.split_on_char '\n' err with
+          | first :: _ -> first
+          | [] -> ""
+        in
+        let marker = ".cabol:" in
+        let m = String.length marker and h = String.length first in
+        let rec find i =
+          if i + m > h then first
+          else if String.sub first i m = marker then
+            String.sub first (i + m) (h - i - m)
+          else find (i + 1)
+        in
+        find 0
       in
+      assert_equal
+        ~msg:"z2-perform-varying-rest: HEAD reports BASE's error"
+        (after_cabol base_err) (after_cabol head_err);
       assert_bool
-        ("z2-perform-varying-rest: HEAD CBL-74 at 17:65, got: " ^ first)
-        (starts_with
-           "17:65: error: [CBL-74] LENGTH-BYTESTRING expects a bytestring; \
-            WS-N is numeric (PIC 9(4))"
-           first);
-      assert_bool
-        "z2-perform-varying-rest: no later purpose error"
-        (not (starts_with "SCRIPT-PURPOSE" err)))
+        ("z2-perform-varying-rest: purpose error wins, got: " ^ head_err)
+        (starts_with "CPS transformation error" head_err
+        && starts_with "19:12: CURRENT-POLICY-ID requires SCRIPT-PURPOSE. \
+                        MINTING" (after_cabol head_err))
+  | (Compiled _, _ | _, Compiled _) ->
+      assert_failure
+        "z2-perform-varying-rest: both exes must refuse (R1 replaces Z2)"
+  | (Failed _, Failed _) ->
+      assert_failure "z2-perform-varying-rest: rc must be 1 on both exes")
 
-(* Z2: the UNTIL fast path. The UNTIL condition is lowered after the
-   rest, but it belongs to the earlier statement, so its refusal wins
-   over the rest's (L38R4 reports the rest's CBL-75 at 20:27). *)
+(* R1 (kept from Z2/Z3): the final phase raises the smallest
+   source-order refusal regardless of lowering order. The UNTIL
+   condition lowers after the rest, but its refusal is earlier in
+   source, so it wins over the rest's CBL-75. *)
 
 let z2_perform_until_rest =
   "z2-perform-until-rest" >:: fun _ ->
@@ -359,9 +376,10 @@ let z2_perform_until_rest =
       "17:48: error: [CBL-74] EQUALS-BYTES expects a bytestring; WS-N \
        is numeric (PIC 9(4))"
 
-(* Z2: the MAP fast path. The map body lowers after the rest, but it
-   belongs to the earlier statement, so its refusal wins over the
-   rest's (L38R4 reports the rest's CBL-74 at 26:54). *)
+(* R1 (kept from Z2/Z3): the final phase raises the smallest
+   source-order refusal regardless of lowering order. The map body
+   lowers after the rest, but its refusal is earlier in source, so it
+   wins over the rest's. *)
 
 let z2_perform_map_rest =
   "z2-perform-map-rest" >:: fun _ ->
@@ -376,8 +394,8 @@ let z2_perform_map_rest =
       "24:58: error: [CBL-74] LENGTH-BYTESTRING expects a bytestring; \
        WS-N is numeric (PIC 9(4))"
 
-(* Z2: a PERFORM in tail (last-statement) position still reports its
-   own refusal through the non-with_rest path. *)
+(* R1: a PERFORM in tail (last-statement) position still reports its
+   own refusal (the only record, raised by the final phase). *)
 
 let z2_perform_last =
   "z2-perform-last" >:: fun _ ->
