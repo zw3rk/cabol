@@ -8173,19 +8173,20 @@ and transform_arith_expr_body ~statement ctx expr =
       let result_var = fresh_var "result" in
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
-      (* Both side terms are built first (same fresh-variable order as
-         before — the bindings below only name them), so every error
-         the side lowering raises fires before the CBL-75 check. *)
-      let left_term = transform_arith_expr ~statement ctx left in
-      let right_term = transform_arith_expr ~statement ctx right in
-      check_cbl75_arith_sides ctx ~statement left right;
-      TLetCont (k, [result_var], TVar result_var,
-        TLet (x, left_term,
-          TLet (y, right_term,
+      (* The arm keeps its original inline shape, so fresh-variable
+         numbering is unchanged. The CBL-75 check runs after the whole
+         arm term is built — hence after both side lowerings (whose
+         errors fire first) — and allocates nothing itself. *)
+      let arith_term =
+        TLetCont (k, [result_var], TVar result_var,
+        TLet (x, transform_arith_expr ~statement ctx left,
+          TLet (y, transform_arith_expr ~statement ctx right,
             maybe_unwrap_int left_is_data x (fun x_ref ->
               maybe_unwrap_int right_is_data y (fun y_ref ->
                 TPrimApp (transform_arith_op op,
-                  [TVar x_ref; TVar y_ref], k))))))
+                  [TVar x_ref; TVar y_ref], k)))))) in
+      check_cbl75_arith_sides ctx ~statement left right;
+      arith_term
   | AELengthOf id ->
       (* LENGTH OF <id>: count items in a list-valued identifier —
          see [lower_length_of] for the table-first, group, and scalar
@@ -8475,17 +8476,16 @@ and transform_condition_body ~position ctx cond =
          term is closed under the "every cont reference is bound"
          rule. Identical idiom to [transform_arith_expr] above. The
          identity Lambda inlines away at O1+ via UPLC beta_reduce. *)
-      (* Both side terms are built first (same fresh-variable order as
-         before — the bindings below only name them), so every error
-         the side lowering raises (CBL-74 in a FUNCTION argument,
-         purpose gates, the txoutref ordering gate above) fires
-         before the lane-38 extension check. *)
-      let left_term = transform_arith_expr ctx left in
-      let right_term = transform_arith_expr ctx right in
-      check_cbl67_bool_utxo ctx left right;
-      TLetCont (k, [cmp_result], TVar cmp_result,
-        TLet (x, left_term,
-          TLet (y, right_term,
+      (* The arm keeps its original inline shape, so fresh-variable
+         numbering is unchanged. The lane-38 extension check runs after
+         the whole arm term is built — hence after both side lowerings
+         (CBL-74 in a FUNCTION argument, purpose gates, the txoutref
+         ordering gate above: all fire first) — and allocates nothing
+         itself. *)
+      let cmp_term =
+        TLetCont (k, [cmp_result], TVar cmp_result,
+        TLet (x, transform_arith_expr ctx left,
+          TLet (y, transform_arith_expr ctx right,
             wrap_operands (fun x_ref y_ref ->
               let xv = TVar x_ref and yv = TVar y_ref in
               match op with
@@ -8507,7 +8507,9 @@ and transform_condition_body ~position ctx cond =
                   let gt_result = fresh_var "gt_result" in
                   TLet (gt_result, TPrimApp (lt_op, [yv; xv], k),
                     TIf (TVar gt_result, mk_value (VBool false),
-                      mk_value (VBool true)))))))
+                      mk_value (VBool true))))))) in
+      check_cbl67_bool_utxo ctx left right;
+      cmp_term
   | CondIdentifier (cond_name, var_name) ->
       (* CBL-33 boundary (a): the locked surface's `IF <datum> IS [NOT]
          OMITTED` (the QR route landing spells it
