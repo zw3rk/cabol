@@ -4494,6 +4494,7 @@ let lane37_debug_print display kind =
     | `Bytes -> "Bytes"
     | `Bool -> "Bool"
     | `List -> "List"
+    | `Utxo -> "Utxo"
     | `Unknown -> "Unknown")
 
 let lane37_debug_emit ?display op kind =
@@ -4897,6 +4898,24 @@ let operand_runtime_kind ctx op =
                  && (id = "CURRENT-POLICY-ID"
                     || is_minting_payload_symbol ctx id) ->
               `Bytes
+          | OpIdentifier id
+            when (match ctx.script_purpose with
+                  | Named Spending -> true
+                  | _ -> false)
+                 && id = "CURRENT-SPENDING-UTXO" ->
+              (* Lane 38 (the N3 pattern for the Spending purpose):
+                 CURRENT-SPENDING-UTXO answers Utxo exactly where the
+                 lowering reads that built-in binding — a bare name the
+                 shared resolution leaves unbound (no WS/LINKAGE/alias/
+                 binder homonym: any of those resolves a different
+                 declaration above and takes that binding's answer)
+                 under the Spending purpose (the V3 preamble binds it
+                 from the Spending ScriptInfo; any other purpose hits
+                 the purpose gate during lowering, or Unknown here).
+                 The hook and the lane-38 check agree by construction:
+                 both read this function. SELECT UTXO-REFERENCE names
+                 resolve R_select and stay Unknown. *)
+              `Utxo
           | _ -> `Unknown)
       | D_fault_field_not_found _ | D_fault_unresolved _ ->
           `Unknown)
@@ -4923,7 +4942,8 @@ let operand_runtime_kind ctx op =
     Round 4 (controller decision, fecheck-r4 2): named operands take
     their kind from lane 37's shared run-time classifier
     ([operand_runtime_kind] — [`Int] is [KInt], [`Bytes] is [KBytes],
-    [`Bool] is [KBool], [`List] is [KList], [`Unknown] is [KUnknown]);
+    [`Bool] is [KBool], [`List] is [KList], [`Utxo] is [KUtxo] (lane
+    38), [`Unknown] is [KUnknown]);
     the display PIC comes from the declaration lane 37's shared
     resolution ([resolve_operand_decl]) finds for that operand, via
     [lowered_desc_of_decl] (round 6: the lowering's own record, never
@@ -4932,7 +4952,11 @@ let operand_runtime_kind ctx op =
     FUNCTION result kinds keep the R3 legs below; CURRENT-POLICY-ID
     and the minting payload symbols take the shared classifier's
     answer (round 8, N3: the classifier's own builtin leg — the
-    separate rows are deleted, so the hook and the check agree).
+    separate rows are deleted, so the hook and the check agree);
+    CURRENT-SPENDING-UTXO takes the classifier's Utxo answer the
+    same way (lane 38). Lane 36's CBL-66/67 stay silent on [KUtxo]
+    (the CBL-67 pair match and the CBL-66 KBool/KUnknown arms never
+    see it: the txoutref pre-leg still answers [KUnknown] first).
     Anything unproven ([KUnknown]) stays lenient, exactly like
     the CBL-58 UNKNOWN rule, so the checks below only fire on
     definite mismatches. This block lives next to lane 37's
@@ -4943,6 +4967,7 @@ type operand_check_kind =
   | KInt
   | KBool
   | KList
+  | KUtxo
   | KData
   | KG1
   | KG2
@@ -4977,6 +5002,7 @@ let operand_check_info ctx op : operand_check_info =
       | `Bytes -> KBytes
       | `Bool -> KBool
       | `List -> KList
+      | `Utxo -> KUtxo
       | `Unknown -> KUnknown
     in
     let pic =
@@ -5375,6 +5401,10 @@ let check_cbl66_condition_operand ctx ~position expr =
     in
     match classify_condition_operand ctx expr with
     | KBool | KUnknown -> ()
+    (* Lane 38: a UTXO reference is never a condition operand on its
+       own, but lane 36 never judged one (the txoutref pre-leg answers
+       KUnknown first), so it stays silent here exactly as before. *)
+    | KUtxo -> ()
     | KBytes -> refuse "an alphanumeric expression" gt_hint
     | KInt -> refuse "an integer expression" gt_hint
     | KList -> refuse "a table expression" kind_hint

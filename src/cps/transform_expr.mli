@@ -358,11 +358,16 @@ val lane37_debug_emit_prepass : Transform_context.context -> unit
     Target-independent (a representation truth, not a refusal);
     callers keep their own target gating. See the implementation
     for the [CABOL_DEBUG_OPERAND_KIND] debug hook, which prints
-    the answer resolved in the real lowering context. *)
+    the answer resolved in the real lowering context. [`Utxo]
+    (lane 38): the Spending ScriptInfo UTXO reference
+    (CURRENT-SPENDING-UTXO), read exactly where the lowering binds
+    it. Every existing consumer keeps its outcome: equality tests
+    against [`Int] are unaffected, and lane 36's checks never see
+    it (the txoutref pre-leg) or stay silent on it. *)
 val operand_runtime_kind :
   Transform_context.context ->
   Cabol_common.Ast.operand ->
-  [ `Int | `Bytes | `Bool | `List | `Unknown ]
+  [ `Int | `Bytes | `Bool | `List | `Utxo | `Unknown ]
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)
